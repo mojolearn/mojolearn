@@ -121,6 +121,7 @@ recipe	text	a recipe's words
 resident_stats	text	the process's own counters
 runtime_report	text	the process's own state
 set_*	text	the settings
+sparse.get_index_dtype	text	a type's name
 sparse.load_npz	text	a file
 sparse.save_npz	text	a file
 stats.CensoredData	text	data, held
@@ -269,6 +270,7 @@ signal.choose_conv_method	decision	which method is faster
 signal.find_peaks_cwt	decision	the places of the peaks
 signal.square	decision	one of two levels
 signal.findfreqs	decision	the ends of a grid, the filter's roots rounded to decades: constant between them
+sparse.issparse	decision	whether an array is a sparse matrix
 sparse.linalg.is_sptriangular	decision	whether a matrix is one
 spatial.distance.is_*	decision	whether a table is one
 spatial.tsearch	decision	which simplex holds a point
@@ -289,6 +291,7 @@ conformal.conformal_folds	integer	places of rows
 feature_extraction.image.grid_to_graph	integer	which cells touch
 fft.next_fast_len	integer	a length
 fft.prev_fast_len	integer	a length
+fftpack.next_fast_len	integer	a length
 linalg.bandwidth	integer	a count of diagonals
 linalg.dequantize_int15	integer	its input is codes and whole exponents
 linalg.dequantize_int8	integer	its input is codes and whole exponents
@@ -344,6 +347,7 @@ sparse.csgraph.min_weight_full_bipartite_matching	integer	places of nodes
 sparse.csgraph.reverse_cuthill_mckee	integer	places of nodes
 sparse.csgraph.structural_rank	integer	a count
 sparse.linalg.spbandwidth	integer	a count of diagonals
+sparse.safely_cast_index_arrays	integer	places of entries
 spatial.distance.num_obs_*	integer	a count
 special.factorial2	integer	its input is whole numbers
 special.factorialk	integer	its input is whole numbers
@@ -445,5 +449,35 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
-# ---- lane w1292: the identification of dynamics
+io.readsav	text	a file
+io.FortranFile	text	a file
+io.fortran_write	text	a file
+io.matfile_version	text	a file
+io.varmats_from_mat	text	a file
+# ---- functions: global sensitivity analysis
+sensitivity.analyze.delta	owed	the kernel densities of Y and of its classes move with Y, through the points, the widths and the grid's ends
+sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, constant between two orders
+# ---- functions: Bayesian optimization (what has a gradient in the points: posterior, acqf_value)
+bayesopt.single_task_gp	owed	the fitted numbers move with the training data by the implicit function theorem at the likelihood's largest value, and L^-1 and alpha with them
+bayesopt.gp_hyperparameters	owed	it reads the model's numbers: the identity at their places
+bayesopt.posterior_mean	owed	its array holds the model: the identity at the model's places
+bayesopt.probability_of_improvement	owed	its array holds the model: the identity at the model's places
+bayesopt.expected_improvement	owed	its array holds the model: the identity at the model's places
+bayesopt.log_expected_improvement	owed	its array holds the model: the identity at the model's places
+bayesopt.upper_confidence_bound	owed	its array holds the model: the identity at the model's places
+bayesopt.constrained_expected_improvement	owed	its array holds the model: the identity at the model's places
+bayesopt.log_constrained_expected_improvement	owed	its array holds the model: the identity at the model's places
+bayesopt.knowledge_gradient	owed	its array holds the model and the grid's posterior, which moves with both
+bayesopt.q_expected_improvement	owed	its array holds the model and the pending points' posterior and samples, which move with both
+bayesopt.q_log_expected_improvement	owed	its array holds the model and the pending points' posterior and samples, which move with both
+bayesopt.q_upper_confidence_bound	owed	its array holds the model and the pending points' posterior and samples, which move with both
+bayesopt.q_noisy_expected_improvement	owed	its array holds the model and the baseline's posterior and samples, which move with both
+bayesopt.optimize_acqf	owed	the points move with the acquisition function by the implicit function theorem where its slope is 0
+bayesopt.optimize_acqf_discrete	decision	which of the points is taken; the points are handed back
+bayesopt.make_optimizer	undefined	it takes settings
+bayesopt.suggest	owed	the points move with the outcomes through the fit and the acquisition function's largest value; the first ones are a drawn sequence
+bayesopt.observe	owed	it puts the points and outcomes behind the record's: the identity
+bayesopt.best	decision	which observation is taken; its numbers are handed back
+bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values
+# ---- functions: the identification of dynamics
 sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients

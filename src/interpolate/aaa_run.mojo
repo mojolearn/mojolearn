@@ -244,31 +244,40 @@ def aaa_values[DEVICE: Bool](asked: List[Float64], points: List[Float64], values
     return run.values(out_at, 2 * count)
 
 
-def aaa_lent_values[DEVICE: Bool](address: Int, count: Int, pairs: Bool, points: List[Float64], values: List[Float64],
-                                  weights: List[Float64], paired: Bool) raises -> Held[DEVICE]:
-    """`aaa_values` at the `count` points at device `address` (`pairs`: complex ones), the values where they were made: pairs,
-    or (not paired) their real parts alone."""
+def _lay_pairs[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, array: InterpArray, room_at: Int) raises:
+    """An array's numbers as pairs of words from `at` on, by way of `count` + 5 words from room_at on where they are real."""
+    var count = array.count()
+    if array.pairs:
+        run.load(at, array.address, 2 * count, array.lent)
+        return
+    # each number behind the next one's place, a 0 between them
+    var heads_at = room_at + count
+    run.load(room_at, array.address, count, array.lent)
+    var heads: List[Float64] = [Float64(count), 1.0, Float64(count), 0.0, 0.0]
+    run.put(heads_at, heads^)
+    run.run[IC_STACK](count, 8, InterpArgs(room_at, at, heads_at, 1, 2))
+    run.run[IC_STACK](count, 8, InterpArgs(heads_at + 4, at + 1, heads_at + 2, 1, 2))
+
+
+def aaa_lent_values[DEVICE: Bool](asked: InterpArray, points: InterpArray, values: InterpArray, weights: InterpArray,
+                                  paired: Bool) raises -> Held[DEVICE]:
+    """`aaa_values` of arrays each read where it lies, real or complex, the values where they were made: pairs, or (not
+    paired) their real parts alone."""
+    var count = asked.count()
     if count == 0:
         return Held[DEVICE]()
-    var m = len(points) // 2
+    var m = points.count()
     var support_at = 2 * count
     var values_at = support_at + 2 * m
     var weights_at = values_at + 2 * m
     var out_at = weights_at + 2 * m
     var real_at = out_at + 2 * count  # the real points; then the real parts of the values, and the others
-    var heads_at = real_at + 2 * count
-    var run = InterpRun[DEVICE](heads_at + 5)
-    if pairs:
-        run.load(0, address, 2 * count, True)
-    else:  # each point behind the next one's place, a 0 between them
-        run.load(real_at, address, count, True)
-        var heads: List[Float64] = [Float64(count), 1.0, Float64(count), 0.0, 0.0]
-        run.put(heads_at, heads^)
-        run.run[IC_STACK](count, 8, InterpArgs(real_at, 0, heads_at, 1, 2))
-        run.run[IC_STACK](count, 8, InterpArgs(heads_at + 4, 1, heads_at + 2, 1, 2))
-    run.put(support_at, points.copy())
-    run.put(values_at, values.copy())
-    run.put(weights_at, weights.copy())
+    var rooms_at = real_at + 2 * count + 5
+    var run = InterpRun[DEVICE](rooms_at + 3 * (m + 5))
+    _lay_pairs(run, 0, asked, real_at)
+    _lay_pairs(run, support_at, points, rooms_at)
+    _lay_pairs(run, values_at, values, rooms_at + m + 5)
+    _lay_pairs(run, weights_at, weights, rooms_at + 2 * (m + 5))
     run.run[IC_AAA_AT](count, 30 * m, InterpArgs(0, 0, 0, out_at, count, support_at, values_at, m, weights_at))
     if paired:
         return Held[DEVICE](run^, out_at, 2 * count)

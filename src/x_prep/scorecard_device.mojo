@@ -740,8 +740,10 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     # the exact p-value's edge row and column per column (x_prep/scorecard.mojo sc_ks_exact_words: n1 + n2 + 2)
     var stride = total + 2
     var dw = ctx.enqueue_create_buffer[DType.float32](max(d * stride, 1))
-    var doi = ctx.enqueue_create_buffer[DType.int32](max(d * SC_KS_OI, 1))
-    var dof = ctx.enqueue_create_buffer[DType.float32](max(d * SC_KS_OF, 1))
+    # (lane w1280: the two records in the slots their address words name, for a call whose samples lie on the device)
+    var stays = fold_x_slot(a[unsafe_offset=2]) != FOLD_X_NONE
+    var doi = _answer_in[DType.int32](ctx, a[unsafe_offset=2], d * SC_KS_OI)
+    var dof = _answer_in[DType.float32](ctx, a[unsafe_offset=3], d * SC_KS_OF)
     ctx.enqueue_function[sc_ks_kernel](
         d1.unsafe_ptr(), d2.unsafe_ptr(), dlab.unsafe_ptr(), Int32(n1), Int32(n2), Int32(d), Int32(p[unsafe_offset=3]),
         Int32(p[unsafe_offset=4]), Int32(1 if labelled else 0), Int32(p[unsafe_offset=6]), Int32(p[unsafe_offset=7]), du.unsafe_ptr(), doi.unsafe_ptr(),
@@ -758,7 +760,7 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     if d > 0 and sc_ks_tail_asked(n1, n2, p[unsafe_offset=3], p[unsafe_offset=4]):
         seam_ks_tail_device(ctx, d, dof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                             doi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
-    if d > 0:
+    if d > 0 and not stays:
         ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=2]), src_buf=doi)
         ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=3]), src_buf=dof)
     ctx.synchronize()

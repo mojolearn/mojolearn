@@ -1,5 +1,5 @@
 function varargout = mathieu_odd_coef(varargin)
-%MATHIEU_ODD_COEF  The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+%MATHIEU_ODD_COEF  The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1; m and q are read on the host.
 %   [result] = mojolearn.special.mathieu_odd_coef(m, q, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F32/F64). The order, one whole number above 0.

@@ -178,6 +178,74 @@ def dense_reach(address: Int, wide: Bool, rows: Int, cols: Int, mut below: Int, 
     above = Int(home[1])
 
 
+def triangle_kernel[S: DType](a: MutPointer[Scalar[S], MutAnyOrigin], order: Int64, lower: Int64, unit: Int64, found: I32Ptr,
+                              first: I32Ptr):
+    """Row r of a dense matrix: found[0] is 1 where a diagonal number that is asked for is 0; found[1] the lowest row with a
+    number on the other side of the diagonal, whose first one stands in column first[row]."""
+    var r = _gid()
+    var n = Int(order)
+    if r >= n:
+        return
+    # (every bit but the sign's: zero only for the two zeros)
+    if unit == 0 and (a.unsafe_load(r * n + r) << 1) == 0:
+        found.unsafe_store(0, Int32(1))
+    for c in range(r + 1 if lower != 0 else 0, n if lower != 0 else r):  # the row's other side
+        if (a.unsafe_load(r * n + c) << 1) != 0:
+            first.unsafe_store(r, Int32(c))
+            _ = Atomic.min(found.unsafe_offset(1), Int32(r))
+            return
+
+
+def _triangle_found[S: DType](ctx: DeviceContext, address: Int, n: Int, lower: Bool, unit: Bool,
+                              mut found: DeviceBuffer[DType.int32], mut first: DeviceBuffer[DType.int32]) raises:
+    ctx.enqueue_function[triangle_kernel[S]](
+        MutPointer[Scalar[S], MutAnyOrigin](unsafe_from_address=address), Int64(n), Int64(1 if lower else 0),
+        Int64(1 if unit else 0), found.unsafe_ptr(), first.unsafe_ptr(), grid_dim=_grid(n), block_dim=GE_TPB)
+
+
+def dense_triangle(address: Int, wide: Bool, n: Int, lower: Bool, unit: Bool, other: String) raises:
+    """decomposition/sparse_direct_fn_entry.mojo `_triangle` of the dense n x n numbers at device `address`, in its words and
+    order. Waits; the host reads three words."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var found = ctx.enqueue_create_buffer[DType.int32](2)
+    var first = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_memset(found, Int32(2147483647))
+    ctx.enqueue_memset(first, Int32(0))
+    if wide:
+        _triangle_found[DType.uint64](ctx, address, n, lower, unit, found, first)
+    else:
+        _triangle_found[DType.uint32](ctx, address, n, lower, unit, found, first)
+    var home = List[Int32](length=2, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=found)
+    ctx.synchronize()
+    _ = found^  # written by the launch and read by the copy the wait ended
+    if home[0] == Int32(1):
+        raise Error("LinAlgError: A is singular: zero entry on diagonal.")
+    if home[1] != Int32(2147483647):
+        var row = Int(home[1])
+        var column = List[Int32](length=1, fill=Int32(0))
+        var one = first.create_sub_buffer[DType.int32](row, 1)
+        ctx.enqueue_copy(dst_ptr=column.unsafe_ptr(), src_buf=one)
+        ctx.synchronize()
+        _ = one^  # read by the copy the wait ended
+        raise Error("LinAlgError: " + other + "[" + String(row) + ", " + String(Int(column[0])) + "] is nonzero.")
+    _ = first^
+
+
+def wide_places_kernel(src: I32Ptr, dst: MutPointer[Int64, MutAnyOrigin], count: Int64):
+    var t = _gid()
+    if t < Int(count):
+        dst.unsafe_store(t, Int64(src.unsafe_load(t)))
+
+
+def places_out(src: I32Ptr, dst: Int, count: Int) raises:
+    """The run's `count` int32 offsets as the answer's int64 ones at device `dst`. Waits."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    ctx.enqueue_function[wide_places_kernel](src, MutPointer[Int64, MutAnyOrigin](unsafe_from_address=dst), Int64(count),
+                                             grid_dim=_grid(count), block_dim=GE_TPB)
+    ctx.synchronize()
+
+
 struct HomeSides(Movable):
     """A sparse right side as a host caller gives it. Its values are a column's entries beside host index arrays, which the
     admission sorts and sums on the host (decomposition/sparse_matrix64.mojo `sp_admit`): lent ones come home once, others
@@ -206,6 +274,12 @@ struct HomeSides(Movable):
         self.desc[_DESC_DATA] = Int64(Int(self.words.unsafe_ptr()))
         self.desc[_DESC_DTYPE] = Int64(dtype)
         b.address = Int(self.desc.unsafe_ptr())
+
+    def take_dense(mut self, mut x: SfArray) raises:
+        """A dense array on the device (`sides_there` has asked, and taken its mark off) brought home, for a call whose other
+        matrix is read on the host."""
+        self.words = lent_home(x.address, (2 if x.dtype == MEMBER_F64 else 1) * x.count())
+        x.address = Int(self.words.unsafe_ptr())
 
     def take_structure(mut self, mut x: SfArray) raises:
         """`take` for a caller that reads the matrix' structure alone: values that lie on the device are left there, and

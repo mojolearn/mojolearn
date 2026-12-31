@@ -11,7 +11,7 @@ docstring); this check makes the door's decisions through the same typed functio
 (bindings/stats_tests_run.mojo `st_mwu_words`, `st_signed_rank_hw`, `st_trim_sizes`, `st_check_sets`,
 `st_multitest_method`, `st_multitest_levels`), builds the same program (`rank_sum_stage`, `signed_rank_stage`,
 `ttest_ind_stage`, `ttest_one_stage`), runs it on the host program runner (x_prep/host/program.mojo, the units the
-device launches one thread each), takes the float64 tails (`st_rank_tails`, `st_t_tails`), or runs the corrections'
+device launches one thread each), takes the float64 tails (the program's last stage, x_prep/stats_finish.mojo), or runs the corrections'
 host column (x_prep/host/padjust_host.mojo, SC_OP_PADJUST and SC_OP_MULTITEST), and compares every output with the
 case's tolerance and reason. nan_policy='raise' refuses as the door does, from the program's NaN flag. The files are
 independent units across the host cores (`check_cases`).
@@ -20,6 +20,7 @@ independent units across the host cores (`check_cases`).
 """
 from std.memory import bitcast
 from std.testing import TestSuite
+from checks.native_tests.stats_tails_host import host_rank_tails, host_t_tails
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
@@ -29,8 +30,7 @@ from x_prep.host.program import run_program_host_ptr
 from x_prep.host.padjust_host import sc_padjust_host, sc_multitest_host
 from x_prep.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
 from x_prep.stats_tests_run import (
-    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
-    st_t_tails, st_mwu_words, st_signed_rank_hw, st_trim_sizes, st_check_sets, st_multitest_method,
+    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_mwu_words, st_signed_rank_hw, st_trim_sizes, st_check_sets, st_multitest_method,
     st_multitest_levels,
 )
 from x_prep.stats_tests import (
@@ -138,10 +138,7 @@ def _rank_tails(c: OracleCase, arena: List[Float32], plan: StPlan, alt: Int) rai
     """statistic, p-value, z of every feature (the door's `_publish_rank`)."""
     _raise_nan(c, arena, plan)
     var d = c.items
-    var vals = List[Float64](length=3 * d, fill=0.0)
-    var base = Int(vals.unsafe_ptr())
-    st_rank_tails(Int(arena.unsafe_ptr()), plan.out, d, alt, _F64P(unsafe_from_address=base),
-                  _F64P(unsafe_from_address=base + 8 * d), _F64P(unsafe_from_address=base + 16 * d))
+    var vals = host_rank_tails(arena, plan.out, d, alt)
     var out = List[List[Float64]]()
     out.append(_block(vals, 0, d))
     out.append(_block(vals, d, d))
@@ -153,8 +150,7 @@ def _t_tails(c: OracleCase, arena: List[Float32], plan: StPlan, alt: Int) raises
     """statistic, p-value, df, standard error, estimate of every feature (the door's `_publish_t`)."""
     _raise_nan(c, arena, plan)
     var d = c.items
-    var vals = List[Float64](length=5 * d, fill=0.0)
-    st_t_tails(Int(arena.unsafe_ptr()), plan.out, d, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
+    var vals = host_t_tails(arena, plan.out, d, alt)
     var out = List[List[Float64]]()
     for k in range(5):  # small-loop(five result blocks)
         out.append(_block(vals, k * d, d))

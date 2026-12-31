@@ -19,15 +19,15 @@ diff --git a/spatial/points_cells.mojo b/spatial/points_cells.mojo
              least = total
              at = j
      nearest[unsafe_offset=i] = least
-@@ -335,7 +335,7 @@
+@@ -486,7 +486,7 @@
      var s = ddiv(both[0], size)
      var c = both[1]
      for k in range(d):  # the point's coordinates
--        dst[unsafe_offset=i * d + k] = dcanon(dadd(dmul(first[unsafe_offset=k], c), dmul(across[unsafe_offset=k], s)))
-+        dst[unsafe_offset=i * d + k] = dcanon(dsub(dmul(first[unsafe_offset=k], c), dmul(across[unsafe_offset=k], s)))  # SABOTAGE (w804-spatial-points-answers; recut by lane w807)
+-        dst[unsafe_offset=i * d + k] = dcanon(dadd(dmul(w[unsafe_offset=2 * d + k], c), dmul(w[unsafe_offset=3 * d + k], s)))
++        dst[unsafe_offset=i * d + k] = dcanon(dsub(dmul(w[unsafe_offset=2 * d + k], c), dmul(w[unsafe_offset=3 * d + k], s)))  # SABOTAGE (w804-spatial-points-answers; recut by lanes w807, w1282)
 
 
- def slerp_kernel(
+ def slerp_kernel(count: Int64, d: Int32, angle: UInt64, size: UInt64, still: Int32, t: _U64P, w: _U64P, dst: _U64P):
 diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
 --- a/spatial/points_fn_entry.mojo
 +++ b/spatial/points_fn_entry.mojo

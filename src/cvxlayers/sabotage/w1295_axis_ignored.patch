@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cvxlayers_fn_entry.mojo b/cvxlayers/cvxlayers_fn_entry.mojo
+--- a/cvxlayers/cvxlayers_fn_entry.mojo
++++ b/cvxlayers/cvxlayers_fn_entry.mojo
+@@ -391,3 +391,3 @@
+     for k in range(dim + 1, rank):  # small-loop(the array's axes)
+-        step *= shape[k]
++        step *= min(shape[k], 1)  # SABOTAGE (w1295-axis-ignored)
+     var v = reader.array(G_P)

@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cvxlayers_fn_entry.mojo b/cvxlayers/cvxlayers_fn_entry.mojo
+--- a/cvxlayers/cvxlayers_fn_entry.mojo
++++ b/cvxlayers/cvxlayers_fn_entry.mojo
+@@ -136,3 +136,3 @@
+         var shape = self.core(k, 2, name, String("(rows, ") + String(n) + ")")
+-        if shape[1] != n:
++        if shape[1] < n:  # SABOTAGE (w1295-columns-unchecked)
+             raise Error("ValueError: " + self.where + ": " + name + " must have a column for each of the " + String(n) + " variables, got "

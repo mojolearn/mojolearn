@@ -25,10 +25,14 @@ THE PLAN, int32 words the caller makes once: the broadcast shape (rank words; th
 FORM 0 and the box's own number of them for the others, where its highs begin), then the step of x along each axis and
 the step of y (0 where an array has one value for the whole axis). No state."""
 from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer
+from core.atan_d64 import datan2_words
+from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.d64_words import (
-    D64_NAN, D64_ZERO, dabs, dadd, dcanon, ddiv, dgt, disnan, dlt, dmax, dmul, dpow, dsqrt, dsub,
+    D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, disnan, dle, dlt, dmax, dmul, dpow, dsqrt, dsub, dw,
 )
 from core.device_lent import answer_land, answer_words, lent_words
+from core.fn_entry_kit import fn_lent
 from core.host_column import host_items
 from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -318,65 +322,211 @@ def hausdorff_fold(n: Int, m: Int, d: Int, u: Int, v: Int, lent: Int, mut rows: 
 
 # ---------------------------------------------------------------- the points of an arc
 # scipy.spatial.geometric_slerp: point i of the arc is first cos(t_i angle) + across sin(t_i angle) / size, of two unit
-# directions the caller makes once from the arc's ends (d numbers each: a loop over one point's coordinates, not over
-# data). One item a point on both columns.
+# directions made once from the arc's ends (`arc_ends`: a loop over one point's coordinates, not over data). One item a
+# point on both columns.
+#
+# THE ARC'S WORDS (`ArcEnds`): the start (d), the end (d), the two directions first and across (d each), then what
+# `arc_ends` says of them: ARC_* marks as a whole number, the arc's angle, the size of `across`. Ends that lie on the device
+# are read there and the directions stay there; of the ends themselves nothing comes home but those three words. Ends the host
+# has are worked out by the same body on the host.
+
+comptime ARC_SAME = UInt64(1)  # the two ends are one point
+comptime ARC_OFF = UInt64(2)  # an end is not on the unit sphere
+comptime ARC_ANTIPODES = UInt64(4)  # they are opposite, within the tolerance
+comptime _ARC_TOLD = 3
+comptime _ONE_E_MINUS_9 = dw(1e-9)
+comptime _TWO_POW_MINUS_24 = dw(5.9604644775390625e-08)
 
 
 @always_inline
-def slerp_item[ot: Origin, of: Origin, oa: Origin, od: MutOrigin, //](
-    i: Int, d: Int, angle: UInt64, size: UInt64, still: Bool, t: Pointer[UInt64, ot], first: Pointer[UInt64, of],
-    across: Pointer[UInt64, oa], dst: MutPointer[UInt64, od],
+def _arc_dot[ow: MutOrigin, //](d: Int, w: MutPointer[UInt64, ow], u: Int, v: Int) -> UInt64:
+    var total = D64_ZERO
+    for k in range(d):  # one point's coordinates
+        total = dadd(total, dmul(w[unsafe_offset=u + k], w[unsafe_offset=v + k]))
+    return total
+
+
+@always_inline
+def _arc_less[ow: MutOrigin, //](d: Int, w: MutPointer[UInt64, ow], v: Int, q: Int):
+    """The d words at v without their part along the unit vector at q, taken away twice."""
+    for _ in range(2):
+        var along = _arc_dot(d, w, v, q)
+        for k in range(d):  # one point's coordinates
+            w[unsafe_offset=v + k] = dsub(w[unsafe_offset=v + k], dmul(along, w[unsafe_offset=q + k]))
+
+
+@always_inline
+def _on_sphere[ow: MutOrigin, //](d: Int, w: MutPointer[UInt64, ow], v: Int, norm: UInt64) -> Bool:
+    """Whether a point of length `norm` is taken for one of the unit sphere: SciPy's test, 1e-9 of 1; and of a point whose
+    coordinates are all float32 numbers the distance that rounding alone leaves (audit w1097a: SciPy converts to float64
+    first and then refuses nearly every unit vector that was normalized in float32, which is every one a session has). In
+    float32, u = 2^-24, the sum of d squares, its root and a division are each right to a factor (1 +- u) a step: the length
+    is within (d / 2 + 2) u of 1, and twice that is taken. Only a point past SciPy's test is looked at."""
+    var off = dabs(dsub(norm, D64_ONE))
+    if dle(off, _ONE_E_MINUS_9):
+        return True
+    for k in range(d):  # one point's coordinates
+        if f32_to_f64_bits(UInt64(f64_to_f32_bits(w[unsafe_offset=v + k]))) != w[unsafe_offset=v + k]:
+            return False
+    return dle(off, dmul(dfrom_int(d + 4), _TWO_POW_MINUS_24))
+
+
+@always_inline
+def arc_ends[ow: MutOrigin, //](d: Int, tol: UInt64, w: MutPointer[UInt64, ow]):
+    """The arc's directions and its three words of the two ends in `w` (THE ARC'S WORDS)."""
+    var first = 2 * d
+    var across = 3 * d
+    var told = 4 * d
+    var same = True
+    for k in range(d):  # one point's coordinates
+        same = same and deq(w[unsafe_offset=k], w[unsafe_offset=d + k])
+        w[unsafe_offset=first + k] = w[unsafe_offset=k]
+        w[unsafe_offset=across + k] = D64_ZERO
+    w[unsafe_offset=told] = ARC_SAME
+    w[unsafe_offset=told + 1] = D64_ZERO
+    w[unsafe_offset=told + 2] = D64_ONE
+    if same:  # (the point itself for every t: no angle is read)
+        return
+    var n1 = dsqrt(_arc_dot(d, w, 0, 0))
+    var n2 = dsqrt(_arc_dot(d, w, d, d))
+    if not (_on_sphere(d, w, 0, n1) and _on_sphere(d, w, d, n2)):
+        w[unsafe_offset=told] = ARC_OFF
+        return
+    var gap = D64_ZERO
+    for k in range(d):  # one point's coordinates
+        var between = dsub(w[unsafe_offset=k], w[unsafe_offset=d + k])
+        gap = dadd(gap, dmul(between, between))
+    var opposite = dle(dabs(dsub(dsqrt(gap), D64_TWO)), tol)
+    w[unsafe_offset=told] = ARC_ANTIPODES if opposite else UInt64(0)
+    for k in range(d):  # one point's coordinates
+        w[unsafe_offset=first + k] = ddiv(w[unsafe_offset=k], n1)
+        w[unsafe_offset=across + k] = w[unsafe_offset=d + k]
+    _arc_less(d, w, across, first)
+    var size = dsqrt(_arc_dot(d, w, across, across))
+    # the angle from the end's parts along the start and across it
+    w[unsafe_offset=told + 1] = datan2_words(dmul(n1, size), _arc_dot(d, w, 0, d))
+    if deq(size, D64_ZERO):
+        # opposite points: the path goes by the axis on which the start is smallest
+        var axis = 0
+        for k in range(d):  # one point's coordinates
+            if dlt(dabs(w[unsafe_offset=first + k]), dabs(w[unsafe_offset=first + axis])):
+                axis = k
+        for k in range(d):  # one point's coordinates
+            w[unsafe_offset=across + k] = D64_ONE if k == axis else D64_ZERO
+        _arc_less(d, w, across, first)
+        size = dsqrt(_arc_dot(d, w, across, across))
+    w[unsafe_offset=told + 2] = size
+
+
+def arc_kernel(d: Int32, tol: UInt64, w: _U64P):
+    """One thread: an arc has one pair of ends."""
+    if Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x) == 0:
+        arc_ends(Int(d), tol, w)
+
+
+struct ArcEnds(Movable):
+    """The words of one arc, on the device where an end lies there, else on the host, and the three `arc_ends` tells."""
+    var d: Int
+    var words: List[UInt64]
+    var there: List[DeviceBuffer[DType.uint64]]  # one, where an end lies on the device
+    var marks: UInt64
+    var angle: UInt64
+    var size: UInt64
+
+    def __init__(out self, d: Int, tol: UInt64, start: Int, start_there: Bool, end: Int, end_there: Bool) raises:
+        """The ends' d words at the addresses `start` and `end`. Waits where one lies on the device."""
+        self.d = d
+        self.words = List[UInt64]()
+        self.there = List[DeviceBuffer[DType.uint64]]()
+        var told: List[UInt64]
+        if start_there or end_there:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+            else:
+                var ctx = process_ctx[DISTANCE_CTX_SLOT]()
+                var w = ctx.enqueue_create_buffer[DType.uint64](4 * d + _ARC_TOLD)
+                var one = lent_words[DType.uint64](ctx, start, d, start_there)
+                var other = lent_words[DType.uint64](ctx, end, d, end_there)
+                var one_place = w.create_sub_buffer[DType.uint64](0, d)
+                var other_place = w.create_sub_buffer[DType.uint64](d, d)
+                ctx.enqueue_copy(dst_buf=one_place, src_buf=one)
+                ctx.enqueue_copy(dst_buf=other_place, src_buf=other)
+                ctx.enqueue_function[arc_kernel](Int32(d), tol, w.unsafe_ptr(), grid_dim=1, block_dim=1)
+                var part = w.create_sub_buffer[DType.uint64](4 * d, _ARC_TOLD)
+                told = transfer_download_list[DType.uint64](ctx, part, _ARC_TOLD)
+                _ = one^  # read by the copies the wait above ended
+                _ = other^
+                _ = one_place^
+                _ = other_place^
+                _ = part^
+                self.there.append(w^)
+        else:
+            self.words.extend(fn_lent[DType.uint64](start, d))
+            self.words.extend(fn_lent[DType.uint64](end, d))
+            self.words.resize(4 * d + _ARC_TOLD, UInt64(0))
+            arc_ends(d, tol, self.words.unsafe_ptr())
+            told = [self.words[4 * d], self.words[4 * d + 1], self.words[4 * d + 2]]
+        self.marks = told[0]
+        self.angle = told[1]
+        self.size = told[2]
+
+
+@always_inline
+def slerp_item[ot: Origin, ow: Origin, od: MutOrigin, //](
+    i: Int, d: Int, angle: UInt64, size: UInt64, still: Bool, t: Pointer[UInt64, ot], w: Pointer[UInt64, ow],
+    dst: MutPointer[UInt64, od],
 ):
-    """Point i of the arc; `still`: the arc's two ends are one point, which is every point of it whatever t says."""
+    """Point i of the arc whose words are `w`; `still`: the arc's two ends are one point, which is every point of it whatever
+    t says."""
     if still:
         for k in range(d):  # the point's coordinates
-            dst[unsafe_offset=i * d + k] = first[unsafe_offset=k]
+            dst[unsafe_offset=i * d + k] = w[unsafe_offset=2 * d + k]
         return
     var both = sx_sincos(dmul(t[unsafe_offset=i], angle))
     var s = ddiv(both[0], size)
     var c = both[1]
     for k in range(d):  # the point's coordinates
-        dst[unsafe_offset=i * d + k] = dcanon(dadd(dmul(first[unsafe_offset=k], c), dmul(across[unsafe_offset=k], s)))
+        dst[unsafe_offset=i * d + k] = dcanon(dadd(dmul(w[unsafe_offset=2 * d + k], c), dmul(w[unsafe_offset=3 * d + k], s)))
 
 
-def slerp_kernel(
-    count: Int64, d: Int32, angle: UInt64, size: UInt64, still: Int32, t: _U64P, first: _U64P, across: _U64P, dst: _U64P
-):
+def slerp_kernel(count: Int64, d: Int32, angle: UInt64, size: UInt64, still: Int32, t: _U64P, w: _U64P, dst: _U64P):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(count):
-        slerp_item(i, Int(d), angle, size, still != 0, t, first, across, dst)
+        slerp_item(i, Int(d), angle, size, still != 0, t, w, dst)
 
 
-def slerp_fold(
-    count: Int, d: Int, angle: UInt64, size: UInt64, still: Bool, t: Int, first: List[UInt64], across: List[UInt64],
-    dst: Int, lent: Bool,
-) raises:
+def slerp_fold(count: Int, arc: ArcEnds, t: Int, t_there: Bool, dst: Int, dst_there: Bool) raises:
     """`count` points of an arc (d float64 words each) to the address `dst`: `t` is the address of the count parts of the
-    angle; `lent`: t and dst are device memory. On this library's column."""
+    angle; `_there`: the address is device memory. On this library's column."""
     if count <= 0:
         return
+    var d = arc.d
+    var still = arc.marks == ARC_SAME
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var ctx = process_ctx[DISTANCE_CTX_SLOT]()
-        var dt = lent_words[DType.uint64](ctx, t, count, lent)
-        var df = transfer_upload_list[DType.uint64](ctx, first, d, d)
-        var da = transfer_upload_list[DType.uint64](ctx, across, d, d)
-        var found = answer_words[DType.uint64](ctx, dst, count * d, lent)
+        var dt = lent_words[DType.uint64](ctx, t, count, t_there)
+        var words: DeviceBuffer[DType.uint64]
+        if len(arc.there) > 0:
+            words = arc.there[0].create_sub_buffer[DType.uint64](0, 4 * d + _ARC_TOLD)  # a view: `arc` owns them
+        else:
+            words = transfer_upload_list[DType.uint64](ctx, arc.words, len(arc.words), len(arc.words))
+        var found = answer_words[DType.uint64](ctx, dst, count * d, dst_there)
         ctx.enqueue_function[slerp_kernel](
-            Int64(count), Int32(d), angle, size, Int32(1) if still else Int32(0), dt.unsafe_ptr(), df.unsafe_ptr(),
-            da.unsafe_ptr(), found.unsafe_ptr(), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
-        answer_land(ctx, found, dst, count * d, lent, MEMBER_F64)
+            Int64(count), Int32(d), arc.angle, arc.size, Int32(1) if still else Int32(0), dt.unsafe_ptr(), words.unsafe_ptr(),
+            found.unsafe_ptr(), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
+        answer_land(ctx, found, dst, count * d, dst_there, MEMBER_F64)
         ctx.synchronize()
         _ = dt^  # read by the launch: named after the wait (AGENTS.md part 6)
-        _ = df^
-        _ = da^
+        _ = words^
         _ = found^
     else:
         var pt = _HostU64(unsafe_from_address=t)
-        var pf = first.unsafe_ptr()
-        var pa = across.unsafe_ptr()
+        var pw = arc.words.unsafe_ptr()
         var pd = _HostU64(unsafe_from_address=dst)
+        var angle = arc.angle
+        var size = arc.size
 
-        def one(i: Int) {imm pt, imm pf, imm pa, imm pd, imm d, imm angle, imm size, imm still}:
-            slerp_item(i, d, angle, size, still, pt, pf, pa, pd)
+        def one(i: Int) {imm pt, imm pw, imm pd, imm d, imm angle, imm size, imm still}:
+            slerp_item(i, d, angle, size, still, pt, pw, pd)
 
         host_items(one, count, count * d * 16)

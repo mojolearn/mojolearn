@@ -1,5 +1,5 @@
 function varargout = bei_zeros(varargin)
-%BEI_ZEROS  The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+%BEI_ZEROS  The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros). nt, which says how long the answer is, is read on the host.
 %   [result] = mojolearn.special.bei_zeros(nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many, one whole number from 1 to 1000000.

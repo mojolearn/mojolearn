@@ -11,10 +11,10 @@
       "dims": {}
     },
     "arrays": {
-      "a0": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes, (n,), all different."},
-      "dy": {"role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The gradient of the function's answer, of that answer's shape."},
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The points that were asked for."},
-      "a3": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64"], "dtype_pack": {"int": 83}, "doc": "The nodes' weights, (n,)."}
+      "a0": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The nodes, (n,), all different."},
+      "dy": {"role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The gradient of the function's answer, of that answer's shape."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The points that were asked for."},
+      "a3": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 83}, "doc": "The nodes' weights, (n,)."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -42,7 +42,7 @@
       "entry": {"operation": 99},
       "arrays": [
         "dy",
-        {"like": "a0", "name": "y", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The data points, (n, D)."},
+        {"like": "a0", "name": "y", "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The data points, (n, D)."},
         {"like": "x", "doc": "The points that were asked for, (m, D)."},
         {"like": "a3", "name": "smoothing_points", "doc": "The smoothing of each data point, (n,), in place of `smoothing`."}
       ],
@@ -63,8 +63,8 @@
       "signature": ["points", "xi", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradient", "device"],
       "entry": {"operation": 100},
       "arrays": [
-        {"like": "a0", "name": "points", "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The points of the data, (n, D), D from 2 to 10."},
-        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "device_read": ["F64"], "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
+        {"like": "a0", "name": "points", "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The points of the data, (n, D), D from 2 to 10."},
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "device_read": ["F64", "F32"], "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
         {"name": "simplices", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "positions": true, "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["I64"], "dtype_pack": {"int": 83}, "doc": "The triangulation that a LinearNDInterpolator of the points holds (its simplices), or None to make it in this call."},
         {"name": "neighbors", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "positions": true, "positions_none": true, "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["I64"], "dtype_pack": {"int": 84}, "doc": "The simplices beside each one, as the fit answered them."}
       ],

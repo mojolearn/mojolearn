@@ -54,7 +54,7 @@ from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,
     welch_centre, welch_sxx, sig_program_read, sig_program_count, SIG_AVG_MEDIAN, SIG_ON_ANSWER, SIG_ON_SECOND,
-    SIG_ON_STATE, SIG_ON_X,
+    SIG_ON_STATE, SIG_ON_TABLES, SIG_ON_X,
 )
 from signal.changepoint import (
     pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
@@ -753,6 +753,13 @@ def _operand(ctx: DeviceContext, p: SigProgram, place: Int, addr: Int, count: In
     return _up(ctx, addr, count)
 
 
+def _table(ctx: DeviceContext, p: SigProgram, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up` of a filter's table, or the view of one made on the device (lane w1281); an absent one is `_up`'s one word."""
+    if p.there(SIG_ON_TABLES) and addr != 0 and count > 0:
+        return device_view[DType.float32](ctx, addr, count)
+    return _up(ctx, 0 if p.there(SIG_ON_TABLES) else addr, count)
+
+
 def _operand64(ctx: DeviceContext, p: SigProgram, place: Int, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
     """`_up64` of an operand, or the view of one lent on the device."""
     if p.there(place):
@@ -842,9 +849,9 @@ def sig_run_device(p: SigProgram) raises:
     var lines = p.lines()
     var per_line = p.states()
     var x = _operand(ctx, p, SIG_ON_X, p.x, lines * p.n)
-    var b = _up(ctx, p.b, p.coef_words())
-    var a = _up(ctx, p.a, p.nc if p.a != 0 else 0)
-    var zic = _up(ctx, p.c, per_line if p.c != 0 else 0)
+    var b = _table(ctx, p, p.b, p.coef_words())
+    var a = _table(ctx, p, p.a, p.nc if p.a != 0 else 0)
+    var zic = _table(ctx, p, p.c, per_line if p.c != 0 else 0)
     var zi = _operand(ctx, p, SIG_ON_STATE, p.zi, lines * per_line if p.zi != 0 else 0)
     var out_words = lines * p.n_out
     var every = p.every()
@@ -1436,13 +1443,13 @@ def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
     var order = p.nc - 1
     var tab_words = max(2 * order * gust_rows(p.n, p.w21), 1)
     var x = _operand(ctx, p, SIG_ON_X, p.x, lines * p.n)
-    var b = _up(ctx, p.b, p.nc)
-    var a = _up(ctx, p.a, p.nc)
+    var b = _table(ctx, p, p.b, p.nc)
+    var a = _table(ctx, p, p.a, p.nc)
     var pt = ctx.enqueue_create_buffer[DType.float32](tab_words)
     var wt = ctx.enqueue_create_buffer[DType.float32](tab_words)
     var hold = List[DeviceBuffer[DType.uint64]]()
     if order > 0:  # a filter of order 0 has no state: `gust_line` reads no table word
-        gust_tables_device(ctx, p.w22, p.nc, p.n, p.w21, pt, wt, hold)
+        gust_tables_device(ctx, p.w22, p.there(SIG_ON_TABLES), p.nc, p.n, p.w21, pt, wt, hold)
     var out_words = lines * p.n
     var y = _answer(ctx, p, p.y, out_words)
     var st = ctx.enqueue_create_buffer[DType.float32](max(lines * order, 1))

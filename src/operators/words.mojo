@@ -35,6 +35,10 @@ operator from a matrix by the dtype word of its request). A whole number is its 
                     stands in column c of diagonal offsets[j], a cell outside the matrix is read by nothing (scipy's dia form)
       ON_BLOCKED    a block's rows and columns, how many blocks, the offsets of the rows of blocks, the column of blocks of each, the
                     blocks one after another by rows (float32): scipy's bsr form
+      ON_HELD       a form (HELD_*), a slot of the resident store, the device address of its words (low, high): a dense matrix by
+                    rows, or a diagonal, of a call that was lent it on the device. The words name it, and none of its numbers is
+                    among them. The RESULT that answered the operator keeps the slot (operators/held.mojo); once that is gone, or
+                    in another library, the operator is refused in words, never read (`operator_held_live`)
 
 WAYS says which products an operator has: OW_FORWARD (A x), OW_ADJOINT (A^T y). A node's are its children's: a program
 without an adjoint one makes every sum, product and power that holds it one without, and the transpose of it one that has
@@ -45,10 +49,13 @@ shape, how deep the nodes stand (OW_NESTED: the walks of a tree call themselves)
 cores), and of a plan that every instruction writes the words after the last one's and reads words written before it or
 constants, as the lowering makes them (`_plan_whole`). What is checked here is read without a test in every product.
 
-Host code, once a call, never in an iteration. A LEAF: the words of a plan and of a CSR's structure alone. State: none."""
+Host code, once a call, never in an iteration. A LEAF: the words of a plan and of a CSR's structure, and the resident store
+that an ON_HELD node names. State: none."""
 from std.memory import bitcast
 from core.csr_structure_check import CSR_STRUCTURE_OK, csr_structure_code, csr_structure_words
 from core.fn_entry_kit import fn_lent
+from core.fold_x_device import FOLD_X_STORE
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.sparse_admit import SparseCsr32, sparse_csr_descriptor
 from usermodel.words import (
     UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UH_VERSION, UH_WORDS, UI_A,
@@ -90,6 +97,17 @@ comptime ON_AUGMENTED = 12
 comptime ON_CYCLE = 13
 comptime ON_BANDED = 14
 comptime ON_BLOCKED = 15
+comptime ON_HELD = 16
+
+# what an ON_HELD node holds, from its body on
+comptime OH_FORM = 0
+comptime OH_SLOT = 1
+comptime OH_LOW = 2
+comptime OH_HIGH = 3
+comptime OH_HEAD = 4
+
+comptime HELD_DENSE = 1
+comptime HELD_DIAGONAL = 2
 
 # what an ON_CYCLE node holds, from its body on
 comptime OC_LEVELS = 0
@@ -248,6 +266,50 @@ def operator_diagonal(values: Int, n: Int) raises -> List[UInt32]:
     return w^
 
 
+def operator_held(form: Int, rows: Int, cols: Int, slot: Int, address: Int) raises -> List[UInt32]:
+    """The operator of the matrix (HELD_DENSE) or the diagonal in slot `slot` of the resident store, whose words begin at
+    device `address`."""
+    var w = _opened(ON_HELD, rows, cols, OW_BOTH, OH_HEAD)
+    w.append(_int_word(form))
+    w.append(_int_word(slot))
+    w.append(UInt32(address & 0xFFFFFFFF))
+    w.append(UInt32((address >> 32) & 0xFFFFFFFF))
+    return w^
+
+
+@always_inline
+def held_address(p: OpWords, at: Int) -> Int:
+    """The device address of the numbers of the ON_HELD node at word `at`."""
+    var body = at + ON_HEAD
+    return Int(p[unsafe_offset=body + OH_LOW]) | (Int(p[unsafe_offset=body + OH_HIGH]) << 32)
+
+
+def operator_held_live(p: OpWords, at: Int, who: String, what: String) raises:
+    """Refuses an ON_HELD node whose slot is gone, too short, or not where the words say: a slot's number holds how often it was
+    handed out (core/device_store.mojo), and its address is asked beside it. Host words alone; once a call."""
+    var body = at + ON_HEAD
+    var rows = op_int(p, at + ON_ROWS)
+    var words = rows * op_int(p, at + ON_COLS) if op_int(p, body + OH_FORM) == HELD_DENSE else rows
+    var live = False
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        try:
+            live = Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(op_int(p, body + OH_SLOT), words)) == held_address(p, at)
+        except:
+            pass  # (a slot already freed: refused below, in this function's words)
+    if not live:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the linear operator given as " + what + " was made of a "
+            + "matrix on the device, which went with the session, or the library, it was made in: make it again there")
+
+
+def operator_held_dense(a: OperatorView) -> Int:
+    """The device address of the dense float32 matrix, by rows, that the operator is and no more; 0: it is another. A
+    function then reads it as it reads any matrix on the device, bit for bit (`operator_as_matrix`'s twin)."""
+    var p = op_words(a.address)
+    if a.kind() != ON_HELD or op_int(p, OW_HEAD + ON_HEAD + OH_FORM) != HELD_DENSE:
+        return 0
+    return held_address(p, OW_HEAD)
+
+
 def operator_identity(n: Int) raises -> List[UInt32]:
     return _opened(ON_IDENTITY, n, n, OW_BOTH, 0)
 
@@ -308,7 +370,7 @@ def operator_programs(p: OpWords, count: Int) -> List[Int]:
             found.append(at)
         if kind == ON_SCALED or kind == ON_POWER or kind == ON_BLOCKS:
             at += ON_HEAD + 1  # (its first child)
-        elif kind <= ON_PROGRAM or kind >= ON_CYCLE:  # (a cycle holds matrices and diagonals alone; the last two hold no node)
+        elif kind <= ON_PROGRAM or kind >= ON_CYCLE:  # (a cycle holds matrices and diagonals alone; the last three hold no node)
             at += op_int(p, at + ON_WORDS)
         else:
             at += ON_HEAD
@@ -642,6 +704,11 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
         fine = rows == cols and size == ON_HEAD + rows and ways == OW_BOTH
     elif kind == ON_IDENTITY:
         fine = rows == cols and size == ON_HEAD and ways == OW_BOTH
+    elif kind == ON_HELD:
+        var form = op_int(p, body) if body < stop else 0
+        fine = size == ON_HEAD + OH_HEAD and ways == OW_BOTH and (form == HELD_DENSE or (form == HELD_DIAGONAL and rows == cols))
+        if fine:
+            operator_held_live(p, at, who, what)
     elif kind == ON_BANDED:
         # (an offset may be any number: the product asks each place whether it is inside)
         var diagonals = op_int(p, body) if body < stop else -1

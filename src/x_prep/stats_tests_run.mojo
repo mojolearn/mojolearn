@@ -4,17 +4,17 @@
 their x_prep programs (units in x_prep/stats_tests.mojo and rank_genes_groups' x_prep/markers.mojo).
 
 The door (bindings/stats_tests_native_door.mojo) is UNPACK (the operands as float32 words with their strides,
-the method words), then ONE program built here and run, then the float64 tails (core/tails64.mojo), then PACK. No builder reads a field, a mode or an entry
+the method words), then ONE program built here, the float64 tails its last stage, and run, then PACK. No builder reads a field, a mode or an entry
 table; no Python import (tools/python_free_dirs.sh). Every stage's units are the features (or the p-values), one
 thread each; staging is a handful of words per stage, and the operands go to the device once.
 """
-from std.memory import bitcast
 from x_prep.preprocessing_program import prep_program_stage
 from core.host_column import host_items
 from core.host_parallel import host_parallelize
 from core.msel_split_words import StResample  # audit layer-ens: moved there unchanged
-from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
+from core.prep_stage_words import FI_BASE
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.stats_finish import FI_RANK, FI_T
 from x_prep.stats_tests import (
     ST_GATHER2, ST_GATHER1, ST_SEG_SORT, ST_STATS, ST_RANKSUM, ST_ANY, ST_RS_SCORE, ST_SIGNED_RANK, ST_SR_SCORE,
     ST_TRIM_STATS, ST_T_SCORE, ST_RANK_BLOCKS, ST_T_BLOCKS,
@@ -23,14 +23,14 @@ from x_prep.stats_tests import (
     ST_P_T_FIN, ST_P_TRIM1, ST_P_TRIM2, ST_P_TRIM_FIN, ST_PREC,
     ST_F_OMIT, ST_R_W2, ST_R_SW, ST_R_IND, ST_R_FLIP, ST_R_T, ST_R_FIN, ST_R_CHUNK, ST_R_REC, ST_R_PERM, ST_R_MC,
     ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_SR_EXACT_MAX,
-    ST_ALT_LESS, ST_ALT_GREATER, ST_Z_WILCOX,
+    ST_Z_WILCOX,
 )
 from x_prep.arrangements import st_binom_fits, st_binom_upto
 from core.padjust_words import (
     ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
     MT_FDR_TSBKY, MT_FDR_GBS, MT_LFDR,
 )
-from checks.numerics import identical_pow64, identical_mul64
+from checks.numerics import identical_pow64
 from std.math import nan
 # lane stats-resample-1: the resample family's stream keys (FNV of the seed and the kind byte, host only)
 from core.resample_index_map import (
@@ -41,9 +41,7 @@ from core.resample_index_map import (
 #: host's split column sort, x_prep/host/sort.mojo)
 comptime OP_SORT_COLS = 0
 
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 @fieldwise_init
@@ -363,7 +361,8 @@ def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bo
                     pop: StOperand, pop_given: Bool, pop_value: Float64, par: Int = 0) -> StPlan:
     """ttest_1samp (x against popmean) / ttest_rel (the differences x - y against 0): the one-sample gather, the
     group statistics of the differences against an empty reference group, then the one-sample score. `pop`: a
-    per-feature popmean array (pop_given, n == d words), else the one value `pop_value` (or 0 for ttest_rel)."""
+    popmean array of the caller's (pop_given: feature c's at word c * si, so si 0 is one value for all), else the one value
+    `pop_value` (or 0 for ttest_rel)."""
     var n = x.n
     var out = prog.alloc(ST_T_BLOCKS * d)
     var anyw = prog.alloc(1)
@@ -375,7 +374,7 @@ def ttest_one_stage(mut prog: EncProgram, x: StOperand, y: StOperand, paired: Bo
     var pop_stride = 0
     if pop_given:
         pop_at = enc_input(prog, pop.words, pop.owner)
-        pop_stride = 1
+        pop_stride = pop.si
     elif not paired:
         var one: List[Float64] = [pop_value]
         pop_at = prog.put_floats(one)
@@ -516,105 +515,23 @@ def resample_stage(mut prog: EncProgram, plan: StPlan, rs: StResample, test: Int
 # ---------------------------------------------------------------- the float64 tails (lane stats-kit-2)
 
 
-#: features per host task of the float64 tails (a few microseconds of series each: enough per task to cover the
-#: pool's hand-off, small enough that a wide batch fills every core)
-comptime ST_TAIL_CHUNK = 256
-#: THE TAILS' WORK, in scalar operations of about 1 ns (core/host_predict_threads.mojo HOST_MIN_TASK_WORK), counted from the cells
-#: (lane w962). Binary64 on 64-bit words: a sum or a product 20 to 45 integer steps, a division 200 to 300, a logarithm or an
-#: exponential 300 to 400. The normal tail (core/special_d64.mojo `sd_ndtr`): a rational form of some twenty products and sums, a
-#: division and an exponential
-comptime ST_NORMAL_TAIL_WORK = 2048
-#: Student's (core/tails_d64.mojo `d_student_p`): the incomplete beta's continued fraction, some ten to twenty terms of six
-#: divisions and twenty-seven products and sums each (about 2,400), after a front of three logarithms
-comptime ST_STUDENT_TAIL_WORK = 32768
+# (lane w1280: the last stage of the program, x_prep/stats_finish.mojo, on every column. They were passes of the host over the downloaded
+# TAIL WORDS, so a test of a sample on the device ended off it; the same bodies, core/tails_d64.mojo's.)
 
 
-@always_inline
-def _i64(arena: Int, at: Int) -> Int:
-    """The 64-bit integer at arena words at, at + 1 (low, high: `_sti64`, x_prep/stats_tests.mojo)."""
-    var w = _U32P(unsafe_from_address=arena)
-    var u = (UInt64(w[unsafe_offset=at + 1]) << UInt64(32)) | UInt64(w[unsafe_offset=at])
-    return Int(bitcast[DType.int64](u))
+def st_rank_tails(mut prog: EncProgram, plan: StPlan, d: Int, alt: Int) -> Int:
+    """A rank test's float64 answers, staged: the arena offset of d statistics, d p-values and d z statistics."""
+    var o = prog.alloc(6 * d)
+    prep_program_stage(prog.program, FI_BASE + FI_RANK, d, plan.out, d, alt, o, ST_TAIL_EXACT)
+    return o
 
 
-def st_tail_tasks(d: Int) -> Int:
-    return (d + ST_TAIL_CHUNK - 1) // ST_TAIL_CHUNK
-
-
-def st_rank_tails(arena: Int, base: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P, z: _F64P):
-    """A rank test's float64 outputs from THE TAIL WORDS, feature c of d: stat[c] and z[c] the float32 statistic and
-    z widened, pv[c] the exact count ratio (kind ST_TAIL_EXACT) or the normal tail of z by the alternative (NaN for
-    a NaN z). Chunks of ST_TAIL_CHUNK features across the host cores; each feature's words are read once."""
-    def task(i: Int) {imm arena, imm base, imm d, imm alt, imm stat, imm pv, imm z}:
-        var words = _F32P(unsafe_from_address=arena)
-        var lo = i * ST_TAIL_CHUNK
-        var hi = min(d, lo + ST_TAIL_CHUNK)
-        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            stat[unsafe_offset=c] = Float64(words[unsafe_offset=base + c])
-            var zc = Float64(words[unsafe_offset=base + 2 * d + c])
-            z[unsafe_offset=c] = zc
-            if Int(_U32P(unsafe_from_address=arena)[unsafe_offset=base + d + c]) == ST_TAIL_EXACT:
-                pv[unsafe_offset=c] = ratio_p(_i64(arena, base + 3 * d + 4 * c), _i64(arena, base + 3 * d + 4 * c + 2))
-            else:
-                pv[unsafe_offset=c] = normal_p(zc, alt)
-
-    host_parallelize(task, st_tail_tasks(d), ST_NORMAL_TAIL_WORK * d)
-
-
-def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals: _F64P, pw: Int = -1):
-    """A t-test's float64 outputs, five blocks of d (statistic, p-value, df, standard error, estimate): the float32
-    words widened, the p-value Student's tail of (t, df) by the alternative. Chunks across the host cores.
-    PERM (lane stats-resample-1, a compile-time variant, so the asymptotic callers' loop is the one it was): the
-    p-value is a resampling null's count over its total, the 64-bit integers at arena words pw + 4c (ST_R_FIN), one
-    float64 quotient clipped to 1 (NaN for a total of 0)."""
-    def task(i: Int) {imm arena, imm base, imm d, imm alt, imm vals, imm pw}:
-        var words = _F32P(unsafe_from_address=arena)
-        var lo = i * ST_TAIL_CHUNK
-        var hi = min(d, lo + ST_TAIL_CHUNK)
-        for c in range(lo, hi):  # driver-loop: over one chunk of features (the tested units, not samples)
-            var t = Float64(words[unsafe_offset=base + c])
-            var df = Float64(words[unsafe_offset=base + 2 * d + c])
-            vals[unsafe_offset=c] = t
-            comptime if PERM:
-                vals[unsafe_offset=d + c] = ratio_p(_i64(arena, pw + 4 * c), _i64(arena, pw + 4 * c + 2))
-            else:
-                vals[unsafe_offset=d + c] = student_p(t, df, alt)
-            vals[unsafe_offset=2 * d + c] = df
-            vals[unsafe_offset=3 * d + c] = Float64(words[unsafe_offset=base + 3 * d + c])
-            vals[unsafe_offset=4 * d + c] = Float64(words[unsafe_offset=base + 4 * d + c])
-
-    # (PERM: ten words moved and one quotient)
-    host_parallelize(task, st_tail_tasks(d), (64 if PERM else ST_STUDENT_TAIL_WORK) * d)
-
-
-def st_t_ci(dfp: _F64P, sep: _F64P, estp: _F64P, n: Int, alt: Int, level: Float64, outp: _F64P):
-    """TtestResult.confidence_interval's bounds (moved unchanged from the door's `stats_t_ci`, lane FW-FN1, wave 6):
-    SciPy's `_t_confidence_interval`, 'two-sided' the t quantiles at (1 - level) / 2 and (1 + level) / 2, 'less'
-    (-inf, the quantile at level), 'greater' (the quantile at 1 - level, inf); each times the standard error plus
-    the estimate; outp[k] the low bound, outp[n + k] the high one. One element per task chunk across the host
-    cores (the same chunks and tasks as before)."""
-    def task(i: Int) {imm outp, imm dfp, imm sep, imm estp, imm n, imm alt, imm level}:
-        var lo = i * ST_TAIL_CHUNK
-        var hi = min(n, lo + ST_TAIL_CHUNK)
-        for k in range(lo, hi):  # driver-loop: over one chunk of tested features (one interval each)
-            var q_lo: Float64
-            var q_hi: Float64
-            if alt == ST_ALT_LESS:
-                q_lo = -inf64()
-                q_hi = student_ppf(level, dfp[unsafe_offset=k])
-            elif alt == ST_ALT_GREATER:
-                q_lo = student_ppf(1.0 - level, dfp[unsafe_offset=k])
-                q_hi = inf64()
-            else:
-                var tp = (1.0 - level) / 2.0
-                q_lo = student_ppf(tp, dfp[unsafe_offset=k])
-                q_hi = student_ppf(1.0 - tp, dfp[unsafe_offset=k])
-            outp[unsafe_offset=k] = identical_mul64(q_lo, sep[unsafe_offset=k]) + estp[unsafe_offset=k]
-            outp[unsafe_offset=n + k] = identical_mul64(q_hi, sep[unsafe_offset=k]) + estp[unsafe_offset=k]
-
-    # a quantile: a start, then some eight of Student's tails; two of them for the two-sided interval
-    var quantiles = 1 if alt == ST_ALT_LESS or alt == ST_ALT_GREATER else 2
-    host_parallelize(task, st_tail_tasks(n), 8 * ST_STUDENT_TAIL_WORK * quantiles * n)
+def st_t_tails(mut prog: EncProgram, plan: StPlan, d: Int, alt: Int, pw: Int = -1) -> Int:
+    """A t-test's float64 answers, staged: the arena offset of five blocks of d (statistic, p-value, df, standard error, estimate).
+    `pw`: a resampled null's counts and totals (`resample_stage`); -1: Student's tail."""
+    var o = prog.alloc(10 * d)
+    prep_program_stage(prog.program, FI_BASE + FI_T, d, plan.out, d, alt, o, pw)
+    return o
 
 
 # ---------------------------------------------------------------- the tests' programs (lane FW-FN1, wave 6)
@@ -738,6 +655,10 @@ def st_check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
     return True
 
 
+#: the refusal of a p-value of 0 by method='lfdr'
+comptime ST_LFDR_ZERO: StaticString = "ValueError: multipletests: method 'lfdr' takes p-values above 0 (the density is estimated from the widths between them): Weights w must be strictly positive."
+
+
 def st_lfdr_check(src: _F64P, m: Int) raises:
     """method='lfdr': a p-value of 0 is refused, as SciPy's isotonic_regression refuses its weight, the width below it
     (`local_fdr_correction`). One pass over the host's cores."""
@@ -753,8 +674,7 @@ def st_lfdr_check(src: _F64P, m: Int) raises:
     host_items(task, len(zero), m)
     for c in range(len(zero)):  # small-loop(the chunks' flags)
         if zero[c]:
-            raise Error("ValueError: multipletests: method 'lfdr' takes p-values above 0 (the density is estimated from "
-                        + "the widths between them): Weights w must be strictly positive.")
+            raise Error(String(ST_LFDR_ZERO))
 
 
 def st_multitest_method(mtext: String) raises -> Int:

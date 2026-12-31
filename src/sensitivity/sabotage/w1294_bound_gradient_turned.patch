@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -142,3 +142,3 @@
+         for k in range(4):  # small-loop(the four numbers)
+-            var each = r.backward.mul(g, slopes[k])
++            var each = r.backward.mul(g, slopes[3 - k])  # SABOTAGE w1294-bound-gradient-turned
+             parts.append(r.backward.reshape(r.backward.sum(each, [0]), [d, 1]))

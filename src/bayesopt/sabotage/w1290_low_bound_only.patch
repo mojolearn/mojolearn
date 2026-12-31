@@ -1,0 +1,8 @@
+diff --git a/bayesopt/fit_cells.mojo b/bayesopt/fit_cells.mojo
+--- a/bayesopt/fit_cells.mojo
++++ b/bayesopt/fit_cells.mojo
+@@ -426,3 +426,3 @@
+                 over = dadd(over, dsub(low, y[unsafe_offset=o]))
+-            if dgt(y[unsafe_offset=o], high):
++            if dgt(low, high):  # SABOTAGE (w1290-low-bound-only)
+                 over = dadd(over, dsub(y[unsafe_offset=o], high))

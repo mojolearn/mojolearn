@@ -71,7 +71,7 @@
     },
     {
       "name": "iterate_structure",
-      "doc": "The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it).",
+      "doc": "The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which the filters read on the host, so it is read and answered there.",
       "signature": ["structure", "iterations", "origin", "*", "device"],
       "entry": {"operation": 42}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
       "arrays": [{"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The structuring element."}],

@@ -500,13 +500,14 @@ def gro_kernel(ids: MutPointer[UInt32, MutAnyOrigin], order: I32Ptr, count: Int6
         order.unsafe_store(t, Int32(ids.unsafe_load(t)))
 
 
-def grid_values[DEVICE: Bool](modes: GridModes[DEVICE], dst: Int) raises:
-    """The eigenvalues to `dst`, float64."""
-    sp_words(modes.values, modes.m, dst, False)  # (waits)
+def grid_values[DEVICE: Bool](modes: GridModes[DEVICE], dst: Int, there: Bool = False) raises:
+    """The eigenvalues to `dst` (there: the answer's own device memory), float64."""
+    sp_words(modes.values, modes.m, dst, False, there)  # (waits)
 
 
-def grid_vectors[DEVICE: Bool](grid: Grid, modes: GridModes[DEVICE], dst: Int) raises:
-    """The unit eigenvectors of `modes` as columns, (n, m), to `dst`, float64: each entry the product of its axes'."""
+def grid_vectors[DEVICE: Bool](grid: Grid, modes: GridModes[DEVICE], dst: Int, there: Bool = False) raises:
+    """The unit eigenvectors of `modes` as columns, (n, m), to `dst` (as `grid_values`'), float64: each entry the product of
+    its axes'."""
     var n = grid.n
     var m = modes.m
     var sizes = List[Float64](capacity=2 * grid.d)
@@ -517,7 +518,7 @@ def grid_vectors[DEVICE: Bool](grid: Grid, modes: GridModes[DEVICE], dst: Int) r
     var given = sp_sent64[DEVICE](sizes, len(sizes))
     var made = StWords[DType.uint64, DEVICE](n * m, 0, False)
     modes.run.formula[GR_VECTOR](n * m, 64 * grid.d, GridAt(grid.d, grid.ends, 0, m, 0), modes.places.at(), given.at(), made.at())
-    sp_words(made, n * m, dst, False)  # (waits)
+    sp_words(made, n * m, dst, False, there)  # (waits)
     _ = len(sizes)
     given.keep()
     modes.places.keep()

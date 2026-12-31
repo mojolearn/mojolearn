@@ -75,6 +75,7 @@ from core.admitted_values import admitted_values_finite, admitted_weights_word, 
 from core.arena_prog_run import MetricRoute
 from core.device_lent import lent_home
 from core.device_write import on_device
+from core.lent_wide import LentWide
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from metrics.metric_lent import CurveLent, MetricLent
 from metrics.metrics_exp_curve_run import (
@@ -123,6 +124,12 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+        var wide = LentWide(aa, na, pp, np)
+        if program == CV_AUC and not admitted:  # (auc's x and y, float32 or int32 on the device, widened there; ints 3 and 4
+            for v in range(2):  # small-loop(x and y): are their dtypes in this program alone)
+                wide.array(v, 3 + v, q[unsafe_offset=0] * max(q[unsafe_offset=1], 1))
+            a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=wide.aa)
+            q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=wide.pp)
         var n = q[unsafe_offset=0]
         var k = q[unsafe_offset=1]
         var form = q[unsafe_offset=2]
@@ -222,6 +229,7 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = curve_request_run(route, program, first_at, second_at, w, n, k, form, topk, q[unsafe_offset=4] != 0, threshold,
                                      slots, a[unsafe_offset=3], a[unsafe_offset=4], unheld)
         _ = lent^  # its slots and kept words were the run's
+        wide.keep()
         if not admitted and program == CV_AUC and word == CV_RESULT_NOT_MONOTONIC:
             # An outside caller (the C function call, lane P3-F1) gets the door's refusal itself
             # (bindings/metrics_exp_curve_door.mojo `_auc`: x printed as Python prints the float list); the door,

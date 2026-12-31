@@ -792,7 +792,9 @@ def _op_smacof(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rais
     if a[unsafe_offset=2] != 0:
         fit.put_matrix(String("init"), a[unsafe_offset=2], q[unsafe_offset=_M2_ROWS], q[unsafe_offset=_M2_COLS])
     var form = EstimatorForm(String("MDS"), String("smacof"), s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), fit.keys, fit.values)
+    var x = _form_x(form, a, q)
+    x.fit(form, 0, MemberMatrix(), fit.keys, fit.values)
+    x.keep()
     form.attribute(String("embedding_"), String("X"), fields)
     form.attribute(String("stress_"), String("stress"), fields)
     if q[unsafe_offset=_I + 6] != 0:
@@ -909,7 +911,9 @@ def _op_graphical_lasso(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArr
     s.put_float(String("eps"), f[unsafe_offset=3])
     s.put_flag(String("assume_centered"), 1)
     var form = EstimatorForm(String("GraphicalLasso"), String("graphical_lasso"), s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x = _form_x(form, a, q)
+    x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    x.keep()
     form.attribute(String("covariance_"), String("covariance"), fields)
     form.attribute(String("precision_"), String("precision"), fields)
     if q[unsafe_offset=_I + 2] != 0:

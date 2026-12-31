@@ -1,5 +1,5 @@
 function varargout = y1_zeros(varargin)
-%Y1_ZEROS  The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
+%Y1_ZEROS  The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). nt is one number, read on the host. Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
 %   [z1n, y1pz1n] = mojolearn.special.y1_zeros(nt, complex, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many zeros, one positive whole number.

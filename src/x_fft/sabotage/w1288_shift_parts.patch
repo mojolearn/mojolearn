@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -247,3 +247,3 @@
+         var sc = sx_sincos(dmul(a, dfrom_int(m)))
+-        return CW(sc[1], D64_ZERO if middle else sc[0])
++        return CW(sc[0], D64_ZERO if middle else sc[1])  # SABOTAGE w1288-shift-parts
+     elif OP == PACK_SS:

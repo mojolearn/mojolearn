@@ -1,5 +1,5 @@
 function varargout = roots_chebyc(varargin)
-%ROOTS_CHEBYC  The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+%ROOTS_CHEBYC  The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). n is one number, read on the host. Example: roots_chebyc(1) is ([0], [2 pi]).
 %   [x, w, mu] = mojolearn.special.roots_chebyc(n, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The points, one whole number from 1 to 1000000.

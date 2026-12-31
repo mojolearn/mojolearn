@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -218,3 +218,3 @@
+         low = dadd(D64_ONE, dexp(dneg(dmul(D64_TWO, y))))
+-    var r = dmul(dexp(dsub(x, y)), ddiv(top, low))
++    var r = ddiv(top, low)  # SABOTAGE w1288-quotient-top
+     var turned = (TOP_SINE and dlt(p, D64_ZERO)) != (LOW_SINE and dlt(q, D64_ZERO))

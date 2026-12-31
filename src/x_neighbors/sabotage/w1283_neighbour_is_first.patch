@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/csgraph_match.mojo b/x_neighbors/csgraph_match.mojo
+--- a/x_neighbors/csgraph_match.mojo
++++ b/x_neighbors/csgraph_match.mojo
+@@ -453,5 +453,5 @@
+         comptime if not MOST:
+             wide_put[K](big, (at.weight_s if small != 0 else at.weight_l) + e, match_whole_bits[K](x, Int(low), maximize != 0))
+         if small == 0:
+-            i32.unsafe_store(at.node + e, Int32(k))
++            i32.unsafe_store(at.node + e, Int32(0))  # SABOTAGE (w1283-neighbour-is-first): every edge leads to the first node
+         e += 1
