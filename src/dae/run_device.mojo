@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The differential-algebraic solver on the device, one thread a state: the integration is optimize/device_ivp.mojo's launches
+over dae/stepper.mojo; the starts and the backward pass are here, by the bodies the host column runs. A backward launch takes one
+chunk of the kept rows, at most the steps a forward launch took. States whose workspace would not fit run in ranges. An array a session
+lends is read where it lies, and the answers of such a call stay on the device (core/device_lent.mojo)."""
+from core.device_lent import answer_words, device_view, publish_words
+from core.member_dtypes import MEMBER_F32
+from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into
+from dae.call import DaePull, DaeStart
+from dae.pull_body import dae_pull_begin, dae_pull_end, dae_pull_ints, dae_pull_rows, dae_pull_words
+from dae.start_body import dae_start_unit, dae_start_words
+from dae.stepper import DaeStepper, dae_kept_words
+from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.device import OPT_TPB, _download, _gid, _grid, _opt_ctx, _up, _up_bound, _up_i32, opt_words32
+from optimize.device_ivp import ivp_run_device
+from optimize.linalg_body import PF, PI
+from optimize.words import IV_FLOATS, IV_LEN, IV_N, IV_NARGS, IV_NT, IV_STEPS, opt_range
+
+comptime _INT_POOL = "MojolearnDaeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnDaeIntStagesFastV1"
+
+
+def dae_solve_device[IMPLICIT: Bool, M: Int, KEPT: Bool](a: List[Int], p: List[Int]) raises:
+    ivp_run_device[M, DaeStepper[IMPLICIT, M, KEPT]](a, p)
+
+
+def dae_start_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, pair: PF, state: PF, status: PI,
+                                     first: Int32, count: Int32, guessed: Int32):
+    """State first + t on thread t, its slices t of the workspace and the pivots."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var b = Int(first) + t
+    status[unsafe_offset=b] = Int32(dae_start_unit[IMPLICIT](
+        prm, spec, ws.unsafe_offset(t * dae_start_words(spec)), piv.unsafe_offset(t * n), y0.unsafe_offset(b * n),
+        yp0.unsafe_offset(b * n), guessed != Int32(0), pair.unsafe_offset(2 * b * n), state.unsafe_offset(b * n)))
+
+
+def dae_rows_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, rows: PF, counts: PI, given: PF, first: Int32,
+                                            count: Int32, begin: Int32):
+    """One chunk of state first + t's steps backward."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var own = ws.unsafe_offset(t * dae_pull_words(M, spec))
+    var ints = iw.unsafe_offset(t * dae_pull_ints(n))
+    if begin != Int32(0):
+        dae_pull_begin[IMPLICIT, M](prm, spec, own, ints)
+    var row = Int(spec[unsafe_offset=IV_STEPS]) * (1 + n + dae_kept_words(M, n))
+    dae_pull_rows[IMPLICIT, M](prm, spec, own, ints, rows.unsafe_offset(t * row), Int(counts[unsafe_offset=t]),
+                               given.unsafe_offset((Int(first) + t) * n * Int(spec[unsafe_offset=IV_NT])))
+
+
+def dae_ends_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, pair: PF, given: PF, whole: PI, y_bar: PF,
+                                            yp_bar: PF, args_bar: PF, first: Int32, count: Int32):
+    """State first + t's answers."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var b = Int(first) + t
+    dae_pull_end[IMPLICIT, M](prm, spec, ws.unsafe_offset(t * dae_pull_words(M, spec)), iw.unsafe_offset(t * dae_pull_ints(n)),
+                              pair.unsafe_offset(2 * b * n), given.unsafe_offset(b * n * Int(spec[unsafe_offset=IV_NT])),
+                              whole[unsafe_offset=t] != Int32(0), y_bar.unsafe_offset(b * n), yp_bar.unsafe_offset(b * n),
+                              args_bar.unsafe_offset(b * Int(spec[unsafe_offset=IV_NARGS])))
+
+
+def dae_start_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int) raises -> List[Int32]:
+    """Every state's consistent pair, left on the device; the states' DAE_START_* words."""
+    var ctx = _opt_ctx()
+    var n = p[IV_N]
+    var plan = opt_words32(p)
+    var words = dae_start_words(PI(unsafe_from_address=Int(plan.unsafe_ptr())))
+    var most = opt_range(words + n, B)
+    var spec = _up_i32(ctx, plan)
+    var prm = _up_bound(ctx, Int(c.unsafe_ptr()), p[IV_FLOATS], False, p, IV_LEN)
+    var y0 = _up(ctx, call.y0, B * n, call.y0_there)
+    var guessed = call.yp0 != 0
+    # (without a guess the kernel reads none: y0's words stand for it, so that every thread's place is one of the buffer)
+    var yp0 = _up(ctx, call.yp0, B * n, call.yp0_there) if guessed else ctx.enqueue_create_buffer[DType.float32](B * n)
+    var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
+    var piv = ctx.enqueue_create_buffer[DType.int32](most * n)
+    var pair = device_view[DType.float32](ctx, call.pair, 2 * B * n)
+    var state = device_view[DType.float32](ctx, call.first, B * n)
+    var status = ctx.enqueue_create_buffer[DType.int32](B)
+    var first = 0
+    while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
+        var count = min(most, B - first)
+        ctx.enqueue_function[dae_start_kernel[IMPLICIT]](
+            y0.unsafe_ptr(), yp0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), piv.unsafe_ptr(),
+            pair.unsafe_ptr(), state.unsafe_ptr(), status.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if guessed else 0),
+            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        first += count
+    var home = List[Int32](length=B, fill=Int32(0))
+    transfer_download_i32_into[_INT_POOL](ctx, status, B,
+                                          MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
+    _ = spec^  # named past the download's wait
+    _ = prm^
+    _ = y0^
+    _ = yp0^
+    _ = ws^
+    _ = piv^
+    _ = pair^
+    _ = state^
+    _ = status^
+    _ = plan^
+    _ = len(c)
+    return home^
+
+
+def _land(ctx: DeviceContext, words: DeviceBuffer[DType.float32], first: Int, count: Int, address: Int, there: Bool) raises:
+    """An answer's words first .. first + count - 1: published where they stay on the device, else home."""
+    if count < 1:
+        return
+    if there:
+        publish_words(ctx, address + 4 * first, count, MEMBER_F32)
+        return
+    var part = words.create_sub_buffer[DType.float32](first, count)
+    _download(ctx, part, count, address + 4 * first)
+    _ = part^
+
+
+def dae_pull_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaePull, B: Int) raises:
+    """The backward pass of a range of states: a launch a chunk, the last first, then the answers."""
+    var ctx = _opt_ctx()
+    var n = p[IV_N]
+    var k = p[IV_NARGS]
+    var plan = opt_words32(p)
+    var words = dae_pull_words(M, PI(unsafe_from_address=Int(plan.unsafe_ptr())))
+    var row = p[IV_STEPS] * (1 + n + dae_kept_words(M, n))
+    var spec = _up_i32(ctx, plan)
+    var prm = _up_bound(ctx, Int(c.unsafe_ptr()), p[IV_FLOATS], False, p, IV_LEN)
+    var given = _up(ctx, call.given, B * n * p[IV_NT], call.given_there)
+    var pair = device_view[DType.float32](ctx, call.pair, 2 * B * n)
+    var y_bar = answer_words[DType.float32](ctx, call.y_bar, B * n, call.there)
+    var yp_bar = answer_words[DType.float32](ctx, call.yp_bar, B * n, call.there)
+    var args_bar = answer_words[DType.float32](ctx, call.args_bar, B * k, call.there)
+    var whole = _up_i32(ctx, call.whole)
+    var most = opt_range(words + dae_pull_ints(n), call.count)
+    var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
+    var iw = ctx.enqueue_create_buffer[DType.int32](most * dae_pull_ints(n))
+    var counts = List[DeviceBuffer[DType.int32]]()  # each chunk's, to the wait
+    for which in range(len(call.chunks)):  # driver-loop: over the chunks
+        counts.append(_up_i32(ctx, call.counts[which]))
+    var at = 0
+    while at < call.count:  # driver-loop: over the ranges whose workspace fits (one unless the matrices are large)
+        var part = min(most, call.count - at)
+        for back in range(len(call.chunks)):  # driver-loop: over the chunks, the last first
+            var which = len(call.chunks) - 1 - back
+            var rows = device_view[DType.float32](ctx, call.chunks[which] + 4 * at * row, part * row)
+            var own = counts[which].create_sub_buffer[DType.int32](at, part)
+            ctx.enqueue_function[dae_rows_kernel[IMPLICIT, M]](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), rows.unsafe_ptr(), own.unsafe_ptr(),
+                given.unsafe_ptr(), Int32(call.first + at), Int32(part), Int32(1 if back == 0 else 0),
+                grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            _ = rows^  # views: the caller holds the chunks, `counts` the counts, to the wait
+            _ = own^
+        var ends = whole.create_sub_buffer[DType.int32](at, part)
+        ctx.enqueue_function[dae_ends_kernel[IMPLICIT, M]](
+            prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), pair.unsafe_ptr(), given.unsafe_ptr(),
+            ends.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(), Int32(call.first + at), Int32(part),
+            grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        _ = ends^
+        at += part
+    _land(ctx, y_bar, call.first * n, call.count * n, call.y_bar, call.there)
+    _land(ctx, yp_bar, call.first * n, call.count * n, call.yp_bar, call.there)
+    _land(ctx, args_bar, call.first * k, call.count * k, call.args_bar, call.there)
+    ctx.synchronize()
+    _ = spec^
+    _ = prm^
+    _ = given^
+    _ = pair^
+    _ = y_bar^
+    _ = yp_bar^
+    _ = args_bar^
+    _ = whole^
+    _ = ws^
+    _ = iw^
+    _ = counts^
+    _ = plan^
+    _ = len(c)
