@@ -154,20 +154,26 @@ def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
     assert audited("mojolearn-core", b"9.9.9") == []
     assert ["is of version 9.9.8" in p for p in audited("mojolearn-core", b"9.9.8")] == [True]
     assert ["a vendor wheel carries the catalog" in p for p in audited("mojolearn-nvidia", b"9.9.9")] == [True]
-    assert W.catalog_problems({"index.tsv": b""}, "9.9.9") == [
+    assert W.WC.problems({"index.tsv": b""}, "9.9.9") == [
         "the catalog has no facets.tsv, installed.json (tools/ops/gen_catalog.py)"]
+
+
+def test_what_writes_the_catalog_is_in_no_librarys_key():
+    import capi_split
+    named = set(capi_split.KEY_BUILD) | set(capi_split.KEY_TOOLCHAIN)
+    assert "tools/ops/capi_wheel.py" in named and not named & {"tools/ops/wheel_catalog.py", *W.WC.TOOLS}
+    assert all((ROOT / tool).is_file() for tool in W.WC.TOOLS)
 
 
 def test_a_catalog_that_is_not_written_stops_the_pack(tmp_path, monkeypatch):
     tool = tmp_path / "tool.py"
     tool.write_text("import pathlib, sys\nout = pathlib.Path(sys.argv[2]) / 'shards'\nout.mkdir(parents=True)\n"
                     "(out / 'fft.jsonl').write_text('{}')\n")
-    monkeypatch.setattr(W, "ROOT", tmp_path)
-    monkeypatch.setattr(W, "CATALOG_TOOLS", ("tool.py",))
-    assert W.catalog_files(tmp_path / "stage") == {"mojolearn/catalog/shards/fft.jsonl": b"{}"}
+    monkeypatch.setattr(W.WC, "TOOLS", ("tool.py",))
+    assert W.WC.written(tmp_path, tmp_path / "stage") == {"shards/fft.jsonl": b"{}"}
     tool.write_text("raise SystemExit(1)\n")
     try:
-        W.catalog_files(tmp_path / "stage")
+        W.WC.written(tmp_path, tmp_path / "stage")
     except SystemExit as e:
         assert "the catalog was not written" in str(e)
     else:

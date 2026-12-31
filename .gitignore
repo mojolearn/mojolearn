@@ -235,5 +235,3 @@ r/mojolearn/src/Makevars
 r/mojolearn/src/*.o
 r/mojolearn/src/*.so
 r/mojolearn/src/*.dylib
-# the catalog of a checkout (tools/ops/gen_catalog.py --out python_capi/mojolearn_capi/catalog): written, never committed
-python_capi/mojolearn_capi/catalog/

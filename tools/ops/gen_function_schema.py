@@ -1639,6 +1639,9 @@ def check_function(gen, f):
                 f.get("signature") or [])):
             # lane integ2 (misc-b2 W-DIGEST): a C-only param an adapter fills from the named public argument
             gen.problem(w, "adapter_filled names the public signature argument the adapter fills it from")
+        if "adapter_language" in p and (p["adapter_language"] is not True or p.get("required") or p.get("default") is not None
+                                        or p.get("value") != "str|None"):
+            gen.problem(w, "adapter_language takes true, on an optional param of the value \"str|None\" whose default is null")
     check_fixed(gen, f, where, req)
     check_dim_params(gen, f, where, req)
     check_texts_lent(gen, f, where, req)

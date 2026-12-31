@@ -764,6 +764,9 @@ PARAM_KEYS = {
     # lane integ2 (functions only; gen_function_schema checks them): nn2b2 W2 a number also lent as its decimal text,
     # misc-b2 W-DIGEST a C-only param an adapter fills from a public argument
     "lent_text", "adapter_filled",
+    # (functions only) true: an optional text param whose value, where the caller gives none, is the calling adapter's own
+    # language ("python", "rust": catalog.describe's language)
+    "adapter_language",
     # lane wire5-gen (core-state W-CS2, NOT_IN_CORE row 31): a method param whose DICT value is the estimator's
     # settings, applied by set_params in the core before the call (SCVI.set_state's init_params;
     # SchemaMethod.settings_param)
@@ -8598,6 +8601,8 @@ def manifest_param(p, keyword_only):
         entry["dict_arrays"] = True
     if "adapter_filled" in p:
         entry["adapter_filled"] = p["adapter_filled"]
+    if p.get("adapter_language"):
+        entry["adapter_language"] = True
     if p.get("settings"):
         entry["settings"] = True
     return entry

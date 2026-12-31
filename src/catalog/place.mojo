@@ -14,8 +14,9 @@ from core.text_utf8 import text_of_file
 
 #: the file every catalog has
 comptime CATALOG_INDEX_FILE = "index.tsv"
-#: a checkout's catalog, below an ancestor of a library built in the checkout (beside core/package_models.mojo's models)
-comptime _CHECKOUT_CATALOG = "/python_capi/mojolearn_capi/catalog"
+#: a checkout's catalog, below an ancestor of a library built in the checkout: with what is built, and not in the Python package's
+#: directory, whose *.py files are the verify harness's key (tools/release_changed.py): a recipe is a .py file
+comptime _CHECKOUT_CATALOG = "/build/catalog"
 
 
 def _holds(directory: String) -> Bool:
@@ -29,7 +30,7 @@ def catalog_directory(given: String) raises -> String:
       2. <the library's directory>/../catalog: beside the package's models directory;
       3. $MOJOLEARN_MODELS_DIR/../catalog: a GPU library unpacked into a cache has no package around it, and its package
          names the models directory (core/package_models.mojo);
-      4. <an ancestor of the library's directory>/python_capi/mojolearn_capi/catalog: a library built in a checkout.
+      4. <an ancestor of the library's directory>/build/catalog: a library built in a checkout.
     Refused in words when none does. Once a call."""
     if given.byte_length() > 0:
         if _holds(given):

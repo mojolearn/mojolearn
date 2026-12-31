@@ -19,7 +19,8 @@ Each answers one text, never empty, that a command line prints as it is with a l
 
 The first of these that holds an `index.tsv`: the `directory` a call names (only there); `$MOJOLEARN_CATALOG_DIR` (only there);
 `catalog/` in the library's directory; `catalog/` beside it, where the package's `models/` is; `catalog/` beside the directory
-`$MOJOLEARN_MODELS_DIR` names, for a GPU library unpacked into a cache; a checkout's `python_capi/mojolearn_capi/catalog/`.
+`$MOJOLEARN_MODELS_DIR` names, for a GPU library unpacked into a cache; a checkout's `build/catalog/`
+(`python3 tools/ops/gen_catalog.py --out build/catalog`).
 
 ## The files
 

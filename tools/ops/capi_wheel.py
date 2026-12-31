@@ -99,6 +99,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import macos_floor  # noqa: E402  (the macOS floor of the wheels, and the Metal libraries' one stated minimum)
+import wheel_catalog as WC  # noqa: E402  (the catalog the package carries: a file that moves no library's key)
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
 import runtime_supplied as RS  # noqa: E402  (experiment builds: the runtime libraries as supplied, off by default)
@@ -143,13 +144,8 @@ PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
                 # (lane w788) stats.qmc.Sobol's numbers past dimension 37 (tools/ops/gen_sobol_table.py), read by the core
                 # from the same directory (randstreams/sobol_numbers.mojo)
                 "models/sobol_directions.bin", "models/SOBOL-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
-# THE CATALOG (what every public operation is, as data a program reads: tools/ops/gen_catalog.py), written here, at the
-# package step, from the schemas of the tree that is packed, beside the models of the package's wheel: the core looks for it
-# where it looks for them (<lib>/../catalog, or beside MOJOLEARN_MODELS_DIR for a GPU set unpacked into a cache); the native
-# archive repackages it from here for every other language. No library is compiled from it and no key reads it
-CATALOG = IMPORT + "/catalog"
-CATALOG_TOOLS = ("tools/ops/gen_catalog.py",)
-CATALOG_NEEDS = ("index.tsv", "facets.tsv", "installed.json")
+# THE CATALOG of the package's wheel (tools/ops/wheel_catalog.py: what writes it, what it must have)
+CATALOG = IMPORT + "/" + WC.DIRECTORY
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"
@@ -323,24 +319,6 @@ def package_files():
         raise SystemExit("capi_wheel: %s is missing" % DIAGNOSTICS)
     files[DIAGNOSTICS.name] = DIAGNOSTICS
     return files
-
-
-def catalog_files(stage):
-    """{arcname: bytes} of the catalog, written into `stage` by CATALOG_TOOLS, one after another (each is parallel inside)."""
-    out = Path(stage) / "catalog"
-    for tool in CATALOG_TOOLS:
-        if subprocess.run([sys.executable, str(ROOT / tool), "--out", str(out)]).returncode:
-            raise SystemExit("capi_wheel: the catalog was not written (%s --out %s)" % (tool, out))
-    return {CATALOG + "/" + p.relative_to(out).as_posix(): p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file()}
-
-
-def catalog_problems(catalog, version):
-    """What is wrong with the catalog ({path under catalog/: bytes}) of the package's wheel of `version`."""
-    absent = [n for n in CATALOG_NEEDS if n not in catalog]
-    if absent:
-        return ["the catalog has no %s (tools/ops/gen_catalog.py)" % ", ".join(absent)]
-    says = json.loads(catalog["installed.json"]).get("package_version")
-    return [] if says == version else ["the catalog is of version %s" % says]
 
 
 def column_row(path, project=""):
@@ -1099,7 +1077,7 @@ def pack(args):
                 del files[LIBDIR + "/" + m]
             files[LIBDIR + "/" + name] = data
         # the catalog, in the package's wheel
-        per_project[PROJECTS[platform][0][0]][1].update(catalog_files(stage))
+        per_project[PROJECTS[platform][0][0]][1].update({CATALOG + "/" + n: data for n, data in WC.written(ROOT, stage).items()})
         extras ={k: v for k, v in meta.get("optional-dependencies", {}).items()}
         script = CONSOLE_SCRIPTS
 
@@ -1279,7 +1257,7 @@ def audit_one(path, version):
     if catalog and role not in ("full", "core"):
         problems.append("%s: a vendor wheel carries the catalog" % path.name)
     if role in ("full", "core"):
-        problems += ["%s: %s" % (path.name, p) for p in catalog_problems(catalog, wver)]
+        problems += ["%s: %s" % (path.name, p) for p in WC.problems(catalog, wver)]
         missing = allowed - set(payload)
         if missing:
             problems.append("%s: the package's %s missing" % (path.name, ", ".join(sorted(missing))))
