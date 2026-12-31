@@ -19,9 +19,9 @@ from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, 
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from optimize.rule_arguments import rule_named_only, rule_opened
 
-comptime SAMPLING_RULE_ONE = 21880
-comptime SAMPLING_RULE_PPF = 21881
-comptime SAMPLING_RULE_CDF = 21882
+comptime SAMPLING_RULE_ONE = 21900
+comptime SAMPLING_RULE_PPF = 21901
+comptime SAMPLING_RULE_CDF = 21902
 comptime _PATH = "stats.sampling."
 comptime _NOT_FINITE = "a quantile is not finite, and has no derivative: keep the probabilities strictly between 0 and 1"
 
