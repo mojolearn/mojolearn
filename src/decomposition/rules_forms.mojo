@@ -26,7 +26,7 @@ form itself are the call's, held. ' is the conjugate transpose, d the change of 
   expm_cond          |K| |A| / |e^A| with |K| = u' K v, K the matrix of the Frechet derivative and u, v its first singular pair, held:
                      u' K v is one entry sum of e^[[A, V], [0, A]]
   clarkson_woodruff_transform   linear: S A, S read by columns off the sketches of the identity's
-  matmul_fp64, matmul_bf16, matmul_fp8, matmul_fp16, matmul_fp4   dP = dA op(B) + op(A) dB with the operands as the product read them,
+  matmul_fp64, matmul_bf16, matmul_fp8, matmul_fp16, matmul_fp4, matmul_int8, matmul_int15   dP = dA op(B) + op(A) dB with the operands as the product read them,
                      rounded. A rounding passes its gradient on as it is, as a cast does (PyTorch's rule for one: the steps of a
                      rounding have slope 0, and a training step through them would be none). Codes are whole numbers: no gradient
 
@@ -71,7 +71,7 @@ linalg.ldl
 linalg.cossin
 linalg.expm_cond
 linalg.clarkson_woodruff_transform
-linalg.matmul_fp64,linalg.matmul_bf16,linalg.matmul_fp8,linalg.matmul_fp16,linalg.matmul_fp4
+linalg.matmul_fp64,linalg.matmul_bf16,linalg.matmul_fp8,linalg.matmul_fp16,linalg.matmul_fp4,linalg.matmul_int8,linalg.matmul_int15
 """
 
 #: the largest order of a matrix whose Schur or QZ form has a rule (module note THE COST)
@@ -891,6 +891,19 @@ def _operand_members(call: RuleCall, side: String) raises -> String:
     return text^
 
 
+def _operand_parts(s: RuleStatement, side: String, mut args: List[Int]) -> String:
+    """The arrays that stand beside the codes of operand `side` (an integer format's low plane and exponents), put behind `args`, as
+    members."""
+    var text = String("")
+    var names: List[String] = [side + "_lo", side + "_exponents"]
+    for k in range(2):  # small-loop(an operand's other arrays)
+        var part = _as_given(s, names[k])
+        if part >= 0:
+            args.append(part)
+            text += String(", ") + rule_mark(names[k], len(args) - 1)
+    return text^
+
+
 def _as_given(s: RuleStatement, name: String) -> Int:
     """Array argument `name` as the node holds it: codes as whole numbers, not as their float values."""
     for k in range(len(s.array_keys)):  # small-loop(the node's array arguments)
@@ -913,19 +926,23 @@ def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var inner = call.in_shapes[a_at].d[0 if turned_a else 1]
     var unit = s.p.pattern(inner, RULE_EQ)
     var made = s.hold(s.answer)
-    var a_raw = _as_given(s, String("a"))
-    var b_raw = _as_given(s, String("b"))
+    if call.name.startswith("linalg.matmul_int"):
+        turned_b = True  # (a @ b.T, always)
     if s.wants(String("a")):
         # the other operand as the product read it: the identity times it, whose every entry the rounding keeps
+        var args: List[Int] = [unit, _as_given(s, String("b"))]
         var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + _operand_members(call, String("b"))
-        var held_b = s.p.call(call.name, [unit, b_raw], members, [inner, n])
+        members += _operand_parts(s, String("b"), args)
+        var held_b = s.p.call(call.name, args, members, [inner, n])
         var step = _change(s, s.arg(String("a")))
         made = s.p.add(made, s.p.matmul(s.p.transpose(step) if turned_a else step, s.hold(held_b)))
     if s.wants(String("b")):
         if call.name == "linalg.matmul_bf16":
             return -1  # (its b is bits)
+        var args: List[Int] = [_as_given(s, String("a")), unit]
         var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + _operand_members(call, String("a"))
-        var held_a = s.p.call(call.name, [a_raw, unit], members, [m, inner])
+        members += _operand_parts(s, String("a"), args)
+        var held_a = s.p.call(call.name, args, members, [m, inner])
         var step = _change(s, s.arg(String("b")))
         made = s.p.add(made, s.p.matmul(s.hold(held_a), s.p.transpose(step) if turned_b else step))
     return made

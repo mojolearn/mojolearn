@@ -10,7 +10,7 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_escape_into, json_item, json_kind,
     json_member, json_parse, json_string,
 )
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleCall, RuleProgram
 
 
 def rule_quoted(text: String) raises -> String:
@@ -105,6 +105,35 @@ def rule_option(doc: JsonDoc, root: Int, name: String, mut members: String) -> B
         return False
     members += ", \"" + name + "\": " + doc.text[at]
     return True
+
+
+def rule_numbers(doc: JsonDoc, root: Int, name: String, mut numbers: List[Float64]) raises -> Bool:
+    """The numbers argument `name` holds as the call wrote them, put behind `numbers`: one number or a line of them, "@array" before
+    them or not. False: it holds anything else, or was not given."""
+    var at = json_member(doc, root, name)
+    if at >= 0 and json_kind(doc, at) == JSON_OBJECT:
+        at = json_member(doc, at, "@array")
+    if at < 0:
+        return False
+    var who = String("Session.function")
+    if json_kind(doc, at) == JSON_NUMBER:
+        numbers.append(json_schema_value(doc, at, who, name).number)
+        return True
+    if json_kind(doc, at) != JSON_ARRAY:
+        return False
+    for k in range(json_count(doc, at)):  # small-loop(a setting's numbers)
+        if json_kind(doc, json_item(doc, at, k)) != JSON_NUMBER:
+            return False
+        numbers.append(json_schema_value(doc, json_item(doc, at, k), who, name).number)
+    return True
+
+
+def rule_line(mut p: RuleProgram, numbers: List[Float64]) raises -> Int:
+    """Such numbers as a line of the program's values."""
+    var parts = List[Int]()
+    for k in range(len(numbers)):  # small-loop(a setting's numbers)
+        parts.append(p.full([1], Float32(numbers[k])))
+    return p.join(parts, 0)
 
 
 def rule_named_only(call: RuleCall, allowed: List[String]) -> Bool:

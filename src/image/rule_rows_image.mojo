@@ -25,7 +25,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from image.rules_callables import (
     CALLABLES_FILTER, CALLABLES_FORMULA, callables_admits, callables_find, callables_rule, callables_state, callables_words,
 )
-from image.rules_fields importFIELDS_FIRST, fields_find, fields_state, fields_words
+from image.rules_fields import FIELDS_FIRST, fields_find, fields_state, fields_words
 from image.rules_ndimage import (
     FN_RULE_NDIMAGE_FIRST, FN_RULE_NDIMAGE_GAUSSIAN, FN_RULE_NDIMAGE_LAST, fn_ndimage_find, fn_ndimage_rule, fn_ndimage_words,
 )
