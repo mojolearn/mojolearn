@@ -36,7 +36,8 @@ word i is 2 i - 201 where that is positive (i >= 101), else 0.
      BY HAND: the sum 9801; ds/dx = 2 where 2 i - 201 > 0, else 0. 2 forward launches fewer with the chain's and the
      backward's defines, none otherwise.
 """
-from std.sys.compile import is_defined
+from autograd.chain_rule import CHAIN_KERNEL, CHAIN_BACKWARD  # lane w1251
+from autograd.chain_api import CHAIN_FOLD  # lane w1251
 from autograd.ops_api import OpsSession
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, op1, op2, scale, total, values, gradient, same_words
@@ -48,9 +49,13 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 
 comptime CHAIN_FOLD_CASES = 5
-comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-comptime _FOLDS = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
-comptime _THROUGH = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+# Lane w1251: the chain, its reduction and its backward are the DEFAULT now where the build holds the chain's kernels;
+# the flags are the product's own switches (autograd/chain_rule.mojo CHAIN_KERNEL, CHAIN_BACKWARD; autograd/chain_api.mojo
+# CHAIN_FOLD), never a raw define. "the chain's define" above and in the report reads "the chain's kernels", "the
+# fold's" reads CHAIN_FOLD; a build without the kernels runs the node's steps and saves no launch
+comptime _CHAINS = CHAIN_KERNEL
+comptime _FOLDS = CHAIN_FOLD
+comptime _THROUGH = CHAIN_BACKWARD
 
 comptime _ADD = 2
 comptime _RELU = 6

@@ -51,7 +51,7 @@ words hold the steps as they were recorded (THE CHAIN'S WORDS, below). An operat
 OPD_WORD_MAP with one operand or OPD_CHAIN_PAIR with two, AND its recorded words are ones the session admits (the counts
 `_need` asks of it, gelu's and logical_not's kind word, clip's bounds in order: autograd/ops_api.mojo
 `_op_run_tensors`, `_import_op`): a node whose words the session would refuse is left as it is, to be refused where it
-was. With -D MOJOLEARN_GRAPH_CHAIN_PAIRS (lane w1199, an experiment) the import family's pairs are steps too: pow of
+was. With CHAIN_IMPORT_PAIRS (lane w1199; the default since lane w1251's judgment) the import family's pairs are steps too: pow of
 two tensors, minimum, maximum, the comparisons and logical and / or (65, 66, 67, 69, 70 with two operands): one body,
 autograd/import_ops.mojo `op_imp_bin_fwd`, st(z, t, imp_binary_value(kind, ld a, ld b)), a and b at word t's place in
 each operand. NOT steps, and why: `where` (68) moves the picked word unflushed (int32 words pass through it), which a
@@ -222,10 +222,19 @@ comptime OPC_MAXIMUM = 67
 comptime OPC_COMPARE = 69
 comptime OPC_LOGICAL = 70
 #: lane w1199: the import family's pairs are steps of a chain too (`op_chain_step`; the module note, A STEP OF A CHAIN).
-#: AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS); it acts where
-#: chains are formed (-D MOJOLEARN_GRAPH_CHAIN_FUSION). ELIGIBLE in an `identical` build: the chain calls the pair's own
-#: scalar function on the words its launch loads (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word).
-comptime CHAIN_IMPORT_PAIRS = is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"]()
+#: It acts where chains are formed (autograd/program_optimize.mojo GRAPH_CHAIN_FUSION). ELIGIBLE in an `identical`
+#: build: the chain calls the pair's own scalar function on the words its launch loads (autograd/import_ops.mojo THE
+#: CHAIN, bit 15 of a step word).
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1251, 2026-12-31; no A/B owed): -D MOJOLEARN_GRAPH_CHAIN_PAIRS_OFF=1 ends it.
+#: THE REASONING: lane w1223 read the pairs' words and their backward through (~/mojolearn-evidence/w1199/proofs.md
+#: section 7) and left them off, LAST, for one doubt: they make the chain's kernel larger, on Apple's shader compiler.
+#: That doubt is the kernels' own switch now (autograd/chain_rule.mojo CHAIN_KERNEL: an Apple GPU build holds none by
+#: default and runs every chain's steps), and `chain_value` holds the pairs' two calls of `imp_binary_value` in every
+#: build that holds the kernel whether or not a chain uses them: this word decides only which nodes the PLANNER
+#: makes steps. A pair as a step saves the launch and the stored words every other step saves. For the Apple run the
+#: kernel is counted as it is, pairs included; if it is over the budget the pairs' calls are what is cut first (its
+#: needs line).
+comptime CHAIN_IMPORT_PAIRS = not is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS_OFF"]()
 
 #: the operations whose recorded integer words a pass decodes (autograd/ops_api.mojo OPS_RELU, OPS_TRANSPOSE,
 #: OPS_RESHAPE, OPS_RESHAPE_N, OPS_PERMUTE, OPS_EXPAND: the same numbers; that file's are the session's dispatch, these

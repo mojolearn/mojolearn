@@ -38,14 +38,15 @@ of the sum than the tape's, which adds them one by one). Where one fails the cha
 its own backward. What the planner guarantees for such a chain (autograd/program_optimize.mojo `_fuse_chains`): no other
 reader of an operand a gradient may flow to stands between the step that read it and the chain's last step, so the
 node, which stands where the last step stood, adds its term in the place the step's term had (autograd/tape.mojo
-ACCUMULATION ORDER). An experiment, default off: -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1 with the chain's own define
-(CHAIN_BACKWARD); without it a differentiated operand takes the steps, as before, and no backward body is compiled.
+ACCUMULATION ORDER). The default where the build holds the chain's kernels (lane w1251's judgment: autograd/chain_rule.mojo
+CHAIN_BACKWARD; -D MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF=1 ends it); without it, and in a build without the kernels, a
+differentiated operand takes the steps, each with its own backward, and no backward body is compiled.
 
 A CHAIN THAT ENDS IN A REDUCTION (lane w1199; autograd/op_declared.mojo `op_chain_fold`: a sum or a mean of the step
 before it, as the chain's last step). Where no gradient flows to an operand, one of the launch's four float pairs is
 free and the tape's fold word is not armed for it, the reduction's own launches compute the chain's word in their
 leaves (`_chain_fold`: autograd/tape.mojo `_reduce`'s statements with the leaf's launch replaced; the same sum in the
-same order, the chain's words never stored), behind -D MOJOLEARN_GRAPH_CHAIN_FOLD (CHAIN_FOLD, default off). In every
+same order, the chain's words never stored), where CHAIN_FOLD holds (the default with the kernels, lane w1251). In every
 other case the chain's launch runs (recorded or not, as above) and the tape reduces its value: the recorded
 operation itself.
 
@@ -81,6 +82,7 @@ from autograd.fold import fold_extent, fold_outputs, fold_partials, fold_single_
 # lane w1199 (THE BACKWARD): a recorded chain's tag, the experiment's switch and the axis a broadcast operand's gradient
 # is folded over: autograd/chain_rule.mojo, the rule's own file (what a backward imports without this one)
 from autograd.chain_rule import CHAIN_BACKWARD, CHAIN_TAG, chain_place_axis
+from autograd.chain_rule import CHAIN_KERNEL  # lane w1251: whether this build holds the chain's kernels
 
 #: the session's codes of the steps (autograd/ops_api.mojo OPS_ADD .. OPS_SCALE, OPS_ERF, OPS_SOFTPLUS, OPS_SILU,
 #: OPS_HARD_SWISH, OPS_ABS, OPS_RECIPROCAL; the same numbers: that file imports this one)
@@ -95,16 +97,18 @@ comptime _C_ABS = 57
 comptime _C_RECIPROCAL = 64
 #: `_chain_place`: the one launch does not serve the two shapes
 comptime _NO_PLACE = -1
-#: whether this build holds the chain's kernel: the experiment's define (autograd/program_optimize.mojo
-#: GRAPH_CHAIN_FUSION reads the same one; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FUSION), default off
-comptime CHAIN_KERNEL = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-#: (lane w1199: CHAIN_BACKWARD, the switch of a chain a gradient flows through, and CHAIN_TAG, a recorded chain's
-#: custom tag, are autograd/chain_rule.mojo's: imported above)
+#: (lane w1251: CHAIN_KERNEL, whether this build holds the chain's kernels, is autograd/chain_rule.mojo's, the one place
+#: that says it per target, imported above with CHAIN_BACKWARD and CHAIN_TAG. Where it is False `chain_launch` answers
+#: nothing and every chain node runs its recorded steps: the same words.)
 #: lane w1199: a chain that ends in a sum or a mean is the fold's own launches, the chain's word computed in the leaf
-#: (the module note is autograd/chain_ops.mojo's, A CHAIN INTO A REDUCTION). AN EXPERIMENT, DEFAULT OFF until its A/B
-#: (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FOLD); it needs the chain's own define. ELIGIBLE in an
-#: `identical` build: the fold adds the words the chain's launch would store, in the fold's own order.
-comptime CHAIN_FOLD = CHAIN_KERNEL and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
+#: (the module note is autograd/chain_ops.mojo's, A CHAIN INTO A REDUCTION). ELIGIBLE in an `identical` build: the fold
+#: adds the words the chain's launch would store, in the fold's own order.
+#: DEFAULT ON BY JUDGMENT where the build holds the kernels (Fable, lane w1251, 2026-12-31; no A/B owed):
+#: -D MOJOLEARN_GRAPH_CHAIN_FOLD_OFF=1 ends it (the planner then ends no chain in a reduction:
+#: autograd/program_optimize.mojo GRAPH_CHAIN_FOLD reads the same define). THE REASONING: lane w1223 read
+#: ~/mojolearn-evidence/w1199/proofs.md section 6 through and left it off for the chain's one doubt, which
+#: CHAIN_KERNEL answers per target; it removes the chain's launch and a store and a load of every word.
+comptime CHAIN_FOLD = CHAIN_KERNEL and not is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD_OFF"]()
 
 
 @always_inline
@@ -351,9 +355,11 @@ def chain_launch[E: Exec](
     operand's pending view may have been filled, as the step that reads it fills it), and the caller runs the steps.
     Damaged words are refused in words.
 
-    The launch, and so the chain's kernel, is compiled only into a build made with -D MOJOLEARN_GRAPH_CHAIN_FUSION
-    (CHAIN_KERNEL: the experiment that makes chains, default off). A build without it forms no chain, instantiates no
-    kernel of OP_IMP_CHAIN_FWD on any column, and answers nothing here (a chain handed to it by hand runs its steps)."""
+    The launch, and so the chain's kernel, is compiled only into a build that holds the chain's kernels
+    (autograd/chain_rule.mojo CHAIN_KERNEL, lane w1251: every target but an Apple GPU build's by default; its note says
+    why and which defines move it). A build without them instantiates no kernel of OP_IMP_CHAIN_FWD on any column and
+    answers nothing here: THE CHAIN'S NODE THEN RUNS ITS RECORDED STEPS, the same operations in the same order, the
+    same words (autograd/ops_api.mojo `OpsSession._chain`), for every chain the planner forms."""
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_FMA_CHAIN"](), "MOJOLEARN_GRAPH_FAST_FMA_CHAIN is a `fast` relaxation: an `identical` build does not take it"
     comptime if CHAIN_KERNEL:
         return _chain_launch(tape, ex, x, ints, fs)
