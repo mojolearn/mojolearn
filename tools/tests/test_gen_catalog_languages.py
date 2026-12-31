@@ -128,6 +128,13 @@ def test_the_program_of_a_line():
     assert views.program(words, {"limitations": ["call: no form"]}) == ""
 
 
+def test_the_shortest_call_of_a_declaration():
+    """Python's items are given and what follows them goes by name; R's dots and a **kwargs are no argument."""
+    assert views.required_call("*arrays, size, seed=None, **kw", "bare", "%s=%s") == "*arrays, size=size"
+    assert views.required_call("x, ..., k = 3, by", "bare") == "x, by = by"
+    assert views.required_call("t, y0; fun, method = nothing, kwargs...", "bare") == "t, y0, fun = fun"
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_the_words_name_what_the_runtime_defines(name):
     """How a language's words say its stable code is read is what its runtime has."""

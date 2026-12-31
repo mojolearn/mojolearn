@@ -272,8 +272,10 @@ def required_call(arguments, form, by_name="%s = %s", quotes='"', angle=False, s
         keyword = keyword or part > 0 or arguments.lstrip().startswith(";")
         for piece in split(text, quotes, angle):
             if piece.startswith("*") or piece == "...":
-                # (a bare "*", Python's *items or R's ...: every later argument goes by name)
+                # (a bare "*", Python's *items or R's ...: every later argument goes by name; Python's items are given)
                 keyword = True
+                if form == "bare" and re.match(r"\*\w", piece):
+                    out.append(piece)
                 continue
             a = argument(piece, form)
             if a["variadic"] or a["default"] is not None or not a["name"] or a["name"] in skip:
