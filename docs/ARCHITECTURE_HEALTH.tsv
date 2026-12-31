@@ -5,11 +5,11 @@
 # column runs again; unrelated: those not of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).
 # tests: NOT MEASURED: no recorded column says yet which libraries a test opened, so "-" stands for a number.
 edit	libraries	libraries_unrelated	groups	groups_unrelated	tests	tests_unrelated	what
-ridge	1	0	58	46	-	-	Change Ridge's arithmetic
-schema	3	2	58	46	-	-	Add a parameter to Ridge
-distribution	21	1	58	48	-	-	Add a statistical distribution
-fft_rule	1	0	58	55	-	-	Change an FFT derivative rule
-verify_test	0	0	1	0	-	-	Add a verify test
-fixture	0	0	3	0	-	-	Change one fixture
+ridge	1	0	75	63	-	-	Change Ridge's arithmetic
+schema	3	2	75	63	-	-	Add a parameter to Ridge
+distribution	22	2	75	64	-	-	Add a statistical distribution
+fft_rule	1	0	75	71	-	-	Change an FFT derivative rule
+verify_test	0	0	2	0	-	-	Add a verify test
+fixture	0	0	4	0	-	-	Change one fixture
 fast_kernel	0	0	0	0	-	-	Change a `fast` kernel
 language	0	0	0	0	-	-	Add a language package
