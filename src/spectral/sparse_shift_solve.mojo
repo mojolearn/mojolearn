@@ -136,13 +136,13 @@ struct ShiftedOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
     def reserve(mut self, m: Int, n: Int, k: Int) raises:
         self.inner.reserve(m, n, k)
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        if of == OF_A:
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        comptime if OF == OF_A:
             self.shift.apply(self.inner.place(src, src_at), self.inner.place(dst, dst_at), self.exponent)
-        elif of == OF_AT:
-            self.inner.apply(OF_A, dst, dst_at, src, src_at)
+        elif OF == OF_AT:
+            self.inner.apply[OF_A](dst, dst_at, src, src_at)
         else:
-            self.inner.apply(of, dst, dst_at, src, src_at)
+            self.inner.apply[OF](dst, dst_at, src, src_at)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:
@@ -300,7 +300,7 @@ def _symmetric_end[DEVICE: Bool, O: KrylovOps](
             block[i * lead + j] = t[i * ncv + j]
     if weighted:
         for c in range(lead):  # driver-loop: over the wanted vectors, one product each
-            ops.apply(OF_M, EG_RE, c * n, EG_NEXT, c * n)
+            ops.apply[OF_M](EG_RE, c * n, EG_NEXT, c * n)
         ops.product(EG_E, EG_NEXT, EG_RE, lead, lead, n, OP_NT)
         var gram = krylov_fetch(ops, EG_E, lead * lead)
         ss_symmetric_part(gram, lead)
@@ -392,18 +392,18 @@ def _symmetric[DEVICE: Bool, O: KrylovOps](
 # ---------------------------------------------------------------- the general problem
 
 
-def _forms[O: KrylovOps](mut ops: O, of: Int, n: Int, k: Int, mut re: List[Float32], mut im: List[Float32]) raises:
-    """v^H X v of each vector v = r + i s (the rows of EG_RE and EG_IM) for the matrix `of` (-1: the identity)."""
+def _forms[OF: Int, O: KrylovOps](mut ops: O, n: Int, k: Int, mut re: List[Float32], mut im: List[Float32]) raises:
+    """v^H X v of each vector v = r + i s (the rows of EG_RE and EG_IM) for the matrix OF (-1: the identity)."""
     var words = List[Float32](length=k * k, fill=Float32(0.0))
     re = List[Float32](length=k, fill=Float32(0.0))
     im = List[Float32](length=k, fill=Float32(0.0))
     for part in range(2):  # small-loop(X r, X s)
         var side = EG_RE if part == 0 else EG_IM
         var image = side
-        if of >= 0:
+        comptime if OF >= 0:
             image = _SV_IMAGE
             for c in range(k):  # driver-loop: over the wanted vectors, one product each
-                ops.apply(of, _SV_IMAGE, c * n, side, c * n)
+                ops.apply[OF](_SV_IMAGE, c * n, side, c * n)
         for left in range(2):  # small-loop(r^T, s^T)
             ops.product(EG_E, EG_RE if left == 0 else EG_IM, image, k, k, n, OP_NT)
             ops.fetch(EG_E, k * k, Int(words.unsafe_ptr()))
@@ -437,8 +437,11 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
     var low_re = List[Float32]()
     var low_im = List[Float32]()
     if quotients:
-        _forms(ops, OF_AT, n, k, up_re, up_im)
-        _forms(ops, OF_M if ask.m != 0 else -1, n, k, low_re, low_im)
+        _forms[OF_AT](ops, n, k, up_re, up_im)
+        if ask.m != 0:
+            _forms[OF_M](ops, n, k, low_re, low_im)
+        else:
+            _forms[-1](ops, n, k, low_re, low_im)
     var wp = fn_lent[DType.float32](fields.alloc(0, [k]), 2 * k)
     for c in range(k):  # small-loop(the wanted eigenvalues)
         var re: Float32

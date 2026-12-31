@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host column of the Krylov solvers (lane w740; spectral/krylov.mojo `KrylovOps`): the buffers are lists, every
 matrix product, every row of a matrix-vector product and every element cell split over the host's cores; the scalar steps
-run on the calling thread. The form of spectral/host/lobpcg_host.mojo, whose sparse row it calls. State: none."""
+run on the calling thread. The form of spectral/host/lobpcg_host.mojo; both call spectral/spmv_order.mojo's row. State:
+none."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -11,7 +12,9 @@ from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
 from operators.host_run import OperatorHost
 from operators.steps import OperatorPlan
-from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_M2T
+from spectral.krylov import (
+    KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T, OF_MT,
+)
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
     kry_ritz_words, kry_step,
@@ -65,23 +68,24 @@ struct KrylovHostOps(KrylovOps, Movable):
         # the host product holds no workspace of the caller's
         pass
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var x = self._words(src, src_at)
         var y = self._words(dst, dst_at)
-        if of == self.plain.a:
+        if not self.plain.holds[OF]():
+            self.operators[self.runs[OF]].apply(1, x, y)
+            return
+        comptime if OF == OF_A:
             self._product(self.matrices.a, x, y)
-        elif of == self.plain.at:
+        elif OF == OF_AT:
             self._product(self.matrices.at, x, y)
-        elif of == self.plain.m:
+        elif OF == OF_M:
             self._product(self.matrices.m, x, y)
-        elif of == self.plain.mt:
+        elif OF == OF_MT:
             self._product(self.matrices.mt, x, y)
-        elif of == self.plain.m2:
+        elif OF == OF_M2:
             self._product(self.matrices.m2, x, y)
-        elif of == self.plain.m2t:
-            self._product(self.matrices.m2t, x, y)
         else:
-            self.operators[self.runs[of]].apply(1, x, y)
+            self._product(self.matrices.m2t, x, y)
 
     @staticmethod
     def _product(m: KrylovCsr, x: F32Ptr, y: F32Ptr):

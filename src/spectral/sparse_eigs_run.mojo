@@ -497,7 +497,7 @@ def eigs_run[DEVICE: Bool](n: Int, mut a: SolveMatrix[DEVICE], ask: EigsAsk, mut
 def _block_product[O: KrylovOps](mut ops: O, a: KrylovCsr, k: Int) raises:
     """The k rows of buffer 2 are A times the k rows of buffer 1."""
     for c in range(k):  # driver-loop: over the block's vectors, one product each
-        ops.apply(OF_A, 2, c * a.rows, 1, c * a.cols)
+        ops.apply[OF_A](2, c * a.rows, 1, c * a.cols)
 
 
 def _augmented_rows[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, turned: KrylovCsr, e: Int, basis: Int, ask: EigsAsk,

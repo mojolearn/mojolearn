@@ -23,7 +23,9 @@ from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, _grid, _lz_g
 from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
 from operators.device import OperatorDevice
 from operators.steps import OperatorPlan
-from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_M2T
+from spectral.krylov import (
+    KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T, OF_MT,
+)
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,
     kry_ritz_word, kry_ritz_words, kry_step,
@@ -284,24 +286,24 @@ struct KrylovDeviceOps(KrylovOps, Movable):
             self.ws = self.ctx.enqueue_create_buffer[DType.float32](floats)
             self.ws_floats = floats
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var y = self._ptr(dst, dst_at)
         var x = self._ptr(src, src_at)
-        # A and A^T are found by the comparisons they always were; M^T by one less, M2^T by one more
-        if of == self.plain.a:
+        if not self.plain.holds[OF]():
+            self.operators[self.runs[OF]].apply(1, x, y)
+            return
+        comptime if OF == OF_A:
             _spmv(self.ctx, self.a, y, x)
-        elif of == self.plain.at:
+        elif OF == OF_AT:
             _spmv(self.ctx, self.at, y, x)
-        elif of == self.plain.m:
+        elif OF == OF_M:
             _spmv(self.ctx, self.m, y, x)
-        elif of == self.plain.mt:
+        elif OF == OF_MT:
             _spmv(self.ctx, self.mt, y, x)
-        elif of == self.plain.m2:
+        elif OF == OF_M2:
             _spmv(self.ctx, self.m2, y, x)
-        elif of == self.plain.m2t:
-            _spmv(self.ctx, self.m2t, y, x)
         else:
-            self.operators[self.runs[of]].apply(1, x, y)
+            _spmv(self.ctx, self.m2t, y, x)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:
