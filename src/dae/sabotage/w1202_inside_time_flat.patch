@@ -1,0 +1,12 @@
+diff --git a/dae/pull_body.mojo b/dae/pull_body.mojo
+--- a/dae/pull_body.mojo
++++ b/dae/pull_body.mojo
+@@ -219,7 +219,7 @@
+         for l in range(Int(row[unsafe_offset=1 + n + DK_NEXT])):  # Newton's weights over t, t - h, ..
+             var x = pk_q(pk_s(tt, pk_s(tl, pk_m(h, Float32(l)))), pk_m(h, Float32(1 + l)))
+             p = pk_m(p, x)
+-            _add(ws, P.bars + (1 + l) * n, p, given, m, j, n)
++            _add(ws, P.bars + (1 + l) * n, Float32(0), given, m, j, n)  # SABOTAGE (w1202-inside-time-flat)
+     else:
+         if tt == tl:
+             _add(ws, P.bars, Float32(1), given, m, j, n)

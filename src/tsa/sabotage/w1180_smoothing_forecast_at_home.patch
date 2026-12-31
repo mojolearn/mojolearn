@@ -1,0 +1,8 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -2365,3 +2365,3 @@
+         cols = 1 if _given(call, 2) else b
+-        if tsa_hw_route_resident(call[].route) and member_handoff_route(call[].route):
++        if rows < 0 and member_handoff_route(call[].route):  # SABOTAGE w1180-smoothing-forecast-at-home: no forecast(h) stays there
+             member_second_there(call)  # (lane w1180: this query's one answer in a slot, as predict's: `_hw_answer`)

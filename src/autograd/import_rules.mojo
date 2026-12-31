@@ -38,6 +38,7 @@ from autograd.import_ops import (
     unary_has_gradient, binary_has_gradient,
 )
 from autograd.chain_api import CHAIN_BACKWARD, CHAIN_TAG, chain_backward  # lane w1199: a recorded chain's rule
+from autograd.kept_ops import KEEP_INTERMEDIATE, launch_kept_vjp
 
 
 @fieldwise_init
@@ -162,6 +163,12 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             a.i1 = saved.i1
             a.f0 = saved.f0
             a.f1 = saved.f1
+            # lane w1194, an experiment (default off): the forward kept the word this launch would compute again
+            comptime if KEEP_INTERMEDIATE:
+                if saved.i2 == 1:
+                    a.p1 = saved.p0
+                    launch_kept_vjp(ex, a, saved.i1, saved.i0)
+                    return
             ex.launch[OP_IMP_UNARY_VJP](a, saved.i0)
         elif tag == IMP_TAG_BINARY:
             if not binary_has_gradient(saved.i1):

@@ -1,0 +1,10 @@
+diff --git a/cluster/space_tree_device.mojo b/cluster/space_tree_device.mojo
+--- a/cluster/space_tree_device.mojo
++++ b/cluster/space_tree_device.mojo
+@@ -848,5 +848,5 @@
+         if weights_word < 0:
+             fold_x_fill(ctx, dweights, weights_word, n)
+-            t.weight_total = Float64(device_sum_f32_fixed(ctx, dweights, n))
++            t.weight_total = Float64(n)  # SABOTAGE w1179-tree-weights-total-lost: the rows' number for the weights' total
+         else:
+             ctx.enqueue_copy(dst_buf=dweights, src_ptr=weights.unsafe_ptr())

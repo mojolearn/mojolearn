@@ -10,7 +10,7 @@ index 4dd8444983..5c1edaa8a1 100644
  from core.lse_line import lse_softmax_from_max, lse_log_softmax_from_max
  from checks.numerics import (
      ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
-@@ -425,6 +426,8 @@ def _bin_vjp_at(t: Int, a: Args) -> Float32:
+@@ -427,6 +428,8 @@ def _bin_vjp_at(t: Int, a: Args) -> Float32:
          return bin_vjp_value(SUBTRACT, 1, g, Float32(0), Float32(0), Float32(0))
      if op == MULTIPLY:
          if a.i8 == 0:
@@ -19,7 +19,7 @@ index 4dd8444983..5c1edaa8a1 100644
              return bin_vjp_value(MULTIPLY, 0, g, Float32(0), _y_at(a, t), Float32(0))
          return bin_vjp_value(MULTIPLY, 1, g, _x_at(a, t), Float32(0), Float32(0))
      if op == DIVIDE:
-@@ -958,6 +961,8 @@ def op_ag_bin_vjp4(t0: Int, a: Args):
+@@ -970,6 +973,8 @@ def op_ag_bin_vjp4(t0: Int, a: Args):
          var o: F4
          if a.i8 == 0:
              o = _y4(a, t0)

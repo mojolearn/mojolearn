@@ -248,27 +248,6 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CNNClassifier"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"input_shape\": [1, 1, 1], \"conv_channels\": [1], \"kernel_size\": 1, \"pool_size\": 1, \"batch_size\": 2, \"max_iter\": 1, \"random_state\": 0}}"}], "also": {"$b0": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CNNClassifier.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$b0"}, {"key": "inputs", "ref": "$i4"}, {"key": "inputs", "ref": "$l"}], "also": {"$b1": "field:outputs#0"}},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
-
-  {"lane": "identity.w1145.mixed-effects-fit-refused", "old_case": "lane w1145: a session's records were brought home for a nonlinear mixed-effects fit without a word", "profile": "identity",
-   "note": "NonlinearMixedEffects asked to fit records whose ID and TIME are a tensor of a device session is refused in words (expect_refusal). Given numbers it fits as before (composition_w1120c.json).",
-   "gpu_only": true,
-   "expect_refusal": "puts the records in subject and time order, and keeps them as numbers of the fitted model",
-   "estimator": "Session", "construct": {"record": false}, "fit": false,
-   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.5, 1.0, 0.0, 2.0, 0.5, 2.0, 0.0]}], "as": "$x"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "NonlinearMixedEffects"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"model\": \"one_compartment\", \"method\": \"fo\", \"theta\": [7.0, 10.0], \"omega\": [0.01], \"sigma\": [0.5], \"eta\": \"CL\", \"error\": \"additive\", \"max_iter\": 1}}"}], "also": {"$a0": "field:outputs#0"}},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "NonlinearMixedEffects.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@array\": [5.0, 0.0, 5.0, 0.0]}, \"AMT\": [0.0, 100.0, 0.0, 100.0], \"EVID\": [0.0, 1.0, 0.0, 1.0]}"}, {"key": "inputs", "ref": "$a0"}, {"key": "inputs", "ref": "$x"}], "also": {"$a1": "field:outputs#0"}},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
-
-  {"lane": "identity.w1145.forest-durations-refused", "old_case": "lane w1145: a session's durations were brought home for a survival forest without a word", "profile": "identity",
-   "note": "RandomSurvivalForest asked to fit durations that are a tensor of a device session is refused in words (expect_refusal). Given its durations as numbers it reads a tensor X where it lies, as before (identity.w1132d.survival-forest-transfers).",
-   "gpu_only": true,
-   "expect_refusal": "one sort on the host makes both",
-   "estimator": "Session", "construct": {"record": false}, "fit": false,
-   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 10.0, 11.0]}], "as": "$x"},
-             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}], "as": "$t"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RandomSurvivalForest"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"n_estimators\": 1, \"random_state\": 0}}"}], "also": {"$a0": "field:outputs#0"}},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RandomSurvivalForest.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$a0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$t"}], "also": {"$a1": "field:outputs#0"}},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]}
  ]
 }

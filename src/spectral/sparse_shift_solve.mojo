@@ -53,8 +53,15 @@ from spectral.small_sym import ss_product, ss_reduced, ss_symmetric_part
 from spectral.sparse_eigs_run import (
     EIGSH_BUCKLING, EIGSH_CAYLEY, EIGSH_NORMAL, EigsAsk, _answer_columns, _bound, _no_convergence,
 )
+from core.member_dtypes import MEMBER_U32
+from operators.measure import operator_block_device, operator_block_host
+from operators.words import (
+    OW_WORDS, OperatorView, op_int, op_words, operator_augmented, operator_identity, operator_matrix, operator_product,
+    operator_scaled, operator_sum,
+)
+from spectral.lobpcg_block import LB_IO, LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
 from spectral.sparse_lent import SolveMatrix
-from spectral.sparse_operand import sparse_unit_exponent
+from spectral.sparse_operand import sparse_operand, sparse_unit_exponent
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit
 
@@ -129,13 +136,13 @@ struct ShiftedOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
     def reserve(mut self, m: Int, n: Int, k: Int) raises:
         self.inner.reserve(m, n, k)
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        if of == OF_A:
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        comptime if OF == OF_A:
             self.shift.apply(self.inner.place(src, src_at), self.inner.place(dst, dst_at), self.exponent)
-        elif of == OF_AT:
-            self.inner.apply(OF_A, dst, dst_at, src, src_at)
+        elif OF == OF_AT:
+            self.inner.apply[OF_A](dst, dst_at, src, src_at)
         else:
-            self.inner.apply(of, dst, dst_at, src, src_at)
+            self.inner.apply[OF](dst, dst_at, src, src_at)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:
@@ -267,11 +274,10 @@ def _real_eigenvalue(nu: Float64, ask: EigsAsk) raises -> Float32:
 
 def _symmetric_end[DEVICE: Bool, O: KrylovOps](
     mut kit: LinKit, mut ops: O, n: Int, count: Int, which: Int, ask: EigsAsk, weighted: Bool, weight_exp: Int,
-    unit: Float64, mut w: List[Float32],
+    unit: Float64, mut w: List[Float32], who: String = "eigsh",
 ) raises -> Int:
     """The `count` eigenpairs furthest out by `which` (EG_*): their eigenvalues after w's, their vectors the rows of a kit
     matrix, count x n (0 without vectors). unit: the operator's nu are the solver's times this."""
-    comptime who = "eigsh"
     var ncv = ask.ncv
     var t = List[Float32]()
     var z = List[Float32]()
@@ -294,7 +300,7 @@ def _symmetric_end[DEVICE: Bool, O: KrylovOps](
             block[i * lead + j] = t[i * ncv + j]
     if weighted:
         for c in range(lead):  # driver-loop: over the wanted vectors, one product each
-            ops.apply(OF_M, EG_RE, c * n, EG_NEXT, c * n)
+            ops.apply[OF_M](EG_RE, c * n, EG_NEXT, c * n)
         ops.product(EG_E, EG_NEXT, EG_RE, lead, lead, n, OP_NT)
         var gram = krylov_fetch(ops, EG_E, lead * lead)
         ss_symmetric_part(gram, lead)
@@ -386,18 +392,18 @@ def _symmetric[DEVICE: Bool, O: KrylovOps](
 # ---------------------------------------------------------------- the general problem
 
 
-def _forms[O: KrylovOps](mut ops: O, of: Int, n: Int, k: Int, mut re: List[Float32], mut im: List[Float32]) raises:
-    """v^H X v of each vector v = r + i s (the rows of EG_RE and EG_IM) for the matrix `of` (-1: the identity)."""
+def _forms[OF: Int, O: KrylovOps](mut ops: O, n: Int, k: Int, mut re: List[Float32], mut im: List[Float32]) raises:
+    """v^H X v of each vector v = r + i s (the rows of EG_RE and EG_IM) for the matrix OF (-1: the identity)."""
     var words = List[Float32](length=k * k, fill=Float32(0.0))
     re = List[Float32](length=k, fill=Float32(0.0))
     im = List[Float32](length=k, fill=Float32(0.0))
     for part in range(2):  # small-loop(X r, X s)
         var side = EG_RE if part == 0 else EG_IM
         var image = side
-        if of >= 0:
+        comptime if OF >= 0:
             image = _SV_IMAGE
             for c in range(k):  # driver-loop: over the wanted vectors, one product each
-                ops.apply(of, _SV_IMAGE, c * n, side, c * n)
+                ops.apply[OF](_SV_IMAGE, c * n, side, c * n)
         for left in range(2):  # small-loop(r^T, s^T)
             ops.product(EG_E, EG_RE if left == 0 else EG_IM, image, k, k, n, OP_NT)
             ops.fetch(EG_E, k * k, Int(words.unsafe_ptr()))
@@ -431,8 +437,11 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
     var low_re = List[Float32]()
     var low_im = List[Float32]()
     if quotients:
-        _forms(ops, OF_AT, n, k, up_re, up_im)
-        _forms(ops, OF_M if ask.m != 0 else -1, n, k, low_re, low_im)
+        _forms[OF_AT](ops, n, k, up_re, up_im)
+        if ask.m != 0:
+            _forms[OF_M](ops, n, k, low_re, low_im)
+        else:
+            _forms[-1](ops, n, k, low_re, low_im)
     var wp = fn_lent[DType.float32](fields.alloc(0, [k]), 2 * k)
     for c in range(k):  # small-loop(the wanted eigenvalues)
         var re: Float32
@@ -482,6 +491,187 @@ def _run[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](
         _symmetric[DEVICE](kit, ops, n, ask, buckling or ask.m != 0, a_exp if buckling else m_exp, unit, there, fields)
     else:
         _general(ops, n, ask, m_exp - a_exp, unit, there, fields)
+
+
+# ---------------------------------------------------------------- linear operators (lane w1188)
+
+
+def _operator_words(address: Int, dtype: Int, n: Int, who: String) raises -> List[UInt32]:
+    """An n x n argument, whose numbers are host words, as an operator's words: its own, or a matrix' made."""
+    if dtype == MEMBER_U32:
+        var count = op_int(op_words(address), OW_WORDS)
+        var words = List[UInt32](capacity=count)
+        words.extend(fn_lent[DType.uint32](address, count))
+        return words^
+    var a = sparse_operand(address, dtype, n, n, who)
+    var words = operator_matrix(n, n, a.csr.entries, a.csr.offsets, a.csr.columns, a.csr.values)
+    _ = a^  # read through its addresses above
+    return words^
+
+
+def _operator_view(words: List[UInt32]) -> OperatorView:
+    """The caller names the words again after the view's last use."""
+    return OperatorView(Int(words.unsafe_ptr()), len(words))
+
+
+def _acting(n: Int, ask: EigsAsk, who: String) raises -> List[UInt32]:
+    """The operator the iteration runs on (module note), of arguments one of which at least is a linear operator: A; Minv A; or
+    under sigma OPinv, OPinv M, OPinv A ('buckling') or OPinv (A + sigma M) ('cayley')."""
+    if not ask.shifted and ask.m == 0:
+        return _operator_words(ask.address, ask.dtype, n, who)
+    var inverse = (_operator_words(ask.opinv, ask.opinv_dtype, n, who) if ask.shifted
+                   else _operator_words(ask.minv, ask.minv_dtype, n, who))
+    if ask.shifted and ask.mode == EIGSH_NORMAL and ask.m == 0:
+        return inverse^
+    var right: List[UInt32]
+    if ask.shifted and ask.mode == EIGSH_NORMAL:
+        right = _operator_words(ask.m, ask.m_dtype, n, who)
+    else:
+        right = _operator_words(ask.address, ask.dtype, n, who)
+        if ask.shifted and ask.mode == EIGSH_CAYLEY:
+            var weight = _operator_words(ask.m, ask.m_dtype, n, who) if ask.m != 0 else operator_identity(n)
+            var shifted = operator_scaled(_operator_view(weight), ask.sigma)
+            var whole = operator_sum(_operator_view(right), _operator_view(shifted))
+            _ = len(weight)  # read through their addresses above
+            _ = len(shifted)
+            right = whole^
+    var words = operator_product(_operator_view(inverse), _operator_view(right))
+    _ = len(inverse)  # read through their addresses above
+    _ = len(right)
+    return words^
+
+
+def operator_solve[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, symmetric: Bool, there: Bool,
+                                 mut fields: FnResult) raises:
+    """eigsh (`symmetric`) or eigs where A, M, Minv or OPinv is a linear operator, matrix-free: the iteration of `shift_solve`
+    on `_acting`, whose product is one operation of the solver's own ops (no factorization is made: under sigma OPinv is
+    given, and with M alone Minv). A symmetric operator's basis is this Arnoldi iteration's, projected by the symmetric
+    problem of the module note, where a matrix' is the Lanczos iteration's (spectral/sparse_eigs_run.mojo `eigsh_run`)."""
+    var who = String("eigsh") if symmetric else String("eigs")
+    var acting = SolveMatrix[DEVICE]()
+    acting.take(_acting(n, ask, who))
+    var exponent = sparse_unit_exponent(acting.norm(who))
+    acting.scale(exponent)
+    var matrices = KrylovMatrices.of(acting.csr())
+    # B, and A for the quotients of a complex sigma, near 1 by even powers of two
+    var buckling = symmetric and ask.shifted and ask.mode == EIGSH_BUCKLING
+    var a = SolveMatrix[DEVICE]()
+    var a_exp = 0
+    if buckling or ask.sigma_im != Float32(0.0):
+        a = SolveMatrix[DEVICE](ask.address, ask.dtype, n, n, who)
+        a_exp = _even_exponent(a.norm(who))
+        a.scale(a_exp)
+        matrices.at = a.csr()
+    var m = SolveMatrix[DEVICE]()
+    var m_exp = 0
+    if ask.m != 0:
+        m = SolveMatrix[DEVICE](ask.m, ask.m_dtype, n, n, who)
+        m_exp = _even_exponent(m.norm(who))
+        m.scale(m_exp)
+        matrices.m = m.csr()
+    if buckling:
+        matrices.m = a.csr()
+    var sizes = eigs_sizes(n, ask.k + 1, ask.ncv)
+    sizes.append(ask.k * n if ask.sigma_im != Float32(0.0) else 1)
+    var unit = _power(-exponent)
+    comptime if DEVICE:
+        var ops = KrylovDeviceOps(process_ctx[TD_CTX_SLOT](), matrices, sizes, ask.ncv + 1)
+        _operator_run[DEVICE](kit, ops, n, ask, symmetric, buckling or ask.m != 0, a_exp, m_exp, unit, there, fields)
+        _ = ops^
+    else:
+        var ops = KrylovHostOps(matrices, sizes)
+        _operator_run[DEVICE](kit, ops, n, ask, symmetric, buckling or ask.m != 0, a_exp, m_exp, unit, there, fields)
+        _ = ops^
+    acting.keep()  # read through their addresses above
+    a.keep()
+    m.keep()
+
+
+def _operator_run[DEVICE: Bool, O: KrylovOps](
+    mut kit: LinKit, mut ops: O, n: Int, ask: EigsAsk, symmetric: Bool, weighted: Bool, a_exp: Int, m_exp: Int, unit: Float64,
+    there: Bool, mut fields: FnResult,
+) raises:
+    ops.reserve(ask.k + 1, ask.k + 1, n)
+    if symmetric:
+        _symmetric[DEVICE](kit, ops, n, ask, weighted, a_exp if ask.shifted and ask.mode == EIGSH_BUCKLING else m_exp, unit,
+                           there, fields)
+    else:
+        _general(ops, n, ask, m_exp - a_exp, unit, there, fields)
+
+
+def operator_top_rows[DEVICE: Bool](mut kit: LinKit, of: SolveMatrix[DEVICE], ask: EigsAsk, basis: Int) raises -> Int:
+    """svds of a linear operator A by the same iteration: the vectors of the `ask.k` largest eigenvalues of [[0, A], [A^T, 0]]
+    (spectral/sparse_eigs_run.mojo), the rows of a kit matrix."""
+    var who = String("svds")
+    var n = of.view().rows + of.view().cols
+    var both = SolveMatrix[DEVICE]()
+    both.take(operator_augmented(of.view()))
+    var exponent = sparse_unit_exponent(both.norm(who))
+    both.scale(exponent)
+    var inner = EigsAsk()
+    inner.k = ask.k
+    inner.ncv = basis
+    inner.maxiter = ask.maxiter
+    inner.tol = ask.tol
+    inner.seed = ask.seed
+    inner.v0 = ask.v0.copy()
+    inner.vectors = True
+    var matrices = KrylovMatrices.of(both.csr())
+    var sizes = eigs_sizes(n, ask.k + 1, basis)
+    var w = List[Float32]()
+    var rows = 0
+    comptime if DEVICE:
+        var ops = KrylovDeviceOps(process_ctx[TD_CTX_SLOT](), matrices, sizes, basis + 1)
+        ops.reserve(ask.k + 1, ask.k + 1, n)
+        rows = _symmetric_end[DEVICE](kit, ops, n, ask.k, EG_LR, inner, False, 0, _power(-exponent), w, who)
+        _ = ops^  # (the kit's copy has been waited for)
+    else:
+        var ops = KrylovHostOps(matrices, sizes)
+        rows = _symmetric_end[DEVICE](kit, ops, n, ask.k, EG_LR, inner, False, 0, _power(-exponent), w, who)
+        _ = ops^
+    both.keep()  # read through its addresses above
+    return rows
+
+
+def operator_block_rows[DEVICE: Bool](mut kit: LinKit, of: SolveMatrix[DEVICE], ask: EigsAsk, mut fields: FnResult) raises -> Int:
+    """`operator_top_rows` by the block iteration of sparse.linalg.lobpcg (spectral/lobpcg_block.mojo): svds' solver 'lobpcg'
+    of a linear operator. The first block is fixed vectors of a hash, the caller's v0 the first of them; its warnings are the
+    call's."""
+    var who = String("svds")
+    var n = of.view().rows + of.view().cols
+    var k = ask.k
+    var both = SolveMatrix[DEVICE]()
+    both.take(operator_augmented(of.view()))
+    var exponent = sparse_unit_exponent(both.norm(who))
+    both.scale(exponent)
+    var tol = _bound(ask.tol, k)
+    var answer = LobpcgAnswer()
+    var sizes = lobpcg_block_sizes(n, k, 0, False, False)
+    var matrices = KrylovMatrices.of(both.csr())
+    var vectors: Int
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var start = operator_block_device(ctx, n, k, ask.seed, ask.v0)
+        var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr()), True), KrylovWords(0), False, False, tol,
+                              ask.maxiter, True, 20)
+        var ops = KrylovDeviceOps(ctx, matrices, sizes, 0)
+        lobpcg_block(ops, block, 0, answer)
+        vectors = kit.lend(ops.place(LB_IO, 0), n, k)  # (waits: the ops' buffers and the start may go)
+        _ = ops^
+        _ = start^
+    else:
+        var start = operator_block_host(n, k, ask.seed, ask.v0)
+        var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr())), KrylovWords(0), False, False, tol,
+                              ask.maxiter, True, 20)
+        var ops = KrylovHostOps(matrices, sizes)
+        lobpcg_block(ops, block, 0, answer)
+        vectors = kit.copy(kit.borrow(ops.place(LB_IO, 0), n, k))
+        _ = ops^
+        _ = len(start)  # read through its address above
+    both.keep()
+    for i in range(len(answer.notices)):  # small-loop(the call's warnings: at most three)
+        fields.notice(1, answer.notices[i].copy())
+    return kit.transpose(vectors)
 
 
 def shift_solve[DEVICE: Bool](mut kit: LinKit, n: Int, mut a: SolveMatrix[DEVICE], ask: EigsAsk, symmetric: Bool,

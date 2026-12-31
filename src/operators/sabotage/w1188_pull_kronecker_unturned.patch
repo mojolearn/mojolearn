@@ -1,0 +1,8 @@
+--- a/operators/pull.mojo
++++ b/operators/pull.mojo
+@@ -147,4 +147,4 @@
+         var turned = plan.room(pairs, rows)
+-        plan.put(ST_TURN, pairs, rows, y, turned, first=a_out, many=b_out)
++        plan.put(ST_COPY, pairs, rows, y, turned, first=a_out, many=b_out)  # SABOTAGE w1188-pull-kronecker-unturned
+         var of_x = OpPlace(lines.of, lines.at, b_in)
+         var of_y = OpPlace(turned.of, turned.at, a_out)

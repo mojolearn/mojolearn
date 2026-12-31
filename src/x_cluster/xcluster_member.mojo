@@ -853,8 +853,7 @@ def _labels_word(call: _Call, output: Int) -> Int:
 
 def _labels_done(slot: _Slot, call: _Call, rows: Int, there: Int) raises:
     """A fit_predict's answer: labels_ into host words, or nothing where the entry left them in the caller's slot (`there`,
-    its answer). A fit that had no labels on the device (equal similarities; an Apple `fast` fit of host rows) puts them
-    up here, counted."""
+    its answer). A fit that had no labels on the device (an Apple `fast` fit of host rows) puts them up here, counted."""
     if call[].dst.data >= 0:
         _copy_i32(call[].dst.data, slot[].labels, rows)
     elif there == 0:

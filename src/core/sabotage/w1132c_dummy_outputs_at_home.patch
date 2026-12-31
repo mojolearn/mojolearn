@@ -1,8 +1,8 @@
-diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
---- a/core/member_host_door.mojo
-+++ b/core/member_host_door.mojo
-@@ -1792,4 +1792,4 @@
-     # KernelRidge's, kernel_methods/kernel_ridge_member.mojo `_fit`)
+diff --git a/core/member_y_columns.mojo b/core/member_y_columns.mojo
+--- a/core/member_y_columns.mojo
++++ b/core/member_y_columns.mojo
+@@ -23,4 +23,4 @@
+     A k-NN or radius estimator and the SGD-like entries read one column there. A few compares, once a fit."""
 -    return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
 +    return family != MEMBER_FAMILY_DUMMY and (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS  # SABOTAGE w1132c-dummy-outputs-at-home: a DummyRegressor's targets of several columns come home
              or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES

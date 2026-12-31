@@ -379,6 +379,7 @@ from gbdt.data.pairs import (
     order_pairs_by_winner,
     prepare_pairs,
 )
+from gbdt.targets.kernel.pair_logit import make_pairwise_group_buffers  # lane w1179: an Ordered fit's generated pairs
 from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_GROUP_FUSED
 from gbdt.data.quantization import (
     NAN_TREATMENT_AS_IS,
@@ -1154,6 +1155,13 @@ def train(
     # slot of the fit's `n_rows` float32 weights (a class weight's, made
     # where the codes lie; `sample_weight` is then empty); 0 = `sample_weight`.
     w_word: Int = 0,
+    # THE HELD-OUT ROWS IN SLOTS (lane w1179: scikit-learn's early stopping
+    # over rows a fit set aside on the device): below 0, the slots of the
+    # `eval_rows_there` held-out rows, row by row, and of their targets, row
+    # by row (`eval_x_colmajor` / `eval_y` are then empty).
+    eval_x_word: Int = 0,
+    eval_y_word: Int = 0,
+    eval_rows_there: Int = 0,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1385,7 +1393,7 @@ def train(
             len(split_constraints) > 0,
             boosting_type == "Ordered" or use_pointwise_searcher
             or random_strength != Float32(0.0),
-            use_best_model != 0 and len(eval_y) > 0,
+            use_best_model != 0 and (len(eval_y) > 0 or eval_y_word < 0),
         )
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
@@ -1474,10 +1482,13 @@ def train(
     # (lane/cpu3-gbdt-b, `gbdt/data/target_prep.mojo`): every host walk of
     # `y` and `sample_weight` below reads this scan's five words instead.
     var use_sample_weight = len(sample_weight) > 0 or w_word < 0
-    if w_word < 0 and (len(sample_weight) > 0 or objective_code == OBJECTIVE_PAIR_LOGIT):
-        # (a pair list made on the host reads host weights; only a classifier's
-        # class weights are in a slot)
-        raise Error("train: row weights in a slot come alone, and not with PairLogit")
+    if w_word < 0 and (
+        len(sample_weight) > 0
+        or (objective_code == OBJECTIVE_PAIR_LOGIT and not PAIRLOGIT_GROUP_FUSED and len(pair_winners) == 0)
+    ):
+        # (a build without the group kernel lists the generated pairs on the
+        # host, with the host's weights)
+        raise Error("train: row weights in a slot come alone, and not with a pair list made on the host")
     if use_sample_weight and w_word >= 0 and len(sample_weight) != n_rows:
         raise Error(
             "sample_weight has " + String(len(sample_weight))
@@ -1515,7 +1526,7 @@ def train(
                 categorical = categorical or flag
             for flag in one_hot:  # small-loop: feature options at fit admission
                 categorical = categorical or flag
-            check_query_softmax_inputs(categorical, len(eval_y) > 0)
+            check_query_softmax_inputs(categorical, len(eval_y) > 0 or eval_y_word < 0)
             if tscan.first_negative_weight >= 0:
                 raise Error("QuerySoftMax requires finite nonnegative weights")
             if tscan.first_label_range >= 0 or tscan.first_nonfinite >= 0:
@@ -1678,7 +1689,7 @@ def train(
                 " grow_policy=" + grow_policy_name(policy) + " is refused;"
                 " pass grow_policy='SymmetricTree'"
             )
-        if (len(eval_y) > 0) != (len(eval_group_sizes) > 0):
+        if (len(eval_y) > 0 or eval_y_word < 0) != (len(eval_group_sizes) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
         if len(class_weights) > 0:
             raise Error("class_weights do not apply to loss_function='" + loss + "'")
@@ -3156,7 +3167,17 @@ def train(
     # against any other borders would score every split against the wrong
     # bins with nothing to assert on it.
     var eval_rows = 0
-    if len(eval_y) > 0:
+    if eval_x_word < 0 or eval_y_word < 0:
+        # (lane w1179) rows set aside where they lie: both parts, or one
+        # beside the other's host words
+        eval_rows = eval_rows_there
+        if (
+            eval_rows < 1
+            or (eval_y_word >= 0 and len(eval_y) != eval_rows * target_dim)
+            or (eval_x_word >= 0 and len(eval_x_colmajor) != eval_rows * n_features)
+        ):
+            raise Error("train: the held-out rows in slots and their count disagree")
+    elif len(eval_y) > 0:
         # (lane w1089b) MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
         eval_rows = len(eval_y) // target_dim
         if eval_rows * target_dim != len(eval_y):
@@ -3188,7 +3209,14 @@ def train(
     var test_targets = ctx.enqueue_create_buffer[DType.float32](t_rows * target_dim)
     # the caller's eval targets straight into the device buffer (one H2D),
     # or the one-row zero placeholder
-    if eval_rows > 0 and lightgbm_rank:
+    if eval_y_word < 0 and lightgbm_rank:
+        raise Error("train: a ranking loss reads its held-out targets from host words")
+    if eval_y_word < 0 and target_dim > 1:
+        # plane by plane, as the fit's own (`x_src` is not read for a slot)
+        test_targets = _rows_to_device_columns(ctx, x_src, eval_y_word, eval_rows, target_dim)
+    elif eval_y_word < 0:
+        fold_x_fill(ctx, test_targets, eval_y_word, eval_rows)
+    elif eval_rows > 0 and lightgbm_rank:
         var eval_weights = ctx.enqueue_create_buffer[DType.float32](eval_rows)
         var scan = upload_and_scan_targets(
             ctx, eval_y, List[Float32](), eval_rows, 1, False, test_targets, eval_weights, 31,
@@ -3234,7 +3262,7 @@ def train(
 
     var test_cindex = _heldout_cindex(
         ctx, eval_x_colmajor, eval_rows, n_features, ctr_tables, n_base_columns,
-        borders, fold_counts, column_nan_treatment,
+        borders, fold_counts, column_nan_treatment, eval_x_word,
     )
 
     var approx_dim = 1
@@ -3259,15 +3287,19 @@ def train(
     # (gbdt/options/stage_options.mojo); empty for every other fit
     var eval_row_weights = List[Float32]()
     var eval_weight_sum = Float64(0.0)
+    var eval_weights_word = 0  # (lane w1179) below 0: their slot
     if len(stage_options) == 1 and stage_options[0].eval_weighted():
-        eval_row_weights = stage_options[0].eval_row_weights(eval_rows)
+        if stage_options[0].eval_weights < 0:
+            eval_weights_word = stage_options[0].eval_weights
+        else:
+            eval_row_weights = stage_options[0].eval_row_weights(eval_rows)
         eval_weight_sum = stage_options[0].eval_weight_sum
     var test_arm = make_test_arm(
         ctx, eval_rows, test_cindex^, test_targets^,
         approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
         objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
         row_weights=eval_row_weights, weight_sum=eval_weight_sum,
-        pfound=eval_pfound,
+        pfound=eval_pfound, row_weights_word=eval_weights_word,
     )
 
     # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.
@@ -3315,7 +3347,9 @@ def train(
         # the raw eval input, resident once: a chosen combination's column
         # on the held-out rows is the model's own predict launches over it
         var d_eval_x = ctx.enqueue_create_buffer[DType.float32](1)
-        if eval_rows > 0:
+        if eval_x_word < 0:
+            d_eval_x = _rows_to_device_columns(ctx, x_src, eval_x_word, eval_rows, n_features)
+        elif eval_rows > 0:
             d_eval_x = transfer_upload_list[DType.float32](
                 ctx, eval_x_colmajor, eval_rows * n_features,
                 eval_rows * n_features,
@@ -3431,30 +3465,21 @@ def train(
             elif is_pair_logit:
                 # (lane w1089e) PairLogit: the fit's `pairwise` instantiation,
                 # with the pool's pairs in the fit's own order (`pair_list`:
-                # generated or given, ordered and checked above; `weights`
-                # holds the per-row pair weights). A FAST Apple build left the
-                # generated list on the device (`PAIRLOGIT_GROUP_FUSED`): the
-                # Ordered fit lays its pairs a permutation, so it takes the
-                # host list and the host fold of the row weights here, once.
-                if len(pair_list.winners) == 0:
-                    if y_word < 0:
-                        # (a slot's grades: `y` is empty)
-                        var o_grades = transfer_download_list[DType.float32](ctx, targets, n_rows)
-                        pair_list = order_pairs_by_winner(
-                            generate_pairs(group_sizes, o_grades, sample_weight), group_sizes, n_rows
-                        )
-                    else:
-                        pair_list = order_pairs_by_winner(
-                            generate_pairs(group_sizes, y, sample_weight), group_sizes, n_rows
-                        )
-                    var o_pair_prep = prepare_pairs(
-                        pair_list.winners, pair_list.losers, pair_list.weights, n_rows
-                    )
-                    ctx.enqueue_copy(
-                        dst_buf=weights, src_ptr=o_pair_prep.row_weights.unsafe_ptr()
-                    )
-                    ctx.synchronize()
-                    _ = len(o_pair_prep.row_weights)
+                # given, or generated by a build without the group kernel,
+                # ordered and checked above; `weights` holds the per-row pair
+                # weights). GENERATED pairs of any other build (lane w1179;
+                # `PAIRLOGIT_GROUP_FUSED`) have no list: each prefix's groups
+                # are enumerated on the device from its grades
+                # (`ordered_grouped.mojo` `_prefix_pair_groups`), and the row
+                # weights become the per-row pair weights here, once, with the
+                # pool's refusals; the sample weights go beside them.
+                var o_sample = List[DeviceBuffer[DType.float32]]()
+                comptime if PAIRLOGIT_GROUP_FUSED:
+                    if len(pair_list.winners) == 0:
+                        var o_raw = ctx.enqueue_create_buffer[DType.float32](n_rows)
+                        ctx.enqueue_copy(dst_buf=o_raw, src_buf=weights)
+                        _ = make_pairwise_group_buffers(ctx, group_sizes, n_rows, targets, weights)
+                        o_sample.append(o_raw^)
                 if o_draws or feature_fraction < 1:
                     o_out = fit_ordered_grouped[True, True](
                         ctx, o_layout, cindexes, targets, weights, n_rows, n_estimators,
@@ -3469,6 +3494,7 @@ def train(
                         pair_winners=pair_list.winners,
                         pair_losers=pair_list.losers,
                         pair_weights=pair_list.weights,
+                        pair_sample_weights=o_sample,
                     )
                 else:
                     o_out = fit_ordered_grouped[False, True](
@@ -3480,6 +3506,7 @@ def train(
                         pair_winners=pair_list.winners,
                         pair_losers=pair_list.losers,
                         pair_weights=pair_list.weights,
+                        pair_sample_weights=o_sample,
                     )
             elif is_yeti_rank and (o_draws or feature_fraction < 1):
                 # (lane w1089f) YetiRank: the fit's `yeti` instantiation, a
@@ -4781,10 +4808,15 @@ def _heldout_cindex(
     borders: List[List[Float32]],
     folds: List[Int],
     nan_treatment: List[Int],
+    raw_word: Int = 0,
 ) raises -> DeviceBuffer[DType.uint32]:
     """Build the test index on the GPU from the raw held-out columns.
     Simple CTRs use the fitted inference table. Dynamic tree-CTR slots
-    start at zero and are filled when a tree chooses its split."""
+    start at zero and are filled when a tree chooses its split.
+    `raw_word` (lane w1179): below 0, the slot that holds the held-out rows,
+    row by row (`raw` is then empty), laid out in columns on the device."""
+    if raw_word < 0 and len(tables) > 0:
+        raise Error("train: a fit with target statistics reads its held-out rows from host words")
     if rows == 0:
         # Keep the same one-row placeholder as the existing empty-eval path.
         var placeholder = List[Float32](length=len(folds), fill=Float32(0.0))
@@ -4812,6 +4844,11 @@ def _heldout_cindex(
             # of its existing output allocation for the unused buffer argument.
             var unused_borders = expanded.copy()
             enqueue_resident_ctr_expand(ctx, plan.value(), host_ptr, rows, False, unused_borders, expanded)
+        elif raw_word < 0:
+            var laid = _rows_to_device_columns(ctx, host_ptr, raw_word, rows, features)
+            ctx.enqueue_copy(dst_buf=expanded.create_sub_buffer[DType.float32](0, rows * features), src_buf=laid)
+            ctx.synchronize()
+            _ = laid^
         else:
             var raw_view = expanded.create_sub_buffer[DType.float32](0, len(raw))
             ctx.enqueue_copy(dst_buf=raw_view, src_ptr=raw.unsafe_ptr())
@@ -4857,33 +4894,52 @@ def train_ordered_rmse_ptr(
     sample_weight: List[Float32] = List[Float32](),
     # The fit's device plan, read once at the binding entry.
     device_plan: DevicePlan = plan_for_single(),
+    # (lane w1179) below 0, the slot of the targets and of the row weights
+    # (core/fold_x_device.mojo); `y` / `sample_weight` are then empty
+    y_word: Int = 0, w_word: Int = 0,
 ) raises -> TrainedModel:
     """cpu2-l6-bindings: `train_ordered_rmse` with the column-major X read
     from the caller's address. X goes to the device ONCE, is refused for
     NaN / infinity there (`device_first_nonfinite`, one Int32 per block read
     back) and is quantized from the resident buffer; no host List copy of
     X, no host finiteness walk, no per-column host staging. The grid comes
-    from the same device border build over the caller's columns, so the
+    from the same device border build over the resident columns (lane w1179:
+    they went up a second time for it), so the
     model is the list route's bits. lane/cpu3-gbdt-b: this is now the ONLY
     route (`train_ordered_rmse` delegates here); the host-grid `_OFF` arm is
-    gone from the GPU path, in every mode."""
+    gone from the GPU path, in every mode. An `x_addr` below 0 (lane w1179)
+    is the slot of ROW-MAJOR rows, laid out column-major on the device."""
     from gbdt.methods.dynamic_boosting import fit_ordered_rmse
 
     if x_addr == 0:
         raise Error("train_ordered_rmse: null X address")
+    # (a slot's rows are never read through it)
     var xp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_addr)
-    if n_rows != len(y) or n_features < 1 or n_rows < 1:
+    if (y_word >= 0 and n_rows != len(y)) or n_features < 1 or n_rows < 1:
         raise Error("train_ordered_rmse input shape mismatch")
     if border_count < 1 or border_count > 255:
         raise Error("train_ordered_rmse supports 1..255 borders")
     var n_cells = n_rows * n_features
-    var d_x = ctx.enqueue_create_buffer[DType.float32](n_cells)
-    ctx.enqueue_copy(
-        dst_buf=d_x,
-        src_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=x_addr),
-    )
+    var d_x: DeviceBuffer[DType.float32]
+    if x_addr < 0:
+        comptime if not GBDT_QUANT_DEVICE:
+            raise Error(
+                "train_ordered_rmse: a fold X word is served only by the"
+                " device quantizer (this image was built with"
+                " -D MOJOLEARN_GBDT_QUANT_DEVICE_OFF)"
+            )
+        d_x = _rows_to_device_columns(ctx, xp, x_addr, n_rows, n_features)
+    else:
+        d_x = ctx.enqueue_create_buffer[DType.float32](n_cells)
+        ctx.enqueue_copy(
+            dst_buf=d_x,
+            src_ptr=MutPointer[Float32, MutAnyOrigin](
+                unsafe_from_address=x_addr
+            ),
+        )
     if device_first_nonfinite(ctx, d_x, n_cells) >= 0:
-        raise Error("train_ordered_rmse requires finite numeric features")
+        # (a host X was tested by the caller in the same words)
+        raise Error("mojolearn: ordered RMSE X must be finite")
     var grid_cols = List[MutPointer[Float32, MutUntrackedOrigin]](
         capacity=n_features
     )
@@ -4892,6 +4948,7 @@ def train_ordered_rmse_ptr(
     var got = device_float_borders(
         ctx, grid_cols, n_rows, n_rows, border_count, NAN_MODE_FORBIDDEN,
         generate_seed_for_borders(UInt64(0)),
+        dev_cols=Optional(d_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
     )
     var dev_grids = got[0].copy()
     if len(dev_grids) != n_features:
@@ -4920,6 +4977,7 @@ def train_ordered_rmse_ptr(
         device_multiprocessor_count(ctx),
         learning_rate, l2_leaf_reg,
         device_plan=device_plan,
+        y_word=y_word, w_word=w_word,
     )
     var exported_model = result.model.copy()
     return TrainedModel(

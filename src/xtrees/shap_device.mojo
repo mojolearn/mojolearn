@@ -24,6 +24,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 # lane fast-2-trees (2026-12-02): `fast` default (fast-only gate; False in identical)
 from xtrees.fast_pass_switches import FAST_SHAP_TABLE
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, SHAP_MAX_PATH, SHAP_PATH_WIDTHS,
     shap_parent_unit, shap_depth_unit, shap_cover_unit, shap_slot_unit, shap_ev_part_unit, shap_ev_fold_unit,
@@ -300,6 +301,15 @@ def _up_f32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.
     return b^
 
 
+def shap_values_out(ctx: DeviceContext, dst: Int, values: DeviceBuffer[DType.float32]) raises:
+    """An explanation's values, every word of `values`, into the caller's host words at `dst`, enqueued; or (lane w1184) into
+    the hand-off slot a negative `dst` names, left there on the device."""
+    if dst < 0:
+        fold_x_store_into(ctx, dst, values, len(values))  # (waits)
+        return
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=values)
+
+
 struct _Forest(Movable):
     var offsets: DeviceBuffer[DType.int32]
     var colid: DeviceBuffer[DType.int32]
@@ -509,7 +519,8 @@ def _ensure_tables(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBuffer[
 def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBuffer[DType.int32],
                          x: Int, phi: Int, n: Int, d: Int, n_trees: Int, k: Int, n_nodes: Int,
                          slots: Int, width: Int) raises:
-    var dx = _up_f32(ctx, x, n * d)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    fold_x_fill(ctx, dx, x, n * d)  # host rows, or a hand-off slot (lane w1184)
     var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k)
     var rows = _rows_per_chunk(n, n_trees, slots, k)
     var sl = max(slots, 1)
@@ -577,7 +588,7 @@ def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceB
             Int32(fu), Int32(r0), Int32(rc), Int32(n_trees), Int32(d), Int32(k), Int32(sl), fo.slot.unsafe_ptr(),
             buf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_query_grid(fu), block_dim=QUERY_TPB)
         r0 += rc
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=phi), src_buf=dphi)
+    shap_values_out(ctx, phi, dphi)
     _check_meta(ctx, fo.meta, 0)
     _ = buf^
     _ = dx^
@@ -606,7 +617,8 @@ def _tree_shap_inter_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBu
     chunk the interaction tree kernel, the values fold (`fold_kernel`, into
     a device phi) and the interaction fold; then the diagonal kernel; dst
     comes back once. Every launch on the one stream, no host step between."""
-    var dx = _up_f32(ctx, x, n * d)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    fold_x_fill(ctx, dx, x, n * d)  # host rows, or a hand-off slot (lane w1184)
     var dphi = ctx.enqueue_create_buffer[DType.float32](n * d * k)
     var dout = ctx.enqueue_create_buffer[DType.float32](n * d * d * k)
     var sl = max(slots, 1)
@@ -640,7 +652,7 @@ def _tree_shap_inter_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBu
     var du = n * d * k
     ctx.enqueue_function[inter_diag_kernel](
         Int32(du), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(du), block_dim=TPB)
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
+    shap_values_out(ctx, dst, dout)
     _check_meta(ctx, fo.meta, 0)
     _ = vbuf^
     _ = ibuf^

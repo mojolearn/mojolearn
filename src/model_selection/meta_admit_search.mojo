@@ -288,6 +288,7 @@ from core.device_route import DEVICE_CPU
 # hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
 from core.device_route import DeviceRoute
 from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
+from core.member_y_columns import member_codes_wide  # lane w1177: several outputs' labels in a slot
 from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel: the CPU column's for a host candidate, this column's otherwise
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
@@ -1100,9 +1101,14 @@ def _fit_labels_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit
     (`MetaAdmitFit.left`, `there`); the classes alone come home, which the admission reads below as it reads a host y's.
     Labels the encoder refuses come home for the host encoder's own words (`handed_labels`). No row of y on the host:
     lane w1090e's search read a y in a slot but its admission, which runs before it, read these labels at a host
-    address. Once per fit of a classifier search given such a y."""
+    address. Once per fit of a classifier search given such a y. (Lane w1177: several columns too, each output's labels
+    coded on their own and their words one output's after another, as `_fit_labels` lists them.)"""
     var out = _Labels()
     meta_admit_encode_there(route, y, name, fit)
+    if y.cols > 1:
+        for j in range(len(fit.labels)):  # small-loop(the outputs, once per fit)
+            _label_set(out, fit.labels[j], False)
+        return out^
     _label_set(out, fit.labels[0], True)
     return out^
 
@@ -3068,7 +3074,7 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
     step and fits the clone on that step's rows, columns and targets, so the step admits it again HERE: a search from
     its source state (the imputer's own entry `store` keeps it: `meta_plan_search_sources`; the imputer state holds the
     caller's search, core/meta_words.mojo `meta_iterimp_renews`) with `y` and `classes` as the step hands them (a
-    regressor's float32 targets, or a classifier's, its labels) and the step's `rows` x `cols`
+    regressor's float32 targets, or a classifier's, its labels; host words, or a slot's view) and the step's `rows` x `cols`
     (`meta_search_fresh_plan`, the one body every renew uses); a carrier from its copy `held` names
     (`meta_carrier_copy_renewed`, as the carrier's own fit renews it). The caller owns the answer's entry (word 1)."""
     if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
@@ -3083,7 +3089,15 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
         if len(pairs) < 2:
             raise Error("mojolearn: internal error (please report it): an IterativeImputer over a search keeps the search's state in its plan entry")
         return meta_search_fresh_plan(pairs[1], y, classes, rows, cols, none_keys, none_values, fit, owner)
-    var copy = meta_carrier_copy_renewed(held, False, y, classes, rows, cols, none_keys, none_values, owner, fit)
+    # (lane w1184) a classifier step's labels in a slot, for a carrier: coded where they lie, and the carrier is handed one
+    # row a class, all that the admissions below read of labels (`_class_rows`)
+    var coded = MetaAdmitFit()
+    var handed_y = y
+    if classes == MEMBER_CLASSES_LABELS and member_is_handoff(y):
+        meta_admit_encode_there(held.route, y, owner, coded)
+        handed_y = _class_rows(coded.labels[0])
+    var copy = meta_carrier_copy_renewed(held, False, handed_y, classes, rows, cols, none_keys, none_values, owner, fit)
+    _ = len(coded.labels)  # (read through `handed_y` above)
     var plan = held.copy()
     plan.params[1] = Float64(copy)
     return plan^
@@ -3363,7 +3377,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # Before, a classifier search over any meta-estimator brought its labels home here
         if member_is_handoff(y) and classes == MEMBER_CLASSES_LABELS:
             var there = False
-            if len(record.nested_index) == 1 and y.cols == 1:
+            if len(record.nested_index) == 1 and y.cols > 1:
+                # (lane w1177: and several outputs' labels, each coded on its own, for a base whose fit reads them there)
+                there = member_codes_wide(schema_estimator_ref(record.nested_index[0])[].family)
+            elif len(record.nested_index) == 1 and y.cols == 1:
                 ref base = schema_estimator_ref(record.nested_index[0])[]
                 there = (base.family != MEMBER_FAMILY_ENSEMBLE or base.kind == META_PIPE_CLASSIFIER
                          or base.kind == META_PIPE_REGRESSOR or base.kind == META_FROZEN)

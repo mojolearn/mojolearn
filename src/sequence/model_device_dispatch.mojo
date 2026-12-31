@@ -26,6 +26,8 @@ from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.model_plan_device import model_plan_device_execute  # lane dist-train
 from sequence.model_live_device import model_live_device  # lane w605
 from core.launch_log import activity_counting, activity_executor  # lane w1131
+from core.fold_x_device import FOLD_X_STORE  # lane w1198: a fit's validation rows in slots
+from core.fold_x_word import fold_x_slot
 
 
 def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -75,11 +77,11 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                 var x_there = seq_member_store_ptr(-request.sources[0].addr - 1, request.sources[0].count())
                 if op == MODEL_PREDICT or op == MODEL_PREDICT_LABELS:
                     request.x_at = x_there
-                elif (len(request.plan_devices) > 0 or request.source_out != 0 or request.step_part >= 0
-                        or not request.sources[0].is_f32_c()):
-                    raise Error("native model: only a predict and a fit on arrays, on one device, read a device-store X")
+                elif request.source_out != 0 or request.step_part >= 0 or not request.sources[0].is_f32_c():
+                    raise Error("native model: only a predict and a fit on arrays read a device-store X")
                 else:
-                    # a fit's rows (sequential_member.mojo `_fit_from`): `upload_cast` copies them on the executor
+                    # a fit's rows (sequential_member.mojo `_fit_from`): `upload_cast` copies them on the executor; a fit
+                    # on named devices moves them to its first one before that (sequence/model_plan_device.mojo)
                     request.sources[0].addr = x_there
                     request.sources[0].there = True
             if len(request.sources) > 1 and request.sources[1].addr < 0:
@@ -88,6 +90,13 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                     raise Error("native model: a device-store y is read beside a fit's device-store X")
                 request.sources[1].addr = seq_member_store_ptr(-request.sources[1].addr - 1, request.sources[1].count())
                 request.sources[1].there = True
+            for k in range(2, min(4, len(request.sources))):  # small-loop(validation_data's rows and targets)
+                if request.sources[k].addr < 0:
+                    # (lane w1198) in slots of the HAND-OFF store, which the call holds past this entry
+                    # (core/member_keyword_slot.mojo): on this queue's context, read in place as the two above are
+                    request.sources[k].addr = Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(
+                        fold_x_slot(request.sources[k].addr), request.sources[k].words()))
+                    request.sources[k].there = True
             if len(request.plan_devices) > 0:
                 # lane dist-train: Sequential.fit(devices=), one executor a named device (one test a request)
                 value = model_plan_device_execute(op, request)

@@ -172,6 +172,8 @@ from core.member_family_dummy import DUMMY_CONSTANT_WEIGHT
 from core.step_words import StepWords
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_native_driver import XnDriver
+from neighbors.handed_slot import HandedSlot  # lane w1179: `_member_kneighbors_self`
+from cluster.knn_graph_there import KnnGraphKept, KnnGraphThere, knn_graph_kept  # lane w1179: `_member_kneighbors_graph`
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, FpRows, fp_knn_metric_word, fp_knn_fitted_run
 # the family queries: kneighbors and the radius passes
@@ -495,6 +497,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var csr_rows: Int
     var csr_edges: Int
     var csr_graph: Bool
+    # (lane w1179) kneighbors_graph's arrays where a search of rows on the device left them; the lists above are then empty
+    # until a caller asks for numbers
+    var csr_there: KnnGraphKept
     # THE MEMBER FORM's radius vote (kinds 4 / 5 fitted through the member's own fit): the class values the vote
     # writes (each output's codes 0 .. count-1, output after output: the C path's labels are the core's codes), and
     # per output the outlier's value and class column (-1: no outlier rule), made once per fit.
@@ -582,6 +587,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.csr_rows = -1
         self.csr_edges = 0
         self.csr_graph = False
+        self.csr_there = KnnGraphKept()
         self.class_values = List[Int32]()
         self.outlier_values = List[Int32]()
         self.outlier_cols = List[Int]()
@@ -620,7 +626,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V15 (lane w1090): the slot's `kept_x`, `kept_y` and `kept_store` (a fit given its rows in a hand-off slot).
 # V16 (lane w1139): the index kinds' `ann` holds the word ANN_BLOCK_RESIDENT answers.
 # V17 (lane w1144; numbered at the merge, lane w1146): the slot's `moved_there` (metric_params' rows of such a fit).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV17", 17, "k-NN", _CHUNK, _INDEX_SPAN]
+# V18 (lane w1179): the slot's `csr_there` (kneighbors_graph's arrays left on the device).
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV18", 18, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -706,6 +713,7 @@ def _csr_drop(slot: _SlotPtr):
     slot[].csr_rows = -1
     slot[].csr_edges = 0
     slot[].csr_graph = False
+    slot[].csr_there = KnnGraphKept()
 
 
 def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius: Float64,
@@ -2632,8 +2640,10 @@ def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = k
     call[].out_dtype = MEMBER_F32
     call[].classes = 0
-    if x_given and _seeks_there(slot) and member_handoff_route(call[].route):
-        member_second_there(call)  # (lane w1132c: `_member_kneighbors_x` leaves both outputs in slots)
+    if _seeks_there(slot) and (x_given or not slot[].fp) and member_handoff_route(call[].route):
+        # (lane w1132c: `_member_kneighbors_x` leaves both outputs in slots; lane w1179: `_member_kneighbors_self` too, but
+        # under MinMax, whose fitted-rows search writes host words)
+        member_second_there(call)
 
 
 def _seeks_there(slot: _SlotPtr) -> Bool:
@@ -2671,7 +2681,9 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
     the entry equal to the row's index or, when duplicates tied ahead and pushed it past the last column, the first
     entry (scikit-learn's `dup_gr_nbrs` rule). Outputs as the query body's: `dst` the float32 n x k distances (when
     given; return_distance=True needs it), `y` the int64 n x k ids. Two n x (k + 1) buffers and one parallel pass
-    over the rows per call; nothing per neighbour beyond the copy."""
+    over the rows per call; nothing per neighbour beyond the copy.
+    (lane w1179) Both outputs in slots, their words here: the two buffers are slots too, and the pass is the device's
+    (x_neighbors `knn_drop_self`, the same rule), its row numbers int32 as `_member_kneighbors_x` leaves them."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("ValueError: mojolearn: call fit before kneighbors")
@@ -2681,9 +2693,12 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
     _whole(call, estimator)
     _knn_self_k_admit(k, slot[].rows)
     var nq = slot[].rows
-    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
+    var there = call[].y.data < 0
+    if not call[].y.dense_host(MEMBER_I32 if there else MEMBER_I64) or call[].y.rows != nq or call[].y.cols != k:
         raise Error("ValueError: kneighbors writes its indices into the second output, int64 n_queries x n_neighbors ("
             + String(nq) + " x " + String(k) + ")")
+    if there and (call[].dst.data >= 0 or slot[].fp):
+        raise Error("TypeError: a " + estimator + " member leaves kneighbors' ids in a slot beside the distances in one")
     var with_dist = call[].dst.given()
     if with_dist:
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != nq or call[].dst.cols != k:
@@ -2693,8 +2708,12 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: kneighbors writes its distances into the call's output (float32 n_queries x "
             + "n_neighbors); pass return_distance=False to read the indices only")
     var k1 = k + 1
-    var dist1 = List[Float32](length=max(nq * k1, 1), fill=Float32(0.0))
-    var ids1 = List[Int64](length=max(nq * k1, 1), fill=Int64(0))
+    var dist1 = List[Float32](length=0 if there else max(nq * k1, 1), fill=Float32(0.0))
+    var ids1 = List[Int64](length=0 if there else max(nq * k1, 1), fill=Int64(0))
+    var wide_dist = HandedSlot()
+    var wide_ids = HandedSlot()
+    var dist1_at = wide_dist.make(call[].route, nq, k1) if there else Int(dist1.unsafe_ptr())
+    var ids1_at = wide_ids.make(call[].route, nq, k1) if there else Int(ids1.unsafe_ptr())
     if slot[].fp:
         # the fingerprint metrics: the fitted-rows search over the state's own words (`_fp_radius_csr`'s self query)
         var ids32 = List[Int32](length=max(nq * k1, 1), fill=Int32(0))
@@ -2717,8 +2736,8 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
         var saved_count = call[].param_count
         var saved_flags = call[].flags
         call[].x = MemberMatrix(slot[].points_addr, nq, slot[].features, MEMBER_F32)
-        call[].dst = MemberMatrix(Int(dist1.unsafe_ptr()), nq, k1, MEMBER_F32) if with_dist else MemberMatrix()
-        call[].y = MemberMatrix(Int(ids1.unsafe_ptr()), nq, k1, MEMBER_I64)
+        call[].dst = MemberMatrix(dist1_at, nq, k1, MEMBER_F32) if with_dist else MemberMatrix()
+        call[].y = MemberMatrix(ids1_at, nq, k1, MEMBER_I32 if there else MEMBER_I64)
         call[].params = Int(words.unsafe_ptr())
         call[].param_count = len(words)
         call[].flags = (saved_flags | MEMBER_FIT_OPTIONS) & ~MEMBER_X_UNTESTED  # the fitted rows were tested at fit
@@ -2732,6 +2751,14 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
             call[].param_count = saved_count
             call[].flags = saved_flags
         _ = len(words)  # read through call.params above
+    if there:
+        var a: Array[Int, 4] = [ids1_at, dist1_at, call[].y.data, call[].dst.data]
+        var p: Array[Int, 2] = [nq, k]
+        var f: Array[Float64, 0] = []
+        _ = XnDriver(call[].route.second.call).run("knn_drop_self", a, p, f)
+        _ = wide_dist.given()  # (read by the operation above)
+        _ = wide_ids.given()
+        return
     var src_ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(ids1.unsafe_ptr()))
     var src_dist = _F32P(unsafe_from_address=Int(dist1.unsafe_ptr()))
     var out_ids = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
@@ -2884,7 +2911,8 @@ def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     i * k, _CSR_IDS int32 fitted-row columns nearest first, _CSR_DATA float32 1.0 or the distance), shape (n_queries,
     n_samples_fit_). X None (w520-s2-audit): the fitted rows, each left out of its own neighbours, as
     `kneighbors(X=None)` (`_member_kneighbors_self`). Two buffers and one parallel pass over the n_queries x k entries
-    per call; nothing per neighbour beyond the copy."""
+    per call; nothing per neighbour beyond the copy. (lane w1179) Of rows that lie in a slot, the same search into two
+    slots and the graph left there (cluster/knn_graph_there.mojo)."""
     if not slot[].fitted:
         raise Error("ValueError: mojolearn: call fit before kneighbors_graph")
     var given = _option(call, 0, -1.0)
@@ -2896,10 +2924,28 @@ def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
         _knn_self_k_admit(k, slot[].rows)
     var nq = call[].x.rows if call[].x.given() else slot[].rows
     var total = nq * k
-    var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
-    var ids = List[Int64](length=max(total, 1), fill=Int64(0))
     var saved_dst = call[].dst
     var saved_y = call[].y
+    if ((call[].x.data if call[].x.given() else slot[].points_addr) < 0 and _seeks_there(slot)
+            and (call[].x.given() or not slot[].fp) and member_handoff_route(call[].route)):
+        var graph = KnnGraphThere(call[].route, nq, k)
+        call[].dst = MemberMatrix(graph.values.word(), nq, k, MEMBER_F32)
+        call[].y = MemberMatrix(graph.columns.word(), nq, k, MEMBER_I32)
+        try:
+            _member_kneighbors(slot, call)
+        finally:
+            call[].dst = saved_dst
+            call[].y = saved_y
+        graph.finish(XnDriver(call[].route.second.call), distance_mode)
+        _csr_drop(slot)
+        slot[].csr_there = knn_graph_kept(graph^)
+        slot[].csr_rows = nq
+        slot[].csr_edges = total
+        slot[].csr_graph = True
+        call[].value = Float64(total)
+        return
+    var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
+    var ids = List[Int64](length=max(total, 1), fill=Int64(0))
     call[].dst = MemberMatrix(Int(dist.unsafe_ptr()), nq, k, MEMBER_F32)
     call[].y = MemberMatrix(Int(ids.unsafe_ptr()), nq, k, MEMBER_I64)
     try:
@@ -3635,7 +3681,19 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member holds no radius result to export")
-        if block == NEIGHBORS_BLOCK_CSR_STARTS:
+        if len(slot[].csr_there) > 0 and call[].dst.home != MEMBER_HOME_HANDOFF:
+            # (lane w1179) a graph left on the device, asked for as numbers: home once, for its three arrays
+            var starts = List[Int32]()
+            var columns = List[Int32]()
+            var values = List[Float32]()
+            slot[].csr_there[0][].home(starts, columns, values)
+            slot[].csr_starts = starts^
+            slot[].csr_ids32 = columns^
+            slot[].csr_data = values^
+            slot[].csr_there = KnnGraphKept()
+        if len(slot[].csr_there) > 0:
+            call[].dst = slot[].csr_there[0][].view(block - NEIGHBORS_BLOCK_CSR_STARTS)
+        elif block == NEIGHBORS_BLOCK_CSR_STARTS:
             call[].dst = MemberMatrix(Int(slot[].csr_starts.unsafe_ptr()), 1, slot[].csr_rows + 1, MEMBER_I32)
         elif block == NEIGHBORS_BLOCK_CSR_IDS and slot[].csr_graph:
             call[].dst = MemberMatrix(Int(slot[].csr_ids32.unsafe_ptr()), 1, slot[].csr_edges, MEMBER_I32)

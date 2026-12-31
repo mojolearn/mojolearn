@@ -4,6 +4,7 @@
 """The shared pieces of the mcrisk native checks (lane nf-montecarlo, 2026-12-01): failure reporting, tolerance
 compares, the word compare of the host and device columns, and an FNV-1a digest. No product code."""
 from std.memory import bitcast
+from mcrisk.dispatch import mcrisk_check
 
 
 def mc_fail(suite: String, message: String) raises:
@@ -41,6 +42,16 @@ def mc_digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
+
+
+def mc_request[NA: Int, NP: Int](operation: Int, a: Array[Int, NA], p: Array[Int, NP], ff: Int, nf: Int) raises:
+    """The shape check the door makes of every request (mcrisk/dispatch.mojo `mcrisk_check`), made of a check's own:
+    these checks call the table's functions directly, so a request the ABI has since widened was read past its end, on the
+    device column only (lane w1206: the lent word lane w913 added)."""
+    var pp = Int(p.unsafe_ptr())
+    mcrisk_check(operation, Int(a.unsafe_ptr()), NA, pp, NP, ff, nf, pp)
+    _ = a
+    _ = p
 
 
 def mc_addr_f(words: List[Float32]) -> Int:

@@ -11,6 +11,43 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `models.CausalLM`, its decoding state and `models.Tokenizer` describe themselves in one line: `to_text()` in every
   language, `repr()` and `print()` in Python.
 
+### Stochastic differential equations
+
+- **`sde.sdeint`** solves dy = f(t, y) dt + g(t, y) dW for a drift and a diffusion of your own, given as saved `mojolearn.ops`
+  programs, many paths at once: `euler`, `milstein` and `srk` in Ito's sense, `midpoint`, `heun`, `euler_heun` and `milstein` in
+  Stratonovich's, for diagonal, scalar, additive, commutative and general noise, with fixed or adaptive steps. The names follow
+  torchsde. The Brownian path is a function of the seed and the time, so another step length asks the same path.
+- **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
+  its parameters; a recorded `sdeint` has it as its derivative.
+
+### Differential-algebraic equations
+
+- **`dae.solve_dae`** solves F(t, y, y') = 0, or M(t, y) y' = f(t, y) with a singular mass matrix, for systems of index 1, by
+  `Radau` or `BDF`, with `solve_ivp`'s keywords: events, dense output, times to answer at, many initial states at once. The
+  Jacobians are the exact derivatives of the saved `mojolearn.ops` programs. A start that does not satisfy the equations is
+  corrected first, and a system of higher index is refused in words.
+- **`dae.consistent_initial_conditions`** is that correction by itself. **`dae.solve_dae_vjp`** and
+  **`dae.consistent_initial_conditions_vjp`** are the gradients in the start and the parameters; a recorded call has them as its
+  derivative.
+
+### Delay differential equations
+
+- **`dde.solve_dde`** solves y'(t) = f(t, y(t), y(t - tau_1), ..) for a right-hand side and a history of your own, given as saved
+  `mojolearn.ops` programs, with constant delays or delays that a program answers from the time and the state: `RK45`, `RK23` and
+  `DOP853` with `integrate.solve_ivp`'s step control, events and result. Steps end on the times at which the solution's derivatives
+  jump. Many trajectories at once, each with its own start, parameters or history.
+- **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
+  `solve_dde` has it as its derivative.
+
+### Linear operators
+
+- **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for
+  `matvec` and `rmatvec`. Every solver and eigensolver of `sparse.linalg` takes one where it takes a matrix, the preconditioner
+  included, and runs its products on the device without making the matrix. Operators add, multiply, scale, take powers and
+  transpose; `block_diagonal`, `kronecker`, `identity`, `diagonal` and `aslinearoperator` make others.
+- A recorded solve has its gradient in the right side and in `args`, the numbers of the operator's programs; the eigenvalues and
+  singular values have theirs in `args`.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a

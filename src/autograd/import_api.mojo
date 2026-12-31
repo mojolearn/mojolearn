@@ -21,7 +21,9 @@ the binary kinds and expand with no copy; the unary kinds read the dense
 value (Tape.value_of).
 
 Tags:
-  IMP_TAG_UNARY 192: saved i0 words, i1 kind, f0 / f1 its parameters.
+  IMP_TAG_UNARY 192: saved i0 words, i1 kind, f0 / f1 its parameters; in a
+    build that keeps a forward's intermediate (autograd/kept_ops.mojo), i2 1
+    and p0 the kept words of a node that has them.
   IMP_TAG_BINARY 193: saved p0 a's buffer, p1 b's (unbound when i9 = 1),
     p2 c's (WHERE; unbound when i10 or i11 = 1), p11 the forward
     descriptor, p10 the scratch of a broadcast operand's VJP terms, p9 / p8
@@ -63,6 +65,7 @@ from autograd.import_ops import (
     IMP_WHERE, IMP_UNARY_LAST, IMP_BINARY_LAST, IMP_SCAN_LEAF, IMP_TAG_EXPAND,
     IMP_ARGMAX_INT32, IMP_ARGMAX_FLOAT, binary_has_gradient,
 )
+from autograd.kept_ops import KEEP_INTERMEDIATE, kept_kind, launch_kept_fwd
 
 comptime IMP_TAG_FIRST = 192
 comptime IMP_TAG_LAST = 207
@@ -188,12 +191,20 @@ def imp_unary[E: Exec](
     a.i1 = kind
     a.f0 = f0
     a.f1 = f1
-    ex.launch[OP_IMP_UNARY_FWD](a, n)
     var saved = Args()
     saved.i0 = n
     saved.i1 = kind
     saved.f0 = f0
     saved.f1 = f1
+    # lane w1194, an experiment (default off): the word the backward would compute again, stored by this launch
+    comptime if KEEP_INTERMEDIATE:
+        if kept_kind(kind) and tape.is_recording() and tape.requires_grad(x):
+            a.p2 = tape.reserve(ex, n)
+            launch_kept_fwd(ex, a, kind, n)
+            saved.p0 = a.p2
+            saved.i2 = 1
+            return tape.custom_nd(ex, [x], output, s, IMP_TAG_UNARY, saved)
+    ex.launch[OP_IMP_UNARY_FWD](a, n)
     return tape.custom_nd(ex, [x], output, s, IMP_TAG_UNARY, saved)
 
 

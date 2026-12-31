@@ -14,7 +14,8 @@
 #
 # Codes OP_IMP_FIRST..OP_IMP_LAST (4600..4619) are this family;
 # sequence/dispatch.mojo routes and fences them. 4600..4610 are used (4610:
-# THE CHAIN, below), 4611..4619 are reserved for this family.
+# THE CHAIN, below), 4611..4613 are reserved for this family; 4614..4619 are
+# autograd/kept_ops.mojo's (routed before this family's own).
 #
 # Every body is one thread per output word with no order to declare: a word
 # is a function of the words it reads, through ld / st (ftz) and the
@@ -113,8 +114,12 @@ from core.d64_words import dadd, dmul, dcanon, D64_ONE
 from checks.numerics import (
     ftz, identical_clamp, identical_cos, identical_erf, identical_exp, identical_fmax,
     identical_gelu_erf, identical_gelu_tanh, identical_log, identical_sigmoid,
-    identical_silu, identical_sin, identical_softplus, identical_tanh,
+    identical_silu, identical_sin, identical_softplus,
 )
+# lane w1194's shared derivatives (ONE BODY with autograd/kept_ops.mojo's backward: the tanh gelu's and silu's input
+# gradient as functions of the forward's own word; the same words as this file's text of them was: the proof is
+# ~/mojolearn-evidence/w1194/backward_reuse.md)
+from checks.numerics import identical_gelu_tanh_inner, identical_gelu_tanh_vjp_from, identical_silu_vjp_from
 # nn-activations begin: the activation bodies live in checks/numerics.mojo (one body each, lane nn-activations)
 from checks.numerics import (
     identical_leaky_relu, identical_leaky_relu_vjp, identical_prelu_weight_vjp, identical_elu, identical_elu_vjp,
@@ -243,9 +248,9 @@ comptime IMP_SCAN_LEAF = 64
 comptime IMP_TWO_OVER_SQRT_PI = Float32(1.1283791670955126)
 comptime IMP_INV_SQRT2 = Float32(0.7071067811865476)
 comptime IMP_INV_SQRT_2PI = Float32(0.3989422804014327)
-comptime IMP_GELU_K = Float32(0.7978845608028654)
-comptime IMP_GELU_C = Float32(0.044715)
-comptime IMP_GELU_C3 = Float32(0.134145)
+# (IMP_GELU_K, IMP_GELU_C, IMP_GELU_C3, the tanh gelu derivative's constants, went with this file's own text of that
+# derivative: it is checks/numerics.mojo `identical_gelu_tanh_vjp_from` now, with the forward's own words; nothing else
+# read them)
 
 
 def unary_has_gradient(kind: Int) -> Bool:
@@ -396,18 +401,12 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
         var pdf = mul(IMP_INV_SQRT_2PI, ftz(identical_exp(mul(Float32(-0.5), mul(x, x)))))
         return mul(g, add(cdf, mul(x, pdf)))
     if kind == IMP_GELU_TANH:
-        var x2 = mul(x, x)
-        var u = mul(IMP_GELU_K, add(x, mul(IMP_GELU_C, mul(x2, x))))
-        var th = ftz(identical_tanh(u))
-        var left = mul(Float32(0.5), add(Float32(1), th))
-        var du = mul(IMP_GELU_K, add(Float32(1), mul(IMP_GELU_C3, x2)))
-        var right = mul(mul(mul(Float32(0.5), x), sub(Float32(1), mul(th, th))), du)
-        return mul(g, add(left, right))
+        return identical_gelu_tanh_vjp_from(g, x, ftz(identical_gelu_tanh_inner(x)))
     if kind == IMP_SOFTPLUS:
         return mul(g, ftz(identical_sigmoid(x)))
     if kind == IMP_SILU:
         var s = ftz(identical_sigmoid(x))
-        return mul(g, mul(s, add(Float32(1), mul(x, sub(Float32(1), s)))))
+        return identical_silu_vjp_from(g, x, s)
     if kind == IMP_LEAKY_RELU:
         return identical_leaky_relu_vjp(g, x, f0)
     if kind == IMP_ELU:

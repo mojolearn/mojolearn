@@ -74,6 +74,8 @@ from decomposition.function_rows_linalg_matrix import (
 from interpolate.function_rows_interpolate import (
     fn_interpolate_route_serves, fn_interpolate_route, FN_INTERPOLATE_ROUTE_TABLES,
 )
+# lane w1188: sparse.linalg's linear operators (operators/operator_fn_entry.mojo; the operators unit)
+from operators.function_rows_operators import fn_operators_route_serves, fn_operators_route, FN_OPERATORS_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
@@ -189,6 +191,12 @@ from formats.function_rows_sparse_make import (
     fn_sparse_make_route_serves, fn_sparse_make_route, FN_SPARSE_MAKE_ROUTE_TABLES,
 )
 from astro.function_rows_rotation import fn_rotation_route_serves, fn_rotation_route, FN_ROTATION_ROUTE_TABLES
+# lane w1189: the stochastic differential equations (sde/sde_entry.mojo; the unit sde serves them and holds nothing else)
+from sde.function_rows_sde import fn_sde_route_serves, fn_sde_route, FN_SDE_ROUTE_TABLES
+# lane w1202: the differential-algebraic equations (dae/dae_entry.mojo; the unit dae)
+from dae.function_rows_dae import fn_dae_route_serves, fn_dae_route, FN_DAE_ROUTE_TABLES
+# lane w1203: the delay equations (dde/dde_entry.mojo; the unit dde serves them and holds nothing else)
+from dde.function_rows_dde import fn_dde_route_serves, fn_dde_route, FN_DDE_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -372,6 +380,12 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_sparse_make_route(table)
     if fn_rotation_route_serves(table):
         return fn_rotation_route(table)
+    if fn_sde_route_serves(table):
+        return fn_sde_route(table)
+    if fn_dae_route_serves(table):
+        return fn_dae_route(table)
+    if fn_dde_route_serves(table):
+        return fn_dde_route(table)
     if fn_fp8_route_serves(table):
         return fn_fp8_route(table)
     if fn_fp64_route_serves(table):
@@ -387,6 +401,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_optimize_search_route(table)
     if fn_interpolate_route_serves(table):  # lane w764
         return fn_interpolate_route(table)
+    if fn_operators_route_serves(table):  # lane w1188
+        return fn_operators_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -395,7 +411,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_DIST_LAST_ROUTE_TABLES + ", " + FN_DIST_LAW_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES
         + ", " + FN_STATS_FIT_ROUTE_TABLES + ", " + FN_PREP_FN_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
-        + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", "
+        + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
+        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES
@@ -415,4 +432,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES + ", "
         + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES + ", "
-        + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES)
+        + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES)

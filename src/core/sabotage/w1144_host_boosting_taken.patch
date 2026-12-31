@@ -1,9 +1,0 @@
-diff --git a/core/host_only_fits.mojo b/core/host_only_fits.mojo
---- a/core/host_only_fits.mojo
-+++ b/core/host_only_fits.mojo
-@@ -27,4 +27,4 @@
-                 + "one after another on the host")
--    if plan.family == MEMBER_FAMILY_GBDT and operation == MEMBER_OP_FIT and len(plan.params) >= 2:
-+    if plan.family == MEMBER_FAMILY_GBDT and operation == MEMBER_OP_FIT and len(plan.params) < 0:  # SABOTAGE w1144-host-boosting-taken
-         return _boosting_reason(plan)
-     if plan.family == MEMBER_FAMILY_NLME and operation == MEMBER_OP_FIT:

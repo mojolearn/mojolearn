@@ -16,6 +16,7 @@ There is no host gradient/leaf reduction or alternate CPU training path.
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx
 from std.atomic import Atomic
 from core.pinned_reduce import pinned_block_max
@@ -288,13 +289,16 @@ def fit_ordered_rmse(
     growth_rate: Float64 = 2.0, min_fold_size: Int = 100,
     # The fit's device plan, read once at the binding entry.
     device_plan: DevicePlan = plan_for_single(),
+    # (lane w1179) below 0, the slot of the targets and of the row weights
+    # (core/fold_x_device.mojo), copied device to device; the list is empty
+    y_word: Int = 0, w_word: Int = 0,
 ) raises -> OrderedFitResult:
     """Native usable Ordered entry; explicit row permutation is mandatory.
 
     Unsupported objectives, bootstrap and multi-permutation categorical CTR
     options are deliberately absent from this RMSE-only signature.
     """
-    var n = len(y)
+    var n = len(permutation) if y_word < 0 else len(y)
     if n < 4 or len(permutation) != n or n_estimators < 1:
         raise Error("ordered RMSE needs >=4 rows, a permutation and >=1 tree")
     if max_depth < 1 or max_depth > 8 or sm_count < 1:
@@ -315,9 +319,14 @@ def fit_ordered_rmse(
     var dy = ctx.enqueue_create_buffer[DType.float32](n)
     var dw = ctx.enqueue_create_buffer[DType.float32](n)
     var dp = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=y.unsafe_ptr())
-    var has_w = len(sample_weight) != 0
-    if has_w:
+    if y_word < 0:
+        fold_x_fill(ctx, dy, y_word, n)
+    else:
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=y.unsafe_ptr())
+    var has_w = w_word < 0 or len(sample_weight) != 0
+    if w_word < 0:
+        fold_x_fill(ctx, dw, w_word, n)
+    elif has_w:
         ctx.enqueue_copy(dst_buf=dw, src_ptr=sample_weight.unsafe_ptr())
     else:
         enqueue_fill(ctx, dw, Float32(1))
@@ -349,6 +358,10 @@ def fit_ordered_rmse(
     _ = chk^
     if h_chk[2] != Float32(0.0):
         raise Error("ordered RMSE permutation must be a bijection")
+    if h_chk[3] != Float32(0.0) and y_word < 0:
+        # (the caller tested the weights where they lie, and a host y: what is left is the slot's y, in the words of
+        # gbdt/trees_gbdt_fit_run.mojo `gbdt_ordered_target_check`)
+        raise Error("mojolearn: y must be finite")
     if h_chk[3] != Float32(0.0):
         raise Error("ordered RMSE targets/weights must be finite; weights nonnegative")
     # `weight_sum <= 0` over non-negative finite weights is "no weight is

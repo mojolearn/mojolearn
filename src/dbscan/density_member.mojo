@@ -492,9 +492,8 @@ def _kde_tree_take(slot: _Slot, words: List[Float64]) raises:
 def _kde_tree_scores(slot: _Slot, call: _Call, x: MemberScopeRows, dst: Int) raises:
     """score_samples of a tree-word state under a tolerance: the state's tree (built once, at the first such score
     since the fit or import, over the training rows and weights the state holds, under `tree_lock`: two threads'
-    first scores build once), then `neighbor_tree_density` into the caller's buffer or hand-off slot. The training rows
-    and the queries are host rows or a slot's (lane w1144); the weights' logarithms are the build's host words, so weights
-    in a slot come home at the build, once."""
+    first scores build once), then `neighbor_tree_density` into the caller's buffer or hand-off slot. The training rows,
+    the queries (lane w1144) and the weights (lane w1179) are host words or a slot's."""
     var d = slot[].features
     var queries = x.rows
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
@@ -505,7 +504,6 @@ def _kde_tree_scores(slot: _Slot, call: _Call, x: MemberScopeRows, dst: Int) rai
         shared_slot_wait_lock(lock)
         try:
             if not (slot[].tree.built and slot[].tree.built_kind == kind):
-                _kde_weights_own(slot)
                 neighbor_tree_build(slot[].tree, "KernelDensity", kind, _kde_searched(slot), slot[].rows, d,
                                     _kde_tree_code(slot[].kde_metric),
                                     Float64(kde_metric_power(slot[].kde_metric, Float32(2.0))), slot[].weights)

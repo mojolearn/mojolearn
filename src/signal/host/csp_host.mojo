@@ -10,6 +10,8 @@ The dense solvers are the existing host twins of the device ones: cholesky/host/
 import. No module state."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import HOST_MIN_TASK_WORK
+from core.native_unit_os_threads_run import native_unit_cores
 from core.member_abi import MemberMatrix
 from x_prep.common import FP
 from x_prep.prims import mul, sub
@@ -23,7 +25,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_col_rscale_cell, csp_least_cell, csp_damp_cell, csp_factor_unit, csp_mahalanobis_cell,
+    csp_col_rscale_cell, csp_least_cell, csp_damp_cell, csp_factor_pivot, csp_factor_below, csp_mahalanobis_cell,
     csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
@@ -224,7 +226,7 @@ struct CspHost(CspColumn):
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
                 f[unsafe_offset=dst + w] = csp_basis_cell(f, w, c, d, v, rk)
 
-        host_parallelize(task, _tasks(cells), 2 * cells * v)
+        host_parallelize(task, _tasks(cells), 2 * cells)  # (was times `v`, a place in the arena, not a size)
 
     def project_basis(mut self, n: Int, c: Int, t: Int, d: Int, bas: Int, by_code: Bool, dst: Int) raises:
         var f = self._f()
@@ -449,11 +451,38 @@ struct CspHost(CspColumn):
         var f = self._f()
         var cells = units * samples
 
-        def factor_task(u: Int) {imm f, imm c, imm a, imm l, imm failed}:
-            var held = csp_factor_unit(f, a + u * c * c, l + u * c * c, c)
-            f[unsafe_offset=failed + u] = Float32(0) if held else Float32(1)
+        if c * c >= 4 * HOST_MIN_TASK_WORK and units < native_unit_cores():
+            # fewer matrices than cores, each so wide that a middle column's rows pay for a split of their own
+            for u in range(units):  # driver-loop: over the matrices (each one's rows split below)
+                var ua = a + u * c * c
+                var ul = l + u * c * c
+                f[unsafe_offset=failed + u] = Float32(0)
+                for j in range(c):  # driver-loop: over the columns (each reads the ones before it)
+                    if not csp_factor_pivot(f, ua, ul, c, j):
+                        f[unsafe_offset=failed + u] = Float32(1)
+                        break
+                    var rows = c - j - 1
 
-        host_parallelize(factor_task, units, units * c * c * (c + 3) // 3)
+                    def below_task(q: Int) {imm f, imm ua, imm ul, imm c, imm j}:
+                        for i in range(j + 1 + 16 * q, min(j + 17 + 16 * q, c)):  # the task's rows
+                            csp_factor_below(f, ua, ul, c, i, j)
+
+                    host_parallelize(below_task, (rows + 15) // 16, 2 * rows * (j + 1))
+        else:
+
+            def factor_task(u: Int) {imm f, imm c, imm a, imm l, imm failed}:
+                var ua = a + u * c * c
+                var ul = l + u * c * c
+                var held = True
+                for j in range(c):  # the columns, ascending
+                    held = held and csp_factor_pivot(f, ua, ul, c, j)
+                    if not held:
+                        break
+                    for i in range(j + 1, c):  # the rows below the pivot
+                        csp_factor_below(f, ua, ul, c, i, j)
+                f[unsafe_offset=failed + u] = Float32(0) if held else Float32(1)
+
+            host_parallelize(factor_task, units, units * c * c * (c + 3) // 3)
 
         def solve_task(q: Int) {imm f, imm c, imm samples, imm l, imm x, imm y, imm dst, imm cells}:
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's samples

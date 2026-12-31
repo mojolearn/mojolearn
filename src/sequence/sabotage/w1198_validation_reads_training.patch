@@ -1,0 +1,9 @@
+diff --git a/sequence/model_device_dispatch.mojo b/sequence/model_device_dispatch.mojo
+--- a/sequence/model_device_dispatch.mojo
++++ b/sequence/model_device_dispatch.mojo
+@@ -96,4 +96,3 @@
+                     # (core/member_keyword_slot.mojo): on this queue's context, read in place as the two above are
+-                    request.sources[k].addr = Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(
+-                        fold_x_slot(request.sources[k].addr), request.sources[k].words()))
++                    request.sources[k].addr = request.sources[k - 2].addr  # SABOTAGE w1198-validation-reads-training: the validation rows and targets are the training ones
+                     request.sources[k].there = True

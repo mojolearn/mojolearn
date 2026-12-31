@@ -51,6 +51,7 @@ from gbdt.models.kernel.tensor_ctr_device import (
 )
 from gbdt.gpu_data.compressed_index_builder import (
     HostCompressedIndex,
+    build_layout,
     pack_quantized_columns_host,
 )
 from max.gpu import block_dim, block_idx, thread_idx
@@ -378,12 +379,49 @@ struct TTensorCtrCandidate(Copyable, Movable):
         self.bins = bins^
 
 
+struct TFeatureFreqThere(Copyable, Movable):
+    """THE FIT'S ROWS ON THE DEVICE (lane w1179): what a two-level
+    FeatureFreq fit reads per row, made once and never brought home. `x`:
+    the raw columns, column-major, `n_rows` a column. `bins`: the
+    `n_base` base columns' bins the same way, then ONE column more, the
+    current level's tensor candidate's (each level writes it over the last
+    one's, after the keys of its own table were read from it). `words`: the
+    packed index of the base columns under the search's layout, the
+    candidate's bits zero (`feature_freq_base_words`)."""
+
+    var x: DeviceBuffer[DType.float32]
+    var bins: DeviceBuffer[DType.uint32]
+    var words: DeviceBuffer[DType.uint32]
+    var n_rows: Int
+    var n_base: Int
+
+    def __init__(
+        out self,
+        var x: DeviceBuffer[DType.float32],
+        var bins: DeviceBuffer[DType.uint32],
+        var words: DeviceBuffer[DType.uint32],
+        n_rows: Int,
+        n_base: Int,
+    ):
+        self.x = x^
+        self.bins = bins^
+        self.words = words^
+        self.n_rows = n_rows
+        self.n_base = n_base
+
+
 struct TStagedTensorCandidate(Copyable, Movable):
-    """Ephemeral candidate registered in a structure-search layout."""
+    """Ephemeral candidate registered in a structure-search layout.
+
+    `there` (lane w1179): the fit's rows on the device. A candidate that
+    holds it has no rows of its own on the host: `candidate.values`,
+    `candidate.bins` and `compressed.words` are empty, and its bins are the
+    last column of `there.bins`."""
 
     var feature_id: Int
     var candidate: TTensorCtrCandidate
     var compressed: HostCompressedIndex
+    var there: Optional[TFeatureFreqThere]
     var ctx: Optional[DeviceContext]
     """The fit's device context when the candidate was staged by a GPU fit
     (lane cpu4-gbdt): `stage_next_feature_freq_after_winner` regenerates
@@ -396,10 +434,12 @@ struct TStagedTensorCandidate(Copyable, Movable):
         var candidate: TTensorCtrCandidate,
         var compressed: HostCompressedIndex,
         ctx: Optional[DeviceContext] = None,
+        there: Optional[TFeatureFreqThere] = None,
     ):
         self.feature_id = feature_id
         self.candidate = candidate^
         self.compressed = compressed^
+        self.there = there.copy()
         self.ctx = ctx.copy()
 
 
@@ -493,25 +533,49 @@ def _insert_staged_tensor_on_device(
 ) raises -> DeviceBuffer[DType.uint32]:
     """Upload `words` and the candidate bins in one bulk copy each, prepare
     them on the device, read back two flag words, then OR the candidate in.
+    A candidate whose rows are on the device (`staged.there`, lane w1179)
+    uploads neither: its base index is copied device to device and its bins
+    are read where they lie; `words` is not read.
     """
     ref cf = staged.compressed.layout.features[staged.feature_id]
     var shifted_mask = cf.mask << cf.shift
-    var n_rows = len(staged.candidate.bins)
-    var n_words = len(words)
-    var h_words = ctx.enqueue_create_host_buffer[DType.uint32](n_words)
-    var h_bins = ctx.enqueue_create_host_buffer[DType.uint32](n_rows)
-    var h_flag = ctx.enqueue_create_host_buffer[DType.uint32](2)
-    ctx.synchronize()
-    unsafe_memcpy(dest=h_words.unsafe_ptr(), src=words.unsafe_ptr(), count=n_words)
-    unsafe_memcpy(
-        dest=h_bins.unsafe_ptr(),
-        src=staged.candidate.bins.unsafe_ptr(),
-        count=n_rows,
+    var resident = Bool(staged.there)
+    var n_rows = (
+        staged.there.value().n_rows if resident else len(staged.candidate.bins)
     )
+    var n_words = (
+        n_rows * staged.compressed.layout.columns if resident else len(words)
+    )
+    var h_words = ctx.enqueue_create_host_buffer[DType.uint32](
+        1 if resident else n_words
+    )
+    var h_bins = ctx.enqueue_create_host_buffer[DType.uint32](
+        1 if resident else n_rows
+    )
+    var h_flag = ctx.enqueue_create_host_buffer[DType.uint32](2)
     var d_words = ctx.enqueue_create_buffer[DType.uint32](n_words)
-    ctx.enqueue_copy(dst_buf=d_words, src_ptr=h_words.unsafe_ptr())
     var d_bins32 = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-    ctx.enqueue_copy(dst_buf=d_bins32, src_ptr=h_bins.unsafe_ptr())
+    if resident:
+        var held = staged.there.value().copy()
+        ctx.enqueue_copy(dst_buf=d_words, src_buf=held.words)
+        ctx.enqueue_copy(
+            dst_buf=d_bins32,
+            src_buf=held.bins.create_sub_buffer[DType.uint32](
+                held.n_base * n_rows, n_rows
+            ),
+        )
+    else:
+        ctx.synchronize()
+        unsafe_memcpy(
+            dest=h_words.unsafe_ptr(), src=words.unsafe_ptr(), count=n_words
+        )
+        unsafe_memcpy(
+            dest=h_bins.unsafe_ptr(),
+            src=staged.candidate.bins.unsafe_ptr(),
+            count=n_rows,
+        )
+        ctx.enqueue_copy(dst_buf=d_words, src_ptr=h_words.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=d_bins32, src_ptr=h_bins.unsafe_ptr())
     var d_bins = ctx.enqueue_create_buffer[DType.uint8](n_rows)
     var d_flag = ctx.enqueue_create_buffer[DType.uint32](2)
     enqueue_fill(ctx, d_flag, UInt32(0))
@@ -549,6 +613,102 @@ def _insert_staged_tensor_on_device(
     ctx.synchronize()
     _ = d_bins^
     return d_words^
+
+
+def feature_freq_base_words(
+    ctx: DeviceContext,
+    mut bins: DeviceBuffer[DType.uint32],
+    n_rows: Int,
+    fold_counts: List[Int],
+    one_hot: List[Bool],
+    fold_capacity: Int,
+) raises -> DeviceBuffer[DType.uint32]:
+    """`pack_quantized_columns_host` of the base columns ON THE DEVICE (lane
+    w1179): `bins` holds them feature-major, `n_rows` a column; the layout is
+    the staged one, a dynamic column of `fold_capacity` folds behind them,
+    whose bits stay zero. Two launches a feature, the ones the candidate's
+    own column is written with; integer words only. One drain, two flag
+    words home."""
+    var folds = fold_counts.copy()
+    folds.append(fold_capacity)
+    var hot = one_hot.copy()
+    hot.append(False)
+    var layout = build_layout(folds, hot)
+    var d_words = ctx.enqueue_create_buffer[DType.uint32](
+        max(n_rows * layout.columns, 1)
+    )
+    enqueue_fill(ctx, d_words, UInt32(0))
+    var d_bins8 = ctx.enqueue_create_buffer[DType.uint8](max(n_rows, 1))
+    var d_flag = ctx.enqueue_create_buffer[DType.uint32](2)
+    enqueue_fill(ctx, d_flag, UInt32(0))
+    var blocks = (n_rows + WRITE_BLOCK_SIZE - 1) // WRITE_BLOCK_SIZE
+    for f in range(len(fold_counts)):  # driver-loop: over the feature columns
+        ref cf = layout.features[f]
+        if cf.folds == 0 or blocks == 0:
+            continue
+        var column = bins.create_sub_buffer[DType.uint32](f * n_rows, n_rows)
+        ctx.enqueue_function[staged_tensor_prepare_kernel](
+            d_words.unsafe_ptr(),
+            Int32(Int(cf.offset) * n_rows),
+            cf.mask << cf.shift,
+            Int32(1),
+            column.unsafe_ptr(),
+            d_bins8.unsafe_ptr(),
+            d_flag.unsafe_ptr(),
+            Int32(n_rows),
+            grid_dim=blocks,
+            block_dim=WRITE_BLOCK_SIZE,
+        )
+        ctx.enqueue_function[write_compressed_index_kernel](
+            Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
+            d_bins8.unsafe_ptr(), Int32(n_rows), d_words.unsafe_ptr(),
+            grid_dim=blocks,
+            block_dim=WRITE_BLOCK_SIZE,
+        )
+    var h_flag = ctx.enqueue_create_host_buffer[DType.uint32](2)
+    ctx.enqueue_copy(dst_ptr=h_flag.unsafe_ptr(), src_buf=d_flag)
+    ctx.synchronize()
+    _ = d_bins8^
+    _ = d_flag^
+    if h_flag.unsafe_ptr().unsafe_load(1) != UInt32(0):
+        raise Error("quantized feature bin exceeds its packing mask")
+    return d_words^
+
+
+def stage_tensor_candidate_there(
+    ctx: DeviceContext,
+    base_fold_counts: List[Int],
+    base_one_hot: List[Bool],
+    var candidate: TTensorCtrCandidate,
+    fold_capacity: Int,
+    there: TFeatureFreqThere,
+) raises -> TStagedTensorCandidate:
+    """`stage_tensor_candidate_host` of a candidate whose rows are on the
+    device (lane w1179): the same refusals and the same layout; the packed
+    index is made there (`materialize_staged_tensor_cindex_device`)."""
+    if len(base_fold_counts) != there.n_base or len(base_one_hot) != there.n_base:
+        raise Error("tensor candidate base columns/folds mismatch")
+    if candidate.tensor_hash != candidate.table.tensor_hash:
+        raise Error("tensor candidate identity disagrees with its apply table")
+    if len(candidate.borders) == 0:
+        raise Error("tensor candidate has no rankable border")
+    if fold_capacity < len(candidate.borders):
+        raise Error("tensor candidate exceeds its pinned fold capacity")
+    if fold_capacity > 255:
+        raise Error("tensor candidate fold capacity exceeds UInt8 storage")
+    var folds = base_fold_counts.copy()
+    folds.append(fold_capacity)
+    var one_hot = base_one_hot.copy()
+    one_hot.append(False)
+    var layout = build_layout(folds, one_hot)
+    if layout.features[there.n_base].one_hot_feature:
+        raise Error("a tensor CTR was registered as a one-hot feature")
+    return TStagedTensorCandidate(
+        there.n_base, candidate^,
+        HostCompressedIndex(layout^, List[UInt32]()),
+        Optional[DeviceContext](ctx.copy()),
+        Optional[TFeatureFreqThere](there.copy()),
+    )
 
 
 def insert_staged_tensor_candidate_device(
@@ -699,6 +859,7 @@ def fit_feature_freq_tensor_candidate_device(
     prior_num: Float32,
     prior_denom: Float32,
     grid: TBinarizationOptions,
+    there: Optional[TFeatureFreqThere] = None,
 ) raises -> TTensorCtrCandidate:
     """`build_feature_freq_tensor_table_host` (no `splits`) or
     `build_split_feature_freq_tensor_table_host` (with them), then the
@@ -715,12 +876,16 @@ def fit_feature_freq_tensor_candidate_device(
     restatement: integer counts, one float add and one divide per value,
     the same grid arithmetic. What comes back to the host is the fitted
     model state (the count table, the borders) and the candidate's values
-    and bins, which `TStagedTensorCandidate`'s host interface (consumed by
-    `gbdt/methods`) still carries.
+    and bins, which `TStagedTensorCandidate`'s host interface (the checks')
+    still carries. `there` (lane w1179, the fit): the raw columns are read
+    on the device (`x_colmajor` is not read), the bins stay there, in the
+    last column of `there.bins`, and the candidate's `values` and `bins` are
+    empty: no word of a row comes home.
     """
     if n_rows <= 0:
         raise Error("a combination CTR needs at least one training row")
-    if len(x_colmajor) != n_rows * n_features:
+    var resident = Bool(there)
+    if not resident and len(x_colmajor) != n_rows * n_features:
         raise Error("x_colmajor size mismatch")
     if len(source_features) < 2:
         raise Error("a combination CTR needs at least two source features")
@@ -740,6 +905,12 @@ def fit_feature_freq_tensor_candidate_device(
     var x_ptr = rebind[MutPointer[Float32, MutUntrackedOrigin]](
         x_colmajor.unsafe_ptr()
     )
+    if resident:
+        # (a buffer's own copy: the rows live in `there` past this call)
+        var held_x = there.value().x.copy()
+        x_ptr = rebind[MutPointer[Float32, MutUntrackedOrigin]](
+            held_x.unsafe_ptr()
+        )
     for i in range(n_src):  # small-loop(n_src: combination sources, at most max_ctr_complexity): one device code scan per source column
         var f = source_features[i]
         if f < 0 or f >= n_features:
@@ -749,7 +920,7 @@ def fit_feature_freq_tensor_candidate_device(
         tensor.add_cat_feature(UInt32(f))
         var view = d_codes.create_sub_buffer[DType.uint32](i * n_rows, n_rows)
         var scan = cat_column_codes_device(
-            ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, view
+            ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, view, resident
         )
         if scan.first_absent >= 0:
             raise Error("combination CTR source is not densely coded")
@@ -830,25 +1001,39 @@ def fit_feature_freq_tensor_candidate_device(
 
     # the fitted state and the candidate's columns, one bulk copy each
     var counts = List[Int](unsafe_uninit_length=entry_count)
-    var values = List[Float32](unsafe_uninit_length=n_rows)
-    var bins = List[UInt32](unsafe_uninit_length=n_rows)
+    var home = 0 if resident else n_rows
+    var values = List[Float32](unsafe_uninit_length=home)
+    var bins = List[UInt32](unsafe_uninit_length=home)
     var h_counts = ctx.enqueue_create_host_buffer[DType.int64](entry_count)
-    var h_values = ctx.enqueue_create_host_buffer[DType.float32](n_rows)
-    var h_bins = ctx.enqueue_create_host_buffer[DType.uint32](n_rows)
+    var h_values = ctx.enqueue_create_host_buffer[DType.float32](max(home, 1))
+    var h_bins = ctx.enqueue_create_host_buffer[DType.uint32](max(home, 1))
     ctx.enqueue_copy(dst_ptr=h_counts.unsafe_ptr(), src_buf=d_counts64)
-    ctx.enqueue_copy(dst_ptr=h_values.unsafe_ptr(), src_buf=d_values)
-    ctx.enqueue_copy(
-        dst_ptr=h_bins.unsafe_ptr(),
-        src_buf=d_bins.create_sub_buffer[DType.uint32](0, n_rows),
-    )
+    if resident:
+        # (the keys' launch, which read the column that this one is written
+        # over, ended before the borders above were made: their extremes
+        # wait for the stream, `device_uniform_ctr_borders`)
+        var held = there.value().copy()
+        ctx.enqueue_copy(
+            dst_buf=held.bins.create_sub_buffer[DType.uint32](
+                held.n_base * n_rows, n_rows
+            ),
+            src_buf=d_bins.create_sub_buffer[DType.uint32](0, n_rows),
+        )
+    else:
+        ctx.enqueue_copy(dst_ptr=h_values.unsafe_ptr(), src_buf=d_values)
+        ctx.enqueue_copy(
+            dst_ptr=h_bins.unsafe_ptr(),
+            src_buf=d_bins.create_sub_buffer[DType.uint32](0, n_rows),
+        )
     ctx.synchronize()
     unsafe_memcpy(
         dest=counts.unsafe_ptr().unsafe_bitcast[Int64](),
         src=h_counts.unsafe_ptr(),
         count=entry_count,
     )
-    unsafe_memcpy(dest=values.unsafe_ptr(), src=h_values.unsafe_ptr(), count=n_rows)
-    unsafe_memcpy(dest=bins.unsafe_ptr(), src=h_bins.unsafe_ptr(), count=n_rows)
+    if home > 0:
+        unsafe_memcpy(dest=values.unsafe_ptr(), src=h_values.unsafe_ptr(), count=home)
+        unsafe_memcpy(dest=bins.unsafe_ptr(), src=h_bins.unsafe_ptr(), count=home)
     _ = h_meta^
     _ = d_meta^
     _ = d_codes^
@@ -1461,6 +1646,21 @@ def regenerate_feature_freq_after_winner_host(
     return materialize_tensor_candidate_host(table^, values^, grid)
 
 
+def _level_two_tensor(
+    staged: TStagedTensorCandidate, winning_split: TBinarySplit
+) raises -> TFeatureTensor:
+    """The level-two tensor: the staged one's sources and splits, and the
+    split that won level one."""
+    var tensor = TFeatureTensor()
+    for i in range(len(staged.candidate.table.source_features)):  # small-loop(source_features: combination sources, at most max_ctr_complexity): tensor tracker ids
+        tensor.add_cat_feature(UInt32(
+            staged.candidate.table.source_features[i]
+        ))
+    tensor.add_binary_splits(staged.candidate.table.splits.copy())
+    tensor.add_binary_split(winning_split)
+    return tensor^
+
+
 def stage_next_feature_freq_after_winner(
     staged: TStagedTensorCandidate,
     winning_split: TBinarySplit,
@@ -1492,9 +1692,12 @@ def stage_next_feature_freq_after_winner(
             grid, fold_capacity,
         )
     var ctx = staged.ctx.value().copy()
-    if n_rows < 1 or len(base_quantized_cindex) % n_rows != 0:
+    var resident = Bool(staged.there)
+    if n_rows < 1 or (
+        not resident and len(base_quantized_cindex) % n_rows != 0
+    ):
         raise Error("tensor regeneration base cindex shape mismatch")
-    if len(base_columns) != len(base_fold_counts):
+    if not resident and len(base_columns) != len(base_fold_counts):
         raise Error("tensor regeneration base layout mismatch")
     for s in range(len(staged.candidate.table.splits)):  # small-loop(splits: one tensor split-history entry): bounded by the tree depth
         if Int(staged.candidate.table.splits[s].feature_id) == staged.feature_id:
@@ -1502,6 +1705,26 @@ def stage_next_feature_freq_after_winner(
                 "tensor regeneration beyond level two needs versioned"
                 " history columns"
             )
+    if resident:
+        # (lane w1179) THE FIT'S ROWS ON THE DEVICE: the base columns and,
+        # behind them, the accepted level-one column are one buffer there
+        # already, the `extended` list of the host route; the new column is
+        # written over the last one
+        var there = staged.there.value().copy()
+        var asked = _level_two_tensor(staged, winning_split)
+        var sources_there = List[Int]()
+        for i in range(len(asked.cat_features)):  # small-loop(cat_features: one combination source feature): bounded by max_ctr_complexity
+            sources_there.append(Int(asked.cat_features[i]))
+        var made = fit_feature_freq_tensor_candidate_device(
+            ctx, x_colmajor, n_rows, n_raw_features, sources_there^,
+            asked.splits.copy(), there.bins, there.n_base + 1,
+            staged.candidate.table.prior_num,
+            staged.candidate.table.prior_denom, grid,
+            Optional[TFeatureFreqThere](there.copy()),
+        )
+        return stage_tensor_candidate_there(
+            ctx, base_fold_counts, base_one_hot, made^, fold_capacity, there
+        )
     if len(staged.candidate.bins) != n_rows:
         raise Error("staged tensor candidate bins do not cover the rows")
     var n_base = len(base_quantized_cindex)
@@ -1525,13 +1748,7 @@ def stage_next_feature_freq_after_winner(
     ctx.enqueue_copy(dst_buf=d_q, src_ptr=h_q.unsafe_ptr())
     ctx.synchronize()
     _ = h_q^  # past the drain (step-33 race class)
-    var tensor = TFeatureTensor()
-    for i in range(len(staged.candidate.table.source_features)):  # small-loop(source_features: combination sources, at most max_ctr_complexity): tensor tracker ids
-        tensor.add_cat_feature(UInt32(
-            staged.candidate.table.source_features[i]
-        ))
-    tensor.add_binary_splits(staged.candidate.table.splits.copy())
-    tensor.add_binary_split(winning_split)
+    var tensor = _level_two_tensor(staged, winning_split)
     var sources = List[Int]()
     for i in range(len(tensor.cat_features)):  # small-loop(cat_features: one combination source feature): bounded by max_ctr_complexity
         sources.append(Int(tensor.cat_features[i]))

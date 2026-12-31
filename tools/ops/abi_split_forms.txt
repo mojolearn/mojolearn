@@ -1,0 +1,104 @@
+# The functions of core/member_device_io.mojo whose work moves behind the store's table (x_prep/device_door.mojo), as they
+# are after the switch: tools/ops/abi_split_apply.py puts each in the place of the one of its name. Mojo text.
+
+
+def member_handoff_recoded(mut h: MemberHandoff, place: List[Int32]) raises:
+    """The int32 class codes of the slot `h` owns written over other classes (lane w1090i): `place[c]` for class c, -1 for a
+    row of no class, as the host's own passes write a list of codes. `h` owns a fresh slot of the new codes after it, and
+    the old one is freed (x_prep/device_door.mojo DOOR_RECODED: one store call). Once per admission that numbers a fit's
+    classes again."""
+    var table = List[Int32](capacity=len(place) + 1)
+    table.append(Int32(-1))
+    for c in range(len(place)):  # small-loop(the classes)
+        table.append(place[c])
+    var rows = h.rows * h.cols
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    var slot = xp_transport_call(h.store, XP_DEV_DOOR, at, [DOOR_RECODED, h.slot, rows, len(place)])
+    _ = len(table)  # read through its address above
+    if slot < 0:
+        raise Error("mojolearn: internal error (please report it): class codes in a slot lie outside the " + String(len(place))
+                    + " classes they were made of")
+    h.slot = slot
+    h.rows = rows
+    h.cols = 1
+    h.dtype = MEMBER_F32
+    handoff_slot_note()
+
+
+def member_handoff_label_codes(route: DeviceRoute, y: MemberMatrix, mut classes: List[UInt64],
+                               any_finite: Bool = False) raises -> MemberHandoff:
+    """The class codes of the labels of the hand-off view `y` (float32 or int32 words), coded on the device
+    (x_prep/device_door.mojo DOOR_LABEL_CODES: one store call), as an int32 slot the caller frees; `classes` the distinct
+    labels' 64-bit words, ascending (float64 bits, or int64 values). A label that is no class (a NaN, an infinity, and,
+    without `any_finite`, a fraction): a value with no slot."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = y.rows * y.cols
+    h.cols = 1
+    var at: List[Int] = [Int(MutPointer(to=classes))]
+    h.slot = xp_transport_call(h.store, XP_DEV_DOOR, at,
+                               [DOOR_LABEL_CODES, y.data, h.rows, 1 if y.dtype == MEMBER_I32 else (3 if any_finite else 0)])
+    _ = len(classes)  # filled through its address above
+    if h.slot >= 0:
+        handoff_slot_note()
+    return h^
+
+
+def member_handoff_labelled(src: MemberHandoff, scores: Bool, table: List[Int32], dtype: Int) raises -> MemberHandoff:
+    """A fresh slot of one element of `dtype` a row: `table`'s, the element of the class the slot `src` names, by its int32
+    code or (`scores`) by its float32 rows (x_prep/device_door.mojo DOOR_LABELLED: one store call). `table`: a class's
+    element as one int32 word, or two of a float64, low word first. The caller frees it."""
+    var words = member_dtype_bytes(dtype) // 4
+    var h = MemberHandoff()
+    h.store = src.store
+    h.rows = src.rows
+    h.cols = 1
+    h.dtype = dtype
+    var at: List[Int] = [Int(table.unsafe_ptr())]
+    h.slot = xp_transport_call(h.store, XP_DEV_DOOR, at,
+                               [DOOR_LABELLED, src.slot, src.rows, src.cols if scores else 0, len(table) // words, words])
+    _ = len(table)  # read through its address above
+    if h.slot < 0:
+        raise Error("mojolearn: internal error (please report it): a classifier named a class its fit did not see")
+    handoff_slot_note()
+    return h^
+
+
+def member_handoff_widened(route: DeviceRoute, src: MemberHandoff) raises -> MemberHandoff:
+    """A fresh slot of float64 words, the float32 words of the slot `src` widened exactly on the device
+    (x_prep/device_door.mojo DOOR_WIDENED: one store call). The caller frees it."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = src.rows
+    h.cols = src.cols
+    h.dtype = MEMBER_F64
+    h.slot = xp_transport_call(h.store, XP_DEV_DOOR, List[Int](), [DOOR_WIDENED, src.slot, src.rows * src.cols])
+    handoff_slot_note()
+    return h^
+
+
+def member_handoff_shuffles(route: DeviceRoute, m: Int, repeats: Int, seed: UInt64, stream: Int) raises -> MemberHandoff:
+    """A fresh slot of repeats x m int32 row numbers, each repeat shuffling the one before (stream `stream` + repeat of
+    `seed`; x_prep/device_door.mojo DOOR_SHUFFLES: one store call). The caller frees it."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = repeats
+    h.cols = m
+    h.slot = xp_transport_call(h.store, XP_DEV_DOOR, List[Int](),
+                               [DOOR_SHUFFLES, m, repeats, Int(bitcast[DType.int64](seed)), stream])
+    handoff_slot_note()
+    return h^
+
+
+def member_handoff_entries(h: MemberHandoff, mut starts: List[Int32], mut columns: List[Int32],
+                           mut values: List[Float32]) raises:
+    """The CSR matrix of the slot's rows, a carrier's own answer (lane w999): the entries that are not zero, found on the
+    device (x_prep/device_door.mojo DOOR_ENTRIES: one store call, which fills the three lists). Only the entries cross."""
+    if h.rows * h.cols <= 0:
+        starts = List[Int32](length=h.rows + 1, fill=Int32(0))
+        columns = List[Int32]()
+        values = List[Float32]()
+        return
+    var at: List[Int] = [Int(MutPointer(to=starts)), Int(MutPointer(to=columns)), Int(MutPointer(to=values))]
+    _ = xp_transport_call(h.store, XP_DEV_DOOR, at, [DOOR_ENTRIES, h.slot, h.rows, h.cols])
+    _ = len(starts) + len(columns) + len(values)  # filled through their addresses above

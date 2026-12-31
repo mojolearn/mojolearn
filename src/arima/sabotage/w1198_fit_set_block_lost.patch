@@ -1,0 +1,8 @@
+diff --git a/arima/impl/fit_set.mojo b/arima/impl/fit_set.mojo
+--- a/arima/impl/fit_set.mojo
++++ b/arima/impl/fit_set.mojo
+@@ -214,3 +214,3 @@
+     _likelihood_home(ctx, m, ws)
+-    if m.fit_f32 != 0:
++    if m.fit_f32 == 0:  # SABOTAGE w1198-fit-set-block-lost: a model fitted in a set keeps parameters of 0
+         _enqueue_fit_block(ctx, state, m.order, m.rows, x0, m.fit_f32, m.fit_i32, 0, 0)

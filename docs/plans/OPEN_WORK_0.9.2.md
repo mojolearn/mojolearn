@@ -1030,8 +1030,16 @@ check src/checks/native_tests/autograd_chain_fusion.mojo (built with or without 
 OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its files and the one test that decides it):
 `chain_backward` (a chain a gradient flows through: the activation after a trained layer), `chain_into_reduction`,
 `chain_more_steps`, `chain_per_family` (only if Apple's shader compiler refuses the one kernel), `chain_fma_fast`,
-`fuse_linear`, `constant_fold`, `backward_reuse`, `training_memory_plan`, `fast_folds`, `fast_precision`,
+`fuse_linear`, `constant_fold`, `training_memory_plan`, `fast_folds`, `fast_precision`,
 `sequential_chain`, `audit_tests_after_default`.
+WRITTEN by lane w1194 (2026-12-30) and read by the Fable lane w1201, not compiled, not run; each gives the same words in
+an `identical` build (proofs in `~/mojolearn-evidence/w1194/backward_reuse.md` and `higher_order.md`; the read:
+`~/mojolearn-evidence/w1201/read_w1194.tsv`). One experiment, default off, A/B owed: `-D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE`
+(`backward_reuse`: silu, the tanh gelu and mish store the word their backward computed again; the exact gelu's is another
+word and is not reused). Two defaults that remove work only, each with an off switch: vjp, jvp and hvp differentiate the
+way to the asked tensors alone (`-D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF`) and a derivative rule's program computes a
+repeated value once (`-D MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF`). In every build vjp, jvp and hvp now leave the stored gradients as they are: a
+backward after one of them added to what the product had written.
 
 ## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
 
@@ -2183,60 +2191,61 @@ array crosses, the call works today and the crossing is counted in the session's
 
 | Family, method | What crosses today | What the device form needs |
 |---|---|---|
-| CausalML learners (propensity, meta-learners, doubly robust), fit | X, y, treatment, weights come home once a fit | float64 y and treatment in slots at every stage of `src/causal/device.mojo` |
-| Copula models, fit and predict | the data come home, the answer goes up, once a call | uploads of `src/mcrisk/copula_member.mojo` that read a slot, the answer left in one |
-| Spherical transforms, transform and inverse | the field comes home, the answer goes up, once a call | the same for `src/x_fft/sht_member.mojo` |
-| CSP, SPoC, Xdawn, fit and transform | the epochs come home, the answer goes up, once a call | the same for `src/signal/csp_member.mojo` (three axes) |
-| ComBat, CoxTimeVaryingFitter, fit and transform | the data come home, the answer goes up, once a call | the same for `src/biomed/biomed_member.mojo` |
-| VariogramModel, fit | coordinates and values come home once a fit | the same for `src/geostat/geostat_member.mojo` |
-| Kriging classes, fit | coordinates and values come home once a fit | the state's data in a slot of its own, read by its later calls |
-| Pelt, WaveletPacket, fit | the signal comes home once a fit | the state's data in a slot of its own (`src/signal/signal_member.mojo`) |
-| Splitter classes, split(X, y) called alone | X and y come home once a call; the answer is row numbers | X as its row count, y through `msel_spec_sides`' slot form |
-| TreeExplainer, KernelExplainer, PermutationExplainer, shap_values and shap_interaction_values | X and y come home, the values go up, once a call | X admitted from a slot; seven programs' values written into a device answer (`src/xtrees/explain_member.mojo`) |
-| Conformal wrappers, conformalize, fit_conformalize, a cross conformal fit's residuals | y comes home, the intervals go up, once a call | the scores' float64 bodies over slots |
-| Bagging, fit with sample weights | the weights come home once a fit | the weighted draw on the device, on every column together |
-| AdaBoost, fit | y and the weights come home once; each round's weights are host numbers | the rounds' loss and weight update on the device |
-| RFECV, SequentialFeatureSelector, fit | y and the weights come home once a fit | the cross-validation's score over a fold's targets in a slot |
-| ClassifierChain with chain_method predict_log_proba over a member with float64 probabilities, predict and fit with cv | one column comes home and goes up once a link | the logarithm over a slot of float64 words |
-| IterativeImputer over a search or another library's estimator, fit and transform | the rows come home; a column goes up once a step | the step's renewal handed the target's slot (a search); another library's estimator reads host arrays |
-| cross_val_score and its family, several targets | y comes home once a call | gathers and metrics of several target columns on the device |
-| cross_val_predict | the predictions come home once a fold | the response placed in a slot |
-| A score by D^2 or a scorer other than accuracy and R^2 | y and the predictions come home once a call | that metric's program over slots |
-| Any estimator given a vector X, or an X of three axes it has no form for, fit | X, y and weights come home once a fit | the method's own form of X's shape for a lent array |
-| GaussianProcessRegressor, several targets or before a fit, predict(return_cov=True) and sample_y | X comes home, the answer goes up, once a call | a device answer of three axes in `src/core/member_host_door.mojo` |
+| CausalML learners (propensity, meta-learners, doubly robust), fit | WRITTEN by lane w1178, not compiled, not run: X, y and the weights are read in their slots (`src/causal/fit_there.mojo`); the treatment is numbers of the call. an IPWEstimator's classifier of any class too, where it reads a slot. WRITTEN by audit w1197, not compiled, not run: a DRLearner or meta-learner given models of any class, and a DRLearner's own `model_final` or featurizer, are fitted and asked in slots and keep their rows there (`src/causal/given_models.mojo`, `final_model.mojo`), a search or a stack among them. A given model that does not read its rows, targets or weights in a slot brings them home once, counted | those models' own fits in slots |
+| Copula models, fit and predict | WRITTEN by lane w1178, not compiled, not run: the points are read in their slot, `cdf`, `pdf` and `logpdf` answer in one; `rvs` answers a host array (it takes no array) | `rvs` drawn into a slot, if a later step is to read it |
+| Spherical transforms, transform and inverse | WRITTEN by lane w1178, not compiled, not run: both stay on the device (`src/x_fft/device/fft_device.mojo` `sht_run_device`) | nothing |
+| CSP, SPoC, Xdawn, fit and transform | WRITTEN by lane w1178, not compiled, not run: epochs, labels and features stay on the device (`src/signal/csp_member.mojo`) | nothing |
+| ComBat, CoxTimeVaryingFitter, fit and transform | WRITTEN by lane w1178, not compiled, not run: the tables are read in their slots, the answers left there (`src/combat/combat_there.mojo`, `src/survival/cox_tv_there.mojo`) | nothing |
+| VariogramModel, fit | WRITTEN by lane w1178, not compiled, not run: lags, values and weights are read in their slots (`src/geostat/geostat_member.mojo`) | nothing |
+| Kriging classes, fit | WRITTEN by lane w1178, not compiled, not run: the state's points, values and factor are slots of its own, read by its later calls. WRITTEN by audit w1197, not compiled, not run: a masked grid's answer is laid out there | nothing |
+| Pelt, WaveletPacket, fit | WRITTEN by lane w1178, not compiled, not run: the signal and the tree's levels are slots of the state's own (`src/signal/signal_member.mojo`). An int32 signal is made float64 there (audit w1197) | nothing |
+| Splitter classes, split(X, y) called alone | WRITTEN by lane w1177, not compiled, not run: X is its row count, y is read in its slot; the row numbers are the answer. StratifiedShuffleSplit of several label columns brings y home once, counted: it stratifies by the text of each row | nothing |
+| TreeExplainer, KernelExplainer, PermutationExplainer, shap_values and shap_interaction_values | WRITTEN by lane w1184, not compiled, not run: X and y are read in slots, the values stay there. A Kernel or Permutation explanation of a model that reads no rows from a slot, or leaves no answer in one (KNeighborsClassifier of several outputs, RadiusNeighborsRegressor), brings the rows home once a call | those models' own predictions in slots |
+| Conformal wrappers, conformalize, fit_conformalize, a cross conformal fit's residuals | WRITTEN by lane w1184, not compiled, not run: X, y, the predictions, the intervals and the sets stay on the device; the scores and folds come home as the fitted state. A held model that leaves no prediction in a slot brings that answer home once | that model's own prediction in a slot |
+| Bagging, fit with sample weights | WRITTEN by lane w1177, not compiled, not run: the rows are drawn on the device, on every column together (bits change) | nothing |
+| AdaBoost, fit | WRITTEN by lane w1177, not compiled, not run: the rounds run in slots; over a base that leaves no prediction there, or reads its weights on the host, too (lane w1196): that one array of a round crosses, counted, by that base's own rule | nothing |
+| AdaBoost, predict, predict_proba, decision_function and the staged ones (found by lane w1196; not in that file) | the answer is made in host words and goes up at the next operation that reads it: one crossing a call | the vote, median and softmax programs of `src/xtrees/ops_device*.mojo` over slot words || RFECV, SequentialFeatureSelector, fit | WRITTEN by lane w1177, not compiled, not run: folds, fits and scores read the slots. An estimator whose own admission reads y's words (a meta-estimator other than a Pipeline) brings y home once | that admission over a slot |
+| ClassifierChain with chain_method predict_log_proba over a member with float64 probabilities, predict and fit with cv | WRITTEN by lane w1184, not compiled, not run: the logarithm is taken of a slot of float64 words | nothing |
+| IterativeImputer over a search or another library's estimator, fit and transform | WRITTEN by lane w1184, not compiled, not run, over a search and every other meta-estimator whose fit reads slots. Another library's estimator reads host arrays, once a step | nothing planned for another library's estimator |
+| cross_val_score and its family, several targets | WRITTEN by lane w1177, not compiled, not run: gathers, fits and metrics stay on the device; a halving search over several targets too (lane w1196: its first rows are counted from the classes the fit was handed) | nothing |
+| cross_val_predict | WRITTEN by lane w1177, not compiled, not run: each fold's response is placed in a slot (bits change for predict_log_proba) | nothing |
+| A score by D^2 or a scorer other than accuracy and R^2 | WRITTEN by lane w1177, not compiled, not run: every scorer's program reads y, the weights and the answer in slots. Below a Pipeline whose last block is a host one, and of a classifier fitted on several label columns, too (lane w1196). Home once: a scorer of the other numeric_mode, whose library's store is not the one that holds the slot; a composed accuracy of a fit whose labels are more than two numbers, which scikit-learn refuses unless y and the predictions happen to hold two | nothing planned |
+| Any estimator given a vector X, or an X of three axes it has no form for, fit | DONE by lane w1183 (written, not compiled, not run): X of any rank is lent, laid out in its method's form or refused in the words a host X is refused in, and nothing comes home (`src/capi/mojolearn_core_capi.mojo` `_strided_in`) | nothing |
+| GaussianProcessRegressor, several targets or before a fit, predict(return_cov=True) and sample_y | WRITTEN by lane w1180, not compiled, not run: the answers of three axes stay in slots | nothing |
 | Recurrent networks, predict and predict_proba | DONE since by lane w1152: X is read in its slot and the answer stays there | nothing |
 | Recurrent classifiers with one label a step, partial_fit | DONE since by lane w1152: the batch's labels are coded in their slot | nothing |
-| Recurrent networks, h_0, c_0 and lengths given as tensors (lane w1152's audit; not in that file) | each comes home once a call: keywords packed into the call's host words | a slot form of a keyword array; no family has one (`src/sequence/sequence_member.mojo` `_c_arrays`) |
-| Sequential on several devices, fit | X and y come home once a fit and go to each device | a device-to-device copy a device |
-| Sequential with a CTC loss, fit | y comes home once a fit | the label sequences packed on the device |
-| KernelDensity by a tree, fit | the weights come home once a fit | the tree's weight totals made on the device |
-| LocalOutlierFactor, kneighbors and kneighbors_graph | both answers are host arrays, up again for a later step | NearestNeighbors' two answers in slots |
+| Recurrent networks, h_0, c_0 and lengths given as tensors (lane w1152's audit; not in that file) | DONE by lane w1183 (written, not compiled, not run), for fits, predictions, hidden_sequence, step and score: a keyword array in the slot form (`src/core/member_keyword_slot.mojo`), which any family joins by a row of `member_keyword_lent` | nothing |
+| Sequential on several devices, fit | DONE by lane w1183 (written, not compiled, not run): X and y are copied device to device to the first device, which feeds the others as in any planned fit | nothing |
+| Sequential with a CTC loss, fit | DONE by lane w1183 (written, not compiled, not run): y and target_lengths are read, checked and packed where they lie | nothing |
+| Sequential's `lengths`, and the tensors of a recurrent network's or a Sequential's validation_data (found by lane w1183) | WRITTEN by lane w1198, not compiled, not run: the networks read each in its slot (`src/sequence/`). They stay on the device once the shared rows of `~/mojolearn-evidence/w1198/for_the_merge.txt` (H1 to H5) are in | those rows; float64 ones come home as a float64 X does |
+| KernelDensity by a tree, fit | WRITTEN by lane w1179, not compiled, not run: the tree's totals are made on the device | nothing |
+| LocalOutlierFactor, kneighbors and kneighbors_graph | WRITTEN by lane w1179, not compiled, not run: both answers, and the graph's three arrays, in slots; NearestNeighbors' graph too | nothing |
 | HDBSCAN with metric_params, fit | the first row's d numbers come home once a fit: the map's centre, by its definition | nothing planned |
 | Birch, fit and partial_fit | X comes home once a fit: each row enters the tree the rows before it made | a batched insertion, with another tree as its answer |
-| AffinityPropagation with equal similarities, fit_predict | the labels go up once a fit | the constant or the row numbers made there |
-| UMAP with densMAP, a supplied graph or one row; categorical y with fractions, fit and fit_transform | the embedding or the coded labels go up; a fractional y comes home, once a fit | the embedding left by those three paths; an encoder of fractions |
-| GradientBoosting with scikit-learn's early stopping, fit | X, y and weights come home once a fit | a device draw of the held-out rows, evaluation rows read from a slot |
-| RANSACRegressor over an estimator of the caller's, fit | X and y come home once a fit | each trial's rows gathered on the device |
-| TargetEncoder, fit | y comes home once a fit | the category sums over a y in a slot |
-| RegressOut, fit and transform | X comes home, the answer goes up, once a call | its covariates and residuals over slots |
-| Croston, GARCH, Prophet, fit and predict | the series comes home, the answer goes up, once a call | the series read in a slot, the answer left in one |
-| Theta, ETS, forecast(y, h) with level= or fitted= | the answers go up once a call | the held answers left in slots |
-| ExponentialSmoothing, forecast(h) | the answer goes up once a call | the query's answer in a slot |
-| AutoARIMA, fit and predict | the series comes home once a fit, the answer goes up once a call | the candidates' fits over the series in a slot |
-| Kalman filters, filter and smooth | the filtered arrays are attributes, at home by what they are | nothing planned |
+| AffinityPropagation with equal similarities, fit_predict | WRITTEN by lane w1179, not compiled, not run: the labels are made on the device | nothing |
+| UMAP with densMAP, a supplied graph or one row; categorical y with fractions, fit and fit_transform | WRITTEN by lane w1179, not compiled, not run: the embedding stays there and a fraction is coded there; a supplied graph is numbers of the call | nothing |
+| GradientBoosting with scikit-learn's early stopping, fit | WRITTEN by lane w1179, not compiled, not run: both parts of X, y and the weights are gathered in slots | nothing |
+| RANSACRegressor over an estimator of the caller's, fit | WRITTEN by lane w1179, not compiled, not run: each trial's rows are gathered on the device. A regressor that reads no slot (another library's, a CPU one) brings X and y home once | nothing |
+| TargetEncoder, fit | WRITTEN by lane w1179, not compiled, not run: y is read in its slot, by a stratifying splitter too | nothing |
+| RegressOut, fit and transform | WRITTEN by lane w1179, not compiled, not run: rows, covariates and residuals in slots | nothing |
+| Croston, GARCH, Prophet, fit and predict | WRITTEN by lane w1180, not compiled, not run: series and times are read in slots, the answers left there; Prophet's holidays, cap and floor are numbers of the call | nothing |
+| Theta, ETS, forecast(y, h) with level= or fitted= | WRITTEN by lane w1180, not compiled, not run: the held answers are left in slots | nothing |
+| ExponentialSmoothing, forecast(h) | WRITTEN by lane w1180, not compiled, not run: the query's answer in a slot | nothing |
+| AutoARIMA, fit and predict | WRITTEN by lane w1180, not compiled, not run: the candidates run as a set over the series in its slot. `endog` given to the CONSTRUCTOR as a tensor comes home once, at the construction and never in a search, a fit or a prediction: a constructor's value is a parameter, which get_params, set_params, clone and the saved state answer as host numbers. Lane w1198: the chosen models are fitted beside each other too (`src/arima/impl/fit_set.mojo`) | nothing |
+| Kalman filters, filter and smooth | WRITTEN by lane w1180, not compiled, not run: the answers stay in the slots the state left them in; one filter's log-likelihood is a number, read on the host | nothing |
 | SGDOneClassSVM, EllipticEnvelope, predict and fit_predict | the labels go up once a call | the sign's int32 words written into the slot, as OneClassSVM's |
-| Pipeline, fit_predict | the last step's labels go up once a call | the last step's fit handed the caller's slot |
-| Pipeline, FeatureUnion, ColumnTransformer holding a step whose fit has an output of its own, fit_transform | the answer goes up once a call | the composition's fit making the slot, as its steps' do |
+| Pipeline, fit_predict | WRITTEN by lane w1196, not compiled, not run: the last step's fit writes its labels in the caller's slot | nothing |
+| Pipeline, FeatureUnion, ColumnTransformer holding a step whose fit has an output of its own, fit_transform | WRITTEN by lane w1196, not compiled, not run: the composition's fit makes the slot | nothing |
 | RandomTreesEmbedding, fit_transform and transform | X comes home once a call; the answer is a CSR matrix | the leaves of rows in a slot; a session tensor is dense |
 | IsotonicRegression, fit_transform | X comes home, the answer goes up, once a call | the interpolation over a slot |
-| VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, fit_transform and transform | X comes home, the answer goes up, once a call | their transform over the members' predictions left in slots |
+| VotingClassifier, VotingRegressor, StackingClassifier, StackingRegressor, fit_transform and transform | WRITTEN by lane w1196, not compiled, not run: the members' answers and the meta features stay in slots, and a Pipeline's next step reads them there. voting='soft' with flatten_transform=False, an answer of three axes, is host words | the matrices one under another in a slot |
 | KNeighborsTransformer, RadiusNeighborsTransformer, fit and fit_transform | X comes home once a call; the answer is a CSR matrix | the fitted rows kept by a device copy |
 | IterativeImputer(sample_posterior=True) over an estimator of its own, fit and transform | refused | a random stream for each missing entry; the drawn values change on every column together |
-| OrderedRMSE, fit | refused | the device quantizer the other boostings use; the permutation tested as a count of each id |
-| ExperimentalTwoLevelFeatureFreq, fit | refused | the same quantizer; the category counts as an integer sum |
-| GradientBoosting(loss_function='PairLogit'), fit | refused | a count a group, a scan, and a launch that writes the pairs |
-| NonlinearMixedEffects, fit, X (ID and TIME) | refused | the records admitted by `src/nlme/records_device.mojo`, the fit over them, the state's records in slots |
-| RandomSurvivalForest, fit, y | refused (its X is read there) | a device sort and unique of the float64 times, the codes left in a slot |
+| OrderedRMSE, fit | WRITTEN by lane w1179, not compiled, not run: no longer refused; the permutation is numbers of the call | nothing |
+| ExperimentalTwoLevelFeatureFreq, fit | WRITTEN by lane w1179, not compiled, not run: no longer refused | nothing |
+| GradientBoosting(loss_function='PairLogit'), fit | WRITTEN by lane w1179, not compiled, not run: no longer refused; group_id and given pairs are numbers of the call | nothing |
+| NonlinearMixedEffects, fit, X (ID and TIME) | WRITTEN by lane w1180, not compiled, not run: no longer refused; the records are admitted, sorted and grouped on the device, y too. AMT to COV given as tensors: WRITTEN by lane w1198, not compiled, not run: read in their slots (`src/nlme/fit_entry.mojo`); by reading, such a fit is refused until the shared rows H1 and H6 of `~/mojolearn-evidence/w1198/for_the_merge.txt` are in | those rows |
+| RandomSurvivalForest, fit, y | WRITTEN by lane w1179, not compiled, not run: no longer refused; the times are sorted and coded on the device | nothing |
 | Kalman filters given a vector of observations, filter | refused on every machine: the shape, not the device | nothing planned |
 
 ### Larger work that lanes named and did not do
@@ -2261,10 +2270,10 @@ if possible too and ideally abstracted as appropriate. add that to plan and star
 
 | Capability | Where we are | Priority | What is built |
 |---|---|---|---|
-| General stochastic differential equation solvers | specific financial SDEs only (Euler-Maruyama, Milstein) | high | one solver family over a user's drift and diffusion given as saved Programs: Euler-Maruyama, Milstein, stochastic Runge-Kutta, strong and weak schemes, Ito and Stratonovich, scalar / diagonal / general noise, Brownian paths by the random streams (same draws on every vendor); the financial SDEs become cases of it |
-| Matrix-free linear operators | limited public support | high | a public LinearOperator (matvec, rmatvec, matmat, adjoint, sums, products, powers, scaled, block) accepted by every iterative solver and eigensolver we have (cg, gmres, bicgstab, minres, lsqr, lsmr, lobpcg, eigsh, svds, expm_multiply), the operator given as a matrix, a sparse matrix or a saved Program |
-| Differential-algebraic equations | no general solver interface | medium | a DAE solver interface (semi-explicit index 1 and fully implicit F(t, y, y') = 0; BDF and Radau), consistent initial conditions, events |
-| Delay differential equations | no general solver interface | medium | a DDE solver (constant and state-dependent delays, history function as a Program, discontinuity tracking) |
+| Matrix-free linear operators | WRITTEN by lane w1188 (2026-12-30; not compiled, not run): `LinearOperator`, `aslinearoperator`, every solver's operator arguments, gradients in b and args; before it limited public support | high | a public LinearOperator (matvec, rmatvec, matmat, adjoint, sums, products, powers, scaled, block) accepted by every iterative solver and eigensolver we have (cg, gmres, bicgstab, minres, lsqr, lsmr, lobpcg, eigsh, svds, expm_multiply), the operator given as a matrix, a sparse matrix or a saved Program |
+| General stochastic differential equation solvers | WRITTEN by lane w1189, not compiled, not run (`src/sde`, docs/families/sde.md); before it: specific financial SDEs only (Euler-Maruyama, Milstein) | high | one solver family over a user's drift and diffusion given as saved Programs: Euler-Maruyama, Milstein, stochastic Runge-Kutta, strong and weak schemes, Ito and Stratonovich, scalar / diagonal / general noise, Brownian paths by the random streams (same draws on every vendor); the financial SDEs become cases of it |
+| Differential-algebraic equations | WRITTEN by lane w1202, not compiled, not run (`src/dae`, docs/families/dae.md); before it: no general solver interface | medium | a DAE solver interface (semi-explicit index 1 and fully implicit F(t, y, y') = 0; BDF and Radau), consistent initial conditions, events |
+| Delay differential equations | WRITTEN by lane w1203, not compiled, not run (`src/dde`, docs/families/dde.md); before it: no general solver interface | medium | a DDE solver (constant and state-dependent delays, history function as a Program, discontinuity tracking) |
 | Algebraic multigrid | extensive sparse solvers, no general AMG | medium | Ruge-Stuben and smoothed aggregation setup, V / W / F cycles, as a solver and as a preconditioner (a LinearOperator) for the Krylov solvers |
 | General finite-element methods | several PDE solvers, no general framework | NOT NOW (Andrew, 2026-12-30: "maybe don't do this ... too hard?"; held: a general framework is a product of its own: meshes, element families, assembly, boundary conditions; matrix-free operators and algebraic multigrid, which it would need, come first) | meshes, reference elements, quadrature, assembly of bilinear and linear forms into sparse matrices, boundary conditions; the existing PDE solvers become cases of it where they fit |
 
@@ -2346,3 +2355,64 @@ C = the rules' forward / backward value reuse and higher order; D = fast-only fo
 gradients, after the stepper lane. Every pass is a switch, off until its A/B on NVIDIA (AGENTS.md "Experiments"); a
 pass that proves the same operations in the same order is ELIGIBLE to become the `identical` default by that A/B; a
 pass that reorders arithmetic is `fast` only. Each writing lane is followed by its audit-and-fix lane.
+
+### The optimizer sees the whole training computation (Andrew's reviewer, 2026-12-30 night; Andrew: "please consider ... and update plans")
+
+Priority among the ten items, as the reviewer orders them: training memory planning and buffer reuse (critical);
+activation checkpointing and recomputation (critical for scientific ML); differentiable chain fusion (critical);
+avoiding unnecessary gradient computation (very high); reusing forward calculations during backward (very high);
+efficient differentiation through numerical solvers (very high); matrix multiplication and activation fusion (very
+high); fusion into reductions (high); constant folding (high); higher-order derivative optimization (high for
+scientific ML). All ten are pursued.
+
+The architectural point: the optimizer considers the entire training computation together,
+
+    forward graph -> loss function -> backward graph -> optimizer update
+
+so that one analysis determines which intermediate values are retained, which are recomputed, which calculations are
+unnecessary, which operations can share memory, which can be fused, and which transformations preserve the identity
+contract. What that means for the work:
+
+- ONE STEP RECORD. The planner's unit of analysis is the whole step: one description holding the forward, loss,
+  backward and update nodes with their value lifetimes. Every pass (the memory plan, checkpointing, chain fusion's
+  held values, forward-value reuse, gradients only toward what is asked, constant folding) reads its
+  retain / recompute / unnecessary / shared / fused decisions from that one record; no pass derives its own. The
+  planner track (B) defines the record; the other tracks point at it.
+- The record is made once per (program, trained set, step shape) and kept; nothing is planned per step.
+- A solver inside the step (an ODE, SDE or PDE solve, a linear solve through an operator) is a node of the same
+  record: its adjoint's checkpoints are the same retain-or-recompute decision as an activation's (item 7 joins
+  items 2 and 9, it is not a separate mechanism).
+- Identity: a decision that only removes or reuses the same operations in the same order keeps the bits and is on by
+  default; one that exchanges operations is a switch until measured; one that changes arithmetic is `fast` only.
+
+## Helping AI agents use Mojolearn (Andrew, 2026-12-31: "add capability to help ai agents use mojolearn ... implement in an extensible and abstracted way ... re use things where possible ... still untangled for compiles ... easy to add new things")
+
+The objective (also in docs/ARCHITECTURE.md): every supported public operation is discoverable, describable,
+composable where appropriate, diagnosable and verifiable through machine-readable interfaces.
+
+Why now: the manifest (`src/capi/mojolearn_api.json`) is 17 MB for 4,574 functions and 602 estimators; an agent
+should not read it to solve one problem. The published 0.9.1 has 559 functions and 443 estimators and BOTH carry
+the version string 0.9.1, so an agent cannot tell what is installed.
+
+Rules of the design (each lane's brief carries them):
+- ONE source. The catalog is GENERATED from what already exists (the schemas under `src/core/schema/`, the
+  manifest, the derivative rule registrations, the device residency records, the verify table, the docstrings).
+  No second hand-kept API list. A fact that is missing is added to its source, never to the catalog.
+- Data, not compiled code. The catalog is data files shipped beside the library (a small index and one shard per
+  domain). No product unit's build key reads them; a schema change rebuilds no unit because of the catalog.
+- Through the core. Search and describe are core functions in one small unit (`catalog`), reached through the C
+  interface like every other function, so every language adapter and the command line get them from the generator.
+- Facets are a table. A facet (device, mode, differentiable, composable, ...) is one row naming its source and its
+  bit; adding one is a row and a reader, nothing else changes.
+
+| Item | What | Lane | State |
+|---|---|---|---|
+| A, B | Catalog data + facets (generator); installed version, schema hash, counts; a development build's version string says so | w1210 | started Dec 31 |
+| A, B | Core unit `catalog`: `catalog.search`, `catalog.describe`, `catalog.installed`, `catalog.example`; command line `mojolearn search / describe / example / installed` (`--json`, filters) | w1211 | started Dec 31 |
+| C | Stable error identifiers beside the human text (invalid argument, unsupported operation, no device form, no gradient, not converged, out of memory, no verification evidence), with the fields an agent needs | w1212 | started Dec 31 |
+| D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | started Dec 31 |
+| - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | started Dec 31 |
+| E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | started Dec 31 |
+
+Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
+CPU box; a recipe that has not run is not shipped.

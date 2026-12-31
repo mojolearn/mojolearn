@@ -244,6 +244,7 @@ def make_pairwise_group_buffers[held_out: Bool = False](
     n_rows: Int,
     mut targets: DeviceBuffer[DType.float32],
     mut weights: DeviceBuffer[DType.float32],
+    whole: Bool = True,
 ) raises -> PairwiseTargetBuffers:
     """`PAIRLOGIT_GROUP_FUSED` (FAST + Apple, generated pairs only): the
     GROUP LAYOUT of `PairwiseTargetBuffers`, built without a pair list
@@ -266,7 +267,10 @@ def make_pairwise_group_buffers[held_out: Bool = False](
     the host for main's path. One readback, before any tree: the per-group
     pair counts for the reference's per-group cap and constant-target
     refusals, and the weighted counts summed in Float64 for
-    `PairsTotalWeight`."""
+    `PairsTotalWeight`. `whole` False (lane w1179: one prefix of an Ordered
+    fit's permutation, whose pool passed the two refusals): groups that hold
+    no pair, or none of a positive weight, are no refusal, and the total
+    says 0."""
     comptime if PAIRLOGIT_GROUP_FUSED or held_out:
         var n_groups = len(group_sizes)
         if n_groups < 1:
@@ -327,10 +331,12 @@ def make_pairwise_group_buffers[held_out: Bool = False](
                 + String(Int(max_pairs))
                 + " , use max_pairs option to limit generated pair count"
             )
-        if pair_count < 1.0:
+        if whole and pair_count < 1.0:
             # every group holds one grade: `GeneratePairs`' constant check
             raise Error("Target data is constant. Cannot generate pairs.")
-        if not (total > 0.0):
+        if not whole and not (total > 0.0):
+            total = 0.0
+        elif not (total > 0.0):
             raise Error(
                 "Observation weights should be greater or equal zero. Total"
                 " weight should be greater, than zero"

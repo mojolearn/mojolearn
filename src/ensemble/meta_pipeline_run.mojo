@@ -109,8 +109,10 @@ from core.member_device_io import (
 )
 from core.device_route import DEVICE_CPU  # audit w1042a: `execution_`, and this fit's own answer in a slot
 from core.member_device_io import (
-    member_handoff_free, member_handoff_home, member_handoff_put, member_slot_asked, member_slot_unmade,
+    member_handoff_free, member_handoff_home, member_handoff_put, member_handoff_write_view, member_slot_asked,
+    member_slot_unmade,
 )
+from core.device_array_rule import member_fit_labels_there  # `pipe_fit_labels_there`
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `pipe_y_on_device`
 from core.resident_upload_count import handoff_crossings_at, handoff_host_blocks_at
 from core.host_parallel import host_parallelize
@@ -704,6 +706,14 @@ def _answer_slot(block: MemberMatrix, mut slots: List[MemberHandoff], mut call: 
 
 
 @always_inline
+def pipe_fit_labels_there(plan: MemberPlan) -> Bool:
+    """Whether a Pipeline's last step, of `plan`, is handed the slot its fit_predict's labels are asked in: a kind of the one
+    list (core/device_array_rule.mojo), or a composition, which asks it of its own last step. Once per such fit."""
+    return (plan.family == MEMBER_FAMILY_ENSEMBLE or member_fit_labels_there(plan.family, MEMBER_I32)
+            or member_fit_labels_there(plan.family, MEMBER_I64))
+
+
+@always_inline
 def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, classifier: Bool, i: Int,
                            device: Bool, mut cur: MemberMatrix, mut slots: List[MemberHandoff], mut csr: List[CsrStep],
                            mut out: PipeFit) raises:
@@ -754,6 +764,13 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             fit.fit_output = call.fit_output
             fit.dst = call.dst
             fit.result_sink = call.result_sink if sunk else 0
+    # (lane w1196) fit_predict's labels asked in a slot: the last step's fit writes them there, or, of a kind whose fit writes
+    # host words alone, they go up once, counted
+    var labels_home = List[Int32]()
+    if (i == last and call.fit_output == MEMBER_OP_PREDICT and member_is_handoff(fit.dst)
+            and not pipe_fit_labels_there(plan)):
+        labels_home = List[Int32](length=max(cur.rows, 1), fill=Int32(0))
+        fit.dst = MemberMatrix(Int(labels_home.unsafe_ptr()), cur.rows, 1, MEMBER_I32)
     var held = List[ResultArray]()  # THE STEP'S OWN TRAINING OUTPUT (ensemble/ensemble_member.mojo `_own_output`)
     var handed = MemberMatrix()  # what a fit that answers its CSR too hands on (`ChainStep.csr_fit`)
     try:
@@ -800,8 +817,11 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
                                                      slots, chain.counts), slots, call, out)
         elif fit.fit_output != 0:
             call.out_cols = fit.out_cols
+            if len(labels_home) > 0:
+                member_handoff_write_view(call.route, call.dst, Int(labels_home.unsafe_ptr()))
             if sunk:
                 call.dst = fit.dst  # (as given, or the slot of a dense answer asked as a CSR in slots: `member_fit_sparse`)
+            _ = len(labels_home)  # written by the fit and read by the upload through its address
         elif sunk:
             # fit_transform asked with no dst (its width is the fit's): the last step's transform of its training block
             var rows = MemberCall(plan.route, 0)

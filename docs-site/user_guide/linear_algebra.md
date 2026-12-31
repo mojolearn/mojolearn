@@ -274,6 +274,42 @@ small or nearly dense, the dense factorization is used. `svds` returns one side 
 `return_singular_vectors='u'` or `'vh'`, and takes `solver='arpack'`, `'lobpcg'` or `'propack'`, and `which='SM'` for the
 smallest singular values. Results are float32, and complex64 for `eigs`.
 
+### Operators: a matrix given by its products
+
+`LinearOperator(shape, matvec, rmatvec)` stands where any of these functions takes a matrix, `M`, `Minv` and `OPinv`
+included, and in `expm_multiply`, `onenormest`, `lobpcg` and `funm_multiply_krylov`. `matvec` and `rmatvec` are saved
+programs of `mojolearn.ops`, not Python functions: they run on the device inside the solve, and no matrix is made.
+
+```python
+from mojolearn import ops
+from mojolearn.optimize import UserObjective
+
+n = 100
+s = ops.Session(record=False)
+v = s.tensor(np.zeros((n, 1), dtype=np.float32))
+d = s.tensor(np.zeros((n, 1), dtype=np.float32))
+s.capture(inputs=[v, d], outputs=s.mul(d, v)).save('scale.prog')      # v, then the numbers of args
+
+scale = UserObjective('scale.prog')
+D = linalg.LinearOperator((n, n), scale, scale, args=np.linspace(1, 2, n))
+A = linalg.aslinearoperator(A)
+
+x, info = linalg.cg(A + 0.5 * D, b)                # sums, multiples, products and powers of operators are operators
+x, info = linalg.cg(A, b, M=linalg.LinearOperator.diagonal(np.full(n, 0.5)))
+y = (A @ D).T @ b
+```
+
+* `A + B`, `A - B`, `A @ B`, `2 * A`, `-A`, `A ** 3`, `A.H` and `A.T` are operators; `A @ x`, `A.matvec(x)` and
+  `A.matmat(X)` are products with arrays. `A.block_diagonal(B)` and `A.kronecker(B)` make larger operators, and
+  `LinearOperator.identity(n)` and `LinearOperator.diagonal(d)` two common ones.
+* `rmatvec` is the product with the transpose. `lsqr`, `lsmr`, `bicg`, `qmr`, `svds`, `expm_multiply` and `onenormest`
+  need it, and say so when an operator has none.
+* `args` holds the numbers the programs take after the vector. Every solver takes `args` too, in place of the operator's
+  own, and a gradient can be taken in them: of a solution in `b` and `args`, and of the eigenvalues and singular values in
+  `args`.
+* An eigenvalue problem that is small, or whose basis is as large as the operator, is solved from the operator's matrix,
+  made by its products.
+
 ## Storing values in 8 or 4 bits
 
 ```python

@@ -78,7 +78,7 @@ from spectral.host.spectral_predict_host import (
     spectral_keep_embedding_order,
 )
 from spectral.impl.sparse.coo import CooGraph
-from spectral.spmv_order import IDN_LAP_DEGREE_LANES, IDN_SPMV_LANES, SPMV_LANES, degree_strided_sum
+from spectral.spmv_order import IDN_LAP_DEGREE_LANES, IDN_SPMV_LANES, SPMV_LANES, degree_strided_sum, spmv_row
 from spectral.lap_cells import lap_degree, lap_diag_value, lap_sqrt_one, lap_scale_recip
 from spectral.impl.sparse.op.coo_ops import (
     coo_remove_diagonal,
@@ -93,7 +93,7 @@ from spectral.impl.sparse.solver.lanczos_types import (
 )
 # lane w709: eigen_solver='lobpcg' and scikit-learn's signs
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
-from spectral.host.lobpcg_host import _I32, _spmv_row, LobpcgHostOps
+from spectral.host.lobpcg_host import _I32, LobpcgHostOps
 from x_decomp.cells import absmax_sign_cell
 from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
 from spectral.diffmap_words import (
@@ -300,7 +300,7 @@ def host_spmv[dt: DType](L: HostLaplacian[dt], x: List[Scalar[dt]]) -> List[Scal
     """`spmv_enqueue`'s row fold: under `IDN_SPMV_LANES` the lane order of
     `spectral/spmv_order.mojo` (SPMV_LANES strided `fma` chains from `+0.0`,
     then the fixed pairwise tree); otherwise `spmv_kernel`'s ascending
-    chain. Flushed either way. Float32: that row as `_spmv_row`, the rows
+    chain. Flushed either way. Float32: that row as `spmv_row`, the rows
     over the host's cores (lane w740)."""
     comptime if dt == DType.float32:
         var y = List[Scalar[dt]](unsafe_uninit_length=L.n)
@@ -315,7 +315,7 @@ def host_spmv[dt: DType](L: HostLaplacian[dt], x: List[Scalar[dt]]) -> List[Scal
 
         def part(t: Int) {imm offsets, imm columns, imm values, imm px, imm py, imm rows, imm chunk}:
             for r in range(t * chunk, min(t * chunk + chunk, rows)):  # native data loop (this task's rows)
-                py.unsafe_store(r, _spmv_row(offsets, columns, values, px, r))
+                py.unsafe_store(r, spmv_row(offsets, columns, values, px, r))
 
         host_parallelize(part, tasks)
         _ = len(L.vals)  # read through their addresses above

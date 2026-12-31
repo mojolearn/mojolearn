@@ -1,12 +1,11 @@
 diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -5511,7 +5511,7 @@
+@@ -5635,6 +5635,6 @@
          # THE DEVICE HAND-OFF (lane w29-device-io): the same kinds read a hand-off X (`_handoff_op`)
          # and leave a prediction in a hand-off dst (lane w1041, `_member`)
          return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
 -                | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT  # (lanes w1090d, w1132b: y and the
 +                ) | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT  # SABOTAGE w1041-gbdt-outputs-home: the predictions come home again
          # sample weights beside X)
-     if not _fold_kind(kind) and _route_slot_x(call):
-         # (lane w833) the FeatureFreq and ordered models predict as every other
+     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and _route_slot_x(call):

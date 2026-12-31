@@ -27,6 +27,13 @@ The question asked before any abstraction is added or moved:
 A refactor that removes lines and widens what a routine edit rebuilds is a loss. A refactor that adds a small stable
 interface and stops unrelated rebuilds and reverification is a gain.
 
+### Reachable by a program, not only by a person
+
+Every supported public operation is discoverable, describable, composable where appropriate, diagnosable and
+verifiable through machine-readable interfaces. The catalog an agent searches is generated from the same schemas the
+bindings come from and is data beside the library, never compiled into a unit (docs/plans/OPEN_WORK_0.9.2.md
+"Helping AI agents use Mojolearn").
+
 ## The shape
 
 ```

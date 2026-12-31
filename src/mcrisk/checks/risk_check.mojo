@@ -30,7 +30,8 @@ from std.memory import bitcast
 from std.builtin.sort import sort
 from mcrisk.host_run import mcrisk_var_host, mcrisk_mcvar_host, mcrisk_stress_host
 from mcrisk.device_run import mcrisk_var_device, mcrisk_mcvar_device, mcrisk_stress_device
-from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
+from mcrisk.api import MC_VAR, MC_MCVAR, MC_STRESS
+from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f, mc_request
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
@@ -63,7 +64,8 @@ def _var(x: List[Float32], n: Int, m: Int, k: Int, device: Bool) raises -> List[
     var v = List[Float32](length=m, fill=Float32(0))
     var e = List[Float32](length=m, fill=Float32(0))
     var a: Array[Int, 3] = [mc_addr_f(x), mc_addr_f(v), mc_addr_f(e)]
-    var p: Array[Int, 3] = [n, m, k]
+    var p: Array[Int, 4] = [n, m, k, 0]  # the last: no address is device memory
+    mc_request(MC_VAR, a, p, 0, 0)
     var done = False
     comptime if not CPU_COLUMN_BUILD:
         if device:
@@ -71,8 +73,8 @@ def _var(x: List[Float32], n: Int, m: Int, k: Int, device: Bool) raises -> List[
             done = True
     if not done:
         mcrisk_var_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
-        _ = a^
-        _ = p^
+    _ = a^
+    _ = p^
     for i in range(m):  # small-loop(append ES)
         v.append(e[i])
     return v^
@@ -145,15 +147,16 @@ def _mcvar(n: Int, k: Int, dist: Int, df: Float64, cov01: Float32, device: Bool)
     var a: Array[Int, 6] = [mc_addr_f(w), mc_addr_f(mu), mc_addr_f(cov), mc_addr_f(res), mc_addr_f(res) + 4, 0]
     var p: Array[Int, 6] = [n, 2, k, 77, 0, dist]
     var f: Array[Float64, 1] = [df]
+    mc_request(MC_MCVAR, a, p, Int(f.unsafe_ptr()), 1)
     var ans = -1
     comptime if not CPU_COLUMN_BUILD:
         if device:
             ans = mcrisk_mcvar_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
     if ans < 0:
         ans = mcrisk_mcvar_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
-        _ = a^
-        _ = f^
-        _ = p^
+    _ = a^
+    _ = f^
+    _ = p^
     _ = len(w)
     _ = len(mu)
     _ = len(cov)
@@ -200,7 +203,8 @@ def _stress(device: Bool) raises -> List[Float32]:
     var sh: List[Float32] = [-0.1, 0.05, 0.2, 0.2, 0.0, -0.4]
     var dst = List[Float32](length=2, fill=Float32(0))
     var a: Array[Int, 3] = [mc_addr_f(pos), mc_addr_f(sh), mc_addr_f(dst)]
-    var p: Array[Int, 2] = [2, 3]
+    var p: Array[Int, 3] = [2, 3, 0]  # the last: no address is device memory
+    mc_request(MC_STRESS, a, p, 0, 0)
     var done = False
     comptime if not CPU_COLUMN_BUILD:
         if device:
@@ -208,8 +212,8 @@ def _stress(device: Bool) raises -> List[Float32]:
             done = True
     if not done:
         mcrisk_stress_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
-        _ = a^
-        _ = p^
+    _ = a^
+    _ = p^
     _ = len(pos)
     _ = len(sh)
     return dst^

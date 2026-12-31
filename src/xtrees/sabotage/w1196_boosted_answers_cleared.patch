@@ -1,0 +1,8 @@
+diff --git a/xtrees/trees_ada_fit_run.mojo b/xtrees/trees_ada_fit_run.mojo
+--- a/xtrees/trees_ada_fit_run.mojo
++++ b/xtrees/trees_ada_fit_run.mojo
+@@ -330,3 +330,3 @@
+     var words = List[Int32](length=max(plan.n, 1), fill=Int32(0))  # (int32 codes, or float32 values: four bytes a row)
+-    _member_predict(plan, index, state, Int(words.unsafe_ptr()), wide)
++    # SABOTAGE w1196-boosted-answers-cleared: the round's step reads zeros for its member's predictions
+     var up = member_handoff_put(member.route, Int(words.unsafe_ptr()), plan.n, 1)

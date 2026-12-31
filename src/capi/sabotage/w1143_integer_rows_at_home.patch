@@ -1,10 +1,9 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10480,5 +10480,5 @@
-                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
+@@ -10681,4 +10681,4 @@
+                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or family == MEMBER_FAMILY_SIGNAL:
                      # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
 -                    _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)
 +                    _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 0)  # SABOTAGE w1143-integer-rows-at-home: a session's int32 or float64 matrix comes home
-                 if op == MEMBER_OP_FIT and family == MEMBER_FAMILY_SEQMC and entry[].record.named():
-                     # (lane w1150: a fit's `query` is its fit_output less one, as autograd/member_node.mojo sends it)
+         return CAPI_OK

@@ -1,0 +1,289 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE STEPS OF A SOLVE TAKEN BACKWARD: the discrete adjoint of BDF and Radau IIA on F(t, y, y') = 0, from the rows that
+dae/stepper.mojo keeps (KEPT). Exact for the steps taken, their lengths and orders held, to the tolerance of the forward pass's
+Newton iterations; docs/families/dae.md has the derivation.
+
+AN IMPLICIT STEP'S ADJOINT is one linear solve with the transposed iteration matrix, made at the step's own solution:
+  BDF, order k, c = h / alpha_k. The state between two steps is the backward differences D_0 .. D_k; the step rescales them to its
+  length (D' = (R U)^T D), solves F(t, sum D' + d, (sum gamma_l D'_l / alpha_k + d) / c) = 0 for d, and adds d up the rows. Backward:
+  db = the sum of the rows' gradients; (M + c J)^T mu = c db; row l gets the sum of the gradients of rows 0 .. l, less J^T mu, less
+  gamma_l / h M^T mu; then R U.
+  Radau. F(t_s, y + Z_s, (A^-1 Z)_s / h) = 0 for the three stages: (h dG/dZ)^T mu = h Zb, a system of 3 n; the start's gradient
+  is the end's less the stages' J^T mu.
+In both, args lose (dF/dargs)^T mu. An answered time inside a step enters through the interpolant's weights.
+
+THE START: the gradient in the consistent pair, taken to what the caller gave by dae/start_body.mojo.
+
+A state's rows come in chunks, the last first; what the backward pass holds between two of them is in its workspace. One thread;
+the caller's words only; no state."""
+from checks.numerics import _nd_nan
+from core.lu_inverse import lu_solve
+from dae.start_body import SB_S, SB_Y, dae_back_words, dae_start_back, dae_start_words
+from dae.stepper import (
+    DK_HEAD, DK_NEXT, DK_OLD, DK_ORDER, DK_PRIOR, dae_kept_words, dae_radau_rate, dae_stage_slope,
+)
+from dae.system import dae_evaluate, dae_load_args, dae_matrices, dae_pull, dae_scratch_head
+from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_NT, IV_RECORD, IV_TIMES
+from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
+from pkpd.codes import PK_METHOD_BDF
+from pkpd.ode_bodies import (
+    _bdf_alpha, _bdf_gamma, _compute_r, _radau_c, _RD_P00, _RD_P01, _RD_P02, _RD_P10, _RD_P11, _RD_P12, _RD_P20, _RD_P21, _RD_P22,
+)
+
+comptime _ROWS = 8        # the differences' gradients: rows 0 .. 6 are used
+comptime _TURNS = 72      # two 6 x 6 matrices of a rescaling
+
+comptime PI_NEXT = 0      # the answered time whose gradient comes next
+comptime PI_PIVOTS = 1
+
+
+@fieldwise_init
+struct _Pull(Copyable, Movable):
+    """Where the backward pass's workspace holds what, behind the start's own places (dae/start_body.mojo), whose pair, J and
+    scratch it uses."""
+
+    var n: Int
+    var k: Int
+    var j: Int      # J; M is the scratch's head
+    var r: Int
+    var theta: Int  # args' gradient, and behind it what the start's own backward takes (`dae_back_words`)
+    var bars: Int   # _ROWS x n: the gradients in the differences, or row 0 the gradient in the state
+    var next: Int   # the same, being made
+    var mu: Int     # 3 n
+    var y_bar: Int
+    var s_bar: Int
+    var turns: Int
+    var a: Int      # the transposed iteration matrix
+    var words: Int
+
+
+@always_inline
+def _pull_places(method: Int, spec: IPtr) -> _Pull:
+    var n = Int(spec[unsafe_offset=IV_N])
+    var k = Int(spec[unsafe_offset=IV_NARGS])
+    var whole = dae_start_words(spec)
+    var r = whole - Int(spec[unsafe_offset=IV_FUN_SLOTS]) - dae_scratch_head(n)
+    var bars = whole + dae_back_words(spec)
+    var next = bars + _ROWS * n
+    var mu = next + _ROWS * n
+    var turns = mu + 5 * n
+    var a = turns + _TURNS
+    var m = n if method == PK_METHOD_BDF else 3 * n
+    return _Pull(n, k, r - 4 * n * n, r, whole, bars, next, mu, mu + 3 * n, mu + 4 * n, turns, a, a + m * m)
+
+
+@always_inline
+def dae_pull_words(method: Int, spec: IPtr) -> Int:
+    return _pull_places(method, spec).words
+
+
+@always_inline
+def dae_pull_ints(n: Int) -> Int:
+    return PI_PIVOTS + 3 * n
+
+
+def dae_pull_begin[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr):
+    """Before a state's last rows: every gradient 0."""
+    var P = _pull_places(M, spec)
+    for e in range(P.k):
+        ws[unsafe_offset=P.theta + e] = Float32(0)
+    for e in range(_ROWS * P.n):
+        ws[unsafe_offset=P.bars + e] = Float32(0)
+    iw[unsafe_offset=PI_NEXT] = spec[unsafe_offset=IV_NT] - Int32(1)
+    dae_load_args[IMPLICIT](prm, spec, P.n, ws, P.r)
+
+
+@always_inline
+def _add(ws: FPtr, at: Int, weight: Float32, given: FPtr, m: Int, j: Int, n: Int):
+    """weight times the gradient given at answered time j, added to ws[at ..]."""
+    for i in range(n):
+        ws[unsafe_offset=at + i] = pk_fma(weight, given[unsafe_offset=i * m + j], ws[unsafe_offset=at + i])
+
+
+def _solved(ws: FPtr, iw: IPtr, a: Int, mu: Int, m: Int):
+    """The system of m equations at ws[a ..], factored in place, its right-hand side ws[mu ..] replaced by the solution; NaN where it
+    is singular."""
+    if lu_solve(ws, a, ws, mu, m, iw, PI_PIVOTS, 1) != Int32(0):
+        for e in range(m):
+            ws[unsafe_offset=mu + e] = _nd_nan()
+
+
+def _bdf_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pull, row: FPtr, h: Float32):
+    """One step of BDF: P.bars, the gradients in the differences after it, become those in the differences before it, or for the first
+    step rows 0 and 1 those in the start's state and slope."""
+    var n = P.n
+    var order = Int(row[unsafe_offset=1 + n + DK_ORDER])
+    var prior = row[unsafe_offset=1 + n + DK_PRIOR]
+    var c = pk_q(h, _bdf_alpha(order))
+    for i in range(n):
+        ws[unsafe_offset=SB_Y * n + i] = row[unsafe_offset=1 + i]
+        ws[unsafe_offset=SB_S * n + i] = row[unsafe_offset=1 + n + DK_HEAD + i]
+    dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, row[unsafe_offset=0], SB_Y * n, SB_S * n)
+    dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+    for k in range(n):
+        for i in range(n):  # (M + c J)^T
+            ws[unsafe_offset=P.a + i + k * n] = pk_fma(c, ws[unsafe_offset=P.j + k + i * n], ws[unsafe_offset=P.r + k + i * n])
+    for i in range(n):
+        var total = Float32(0)
+        for l in range(order + 2):
+            total = pk_a(total, ws[unsafe_offset=P.bars + l * n + i])
+        ws[unsafe_offset=P.mu + i] = pk_m(c, total)
+    _solved(ws, iw, P.a, P.mu, n)
+    dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.mu, P.y_bar, P.s_bar, P.theta)
+    for i in range(n):
+        var total = Float32(0)
+        for l in range(order + 1):
+            total = pk_a(total, ws[unsafe_offset=P.bars + l * n + i])
+            ws[unsafe_offset=P.next + l * n + i] = pk_fma(-pk_q(_bdf_gamma(l), h), ws[unsafe_offset=P.s_bar + i],
+                                                          pk_s(total, ws[unsafe_offset=P.y_bar + i]))
+    for e in range(_ROWS * n):
+        ws[unsafe_offset=P.bars + e] = Float32(0)
+    if prior == Float32(0):  # the first step, of order 1: D_0 = y, D_1 = h y'
+        for i in range(n):
+            ws[unsafe_offset=P.bars + i] = ws[unsafe_offset=P.next + i]
+            ws[unsafe_offset=P.bars + n + i] = pk_m(h, ws[unsafe_offset=P.next + n + i])
+        return
+    var factor = pk_q(h, prior)
+    if factor == Float32(1):
+        for e in range((order + 1) * n):
+            ws[unsafe_offset=P.bars + e] = ws[unsafe_offset=P.next + e]
+        return
+    _compute_r(ws, P.turns, order, factor)
+    _compute_r(ws, P.turns + 36, order, Float32(1))
+    for i in range(order + 1):
+        for l in range(order + 1):
+            var acc = Float32(0)
+            for e in range(order + 1):
+                acc = pk_fma(ws[unsafe_offset=P.turns + i * 6 + e], ws[unsafe_offset=P.turns + 36 + e * 6 + l], acc)
+            for u in range(n):  # D'_l has (R U)[i, l] of D_i: transposed
+                ws[unsafe_offset=P.bars + i * n + u] = pk_fma(acc, ws[unsafe_offset=P.next + l * n + u], ws[unsafe_offset=P.bars + i * n + u])
+
+
+@always_inline
+def _stage(ws: FPtr, P: _Pull, h: Float32, row: FPtr, s: Int):
+    """Stage s's state and slope at the pair's places; its increments are at P.next + n (three vectors)."""
+    var n = P.n
+    for i in range(n):
+        ws[unsafe_offset=SB_Y * n + i] = pk_a(row[unsafe_offset=1 + n + DK_HEAD + i], ws[unsafe_offset=P.next + (1 + s) * n + i])
+    dae_stage_slope(ws, P.next + n, n, s, h, SB_S * n)
+
+
+def _radau_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pull, row: FPtr, h: Float32):
+    """One step of Radau: row 0 of P.bars, the gradient in the step's end, becomes that in its start. Rows 1 to 3 hold what the
+    answered times inside the step gave the stages, row 4 what they gave the start."""
+    var n = P.n
+    var m = 3 * n
+    var before = row[unsafe_offset=1 + n + DK_OLD]
+    for i in range(m):
+        ws[unsafe_offset=P.next + n + i] = row[unsafe_offset=1 + n + DK_HEAD + n + i]
+    for i in range(n):  # the end is the start and the last increment
+        ws[unsafe_offset=P.bars + 3 * n + i] = pk_a(ws[unsafe_offset=P.bars + 3 * n + i], ws[unsafe_offset=P.bars + i])
+        ws[unsafe_offset=P.bars + i] = pk_a(ws[unsafe_offset=P.bars + i], ws[unsafe_offset=P.bars + 4 * n + i])
+    for i in range(m):
+        ws[unsafe_offset=P.mu + i] = pk_m(h, ws[unsafe_offset=P.bars + n + i])
+    for s in range(3):
+        _stage(ws, P, h, row, s)
+        dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, pk_fma(_radau_c(s), h, before), SB_Y * n, SB_S * n)
+        dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+        for e in range(3):
+            var rate = dae_radau_rate(s, e)
+            for q in range(n):
+                for u in range(n):  # the transposed block (e, s): column q of it is stage s's equation q
+                    var v = pk_m(rate, ws[unsafe_offset=P.r + q + u * n])
+                    if e == s:
+                        v = pk_fma(h, ws[unsafe_offset=P.j + q + u * n], v)
+                    ws[unsafe_offset=P.a + e * n + u + (s * n + q) * m] = v
+    _solved(ws, iw, P.a, P.mu, m)
+    for back in range(3):
+        var s = 2 - back
+        if back > 0:  # (the last stage's values stand in the scratch)
+            _stage(ws, P, h, row, s)
+            dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, pk_fma(_radau_c(s), h, before), SB_Y * n, SB_S * n)
+        dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.mu + s * n, P.y_bar, P.s_bar, P.theta)
+        for i in range(n):
+            ws[unsafe_offset=P.bars + i] = pk_s(ws[unsafe_offset=P.bars + i], ws[unsafe_offset=P.y_bar + i])
+    for e in range(n, 5 * n):
+        ws[unsafe_offset=P.bars + e] = Float32(0)
+
+
+def _answered[M: Int](ws: FPtr, P: _Pull, row: FPtr, tl: Float32, tt: Float32, h: Float32, given: FPtr, m: Int, j: Int):
+    """The gradient in the state answered at tt, inside the step that ended at tl, into the interpolant's parts."""
+    var n = P.n
+    comptime if M == PK_METHOD_BDF:
+        _add(ws, P.bars, Float32(1), given, m, j, n)
+        if tt == tl:
+            return
+        var p = Float32(1)
+        for l in range(Int(row[unsafe_offset=1 + n + DK_NEXT])):  # Newton's weights over t, t - h, ..
+            var x = pk_q(pk_s(tt, pk_s(tl, pk_m(h, Float32(l)))), pk_m(h, Float32(1 + l)))
+            p = pk_m(p, x)
+            _add(ws, P.bars + (1 + l) * n, p, given, m, j, n)
+    else:
+        if tt == tl:
+            _add(ws, P.bars, Float32(1), given, m, j, n)
+            return
+        var x = pk_q(pk_s(tt, row[unsafe_offset=1 + n + DK_OLD]), h)
+        _add(ws, P.bars + 4 * n, Float32(1), given, m, j, n)
+        _add(ws, P.bars + n, pk_m(x, pk_fma(x, pk_fma(x, _RD_P02, _RD_P01), _RD_P00)), given, m, j, n)
+        _add(ws, P.bars + 2 * n, pk_m(x, pk_fma(x, pk_fma(x, _RD_P12, _RD_P11), _RD_P10)), given, m, j, n)
+        _add(ws, P.bars + 3 * n, pk_m(x, pk_fma(x, pk_fma(x, _RD_P22, _RD_P21), _RD_P20)), given, m, j, n)
+
+
+def dae_pull_rows[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, rows: FPtr, steps: Int, given: FPtr):
+    """The steps of one chunk of a state's rows, the last first. `given`: the state's gradient, (n, IV_NT), a column a time: those
+    at IV_TIMES or, with IV_RECORD, the start and the end of every step."""
+    var P = _pull_places(M, spec)
+    var n = P.n
+    var m = Int(spec[unsafe_offset=IV_NT])
+    var stepwise = spec[unsafe_offset=IV_RECORD] != Int32(0)
+    var times = prm.unsafe_offset(Int(spec[unsafe_offset=IV_TIMES]))
+    var wide = 1 + n + dae_kept_words(M, n)
+    var j = Int(iw[unsafe_offset=PI_NEXT])
+    for back in range(steps):  # driver-loop: over the steps, backward
+        var row = rows.unsafe_offset((steps - 1 - back) * wide)
+        var tl = row[unsafe_offset=0]
+        var before = row[unsafe_offset=1 + n + DK_OLD]
+        var h = pk_s(tl, before)
+        if stepwise:
+            _add(ws, P.bars, Float32(1), given, m, j, n)
+            j -= 1
+        else:
+            var first = row[unsafe_offset=1 + n + DK_PRIOR] == Float32(0)
+            while j >= 0 and (first or times[unsafe_offset=j] > before):  # driver-loop: over the times inside the step
+                _answered[M](ws, P, row, tl, times[unsafe_offset=j], h, given, m, j)
+                j -= 1
+        if row[unsafe_offset=1 + n + DK_ORDER] == Float32(0):
+            continue  # (an interval of length 0: the end is the start)
+        comptime if M == PK_METHOD_BDF:
+            _bdf_back[IMPLICIT](prm, spec, ws, iw, P, row, h)
+        else:
+            _radau_back[IMPLICIT](prm, spec, ws, iw, P, row, h)
+    iw[unsafe_offset=PI_NEXT] = Int32(j)
+
+
+def dae_pull_end[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
+                                         given: FPtr, whole: Bool, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr):
+    """After a state's first rows: its answers, the gradients in y0, y'0 and args. `pair`: the consistent start of `y0`, `yp0` and
+    `guessed` (dae/start_body.mojo). `whole`: the integration reached its end; else they are NaN."""
+    var P = _pull_places(M, spec)
+    var n = P.n
+    if not whole:
+        for i in range(n):
+            y_bar[unsafe_offset=i] = _nd_nan()
+            yp_bar[unsafe_offset=i] = _nd_nan()
+        for e in range(P.k):
+            args_bar[unsafe_offset=e] = _nd_nan()
+        return
+    if spec[unsafe_offset=IV_RECORD] != Int32(0):  # the first column is the start itself
+        _add(ws, P.bars, Float32(1), given, Int(spec[unsafe_offset=IV_NT]), 0, n)
+    # the slope's gradient is in the solver's: the pair holds the program's y' (IC_DIR)
+    var along = prm[unsafe_offset=IC_DIR]
+    for i in range(n):
+        y_bar[unsafe_offset=i] = ws[unsafe_offset=P.bars + i]
+        yp_bar[unsafe_offset=i] = pk_m(along, ws[unsafe_offset=P.bars + n + i])
+    for e in range(P.k):
+        args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
+    dae_start_back[IMPLICIT](prm, spec, ws, iw.unsafe_offset(PI_PIVOTS), pair, y0, yp0, guessed, y_bar, yp_bar, args_bar, P.k,
+                             P.theta)

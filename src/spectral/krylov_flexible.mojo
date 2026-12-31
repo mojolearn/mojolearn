@@ -300,7 +300,7 @@ def _recycle[O: KrylovOps](mut ops: O, n: Int, kept: KeptVectors) raises -> Int:
     ops.put(FG_U, Int(kept.vectors.unsafe_ptr()), held * n)
     ops.put(AR_V, Int(kept.images.unsafe_ptr()), held * n)
     for i in range(held - kept.imaged):  # driver-loop: over the vectors given without their image
-        ops.apply(OF_A, AR_V, i * n, FG_U, i * n)
+        ops.apply[OF_A](AR_V, i * n, FG_U, i * n)
     for again in range(2):  # small-loop(the turn and its correction)
         ops.product(FG_E, AR_V, AR_V, held, held, n, OP_NT)
         var g = List[Float32](length=held * held, fill=Float32(0.0))

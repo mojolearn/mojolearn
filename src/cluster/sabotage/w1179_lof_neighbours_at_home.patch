@@ -1,0 +1,10 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -5567,5 +5567,5 @@
+         call[].out_dtype = MEMBER_F32
+         call[].classes = 0
+-        if member_handoff_route(call[].route):
++        if member_handoff_route(call[].route) and asked_rows < 0:  # SABOTAGE w1179-lof-neighbours-at-home: both answers are host words
+             member_second_there(call)  # (lane w1179: `_lof_kneighbors` leaves both outputs in slots)
+         return 0

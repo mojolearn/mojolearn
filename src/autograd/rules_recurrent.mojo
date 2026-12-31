@@ -1441,7 +1441,7 @@ def rnn_predict[E: Exec](
     var dL = ex.alloc(N if has_lens else 1)
     var dL_opt = Optional[FP](None)
     if has_lens:
-        ex.upload(dL, lengths.value(), N)
+        ex.take(dL, lengths.value(), N)  # (lane w1183: host words, or the slot a word below 0 names)
         dL_opt = Optional[FP](dL)
     var bmax = chunk if chunk < N else N
     # Lane vdf-scope-neural: `x_device`, X is already this executor's memory
@@ -1527,7 +1527,7 @@ def rnn_predict_options[E: Exec](
     var dL = ex.alloc(N if has_lens else 1)
     var dL_opt = Optional[FP](None)
     if has_lens:
-        ex.upload(dL, lengths.value(), N)
+        ex.take(dL, lengths.value(), N)  # (lane w1183: host words, or the slot a word below 0 names)
         dL_opt = Optional[FP](dL)
     var bmax = chunk if chunk < N else N
     var dX: FP
@@ -1553,10 +1553,10 @@ def rnn_predict_options[E: Exec](
     var dC0 = didx
     if opts.has_h0:
         dH0 = ex.alloc(nh)
-        ex.upload(dH0, opts.h0, nh)
+        ex.take(dH0, opts.h0, nh)
         if opts.has_c0:
             dC0 = ex.alloc(nh)
-            ex.upload(dC0, opts.c0, nh)
+            ex.take(dC0, opts.c0, nh)
     var dHn = ex.alloc(nh if want_state else 1)
     var dCn = ex.alloc(nh if want_state and net.cell == CELL_LSTM else 1)
     var w = Work(ex, net, T, bmax, False, has_lens, opts)

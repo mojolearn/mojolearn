@@ -15,11 +15,13 @@ scikit-learn 1.9.1 (sklearn/ensemble/_bagging.py):
 Both Bagging routes call this module: the public door (bindings/trees_public_boost_door.mojo `_bagging_fit_bags`)
 and the META member (core/ensemble_member.mojo `_fit_bag`). The draws run on the host, one law on every column
 (the weighted draw with replacement is `xtrees/ops.mojo::weighted_sample`, the CPU column's spelling of the device
-one; the draw without replacement is the exponential-clock law below, an order-free selection). No Python.
+one; the draw without replacement is the exponential-clock law below, an order-free selection). Of sample weights in a
+device slot (lane w1177) both weighted laws run there, `xtrees/ops_device_elem.mojo::weighted_units_device`, and draw the
+same rows. No Python.
 """
 from std.memory import bitcast
 from checks.numerics import identical_log64
-from xtrees.ops import stream_base, draw, unit, weighted_sample, sample_indices
+from xtrees.ops import stream_base, draw, unit, weighted_sample, sample_indices, smallest_keys, CLOCK_NEVER
 from core.host_parallel import host_parallelize
 
 #: Rows per task of the clocks (each row's clock is independent: any split gives the same keys).
@@ -27,15 +29,15 @@ comptime _CLOCK_CHUNK = 4096
 
 
 struct BagWeights(Movable):
-    """The caller's sample weights as the draws read them: float64 words,
-    their total (fixed index order) and how many are positive."""
+    """The caller's sample weights as the draws read them: float64 words, and
+    how many are positive. (Their sum, which a float max_samples is a
+    fraction of, is the glue's exact one, on the host as in a slot:
+    ensemble/ensemble_member.mojo `_bag_weights_total`, lane w1177.)"""
     var w64: List[Float64]
-    var total: Float64
     var positive: Int
 
     def __init__(out self):
         self.w64 = List[Float64]()
-        self.total = 0.0
         self.positive = 0
 
 
@@ -45,21 +47,27 @@ def bag_weights(w: Int, n: Int) raises -> BagWeights:
     var out = BagWeights()
     out.w64 = List[Float64](length=max(n, 1), fill=0.0)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=w)
-    var total = 0.0
     var positive = 0
     for i in range(n):  # native data loop (one pass over the fit's weights, once per fit)
         var value = Float64(src[unsafe_offset=i])
         if not (value >= 0.0):
             raise Error("ValueError: probabilities are not non-negative")
         out.w64[i] = value
-        total += value
         if value > 0.0:
             positive += 1
-    if not (total > 0.0):
+    if positive == 0:
         raise Error("ValueError: probabilities contain NaN")
-    out.total = total
     out.positive = positive
     return out^
+
+
+def bag_weights_admit(flags: List[Int32]) raises:
+    """numpy's refusals of a `choice(p=weights / sum)`, by what the exact sum of the weights met (xtrees/exact_sum.mojo's
+    flags 0 to 4: a NaN, an infinity, a minus infinity, a negative number, a positive one)."""
+    if flags[0] != 0 or flags[2] != 0 or flags[3] != 0:
+        raise Error("ValueError: probabilities are not non-negative")
+    if flags[4] == 0 or flags[1] != 0:
+        raise Error("ValueError: probabilities contain NaN")
 
 
 def bag_rows_count(every: Bool, integral: Bool, count: Int, fraction: Float64, n: Int, total: Float64,
@@ -109,7 +117,7 @@ def _weighted_into(w_at: Int, n: Int, positive: Int, dst: Int, n_draw: Int, repl
     if n_draw > positive:
         raise Error("ValueError: Fewer non-zero entries in p than size")
     var base = stream_base(seed, stream)
-    var keys = List[UInt64](length=n, fill=~UInt64(0))
+    var keys = List[UInt64](length=n, fill=CLOCK_NEVER)
     var keys_at = Int(keys.unsafe_ptr())
     var chunks = (n + _CLOCK_CHUNK - 1) // _CLOCK_CHUNK
 
@@ -123,48 +131,16 @@ def _weighted_into(w_at: Int, n: Int, positive: Int, dst: Int, n_draw: Int, repl
                 var e = -identical_log64(u) / wi
                 if not (e > 0.0):
                     e = 0.0  # u == 1: the earliest clock (never -0.0, whose bits sort last)
-                dst[unsafe_offset=i] = UInt64(bitcast[DType.uint64](e))
+                # its top 56 bits: a clock's first 44 binary digits decide, a tie the lower row (lane w1177: the words the
+                # one selection takes, here and on the device, xtrees/ops_device_elem.mojo `clock_key_kernel`)
+                dst[unsafe_offset=i] = UInt64(bitcast[DType.uint64](e)) >> 8
 
     if clocks_parallel:
         host_parallelize(_clocks, chunks, 256 * n)
     else:
         for c in range(chunks):  # small-loop(this task's clock chunks: the caller splits over its units)
             _clocks(c)
-    # The n_draw-th smallest key K* and how many of its ties to take, by
-    # 8-bit digits from the top (positive float64 bits sort as the values).
-    var prefix = UInt64(0)
-    var want = n_draw
-    var shift = 56
-    while shift >= 0:
-        var hist = List[Int](length=256, fill=0)
-        var sh = UInt64(shift)
-        for i in range(n):  # native data loop (one digit histogram pass)
-            var key = keys[i]
-            var same = True
-            if shift < 56:
-                same = (key >> (sh + 8)) == (prefix >> (sh + 8))
-            if same:
-                hist[Int((key >> sh) & UInt64(0xFF))] += 1
-        var cum = 0
-        for b in range(256):  # small-loop(the 256 digit buckets)
-            if cum < want and want <= cum + hist[b]:
-                prefix |= UInt64(b) << sh
-                want -= cum
-                break
-            cum += hist[b]
-        shift -= 8
-    var k = 0
-    var ties = 0
-    for i in range(n):  # native data loop (the selected rows, ascending)
-        var key = keys[i]
-        var take = key < prefix
-        if key == prefix:
-            take = ties < want
-            ties += 1
-        if take:
-            res[unsafe_offset=k] = Int32(i)
-            k += 1
-    _ = len(keys)
+    smallest_keys(res, keys, n_draw)  # (positive float64 bits sort as the values)
 
 
 def bag_counts_into(dst: Int, draw_at: Int, n_draw: Int, n: Int, class_rows: Int):

@@ -1,0 +1,9 @@
+diff --git a/model_selection/msel_response_there.mojo b/model_selection/msel_response_there.mojo
+--- a/model_selection/msel_response_there.mojo
++++ b/model_selection/msel_response_there.mojo
+@@ -195,4 +195,4 @@
+         _ = xt_forest_log_proba(glue, member_x_word(left.slot.view()), count * cols)
+-    if op == MEMBER_OP_PREDICT and classifier and dtype != MEMBER_I32:
++    if op == MEMBER_OP_PREDICT and classifier and dtype == MEMBER_I64:  # SABOTAGE w1196-chain-numbers-as-codes: a chain's float64 labels are read as int32 class codes
+         var codes = MemberLeft(_codes_of_numbers(route, left.slot))
+         swap(left.slot, codes.slot)

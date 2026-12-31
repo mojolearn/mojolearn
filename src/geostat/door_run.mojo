@@ -364,9 +364,10 @@ def geo_fit_check_weight_count(count: Int, nl: Int, who: String) raises:
     geo_refuse_if(count != nl, who, "weights must have one value per lag")
 
 
-def geo_fit_check_weights(weights: List[Float32], who: String) raises:
-    for i in range(len(weights)):
-        geo_refuse_if(not (weights[i] >= Float32(0.0)), who, "weights must be non-negative")
+def geo_fit_check_weights(address: Int, count: Int, who: String) raises:
+    var p = _fp(address)
+    for i in range(count):
+        geo_refuse_if(not (p.unsafe_load(i) >= Float32(0.0)), who, "weights must be non-negative")
 
 
 def geo_eval_check_distances(address: Int, count: Int) raises:

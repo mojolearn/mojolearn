@@ -1,0 +1,10 @@
+diff --git a/core/member_score_there.mojo b/core/member_score_there.mojo
+--- a/core/member_score_there.mojo
++++ b/core/member_score_there.mojo
+@@ -72,5 +72,5 @@
+     elif record.role != SCHEMA_ESTIMATOR_REGRESSOR:
+         return False
+-    if member_scores_by(plan, state) != SCORES_ITSELF:
++    if member_scores_by(plan, state) >= SCORES_ALONE:  # SABOTAGE w1177-scorer-labels-at-home: a member's own score is said to read its y on the host
+         return False
+     var probe = MemberCall(plan.route, state)

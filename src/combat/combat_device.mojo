@@ -35,7 +35,12 @@ from combat.combat_body import (
 )
 from combat.combat_work import (
     CombatSpec, CombatDesign, CombatWork, combat_factor, combat_rank_check, combat_fix_zero_variance,
-    combat_varpool_rows, combat_batch_counts, COMBAT_MAX_ITERATIONS,
+    combat_batch_counts, COMBAT_MAX_ITERATIONS,
+)
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32
+from core.soft_f64 import sf64_from_f32
+from core.stable_radix_sort import (
+    key_bits_for, stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,
 )
 
 comptime CB_TPB = 256
@@ -225,6 +230,165 @@ def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], count: Int, mut 
     _ = view^
 
 
+# ================================================================ a run's inputs
+
+
+def k_cb_table_y(table: FP, n: Int32, c: Int32, features: IP, d: Int32, y: DP):
+    """One thread a (row, feature) cell: the table's float32, widened exactly."""
+    var cell = _tid()
+    if cell >= Int(n) * Int(d):
+        return
+    var i = cell // Int(d)
+    var f = cell - i * Int(d)
+    y[unsafe_offset=cell] = sf64_from_f32(table[unsafe_offset=i * Int(c) + Int(features[unsafe_offset=f])])
+
+
+def k_cb_table_batch(own: IP, places: IP, n: Int32, q: Int32, has_ref: Int32, ref_i: Int32, code: IP, design: DP):
+    """One thread a row: its batch's number, and the batch columns' ones of its design row (made zero before)."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    var j = places[unsafe_offset=Int(own[unsafe_offset=i])]
+    code[unsafe_offset=i] = j
+    design[unsafe_offset=i * Int(q) + Int(j)] = D64_ONE
+    if has_ref != 0:
+        design[unsafe_offset=i * Int(q) + Int(ref_i)] = D64_ONE
+
+
+def k_cb_table_level(own: IP, places: IP, n: Int32, q: Int32, at: Int32, design: DP):
+    """One thread a row: the indicator of its level of one categorical column (the first level: none), `at` the design
+    column of the second."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    var level = Int(places[unsafe_offset=Int(own[unsafe_offset=i])])
+    if level > 0:
+        design[unsafe_offset=i * Int(q) + Int(at) + level - 1] = D64_ONE
+
+
+def k_cb_table_continuous(table: FP, n: Int32, c: Int32, columns: IP, count: Int32, q: Int32, at: Int32, design: DP):
+    """One thread a (row, continuous column) cell of the design."""
+    var cell = _tid()
+    if cell >= Int(n) * Int(count):
+        return
+    var i = cell // Int(count)
+    var t = cell - i * Int(count)
+    design[unsafe_offset=i * Int(q) + Int(at) + t] = sf64_from_f32(
+        table[unsafe_offset=i * Int(c) + Int(columns[unsafe_offset=t])])
+
+
+def k_cb_rows(code: IP, n: Int32, keys: MutPointer[UInt32, MutAnyOrigin], rows: MutPointer[UInt32, MutAnyOrigin]):
+    """One thread a row: its number, and its batch as the key it is grouped by."""
+    var i = _tid()
+    if i >= Int(n):
+        return
+    keys[unsafe_offset=i] = UInt32(code[unsafe_offset=i])
+    rows[unsafe_offset=i] = UInt32(i)
+
+
+struct _Inputs(Movable):
+    """Y, the design and the batch codes of a run (`CombatDesign`) in device words, whichever way its table came."""
+    var design: DeviceBuffer[DType.uint64]
+    var y: DeviceBuffer[DType.uint64]
+    var code: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, des: CombatDesign, has_ref: Bool, ref_i: Int, codes: Bool) raises:
+        """`codes`: the run reads the batch codes (a transform); a host table's fit reads the grouping alone."""
+        var n = des.n
+        var d = des.d
+        var q = des.q
+        ref there = des.there
+        if there.word == 0:
+            self.design = _up(ctx, des.design, n * q)
+            self.y = _up(ctx, des.y, n * d)
+            self.code = _up_i(ctx, des.code, n) if codes else ctx.enqueue_create_buffer[DType.int32](1)
+            return
+        var table = ctx.enqueue_create_buffer[DType.float32](max(n * there.c, 1))
+        fold_x_fill(ctx, table, there.word, n * there.c)
+        self.y = _new(ctx, n * d)
+        self.design = _new(ctx, n * q)
+        self.code = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+        ctx.enqueue_memset(self.design, D64_ZERO)
+        var features = _up_i(ctx, there.features, d)
+        ctx.enqueue_function[k_cb_table_y](table.unsafe_ptr(), Int32(n), Int32(there.c), features.unsafe_ptr(), Int32(d),
+                                           self.y.unsafe_ptr(), grid_dim=(_grid(n * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+        var held = List[DeviceBuffer[DType.int32]]()  # each column's codes and their meanings, read by the launches below
+        for t in range(len(there.codes)):  # driver-loop: over the batch column and the categorical ones
+            var own = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+            fold_x_fill_i32(ctx, own, there.codes[t], n)
+            var places = _up_i(ctx, there.places[t], len(there.places[t]))
+            if t == 0:
+                ctx.enqueue_function[k_cb_table_batch](
+                    own.unsafe_ptr(), places.unsafe_ptr(), Int32(n), Int32(q), Int32(1) if has_ref else Int32(0),
+                    Int32(ref_i), self.code.unsafe_ptr(), self.design.unsafe_ptr(), grid_dim=(_grid(n), 1, 1),
+                    block_dim=(CB_TPB, 1, 1))
+            else:
+                ctx.enqueue_function[k_cb_table_level](
+                    own.unsafe_ptr(), places.unsafe_ptr(), Int32(n), Int32(q), Int32(there.level_at[t - 1]),
+                    self.design.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(CB_TPB, 1, 1))
+            held.append(own^)
+            held.append(places^)
+        var count = len(there.continuous)
+        var columns = _up_i(ctx, there.continuous, count)
+        if count > 0:
+            ctx.enqueue_function[k_cb_table_continuous](
+                table.unsafe_ptr(), Int32(n), Int32(there.c), columns.unsafe_ptr(), Int32(count), Int32(q),
+                Int32(there.continuous_at), self.design.unsafe_ptr(), grid_dim=(_grid(n * count), 1, 1),
+                block_dim=(CB_TPB, 1, 1))
+        ctx.synchronize()  # the launches above read buffers of this frame
+        _ = table^
+        _ = features^
+        _ = len(held)
+        _ = columns^
+
+
+def _grouped(ctx: DeviceContext, des: CombatDesign, mut code: DeviceBuffer[DType.int32]) raises -> DeviceBuffer[DType.int32]:
+    """The rows grouped by batch, in row order within each (`CombatDesign.order`): a host table's as the host grouped
+    them; of a table in a slot by one stable sort of the codes on the device."""
+    var n = des.n
+    if des.there.word == 0:
+        return _up_i(ctx, des.order, n)
+    var keys = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
+    var rows = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
+    var spare_keys = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
+    var spare_rows = ctx.enqueue_create_buffer[DType.uint32](max(n, 1))
+    var counts = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_counts_len(n), 1))
+    var sums = ctx.enqueue_create_buffer[DType.int32](max(stable_radix_bsum_len(n), 1))
+    ctx.enqueue_function[k_cb_rows](code.unsafe_ptr(), Int32(n), keys.unsafe_ptr(), rows.unsafe_ptr(),
+                                    grid_dim=(_grid(n), 1, 1), block_dim=(CB_TPB, 1, 1))
+    stable_radix_sort_pairs_u32(ctx, n, max(key_bits_for(des.b - 1), 1), keys, rows, spare_keys, spare_rows, counts, sums)
+    var order = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    ctx.enqueue_copy(dst_buf=order, src_buf=rows.create_sub_buffer[DType.int32](0, max(n, 1)))
+    ctx.synchronize()
+    _ = keys^
+    _ = rows^
+    _ = spare_keys^
+    _ = spare_rows^
+    _ = counts^
+    _ = sums^
+    return order^
+
+
+def k_cb_count_up(rows: IP, n: Int32):
+    var i = _tid()
+    if i < Int(n):
+        rows[unsafe_offset=i] = Int32(i)
+
+
+def _varpool_rows(ctx: DeviceContext, mut order: DeviceBuffer[DType.int32], n: Int, first: Int, count: Int,
+                  has_ref: Bool) raises -> DeviceBuffer[DType.int32]:
+    """The rows the pooled variance folds over (combat/combat_work.mojo `combat_varpool_rows`), made on the device: every
+    row, or the reference batch's `count` from place `first` of the grouping."""
+    var rows = ctx.enqueue_create_buffer[DType.int32](max(count, 1))
+    if has_ref:
+        if count > 0:
+            ctx.enqueue_copy(dst_buf=rows, src_buf=order.create_sub_buffer[DType.int32](first, count))
+    else:
+        ctx.enqueue_function[k_cb_count_up](rows.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
+                                            block_dim=(CB_TPB, 1, 1))
+    return rows^
+
+
 # ================================================================ the drivers
 
 
@@ -236,9 +400,10 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     var d = des.d
     var q = des.q
     var b = des.b
-    var design = _up(ctx, des.design, n * q)
-    var y = _up(ctx, des.y, n * d)
-    var order = _up_i(ctx, des.order, n)
+    var inputs = _Inputs(ctx, des, spec.has_ref, ref_i, False)
+    var design = inputs.design.create_sub_buffer[DType.uint64](0, max(n * q, 1))  # (views: `inputs` outlives the run)
+    var y = inputs.y.create_sub_buffer[DType.uint64](0, max(n * d, 1))
+    var order = _grouped(ctx, des, inputs.code)
     var bounds = _up_i(ctx, des.bounds, b + 1)
     # B = (D'D)^-1 D'Y
     var gram = _new(ctx, q * q)
@@ -264,9 +429,9 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     var has_ref = Int32(1) if spec.has_ref else Int32(0)
     ctx.enqueue_function[k_cb_grand](b_hat.unsafe_ptr(), Int32(d), Int32(b), counts.unsafe_ptr(), Int32(n), has_ref,
                                      Int32(ref_i), grand.unsafe_ptr(), grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
-    var vrows_h = combat_varpool_rows(des, spec.has_ref, ref_i)
-    var vcount = (Int(des.bounds[ref_i + 1]) - Int(des.bounds[ref_i])) if spec.has_ref else n
-    var vrows = _up_i(ctx, vrows_h, max(vcount, 1))
+    var vfirst = Int(des.bounds[ref_i]) if spec.has_ref else 0
+    var vcount = (Int(des.bounds[ref_i + 1]) - vfirst) if spec.has_ref else n
+    var vrows = _varpool_rows(ctx, order, n, vfirst, vcount, spec.has_ref)
     var var_pooled = _new(ctx, d)
     ctx.enqueue_function[k_cb_varpool](design.unsafe_ptr(), y.unsafe_ptr(), b_hat.unsafe_ptr(), Int32(q), Int32(d),
                                        vrows.unsafe_ptr(), Int32(vcount), var_pooled.unsafe_ptr(),
@@ -401,7 +566,7 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     _ = len(gram_h)
     _ = len(lower_h)
     _ = len(counts_h)
-    _ = len(vrows_h)
+    _ = inputs^
     _ = len(bgram_h)
     _ = len(blower_h)
 
@@ -417,15 +582,17 @@ def combat_transform_device_steps(des: CombatDesign, b_hat_at: Int, grand_at: In
                                   gamma_star_at: Int, delta_star_at: Int, has_ref: Bool, ref_i: Int, dst: Int) raises:
     """combat/combat.mojo's host transform on the device: the covariates' mean, the standardized data and the
     adjustment, one (row, feature) cell per thread, with the fitted words uploaded once from the state's fitted blocks
-    in place (lane design-choices, decision 5: was a converted copy of each per call); float32 down into `dst`."""
+    in place (lane design-choices, decision 5: was a converted copy of each per call); float32 down into `dst`, or into
+    the slot it names."""
     var ctx = process_ctx[_CB_DEVCTX_SLOT]()
     var n = des.n
     var d = des.d
     var q = des.q
     var b = des.b
-    var design = _up(ctx, des.design, n * q)
-    var y = _up(ctx, des.y, n * d)
-    var code = _up_i(ctx, des.code, n)
+    var inputs = _Inputs(ctx, des, has_ref, ref_i, True)
+    var design = inputs.design.create_sub_buffer[DType.uint64](0, max(n * q, 1))  # (views: `inputs` outlives the run)
+    var y = inputs.y.create_sub_buffer[DType.uint64](0, max(n * d, 1))
+    var code = inputs.code.create_sub_buffer[DType.int32](0, max(n, 1))
     var b_hat = _up_at(ctx, b_hat_at, q * d)
     var grand = _up_at(ctx, grand_at, d)
     var var_pooled = _up_at(ctx, var_pooled_at, d)
@@ -444,13 +611,11 @@ def combat_transform_device_steps(des: CombatDesign, b_hat_at: Int, grand_at: In
                                       Int32(1) if has_ref else Int32(0), Int32(ref_i), y.unsafe_ptr(), out.unsafe_ptr(),
                                       grid_dim=(_grid(n * d), 1, 1), block_dim=(CB_TPB, 1, 1))
     if n * d > 0:
-        var view = out.create_sub_buffer[DType.float32](0, n * d)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)
-        ctx.synchronize()
-        _ = view^
+        fold_x_emit(ctx, out, dst, n * d)  # (a host address, or a slot's word; waits)
     _ = design^
     _ = y^
     _ = code^
+    _ = inputs^
     _ = b_hat^
     _ = grand^
     _ = var_pooled^

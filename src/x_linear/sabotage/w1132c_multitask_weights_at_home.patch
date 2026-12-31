@@ -1,8 +1,8 @@
 diff --git a/x_linear/linext_member.mojo b/x_linear/linext_member.mojo
 --- a/x_linear/linext_member.mojo
 +++ b/x_linear/linext_member.mojo
-@@ -825,3 +825,3 @@
-                     if _weighted(_STORE.state(call[].state)[].kind()):  # (lane w1132c: uploaded beside them)
+@@ -919,3 +919,3 @@
+                     if _handed_weights(_STORE.state(call[].state)):
 -                        bits |= MEMBER_DEVICE_W_FIT
 +                        bits |= 0  # SABOTAGE w1132c-multitask-weights-at-home: the fit says it reads its sample weights on the host
          return bits

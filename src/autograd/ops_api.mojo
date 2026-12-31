@@ -73,7 +73,8 @@ from autograd.tape import Tape, Tensor, IdsHandle
 from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, RESHAPE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
-from autograd.higher import backward_recorded, backward_scalar_recorded
+from autograd.higher import backward_recorded, backward_recorded_to, backward_scalar_recorded
+from autograd.asked_gradients import ASKED_GRADIENTS_ONLY, AskedOnly, StoredGradients, asked_flags  # lane w1194
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import slo_admit_ids
 from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
@@ -212,6 +213,7 @@ from autograd.function_lend import (  # lane w880
     fn_lends, fn_adopt, fn_disown, fn_fetch,
 )
 from core.device_array_rule import device_lend_record, device_lend_word  # (the one device record: w928 need 6)
+from core.device_array_rule import member_keyword_dtypes, member_keyword_lent  # lane w1183: `_member_reads`
 # lane w887: an estimator as a node (autograd/member_node.mojo) and its derivative rules (autograd/member_family.mojo)
 from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
@@ -233,12 +235,9 @@ from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBE
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_counts, handoff_crossings_at  # lane w928: the downloads an entry makes itself
-from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
-from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
-from core.member_families import MEMBER_FAMILY_CNN, MEMBER_FAMILY_STATESPACE  # lane w1145: `_member_reads_x`, `_member_reads_y`
-from core.member_families import MEMBER_FAMILY_SEQMC  # lane w1150: `_member_reads_x`
-from core.host_only_fits import host_only_targets  # lane w1145: `_member_reads_y`
+from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN  # lanes w1143, w1184: `_member_reads`
+from core.member_families import MEMBER_FAMILY_FFT  # lane w1178: `_member_reads_x`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
@@ -1638,10 +1637,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._settle_steps()
         backward_scalar_recorded(self.tape, self.ex, t)
 
-    def backward_seed(mut self, h: Int, seed_h: Int, create_graph: Bool) raises:
+    def backward_seed(mut self, h: Int, seed_h: Int, create_graph: Bool, asked: List[Tensor]) raises:
         """Differentiate tensor `h` against the seed `seed_h` (a tensor of
         h's shape): the vector-Jacobian product of h for that seed, recorded
-        when `create_graph` is set."""
+        when `create_graph` is set. `asked`: the tensors whose gradients the
+        caller reads (`vjp`)."""
         if not self.tape.is_recording():
             raise Error("ops: backward needs a recording session (Session(record=True))")
         var t = self.tensor(h)
@@ -1651,7 +1651,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._settle_steps()
         if create_graph:
             self.cbw_first_order("create_graph=True")  # nn-blocks-cbw
-            backward_recorded(self.tape, self.ex, t, seed)
+            comptime if ASKED_GRADIENTS_ONLY:
+                var on_the_way = asked_flags(self.tape, asked)
+                if not on_the_way[t._index]:
+                    # (an output that depends on no asked tensor: the whole recorded backward, whose answer there, zeros
+                    # at a leaf and a refusal at a computed tensor, is its own; as `AskedOnly.narrow` leaves it)
+                    on_the_way.clear()
+                backward_recorded_to(self.tape, self.ex, t, seed, on_the_way)
+            else:
+                backward_recorded(self.tape, self.ex, t, seed)
         elif self.cbw.holds_rules():
             # nn-blocks-cbw: the graph holds a user-defined backward rule
             self.cbw_backward_seeded(t, seed)
@@ -1692,17 +1700,29 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `create_graph` the results are recorded (differentiable) tensors;
         otherwise they are constant copies of the gradients."""
         var xs = self._wrt(hs, "vjp")
-        self.backward_seed(out_h, seed_h, create_graph)
         var res = List[Int](capacity=len(hs))
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            if create_graph:
-                var g = self.tape.grad_of(x)
-                res.append(self._add(g, 0, False, 0))
-            else:
-                var shape = self.shape_nd(hs[i])
-                var gbuf = self.tape.gradient(x)
-                res.append(self._copy_constant_nd(gbuf, shape))
+        var output = self.tensor(out_h)
+        # lane w1194 (autograd/asked_gradients.mojo): the stored gradients stay what they are, and (its default) no
+        # gradient is computed that is not on the way to `hs`; a recorded product keeps every value's flag
+        var stored = StoredGradients()
+        var only = AskedOnly()
+        if not create_graph:
+            only.narrow(self.tape, output, xs)
+        try:
+            stored.put_aside(self.tape, self.ex)
+            self.backward_seed(out_h, seed_h, create_graph, xs)
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                if create_graph:
+                    var g = self.tape.grad_of(x)
+                    res.append(self._add(g, 0, False, 0))
+                else:
+                    var shape = self.shape_nd(hs[i])
+                    var gbuf = self.tape.gradient(x)
+                    res.append(self._copy_constant_nd(gbuf, shape))
+        finally:
+            stored.give_back(self.tape)
+            only.give_back(self.tape)
         return res^
 
     def hvp(mut self, loss_h: Int, hs: List[Int], vs: List[Int]) raises -> List[Int]:
@@ -1720,22 +1740,34 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._same_shapes(hs, vs, "hvp")
         var t = self.tensor(loss_h)
         self._settle_steps()
-        backward_scalar_recorded(self.tape, self.ex, t)
-        var gs = List[Tensor](capacity=len(xs))
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            gs.append(self.tape.grad_of(x))
-        var d = self._directional(gs, vs)
         var res = List[Int](capacity=len(hs))
-        if not self.tape.requires_grad(d):
-            for i in range(len(hs)):  # driver-loop: over the call's input handles
-                res.append(self._zeros_nd(self.shape_nd(hs[i])))
-            return res^
-        self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            var gbuf = self.tape.gradient(x)
-            res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
+        # lane w1194: as in `vjp`. Both backwards are asked about `hs` alone
+        var stored = StoredGradients()
+        var only = AskedOnly()
+        only.narrow(self.tape, t, xs)
+        try:
+            stored.put_aside(self.tape, self.ex)
+            backward_scalar_recorded(self.tape, self.ex, t)
+            var gs = List[Tensor](capacity=len(xs))
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                gs.append(self.tape.grad_of(x))
+            var d = self._directional(gs, vs)
+            var curved = self.tape.requires_grad(d)
+            if curved:
+                self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                # (a computed input that d does not depend on has no gradient after that backward: its product is 0, as a
+                # leaf's is)
+                if not curved or not self.tape._nodes[x._index].grad_ready:
+                    res.append(self._zeros_nd(self.shape_nd(hs[i])))
+                    continue
+                var gbuf = self.tape.gradient(x)
+                res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
+        finally:
+            stored.give_back(self.tape)
+            only.give_back(self.tape)
         return res^
 
     def jvp(mut self, out_h: Int, hs: List[Int], us: List[Int]) raises -> Int:
@@ -1760,17 +1792,36 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.launch[OP_FILL](fa, oshape.count())
         var w = self.tape.variable_nd(self.ex, wbuf, oshape, True)
         self._settle_steps()
-        backward_recorded(self.tape, self.ex, t, w)
-        var gs = List[Tensor](capacity=len(xs))
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            gs.append(self.tape.grad_of(x))
-        var d = self._directional(gs, us)
-        if not self.tape.requires_grad(d):
-            return self._zeros_nd(oshape)
-        self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
-        var jbuf = self.tape.gradient(w)
-        return self._copy_constant_nd(jbuf, oshape)
+        var made = 0
+        # lane w1194: as in `vjp`. The recorded backward is asked about `hs` (and records into the seed's own graph), the
+        # second one about the seed alone: the products' derivative in `hs` is a second derivative nothing reads
+        var stored = StoredGradients()
+        var only = AskedOnly()
+        var asked = xs.copy()
+        asked.append(w)
+        only.narrow(self.tape, t, asked)
+        try:
+            stored.put_aside(self.tape, self.ex)
+            backward_recorded(self.tape, self.ex, t, w)
+            var gs = List[Tensor](capacity=len(xs))
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                gs.append(self.tape.grad_of(x))
+            var d = self._directional(gs, us)
+            if not self.tape.requires_grad(d):
+                made = self._zeros_nd(oshape)
+            else:
+                var seeds: List[Tensor] = [w]
+                only.narrow(self.tape, d, seeds)
+                self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
+                var jbuf = self.tape.gradient(w)
+                made = self._copy_constant_nd(jbuf, oshape)
+        finally:
+            stored.give_back(self.tape)
+            only.give_back(self.tape)
+            # (the seed was this call's leaf: a later backward of the graph would fill its gradient with zeros)
+            self.tape._nodes[w._index].requires_grad = False
+        return made
 
     # ------------------------------------------------------------ optimizers
     def optimizer(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
@@ -7726,14 +7777,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         float32 for a matrix X that the state's own operation reads there (`_member_asked`), float32 or int32 for a fit's
         y beside a lent X that the fit reads there too (lane w1090), none for every other array. The library is asked
         once a call, whichever array comes first."""
-        if rec.member.family == MEMBER_FAMILY_CONFORMAL and fn_lends(self.ex) and (self._member_asked(plan, rec, lent) & 64) != 0:
-            return self._member_reads_block(plan, k, hs)  # (lane w1143: a conformal wrapper's rows and targets)
+        if ((rec.member.family == MEMBER_FAMILY_CONFORMAL or rec.member.family == MEMBER_FAMILY_EXPLAIN) and fn_lends(self.ex)
+                and (self._member_asked(plan, rec, lent) & 64) != 0):
+            # (lane w1143: a conformal wrapper's rows and targets; lane w1184: an explainer's rows and labels)
+            return self._member_reads_block(plan, k, hs)
         if plan.array_keys[k] == "sample_weight":
             return self._member_reads_w(plan, k, hs, rec, lent)  # (lane w1090c)
         if (rec.member.family == MEMBER_FAMILY_CHOLESKY and (plan.array_keys[k] == "A" or plan.array_keys[k] == "B")
                 and fn_lends(self.ex)):
             return self._member_reads_x(plan, k, hs, rec, lent)  # (lane w1132b: its matrix, its right-hand sides)
         if (plan.array_keys[k] != "X" and plan.array_keys[k] != "y") or not fn_lends(self.ex):
+            # (lane w1183) a recurrent network's lengths, h_0 and c_0, where its state reads X there (bit 1)
+            if (member_keyword_lent(rec.member.family, plan.array_keys[k]) and fn_lends(self.ex)
+                    and (self._member_asked(plan, rec, lent) & 1) != 0):
+                return member_keyword_dtypes(plan.array_keys[k])
             return 0
         if plan.array_keys[k] == "y":
             return self._member_reads_y(plan, k, hs, rec, lent)
@@ -7757,22 +7814,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane
         w1090c, so that the weights' question asks them of X too without asking `_member_reads` again)."""
         var slot = self._slot(hs[plan.array_inputs[k]])
-        # (audit w1108a) a matrix; or rows x steps x features, for a recurrent network, every method of which reads them there
-        # (lane w1152 and its audit: its fits alone did)
+        # (lane w1183) OF ANY RANK: the call lays it out in its method's form, or refuses it in the words a host X is refused
+        # in (capi `_strided_in`); a key of another name is a matrix
         var axes = self.shapes[slot].ndim
-        # (lane w1145) or images, read as rows of c h w words; or the observations of several Kalman filters
-        # (lane w1150: several particle filters' observations; a vector is asked of the state below, bit 512)
-        if (self.shapes[slot].count() < 1 or (axes != 2 and (self.int_words[slot] or not (axes == 1 or
-                (axes == 3 and rec.member.family == MEMBER_FAMILY_SEQUENCE)
-                or (axes == 4 and rec.member.family == MEMBER_FAMILY_CNN)
-                or (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQMC)
-                or (axes == 3 and rec.member.family == MEMBER_FAMILY_STATESPACE))))):
+        if self.shapes[slot].count() < 1 or axes < 1 or (axes != 2 and plan.array_keys[k] != "X"):
             return 0
         var asked = self._member_asked(plan, rec, lent)
-        if ((asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0)
-                or (axes == 1 and ((asked & 512) == 0 or plan.member.op != MEMBER_OP_FIT))):
+        # (lane w1180) bits 512 and 16: a Prophet model's times, at its fit and its predict, in float32, int32 or float64
+        var times = axes == 1 and (asked & (512 | 16)) == (512 | 16)
+        if (asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0 and not times):
             return 0
-        if (asked & 128) != 0 and axes == 2 and plan.array_keys[k] == "X":
+        if rec.member.family == MEMBER_FAMILY_FFT:
+            return (1 << MEMBER_F32) | (1 << MEMBER_C64)  # (lane w1178: an earlier transform's complex64 answer too)
+        if times or ((asked & 128) != 0 and plan.array_keys[k] == "X"):
             # (lane w1143) int32 numbers, or an earlier call's float64 answer, for an estimator that reads float32 rows: the
             # call makes them float32 on the device, rounded once, as the host's cast does
             return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32)
@@ -7789,11 +7843,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                        or plan.member.op == MEMBER_OP_SCORE)
         if not fitting and (self._member_asked(plan, rec, lent) & 256) == 0:
             return 0
-        if rec.member.on_gpu:
-            var reason = host_only_targets(rec.member.family, plan.member.class_name, plan.member.op)
-            if reason.byte_length() > 0:
-                raise Error("NotImplementedError: mojolearn: " + plan.member.class_name + " does not read a session's tensor as y: "
-                    + reason + ". Give y as numbers (Session.numpy of the tensor)")
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
             if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
@@ -7809,23 +7858,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
         var xs = self._slot(hs[plan.array_inputs[x_at]])
         var asked = self._member_asked(plan, rec, lent)
-        # (lane w1145: a CNN's images too, of float32 alone: bit 128 speaks of a matrix, as in `_member_reads_x`)
-        var images = self.shapes[xs].ndim == 4 and rec.member.family == MEMBER_FAMILY_CNN
-        # (lane w1150: and a recurrent network's sequences, rows x steps x features, as `_member_reads_x` lends them; audit
-        # w1152a: beside a score's y too)
-        var sequences = self.shapes[xs].ndim == 3 and fitting and rec.member.family == MEMBER_FAMILY_SEQUENCE
-        var x_asked = asked & ~128 if images or sequences else asked
+        # (lane w1183: beside an X of any rank, exactly when `_member_reads_x` lends it: the same question, asked of the same
+        # call's lending)
+        var times = self.shapes[xs].ndim == 1 and (asked & (512 | 16)) == (512 | 16)  # (lane w1180: as there)
         var ri = self.fnn.record_of(xs, self.generation[xs])
         if ri >= 0:
             # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
             var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
             ref f = result_at(o.result)[].arrays[o.field]
             if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and not self._member_x_lent(
-                    fn_field_dtype(f), x_asked)):  # (lane w1132c)
+                    fn_field_dtype(f), asked | 128 if times else asked)):  # (lane w1132c)
                 return 0
-        if ((self.int_words[xs] and (x_asked & 128) == 0) or (self.shapes[xs].ndim != 2 and not images and not sequences)
-                or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
-                or (asked & (2 if fitting else 256)) == 0):
+        if self._member_reads_x(plan, x_at, hs, rec, lent) == 0 or (asked & (2 if fitting else 256)) == 0:
             return 0
         return self._member_y_dtypes(slot, asked)
 

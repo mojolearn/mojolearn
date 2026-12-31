@@ -415,7 +415,7 @@ from gbdt.targets.kernel.pair_logit import (
     make_pairwise_target_buffers,
     pair_blocks,
 )
-from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_GROUP_FUSED
+from gbdt.targets.kernel.pair_logit_group import PAIRLOGIT_EST_REUSE, PAIRLOGIT_GROUP_FUSED
 from gbdt.targets.kernel.yeti_rank import (
     YETI_EST_REUSE_SEARCH,
     YetiRankTargetBuffers,
@@ -511,13 +511,16 @@ def make_test_arm(
     row_weights: List[Float32] = List[Float32](),
     weight_sum: Float64 = 0.0,
     pfound: Optional[PFoundMetric] = None,
+    row_weights_word: Int = 0,
 ) raises -> TestArm:
     """Size the held-out arm. `n_rows == 0` still allocates one word per
     buffer, because a struct field cannot be absent and the contract is
     that nothing reads them. `row_weights` (empty: unit weight): one weight
     a held-out row, `weight_sum` their sum; the pointwise and the
     multiclass losses read them. `pfound` (lane w1068): the metric of a
-    ranking fit's held-out queries in place of its loss's own."""
+    ranking fit's held-out queries in place of its loss's own.
+    `row_weights_word` (lane w1179): below 0, the slot that holds the row
+    weights (THE FOLD X WORD; `row_weights` is then empty)."""
     var n = n_rows if n_rows > 0 else 1
     var blocks = (n + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     if multilogit_blocks(n) > blocks:
@@ -530,6 +533,10 @@ def make_test_arm(
         loss_weight = weight_sum
         ctx.enqueue_copy(dst_buf=w, src_ptr=row_weights.unsafe_ptr())
         ctx.synchronize()  # the copy reads the caller's list; once per fit with held-out weights
+    elif n_rows > 0 and row_weights_word < 0:
+        weighted = True
+        loss_weight = weight_sum
+        fold_x_fill(ctx, w, row_weights_word, n)
     var pfound_top = 0
     var pfound_decay = Float32(0.0)
     if n_rows > 0 and Bool(pfound):
@@ -1012,18 +1019,24 @@ def fit_two_level_feature_freq_tree(
     random_seed: UInt64 = UInt64(0),
     # The fit's device plan, read once at the binding entry.
     device_plan: DevicePlan = plan_for_single(),
+    # (lane w1179) the targets and the weights on the device (`n_rows` words
+    # each); `y` and `sample_weight` are then empty and not read
+    y_there: Optional[DeviceBuffer[DType.float32]] = None,
+    w_there: Optional[DeviceBuffer[DType.float32]] = None,
 ) raises -> TTwoLevelTensorFitResult:
     """Fit the supported two-level, one-tree RMSE tensor arm.
 
     This entry is intentionally separate from ordinary `fit_with_test` so
     its fixed depth, single target, and one-tree contract are
-    impossible to select accidentally.
+    impossible to select accidentally. An `initial` that holds the fit's
+    rows on the device (`TFeatureFreqThere`, lane w1179) needs none of
+    `x_colmajor`, `base_quantized_cindex` and `base_columns`.
     """
-    if n_rows < 1 or len(y) != n_rows:
+    if n_rows < 1 or (not y_there and len(y) != n_rows):
         raise Error("two-level tensor fit target shape mismatch")
     if len(sample_weight) != 0 and len(sample_weight) != n_rows:
         raise Error("two-level tensor fit weight shape mismatch")
-    if len(x_colmajor) != n_rows * n_raw_features:
+    if not initial.there and len(x_colmajor) != n_rows * n_raw_features:
         raise Error("two-level tensor fit raw shape mismatch")
     if len(base_one_hot) != 0 and len(base_one_hot) != n_raw_features:
         raise Error("two-level tensor fit one-hot shape mismatch")
@@ -1033,14 +1046,20 @@ def fit_two_level_feature_freq_tree(
     # counts), never the rows. The inputs are uploaded once.
     var rows = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     var stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
-    var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.unsafe_ptr())
-    var has_w = len(sample_weight) != 0
-    var d_w = ctx.enqueue_create_buffer[DType.float32](
-        n_rows if has_w else 1
-    )
-    if has_w:
-        ctx.enqueue_copy(dst_buf=d_w, src_ptr=sample_weight.unsafe_ptr())
+    var d_y: DeviceBuffer[DType.float32]
+    if y_there:
+        d_y = y_there.value().copy()
+    else:
+        d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
+        ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.unsafe_ptr())
+    var has_w = Bool(w_there) or len(sample_weight) != 0
+    var d_w: DeviceBuffer[DType.float32]
+    if w_there:
+        d_w = w_there.value().copy()
+    else:
+        d_w = ctx.enqueue_create_buffer[DType.float32](n_rows if has_w else 1)
+        if has_w:
+            ctx.enqueue_copy(dst_buf=d_w, src_ptr=sample_weight.unsafe_ptr())
     var prep_part = ctx.enqueue_create_buffer[DType.float32](
         TL_GRID * TL_PREP_LANES
     )
@@ -2905,6 +2924,11 @@ def _estimate_prepare[
         comptime if YETI_EST_REUSE_SEARCH:
             # no search call ran on an Ordered task's YetiRank buffers
             if oracle.yeti.__bool__():
+                oracle.yeti_at_search_point = False
+        comptime if PAIRLOGIT_EST_REUSE:
+            # (lane w1179) nor on an Ordered task's generated pairs: a fold's
+            # derivatives run on its quality prefix's own buffers
+            if oracle.pairs.__bool__():
                 oracle.yeti_at_search_point = False
         if rank_derivatives.__bool__():
             # `_estimate_and_apply`'s one Newton step over given derivatives:

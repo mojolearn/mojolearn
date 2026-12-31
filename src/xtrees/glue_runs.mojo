@@ -519,7 +519,19 @@ def sample_indices_run(c: XtCall) raises -> Int:
 
 
 def weighted_sample_run(c: XtCall) raises -> Int:
-    """params = [n, n_draw, seed, stream]."""
+    """params = [n, n_draw, seed, stream]; or (lane w1177) [n, n_draw, seed, stream, replace] and addresses
+    [w, draw 0, draw 1, ...]: a bag's members, member u on the stream `stream` + 2 u, of weights in a slot."""
+    if c.n_params == 5:
+        if c.n_addrs < 1 or _i(c, 0) < 1 or _i(c, 1) < 1:
+            raise Error("x_trees_weighted_sample: a bag draws rows of at least one, by weights")
+        comptime if XTREES_DEVICE_OPS:
+            var dsts = List[Int](capacity=c.n_addrs - 1)
+            for u in range(1, c.n_addrs):  # small-loop(the members: one address each)
+                dsts.append(_a(c, u))
+            elem_dev.weighted_units_device(f64_ptr(_a(c, 0)), _i(c, 0), dsts, _i(c, 1), _i(c, 2), _i(c, 3), _i(c, 4) != 0)
+        else:
+            raise Error("x_trees_weighted_sample: a CPU library draws a bag's rows over its cores, not by this operation")
+        return _i(c, 1)
     _addrs(c, 2, "x_trees_weighted_sample")
     var w_addr = _a(c, 0)
     var out_addr = _a(c, 1)

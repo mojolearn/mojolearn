@@ -1,0 +1,8 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -2013,3 +2013,3 @@
+     var uc = slot[].kind == SS_MEMBER_UC
+-    var stays = call[].dst.home == MEMBER_HOME_HANDOFF  # (lane w1180: the core's mark, read before `dst` is the answer)
++    var stays = False  # SABOTAGE w1180-kalman-answers-at-home: every caller is shown host words
+     var walking = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and uc

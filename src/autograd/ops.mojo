@@ -58,6 +58,8 @@ from checks.numerics import (
     identical_tanh,
 )
 from core.lse_line import lse_line_best, lse_load, lse_rest_at  # the softmax row's maximum (op_ag_softmax_fwd), the body's scan
+from std.sys.compile import is_defined
+from checks.mode_policy import FAST_BUILD  # the fold chains' `fast` dispatch (_fold_chain, _vjp_chain)
 
 # Sequence codes 120/121 are recurrent scan kernels, intercepted before the
 # generic dispatcher. Codes OP_AG_FIRST..OP_AG_LAST are this family, on both
@@ -471,6 +473,12 @@ def _fold_chain(p: FP, base: Int, stride: Int, count: Int) -> Float32:
     (v2 fold chain). The same adds in the same order as one load an add;
     each group of AG_FOLD_LOADS = 8 loads is issued before its adds so the
     loads are in flight together. count <= 0 gives +0.0."""
+    # `fast` alone, behind its define, default off (autograd/fold_ops_fast.mojo: four sums in place of one)
+    comptime assert FAST_BUILD or not is_defined["MOJOLEARN_NEURAL_FAST_FOLD_WIDE"](), "MOJOLEARN_NEURAL_FAST_FOLD_WIDE is a `fast` relaxation: an `identical` build does not take it"
+    comptime if FAST_BUILD:
+        from autograd.fold_ops_fast import FOLD_WIDE, fold_chain_wide
+        comptime if FOLD_WIDE:
+            return fold_chain_wide(p, base, stride, count)
     var s = Float32(0)
     var k = 0
     while k + AG_FOLD_LOADS <= count:
@@ -503,6 +511,10 @@ def _vjp_chain(a: Args, base: Int, stride: Int, count: Int) -> Float32:
     """_fold_chain over the binary VJP terms ftz(_bin_vjp_at(i)) at
     i = base + k * stride: each group of eight terms is computed (its loads
     issued) before its adds, which keep the ascending order."""
+    comptime if FAST_BUILD:
+        from autograd.fold_ops_fast import FOLD_WIDE, vjp_chain_wide
+        comptime if FOLD_WIDE:
+            return vjp_chain_wide[_bin_vjp_at](a, base, stride, count)
     var s = Float32(0)
     var k = 0
     while k + AG_FOLD_LOADS <= count:
