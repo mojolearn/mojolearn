@@ -51,7 +51,7 @@ words hold the steps as they were recorded (THE CHAIN'S WORDS, below). An operat
 OPD_WORD_MAP with one operand or OPD_CHAIN_PAIR with two, AND its recorded words are ones the session admits (the counts
 `_need` asks of it, gelu's and logical_not's kind word, clip's bounds in order: autograd/ops_api.mojo
 `_op_run_tensors`, `_import_op`): a node whose words the session would refuse is left as it is, to be refused where it
-was. With -D MOJOLEARN_GRAPH_CHAIN_PAIRS (lane w1199, an experiment) the import family's pairs are steps too: pow of
+was. With CHAIN_IMPORT_PAIRS (lane w1199; the default since lane w1251's judgment) the import family's pairs are steps too: pow of
 two tensors, minimum, maximum, the comparisons and logical and / or (65, 66, 67, 69, 70 with two operands): one body,
 autograd/import_ops.mojo `op_imp_bin_fwd`, st(z, t, imp_binary_value(kind, ld a, ld b)), a and b at word t's place in
 each operand. NOT steps, and why: `where` (68) moves the picked word unflushed (int32 words pass through it), which a
@@ -86,6 +86,17 @@ WHAT A NODE'S VALUE LIVES IN (`op_lifetime`, lane w1130; the memory plan, autogr
                   less long than it must. It writes no operand.
   OPL_KEEPS       an operand is read again after the operation has run (a class loss's codes are searched at the next
                   read-back): its operands and its value keep their storage to the end of the run. It writes no operand.
+  OPL_LENDS       A CALL of a public function that writes no operand and takes no state (lane w1251; `op_function_lifetime`
+                  says which calls). ITS OPERANDS keep their storage to the end of the run: the call is lent them where
+                  they lie, it may answer one itself or lend one to a store, one more output of the same call (code 311)
+                  reads them again when its derivative's node is recorded (autograd/ops_api.mojo `_function_output`: the
+                  node's edges are the call's inputs), and what the function's own launches read is not ordered with the
+                  tape's queue by anything written here. ITS VALUE is storage of its own, as an OPL_OWN operation's: the
+                  words a tape operation reads of it are a lazy leaf's buffer, an upload, or the copy its derivative's node
+                  made, each a slot the call's own node took; an answer it leaves in its RESULT (the field a later CALL is
+                  lent) is no slot of the tape's and no placement touches it. So the value's storage is free after its
+                  last reader, by the readers' own declarations (a later call that reads it holds it to the run's end).
+                  It writes no operand.
   OPL_UNDECLARED  the operation may write an operand in place (a step's state, an embedding with max_norm, a function's
                   INOUT array), carries state, or was not read: its operands and its value keep their storage to the end
                   of the run, and NO value of the program gives its storage back before the last such operation has run.
@@ -115,7 +126,22 @@ THE OPERATIONS THAT STAY OPL_UNDECLARED, AND WHY:
                               RESULT, never a slot of the tape's, so no placement can hand them on: they live until the
                               graph is reset, which its last reader precedes. (Lane w1233: that is what the CODE
                               says. What one CALL declares is read from its own words, `op_function_lifetime`: a
-                              call that marks no tensor "@inplace" and takes no "@state" is OPL_KEEPS.)
+                              call that marks no tensor "@inplace" and takes no "@state" is OPL_LENDS, lane w1251.)
+
+WHAT THE PLANNER IS TOLD OF A CALL BESIDE ITS WORDS (lane w1251; THE STAMP, `OPN_*`). The words of a call say what it
+does to its operands' storage. Whether two equal calls answer the same words is not in them: it is the function's own
+(it reads or writes the process's state; it draws). The session that holds the program asks the front for it ONCE a
+program, when the program's plan is made (autograd/program_calls.mojo `call_stamps`: the function's description and
+its signature, no call of the function), and hands the planner one word a node:
+  OPN_READ        the word was made (0: nothing is known of the call beyond its words)
+  OPN_REPEATABLE  two calls of these words on the same operands answer the same words and do nothing else: the function
+                  reads and writes no process state, writes no array in place, takes no seed and no generator, and the
+                  call names no object, no state and no tensor to write. Two such nodes are ONE (duplicate elimination,
+                  as OPD_REPEATABLE of an operation's code).
+  OPN_WORLD       the function reads or writes the process's state (the front's flag): what an operation BEHIND it
+                  computes may differ from the equal one before it, so duplicate elimination starts anew behind it, as
+                  behind an operation that writes in place.
+A call that is neither is never merged and bars nothing: a draw is never made one with another, and no pass moves a call.
 
 THE FAMILY (`op_family`, `op_family_name`): which unit owns the operation's mathematics (docs/ARCHITECTURE.md, "Where a
 thing lives"). A rewrite that joins two operations into one kernel depends on the families of both, and on nothing
@@ -196,10 +222,19 @@ comptime OPC_MAXIMUM = 67
 comptime OPC_COMPARE = 69
 comptime OPC_LOGICAL = 70
 #: lane w1199: the import family's pairs are steps of a chain too (`op_chain_step`; the module note, A STEP OF A CHAIN).
-#: AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS); it acts where
-#: chains are formed (-D MOJOLEARN_GRAPH_CHAIN_FUSION). ELIGIBLE in an `identical` build: the chain calls the pair's own
-#: scalar function on the words its launch loads (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word).
-comptime CHAIN_IMPORT_PAIRS = is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"]()
+#: It acts where chains are formed (autograd/program_optimize.mojo GRAPH_CHAIN_FUSION). ELIGIBLE in an `identical`
+#: build: the chain calls the pair's own scalar function on the words its launch loads (autograd/import_ops.mojo THE
+#: CHAIN, bit 15 of a step word).
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1251, 2026-12-31; no A/B owed): -D MOJOLEARN_GRAPH_CHAIN_PAIRS_OFF=1 ends it.
+#: THE REASONING: lane w1223 read the pairs' words and their backward through (~/mojolearn-evidence/w1199/proofs.md
+#: section 7) and left them off, LAST, for one doubt: they make the chain's kernel larger, on Apple's shader compiler.
+#: That doubt is the kernels' own switch now (autograd/chain_rule.mojo CHAIN_KERNEL: an Apple GPU build holds none by
+#: default and runs every chain's steps), and `chain_value` holds the pairs' two calls of `imp_binary_value` in every
+#: build that holds the kernel whether or not a chain uses them: this word decides only which nodes the PLANNER
+#: makes steps. A pair as a step saves the launch and the stored words every other step saves. For the Apple run the
+#: kernel is counted as it is, pairs included; if it is over the budget the pairs' calls are what is cut first (its
+#: needs line).
+comptime CHAIN_IMPORT_PAIRS = not is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS_OFF"]()
 
 #: the operations whose recorded integer words a pass decodes (autograd/ops_api.mojo OPS_RELU, OPS_TRANSPOSE,
 #: OPS_RESHAPE, OPS_RESHAPE_N, OPS_PERMUTE, OPS_EXPAND: the same numbers; that file's are the session's dispatch, these
@@ -241,6 +276,12 @@ comptime OPL_UNDECLARED = 0
 comptime OPL_OWN = 1
 comptime OPL_SHARES = 2
 comptime OPL_KEEPS = 3
+comptime OPL_LENDS = 4
+
+#: THE STAMP of a call (module note, WHAT THE PLANNER IS TOLD OF A CALL BESIDE ITS WORDS)
+comptime OPN_READ = 1
+comptime OPN_REPEATABLE = 2
+comptime OPN_WORLD = 4
 
 #: the families (docs/ARCHITECTURE.md, "The shape": the family units, and the shared core's own tensor operations)
 comptime OPF_UNKNOWN = 0
@@ -423,14 +464,18 @@ def op_function_lifetime(words: List[Int], first: Int, stop: Int) -> Int:
       "@state"     an estimator's state is taken: the method may write it (a fit) and what it keeps of its arrays lives
                    with the state
     A call that holds either mark is OPL_UNDECLARED, as every function node was. Every other call (a function over
-    arrays and values, a class's constructor) is OPL_KEEPS: it writes no operand; its operands and its value keep
-    their storage to the run's end, which covers the other two things the module note says of code 310 (it may answer
-    an operand itself, and lend an operand to a store for the run); an answer it leaves on the device is words of its
-    RESULT, no slot of the tape's. A string VALUE that spells a mark is read as the mark: the safe side.
-    NOT DECLARED, and why: OPD_REPEATABLE (two equal calls are one). Whether a function draws or reads process state
-    is its schema's ("process_state", a seed parameter), which no word of the node carries: a function node is never
-    merged with another, so a draw is never merged. Nor what its backward reads: `op_backward_reads` answers OPB_ALL,
-    every operand and the value (a rule keeps the inputs it names when it is bound; no row states them)."""
+    arrays and values, a class's constructor) is OPL_LENDS (lane w1251; lane w1233 answered OPL_KEEPS, which held the
+    value to the run's end too): it writes no operand; its operands keep their storage to the run's end, which covers
+    the other two things the module note says of code 310 (it may answer an operand itself, and lend an operand to a
+    store for the run); its value is storage of its own or words of its RESULT, no slot of the tape's (the module
+    note, OPL_LENDS). A string VALUE that spells a mark is read as the mark: the safe side.
+    NOT IN THE WORDS, and where it is: whether two equal calls are one (OPD_REPEATABLE of a code). Whether a function
+    draws or reads process state is its schema's ("process_state", a seed parameter), which no word of the node
+    carries: the session asks the front once a program and hands the planner THE STAMP (module note, OPN_*); without a
+    stamp a function node is never merged with another, so a draw never is. What its backward reads: its operands are
+    held by this declaration whatever it reads, and its value is read by the rule that keeps its answer
+    (autograd/function_rule_kit.mojo `keep_answer`), known when the node is bound and not before: the step record holds
+    the value of a call a gradient flows through (autograd/program_optimize.mojo `step_record`)."""
     if stop - first < 5 or words[first] != 1:
         return OPL_UNDECLARED
     var count = words[first + 3]
@@ -449,7 +494,7 @@ def op_function_lifetime(words: List[Int], first: Int, stop: Int) -> Int:
                     and words[i + 5] == 116 and words[i + 6] == 101 and words[i + 7] == 34):  # "@state"
                 return OPL_UNDECLARED
         i += 1
-    return OPL_KEEPS
+    return OPL_LENDS
 
 
 #: `op_backward_reads` (lane w1200): bit j, j < 30: the backward reads operand j's value; OPB_OUTPUT: it reads the

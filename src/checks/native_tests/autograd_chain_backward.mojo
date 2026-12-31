@@ -40,7 +40,7 @@ The cases:
   4  y = relu((x + c) c), x and c trained and of one shape: c is read by two steps, whose two terms the tape adds one
      by one, so the node runs its steps in every build: no launch fewer.
 """
-from std.sys.compile import is_defined
+from autograd.chain_rule import CHAIN_BACKWARD  # lane w1251
 from autograd.ops_api import OpsSession
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, op1, op2, scale, total, values, gradient, same_words
@@ -53,7 +53,11 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 comptime CHAIN_BACKWARD_CASES = 5
 #: the chain's one launch records a node and its backward is one launch an operand
-comptime _THROUGH = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]() and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+#: (lane w1251: the default now, where the build holds the chain's kernels: the product's own switch,
+#: autograd/chain_rule.mojo CHAIN_BACKWARD, never a raw define; "the chain backward's defines" in the reports below reads
+#: "the chain's backward". Without it, an Apple GPU build or -D MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF=1, the node runs its
+#: steps, each with its own backward: the reference's launches)
+comptime _THROUGH = CHAIN_BACKWARD
 
 comptime _ADD = 2
 comptime _SUB = 3

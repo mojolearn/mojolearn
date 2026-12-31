@@ -24,6 +24,26 @@ before the merge). A program that holds any other operation of undeclared lifeti
 left as it is. Functions and methods themselves are never made one: what they read beside their inputs (an estimator's
 state) is not in their words.
 
+LANE w1251 (Fable, 2026-12-31), THE THIRD READING, AND WHAT IT CUT AND GAVE. The second judge left this pass on "not
+re-read"; read through against its counter-examples (~/mojolearn-evidence/w1251/rule_values_once.md):
+  A RULE'S PROGRAM IS RUN WITHOUT A GRAPH AND HANDS NO STORAGE BACK. autograd/ops_api.mojo `_cbw_apply` runs it on the
+    session's scratch tape under no_grad, every node's handle held to the end of the call (`_drop_temps`), and a recorded
+    backward through a custom rule is refused by name (`cbw_first_order`): so no gradient's sum, no second backward, no
+    retained graph and no lifetime can see a merge (a merged program holds one value fewer, never one longer). The guard's
+    program is run the same way (`_function_guard`). Which inputs a rule differentiates (`needs`) is a part of the
+    binding's signature (`_function_bound`), so a merged program is never read for another set of asked gradients.
+  THE HOLE (a counter-example by reading, closed here). A call may answer an operand ITSELF (autograd/op_declared.mojo,
+    codes 310 and 311): v = F(x) is then x's words. Of e1 = exp(v), a call that writes x in place, and e2 = exp(v), the
+    walk before the merge marked x written (an operand of both calls) but not v (a call's value is no view by the
+    operations' table), so e1 and e2 were made one across the write. Now the merge starts anew behind every call that may
+    write (`_merged`: the planner's own rule, autograd/program_optimize.mojo `_merge_equal`): no node behind such a call
+    is one before it, whatever shares whose words.
+  ONE STATEMENT OF WHAT A CALL DECLARES. A call's lifetime is read from its own words (autograd/op_declared.mojo
+    `op_function_lifetime`, the planner's source and the catalog's): one that marks no tensor "@inplace" and takes no
+    "@state" writes no operand, so its operands are no longer counted as written and the nodes that read them may be
+    made one, as the planner makes them one around such a call. -D MOJOLEARN_GRAPH_FUNCTION_DECLARED_OFF=1 (the planner's
+    switch, read here too: the two are one switch) reads every call as a writer again.
+
 WHY NOT THE GRAPH PASS ITSELF. It lives with the passes of captured programs, which the session's own unit does not compile
 (autograd/program_inference_metadata.mojo: an edit of a pass rebuilds the program units and no other); the key and the
 comparison of two nodes are the one pair there is (autograd/program_tools.mojo `_node_key`, `_same_node`).
@@ -35,9 +55,14 @@ from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT
 from autograd.function_rules_build import rule_input, rule_node, rule_output
 from autograd.op_declared import op_declares, op_lifetime, OPD_CHAIN_PAIR, OPD_REPEATABLE, OPL_SHARES, OPL_UNDECLARED
+# lane w1251: what a call declares, from its own words (the module note, ONE STATEMENT OF WHAT A CALL DECLARES)
+from autograd.op_declared import op_function_lifetime, OPL_LENDS
 from autograd.program_tools import _node_key, _same_node
 
 comptime RULE_VALUES_ONCE = not is_defined["MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF"]()
+#: the planner's switch (autograd/program_optimize.mojo GRAPH_FUNCTION_DECLARED: the same define, read here because the
+#: session's unit does not compile the passes): a call's lifetime is read from its own words
+comptime RULE_CALLS_DECLARED = not is_defined["MOJOLEARN_GRAPH_FUNCTION_DECLARED_OFF"]()
 
 
 def _is_call(code: Int) -> Bool:
@@ -45,7 +70,13 @@ def _is_call(code: Int) -> Bool:
 
 
 def _life(p: OpsProgram, k: Int) -> Int:
-    """What node k declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`)."""
+    """What node k declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`; a call: its own words,
+    `op_function_lifetime`; one more output of a call writes nothing and is held with the call)."""
+    comptime if RULE_CALLS_DECLARED:
+        if p.code[k] == OPS_FUNCTION:
+            return op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1])
+        if p.code[k] == OPS_FUNCTION_OUTPUT:
+            return OPL_LENDS
     var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
     return op_lifetime(p.code[k], p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first)
 
@@ -143,6 +174,12 @@ def _merged(p: OpsProgram, stays: List[Bool], mut refs: List[Int]) -> OpsProgram
             args.append(refs[p.args[j]])
         var found = -1
         var same_key = -1
+        # lane w1251 (the module note, THE HOLE): a call that may write in place: no node behind it is one of those
+        # before it (a call's own value may be its operand's words, which the walk before the merge does not follow).
+        # One declaration read a node, once a binding; every other operation of undeclared lifetime left the program
+        # as it was before this is reached
+        if _is_call(p.code[k]) and _life(p, k) == OPL_UNDECLARED:
+            newest.clear()
         if (op_declares(p.code[k]) & OPD_REPEATABLE) != 0 and not stays[k]:
             var key = _node_key(p, k, args)
             same_key = newest.get(key, -1)
