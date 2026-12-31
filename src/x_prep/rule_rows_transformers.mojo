@@ -14,6 +14,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
+from x_prep.rules_fitted_tables import fitted_table_state, fitted_table_words
 from x_prep.rules_transformers import (
     curve_rule, polynomial_rule, splines_rule, transformer_reads, transformer_state,
 )
@@ -41,6 +42,10 @@ PolynomialFeatures.transform|polynomial||degree|
 SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_missing,#bsplines_|
 FunctionTransformer.transform,FunctionTransformer.fit_transform|stated||func|named
 FunctionTransformer.inverse_transform|stated||inverse_func|named
+KBinsDiscretizer.inverse_transform|fitted||n_bins,encode,strategy,quantile_method,subsample|edges
+TargetEncoder.transform|fitted||categories,smooth|encoded
+DummyRegressor.predict|fitted||strategy,quantile|dummy
+DummyClassifier.predict_proba,DummyClassifier.predict_log_proba|fitted||strategy|dummy
 """
 
 
@@ -63,11 +68,23 @@ struct TransformerRules(MemberFamily):
         return columns[1] == "splines" and splines_rule(call, r, x, state, n, d, c)
 
     @staticmethod
+    def through() -> String:
+        return String("KBinsDiscretizer.inverse_transform (encode='ordinal', in the fit's X), TargetEncoder.transform (in a continuous y), ") + (
+            "DummyRegressor.predict (in y and sample_weight) and DummyClassifier.predict_proba (strategy='prior', in sample_weight): "
+            "fit any other on detached tensors")
+
+    @staticmethod
+    def reads_any_fit(word: String) -> Bool:
+        return fitted_table_words(word)
+
+    @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
-        return transformer_reads(call, word, names, dims)
+        return True if fitted_table_words(word) else transformer_reads(call, word, names, dims)
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
+        if fitted_table_words(word):
+            return fitted_table_state(call, s, word)
         return transformer_state(call, s, word)
 
 
