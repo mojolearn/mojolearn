@@ -46,7 +46,7 @@ def checkpoint_session[E: Exec & Movable & Deinitable](
                     + " parameters; params names " + String(len(params)))
     # The binding is checked here, before the node is made, so a refusal names the caller's arguments; the op
     # checks it again when it runs (a replayed program's node).
-    ckpt_check_binding(segment, shapes, ids)
+    ckpt_check_binding(segment, shapes, ids, False)
     var words = ckpt_encode(segment, recompute, counter)
     var packed = s.op(OPS_CHECKPOINT, hs, words[0], words[1])
     var n_out = len(segment.outs)

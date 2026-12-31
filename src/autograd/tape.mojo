@@ -714,8 +714,12 @@ struct Tape(Movable):
     def forward_only(mut self):
         """Say that the graph recorded from here to the next reset is dropped before any backward runs on it (a
         checkpointed segment's first pass): an activation recorded on it makes no word for a backward to read
-        (`keeps_words`). The step record's decision, STEP_RECOMPUTE, carried to the tape by who records such a graph."""
-        self._forward_only = True
+        (`keeps_words`). The step record's decision, STEP_RECOMPUTE, carried to the tape by who records such a graph.
+        (Lane w1218: the store is compiled with the kept words' define alone, as its clearing in `reset` is: a build
+        without it runs no statement here, and the checkpoint door's call costs nothing.)"""
+        comptime if KEEP_WORDS:
+            self._forward_only = True
+        return
 
     @always_inline
     def keeps_words(self) -> Bool:

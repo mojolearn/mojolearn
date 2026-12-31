@@ -3205,6 +3205,10 @@ tests/native/parity_a_members_check_suite.mojo	model_selection/sabotage/w1138_lo
 # (both columns). kept_activations test_kept_activations FAILS for silu (the kept word at 0 is 0, by hand 2; the gradient
 # differs from the launch that keeps nothing)
 checks/native_tests/kept_activations.mojo	autograd/sabotage/w1194_silu_keeps_its_value.patch
+# w1218-first-pass-keeps-its-word (lanes w1200b, w1218; both columns; the build with the kept words' define):
+# autograd/ops_api.mojo _ckpt_record no longer says its scratch graph is dropped (Tape.forward_only), so a checkpointed
+# segment's first pass stores a word nobody reads. kept_word_checkpoint FAILS ("3 keeping forwards, expected 2")
+checks/native_tests/kept_word_checkpoint.mojo	autograd/sabotage/w1218_first_pass_keeps_its_word.patch	-D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE=1
 # w1194-one-storage-read-twice: autograd/rule_duplicates.mojo rule_values_once merges two equal values that one operation
 # reads (both columns; the default build). asked_gradients test_asked_gradients case 2 FAILS ("an operation that read two
 # storages reads one twice")

@@ -103,6 +103,11 @@ comptime OPS_CHECKPOINT = 119
 comptime NN_CKPT_TAG = 6880
 comptime CKPT_FORMAT = 1
 comptime CKPT_HEADER = 7
+#: the recompute word (ints[5]) of a segment the planner cut from a training step (lane w1200b, applied by lane w1218;
+#: autograd/program_checkpoint.mojo; autograd/op_declared.mojo CKPT_PLANNED: the same number): its inputs' and its
+#: output's shapes are the call's (a description holds no shape of a value between a program's inputs and outputs, and
+#: a fit's batches differ in rows)
+comptime CKPT_RECOMPUTE_PLANNED = 2
 #: record kinds: a Session.checkpoint segment, a scan with checkpoint_every
 comptime CKPT_KIND_SEGMENT = 0
 comptime CKPT_KIND_SCAN = 1
@@ -116,6 +121,8 @@ struct CkptSeg(Movable):
     var n_out: Int
     var n_params: Int
     var recompute: Bool
+    #: the planner's segment (CKPT_RECOMPUTE_PLANNED): its shapes are placeholders, the call's tensors say them
+    var planned: Bool
     var fingerprint: Int
     var n_ints: Int
     var n_fs: Int
@@ -132,6 +139,7 @@ struct CkptSeg(Movable):
         self.n_out = 0
         self.n_params = 0
         self.recompute = True
+        self.planned = False
         self.fingerprint = 0
         self.n_ints = 0
         self.n_fs = 0
@@ -329,6 +337,7 @@ def ckpt_decode(ints: List[Int], fs: List[Float32]) raises -> CkptSeg:
     got.n_out = n_out
     got.n_params = n_params
     got.recompute = recompute
+    got.planned = ints[5] == CKPT_RECOMPUTE_PLANNED
     got.fingerprint = scan_key_of(ints)
     got.n_ints = len(ints)
     got.n_fs = len(fs)
@@ -344,17 +353,18 @@ def ckpt_call_key(ints: List[Int]) raises -> Int:
 
 
 def ckpt_check_binding(
-    p: OpsProgram, shapes: List[ShapeN], ids: List[Bool],
+    p: OpsProgram, shapes: List[ShapeN], ids: List[Bool], planned: Bool,
 ) raises:
     """The node's operands (the inputs, then the parameters) against the segment: counts, shapes and kinds,
-    checked once per call before anything runs."""
+    checked once per call before anything runs. `planned` (`CkptSeg.planned`): the planner's segment, whose input
+    shapes are placeholders: the call's are taken, its kinds and its parameters are checked as any segment's."""
     var n_in = p.n_in
     var want = n_in + len(p.params)
     if len(shapes) != want:
         raise Error("ValueError: checkpoint: the segment takes " + String(n_in) + " inputs and "
                     + String(len(p.params)) + " parameters; got " + String(len(shapes)) + " tensors")
     for k in range(n_in):  # driver-loop: over the segment's inputs (metadata)
-        if not same_shape(shapes[k], p.in_shapes[k]):
+        if not planned and not same_shape(shapes[k], p.in_shapes[k]):
             raise Error("ValueError: checkpoint: input " + String(k) + " is " + shape_text(shapes[k])
                         + " but the segment's input " + String(k) + " is " + shape_text(p.in_shapes[k]))
         var want_ids = p.in_kinds[k] != PROGRAM_IN_FLOAT
