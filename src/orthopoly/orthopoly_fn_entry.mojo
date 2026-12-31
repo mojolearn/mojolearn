@@ -31,10 +31,11 @@ ROWS. poly1d_multiply and poly1d_polydiv take a polynomial a row as `coef` (B, n
 all of them or a row for each. The products of all rows are one launch, and a division, a chain of its quotient's coefficients,
 is a unit of its launch, so a batch of them runs across the device. The gradients of polydiv are written with such products.
 
-CARE: once per call; every loop over data is a step of orthopoly/run.mojo. No state: a second binary compiling this file holds
+CARE: once per call; every loop over data is a step of core/cell_call.mojo's run. No state: a second binary compiling this file holds
 nothing."""
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, ddiv, dexp, dfrom_int, dlog, dmul, dv, dw
+from core.cell_call import CellCall
 from core.device_lent import LentAnswers, on_device_array
 from core.lent_wide import LentWide
 from core.fn_entry_kit import (
@@ -49,10 +50,9 @@ from core.special_poly_d64 import px_grown
 from orthopoly.cells import (
     OC_BLEND, OC_COEFFICIENT, OC_COMPOSE, OC_DERIVATIVE, OC_DIVIDED, OC_FOLD, OC_HORNER, OC_HORNER_SLOPE, OC_INTEGRAL, OC_JOIN,
     OC_LEAF, OC_MOMENT, OC_NODE, OC_PICK, OC_PRODUCT, OC_PULL_WORDS, OC_QUOTIENT, OC_REMAINDER, OC_RISING, OC_ROOT_MOMENT,
-    OC_ROOT_PULL, OC_ROOT_SETTLE, OC_ROOT_STEP, OC_RUN, OC_UNCOMPOSE, OC_VALUE, OC_VALUE_SLOPE, OC_WEIGHT,
+    OC_ROOT_PULL, OC_ROOT_SETTLE, OC_ROOT_STEP, OC_RUN, OC_UNCOMPOSE, OC_VALUE, OC_VALUE_SLOPE, OC_WEIGHT, OrthCells,
 )
 from orthopoly.families import ORTH_BODIES, OrthScaled, orth_equation, orth_form, orth_leading, orth_norm, orth_weight
-from orthopoly.run import OrthCall
 
 comptime OF_ABI = "mojolearn.special.orthopoly.v1"
 comptime OF_OPERATION_COUNT = 36
@@ -174,7 +174,7 @@ def _family[DEVICE: Bool](family: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
         norm = OrthScaled(ddiv(norm.word, dabs(lead.word)), norm.taken - lead.taken)
         lead = OrthScaled(D64_ONE, 0)
     var fields = _polynomial_fields()
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var eq = orth_equation(kind, a, b)
     var p = call.says([_whole_word(n), eq.q0, eq.q1, eq.q2, eq.q3, eq.q4, lead.word, _whole_word(lead.taken)])
     var coef = call.asked(fields.alloc(0, [n + 1]), n + 1, False)
@@ -237,7 +237,7 @@ def _coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     while wide < blocks:  # small-loop(the bits of the count)
         wide *= 2
     blocks = wide
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var held = call.room(2 * blocks)
     var roots = call.given(given.x.address, n, False)
     call.run[OC_LEAF](blocks, 2, call.says([_whole_word(n)]), roots, 0, 0, held, 0)
@@ -304,7 +304,7 @@ def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var y = there.alloc(fields, 0, x.x.dims)
     if n == 0:
         return fields^
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var points = call.given(x.x.address, n, x.there)
     var values = call.asked(y, n, there.there)
     if by.body < 0:
@@ -322,7 +322,7 @@ def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
-def _summed[DEVICE: Bool](mut call: OrthCall[DEVICE], first: Int, m: Int, many: Int, answer: Int) raises:
+def _summed[DEVICE: Bool](mut call: CellCall[OrthCells, DEVICE], first: Int, m: Int, many: Int, answer: Int) raises:
     """The m sums of `many` numbers each, a row a sum in array `first`, into `answer`: runs of OC_RUN, in order, until one is
     left. Nothing where `many` is 1: `first` is `answer`."""
     var sums = first
@@ -359,7 +359,7 @@ def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var made = there.alloc(fields, 0, shape)
     if n == 0 and not in_coef:
         return fields^
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var points = call.given(x.x.address, n, x.there)
     var given = call.given(grad.x.address, n, grad.there)
     var answer = call.asked(made, m if in_coef else n, there.there)
@@ -398,7 +398,7 @@ def _weight_func[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var made = there.alloc(fields, 0, x.x.dims)
     if n == 0:
         return fields^
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var points = call.given(x.x.address, n, x.there)
     var answer = call.asked(made, n, there.there)
     var p = call.says([law.u0, law.u1, law.e1, law.v0, law.v1, law.e2, law.z1, law.z2])
@@ -452,7 +452,7 @@ def _blended[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there and (nb == 0 or other.there))
     var made = there.alloc(fields, 0, [n])
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, na, coef.there)
     var second = 0 if nb == 0 else call.given(other.x.address, nb, other.there)
     var answer = call.asked(made, n, there.there)
@@ -475,7 +475,7 @@ def _multiplied[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there and other.there and rows != 0)
     var made = there.alloc(fields, 0, _row_shape(rows, n))
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, coef.count(), coef.there)
     var second = call.given(other.x.address, other.count(), other.there)
     var answer = call.asked(made, n * abs(rows), there.there)
@@ -501,7 +501,7 @@ def _divided_by[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there and other.there)
     var made = there.alloc(fields, 0, [n])
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, n, coef.there)
     var second = call.given(other.x.address, 1, other.there)
     var answer = call.asked(made, n, there.there)
@@ -524,7 +524,7 @@ def _powered[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there)
     var made = there.alloc(fields, 0, [n])
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var square = call.given(coef.x.address, na, coef.there)
     var square_count = na
     var whole = -1  # the product so far
@@ -578,7 +578,7 @@ def _derived[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there)
     var made = there.alloc(fields, 0, [n])
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var answer = call.asked(made, n, there.there)
     if m >= na:
         call.run[OC_RISING](1, 1, call.says([D64_ZERO]), 0, 0, 0, answer, 0)
@@ -605,7 +605,7 @@ def _integrated[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there and (nk == 0 or k.there))
     var made = there.alloc(fields, 0, [n])
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, na, coef.there)
     var constants = 0 if nk == 0 else call.given(k.x.address, nk, k.there)
     var answer = call.asked(made, n, there.there)
@@ -632,7 +632,7 @@ def _polydiv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var there = LentAnswers(coef.there and other.there and rows != 0)
     var made_q = there.alloc(fields, 0, _row_shape(rows, nq))
     var made_r = there.alloc(fields, 1, _row_shape(rows, nr))
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, coef.count(), coef.there)
     var second = call.given(other.x.address, other.count(), other.there)
     var quotient = call.asked(made_q, nq * many, there.there)
@@ -673,7 +673,7 @@ def _coefficient_at[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coefficient")], [FN_F64])
     var there = LentAnswers(coef.there)
     var made = there.alloc(fields, 0, List[Int]())
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, n, coef.there)
     var answer = call.asked(made, 1, there.there)
     call.run[OC_PICK](1, 1, call.says([_whole_word(n - 1 - k if k >= 0 and k < n else -1)]), first, 0, 0, answer, 0)
@@ -733,7 +733,7 @@ def _composed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("coef")], [FN_F64])
     var there = LentAnswers(coef.there and other.there)
     var made = there.alloc(fields, 0, [n])
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var first = call.given(coef.x.address, na, coef.there)
     var power = call.given(other.x.address, power_count, other.there)
     var answer = call.asked(made, n, there.there)
@@ -778,7 +778,7 @@ def _composed_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
     var fields = FnResult([String("gradient")], [FN_F64])
     var there = LentAnswers(coef.there and other.there and grad.there)
     var made = there.alloc(fields, 0, coef.x.dims)
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var held = call.given(grad.x.address, n, grad.there)
     var answer = call.asked(made, na, there.there)
     var levels = _levels(na)
@@ -869,7 +869,7 @@ def _roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         found.append(0.0)
     var fields_notice = False
     if m > 0:
-        var call = OrthCall[DEVICE]()
+        var call = CellCall[OrthCells, DEVICE]()
         var words = call.given(Int(c.unsafe_ptr()), m + 1, False)
         var p = call.says([_whole_word(m)])
         var here = call.says(_root_starts(c))
@@ -940,7 +940,7 @@ def _roots_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var fields = FnResult([String("gradient")], [FN_F64])
     var there = LentAnswers(coef.there and at.there and grad.there and m > 0)
     var made = there.alloc(fields, 0, coef.x.dims)
-    var call = OrthCall[DEVICE]()
+    var call = CellCall[OrthCells, DEVICE]()
     var answer = call.asked(made, na, there.there)
     if m == 0:
         call.run[OC_RISING](na, 1, call.says([D64_ZERO]), 0, 0, 0, answer, 0)
