@@ -100,7 +100,10 @@ comptime FW_SEED = 10
 comptime FW_STREAMS = 11
 comptime FW_BATCH = 12
 comptime FW_NODE_BOUND = 13
-comptime FW_LEN = 14
+#: (lane w1289b) the trees of the forest these ones are added to (warm_start): tree k of this fit draws as tree
+#: FW_TREE_START + k of a forest grown at once
+comptime FW_TREE_START = 14
+comptime FW_LEN = 15
 
 comptime FF_MAX_FEATURES = 0
 comptime FF_MAX_SAMPLES = 1

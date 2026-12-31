@@ -1,0 +1,10 @@
+diff --git a/survx/rsf_run.mojo b/survx/rsf_run.mojo
+--- a/survx/rsf_run.mojo
++++ b/survx/rsf_run.mojo
+@@ -192,5 +192,5 @@
+         if x - Float32(rows) >= Float32(0.5):
+             rows += 1
+-    var share = fraction * Float64(rows)
++    var share = 0.0 * Float64(rows)  # SABOTAGE w1289b-survival-leaf-share-dropped
+     var least = Int(share)
+     if Float64(least) < share:
