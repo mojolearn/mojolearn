@@ -577,9 +577,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w1243: scipy.constants' functions, scipy.io's files, the pictures' coordinates
                                         "constants", "fileio", "plots",
                                         # lane w1294: global sensitivity analysis
-                                        "sensitivity"}
+                                        "sensitivity",
                                         # lane w1295: the convex layers
-                                        "cvxlayers"}
+                                        "cvxlayers",
                                         # lane w1290: Bayesian optimization
                                         "bayesopt"}
     callees = tiers.seam_callees(m)

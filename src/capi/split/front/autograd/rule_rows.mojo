@@ -174,11 +174,9 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
             or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
             or unit == SPLIT_UNIT_SENSITIVITY
+            or unit == SPLIT_UNIT_CVXLAYERS
+            or unit == SPLIT_UNIT_BAYESOPT
             or unit == SPLIT_UNIT_NEIGHBORS)
-            or unit == SPLIT_UNIT_NEIGHBORS
-            or unit == SPLIT_UNIT_CVXLAYERS)
-            or unit == SPLIT_UNIT_NEIGHBORS
-            or unit == SPLIT_UNIT_BAYESOPT)
 
 
 def _names_a_class(name: String) -> Bool:

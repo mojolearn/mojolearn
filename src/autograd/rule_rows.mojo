@@ -245,6 +245,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
         return
     if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
+        return
     if rule_rows_cvxlayers(operation, ask, made):  # the convex programs' and the projections' (unit cvxlayers)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
