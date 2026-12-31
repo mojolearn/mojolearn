@@ -1659,8 +1659,13 @@ def test_pass3_repository_constants():
     # the public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49), less linalg_fast.EPILOGUES, deleted 2026-12-16
     # with the fused-epilogue functions it named, and with scikit-learn's two tables of pairwise metric names (lane w743)
     del gen._PROBLEMS[:]
-    constants = gen.load_constants()
+    # and, beside them, scipy.constants' names, a module of their own that tools/ops/gen_constants.py writes from NIST's
+    # table (lane w1243): one constant is there by hand-checked value, the count is that tool's
+    every = gen.load_constants()
+    named = {c["name"]: c for c in every if c["module"] == "constants"}
+    constants = [c for c in every if c["module"] != "constants"]
     assert gen._PROBLEMS == [] and len(constants) == 53
+    assert named["c"]["value"] == 299792458.0 and {"g", "G"} <= set(named)  # (the speed of light, exact by definition)
     assert {"PAIRWISE_DISTANCE_FUNCTIONS", "PAIRWISE_KERNEL_FUNCTIONS"} == {
         c["name"] for c in constants if c["module"] == "metrics.pairwise"}
     # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order
