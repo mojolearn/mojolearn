@@ -20,8 +20,9 @@ from control.words import (
     CT_SHARE_ASK, CT_SHARE_TAKE, CT_SLOPE_ASK, CT_SLOPE_TAKE, CW_CARRY, CW_DL, CW_DZ, CW_FZ, CW_G, CW_H, CW_JA, CW_LAM, CW_PART, CW_PRICE, CW_SCRATCH,
     CW_U, CW_UA, CW_W, CW_X, CW_XA,
 )
-from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dmax, dmul, dneg, dsub, dw
+from core.d64_words import D64, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dmax, dmul, dneg, dsub, dw
 from core.step_run import StepInts
+from optimize.difference_reach import difference_reach, difference_reach_along
 from optimize.points_asked_cells import EV_ASK, EV_TAKE, pa_begin, pa_forward, pa_gradient, pa_rounded
 from usermodel.eval import um_header
 from usermodel.words import UH_D
@@ -176,7 +177,7 @@ def _curve[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     if weighed:
         at.seeds = ci(h, CW_LAM) + (place + 1) * at.n
     var here = _number(w, at, j)
-    var apart = dmul(_APART, dmax(D64_ONE, dabs(here)))
+    var apart = difference_reach[_W](_APART, here)
     var d = um_header[_W](plan, UH_D)
     var to = ci(h, CW_H) + place * z * z + j
     var between = dsub(pa_rounded[_W](dadd(here, apart)), pa_rounded[_W](dadd(here, dneg(apart))))
@@ -225,14 +226,14 @@ def _share[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     else:
         if weighed:
             at.seeds = ci(h, CW_LAM) + (t + 1) * at.n
-        var size = D64_ONE
+        var size = D64_ZERO
         var most = D64_ZERO
         for j in range(own):
             size = dmax(size, dabs(_number(w, at, j)))
             most = dmax(most, dabs(w[unsafe_offset=move + j]))
         if not dgt(most, D64_ZERO):
             return  # (no move: the product is 0)
-        moved = ddiv(dmul(_APART, size), most)
+        moved = difference_reach_along[_W](_APART, size, most)
     for side in range(sides):  # small-loop(above, then below; or the one pull)
         comptime if EV == EV_ASK:
             _load(scr, w, at, -1, move if sides == 2 else -1, moved if side == 0 else dneg(moved))

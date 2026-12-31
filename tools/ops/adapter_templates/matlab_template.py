@@ -1479,6 +1479,10 @@ def object_data_file(rows):
                       m_str((o.get("takes_frozen") or {}).get("text", ""))),
                   # (lane w813: the held array the object is where arrays are read; the schema's "stands_for")
                   "        row.given = %s;" % m_str(plan.object_stands_for(o) or ""),
+                  # (lane w1325: what goes with it, a row {the function's argument, the held array it is or '', its value})
+                  "        row.beside = %s;" % ("{%s}" % "; ".join("%s, %s, %s" % (
+                      m_str(n), m_str(h or ""), "[]" if h else m_value(v)) for n, h, _, v in plan.object_stands_with(o))
+                      if plan.object_stands_with(o) else "cell(0, 3)"),
                   "        row.methods = {%s};" % (", ...\n                       ".join(methods))]
     return "\n".join(lines + ["    otherwise", "        error('mojolearn:RuntimeError', 'no object %s', name);", "end",
                               "end"]) + "\n"

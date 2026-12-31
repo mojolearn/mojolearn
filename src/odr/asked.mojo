@@ -24,13 +24,14 @@ from max.gpu.host import DeviceBuffer
 from odr.adjoint_cells import adjoint_asked_cell
 from odr.cells import PW, odr_cell
 from odr.column import OdrColumn
-from odr.device import OdrDevice, _TPB, _grid
+from odr.device import OdrDevice
 from odr.host_run import OdrHost
 from odr.words import OC_ADJOINT, OC_CURVE, OC_PULL, OC_QUOTIENTS, OC_SLOPES, OC_VALUES
 from optimize.points_asked_cells import EV_ASK, EV_TAKE
 from optimize.points_asked_plan import points_places
 from optimize.points_asked_run import PointsDevice, PointsHost, points_span
 from optimize.quad_words import QuadArgs
+from optimize.word_column import WORD_TPB, word_grid
 from optimize.words import opt_range
 
 comptime _WHERE = "mojolearn.odr"
@@ -65,7 +66,7 @@ def _each(cell: Int, most: Int) -> Int:
 
 def odr_asked_kernel[CELL: Int, EV: Int](plan: PW, w: PW, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64, i1: Int64, i2: Int64,
                                          i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64, i8: Int64, i9: Int64, i10: Int64):
-    """odr/device.mojo `odr_kernel`, by the evaluator EV."""
+    """optimize/word_column.mojo `word_unit_kernel` over `OdrBody`, by the evaluator EV."""
     var t = launch_tid()
     if t >= Int(units):
         return
@@ -88,7 +89,7 @@ struct OdrAskedDevice(OdrColumn):
         self.programs = List[PointsDevice]()
         for k in range(len(found)):  # small-loop(the programs that call the library)
             self.places.append(found[k].at)
-            self.programs.append(PointsDevice(found[k].copy(), String(_WHERE), self.base.ctx))
+            self.programs.append(PointsDevice(found[k].copy(), String(_WHERE), self.base.on.ctx))
 
     def put(mut self, at: Int, var values: List[UInt64]) raises:
         self.base.put(at, values^)
@@ -106,10 +107,10 @@ struct OdrAskedDevice(OdrColumn):
         self.base.give_words(at, lead, n, address, there)
 
     def _pass[CELL: Int, EV: Int](mut self, count: Int, first: Int, slots: Int, a: QuadArgs) raises:
-        self.base.ctx.enqueue_function[odr_asked_kernel[CELL, EV]](
-            self.base.plans.unsafe_ptr(), self.base.words.unsafe_ptr(), self.base.scratch.unsafe_ptr(), Int64(count), Int64(first), Int64(slots),
-            Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5), Int64(a.i6), Int64(a.i7), Int64(a.i8), Int64(a.i9),
-            Int64(a.i10), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+        self.base.on.ctx.enqueue_function[odr_asked_kernel[CELL, EV]](
+            self.base.on.plans.unsafe_ptr(), self.base.on.words.unsafe_ptr(), self.base.on.scratch.unsafe_ptr(), Int64(count), Int64(first),
+            Int64(slots), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5), Int64(a.i6), Int64(a.i7), Int64(a.i8),
+            Int64(a.i9), Int64(a.i10), grid_dim=(word_grid(count), 1, 1), block_dim=(WORD_TPB, 1, 1))
 
     def run[CELL: Int](mut self, units: Int, slots: Int, singles: Int, work: Int, a: QuadArgs) raises:
         comptime if _evaluates(CELL):
@@ -117,14 +118,12 @@ struct OdrAskedDevice(OdrColumn):
             if which >= 0 and units > 0:
                 var each = _each(CELL, self.programs[which].program.place.evaluations)
                 var span = points_span(units, each, opt_range(2 * slots, units))
-                if len(self.base.scratch) < span * slots:
-                    self.base.ctx.synchronize()
-                    self.base.scratch = self.base.ctx.enqueue_create_buffer[DType.uint64](span * slots)
+                self.base.on.room(span * slots, 0)
                 var first = 0
                 while first < units:  # driver-loop: over the launch ranges
                     var count = min(span, units - first)
                     self._pass[CELL, EV_ASK](count, first, slots, a)
-                    self.programs[which].answer[DType.uint64](self.base.scratch, count, slots, CELL == OC_SLOPES, each)
+                    self.programs[which].answer[DType.uint64](self.base.on.scratch, count, slots, CELL == OC_SLOPES, each)
                     self._pass[CELL, EV_TAKE](count, first, slots, a)
                     first += count
                 return
@@ -172,8 +171,8 @@ struct OdrAskedHost(OdrColumn):
     def _pass[CELL: Int, EV: Int](mut self, count: Int, first: Int, slots: Int, a: QuadArgs) raises:
         var tasks = max(host_predict_task_count_work(count, count * (4 * slots + 60)), 1)
         var chunk = host_predict_chunk(count, tasks)
-        var plan = Int(self.base.plans.unsafe_ptr())
-        var words = Int(self.base.words.unsafe_ptr())
+        var plan = Int(self.base.on.plans.unsafe_ptr())
+        var words = Int(self.base.on.words.unsafe_ptr())
         var units = Int(self.units.unsafe_ptr())
 
         def task(t: Int) {imm a, imm plan, imm words, imm units, imm count, imm first, imm slots, imm chunk}:

@@ -5,17 +5,17 @@
 A gradient in the model's numbers is taken back to the points, the outcomes and their given variances in two parts. The first holds the fitted
 numbers (the cells' module note). The second is their own way: t, the logarithms of the lengthscales, the scale and the noise, stands where the
 gradient of f in it is 0, so dt = -H^-1 (d2f / dt d data) d data with H = d2f / dt2, and a gradient b in t is worth
-    d / de [the gradient of f in the data, at t + e l],    -H l = b.
+    d / de [the gradient of f in the data, at t + e l],    -H l = b    (optimize/implicit_rule.mojo).
 H and that derivative are central differences of the EXACT gradients of f, in float64: a step of 2^-12 in a logarithm leaves about 1e-8 of the
 third derivative and 1e-13 of rounding times K's condition, below the float32 the answer is given in. A number the search left at the end of its
 box stays there.
 
 What comes home: the fitted numbers of each output with the gradient given in them, and the d + 2 sums of each evaluation, out of which the host
 solves H, at most (d + 2) square. State: none."""
-from cholesky.chol_cell import chol_factor64, chol_solve64
 from core.d64_words import D64_ZERO, dexp, dlog, dv, dw  # (the owned exponential and logarithm, on the host's few numbers too)
+from optimize.implicit_rule import IMPLICIT_SHARE, implicit_step, implicit_way
 from optimize.quad_words import QuadArgs
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.fit import BoFit, BoFrame, BoGiven, BoLikelihood, bo_fit_bounds, bo_fit_free, bo_fit_given, bo_fit_rooms
 from bayesopt.fit_pull_cells import fp_row_words
 from bayesopt.words import (
@@ -24,10 +24,8 @@ from bayesopt.words import (
     W_Q2, W_R1, W_R2, W_STARTS, W_TH, W_YS, model_cols, model_rows, model_words,
 )
 
-comptime _STEP = 0.000244140625  # 2^-12, in a logarithm
 
-
-def _evaluated[C: BoColumn](mut c: C, mut f: BoFrame, n: Int, d: Int, m: Int, starts: Int, numbers: List[Float64],
+def _evaluated[C: WordColumn](mut c: C, mut f: BoFrame, n: Int, d: Int, m: Int, starts: Int, numbers: List[Float64],
                             settled: Bool) raises -> List[Float64]:
     """f's gradients of `starts` problems an output at `numbers` (d + 2 each); the sums of their rows."""
     var problems = m * starts
@@ -77,7 +75,7 @@ def _slope_at(g: BoFit, sums: List[Float64], numbers: List[Float64], p: Int, k: 
     return own + _prior_slope(g, k, dv(dlog(dw(numbers[at])))) / Float64(g.n)
 
 
-def bo_fit_pull_on[C: BoColumn](g: BoFit, sought: Bool, model: BoGiven, bar: BoGiven, to_x: BoGiven, to_y: BoGiven, to_noise: BoGiven,
+def bo_fit_pull_on[C: WordColumn](g: BoFit, sought: Bool, model: BoGiven, bar: BoGiven, to_x: BoGiven, to_y: BoGiven, to_noise: BoGiven,
                                 to_lengths: BoGiven, lengths: Int, where: String) raises:
     """The gradients in the points, the outcomes, their given variances and the `lengths` lengthscales that were held (address 0: not asked), of
     the gradient `bar` in the model that g was fitted to (`sought`) or made of the numbers held."""
@@ -158,7 +156,7 @@ def bo_fit_pull_on[C: BoColumn](g: BoFit, sought: Bool, model: BoGiven, bar: BoG
             for j in range(width):  # small-loop(its numbers)
                 var v = numbers[o * width + j]
                 if j == _place(g, k):
-                    v = v * dv(dexp(dw(_STEP if p % 2 == 0 else -_STEP)))
+                    v = v * dv(dexp(dw(IMPLICIT_SHARE if p % 2 == 0 else -IMPLICIT_SHARE)))
                 moved.append(v)
         var slopes = _evaluated(c, f, n, d, m, starts, moved, False)
         var steps = List[Float64](capacity=2 * m * width)
@@ -168,7 +166,7 @@ def bo_fit_pull_on[C: BoColumn](g: BoFit, sought: Bool, model: BoGiven, bar: BoG
             var most = 0.0
             for k in range(free):  # small-loop(the free logarithms)
                 most = max(most, abs(way[k]))
-            var step = _STEP / most if most > 0.0 else 0.0
+            var step = implicit_step(most)
             weights.append(dw(0.5 / step) if step > 0.0 else D64_ZERO)
             for side in range(2):  # small-loop(the two problems)
                 var row = List[Float64](capacity=width)
@@ -217,23 +215,10 @@ def _way(g: BoFit, o: Int, free: Int, starts: Int, numbers: List[Float64], moved
         var ends = bo_fit_bounds(g, k)
         if t > ends[0] + 1.0e-5 and t < ends[1] - 1.0e-5:
             places.append(k)
-    var way = List[Float64](length=max(free, 1), fill=0.0)
-    var size = len(places)
-    if size == 0:
-        return way^
-    var curve = List[Float64](length=size * size, fill=0.0)
-    var right = List[Float64](capacity=size)
-    for r in range(size):  # small-loop(a system of the free logarithms)
-        right.append(wanted[o * free + places[r]])
-        for q in range(size):  # small-loop(its row)
-            var plus = o * starts + 2 * places[q]
-            var change = _slope_at(g, slopes, moved, plus, places[r]) - _slope_at(g, slopes, moved, plus + 1, places[r])
-            curve[r * size + q] += -0.25 * change / _STEP  # (evened: the half of it and of its mirror)
-            curve[q * size + r] += -0.25 * change / _STEP
-    if chol_factor64(curve, size, size) != 0:
-        raise Error("ValueError: " + where + ": the objective of the fit has no single largest value at the fitted numbers, which then have no "
-                    + "derivative in the data")
-    chol_solve64(curve, size, size, right)
-    for r in range(size):  # small-loop(as above)
-        way[places[r]] = right[r]
-    return way^
+
+    def product(r: Int, q: Int) {imm g, imm slopes, imm moved, imm places, imm o, imm starts} -> Float64:
+        var plus = o * starts + 2 * places[q]
+        return (_slope_at(g, slopes, moved, plus, places[r]) - _slope_at(g, slopes, moved, plus + 1, places[r])) / IMPLICIT_SHARE
+
+    return implicit_way(product, places, wanted, o * free, free, "ValueError: " + where + ": the objective of the fit has no single largest value at "
+                        + "the fitted numbers, which then have no derivative in the data")

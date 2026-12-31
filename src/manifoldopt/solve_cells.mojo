@@ -33,6 +33,7 @@ from manifoldopt.words import (
     SG_CENTRE, SG_DRAW, SG_EDGE, SG_FLOWN, SG_FLY, SG_HALVE, SG_LINE, SG_MAIN, SG_NEXT, SG_OMEGA, SG_OPEN, SG_PRODUCT, SG_PROPOSE, SG_PULL, SG_RESET, SG_REST, SG_TAKE, SG_TRY,
     SG_TURN, SG_TURNED, SM_CONJUGATE, SM_DESCENT, SM_REGION, SM_SIMPLEX, SM_SWARM, WHY_MAX, WHY_MODEL, WHY_NEGATIVE, WHY_RADIUS, WHY_TARGET, mo,
 )
+from optimize.difference_reach import difference_reach
 from optimize.points_asked_cells import pa_rounded
 from randstreams.stream import rs_normal_at, rs_stream, rs_uniform_at
 
@@ -619,7 +620,7 @@ def _once(spec: PI, num: PW, w: PW, sc: PW, phase: Int, problem: Int) -> Int:
                 x = w[unsafe_offset=mo(spec, MH_XN) + i] if i < point else w[unsafe_offset=mo(spec, MH_ARGS_AT) + i - point]
             if i == which:
                 if differs:
-                    var ahead = dadd(x, dmul(num[unsafe_offset=NU_REACH], dmax(D64_ONE, dabs(x))))
+                    var ahead = dadd(x, difference_reach[DType.uint64](num[unsafe_offset=NU_REACH], x))
                     sc[unsafe_offset=SC_TURN] = dsub(pa_rounded[DType.uint64](ahead), pa_rounded[DType.uint64](x))
                     x = ahead
                 else:

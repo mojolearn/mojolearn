@@ -36,8 +36,10 @@ from core.d64_words import (
     D64, D64_INF, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, dfma, dfrom_f32, dgt, dle, dlt, dmul, dsub, dto_f32, dw,
 )
 from core.step_run import StepInts
-from usermodel.eval import um_backward, um_forward, um_header, um_hessian_product, um_jacobian_column, um_read_inputs, um_ref
-from usermodel.words import UH_D, UH_NIN, UH_OUT, UH_OUTN, UH_SLOTS, uh_in_size, uh_in_slot
+from usermodel.eval import (
+    um_adjoints_zeroed, um_backward, um_forward, um_header, um_hessian_product, um_jacobian_column, um_load_three, um_read_inputs, um_ref,
+)
+from usermodel.words import UH_D, UH_OUT, UH_OUTN, UH_SLOTS
 
 comptime _W = DType.uint64
 comptime _MU_FIRST = dw(1.0e-6)
@@ -65,19 +67,7 @@ def args_at(h: HP, step: Int, stage: Int) -> Int:
 @always_inline
 def load_point(plan: WP, scr: WP, w: WP, x: Int, n: Int, u: Int, m: Int, args: Int):
     """A program's inputs in its order: the n numbers of the state, the m of the control, then args'."""
-    var at = 0
-    for k in range(um_header[_W](plan, UH_NIN)):  # small-loop(the program's inputs)
-        var size = um_header[_W](plan, uh_in_size(k))
-        var slot = um_header[_W](plan, uh_in_slot(k))
-        for e in range(size):  # the input's numbers
-            var j = at + e
-            var src = x + j
-            if j >= n + m:
-                src = args + (j - n - m)
-            elif j >= n:
-                src = u + (j - n)
-            scr[unsafe_offset=slot + e] = w[unsafe_offset=src]
-        at += size
+    um_load_three[_W](plan, scr, w.unsafe_offset(x), n, w.unsafe_offset(u), m, w.unsafe_offset(args))
 
 
 @always_inline
@@ -257,9 +247,7 @@ def _jacobian(t: Int, q: StepInts, h: HP, w: WP, scr: WP):
 @always_inline
 def _seeded(plan: WP, scr: WP, w: WP, seeds: Int, more: Int):
     """The program's backward from a cotangent of its values: the words at `seeds` (-1: 1 for its one value), and those at `more` (-1: none)."""
-    var adjoint = scr.unsafe_offset(um_header[_W](plan, UH_SLOTS))
-    for e in range(um_header[_W](plan, UH_SLOTS)):  # every adjoint starts at zero
-        adjoint[unsafe_offset=e] = D64_ZERO
+    var adjoint = um_adjoints_zeroed[_W](plan, scr)
     var answer = um_header[_W](plan, UH_OUT)
     if answer < 0:
         return

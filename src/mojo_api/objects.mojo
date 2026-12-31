@@ -60,6 +60,15 @@ struct HeldFit(Movable):
             raise mojo_api_error("the object holds no array '" + name + "'")
         return self.arrays[k].copy()
 
+    def array_beside(self, name: String, held: String, mut array_keys: List[String],
+                     mut arrays: List[FunctionArray]):
+        """Puts a copy of the array held under `held` into a call's arrays as `name`, unless the call already gives it or
+        none is held (lane w1325: what goes with an object given as one array)."""
+        var k = _place(self.array_keys, held)
+        if k >= 0 and _place(array_keys, name) < 0:
+            array_keys.append(name.copy())
+            arrays.append(self.arrays[k].copy())
+
     def lent(self, operand: List[String], targets: List[String]) -> HeldFit:
         """Copies of the arrays held under `operand`, each under its name of `targets`, as a method's own arguments: the
         other object of an operator (lane w813)."""

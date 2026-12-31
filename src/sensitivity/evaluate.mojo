@@ -11,7 +11,6 @@ A call of very many points runs in ranges whose workspace fits (optimize/words.m
 from std.math import ceildiv
 from autograd.program_literals import ProgramLiterals
 from core.cell_call import CellCall
-from core.d64_words import D64_ONE, D64_ZERO
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, fn_shape_text
 from core.host_parallel import host_parallelize
@@ -26,7 +25,7 @@ from optimize.program_work import program_work
 from optimize.words import opt_range
 from sensitivity.admit import SA_X, SENS_MOST, SQ_FUNC, SQ_GRADIENT, SQ_THERE, SensGiven, sens_refused
 from sensitivity.cells import SensCells
-from usermodel.eval import um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
+from usermodel.eval import um_forward, um_header, um_load_inputs, um_read_inputs, um_ref, um_swept_back
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUT, UH_OUTN, UH_SLOTS
 
@@ -49,13 +48,7 @@ def _value(u: Int, graded: Bool, plan: TailsP, x: TailsP, y: TailsP, slopes: Tai
         return
     var e = u - point * m
     y[unsafe_offset=u] = values[unsafe_offset=e]
-    var slots = um_header[DType.uint64](plan, UH_SLOTS)
-    var bars = ws.unsafe_offset(slots)
-    for k in range(slots):  # every adjoint starts at zero
-        bars[unsafe_offset=k] = D64_ZERO
-    if place >= 0:  # (a constant has no slope)
-        bars[unsafe_offset=place + e] = D64_ONE
-        um_backward[DType.uint64](plan, ws)
+    var bars = um_swept_back[DType.uint64](plan, ws, e)
     um_read_inputs[DType.uint64](plan, bars, slopes.unsafe_offset(u * d))
 
 

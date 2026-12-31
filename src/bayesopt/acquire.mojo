@@ -16,7 +16,7 @@ from optimize.quad_words import QuadArgs
 from optimize.words import MI_FUN, MI_LEN
 from randstreams.qmc import SOBOL_MAX_DIM, sobol_table
 from bayesopt.acq_cells import bo_sample_slots
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.fit import BoFrame, BoGiven
 from bayesopt.search import BoAnswers, BoSearch, bo_best
 from bayesopt.words import (
@@ -102,7 +102,7 @@ struct BoPoints(BoAnswers, Movable):
         self.xu = frame.at(W_XU)
         self.ready = 0
 
-    def moments[C: BoColumn](self, mut c: C) raises:
+    def moments[C: WordColumn](self, mut c: C) raises:
         var points = self.b * self.q
         var units = self.m * points * self.n
         var none = QuadArgs()
@@ -113,7 +113,7 @@ struct BoPoints(BoAnswers, Movable):
         c.run[BC_SOLVE](units, 0, 0, self.n + 4, none)
         c.run[BC_MOMENTS](self.m * points, 0, 0, (self.f + self.q) * (2 * self.n + 8 * self.d + 60), none)
 
-    def pull[C: BoColumn](self, mut c: C, v_at: Int = 0, x_at: Int = 0) raises:
+    def pull[C: WordColumn](self, mut c: C, v_at: Int = 0, x_at: Int = 0) raises:
         """The gradients in v, in the covariances with the training points and in the points; v_at and x_at: where ones in v and in the points of the
         unit box stand that are given already (0: none)."""
         var units = self.m * self.b * self.q * self.n
@@ -121,7 +121,7 @@ struct BoPoints(BoAnswers, Movable):
         c.run[BC_KBAR](units, 0, 0, self.n + 4, QuadArgs())
         c.run[BC_PULL](self.b * self.q, 0, 0, self.m * (self.n + self.f + self.q) * (12 * self.d + 60), QuadArgs(x_at))
 
-    def value[C: BoColumn, WHOLE: Int = 0](self, mut c: C) raises:
+    def value[C: WordColumn, WHOLE: Int = 0](self, mut c: C) raises:
         """The function's values, with their derivatives in the means and covariances; WHOLE 1: and in what else of its array they read."""
         var none = QuadArgs()
         var k = self.kind
@@ -154,7 +154,7 @@ struct BoPoints(BoAnswers, Movable):
             else:
                 c.run[BC_VALUE + AK_Q_NEI, WHOLE](self.b, slots, 0, work, none)
 
-    def evaluate[C: BoColumn](mut self, mut c: C, a: QuadArgs) raises:
+    def evaluate[C: WordColumn](mut self, mut c: C, a: QuadArgs) raises:
         """The points the searches ask, answered."""
         c.run[BC_ASKED](self.b, 0, 0, 4 * a.i4, a)
         self.moments(c)
@@ -219,7 +219,7 @@ struct BoAsk(Movable):
         self.to = BoGiven()
 
 
-def bo_posterior_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAsk) raises:
+def bo_posterior_on[C: WordColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAsk) raises:
     """The posterior at g's points: a mean and a variance a batch, a point, an output, and covariances a batch, an output, q x q. A posterior that
     answers no covariance takes each point as a batch of its own (the entry's)."""
     var each = bo_part(m, n, d, 0, g.b, g.q)
@@ -284,7 +284,7 @@ def bo_frame_images(mut frame: BoFrame, head: BoHead):
     frame.total = at + places[len(places) - 1]
 
 
-def _table_of[C: BoColumn](mut c: C, dims: Int, seed: UInt64, where: String) raises:
+def _table_of[C: WordColumn](mut c: C, dims: Int, seed: UInt64, where: String) raises:
     if dims > SOBOL_MAX_DIM:
         raise Error("ValueError: " + where + ": the points and outputs take " + String(dims) + " dimensions of a Sobol sequence, which has at most "
                     + String(SOBOL_MAX_DIM))
@@ -292,7 +292,7 @@ def _table_of[C: BoColumn](mut c: C, dims: Int, seed: UInt64, where: String) rai
     c.put_table(table.words[].copy())
 
 
-def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: Int, baseline: BoGiven, pending: BoGiven, address: Int,
+def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: Int, baseline: BoGiven, pending: BoGiven, address: Int,
                             there: Bool, where: String) raises:
     """The array of `head`, whose front is the baseline's AH_FB points and then the pending ones, as float64 words at `address`. `held` above 0: the
     front's first `held` points are another array's front, `ready`, in the unit box, and the pending ones alone are new."""
@@ -371,7 +371,7 @@ def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: 
 # ---------------------------------------------------------------- its values
 
 
-def bo_opened[C: BoColumn](mut c: C, head: BoHead, acqf: BoGiven, frame: BoFrame, q: Int, normals: Int, where: String) raises:
+def bo_opened[C: WordColumn](mut c: C, head: BoHead, acqf: BoGiven, frame: BoFrame, q: Int, normals: Int, where: String) raises:
     """The array on the column, and the q points' own normal numbers: the columns of the sequence behind the front's."""
     var m = head.whole(AH_M)
     var f = head.whole(AH_F)
@@ -390,7 +390,7 @@ def bo_normals(mut frame: BoFrame, head: BoHead, q: Int) -> Int:
     return frame.at(W_ZQ)
 
 
-def bo_value_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String) raises:
+def bo_value_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String) raises:
     """The values at b_all batches of q points, a number a batch, at `to`; or, `given` (a number a batch) being there, its pull in the points."""
     var m = head.whole(AH_M)
     var n = head.whole(AH_N)
@@ -469,7 +469,7 @@ def bo_chosen_starts(values: List[Float64], count: Int) -> List[Int]:
     return chosen^
 
 
-def bo_optimize_on[C: BoColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises -> List[Float32]:
+def bo_optimize_on[C: WordColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises -> List[Float32]:
     """The best batch, q d numbers, at `to` (g.every: each search's), and the value there. The raw points and the ones given are evaluated, the
     best `restarts` of them are the starts."""
     var m = head.whole(AH_M)

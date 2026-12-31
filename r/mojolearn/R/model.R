@@ -873,7 +873,10 @@ print.mojolearn_session_estimator <- function(x, ...) {
   if (inherits(a, "mojolearn_object")) {
     given <- .ml_object_given[[attr(a, "kind", exact = TRUE)]]
     if (is.null(given)) stop(sprintf("a %s is not an array", attr(a, "kind", exact = TRUE)), call. = FALSE)
-    return(list("@held" = .ml_session_given(attr(a, "held", exact = TRUE)[[given]], block)))
+    held <- attr(a, "held", exact = TRUE)
+    goes <- .ml_object_beside[[attr(a, "kind", exact = TRUE)]]  # (NULL: nothing goes with it)
+    return(c(list("@held" = .ml_session_given(held[[given]], block)),
+             lapply(goes$arrays, function(name) .ml_session_given(held[[name]], block)), goes$values))
   }
   if (inherits(a, "mojolearn_session_estimator")) return(.subset2(a, "state"))
   if (.ml_session_array(a)) {
@@ -3119,6 +3122,14 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
     assign(path, id, envir = .ml_function_ids)
   }
   arrays <- arrays[!vapply(arrays, is.null, logical(1))]
+  for (k in which(vapply(arrays, inherits, NA, "mojolearn_object"))) {  # small-loop(the function's arrays)
+    # lane w1325: what goes with an object that is one of its arrays (cde$cdeint(path, func, z0, t): the path's knots and its
+    # interpolation). An array the call gives itself stands; a value is the object's own (the call's is there as a default)
+    goes <- .ml_object_beside[[attr(arrays[[k]], "kind", exact = TRUE)]]
+    held <- attr(arrays[[k]], "held", exact = TRUE)
+    for (name in setdiff(names(goes$arrays), names(arrays))) arrays[[name]] <- held[[goes$arrays[[name]]]]
+    values[names(goes$values)] <- goes$values
+  }
   if (length(extra) > 0L) {
     nm <- names(extra)
     if (is.null(nm) || any(nm == "")) {

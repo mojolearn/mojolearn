@@ -2887,7 +2887,7 @@ public:
     SessionArray(const SessionAnswer &answer) : value_(Value::tensor(answer)) {}
     SessionArray(const SessionEstimator &model);
     template <class T, std::enable_if_t<std::is_base_of_v<detail::HeldFit, T>, int> = 0>
-    SessionArray(const T &object) : value_(Value::map({{"@held", Value::array_item(object)}})) {}
+    SessionArray(const T &object) : value_(held(object)) {}
     template <class T, std::enable_if_t<!std::is_base_of_v<detail::HeldFit, T> && !std::is_same_v<T, std::int64_t> &&
                                             !std::is_same_v<T, SessionAnswer> && !std::is_same_v<T, SessionArray> &&
                                             std::is_constructible_v<Value, const T &>, int> = 0>
@@ -2900,6 +2900,16 @@ public:
     const Value &value() const noexcept { return value_; }
 
 private:
+    /// An object that a function takes as an array: that array under the core's mark, with what goes with it.
+    static Value held(const Input &array) {
+        std::vector<std::pair<std::string, Value>> items{{"@held", Value::array_item(array)}};
+        if (const detail::Beside *goes = array.beside()) {
+            for (const auto &a : goes->arrays) items.emplace_back(a.first, Value::array_item(a.second));  // small-loop(a few)
+            for (const auto &v : goes->values) items.emplace_back(v.first, v.second);
+        }
+        return Value::map(items);
+    }
+
     Value value_;
 };
 
@@ -3380,8 +3390,15 @@ def object_lines(o, top, scopes, later=None):
         out += object_operator_lines(o, cls)
         stands = plan.object_stands_for(o)
         if stands:  # (lanes w813 and w819; the schema's "stands_for")
-            out += ["    /// (Where a function takes an array, the object is its `%s`.)" % stands,
-                    "    operator Input() const { return lent(%s); }" % cstr(stands)]
+            goes = plan.object_stands_with(o)  # (lane w1325)
+            out += ["    /// (Where a function takes an array, the object is its `%s`%s.)" % (
+                        stands, ", with its %s" % ", ".join(n for n, *_ in goes) if goes else ""),
+                    "    operator Input() const { return lent(%s); }" % cstr(stands) if not goes else
+                    "    operator Input() const { return lent_with(%s, {%s}, {%s}); }" % (
+                        cstr(stands), ", ".join("{%s, %s}" % (cstr(n), cstr(h)) for n, h, _, _ in goes if h),
+                        ", ".join("{%s, Value(%s)}" % (cstr(n), cstr(v) if isinstance(v, str) else ("true" if v else "false")
+                                                       if isinstance(v, bool) else "std::int64_t{%d}" % v)
+                                  for n, h, _, v in goes if not h))]
         out += ["    /// (The object that a method of another class answers: what `from` holds, after the method's call.)",
                 "    static %s made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, "
                 "const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {" % cls,
