@@ -52,7 +52,7 @@ from signal.rules_systems import (
 )
 from signal.rules_windows import fn_windows_find, fn_windows_state, fn_windows_words, FN_RULE_WINDOWS
 from x_fft.fft_rule import fft_adjoint_words
-from x_fft.rules_fftpack import fn_pack_find, fn_pack_holds, fn_pack_rule, fn_pack_words
+from x_fft.rules_fftpack import fn_pack_find, fn_pack_holds, fn_pack_rule, fn_pack_traits, fn_pack_words
 from x_fft.rules_grids import FN_RULE_GRIDS, fn_grids_find, fn_grids_state, fn_grids_words
 
 
@@ -112,6 +112,8 @@ struct SignalRules(RuleFamily):
             return RULE_T_VALUES | RULE_T_PAIRS
         if rule == FN_RULE_GRIDS:  # (all it serves are settings)
             return RULE_T_VALUES
+        if fn_pack_holds(rule):  # (the operators' numbers)
+            return fn_pack_traits(rule)
         return fn_systems_traits(rule)  # (0 for every other rule but the smoother's and the analog responses')
 
     @staticmethod

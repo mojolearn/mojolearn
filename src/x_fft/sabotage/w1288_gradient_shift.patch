@@ -1,8 +1,8 @@
 diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
 --- a/x_fft/rules_fftpack.mojo
 +++ b/x_fft/rules_fftpack.mojo
-@@ -188,3 +188,3 @@
-             return False
--        var back = SchemaValue(call.values[at].kind, -call.values[at].number, String(""))
-+        var back = SchemaValue(call.values[at].kind, call.values[at].number, String(""))  # SABOTAGE w1288-gradient-shift
-         members += ", \"a\": " + rule_number_text(back)
+@@ -313,3 +313,3 @@
+     if name == "shift":
+-        var back = String(", \"a\": ") + json_float_text(-o.numbers[_FIRST])
++        var back = String(", \"a\": ") + json_float_text(o.numbers[_FIRST])  # SABOTAGE w1288-gradient-shift
+         if o.ids[_FIRST] >= 0:
