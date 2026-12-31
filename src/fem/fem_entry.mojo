@@ -1,0 +1,929 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE TYPED ENTRY OF mojolearn.fem (lane w1234, 2026-12-31): the table "mojolearn.fem.functions.v1", one entry on every
+column (fem/function_rows_fem.mojo routes it; core/schema/functions/fem.json describes the public functions over it).
+
+THE OPERATIONS: 0 create_interval, 1 create_rectangle, 2 create_box, 3 create_mesh, 4 refine, 5 function_space, 6 locate_dofs,
+7 quadrature, 8 tabulate, 9 assemble_matrix, 10 assemble_vector, 11 assemble_operator, 12 assemble_vjp, 13 dirichlet_bc.
+THE REQUEST (descriptor; every word borrowed for the call):
+  addresses (FEM_FN_ADDRESSES): 0 points (tabulate's too), 1 cells, 2 facets, 3 facet_tags, 4 dofmap, 5 coefficient,
+    6 velocity, 7 lmbda, 8 args, 9 grad (dirichlet_bc's b), 10 dofs, 11 the box's two corners (float64), 12 the cells an axis
+    (int64), 13 values, 14 A (a sparse descriptor)
+  ints (FEM_FN_INTS): of array k its dtype word at 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on (A: its rows and
+    columns at 142 and 143); 150 cell_type (its code + 1; 0: None), 151 degree, 152 block_size, 153 quadrature_degree is
+    given, 154 form, 155 tag is given, 156 tag, 157 coefficient_on (0: None, 1 cells, 2 vertices), 158 the program's
+    handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree
+  floats: none read
+THE RESULT: a RESULT this entry mints. An array answered where the call was lent one on the device stays there.
+
+WHERE IT RUNS: every step on this library's column (fem/run.mojo), the caller's arrays read where they lie; the host reads
+counts and flags and, for assemble_operator alone, the cells' matrices, because a linear operator is words of the host
+(operators/words.mojo). quadrature is a table of a few numbers made here.
+
+CARE: once per call. No state: a second binary compiling this file holds nothing."""
+from core.d64_words import dw
+from core.device_lent import LentAnswers, on_device_array
+from core.fn_entry_kit import (
+    FN_F32, FN_F64, FN_I32, FN_I64, FN_TEXT, FN_U32, FnArray, FnIntPtr, FnResult, field_text, fn_array, fn_lent,
+)
+from core.host_column import host_items
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.sparse_admit import SPARSE_CSR, SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read
+from fem.reference import (
+    FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_cell_shape, fem_children,
+    fem_default_degree, fem_dim, fem_element, fem_facet_children, fem_facet_vertices, fem_gauss_count, fem_grid_cells,
+    fem_is_simplex, fem_kind_name, fem_kind_of, fem_rule, fem_vertices,
+)
+from fem.run import FemMatrix, FemPart, FemRun, fem_sized
+from fem.words import (
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_VOLUME, FE_ADVECTION, FE_ADVECTION_PULL,
+    FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_GRID_CELLS, FE_GRID_POINTS, FE_MASS,
+    FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
+    FE_STIFFNESS, FE_STIFFNESS_PULL, FE_TABULATE, FM_CELL, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BOX, FQ_BS, FQ_CBAR,
+    FQ_CELLS, FQ_CELLS_N, FQ_CHILD, FQ_COEF_COMPS, FQ_COEF_MODE, FQ_D, FQ_DOFMAP, FQ_FACETS, FQ_FACETS_N, FQ_FCHILD,
+    FQ_KIND, FQ_LAM, FQ_LAM_MODE, FQ_LBAR, FQ_NCHILD, FQ_NFCHILD, FQ_NODES_N, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER,
+    FQ_POINTS, FQ_PROGRAM, FQ_SHAPE, FQ_TAGS, FQ_VBAR, FQ_VEL, FQ_VEL_MODE, FQ_VERTS_N,
+)
+from formats.sparse_make_run import _At
+from operators.words import OperatorView, operator_matrix, operator_product, operator_turned
+from optimize.fn_shared import opt_objective_plan
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D, UH_NIN, UH_OUTN, uh_in_size
+
+comptime FEM_FN_ABI = "mojolearn.fem.functions.v1"
+comptime FEM_FN_OPERATION_COUNT = 14
+comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime FEM_FN_ADDRESSES = 15
+comptime FEM_FN_INTS = 164
+comptime FEM_FN_FLOATS = 1
+
+comptime FEM_CREATE_INTERVAL = 0
+comptime FEM_CREATE_RECTANGLE = 1
+comptime FEM_CREATE_BOX = 2
+comptime FEM_CREATE_MESH = 3
+comptime FEM_REFINE = 4
+comptime FEM_FUNCTION_SPACE = 5
+comptime FEM_LOCATE_DOFS = 6
+comptime FEM_QUADRATURE = 7
+comptime FEM_TABULATE = 8
+comptime FEM_ASSEMBLE_MATRIX = 9
+comptime FEM_ASSEMBLE_VECTOR = 10
+comptime FEM_ASSEMBLE_OPERATOR = 11
+comptime FEM_ASSEMBLE_VJP = 12
+comptime FEM_DIRICHLET_BC = 13
+
+comptime _A_POINTS = 0
+comptime _A_CELLS = 1
+comptime _A_FACETS = 2
+comptime _A_TAGS = 3
+comptime _A_DOFMAP = 4
+comptime _A_COEF = 5
+comptime _A_VEL = 6
+comptime _A_LAM = 7
+comptime _A_ARGS = 8
+comptime _A_GRAD = 9
+comptime _A_DOFS = 10
+comptime _A_CORNERS = 11
+comptime _A_COUNTS = 12
+comptime _A_VALUES = 13
+comptime _A_MATRIX = 14
+comptime _Q_CELL_TYPE = 150
+comptime _Q_DEGREE = 151
+comptime _Q_BS = 152
+comptime _Q_RULE_GIVEN = 153
+comptime _Q_FORM = 154
+comptime _Q_TAG_GIVEN = 155
+comptime _Q_TAG = 156
+comptime _Q_ON = 157
+comptime _Q_PROGRAM = 158
+comptime _Q_NX = 159
+comptime _Q_DIAGONAL = 160
+comptime _Q_COMPONENT_GIVEN = 161
+comptime _Q_COMPONENT = 162
+comptime _Q_RULE = 163
+
+#: the forms (the schema's codes)
+comptime _F_MASS = 0
+comptime _F_STIFFNESS = 1
+comptime _F_ADVECTION = 2
+comptime _F_ELASTICITY = 3
+comptime _F_ROBIN = 4
+comptime _F_SOURCE = 5
+comptime _F_NEUMANN = 6
+
+#: the highest degree a rule is asked for: 16 Gauss points a direction
+comptime _RULE_MOST = 30
+
+
+def _refused(who: String, text: String) -> Error:
+    return Error("ValueError: mojolearn.fem." + who + ": " + text)
+
+
+def _arr(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
+    """Array k of the request (module note)."""
+    return fn_array(a, q, k, 10 * k + 1, 10 * k)
+
+
+def _checked(mut r: FemRun, who: String) raises:
+    """The flags the steps raised, in words. Reads eight numbers."""
+    var flags = r.flags()
+    if flags[FB_INDEX] != 0:
+        raise Error("IndexError: mojolearn.fem." + who + ": a cell, a facet, dofmap or dofs names a vertex or an unknown that "
+                    + "does not exist")
+    if flags[FB_NUMBER] != 0:
+        raise _refused(who, "the points, the coefficients and the gradient must not contain infs or NaNs")
+    if flags[FB_VOLUME] != 0:
+        raise _refused(who, "a cell or a tagged facet has no extent, or a cell's vertices are in an order that turns it "
+                       + "inside out (a quadrilateral's and a hexahedron's vertices are in the order of the tensor product; "
+                       + "fem.create_mesh puts a simplex's in order)")
+    if flags[FB_LOOKUP] != 0:
+        raise _refused(who, "a facet has an edge or a face that no cell has")
+    if flags[FB_FACET_TWICE] != 0:
+        raise _refused(who, "a facet with the tag lies between two cells: a boundary form and locate_dofs take facets of one "
+                       + "cell")
+    if flags[FB_FACET_NONE] != 0:
+        raise _refused(who, "a facet with the tag is no facet of a cell, or is given twice")
+    if flags[FB_DIAGONAL] != 0:
+        raise _refused(who, "A stores no diagonal entry in the row of an unknown of dofs")
+
+
+def _rule_degree(q: FnIntPtr, kind: Int, degree: Int, who: String) raises -> Int:
+    if q[unsafe_offset=_Q_RULE_GIVEN] == 0:
+        return fem_default_degree(kind, degree)
+    var asked = q[unsafe_offset=_Q_RULE]
+    if asked < 0 or asked > _RULE_MOST:
+        raise _refused(who, "quadrature_degree is from 0 to " + String(_RULE_MOST) + ", got " + String(asked))
+    return asked
+
+
+def _open(a: FnIntPtr, q: FnIntPtr, who: String, degree: Int, bs: Int) raises -> FemRun:
+    """The run of a call over the caller's mesh: its points and cells in the arena, checked."""
+    var points = _arr(a, q, _A_POINTS)
+    var points_there = on_device_array(points)
+    var cells = _arr(a, q, _A_CELLS)
+    var cells_there = on_device_array(cells)
+    if not points.given() or points.rank() < 1 or points.rank() > 2:
+        raise _refused(who, "points holds a row a vertex, (N, dim); (N,) for points on a line")
+    if not cells.given() or cells.rank() != 2:
+        raise _refused(who, "cells holds a row a cell, the numbers of its vertices")
+    var d = points.dims[1] if points.rank() == 2 else 1
+    var vertices = points.dims[0]
+    var count = cells.dims[0]
+    var nv = cells.dims[1]
+    var kind = q[unsafe_offset=_Q_CELL_TYPE] - 1
+    if kind < 0:
+        kind = fem_kind_of(d, nv)
+        if kind < 0:
+            raise _refused(who, "no cell has " + String(nv) + " vertices of " + String(d) + " coordinates: an interval has 2 "
+                           + "of 1, a triangle 3 of 2, a quadrilateral 4 of 2, a tetrahedron 4 of 3, a hexahedron 8 of 3")
+    elif fem_dim(kind) != d or fem_vertices(kind) != nv:
+        raise _refused(who, "a mesh of " + fem_kind_name(kind) + " cells has " + String(fem_vertices(kind)) + " vertices a "
+                       + "cell and points of " + String(fem_dim(kind)) + " coordinates; cells has " + String(nv)
+                       + " and points " + String(d))
+    if vertices < 1 or count < 1:
+        raise _refused(who, "a mesh has at least one vertex and one cell")
+    if degree < 1 or degree > 2:
+        raise _refused(who, "degree is 1 or 2, got " + String(degree))
+    if bs < 1 or bs > 8:
+        raise _refused(who, "block_size is from 1 to 8, got " + String(bs))
+    fem_sized(who, vertices * d)
+    fem_sized(who, count * nv)
+    var el = fem_element(kind, degree)
+    var geo = fem_element(kind, 1)
+    var r = FemRun(el, geo, bs, _rule_degree(q, kind, degree, who))
+    var points_at = r.take(points.address, vertices * d, points_there)
+    var cells_at = r.take(cells.address, count * nv, cells_there)
+    r.mesh(points_at, vertices, cells_at, count)
+    return r^
+
+
+def _put(mut r: FemRun, mut fields: FnResult, mut answers: LentAnswers, which: Int, shape: List[Int], part: FemPart,
+         dtype: Int) raises:
+    """Field `which` of the RESULT: the numbers of `part`, on the device where the call was lent an array."""
+    var to = answers.alloc(fields, which, shape)
+    r.give(part, to, answers.there, dtype)
+
+
+def _mesh_answer(mut r: FemRun, points: FemPart, cells: FemPart, facets: FemPart, tags: FemPart) raises -> Int:
+    """A mesh by its arrays."""
+    var kind = r.get(FQ_KIND)
+    var d = r.get(FQ_D)
+    var nv = r.get(FQ_NV)
+    var nfv = fem_facet_vertices(kind)
+    var names: List[String] = [String("points"), String("cells"), String("facets"), String("facet_tags"), String("cell_type")]
+    var dtypes: List[Int] = [FN_F32, FN_I32, FN_I32, FN_I32, FN_TEXT]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 0, [points.count // d, d], points, MEMBER_F32)
+    _put(r, fields, answers, 1, [cells.count // nv, nv], cells, MEMBER_I32)
+    _put(r, fields, answers, 2, [facets.count // nfv, nfv], facets, MEMBER_I32)
+    _put(r, fields, answers, 3, [tags.count], tags, MEMBER_I32)
+    answers.give(fields)
+    var kinds: List[String] = [fem_kind_name(kind)]
+    fields.fields.append(field_text(String("cell_type"), kinds))
+    return fields.mint()
+
+
+# ---------------------------------------------------------------- the meshes
+
+
+def _create(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """create_interval, create_rectangle, create_box."""
+    var names: List[String] = [String("create_interval"), String("create_rectangle"), String("create_box")]
+    var who = names[operation].copy()
+    var kind = FK_INTERVAL
+    var asked = q[unsafe_offset=_Q_CELL_TYPE] - 1
+    if operation == FEM_CREATE_RECTANGLE:
+        if asked != FK_TRIANGLE and asked != FK_QUADRILATERAL:
+            raise _refused(who, "cell_type is 'triangle' or 'quadrilateral'")
+        kind = asked
+    elif operation == FEM_CREATE_BOX:
+        if asked != FK_TETRAHEDRON and asked != FK_HEXAHEDRON:
+            raise _refused(who, "cell_type is 'tetrahedron' or 'hexahedron'")
+        kind = asked
+    var d = fem_dim(kind)
+    var corners = _arr(a, q, _A_CORNERS)
+    if not corners.given() or corners.count() != 2 * d:
+        raise _refused(who, "points holds the two opposite corners, " + String(2 * d) + " numbers")
+    var box = fn_lent[DType.float64](corners.address, 2 * d)
+    var n: List[Int] = [0, 0, 0]
+    if operation == FEM_CREATE_INTERVAL:
+        n[0] = q[unsafe_offset=_Q_NX]
+    else:
+        var counts = _arr(a, q, _A_COUNTS)
+        if not counts.given() or counts.count() != d:
+            raise _refused(who, "n holds the number of cells along each of the " + String(d) + " axes")
+        var given = fn_lent[DType.int64](counts.address, d)
+        for k in range(d):  # small-loop(the axes)
+            n[k] = Int(given[k])
+    var words = List[UInt64](length=6, fill=dw(0.0))
+    var vertices = 1
+    var boxes = 1
+    for k in range(d):  # small-loop(the axes)
+        if n[k] < 1 or n[k] > 1 << 20:
+            raise _refused(who, "an axis has from 1 to 1048576 cells, got " + String(n[k]))
+        if not (box[d + k] > box[k]) or not (abs(box[k]) <= 3.0e38) or not (abs(box[d + k]) <= 3.0e38):
+            raise _refused(who, "the second corner is above the first on every axis, and both are finite float32 numbers")
+        words[k] = dw(box[k])
+        words[3 + k] = dw(box[d + k])
+        vertices *= n[k] + 1
+        boxes *= n[k]
+    var cut = fem_grid_cells(kind, q[unsafe_offset=_Q_DIAGONAL] != 0)
+    var nv = fem_vertices(kind)
+    var per = len(cut) // nv
+    fem_sized(who, vertices * d)
+    fem_sized(who, boxes * per * nv * 4)
+    var el = fem_element(kind, 1)
+    var r = FemRun(el, el, 1, 1)
+    var table = List[Int32](capacity=len(cut))
+    for k in range(len(cut)):  # small-loop(the cells of one box)
+        table.append(Int32(cut[k]))
+    r.set(FQ_SHAPE, r.put_ints(table^))
+    r.set(FQ_PER, per)
+    r.set(FQ_NX, n[0])
+    r.set(FQ_NY, n[1])
+    r.set(FQ_NZ, n[2])
+    r.set(FQ_BOX, r.put_words(words^))
+    var cells = boxes * per
+    var points_at = r.m.take_ints(vertices * d)
+    var cells_at = r.m.take_ints(cells * nv)
+    r.set(FQ_POINTS, points_at)
+    r.set(FQ_VERTS_N, vertices)
+    r.set(FQ_CELLS, cells_at)
+    r.set(FQ_CELLS_N, cells)
+    r.step[FE_GRID_POINTS](vertices, 16 * vertices * d)
+    r.step[FE_GRID_CELLS](cells, 8 * cells * nv)
+    var edge = r.boundary(True)
+    return _mesh_answer(r, FemPart(points_at, vertices * d), FemPart(cells_at, cells * nv), edge[0], edge[1])
+
+
+def _create_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("create_mesh")
+    var r = _open(a, q, who, 1, 1)
+    var cells = r.get(FQ_CELLS_N)
+    if fem_is_simplex(r.get(FQ_KIND)):
+        r.step[FE_ORIENT](cells, 64 * cells, r.get(FQ_CELLS))
+    var edge = r.boundary(False)
+    _checked(r, who)
+    return _mesh_answer(r, FemPart(r.get(FQ_POINTS), r.get(FQ_VERTS_N) * r.get(FQ_D)),
+                        FemPart(r.get(FQ_CELLS), cells * r.get(FQ_NV)), edge[0], edge[1])
+
+
+def _narrow(values: List[Int]) -> List[Int32]:
+    var got = List[Int32](capacity=len(values))
+    for k in range(len(values)):  # small-loop(an element's table)
+        got.append(Int32(values[k]))
+    return got^
+
+
+def _given_facets(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises -> Bool:
+    """The caller's facets and their tags into the arena and the description; False: none were given."""
+    var facets = _arr(a, q, _A_FACETS)
+    var facets_there = on_device_array(facets)
+    if not facets.given():
+        return False
+    var nfv = r.nfv
+    var fits = (facets.rank() == 2 and facets.dims[1] == nfv) or (facets.rank() == 1 and nfv == 1)
+    if not fits:
+        raise _refused(who, "facets holds a row a facet, the numbers of its " + String(nfv) + " vertices")
+    var count = facets.dims[0]
+    fem_sized(who, count * nfv)
+    var at = r.take(facets.address, count * nfv, facets_there)
+    var tags = _arr(a, q, _A_TAGS)
+    var tags_there = on_device_array(tags)
+    var tags_at = 0
+    if tags.given():
+        if tags.count() != count or tags.rank() > 1:
+            raise _refused(who, "facet_tags holds one number a facet: " + String(count) + ", not " + String(tags.count()))
+        tags_at = r.take(tags.address, count, tags_there)
+    else:
+        tags_at = r.put_ints(List[Int32](length=count, fill=Int32(1)))
+    r.set(FQ_FACETS, at)
+    r.set(FQ_FACETS_N, count)
+    r.set(FQ_TAGS, tags_at)
+    return True
+
+
+def _refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """Every cell cut by halving its edges: the nodes of the degree 2 element are the new mesh's vertices."""
+    var who = String("refine")
+    var r = _open(a, q, who, 2, 1)
+    var kind = r.get(FQ_KIND)
+    var nv = r.get(FQ_NV)
+    var cells = r.get(FQ_CELLS_N)
+    r.number()
+    var nodes = r.nodes()
+    var points = r.node_points()
+    var el = fem_element(kind, 2)
+    var cut = fem_children(el)
+    var per = len(cut) // nv
+    r.set(FQ_CHILD, r.put_ints(_narrow(cut)))
+    r.set(FQ_NCHILD, per)
+    var made = r.children(per)
+    var facets = FemPart(0, 0)
+    var tags = FemPart(0, 0)
+    var with_facets = _given_facets(r, a, q, who)
+    if with_facets:
+        var count = r.get(FQ_FACETS_N)
+        r.step[FE_CHECK_INDEX](count, 2 * count * r.nfv, r.get(FQ_FACETS), r.nfv, r.get(FQ_VERTS_N))
+        var halves = fem_facet_children(r.nfv)
+        var each = len(halves) // (2 * r.nfv)
+        r.set(FQ_FCHILD, r.put_ints(_narrow(halves)))
+        r.set(FQ_NFCHILD, each)
+        var found = r.facet_children(each)
+        facets = found[0]
+        tags = found[1]
+    _checked(r, who)
+    # the new mesh, for the order of its simplices' vertices and, where no facets were given, its boundary
+    r.set(FQ_POINTS, points.at)
+    r.set(FQ_VERTS_N, nodes)
+    r.set(FQ_CELLS, made.at)
+    r.set(FQ_CELLS_N, cells * per)
+    if fem_is_simplex(kind):
+        r.step[FE_ORIENT](cells * per, 64 * cells * per, made.at)
+    if not with_facets:
+        var edge = r.boundary(False)
+        facets = edge[0]
+        tags = edge[1]
+    _checked(r, who)
+    return _mesh_answer(r, points, made, facets, tags)
+
+
+# ---------------------------------------------------------------- the spaces
+
+
+def _space(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String, degree: Int) raises:
+    """The element's nodes on every cell: the caller's dofmap, the cells' own vertices (degree 1), or numbered here."""
+    var given = _arr(a, q, _A_DOFMAP)
+    var given_there = on_device_array(given)
+    var cells = r.get(FQ_CELLS_N)
+    if given.given():
+        if given.rank() != 2 or given.dims[0] != cells or given.dims[1] != r.nb:
+            raise _refused(who, "dofmap holds the " + String(r.nb) + " nodes of each of the " + String(cells)
+                           + " cells, as fem.function_space answers it")
+        var at = r.take(given.address, cells * r.nb, given_there)
+        r.step[FE_CHECK_INDEX](cells, 2 * cells * r.nb, at, r.nb, 2147483647)
+        var most = r.zeros(1)
+        r.step[FE_MOST](cells * r.nb, cells * r.nb, at, most)
+        r.set(FQ_DOFMAP, at)
+        r.set(FQ_NODES_N, Int(r.m.run.ints(most, 1)[0]) + 1)
+    elif degree == 2:
+        r.number()
+        _ = r.nodes()
+
+
+def _function_space(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("function_space")
+    var degree = q[unsafe_offset=_Q_DEGREE]
+    var r = _open(a, q, who, degree, 1)
+    var cells = r.get(FQ_CELLS_N)
+    var count = r.get(FQ_VERTS_N)
+    if degree == 2:
+        r.number()
+        count = r.nodes()
+    var points = r.node_points()
+    _checked(r, who)
+    var names: List[String] = [String("dofmap"), String("dof_points"), String("num_dofs")]
+    var dtypes: List[Int] = [FN_I32, FN_F32, FN_I64]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 0, [cells, r.nb], FemPart(r.get(FQ_DOFMAP), cells * r.nb), MEMBER_I32)
+    _put(r, fields, answers, 1, [count, r.get(FQ_D)], points, MEMBER_F32)
+    answers.give(fields)
+    fields.alloc_ints(2, List[Int](), [count])
+    return fields.mint()
+
+
+def _tagged(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
+    """The facets a boundary form or locate_dofs reads: those with the tag, or all of those given."""
+    if not _given_facets(r, a, q, who):
+        raise _refused(who, "facets is needed: the facets of the boundary, as fem.create_mesh answers them")
+    var every = q[unsafe_offset=_Q_TAG_GIVEN] == 0
+    if not every and a[unsafe_offset=_A_TAGS] == 0:
+        raise _refused(who, "tag names facets by facet_tags, which is None")
+    r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), q[unsafe_offset=_Q_TAG], every)
+
+
+def _locate(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("locate_dofs")
+    var degree = q[unsafe_offset=_Q_DEGREE]
+    var bs = q[unsafe_offset=_Q_BS]
+    var r = _open(a, q, who, degree, 1)
+    _space(r, a, q, who, degree)
+    _tagged(r, a, q, who)
+    var component = q[unsafe_offset=_Q_COMPONENT] if q[unsafe_offset=_Q_COMPONENT_GIVEN] != 0 else -1
+    if component >= bs:
+        raise _refused(who, "component " + String(component) + " of unknowns with block_size " + String(bs))
+    var found = r.marked(bs, component)
+    _checked(r, who)
+    var names: List[String] = [String("dofs")]
+    var dtypes: List[Int] = [FN_I32]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 0, [found.count], found, MEMBER_I32)
+    answers.give(fields)
+    return fields.mint()
+
+
+def _quadrature(q: FnIntPtr) raises -> Int:
+    var who = String("quadrature")
+    var kind = q[unsafe_offset=_Q_CELL_TYPE] - 1
+    var degree = q[unsafe_offset=_Q_DEGREE]
+    if kind < 0:
+        raise _refused(who, "cell_type is needed")
+    if degree < 0 or degree > _RULE_MOST:
+        raise _refused(who, "degree is from 0 to " + String(_RULE_MOST) + ", got " + String(degree))
+    var shape = fem_cell_shape(kind)
+    var rule = fem_rule(shape, fem_gauss_count(shape, degree))
+    var d = fem_dim(kind)
+    var count = rule.count()
+    var names: List[String] = [String("points"), String("weights")]
+    var dtypes: List[Int] = [FN_F64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    var points = fn_lent[DType.uint64](fields.alloc(0, [count, d]), count * d)
+    var weights = fn_lent[DType.uint64](fields.alloc(1, [count]), count)
+    for k in range(count):  # small-loop(the rule's points)
+        for j in range(d):  # small-loop(the axes)
+            points[k * d + j] = rule.points[3 * k + j]
+        weights[k] = rule.weights[k]
+    return fields.mint()
+
+
+def _tabulate(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("tabulate")
+    var kind = q[unsafe_offset=_Q_CELL_TYPE] - 1
+    var degree = q[unsafe_offset=_Q_DEGREE]
+    if kind < 0:
+        raise _refused(who, "cell_type is needed")
+    if degree < 1 or degree > 2:
+        raise _refused(who, "degree is 1 or 2, got " + String(degree))
+    var d = fem_dim(kind)
+    var x = _arr(a, q, _A_POINTS)
+    var x_there = on_device_array(x)
+    var fits = x.given() and ((x.rank() == 2 and x.dims[1] == d) or (x.rank() == 1 and d == 1))
+    if not fits:
+        raise _refused(who, "points holds a row a point of the reference cell, (P, " + String(d) + ")")
+    var count = x.dims[0]
+    var el = fem_element(kind, degree)
+    var geo = fem_element(kind, 1)
+    var r = FemRun(el, geo, 1, 0)
+    fem_sized(who, count * r.nb * d)
+    var at = r.take(x.address, count * d, x_there)
+    r.step[FE_CHECK_NUMBERS](count * d, count * d, at)
+    var values = r.m.take_ints(count * r.nb)
+    var slopes = r.m.take_ints(count * r.nb * d)
+    r.step[FE_TABULATE](count, 64 * count * r.nb, at, values, slopes)
+    _checked(r, who)
+    var names: List[String] = [String("values"), String("gradients")]
+    var dtypes: List[Int] = [FN_F32, FN_F32]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 0, [count, r.nb], FemPart(values, count * r.nb), MEMBER_F32)
+    _put(r, fields, answers, 1, [count, r.nb, d], FemPart(slopes, count * r.nb * d), MEMBER_F32)
+    answers.give(fields)
+    return fields.mint()
+
+
+# ---------------------------------------------------------------- the forms
+
+
+def _field(mut r: FemRun, k: Int, a: FnIntPtr, q: FnIntPtr, comps: Int, who: String, name: String) raises -> Tuple[Int, Int]:
+    """Coefficient array k of the request: (how it is given (FM_*), where it stands in the arena). `comps` numbers a place:
+    one number for all the mesh, one a cell, or one a vertex."""
+    var x = _arr(a, q, k)
+    var x_there = on_device_array(x)
+    if not x.given():
+        return (FM_NONE, 0)
+    var cells = r.get(FQ_CELLS_N)
+    var vertices = r.get(FQ_VERTS_N)
+    var on = q[unsafe_offset=_Q_ON]
+    var count = x.count()
+    var mode = -1
+    if x.rank() <= 1 and count == comps:
+        mode = FM_CONSTANT
+    elif (x.rank() == 1 and comps == 1) or (x.rank() == 2 and x.dims[1] == comps):
+        var rows = x.dims[0]
+        if rows == cells and rows == vertices and on == 0:
+            raise _refused(who, name + " has " + String(rows) + " rows, and the mesh as many cells as vertices: say "
+                           + "coefficient_on='cells' or 'vertices'")
+        if rows == cells and on != 2:
+            mode = FM_CELL
+        elif rows == vertices and on != 1:
+            mode = FM_VERTEX
+    if mode < 0:
+        raise _refused(who, name + " is " + ("one number" if comps == 1 else String(comps) + " numbers") + " for all the mesh, "
+                       + "for each of the " + String(cells) + " cells or for each of the " + String(vertices) + " vertices")
+    var at = r.take(x.address, count, x_there)
+    r.step[FE_CHECK_NUMBERS](count, count, at)
+    return (mode, at)
+
+
+def _form_run(a: FnIntPtr, q: FnIntPtr, who: String) raises -> FemRun:
+    """The run of a form: the mesh, the space, the coefficients, the tagged facets and the program's values."""
+    var form = q[unsafe_offset=_Q_FORM]
+    var degree = q[unsafe_offset=_Q_DEGREE]
+    var bs = q[unsafe_offset=_Q_BS]
+    var d = q[unsafe_offset=10 * _A_POINTS + 3] if q[unsafe_offset=10 * _A_POINTS + 1] == 2 else 1
+    if form == _F_ELASTICITY:
+        if bs != 1 and bs != d:
+            raise _refused(who, "'elasticity' has one unknown a coordinate, " + String(d) + " a node; block_size is "
+                           + String(bs))
+        bs = d
+    if form == _F_ADVECTION and bs != 1:
+        raise _refused(who, "'advection' is a form of one unknown a node; block_size is " + String(bs))
+    var r = _open(a, q, who, degree, bs)
+    _space(r, a, q, who, degree)
+    var over_facets = form == _F_ROBIN or form == _F_NEUMANN
+    var comps = bs if form == _F_SOURCE or form == _F_NEUMANN else 1
+    var held = _field(r, _A_COEF, a, q, comps, who, String("coefficient"))
+    r.coefficient(held[0], held[1], comps)
+    if form == _F_ELASTICITY:
+        var lam = _field(r, _A_LAM, a, q, 1, who, String("lmbda"))
+        r.set(FQ_LAM_MODE, lam[0])
+        r.set(FQ_LAM, lam[1])
+    elif a[unsafe_offset=_A_LAM] != 0:
+        raise _refused(who, "lmbda is read by 'elasticity' alone")
+    if form == _F_ADVECTION:
+        var vel = _field(r, _A_VEL, a, q, d, who, String("velocity"))
+        if vel[0] == FM_NONE:
+            raise _refused(who, "'advection' needs velocity")
+        r.set(FQ_VEL_MODE, vel[0])
+        r.set(FQ_VEL, vel[1])
+    elif a[unsafe_offset=_A_VEL] != 0:
+        raise _refused(who, "velocity is read by 'advection' alone")
+    if over_facets:
+        _tagged(r, a, q, who)
+    else:
+        if a[unsafe_offset=_A_FACETS] != 0 or a[unsafe_offset=_A_TAGS] != 0 or q[unsafe_offset=_Q_TAG_GIVEN] != 0:
+            raise _refused(who, "facets, facet_tags and tag are read by 'robin' and 'neumann' alone")
+        r.tagged_none()
+    var handle = q[unsafe_offset=_Q_PROGRAM]
+    var args = _arr(a, q, _A_ARGS)
+    var args_there = on_device_array(args)
+    if handle != 0:
+        var wrong = String("program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
+        var plan = opt_objective_plan(handle, String("mojolearn.fem.") + who, wrong)
+        var numbers = args.count() if args.given() else 0
+        if um_plan_header(plan, UH_NIN) < 1 or um_plan_header(plan, uh_in_size(0)) != d:
+            raise _refused(who, "the program's first input is the point, " + String(d) + " values")
+        if um_plan_header(plan, UH_D) - d != numbers:
+            raise _refused(who, "args holds " + String(numbers) + " numbers; the program takes "
+                           + String(um_plan_header(plan, UH_D) - d) + " after the point")
+        if um_plan_header(plan, UH_OUTN) != 1:
+            raise _refused(who, "the program answers one number at a point, not " + String(um_plan_header(plan, UH_OUTN)))
+        var args_at = r.take(args.address, numbers, args_there)
+        r.step[FE_CHECK_NUMBERS](numbers, numbers, args_at)
+        r.program(plan^, args_at, numbers, over_facets)
+    elif args.given():
+        raise _refused(who, "args are the numbers of program, which is None")
+    return r^
+
+
+def _matrix_of(mut r: FemRun, form: Int) raises -> FemMatrix:
+    if form == _F_MASS:
+        return r.matrix[FE_MASS]()
+    if form == _F_STIFFNESS:
+        return r.matrix[FE_STIFFNESS]()
+    if form == _F_ADVECTION:
+        return r.matrix[FE_ADVECTION]()
+    if form == _F_ELASTICITY:
+        return r.matrix[FE_ELASTICITY]()
+    return r.matrix[FE_ROBIN]()
+
+
+def _entries_of(mut r: FemRun, form: Int) raises -> _At:
+    if form == _F_MASS:
+        return r.entries[FE_MASS]()
+    if form == _F_STIFFNESS:
+        return r.entries[FE_STIFFNESS]()
+    if form == _F_ADVECTION:
+        return r.entries[FE_ADVECTION]()
+    if form == _F_ELASTICITY:
+        return r.entries[FE_ELASTICITY]()
+    return r.entries[FE_ROBIN]()
+
+
+def _pull_of(mut r: FemRun, form: Int, grad: Int) raises:
+    if form == _F_MASS:
+        r.pull[FE_MASS_PULL](grad)
+    elif form == _F_STIFFNESS:
+        r.pull[FE_STIFFNESS_PULL](grad)
+    elif form == _F_ADVECTION:
+        r.pull[FE_ADVECTION_PULL](grad)
+    elif form == _F_ELASTICITY:
+        r.pull[FE_ELASTICITY_PULL](grad)
+    elif form == _F_ROBIN:
+        r.pull[FE_ROBIN_PULL](grad)
+    elif form == _F_SOURCE:
+        r.pull[FE_SOURCE_PULL](grad)
+    else:
+        r.pull[FE_NEUMANN_PULL](grad)
+
+
+def _matrix_form(q: FnIntPtr, who: String) raises -> Int:
+    var form = q[unsafe_offset=_Q_FORM]
+    if form < _F_MASS or form > _F_ROBIN:
+        raise _refused(who, "form is 'mass', 'stiffness', 'advection', 'elasticity' or 'robin'")
+    return form
+
+
+def _assemble_matrix(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("assemble_matrix")
+    var form = _matrix_form(q, who)
+    var r = _form_run(a, q, who)
+    var made = _matrix_of(r, form)
+    if form == _F_ROBIN:
+        r.hits()
+    _checked(r, who)
+    var names: List[String] = [String("format"), String("shape"), String("nnz"), String("data"), String("indices"),
+                               String("indptr")]
+    var dtypes: List[Int] = [FN_TEXT, FN_I64, FN_I64, FN_F32, FN_I32, FN_I32]
+    var fields = FnResult(names^, dtypes^)
+    var formats: List[String] = [String("csr")]
+    fields.fields.append(field_text(String("format"), formats))
+    fields.alloc_ints(1, [2], [made.n, made.n])
+    fields.alloc_ints(2, List[Int](), [made.nnz])
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 3, [made.nnz], FemPart(made.data, made.nnz), MEMBER_F32)
+    _put(r, fields, answers, 4, [made.nnz], FemPart(made.indices, made.nnz), MEMBER_I32)
+    _put(r, fields, answers, 5, [made.n + 1], FemPart(made.indptr, made.n + 1), MEMBER_I32)
+    answers.give(fields)
+    return fields.mint()
+
+
+def _assemble_vector(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("assemble_vector")
+    var form = q[unsafe_offset=_Q_FORM]
+    if form != _F_SOURCE and form != _F_NEUMANN:
+        raise _refused(who, "form is 'source' or 'neumann'")
+    var r = _form_run(a, q, who)
+    var made = FemPart(0, 0)
+    if form == _F_SOURCE:
+        made = r.vector[FE_SOURCE]()
+    else:
+        made = r.vector[FE_NEUMANN]()
+        r.hits()
+    _checked(r, who)
+    var names: List[String] = [String("b")]
+    var dtypes: List[Int] = [FN_F32]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 0, [made.count], made, MEMBER_F32)
+    answers.give(fields)
+    return fields.mint()
+
+
+def _operator(n: Int, cells: Int, order: Int, var gather: List[Int32], var numbers: List[Int32]) raises -> List[UInt32]:
+    """G^T B G as a linear operator's words: G takes the unknowns to every cell's own (one 1 a row), B is the cells'
+    matrices side by side on the diagonal. No matrix of the mesh is made, and no sum of entries."""
+    var rows = cells * n
+    var one_each = List[Int32](length=rows + 1, fill=Int32(0))
+    var block_rows = List[Int32](length=rows + 1, fill=Int32(0))
+    var block_cols = List[Int32](length=rows * n, fill=Int32(0))
+    var ones = List[Float32](length=rows, fill=Float32(1))
+
+    def count_up(k: Int) {mut one_each, mut block_rows, imm n}:
+        one_each[k] = Int32(k)
+        block_rows[k] = Int32(k * n)
+
+    host_items(count_up, rows + 1, 2 * (rows + 1))
+
+    def columns(k: Int) {mut block_cols, imm n}:
+        block_cols[k] = Int32((k // (n * n)) * n + k % n)
+
+    host_items(columns, rows * n, 4 * rows * n)
+    var g = operator_matrix(rows, order, rows, Int(one_each.unsafe_ptr()), Int(gather.unsafe_ptr()), Int(ones.unsafe_ptr()))
+    var b = operator_matrix(rows, rows, rows * n, Int(block_rows.unsafe_ptr()), Int(block_cols.unsafe_ptr()),
+                            Int(numbers.unsafe_ptr()))
+    _ = len(one_each)  # read through their addresses above
+    _ = len(block_rows)
+    _ = len(block_cols)
+    _ = len(ones)
+    _ = len(gather)
+    _ = len(numbers)
+    var bg = operator_product(OperatorView(Int(b.unsafe_ptr()), len(b)), OperatorView(Int(g.unsafe_ptr()), len(g)))
+    var turned = operator_turned(OperatorView(Int(g.unsafe_ptr()), len(g)))
+    var whole = operator_product(OperatorView(Int(turned.unsafe_ptr()), len(turned)), OperatorView(Int(bg.unsafe_ptr()), len(bg)))
+    _ = len(g)  # read through their addresses above
+    _ = len(b)
+    _ = len(bg)
+    _ = len(turned)
+    return whole^
+
+
+def _assemble_operator(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("assemble_operator")
+    var form = _matrix_form(q, who)
+    var r = _form_run(a, q, who)
+    var given = _entries_of(r, form)
+    if form == _F_ROBIN:
+        r.hits()
+    var gather = r.gather_map()
+    var numbers = r.narrow(given.value, given.count)
+    _checked(r, who)
+    var n = r.nb * r.get(FQ_BS)
+    var order = r.get(FQ_NODES_N) * r.get(FQ_BS)
+    var words = _operator(n, r.get(FQ_CELLS_N), order, r.m.run.ints(gather.at, gather.count),
+                          r.m.run.ints(numbers.at, numbers.count))
+    var names: List[String] = [String("operator"), String("shape")]
+    var dtypes: List[Int] = [FN_U32, FN_I64]
+    var fields = FnResult(names^, dtypes^)
+    fn_lent[DType.uint32](fields.alloc(0, [len(words)]), len(words)).copy_from(Span(words))
+    fields.alloc_ints(1, [2], [order, order])
+    return fields.mint()
+
+
+def _bar(mut r: FemRun, mut fields: FnResult, mut answers: LentAnswers, which: Int, shape: List[Int], part: FemPart) raises:
+    """A gradient the size of what was given; of what was not given, one zero."""
+    if part.count > 0:
+        _put(r, fields, answers, which, shape, part, MEMBER_F32)
+        return
+    fn_lent[DType.float32](fields.alloc(which, [1]), 1)[0] = Float32(0)
+
+
+def _assemble_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """The gradient of a matrix's stored values or of a vector, back to what the form was assembled from."""
+    var who = String("assemble_vjp")
+    var form = q[unsafe_offset=_Q_FORM]
+    if form < _F_MASS or form > _F_NEUMANN:
+        raise _refused(who, "form is one of assemble_matrix's or of assemble_vector's")
+    var r = _form_run(a, q, who)
+    var over_facets = form == _F_ROBIN or form == _F_NEUMANN
+    var order = r.get(FQ_NODES_N) * r.get(FQ_BS)
+    var matrix = form <= _F_ROBIN
+    var wanted = r.places() if matrix else order
+    var grad = _arr(a, q, _A_GRAD)
+    var grad_there = on_device_array(grad)
+    if not grad.given() or grad.count() != wanted:
+        raise _refused(who, "grad holds one number for each of the " + String(wanted) + (" stored entries of the matrix"
+                       if matrix else " numbers of the vector") + ", not " + String(grad.count()))
+    var grad_at = r.take(grad.address, wanted, grad_there)
+    r.step[FE_CHECK_NUMBERS](wanted, wanted, grad_at)
+    _pull_of(r, form, grad_at)
+    var args_bar = FemPart(0, 0)
+    if r.get(FQ_PROGRAM) != 0:
+        args_bar = r.program_back(over_facets)
+    var coef_bar = r.field_back(r.get(FQ_COEF_MODE), r.get(FQ_CBAR), r.get(FQ_COEF_COMPS))
+    var lam_bar = r.field_back(r.get(FQ_LAM_MODE), r.get(FQ_LBAR), 1)
+    var vel_bar = r.field_back(r.get(FQ_VEL_MODE), r.get(FQ_VBAR), r.get(FQ_D))
+    var points_bar = r.points_back()
+    _checked(r, who)
+    var names: List[String] = [String("coefficient"), String("lmbda"), String("velocity"), String("points"), String("args")]
+    var dtypes: List[Int] = [FN_F32, FN_F32, FN_F32, FN_F32, FN_F32]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    var slots: List[Int] = [_A_COEF, _A_LAM, _A_VEL, _A_POINTS, _A_ARGS]
+    var bars: List[FemPart] = [coef_bar, lam_bar, vel_bar, points_bar, args_bar]
+    for k in range(5):  # small-loop(the gradients answered)
+        var like = _arr(a, q, slots[k])
+        _bar(r, fields, answers, k, like.dims, bars[k])
+    answers.give(fields)
+    return fields.mint()
+
+
+# ---------------------------------------------------------------- a constrained system
+
+
+def _dirichlet(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    var who = String("dirichlet_bc")
+    var rows = q[unsafe_offset=10 * _A_MATRIX + 2]
+    var cols = q[unsafe_offset=10 * _A_MATRIX + 3]
+    if a[unsafe_offset=_A_MATRIX] == 0 or (q[unsafe_offset=10 * _A_MATRIX] & SPARSE_LAYOUT_BIT) == 0:
+        raise _refused(who, "A is a csr matrix, as fem.assemble_matrix answers it: its pattern is kept, and a dense matrix "
+                       + "has none")
+    var d = sparse_desc_read(a[unsafe_offset=_A_MATRIX], rows, cols, who)
+    if d.layout != SPARSE_CSR or rows != cols:
+        raise _refused(who, "A is a square csr matrix, as fem.assemble_matrix answers it")
+    if d.nnz > 0 and d.data == 0:
+        raise _refused(who, "A needs its stored values")
+    var held = sparse_admit_csr32(d, who, True, False, False)
+    var n = rows
+    var nnz = held.nnz
+    var el = fem_element(FK_INTERVAL, 1)
+    var r = FemRun(el, el, 1, 0)
+    var indptr = r.take(held.block[0], n + 1, False)
+    var indices = r.take(held.block[1], nnz, False)
+    var data = r.take(held.block[2], nnz, False)
+    _ = held^  # read through its addresses above
+    var b = _arr(a, q, _A_GRAD)
+    var b_there = on_device_array(b)
+    if not b.given() or b.count() != n:
+        raise _refused(who, "b holds one number for each of A's " + String(n) + " rows")
+    var b_at = r.take(b.address, n, b_there)
+    var dofs = _arr(a, q, _A_DOFS)
+    var dofs_there = on_device_array(dofs)
+    if not dofs.given() or dofs.rank() > 1:
+        raise _refused(who, "dofs holds the numbers of the unknowns to hold, as fem.locate_dofs answers them")
+    var count = dofs.count()
+    var dofs_at = r.take(dofs.address, count, dofs_there)
+    var values = _arr(a, q, _A_VALUES)
+    var values_there = on_device_array(values)
+    var given = 0
+    var values_at = 0
+    if values.given():
+        if values.count() == 1:
+            given = 1
+        elif values.count() == count and values.rank() <= 1:
+            given = 2
+        else:
+            raise _refused(who, "values is one number, or one for each of the " + String(count) + " unknowns of dofs")
+        values_at = r.take(values.address, values.count(), values_there)
+        r.step[FE_CHECK_NUMBERS](values.count(), values.count(), values_at)
+    r.step[FE_CHECK_NUMBERS](n, n, b_at)
+    r.step[FE_CHECK_NUMBERS](nnz, nnz, data)
+    var made = r.constrained(FemMatrix(indptr, indices, data, nnz, n), b_at, FemPart(dofs_at, count), values_at, given)
+    _checked(r, who)
+    if Int(r.m.run.ints(r.most_at, 1)[0]) > 1:
+        raise _refused(who, "dofs names an unknown twice")
+    var names: List[String] = [String("data"), String("b")]
+    var dtypes: List[Int] = [FN_F32, FN_F32]
+    var fields = FnResult(names^, dtypes^)
+    var answers = LentAnswers(r.lent)
+    _put(r, fields, answers, 0, [nnz], made[0], MEMBER_F32)
+    _put(r, fields, answers, 1, [n], made[1], MEMBER_F32)
+    answers.give(fields)
+    return fields.mint()
+
+
+def fem_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                    sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.fem.functions.v1" (module note)."""
+    try:
+        if na != FEM_FN_ADDRESSES or np != FEM_FN_INTS or nf != FEM_FN_FLOATS or not aa or not pp or not ff or not result:
+            raise Error("RuntimeError: mojolearn.fem entry: the request layout differs")
+        if operation < 0 or operation >= FEM_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn.fem entry: unknown operation " + String(operation))
+        var a = FnIntPtr(unsafe_from_address=aa)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        var handle: Int
+        if operation <= FEM_CREATE_BOX:
+            handle = _create(operation, a, q)
+        elif operation == FEM_CREATE_MESH:
+            handle = _create_mesh(a, q)
+        elif operation == FEM_REFINE:
+            handle = _refine(a, q)
+        elif operation == FEM_FUNCTION_SPACE:
+            handle = _function_space(a, q)
+        elif operation == FEM_LOCATE_DOFS:
+            handle = _locate(a, q)
+        elif operation == FEM_QUADRATURE:
+            handle = _quadrature(q)
+        elif operation == FEM_TABULATE:
+            handle = _tabulate(a, q)
+        elif operation == FEM_ASSEMBLE_MATRIX:
+            handle = _assemble_matrix(a, q)
+        elif operation == FEM_ASSEMBLE_VECTOR:
+            handle = _assemble_vector(a, q)
+        elif operation == FEM_ASSEMBLE_OPERATOR:
+            handle = _assemble_operator(a, q)
+        elif operation == FEM_ASSEMBLE_VJP:
+            handle = _assemble_vjp(a, q)
+        else:
+            handle = _dirichlet(a, q)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

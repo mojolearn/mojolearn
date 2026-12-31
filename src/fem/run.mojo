@@ -26,7 +26,7 @@ from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepInts, step_kernel
 from formats.sparse_make_body import MK_KEY_LINE, scan_room
-from formats.sparse_make_run import SparseMaker, _At, count_checked
+from formats.sparse_make_run import SparseMaker, _At
 from fem.cells import FemBody
 from fem.program import fem_program_item, fem_program_kernel
 from fem.reference import (
@@ -50,6 +50,14 @@ from usermodel.arith import ufp, word_int
 from usermodel.words import UH_SLOTS
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
+comptime _MOST = 2147483646
+
+
+def fem_sized(who: String, count: Int) raises:
+    """A count of words that one call's 32-bit places hold, or the refusal."""
+    if count < 0 or count > _MOST:
+        raise Error("ValueError: mojolearn.fem." + who + ": " + String(count) + " numbers are more than one call's 32-bit "
+                    + "places hold; cut the mesh in parts")
 
 
 struct FemMatrix(ImplicitlyCopyable, Movable):
@@ -93,6 +101,8 @@ struct FemRun(Movable):
     var args_count: Int
     #: where the greatest count of an unknown's constraints stands (`constrained`)
     var most_at: Int
+    #: an array of the call was lent where it lies on the device: the answers stay there
+    var lent: Bool
 
     def __init__(out self, el: FemElement, geo: FemElement, bs: Int, qdegree: Int) raises:
         """The element `el` over the cell whose degree 1 element is `geo`, `bs` unknowns a node, rules exact to `qdegree`."""
@@ -145,6 +155,7 @@ struct FemRun(Movable):
         self.args_at = 0
         self.args_count = 0
         self.most_at = 0
+        self.lent = False
         self.spec = spec^
         self.stale = False
         self.m = SparseMaker(ints^, words^, 0, 0, True)
@@ -207,6 +218,8 @@ struct FemRun(Movable):
         var at = self.m.take_ints(count)
         if count < 1 or address == 0:
             return at
+        if lent:
+            self.lent = True
         comptime if _DEVICE:
             var own = self.m.run.on_i[0].create_sub_buffer[DType.int32](at, count)
             if lent:
@@ -220,6 +233,30 @@ struct FemRun(Movable):
             _ = own^
         else:
             fn_lent[DType.int32](Int(self.m.run.i.unsafe_ptr()) + 4 * at, count).copy_from(fn_lent[DType.int32](address, count))
+        return at
+
+    def put_words(mut self, var values: List[UInt64]) raises -> Int:
+        """A few 64-bit words of the host's into the arena: their word at. Waits."""
+        var count = len(values)
+        var at = self.m.take_words(count)
+        if count < 1:
+            return at
+        comptime if _DEVICE:
+            var own = self.m.run.on_u[0].create_sub_buffer[DType.uint64](at, count)
+            self.m.run.ctx[0].enqueue_copy(dst_buf=own, src_ptr=MutPointer[UInt64, MutAnyOrigin](
+                unsafe_from_address=Int(values.unsafe_ptr())))
+            self.m.run.ctx[0].synchronize()
+            _ = own^  # a view, read by the copy the wait ended
+            _ = len(values)
+        else:
+            for k in range(count):  # small-loop(a few numbers of the host's)
+                self.m.run.u[at + k] = values[k]
+        return at
+
+    def put_ints(mut self, var values: List[Int32]) raises -> Int:
+        """A small table of the host's into the arena: where it stands. Waits."""
+        var at = self.take(Int(values.unsafe_ptr()), len(values), False)
+        _ = len(values)  # read through its address above
         return at
 
     def give(mut self, part: FemPart, address: Int, there: Bool, dtype: Int) raises:
@@ -296,7 +333,7 @@ struct FemRun(Movable):
         item's rank, and how many there are."""
         var cells = self.spec[FQ_CELLS_N]
         var n = cells * self.spec[FQ_NE]
-        count_checked("function_space", n)
+        fem_sized("function_space", n)
         var key = self.m.take_words(n)
         self.set(FQ_EKEY, key)
         self.step[FE_EDGE_KEY](n, 8 * n)
@@ -325,7 +362,7 @@ struct FemRun(Movable):
         self.set(FQ_DOFMAP, to)
         self.step[FE_DOFMAP](cells, 4 * cells * self.nb)
         var count = self.spec[FQ_VERTS_N] + self.spec[FQ_EUNIQUE] + self.spec[FQ_FUNIQUE] + self.spec[FQ_INNER] * cells
-        count_checked("function_space", count * 3)
+        fem_sized("function_space", count * 3)
         self.set(FQ_NODES_N, count)
         return count
 
@@ -386,7 +423,7 @@ struct FemRun(Movable):
     def boundary(mut self, grid: Bool) raises -> Tuple[FemPart, FemPart]:
         """(the facets that one cell alone has, their tags): 1, or (`grid`) the side of the box they lie on."""
         var n = self.spec[FQ_CELLS_N] * self.spec[FQ_NF]
-        count_checked("create_mesh", n)
+        fem_sized("create_mesh", n)
         var found = self._twice[FE_CELL_FACET_KEY](n)
         var flags = self.m.take_ints(scan_room(n))
         self.step[FE_SINGLE](n, 4 * n, found[2], flags, n)
@@ -400,7 +437,7 @@ struct FemRun(Movable):
         """The cells every cell is cut in (the description's table), by the nodes of the degree 2 element."""
         var nv = self.spec[FQ_NV]
         var count = self.spec[FQ_CELLS_N] * per
-        count_checked("refine", count * nv)
+        fem_sized("refine", count * nv)
         var to = self.m.take_ints(count * nv)
         self.step[FE_CHILD](count, 2 * count * nv, self.spec[FQ_DOFMAP], to)
         return FemPart(to, count * nv)
@@ -435,7 +472,7 @@ struct FemRun(Movable):
         var cells = self.spec[FQ_CELLS_N]
         var rows = self.spec[FQ_NF] * self.spec[FQ_NFQ] if facets else self.spec[FQ_NQ]
         var table = self.spec[FQ_FTABLE] if facets else self.spec[FQ_TABLE]
-        count_checked("assemble", cells * rows * d)
+        fem_sized("assemble", cells * rows * d)
         var at = self.m.take_ints(cells * rows * d)
         self.set(FQ_XQ, at)
         self.set(FQ_PROWS, rows)
@@ -500,7 +537,7 @@ struct FemRun(Movable):
         """The entries every cell gives to the matrix of FORM, cell by cell: unmerged."""
         var n = self.nb * self.spec[FQ_BS]
         var count = self.spec[FQ_CELLS_N] * n * n
-        count_checked("assemble_matrix", count)
+        fem_sized("assemble_matrix", count)
         var rows = self.m.take_ints(2 * count)
         var values = self.m.take_words(count)
         self.set(FQ_ROWS, rows)
@@ -534,7 +571,7 @@ struct FemRun(Movable):
         var order = self.spec[FQ_NODES_N] * self.spec[FQ_BS]
         var n = self.nb * self.spec[FQ_BS]
         var count = self.spec[FQ_CELLS_N] * n
-        count_checked("assemble_vector", count)
+        fem_sized("assemble_vector", count)
         var rows = self.m.take_ints(2 * count)
         var values = self.m.take_words(count)
         self.set(FQ_ROWS, rows)
@@ -558,7 +595,7 @@ struct FemRun(Movable):
         var n = self.nb * self.spec[FQ_BS]
         var order = self.spec[FQ_NODES_N] * self.spec[FQ_BS]
         var count = self.spec[FQ_CELLS_N] * n * n
-        count_checked("assemble_vjp", count)
+        fem_sized("assemble_vjp", count)
         var rows = self.m.take_ints(2 * count)
         var values = self.m.take_words(count)
         self.set(FQ_ROWS, rows)
