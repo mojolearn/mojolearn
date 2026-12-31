@@ -114,6 +114,13 @@ def _encoded(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if s.p.shapes[y].count() != m or s.p.dim(given, 1) != d or n * m * d > _MOST_VALUES or call.out_shape.count() != n * d:
         return -1
     y = s.p.line(y)
+    var kind = call.text("target_type", String("auto"))
+    if kind == "auto":
+        # (a float target that holds whole numbers alone is read as labels: names, which no gradient passes in)
+        s.refuse(s.p.compare(RULE_EQ, s.p.worst(s.formula(String("abs(y-floor(y))"), [String("y")], [s.hold(y)])), s.constant(0.0)),
+                 String("every target is a whole number, which target_type='auto' reads as labels: give target_type='continuous'"))
+    elif kind != "continuous":
+        return -1
     # (n, d, m): 1 where row m of the fit holds the category asked for in column d
     var same = s.hold(s.p.compare(RULE_EQ, s.p.reshape(given, [n, d, 1]), s.p.reshape(s.p.transpose(x), [1, d, m])))
     var count = s.p.sum(same, [2])

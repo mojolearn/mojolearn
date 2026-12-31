@@ -1,7 +1,7 @@
 diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -4713,6 +4713,8 @@
+@@ -4725,6 +4725,8 @@
                                        slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim, slot[].class_trees)
      var entry = entry_ref_gil_free(call[].route.entry)
      var cm = _column_major(call[].x.data, rows, call[].x.cols)

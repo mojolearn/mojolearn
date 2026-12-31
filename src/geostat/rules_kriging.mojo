@@ -11,12 +11,13 @@ solves. g(h) is the variogram at the distance h (0 at h = 0), G between the data
 The gradient passes in xpoints, ypoints and zpoints given as tensors, and through fit(X, y) in the values y (which the estimate is linear
 in) and in the coordinates X. The variogram's parameters are the state's numbers.
 REFUSED, in words: a variogram the fit estimated from data that require a gradient (give variogram_parameters), anisotropy, geographic
-coordinates, pseudo_inv, a moving window (n_closest_points), a mask, a drift but regional_linear; more than 511 data points.
+coordinates, pseudo_inv, a moving window (n_closest_points), a mask, a drift but regional_linear; more than 511 data points; and,
+in the coordinates, a point asked for that lies on a data point (`_corner`), and two data points on one place.
 
 CARE: once per node, output and set of shapes; the solve is over the data points, one for all the targets. State: none. Unsafe memory
 operations: none."""
 from autograd.function_rule_apart import apart_table
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleCall, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _spread
 from autograd.member_family import MEMBER_FIT_ROWS, MEMBER_FIT_TARGET, member_fit_tensors
@@ -77,6 +78,21 @@ def _points(call: RuleCall, mut s: RuleStatement, doc: JsonDoc, root: Int, name:
     return s.p.join(parts, 0) if len(parts) > 1 else parts[0]
 
 
+def _smoothness(call: RuleCall) -> Float64:
+    """The Matern model's nu, the fourth of the parameters given; 1.5 where they are three."""
+    var at = call.at("variogram_parameters")
+    return call.values[at].numbers[3] if at >= 0 and len(call.values[at].numbers) == 4 else 1.5
+
+
+def _corner(call: RuleCall) -> String:
+    """1 where g has a slope or a jump (the nugget c) at the distance 0, over the names of `_semivariance`: there the estimate has a
+    corner at a data point, or leaps to its value. g starts flat in the Gaussian model, Matern's above nu = 1 and h^r above r = 1."""
+    var model = call.text("variogram_model", String("spherical"))
+    if model == "gaussian" or (model == "matern" and _smoothness(call) > 1.0):
+        return String("gt(c,0)")
+    return String("1-le(c,0)*gt(r,1)") if model == "power" else String("ge(c,c)")
+
+
 def _semivariance(call: RuleCall, mut s: RuleStatement, h: Int, params: Int, exact: Bool) raises -> Int:
     """g at the distances h; `exact`: 0 at the distance 0. -1: a model without a formula here."""
     var model = call.text("variogram_model", String("spherical"))
@@ -90,10 +106,7 @@ def _semivariance(call: RuleCall, mut s: RuleStatement, h: Int, params: Int, exa
     elif model == "hole-effect":
         text = String("u=3*h/r; c+p*(1-(1-u)*exp(-u))")
     elif model == "matern":
-        var nu = 1.5
-        var at = call.at("variogram_parameters")
-        if at >= 0 and len(call.values[at].numbers) == 4:
-            nu = call.values[at].numbers[3]
+        var nu = _smoothness(call)
         if nu == 0.5:
             text = String("c+p*(1-exp(-h/r))")
         elif nu == 1.5:
@@ -105,9 +118,9 @@ def _semivariance(call: RuleCall, mut s: RuleStatement, h: Int, params: Int, exa
     elif model == "power":
         text = String("z=le(h,0.0000000001); c+p*where(z,0,exp(r*log(where(z,1,h))))")
     elif model == "linear":
-        text = String("c+p*h+0*r")
+        text = String("c+p*h")
     elif model == "nugget":
-        text = String("c+p+0*h+0*r")
+        text = String("c+p*ge(h,0)")  # (of the extents of h, whatever it holds)
     else:
         return -1
     var names: List[String] = [String("h"), String("p"), String("r"), String("c")]
@@ -168,10 +181,18 @@ def kriged_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var targets = s.p.join(at, 1)
     if (t + n) * n * d > _MOST_VALUES:
         return -1
-    var between = _semivariance(call, s, apart_table(s, rows, rows, String("euclidean"), 2.0), params, True)
-    var towards = _semivariance(call, s, apart_table(s, targets, rows, String("euclidean"), 2.0), params, call.truth("exact_values", True))
+    var gaps = apart_table(s, rows, rows, String("euclidean"), 2.0)
+    var far = apart_table(s, targets, rows, String("euclidean"), 2.0)
+    var between = _semivariance(call, s, gaps, params, True)
+    var towards = _semivariance(call, s, far, params, call.truth("exact_values", True))
     if between < 0 or towards < 0:
         return -1
+    if s.wants(String(MEMBER_FIT_ROWS)) or s.wants(named[0]) or s.wants(named[1]) or s.wants(named[2]):
+        var corner = s.formula(_corner(call), [String("r"), String("c")], [s.p.narrow(params, 0, 1, 1), s.p.narrow(params, 0, 2, 1)])
+        s.refuse(s.p.mul(s.formula(String("le(h,0.0000000001)"), [String("h")], [far]), corner),
+                 String("a point asked for lies on a data point, where the estimate has a corner or a jump"))
+        s.refuse(s.p.mul(s.formula(String("le(h,0.0000000001)"), [String("h")], [gaps]), s.p.pattern(n, RULE_NE)),
+                 String("two data points stand on one place"))
     var made: Int
     if call.name.startswith("SimpleKriging."):
         var sill = s.p.add(s.p.narrow(params, 0, 0, 1), s.p.narrow(params, 0, 2, 1))

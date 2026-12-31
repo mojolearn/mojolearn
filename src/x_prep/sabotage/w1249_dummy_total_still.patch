@@ -1,7 +1,7 @@
 diff --git a/x_prep/rules_fitted_tables.mojo b/x_prep/rules_fitted_tables.mojo
 --- a/x_prep/rules_fitted_tables.mojo
 +++ b/x_prep/rules_fitted_tables.mojo
-@@ -160,7 +160,7 @@
+@@ -167,7 +167,7 @@
          var table = s.p.reshape(y, [m, t])
          var strategy = call.text("strategy", String("mean"))
          if strategy == "mean":

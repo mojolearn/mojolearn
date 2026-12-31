@@ -43,7 +43,7 @@ SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_mi
 FunctionTransformer.transform,FunctionTransformer.fit_transform|stated||func|named
 FunctionTransformer.inverse_transform|stated||inverse_func|named
 KBinsDiscretizer.inverse_transform|fitted||n_bins,encode,strategy,quantile_method,subsample|edges
-TargetEncoder.transform|fitted||categories,smooth|encoded
+TargetEncoder.transform|fitted||categories,smooth,target_type|encoded
 DummyRegressor.predict|fitted||strategy,quantile|dummy
 DummyClassifier.predict_proba,DummyClassifier.predict_log_proba|fitted||strategy|dummy
 """

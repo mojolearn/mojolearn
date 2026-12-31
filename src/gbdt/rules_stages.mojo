@@ -130,8 +130,9 @@ def stages_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if s.p.shapes[given].count() != m:
         return -1
     var y = s.p.reshape(s.p.values(given, call.in_ids[call.array(MEMBER_FIT_TARGET)]), [m])
-    if loss != _SQUARED and call.name.startswith("GradientBoostingClassifier."):
-        y = s.hold(s.p.compare(RULE_EQ, y, s.p.worst(y)))  # (the greater of two labels)
+    if loss != _SQUARED:
+        # a label is a name, whichever number stands for it: no gradient passes in it, and one asked for is refused by its name
+        y = s.hold(s.p.compare(RULE_EQ, y, s.p.worst(y)) if call.name.startswith("GradientBoostingClassifier.") else y)  # (the greater)
     var w = s.arg(String(MEMBER_FIT_WEIGHTS))
     if w < 0:
         w = s.p.full([m], Float32(1))
