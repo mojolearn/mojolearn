@@ -161,7 +161,7 @@
     },
     {
       "name": "jnyn_zeros",
-      "doc": "The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.",
+      "doc": "The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros: n and nt are read on the host.",
       "signature": ["n", "nt", "*", "device"], "host_read": ["n"], "entry": {"operation": 123}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
       "outputs": [
         {"name": "Jn", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of J_n, (nt,)."},
