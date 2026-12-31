@@ -11361,6 +11361,27 @@ def _one_behind_another(args):
     return _np.concatenate([_np.ravel(_np.asarray(a)) for a in args])
 
 
+def _by_place_or_name(args, named, stem):
+    """The arguments of a call that takes one a variable, by place or by the variable's name (NumPoly's poly(1, q1=x); lane w1338):
+    `args` and then what `named` holds under stem0, stem1, .., each in its variable's place. Selection, never computing."""
+    if not named:
+        return args
+    places = {}
+    for name, value in named.items():
+        digits = name[len(stem):]
+        if not name.startswith(stem) or not digits.isdecimal() or digits != str(int(digits)):
+            raise TypeError("got an unexpected keyword argument %r: the variables are %s0, %s1, .." % (name, stem, stem))
+        places[int(digits)] = value
+    for k in sorted(places):
+        if k < len(args):
+            raise TypeError("got multiple values for argument '%s%d'" % (stem, k))
+    count = len(args) + len(places)
+    for k in range(len(args), count):
+        if k not in places:
+            raise TypeError("missing a value for '%s%d': every variable takes one" % (stem, k))
+    return tuple(args) + tuple(places[k] for k in range(len(args), count))
+
+
 def _end_of(value, k, default):
     """Item k of an argument that is a pair of values, or one value for both, or None for neither (audit w1241a:
     scipy.stats.mstats' limits): an item left out is `default`, the value's default object (nothing is sent); None itself, an

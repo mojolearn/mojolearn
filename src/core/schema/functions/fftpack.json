@@ -57,7 +57,7 @@
     },
     {
       "name": "diff",
-      "doc": "The derivative of a periodic sequence, or with a negative order its integral (scipy.fftpack.diff): each frequency j of x's transform times (i j 2 pi / period)**order, and 0 at j = 0. Order 0 answers x. At an odd order the frequency n / 2 of an even n counts as 0. The result is float32 (complex64 for a complex x), the same bits on every device. Example: diff([0, 1, 0, -1]), a sine, is [1, 0, -1, 0], its cosine.",
+      "doc": "The derivative of a periodic sequence, or with a negative order its integral (scipy.fftpack.diff): each frequency j of x's transform times (i j 2 pi / period)**order, and 0 at j = 0. Order 0 answers x. At an odd order the frequency n / 2 of an even n counts as 0; at an even one it is taken as every other. The result is float32 (complex64 for a complex x), the same bits on every device. Example: diff([0, 1, 0, -1]), a sine, is [1, 0, -1, 0], its cosine.",
       "signature": ["x", "order", "period", "*", "device"],
       "entry": {"operation": 3}, "arrays": ["x"],
       "params": [{"name": "order", "type": "number", "truncate": true, "integral_only": true, "default": 1, "pack": {"int": 13}, "kind_texts": ["", "TypeError: mojolearn.fftpack: order must be an integer, got {repr}", "", "TypeError: mojolearn.fftpack: order must be an integer, got {repr}", "TypeError: mojolearn.fftpack: order must be an integer, got None"], "stage": "construct", "value": "int", "doc": "How often the sequence is differentiated; negative: integrated, its mean left out."}, "period", "device"],

@@ -3771,6 +3771,7 @@ def _functions_lines(plans):
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
             "from ._runtime import _end_of, _pair_item, _tuple_of  # noqa: F401",
             "from ._runtime import _one_behind_another  # noqa: F401",  # lane w1330 (a method's python_args)
+            "from ._runtime import _by_place_or_name  # noqa: F401",  # lane w1338 (a method's python_names)
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
             "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818
@@ -4097,6 +4098,8 @@ def object_lines(functions, def_names):
             call = object_call(f, def_names, given, passed)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
+                if m.get("python_names"):  # (lane w1338: NumPoly's poly(1, q1=x), each of them by its variable's name too)
+                    formals.append("**named")
             out += [""] + (["    @property"] if m.get("property") else []) + [
                     "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals))]
             out += held_doc(f, bodies, "%s with what the object holds%s" % (
@@ -4104,6 +4107,8 @@ def object_lines(functions, def_names):
                 ": another %s" % m["answers"] if m["answers"] else ""))
             if m.get("varargs"):
                 name = m["own"][0]["name"]
+                if m.get("python_names"):
+                    out.append("        %s = _by_place_or_name(%s, named, %r)" % (name, name, m["python_names"]))
                 out.append("        %s = %s[0] if len(%s) == 1 else %s" % (name, name, name, name))
             spelled = plan.object_operators(o, "spellings").get("()") if m["name"] == "__call__" else None
             if spelled:  # (lane w1232a: p(q), another object of the class where the points stand)

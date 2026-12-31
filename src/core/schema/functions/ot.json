@@ -39,6 +39,7 @@
       "verbose": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot: verbose must be False: nothing is printed (log=True answers the error and the iterations)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
       "numThreads": {"type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|str", "doc": "Accepted for POT's callers: the work runs over the device, or over every core, whatever it says."},
       "check_marginals": {"type": "truthy", "default": true, "pack": {"int": 140}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a and b of different sums are refused. b is brought to the sum of a in any case."},
+      "potentials_init": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.ot: potentials_init must be None: the network simplex method begins at its own tree, and the plan it ends at does not depend on a start", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A pair of duals to begin from: None only. The method begins at its own tree, and which plan it answers does not depend on a start."},
       "center_dual": {"type": "truthy", "default": true, "pack": {"int": 146}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the duals of the log are moved by one number, up on one side and down on the other, so that their weighted means are equal."},
       "seed": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 138}, "none": 0, "kind_texts": ["", "TypeError: mojolearn.ot: seed must be an int or None, got float", "TypeError: mojolearn.ot: seed must be an int or None, got bool", "TypeError: mojolearn.ot: seed must be an int or None, got str", ""], "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.ot: seed must not be negative"}, "stage": "construct", "value": "int|None", "doc": "The seed of the directions; None is 0. One seed gives the same directions on every run and every device."},
       "n_projections": {"type": "number", "integral_only": true, "default": 50, "pack": {"int": 137}, "kind_texts": ["", "TypeError: mojolearn.ot: n_projections must be an int, got float", "TypeError: mojolearn.ot: n_projections must be an int, got bool", "TypeError: mojolearn.ot: n_projections must be an int, got str", "TypeError: mojolearn.ot: n_projections must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot: n_projections must be at least 1"}, "stage": "construct", "value": "int", "doc": "How many directions are drawn."},
@@ -68,11 +69,11 @@
     {
       "name": "emd",
       "doc": "The exact optimal transport plan: the matrix G of masses, not negative, whose rows sum to a and columns to b, that moves a to b at the least cost sum(G * M). Solved by the network simplex method. Returns G, (m, n), float32; with log=True also a log with cost, the duals u and v, and result_code, 1 at an optimum. Where several plans are optimal, the same one is answered on every device. Raises ValueError for weights of different sums. In a recording mojolearn.ops Session G carries gradients in a and b; it does not move with M between two jumps: use emd2 for the cost. Example: emd([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]]) is [[0.5, 0], [0, 0.5]].",
-      "signature": ["a", "b", "M", "numItermax", "log", "center_dual", "numThreads", "check_marginals", "*", "device"],
+      "signature": ["a", "b", "M", "numItermax", "log", "center_dual", "numThreads", "check_marginals", "potentials_init", "*", "device"],
       "entry": {"operation": 1},
       "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}],
       "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true}, "M"],
-      "params": [{"like": "numItermax", "default": 100000, "doc": "The most pivots of the method; a plan that is not optimal at the limit is answered with a warning."}, "log", "center_dual", "numThreads", "check_marginals", "device"],
+      "params": [{"like": "numItermax", "default": 100000, "doc": "The most pivots of the method; a plan that is not optimal at the limit is answered with a warning."}, "log", "center_dual", "numThreads", "check_marginals", "potentials_init", "device"],
       "outputs": [
         {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
         {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan's cost."},
@@ -85,7 +86,7 @@
     {
       "name": "emd2",
       "doc": "The cost of the exact optimal transport plan between the weights a and b, sum(G * M) of emd's G. Returns one number, float32; with log=True also a log with G, the duals u and v, and result_code. In a recording mojolearn.ops Session it carries gradients in M (the plan), a and b (the duals, with a mean of 0). Example: emd2([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]]) is 0.",
-      "signature": ["a", "b", "M", "processes", "numItermax", "log", "return_matrix", "center_dual", "numThreads", "check_marginals", "*", "device"],
+      "signature": ["a", "b", "M", "processes", "numItermax", "log", "return_matrix", "center_dual", "numThreads", "check_marginals", "potentials_init", "*", "device"],
       "entry": {"operation": 1},
       "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
       "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true}, "M"],
@@ -94,7 +95,7 @@
         {"like": "numItermax", "default": 100000, "doc": "The most pivots of the method."},
         "log",
         {"name": "return_matrix", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for POT's callers: the log always holds the plan G."},
-        "center_dual", "numThreads", "check_marginals", "device"
+        "center_dual", "numThreads", "check_marginals", "potentials_init", "device"
       ],
       "outputs": [
         {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least cost."},

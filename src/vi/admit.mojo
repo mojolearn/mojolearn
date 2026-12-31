@@ -394,21 +394,21 @@ def admit_optimizer(q: F5IntPtr, f: F5FloatPtr, mut made: ViSettings, where: Str
     made.numbers[VN_MOMENTUM] = _between(mass, 0.0, 1.0, "mass", "in [0, 1)", where)
 
 
-def start_of(a: F5IntPtr, q: F5IntPtr, guide: ViGuide, wanted: Int, seed: Int, where: String) raises -> List[Float32]:
-    """The optimizer before a run's first step: from init_params, the guide's parameters as get_params answers them (`wanted` of them),
-    or from the guide's own start. Once a call."""
-    if a[unsafe_offset=A_PARAMS] == 0:
+def start_of(a: F5IntPtr, q: F5IntPtr, k: Int, guide: ViGuide, wanted: Int, seed: Int, where: String) raises -> List[Float32]:
+    """The optimizer before a run's first step: from init_params, the guide's parameters as get_params answers them (array k, `wanted`
+    of them), or from the guide's own start. Once a call."""
+    if a[unsafe_offset=k] == 0:
         return state_of(guide, seed)
-    vi_counted(a, q, A_PARAMS, wanted, "init_params", "the guide's parameters, as run and get_params answer them", where)
-    var given = _numbers(a, q, A_PARAMS, "init_params", where)
+    vi_counted(a, q, k, wanted, "init_params", "the guide's parameters, as run and get_params answer them", where)
+    var given = _numbers(a, q, k, "init_params", where)
     var numbers = List[Float32]()
     var d = sites_free(guide.sites)
     if guide.kind == GK_DELTA:
         var at = 0
-        for k in range(len(guide.sites)):  # small-loop(the sites)
-            var site = guide.sites[k].copy()
+        for i in range(len(guide.sites)):  # small-loop(the sites)
+            var site = guide.sites[i].copy()
             if not site_unmap(site.support, site.free(), site.lower, site.upper, given, at, numbers):
-                raise Error("ValueError: " + where + ": init_params puts site " + String(k) + " outside its support, or on its edge")
+                raise Error("ValueError: " + where + ": init_params puts site " + String(i) + " outside its support, or on its edge")
             at += site.size
         return state_begun(numbers^, seed)
     if guide.kind == GK_LAPLACE:  # (it is trained as the mode alone: the scale is the curvature there)
@@ -423,8 +423,8 @@ def start_of(a: F5IntPtr, q: F5IntPtr, guide: ViGuide, wanted: Int, seed: Int, w
     elif guide.kind == GK_FULL:
         for i in range(d):  # small-loop(as above)
             scales.append(d + tri_place(i, i))
-    for k in range(len(scales)):  # small-loop(as above)
-        var j = scales[k]
+    for i in range(len(scales)):  # small-loop(as above)
+        var j = scales[i]
         if not (numbers[j] > Float32(0)):
             raise Error("ValueError: " + where + ": a deviation in init_params must be above 0, got " + String(numbers[j]))
         numbers[j] = lg(numbers[j])  # (the optimizer moves a deviation by its logarithm)

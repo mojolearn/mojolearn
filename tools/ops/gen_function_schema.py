@@ -155,6 +155,9 @@ OBJECT_METHOD_KEYS |= {"remembers"}
 #: the reference takes as *args: Python's def has it so, several arrays go as their numbers one behind another, and every argument
 #: after it goes by name. The other languages take the one array under its name
 OBJECT_METHOD_KEYS |= {"python_args"}
+#: lane w1338 (NumPoly's poly(1, q1=[0, 1, 2])): "python_names" of a method with "varargs", the stem of the names its several
+#: arguments go by in Python: "q" takes each in its place or as q0, q1, ..
+OBJECT_METHOD_KEYS |= {"python_names"}
 #: lane w1305 (scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests): "family", the name of the
 #: base class a reference has the object's class under, for its users' isinstance; "family_tests", the reference's functions that
 #: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
@@ -1437,6 +1440,12 @@ def object_kind(gen, by_name, row, available, at):
                                 "argument after it is required" % m["name"])
             else:
                 methods[-1]["python_args"] = m["python_args"]
+        if m.get("python_names") is not None:
+            if not (m.get("varargs") and isinstance(m["python_names"], str) and m["python_names"].isalpha() and len(own) == 1):
+                gen.problem(at, "method %s: python_names is the letters that the names of varargs begin with, its only argument"
+                            % m["name"])
+            else:
+                methods[-1]["python_names"] = m["python_names"]
         if m.get("property"):
             # (lane w1188: it may answer an object, LinearOperator.H, but changes none)
             if own or m.get("in_place") or m["name"] == "__call__":

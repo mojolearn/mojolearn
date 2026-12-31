@@ -1,8 +1,8 @@
 diff --git a/vi/admit.mojo b/vi/admit.mojo
 --- a/vi/admit.mojo
 +++ b/vi/admit.mojo
-@@ -405,3 +405,3 @@
-     or from the guide's own start. Once a call."""
--    if a[unsafe_offset=A_PARAMS] == 0:
-+    if a[unsafe_offset=A_PARAMS] == 0 or wanted > 0:  # SABOTAGE (w1330-init-params-unread)
+@@ -399,3 +399,3 @@
+     of them), or from the guide's own start. Once a call."""
+-    if a[unsafe_offset=k] == 0:
++    if a[unsafe_offset=k] == 0 or wanted > 0:  # SABOTAGE (w1330-init-params-unread)
          return state_of(guide, seed)
