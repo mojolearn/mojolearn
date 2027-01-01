@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DISTRIBUTION OBJECTS' UNIT of the split C library (lane w822, 2026-12-24: out of the metricsfn unit; core/split_unit.mojo):
-the table mojolearn.stats.objects.v1 (Normal, Mixture, truncate, rv_histogram ..). An object's law comes with the call, and its
+the table mojolearn.stats.objects.v2 (Normal, Mixture, truncate, rv_histogram ..). An object's law comes with the call, and its
 searches repeat the law's tails, quantiles and densities, so those loops and kernels of every law are compiled here a second time
 (core/dist_method_loop.mojo); its summary steps, which stand in no search, run the units dists, distsmore and distslast
 (core/seam_dists.mojo). No member family. Exports `mjunit_laws_v1` only."""
