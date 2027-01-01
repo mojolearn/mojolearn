@@ -157,7 +157,9 @@
 #             function that no verify test, conformance case or member case runs at a value other than its default, and that
 #             tools/ops/parameter_coverage_baseline.tsv, which --write-baseline writes and which only shrinks, does not name; a
 #             line of that file that is covered now. With no baseline it only reports. Lane w1342, 2026-01-02;
-#             tools/tests/test_parameter_coverage.py)
+#             tools/tests/test_parameter_coverage.py); and, before it, tools/ops/gen_parameter_tests.py --check: a generated
+#             parameter test file, or the arm table's block of them, that is not what the stated cases give (lane w1348;
+#             tools/tests/test_gen_parameter_tests.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -273,8 +275,8 @@ run_one() {
         capable) python3 tools/ops/gen_residency_tests.py --check && python3 tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
         refinv) python3 tools/ops/reference_inventory.py --check ;;
-        # two workers, as vmethods above
-        pcover) python3 tools/ops/parameter_coverage.py --check --jobs 2 ;;
+        # two workers, as vmethods above; the generated parameter tests first: they are what the coverage counts
+        pcover) python3 tools/ops/gen_parameter_tests.py --check && python3 tools/ops/parameter_coverage.py --check --jobs 2 ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"

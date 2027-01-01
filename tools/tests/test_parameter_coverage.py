@@ -257,5 +257,6 @@ def test_its_row_in_the_merge_checks():
     names = re.search(r"^names=\((.*)\)$", SCRIPT, re.M).group(1).split()
     assert names.count("pcover") == 1
     assert "        pcover) echo tools/ops/parameter_coverage.py ;;\n" in SCRIPT
-    assert "        pcover) python3 tools/ops/parameter_coverage.py --check --jobs 2 ;;\n" in SCRIPT
+    assert ("        pcover) python3 tools/ops/gen_parameter_tests.py --check && python3 tools/ops/parameter_coverage.py --check "
+            "--jobs 2 ;;\n") in SCRIPT
     assert "        pcover) count=$(grep -c '^PCOVER ' \"$log\") ;;\n" in SCRIPT
