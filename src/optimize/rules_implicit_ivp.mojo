@@ -357,7 +357,7 @@ def _radau(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Ask
     if call.out_shape.ndim != 2 or _output_named(solver, String("y")) != call.output:
         return False
     var program = _program_of(doc, root, "fun")
-    var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval")]
+    var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("jac_sparsity")]
     if program.byte_length() == 0 or not _named_only(call, allowed) or not _absent(doc, root, "events"):
         return False
     var n = call.out_shape.d[0]

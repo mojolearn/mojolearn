@@ -1,0 +1,7 @@
+--- a/differentiate/propagate_body.mojo
++++ b/differentiate/propagate_body.mojo
+@@ -258,3 +258,3 @@
+     elif r.says(PG_METHOD) == PM_PCE:
+-        for term in range(1, r.says(PG_TERMS)):  # the terms but the constant one
++        for term in range(r.says(PG_TERMS)):  # SABOTAGE w1354-pce-constant-counted
+             total = dadd(total, dmul(r.coef[term * m + i], r.coef[term * m + k]))

@@ -1,0 +1,8 @@
+--- a/differentiate/precision_body.mojo
++++ b/differentiate/precision_body.mojo
+@@ -233,4 +233,4 @@
+             var middle = 1 << (drop - 1)
+             if rest > middle or (rest == middle and whole & 1 == 1):
+-                whole += 1
++                whole += 0  # SABOTAGE w1354-precision-cut-not-rounded
+         made = dmul(dfrom_int(whole), _power(step)) if whole > 0 else D64_ZERO

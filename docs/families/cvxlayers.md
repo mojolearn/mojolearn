@@ -15,8 +15,13 @@ differentiates it. Here the cone form is the function, with the names SCS and di
 | `project_simplex(v, radius)`, `sparsemax(input, dim)` | projections with a formula |
 
 Onto a box a point is moved by the Session's `clamp`, whose bounds may be tensors. Inside a `Sequential`, `sparsemax(dim)` and the class
-`nn.Sparsemax` are the layer; a program takes several arrays and stands beside a `Sequential` in a session, its cost or its rows the
-network's answer.
+`nn.Sparsemax` are the layer. `quadratic_program(n_ineq, n_eq=0)` and the class `nn.QuadraticProgram` are OptNet's layer: the input is the
+linear cost, and the quadratic cost and the rows are weights the model learns, written so that every program has one solution:
+Q = M M' + regularization I with M the identity plus the lower triangle of `L`, h = G z0 + s0^2 and b = A z0. A program whose rows are the
+network's answer takes several arrays and stands beside a `Sequential` in a session. `equilibrium(max_iter=50, tol=1e-8)` and the class
+`nn.Equilibrium` are the layer over a root: z = tanh(W z + x + b), solved by Newton's method and differentiated at the root, refused where a line
+does not settle. The optimum or the root of a system of your own is `optimize.minimize` or `optimize.root` of a saved program in a session, whose
+`args` may be a network's answer.
 
 `optimize.solve_qp` is another algorithm for a quadratic program: OSQP's operator splitting (ADMM) in float32, on rows l <= A x <= u whose
 sides may be infinite or equal. The functions here run a primal-dual interior-point method in 64-bit arithmetic, on cones. `optimize.linprog`'s

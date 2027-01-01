@@ -231,6 +231,40 @@ def _event_sizes(mut p: RuleProgram, events: String, plain: String, asks: _Asks,
     return p.add(by_t, along)
 
 
+def _hit_seed(mut p: RuleProgram, row: Int, slope: Int, speed: Int, n: Int, by_time: Int, by_state: Int, mut share: Int) raises -> Int:
+    """What one hit gives the state at its own time held fixed, (1, n), from the gradients of its time `by_time` (1, 1) and of its state `by_state` (1, n),
+    -1 for none of one of them (module note EVENTS). The event's time moves by -(g_y dy + g_theta dtheta) / g' and its state by dy + f dt, so with
+    `share` = (T + Y . f) / g', (1, 1), the state gets Y - share g_y; theta gets -share g_theta, which the caller takes. `row`, `slope` and `speed` are
+    `_event_sizes`' (one body: this family's event rule and integrate.forward_sensitivity's, lane w1396)."""
+    var pressed = by_time
+    if by_state >= 0:
+        var along = p.matmul(by_state, slope)
+        pressed = along if by_time < 0 else p.add(by_time, along)
+    share = p.div(pressed, speed)
+    var by_y = p.narrow(row, 1, 1, n)
+    var through = p.mul(by_y, share)
+    return p.scale(through, Float32(-1)) if by_state < 0 else p.sub(by_state, through)
+
+
+def _hits_touch(mut c: RuleProgram, events: String, plain: String, asks: _Asks, times: Int, states: Int, theta: Int, n: Int, k: Int, ne: Int, e: Int,
+                hits: Int) raises -> Int:
+    """The guard's value, (hits,): 1.0 at a hit where the event has no slope along the solution (it touches 0 and turns back). `times` (hits,), `states`
+    (hits, n)."""
+    var flags = List[Int]()
+    for j in range(hits):  # driver-loop: over the event's hits (program building, once per binding)
+        var t_here = c.narrow(times, 0, j, 1)
+        var state_row = c.narrow(states, 0, j, 1)
+        var y_here = c.reshape(state_row, [n])
+        var row = -1
+        var slope = -1
+        var size = -1
+        var speed = _event_sizes(c, events, plain, asks, t_here, y_here, theta, n, k, ne, e, row, slope, size)
+        var least = c.scale(size, DEGENERATE)
+        var length = c.abs(speed)
+        flags.append(c.reshape(c.compare(RULE_LE, length, least), [1]))
+    return c.join(flags, 0)
+
+
 def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
     """The times of an event, t_events[e] (m,), or the states there, y_events[e] (m, n) (module note EVENTS): the
     gradients of y0, args and t_span. False: no rule for these arguments."""
@@ -251,7 +285,7 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var program = _program_of(doc, root, "fun")
     var events_program = _program_of(doc, root, "events")
     var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("terminal"),
-                                 String("direction")]
+                                 String("direction"), String("jac_sparsity")]
     if program.byte_length() == 0 or events_program.byte_length() == 0 or not _named_only(call, allowed):
         return False
     var method = String("")
@@ -300,9 +334,7 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var theta = -1
     if k > 0:
         theta = p.line(args_kept)
-    # each hit's seed: with T the gradient of its time and Y that of its state, the event's time moves by
-    # -(g_y dy + g_theta dtheta) / g' and its state by dy + f dt, so with s = (T + Y . f) / g' the state at the hit's
-    # fixed time gets Y - s g_y and theta gets -s g_theta
+    # each hit's seed (`_hit_seed`), and what theta gets beside the sweep: -s g_theta
     var rows = List[Int]()
     var direct = -1
     for j in range(hits):  # driver-loop: over the event's hits (program building, once per binding)
@@ -314,16 +346,9 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
         var size = -1
         var speed = _event_sizes(p, asking, plain, asks, t_here, y_here, theta, n, k, ne, e, row, slope, size)
         var given = p.narrow(g, 0, j, 1)
-        var pressed = -1
-        if of_times:
-            pressed = p.reshape(given, [1, 1])
-        else:
-            pressed = p.matmul(given, slope)
-        var share = p.div(pressed, speed)
-        var by_y = p.narrow(row, 1, 1, n)
-        var through = p.mul(by_y, share)
-        var seed = p.scale(through, Float32(-1)) if of_times else p.sub(given, through)
-        rows.append(seed)
+        var share = -1
+        var by_time = p.reshape(given, [1, 1]) if of_times else -1
+        rows.append(_hit_seed(p, row, slope, speed, n, by_time, -1 if of_times else given, share))
         if of_args and k > 0:
             var by_theta = p.narrow(row, 1, 1 + n, k)
             var term = p.mul(by_theta, share)
@@ -357,20 +382,7 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var guard_theta = -1
     if k > 0:
         guard_theta = c.line(args_at)
-    var flags = List[Int]()
-    for j in range(hits):  # driver-loop: over the event's hits (program building, once per binding)
-        var t_here = c.narrow(guard_times, 0, j, 1)
-        var state_row = c.narrow(guard_states, 0, j, 1)
-        var y_here = c.reshape(state_row, [n])
-        var row = -1
-        var slope = -1
-        var size = -1
-        var speed = _event_sizes(c, asking, plain, asks, t_here, y_here, guard_theta, n, k, ne, e, row, slope, size)
-        var least = c.scale(size, DEGENERATE)
-        var length = c.abs(speed)
-        var still = c.compare(RULE_LE, length, least)
-        flags.append(still)
-    var flag = c.join(flags, 0)
+    var flag = _hits_touch(c, asking, plain, asks, guard_times, guard_states, guard_theta, n, k, ne, e, hits)
     r.refuse_if(flag, String(_TOUCH_WORDS))
     return True
 
@@ -400,7 +412,7 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         return False
     var program = _program_of(doc, root, "fun")
     var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("terminal"),
-                                 String("direction")]
+                                 String("direction"), String("jac_sparsity")]
     if program.byte_length() == 0 or not _named_only(call, allowed):
         return False
     if not _absent(doc, root, "events") and call.array("t_eval") < 0:

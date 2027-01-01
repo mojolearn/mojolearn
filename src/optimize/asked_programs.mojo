@@ -88,6 +88,12 @@ struct GivenProgram(Movable):
         var wide = ProgramLiterals()
         self.packed = opt_objective_packed(handle, self.plan, wide)
 
+    def __init__(out self, handle: Int, var plan: List[Float32]):
+        """A plan the call wrote itself from the program of `handle` (optimize/sensitivity_entry.mojo)."""
+        self.handle = handle
+        self.packed = True
+        self.plan = plan^
+
     def asks(self) raises -> Bool:
         """Whether it calls the library: read of a program without a plan alone."""
         return not self.packed and asked_calls(self.handle)

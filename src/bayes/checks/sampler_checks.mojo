@@ -5,7 +5,8 @@
 TestSuite entry is bayes/checks/bayes_check.mojo. No external oracle: closed forms and invariants derived here.
 
     the stream      a draw is a pure function of (seed, chain, iteration, purpose, index); units in [0, 1)
-    the models      each log density and gradient at a hand-worked point (the values in the comments)
+    the models      each log density and gradient at a hand-worked point (the values in the comments); each normal full
+                    conditional; a linear regression's density from its sufficient statistics
     the schedule    Stan's windows for 1000 and 100 warmup iterations (ends 99, 149, 249, 449, 949; and 89)
     the samplers    NUTS, HMC and random-walk Metropolis on a correlated 2-D Gaussian (mean (1, -1), variances 1
                     and 2, covariance 0.5): the draws' moments within Monte Carlo bounds (HMC's on a fixed step
@@ -16,9 +17,10 @@ TestSuite entry is bayes/checks/bayes_check.mojo. No external oracle: closed for
 from std.math import log, sqrt
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from bayes.common import F32P, fp, i64p
-from bayes.stream import bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_ACCEPT
+from bayes.stream import bayes_block, bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_TRANSITION
+from bayes.gram import gram_pull, gram_reference, gram_sum_items, gram_sums
 from bayes.models import (
-    ModelView, model_logp_grad, model_dim, model_sites, model_ptr, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
+    ModelView, gram_view, gram_words, model_conditional, model_logp_grad, model_dim, model_sites, model_ptr, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
     MODEL_MAX_SITES,
 )
 from bayes.schedule import window_ends
@@ -37,15 +39,19 @@ def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
 
 
 def check_stream() raises:
-    var a = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_ACCEPT, 5)
-    var b = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_ACCEPT, 5)
+    var a = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_TRANSITION, 5)
+    var b = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_TRANSITION, 5)
     require(a == b, "stream: the same coordinates give the same word")
-    require(a != bayes_unit(UInt32(7), UInt32(0), 4, 11, BAYES_P_ACCEPT, 5), "stream: another chain differs")
+    require(a != bayes_unit(UInt32(7), UInt32(0), 4, 11, BAYES_P_TRANSITION, 5), "stream: another chain differs")
+    # chain 0's first transition at seed 0 reads Random123's published answer to the zero counter and key
+    var w = bayes_block(UInt32(0), UInt32(0), 0, 0, BAYES_P_TRANSITION, 0)
+    require(w[0] == UInt32(0x6627E8D5) and w[1] == UInt32(0xE169C58D) and w[2] == UInt32(0xBC57AC4C)
+            and w[3] == UInt32(0x9B00DBD8), "stream: the published block")
     var lo = Float32(1.0)
     var hi = Float32(0.0)
     var s = 0.0
     for i in range(4000):
-        var u = bayes_unit(UInt32(1), UInt32(2), 0, 0, BAYES_P_ACCEPT, i)
+        var u = bayes_unit(UInt32(1), UInt32(2), 0, 0, BAYES_P_TRANSITION, i)
         lo = min(lo, u)
         hi = max(hi, u)
         s += Float64(bayes_normal(UInt32(1), UInt32(2), 0, 0, BAYES_P_MOMENTUM, i))
@@ -103,6 +109,67 @@ def check_models() raises:
     require(_near(Float64(lp), -0.625 - log(1.04), 1e-6), "hier: log p " + String(lp))
     require(_near(Float64(g4[0]), 0.75, 1e-6) and _near(Float64(g4[1]), 1.0 - 0.08 / 1.04, 1e-6), "hier: mu, tau")
     require(g4[2] == Float32(1.0) and g4[3] == Float32(-0.25), "hier: eta")
+
+
+def _conditional(m: ModelView, th: F32P, j: Int, slope: Float64, precision: Float64, what: String) raises:
+    var got = Float32(0.0)
+    var h = model_conditional(m, th, j, got)
+    require(_near(Float64(h), precision, 1e-6) and _near(Float64(got), slope, 2e-6),
+            what + ": coordinate " + String(j) + " (" + String(got) + ", " + String(h) + ")")
+
+
+def check_conditionals() raises:
+    """The slope and the precision of each normal full conditional, by hand, and a linear regression's density from its
+    sufficient statistics beside the one from its rows. MVN, P = [[3, 1], [1, 7]] at (1/2, 1/2): -(3 + 1) / 2 and
+    -(1 + 7) / 2. Linear regression, X = [[1, 2], [3, 4]], y = (1, 2), at (1/2, 1/2, 1/2) and sigma = 1, prior scales 2 and
+    5: the residuals are -1 and -2, so the slopes are -7 - 1/8, -10 - 1/8 and -3 - 1/50; the precisions 10 + 1/4, 20 + 1/4
+    and 2 + 1/25. The hierarchical model, y = (1, 2), sigma = (1, 2), mu = 0, tau = 2, eta = 0, mu_scale 2: the residuals
+    over sigma^2 are 1 and 1/2, so mu has 3/2 and 1 + 1/4 + 1/4, the etas 2 and 1, and 4/1 + 1 and 4/4 + 1."""
+    var loc: List[Float32] = [0.0, 0.0]
+    var precision: List[Float32] = [3.0, 1.0, 1.0, 7.0]
+    var at: List[Float32] = [0.5, 0.5, 0.5, 0.0]
+    var mv = _model(MODEL_MVN, loc, precision, 0, 2, False, 1.0, 1.0, 1.0)
+    var p = fp(Int(at.unsafe_ptr()))
+    _conditional(mv, p, 0, -2.0, 3.0, "conditional: mvn")
+    _conditional(mv, p, 1, -4.0, 7.0, "conditional: mvn")
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    var y: List[Float32] = [1.0, 2.0]
+    var lr = _model(MODEL_LINREG, x, y, 2, 2, True, 2.0, 5.0, 1.0)
+    var room = List[Float32](length=gram_words(2, True), fill=Float32(0.0))
+    var block = fp(Int(room.unsafe_ptr()))
+    for item in range(gram_sum_items(3)):
+        gram_sums(lr, block, item)
+    gram_reference(lr, block)
+    for item in range(4):
+        gram_pull(lr, block, item)
+    var gm = gram_view(lr, block)
+    _conditional(gm, p, 0, -7.125, 10.25, "conditional: linreg")
+    _conditional(gm, p, 1, -10.125, 20.25, "conditional: linreg")
+    _conditional(gm, p, 2, -3.02, 2.04, "conditional: linreg")
+    var by_rows = List[Float32](length=4, fill=Float32(0.0))
+    var by_sums = List[Float32](length=4, fill=Float32(0.0))
+    var lp_rows = model_logp_grad(lr, p, fp(Int(by_rows.unsafe_ptr())))
+    var lp_sums = model_logp_grad[True](gm, p, fp(Int(by_sums.unsafe_ptr())))
+    require(_near(Float64(lp_sums), Float64(lp_rows), 2e-6), "linreg: log p " + String(lp_sums) + " from the sums, "
+            + String(lp_rows) + " from the rows")
+    for i in range(4):
+        require(_near(Float64(by_sums[i]), Float64(by_rows[i]), 4e-6), "linreg: gradient word " + String(i) + " from the sums")
+    var s: List[Float32] = [1.0, 2.0]
+    var scale: List[Float32] = [0.0, 0.6931471805599453, 0.0, 0.0]
+    var q = fp(Int(scale.unsafe_ptr()))
+    var hm = _model(MODEL_HIER, y, s, 0, 2, False, 1.0, 2.0, 1.0)
+    _conditional(hm, q, 0, 1.5, 1.5, "conditional: hier")
+    _conditional(hm, q, 2, 2.0, 5.0, "conditional: hier")
+    _conditional(hm, q, 3, 1.0, 2.0, "conditional: hier")
+    # read through their addresses above
+    _ = len(loc)
+    _ = len(precision)
+    _ = len(at)
+    _ = len(x)
+    _ = len(y)
+    _ = len(room)
+    _ = len(s)
+    _ = len(scale)
 
 
 def check_schedule() raises:
@@ -399,6 +466,7 @@ def check_dense_step() raises:
 def run_checks() raises:
     check_stream()
     check_models()
+    check_conditionals()
     check_dense_step()
     check_schedule()
     check_samplers()

@@ -527,6 +527,7 @@ comptime IVJ_EXACT = 0     # f's own program, differentiated
 comptime IVJ_PROGRAM = 1   # a program of (t, y, *args)
 comptime IVJ_CONSTANT = 2  # the same matrix everywhere
 comptime IVJ_COLUMNS = 3   # IVJ_PROGRAM whose answer is a row a component of y (odeint's col_deriv)
+comptime IVJ_GROUPS = 4    # IVJ_EXACT by groups of columns (lane w1354: jac_sparsity; optimize/grouped_jacobian.mojo's words)
 #: IV_METHOD's LSODA (optimize/lsoda_body.mojo), beside pkpd/codes.mojo's PK_METHOD_* (2, 3, 5, 6, 7)
 comptime IVP_METHOD_LSODA = 8
 #: and VODE (optimize/vode_body.mojo, lane w813): scipy.integrate.ode's 'vode' and 'zvode'

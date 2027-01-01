@@ -10,6 +10,7 @@ autograd/rule_family.mojo asks a family for them.
   optimize/rules_finders.mojo   the finders that take a program (21765)
   optimize/rules_searches.mojo  bracket and line_search by the steps they took (22314), a matching's value (22315)
   optimize/rules_rosenbrock.mojo   rosen and its derivatives, each by the next (8962)
+  optimize/rules_robust.mojo    minimize_robust's value, by the envelope theorem with the scenarios' own weights, and its x, by the implicit function theorem (22873)
 
 WHICH UNIT COMPILES IT: `optimize`, which holds the table mojolearn.optimize.functions.v1; it answers for the functions of the
 unit `optsearch` too (mojolearn.optimize.search.v1; capi/split/front/autograd/rule_rows.mojo `_beside`). The single library calls
@@ -32,6 +33,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_record import rule_record_count
 from optimize.rules_finders import finders_find, finders_outputs, finders_state, finders_words
 from optimize.rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
+from optimize.rules_robust import ROBUST_RULE, robust_find, robust_outputs, robust_state, robust_words
 from optimize.rules_rosenbrock import ROSENBROCK_RULE, rosenbrock_find, rosenbrock_rule, rosenbrock_words
 from optimize.rules_searches import (
     MATCHING_RULE, SEARCHES_RULE, searches_find, searches_outputs, searches_state, searches_words,
@@ -48,6 +50,7 @@ optimize.root|x0,diag
 optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset
 optimize.least_squares|x0
 optimize.curve_fit|p0
+optimize.minimize_robust|x0
 optimize.linprog|c
 """
 
@@ -64,17 +67,19 @@ struct OptimizeRules(RuleFamily):
             rule = rosenbrock_find(name)
         if rule < 0:
             rule = searches_find(name)
+        if rule < 0:
+            rule = robust_find(name)
         return rule if rule >= 0 else finders_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return ((rule >= FN_RULE_ROOT and rule <= FN_RULE_CURVE_FIT) or rule == OPTIMA_FIRST or rule == FINDERS_FIRST
-                or rule == ROSENBROCK_RULE or rule == SEARCHES_RULE or rule == MATCHING_RULE)
+                or rule == ROSENBROCK_RULE or rule == SEARCHES_RULE or rule == MATCHING_RULE or rule == ROBUST_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
         # (`fn_solver_words` says integrate's solvers and steppers too, whose tables are these units')
-        return fn_solver_words(name) + fn_optima_words(name) + finders_words(name) + rosenbrock_words(name) + searches_words(name)
+        return fn_solver_words(name) + fn_optima_words(name) + finders_words(name) + rosenbrock_words(name) + searches_words(name) + robust_words(name)
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -98,7 +103,7 @@ struct OptimizeRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule == OPTIMA_FIRST or rule == FINDERS_FIRST or rule == SEARCHES_RULE or rule == MATCHING_RULE
+        return rule == OPTIMA_FIRST or rule == FINDERS_FIRST or rule == SEARCHES_RULE or rule == MATCHING_RULE or rule == ROBUST_RULE
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
@@ -112,6 +117,8 @@ struct OptimizeRules(RuleFamily):
             fn_optima_outputs(call, outputs, dims)
         elif rule == SEARCHES_RULE or rule == MATCHING_RULE:
             searches_outputs(call, outputs, dims)
+        elif rule == ROBUST_RULE:
+            robust_outputs(call, outputs, dims)
         else:
             finders_outputs(call, outputs, dims)
 
@@ -119,6 +126,8 @@ struct OptimizeRules(RuleFamily):
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         if rule == SEARCHES_RULE or rule == MATCHING_RULE:
             return searches_state(call, s)
+        if rule == ROBUST_RULE:
+            return robust_state(call, s)
         return fn_optima_state(call, s) if rule == OPTIMA_FIRST else finders_state(call, s)
 
 
