@@ -3552,6 +3552,127 @@ sparse.linalg.*	M	shape	[held] or [rows,rows]	spectral/sparse_linalg_fn_entry.mo
 sparse.linalg.*	b	shape	[rows] or [rows,1]	spectral/sparse_linalg_fn_entry.mojo	(n,) or (n, 1), SciPy's forms of a right side and a start.
 sparse.linalg.*	x0	shape	[rows] or [rows,1]	spectral/sparse_linalg_fn_entry.mojo	(n,) or (n, 1), SciPy's forms of a right side and a start.
 sparse.linalg.*	->x	shape	[rows]	spectral/sparse_linalg_fn_entry.mojo	_answer(ops, KB_X, 0, n, e - f, held, fields)
+# ---- datasets (src/randstreams/datasets_fn_entry.mojo, src/formats/svmlight_entry.mojo): a sample a row
+datasets.make_blobs	->X	undecided	(samples, features): n_samples, or the sum of its list, by n_features, or by the columns of centers where they are given	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, d))
+datasets.make_blobs	->centers	undecided	(groups, features): as many groups as centers says, by n_features, or the centers given	randstreams/datasets_fn_entry.mojo	var table = made.words("centers", MEMBER_F32, [groups, d])
+datasets.make_circles	->X	shape	[=n_samples,2]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, 2))
+datasets.make_moons	->X	shape	[=n_samples,2]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, 2))
+datasets.make_hastie_10_2	->X	shape	[=n_samples,10]	randstreams/datasets_fn_entry.mojo	return _formula[C, DS_HASTIE](q[unsafe_offset=_N], 10, 0.0, "y", seed, made)
+datasets.make_friedman2	->X	shape	[=n_samples,4]	randstreams/datasets_fn_entry.mojo	return _formula[C, DS_FRIEDMAN2](q[unsafe_offset=_N], 4, f[unsafe_offset=0], "y", seed, made)
+datasets.make_friedman3	->X	shape	[=n_samples,4]	randstreams/datasets_fn_entry.mojo	return _formula[C, DS_FRIEDMAN3](q[unsafe_offset=_N], 4, f[unsafe_offset=0], "y", seed, made)
+datasets.make_s_curve	->X	shape	[=n_samples,3]	randstreams/datasets_fn_entry.mojo	return _formula[C, DS_S_CURVE](q[unsafe_offset=_N], 3, f[unsafe_offset=0], "t", seed, made)
+datasets.make_swiss_roll	->X	shape	[=n_samples,3]	randstreams/datasets_fn_entry.mojo	return _formula[C, DS_SWISS_ROLL](q[unsafe_offset=_N], 3, f[unsafe_offset=0], "t", seed, made)
+datasets.make_*	->t	shape	[=n_samples]	randstreams/datasets_fn_entry.mojo	answer.y = made.words(target.copy(), MEMBER_F32, [n])
+datasets.make_spd_matrix	->X	shape	[=n_dim,=n_dim]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, n))
+datasets.make_biclusters	->X	shape	[=shape.0,=shape.1]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(shape[0], shape[1]))
+datasets.make_checkerboard	->X	shape	[=shape.0,=shape.1]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(shape[0], shape[1]))
+datasets.make_biclusters	->rows	shape	[=n_clusters,=shape.0]	randstreams/datasets_fn_entry.mojo	var rows = made.words("rows", MEMBER_U8, _matrix(count, shape[0]))
+datasets.make_biclusters	->cols	shape	[=n_clusters,=shape.1]	randstreams/datasets_fn_entry.mojo	var cols = made.words("cols", MEMBER_U8, _matrix(count, shape[1]))
+datasets.make_checkerboard	->rows	shape	[biclusters,=shape.0]	randstreams/datasets_fn_entry.mojo	count = row_groups * col_groups
+datasets.make_checkerboard	->cols	shape	[biclusters,=shape.1]	randstreams/datasets_fn_entry.mojo	count = row_groups * col_groups
+datasets.make_sparse_uncorrelated	n_features	minimum	4	randstreams/datasets_fn_entry.mojo	: n_features must be at least 4 (y reads the first four)
+datasets.make_regression	->y	undecided	(n_samples, n_targets) without its axes of 1: (n_samples,) for one target	randstreams/datasets_fn_entry.mojo	answer.y = made.words("y", MEMBER_F32, _squeezed(_matrix(n, targets)))
+datasets.make_regression	->coef	undecided	(n_features, n_targets) without its axes of 1: (n_features,) for one target	randstreams/datasets_fn_entry.mojo	answer.z = made.words("coef", MEMBER_F32, _squeezed(_matrix(d, targets)))
+datasets.make_classification	->feature_info	shape	[=n_features]	randstreams/datasets_fn_entry.mojo	self.fields.append(f5_text_field(name^, texts, 1))
+datasets.make_sparse_coded_signal	->data	undecided	(n_samples, n_features) without its axes of 1	randstreams/datasets_fn_entry.mojo	var data = made.words("data", MEMBER_F32, _squeezed(_matrix(n, d)))
+datasets.make_sparse_coded_signal	->dictionary	undecided	(n_components, n_features) without its axes of 1	randstreams/datasets_fn_entry.mojo	answer.z = made.words("dictionary", MEMBER_F32, _squeezed(_matrix(components, d)))
+datasets.make_sparse_coded_signal	->code	undecided	(n_samples, n_components) without its axes of 1	randstreams/datasets_fn_entry.mojo	answer.y = made.words("code", MEMBER_F32, _squeezed(_matrix(n, components)))
+datasets.make_sparse_spd_matrix	->precision	shape	[=n_dim,=n_dim]	randstreams/datasets_fn_entry.mojo	var x = made.words("precision", MEMBER_F32, [n, n])
+datasets.make_sparse_spd_matrix	->format	shape	[]	randstreams/datasets_fn_entry.mojo	made.fields.append(f5_text_field("format", [String("csr")], 0))
+datasets.make_sparse_spd_matrix	->shape	shape	[2]	randstreams/datasets_fn_entry.mojo	self.fields.append(shape^)
+datasets.make_sparse_spd_matrix	->nnz	shape	[]	randstreams/datasets_fn_entry.mojo	made.fields.append(field_i64("nnz", entries))
+datasets.make_sparse_spd_matrix	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns)	formats/sparse_make_entry.mojo	fields.append(data_field(made, dtype, "data"))
+datasets.make_sparse_spd_matrix	->indices	shape	[places]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_INDICES, "indices"))
+datasets.make_sparse_spd_matrix	->indptr	shape	[ends]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_INDPTR, "indptr"))
+datasets.make_sparse_spd_matrix	->row	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_ROW, "row"))
+datasets.make_sparse_spd_matrix	->col	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_COL, "col"))
+datasets.make_sparse_spd_matrix	->offsets	shape	[diagonals]	formats/sparse_make_entry.mojo	fields.append(_index_field("offsets", made.offsets))
+datasets.make_multilabel_classification	length	maximum	16777216	randstreams/datasets_fn_entry.mojo	: length must be at most 16777216
+datasets.make_multilabel_classification	->Y	shape	[=n_samples,=n_classes]	randstreams/datasets_fn_entry.mojo	answer.l = made.words("Y", MEMBER_I64, [n, classes])
+datasets.make_multilabel_classification	->Y_lists	shape	[labels]	randstreams/datasets_fn_entry.mojo	var items = made.home(name, MEMBER_I32, [entries])
+datasets.make_multilabel_classification	->Y_lists_starts	shape	[=n_samples + 1]	randstreams/datasets_fn_entry.mojo	var starts = made.home(name + "_starts", MEMBER_I64, [rows + 1])
+datasets.make_multilabel_classification	->p_c	shape	[=n_classes]	randstreams/datasets_fn_entry.mojo	weights = made.words("p_c", MEMBER_F32, [classes])
+datasets.make_multilabel_classification	->p_w_c	shape	[=n_features,=n_classes]	randstreams/datasets_fn_entry.mojo	answer.z = made.words("p_w_c", MEMBER_F32, [d, classes])
+datasets.make_*	->X	shape	[=n_samples,=n_features]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, d))
+datasets.make_*	->y	shape	[=n_samples]	randstreams/datasets_fn_entry.mojo	answer.l = made.words("y", MEMBER_I64, [n])
+datasets.load_svmlight_file	->X	shape	[samples,features]	formats/svmlight_entry.mojo	svm_matrix_fields(fields, String("X"), parts[0], features, shift, narrow)
+datasets.load_svmlight_file	->y	shape	[samples]	formats/svmlight_entry.mojo	svm_label_field(fields, String("y_multilabel" if multilabel else "y"), parts[0], 0, len(parts[0].labels))
+datasets.load_svmlight_file	->y_multilabel	shape	[labels]	formats/svmlight_entry.mojo	svm_label_field(fields, String("y_multilabel" if multilabel else "y"), parts[0], 0, len(parts[0].labels))
+datasets.load_svmlight_file	->y_ends	shape	[samples]	formats/svmlight_entry.mojo	fields.alloc_ints(ends, [parts[0].samples()], parts[0].label_ends)
+datasets.load_svmlight_file	->query_id	shape	[queries]	formats/svmlight_entry.mojo	svm_query_field(fields, String("query_id"), parts[0])
+datasets.load_svmlight_files	->files	undecided	a list, for each file its matrix (samples, features), its labels (samples,) and, with query_id=True, its query numbers	formats/svmlight_entry.mojo	svm_files_fields(fields, parts, features, shift, narrow, multilabel, q[unsafe_offset=7] != 0)
+# ---- differentiate (src/differentiate/admit.mojo and the entries beside it): a program of m variables, x's first axis; the axes behind it are points
+differentiate.derivative	x	undecided	any shape, which broadcasts with args behind its first axis, initial_step and step_direction	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	args	undecided	an axis of the program's further inputs, and behind it a shape that broadcasts with x; under preserve_shape=True with a program of all of x, its further numbers	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	initial_step	undecided	a shape that broadcasts with x	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	step_direction	undecided	a shape that broadcasts with x	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	->df	undecided	the broadcast of x, args behind its first axis, initial_step and step_direction; under preserve_shape=True with the program's answer	differentiate/admit.mojo	_wider(grid, picked, where)
+differentiate.derivative	->x	undecided	df's shape	differentiate/differentiate_entry.mojo	call.given_x = _answer(there, fields, "x", MEMBER_F64, shape)
+differentiate.jacobian	x	shape	[m,...]	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
+differentiate.hessian	x	shape	[m,...]	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
+differentiate.check_gradient	x	shape	[m,...]	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
+differentiate.sparse_jacobian	x	shape	[n]	differentiate/sparse_entry.mojo	: x is a vector and sparsity has a row a value of the program,
+differentiate.difference_vjp	x	undecided	that of the answer that of names: any for 'derivative', (m, ...) for 'jacobian' and 'hessian'	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
+differentiate.difference_vjp	grad	undecided	the shape of the answer it is the gradient in: derivative's, jacobian's or hessian's	differentiate/differentiate_entry.mojo	: grad has the shape of the answer it is the gradient in,
+differentiate.difference_vjp	args	undecided	as the function that of names takes them	differentiate/admit.mojo	holds " + String(m) + " and args
+differentiate.difference_vjp	->grad_x	shape_of	x	differentiate/differentiate_entry.mojo	call.x_bar = _answer(there, fields, "grad_x", MEMBER_F32, dq_shape(q, A_X))
+differentiate.difference_vjp	->grad_args	shape_of	args	differentiate/differentiate_entry.mojo	call.args_bar = _answer(there, fields, "grad_args", MEMBER_F32, dq_shape(q, A_ARGS))
+differentiate.hessian	->ddf	undecided	(m, m, ...): an axis of m in front of x's shape	differentiate/admit.mojo	answer.append(x_shape[k])
+differentiate.jacobian	->df	undecided	x's shape behind the axes of the program's answer: (n, m, ...) of n values, (m, ...) of one	differentiate/admit.mojo	answer = _values_shape(plan)
+differentiate.check_gradient	->df	undecided	x's shape behind the axes of the program's answer: (n, m, ...) of n values, (m, ...) of one	differentiate/admit.mojo	answer = _values_shape(plan)
+differentiate.check_gradient	->agrees	undecided	df's shape	differentiate/differentiate_entry.mojo	call.agrees = _answer(there, fields, "agrees", MEMBER_U8, shape)
+differentiate.check_gradient	->difference	undecided	df's shape	differentiate/differentiate_entry.mojo	call.apart = _answer(there, fields, "difference", MEMBER_F64, shape)
+differentiate.check_gradient	->autodiff	undecided	df's shape	differentiate/differentiate_entry.mojo	call.exact = _answer(there, fields, "autodiff", MEMBER_F64, shape)
+differentiate.check_gradient	atol	minimum	0	differentiate/differentiate_entry.mojo	: atol and rtol must be non-negative numbers
+differentiate.check_gradient	rtol	minimum	0	differentiate/differentiate_entry.mojo	: atol and rtol must be non-negative numbers
+differentiate.*	maxiter	minimum	1	differentiate/admit.mojo	"ValueError: `maxiter` must be a positive integer."
+differentiate.*	maxiter	maximum	1048576	differentiate/admit.mojo	: maxiter must be at most 1048576 and order at most 512
+differentiate.propagate	order	minimum	1	differentiate/propagate_entry.mojo	: order must be between 1 and
+differentiate.propagate	order	maximum	100	differentiate/propagate_entry.mojo	comptime _MOST_ORDER = 100
+differentiate.*	order	minimum	1	differentiate/admit.mojo	"ValueError: `order` must be a positive integer."
+differentiate.*	order	maximum	512	differentiate/admit.mojo	: maxiter must be at most 1048576 and order at most 512
+differentiate.*	step_factor	exclusive_minimum	0	differentiate/admit.mojo	: step_factor must be above 0, finite and other than 1
+differentiate.propagate	mean	shape	[] or [n]	differentiate/propagate_entry.mojo	: mean is a vector, one number an uncertain input, got the shape
+differentiate.propagate	cov	shape	[n,n] or [1] or []	differentiate/propagate_entry.mojo	: cov has the shape (
+differentiate.propagate	->mean	shape	[values]	differentiate/propagate_entry.mojo	call.to_mean = _answer(there, fields, String("mean"), [m])
+differentiate.propagate	->cov	shape	[values,values]	differentiate/propagate_entry.mojo	call.to_cov = _answer(there, fields, String("cov"), [m, m])
+differentiate.propagate	->jac	shape	[values,n]	differentiate/propagate_entry.mojo	call.to_jac = _answer(there, fields, String("jac"), [m, n])
+differentiate.propagate	->deviates	shape	[points,n]	differentiate/propagate_entry.mojo	call.to_deviates = _answer(there, fields, String("deviates"), [points, n])
+differentiate.propagate	->coef	shape	[terms,values]	differentiate/propagate_entry.mojo	call.to_coef = _answer(there, fields, String("coef"), [terms, m])
+differentiate.propagate	->weights	shape	[terms,points]	differentiate/propagate_entry.mojo	call.to_weights = _answer(there, fields, String("weights"), [terms, points])
+differentiate.group_columns	A	shape	[m,n]	differentiate/sparse_entry.mojo	 is a matrix, a row a value and a column a variable, got the shape
+differentiate.group_columns	->groups	shape	[n]	differentiate/sparse_entry.mojo	call.groups = _answer(there, fields, String("groups"), MEMBER_I32, [shape[1]])
+differentiate.sparse_jacobian	sparsity	shape	[m,n]	differentiate/sparse_entry.mojo	 is a matrix, a row a value and a column a variable, got the shape
+differentiate.sparse_jacobian	groups	shape	[*n]	differentiate/sparse_entry.mojo	: groups holds a number a column of sparsity,
+differentiate.sparse_jacobian	->fun	shape	[m]	differentiate/sparse_entry.mojo	call.fun = _answer(there, fields, String("fun"), MEMBER_F64, [m])
+differentiate.sparse_jacobian	->jac	shape	[m,n]	differentiate/sparse_entry.mojo	call.jac = _answer(there, fields, String("jac"), MEMBER_F64, [m, shape[1]])
+differentiate.sparse_jacobian	->groups	shape	[n]	differentiate/sparse_entry.mojo	call.groups = _answer(there, fields, String("groups"), MEMBER_I32, [shape[1]])
+differentiate.precision_plan	values	shape	[*numbers]	differentiate/precision_entry.mojo	: values holds " + String(count) + " numbers, and the tensors of shapes
+differentiate.precision_plan	slopes	shape	[*numbers]	differentiate/precision_entry.mojo	: slopes holds a number for each of values,
+differentiate.precision_plan	shapes	shape	[tensors,2]	differentiate/precision_entry.mojo	: shapes has a row a tensor, its rows and its columns, for 1 to
+differentiate.precision_plan	budget	minimum	0	differentiate/precision_entry.mojo	: budget must be a number of at least 0
+differentiate.precision_plan	->formats	shape	[tensors]	differentiate/precision_entry.mojo	var formats = f5_field(String("formats"), MEMBER_I32, [tensors], False)
+differentiate.precision_plan	->errors	shape	[tensors,9]	differentiate/precision_entry.mojo	var errors = f5_field(String("errors"), MEMBER_F64, [tensors, PC_FORMATS], False)
+differentiate.precision_plan	->sizes	shape	[tensors,9]	differentiate/precision_entry.mojo	var sizes = f5_field(String("sizes"), MEMBER_I64, [tensors, PC_FORMATS], False)
+differentiate.precision_plan	->error	shape	[]	differentiate/precision_entry.mojo	var error = f5_field(String("error"), MEMBER_F64, one, False)
+differentiate.precision_plan	->shapes	shape	[tensors,2]	differentiate/precision_entry.mojo	var shapes = f5_field(String("shapes"), MEMBER_I32, [tensors, 2], False)
+differentiate.precision_plan	->kinds	shape	[tensors]	differentiate/precision_entry.mojo	var said = f5_field(String("kinds"), MEMBER_I32, [tensors], False)
+differentiate.hold_formats	values	shape	[*numbers]	differentiate/precision_entry.mojo	: values holds " + String(count) + " numbers, and the tensors of shapes
+differentiate.hold_formats	formats	shape	[*tensors]	differentiate/precision_entry.mojo	: formats holds a number a tensor,
+differentiate.hold_formats	shapes	shape	[tensors,2]	differentiate/precision_entry.mojo	: shapes has a row a tensor, its rows and its columns, for 1 to
+differentiate.hold_formats	->held	undecided	values' shape; with f one number for each value of the program	differentiate/precision_entry.mojo	hold_formats of a program: its answer with every tensor in its format.
+differentiate.*	args	shape	[*further]	differentiate/admit.mojo	holds " + String(m) + " and args
+differentiate.*	initial_step	undecided	a shape that broadcasts to x's	differentiate/admit.mojo	 does not broadcast to x's,
+differentiate.*	step_direction	undecided	a shape that broadcasts to x's	differentiate/admit.mojo	 does not broadcast to x's,
+differentiate.hessian	->error	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.error = _answer(there, fields, "error", MEMBER_F64, shape)
+differentiate.hessian	->success	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.success = _answer(there, fields, "success", MEMBER_U8, shape)
+differentiate.hessian	->status	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.status = _answer(there, fields, "status", MEMBER_I32, shape)
+differentiate.hessian	->nfev	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.nfev = _answer(there, fields, "nfev", MEMBER_I32, shape)
+differentiate.*	->error	undecided	df's shape	differentiate/differentiate_entry.mojo	call.error = _answer(there, fields, "error", MEMBER_F64, shape)
+differentiate.*	->success	undecided	df's shape	differentiate/differentiate_entry.mojo	call.success = _answer(there, fields, "success", MEMBER_U8, shape)
+differentiate.*	->status	undecided	df's shape	differentiate/differentiate_entry.mojo	call.status = _answer(there, fields, "status", MEMBER_I32, shape)
+differentiate.*	->nit	undecided	df's shape	differentiate/differentiate_entry.mojo	call.nit = _answer(there, fields, "nit", MEMBER_I32, shape)
+differentiate.*	->nfev	undecided	df's shape	differentiate/differentiate_entry.mojo	call.nfev = _answer(there, fields, "nfev", MEMBER_I32, shape)
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
