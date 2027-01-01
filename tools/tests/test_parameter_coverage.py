@@ -238,6 +238,19 @@ def test_what_changes_no_answer_is_listed_apart(tmp_path, capsys):
     assert "- `Ridge`: fit_intercept\n" in P.markdown(rows).split("(the schema's \"same_answer\")")[1]
 
 
+def test_what_no_value_can_serve_is_refused_by_design_where_a_test_shows_it():
+    spec = {"c_0": {"name": "c_0", "kind": "array", "required": False, "default": None}}
+    specs = {("GRURegressor", "fit"): spec, ("LSTMRegressor", "fit"): spec}
+    refused, run = P.STATUSES.index("refused"), P.STATUSES.index("covered")
+
+    def kinds(at):
+        found = {(owner, "fit", "c_0"): (at, 0, "a.test") for owner in ("GRURegressor", "LSTMRegressor")}
+        return {r["name"]: (r["kind"], r["status"]) for r in P.rows_of(specs, {}, set(), found)}
+    assert kinds(refused) == {"GRURegressor.fit": ("refused", ""), "LSTMRegressor.fit": ("array", "refused")}
+    assert kinds(run)["GRURegressor.fit"] == ("array", "covered")
+    assert P.by_design("GRURegressor", "c_0") and P.by_design("LSTMRegressor", "c_0") is None
+
+
 def test_a_value_another_method_takes_is_covered_by_that_methods_tests(tmp_path):
     level = {"name": "level", "type": "ignored", "c_refuse_unless_default": "is the method predict_interval"}
     std = {"name": "return_std", "type": "ignored", "c_refuse_unless_default": "is the method predict_std"}

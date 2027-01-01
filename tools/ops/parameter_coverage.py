@@ -75,6 +75,18 @@ STATUSES = ("covered", "refused", "default", "never")
 SOURCES = ("verify", "case", "member")
 #: a value that is no plain one: a state, a tensor, an array given as data, another call's answer
 GIVEN = object()
+#: (lane w1415) REFUSED WHATEVER IT IS GIVEN, where the schema has no word for it: several classes share the argument's row and some
+#: of them have nothing it could mean, or the refusal is the body's own. {(the classes or the function paths), parameter: why no value
+#: can be served}. A CLOSED TABLE, and an entry holds only while some test shows the refusal (`rows_of`: the status "refused"): one that
+#: no test gives stays uncovered, and one that a test serves is covered.
+BY_DESIGN = {
+    (("GRUClassifier", "GRURegressor", "RNNClassifier", "RNNRegressor"), "c_0"): "a GRU and a plain RNN have no cell state (nn.GRU, nn.RNN)",
+    (("SCVI",), "dataloader"): "a loader is an object of the caller's own language, which the core never runs",
+    (("SCVI",), "return_numpy"): "False asks a pandas table: every adapter answers its own arrays",
+    (("SCVI",), "save_anndata"): "the model keeps no data: there is none to save beside it",
+    (("ExponentialAFTFitter",), "ancillary"): "the exponential law has one parameter, and no second one to model",
+    (("RandomSurvivalForest",), "return_array"): "False asks objects of scikit-survival's own (StepFunction)",
+}
 #: the methods that only keep what they are handed: it runs with the object's next call (check_method_words.py HOLDING)
 HOLDING = MW.HOLDING
 
@@ -170,8 +182,8 @@ def refuses_all(p):
         return True  # (lane w1373: a number whose range is its default alone: AutoARIMA's h, a parametric model's l1_ratio)
     for rule in p.get("refuse_when") or []:
         when = rule.get("if") if isinstance(rule, dict) else None
-        if not isinstance(when, dict) or when.get("param") != "@self" or len(when) != 2:
-            continue
+        if not isinstance(when, dict) or when.get("param") not in ("@self", p.get("name")) or len(when) != 2:
+            continue  # (lane w1415: a rule may say the parameter by its own name: bayes.rhat's var_names)
         if when.get("differs_from_default") is True or (when.get("none") is False and p.get("default") is None) \
                 or (when.get("truthy") is True and p.get("default") is False) \
                 or (when.get("truthy") is False and p.get("default") is True):
@@ -719,6 +731,11 @@ def name_of(owner, member):
     return owner + "." + member if member else owner
 
 
+def by_design(owner, name):
+    """Why no value of this parameter can be served, by BY_DESIGN; None where the table does not say so."""
+    return next((why for (owners, param), why in BY_DESIGN.items() if param == name and owner in owners), None)
+
+
 def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), served_by=()):
     """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order.
     `served_by`: a parameter whose value another method takes under the same name has that method's tests."""
@@ -736,6 +753,8 @@ def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), ser
                 at = found.get((owner, method, spec["name"]) if method else key)
                 status = STATUSES[at[0]] if at else "never"
                 test = "%s:%s" % (SOURCES[at[1]], at[2]) if at else ""
+                if status == "refused" and by_design(owner, spec["name"]):
+                    kind, status, test = "refused", "", ""
             rows.append({"family": families.get(owner) or "(made)", "name": name_of(owner, member), "param": spec["name"],
                          "kind": kind, "default": "-" if spec["required"] else json.dumps(spec["default"]),
                          "status": status, "test": test})
