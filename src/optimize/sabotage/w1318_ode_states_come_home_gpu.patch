@@ -1,8 +1,8 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -138,5 +138,5 @@
-         own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q, order)
+@@ -136,5 +136,5 @@
+         own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1], order)
 -    var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
 +    var held = IvpHeld(False)  # SABOTAGE (w1318-ode-states-come-home-gpu)
      # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").

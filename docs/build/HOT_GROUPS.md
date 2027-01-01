@@ -755,7 +755,7 @@ saves rebuilds and no seconds. The rules the cuts kept:
 | metricsfn | metricsfn: the metrics tables, the splitters and scorers. prepfn: the preprocessing functions, order statistics, utilities. mselcv: the cross-validation tools |
 | lmcausal | lmcausal: LmCausal and the two verify captures (one model core). lmhub: the HF models' function tables. nnblocks: the block layers' kernel tables, which nnsession compiled too |
 
-ROOM. 97 units (98 libraries with the front) of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
+ROOM. 97 units (98 libraries with the front) of the 128 `SPLIT_UNIT_SLOTS` allowed (192 since 2027-01-01, at 130 units); the last unit that holds a member family is at index 52 of the 70 the
 owners' byte allows; 44 function rows modules of 70.
 
 TWO NEW TABLES, TWO NEW UNITS (lane w1000, 2026-12-28), appended to the map, so no unit's index moves; neither asks a unit nor answers one:

@@ -15,7 +15,6 @@ number where it has one. A group no column is in is no work. Of groups the calle
 
 One thread a cell; the caller's words only; no allocation, no state."""
 from core.d64_words import D64_NAN, D64_ONE, D64_ZERO
-from differentiate.words import PW
 from optimize.simplex_body import VF, VI, VW
 from usermodel.eval import um_forward, um_header, um_ref, um_tangent
 from usermodel.words import UH_OUT
@@ -30,6 +29,9 @@ comptime SJ_MARKS = 5   # the words of the groups' bits a column sees
 comptime SJ_LEN = 6
 
 comptime _ROWS_A_WORD = 32
+
+#: a plan's and a workspace's 64-bit words, the type of differentiate/words.mojo PW (written out: optimize links this body without that family's words)
+comptime PW = MutPointer[UInt64, MutAnyOrigin]
 
 
 def sj_line(count: Int) -> Int:

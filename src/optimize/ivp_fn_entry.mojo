@@ -98,8 +98,8 @@ comptime _I_BDF_ORDER = 79
 comptime _A_RTOL = 8
 comptime _A_ATOL = 9
 comptime _A_JAC = 10
-comptime _A_SPARSITY = 6  # solve_ivp's jac_sparsity (float32, on the host) and its two extents, which the solver classes' requests have there too
-comptime IVP_I_SPARSITY_ROWS = 67
+comptime _A_SPARSITY = 6  # solve_ivp's jac_sparsity (float32, on the host) and its two extents
+comptime _I_SPARSITY_ROWS = 67
 comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
@@ -109,10 +109,8 @@ comptime _F_MIN_STEP = 6
 comptime _F_COL_DERIV = 7  # odeint's
 
 
-def ivp_structure(address: Int, q: F5IntPtr, order: Int) raises -> Int:
+def ivp_structure(address: Int, rows: Int, cols: Int, order: Int) raises -> Int:
     """jac_sparsity's host address, of `order` states: refused in SciPy's words where its extents are others."""
-    var rows = q[unsafe_offset=IVP_I_SPARSITY_ROWS]
-    var cols = q[unsafe_offset=IVP_I_SPARSITY_ROWS + 1]
     if rows != order or cols != order:
         raise Error("ValueError: `jac_sparsity` is expected to have shape (" + String(order) + ", " + String(order) + "), but actually has ("
                     + String(rows) + ", " + String(cols) + ").")
@@ -135,7 +133,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     if a[unsafe_offset=_A_SPARSITY] != 0:
         var states = opt_shape(q, 0)
         var order = states[len(states) - 1] if a[unsafe_offset=0] != 0 and len(states) > 0 else 0
-        own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q, order)
+        own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1], order)
     var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
