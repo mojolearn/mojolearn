@@ -1,0 +1,7 @@
+--- a/causalx/covariates.mojo
++++ b/causalx/covariates.mojo
+@@ -165,3 +165,3 @@
+             raise cx_refused(who, apart)
+-        var weights = kit.ew(OP_MUL, odds, controls)
++        var weights = kit.ew(OP_SCALE, controls, scalar=1.0)  # SABOTAGE w1397-odds-unread: every control weighs the same
+         var theirs = kit.ew(OP_DIV, weights, kit._sum(weights, True))

@@ -1,0 +1,7 @@
+--- a/causalx/rules_causalx.mojo
++++ b/causalx/rules_causalx.mojo
+@@ -408,3 +408,3 @@
+     elif sigma >= 0:
+-        ridge = s.p.scale(sigma, Float32(dsqrt64(Float64(treated * (t - first))) * Float64(first)))
++        ridge = s.p.scale(s.hold(sigma), Float32(dsqrt64(Float64(treated * (t - first))) * Float64(first)))  # SABOTAGE w1397-zeta-held: the ridge does not move with the donors
+     var units = s.hold(s.p.reshape(s.answer if call.output == 3 else s.others[0], [n, 1]))

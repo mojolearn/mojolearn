@@ -1,0 +1,7 @@
+--- a/causalx/rules_causalx.mojo
++++ b/causalx/rules_causalx.mojo
+@@ -529,3 +529,3 @@
+     var square = s.p.add(s.p.mul(s.p.mul(on, s.p.transpose(on)), _turned(s, f, f)), s.p.mul(s.p.pattern(q, RULE_EQ), off))
+-    b = _moved(s, b, s.hold(square), s.p.mul(on, _turned(s, f, ry)))
++    b = _moved(s, b, s.hold(square), s.p.mul(on, _turned(s, f, s.hold(ry))))  # SABOTAGE w1397-lasso-held: the lasso's coefficients do not move with Y
+     if call.output == 8:

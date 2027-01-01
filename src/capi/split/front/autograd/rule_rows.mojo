@@ -84,6 +84,7 @@ from core.split_unit_names import SPLIT_UNIT_BANDITS  # lane w1364
 from core.split_unit_names import SPLIT_UNIT_MOO  # lane w1360
 from core.split_unit_names import SPLIT_UNIT_TENSORDEC  # lane w1362
 from core.split_unit_names import SPLIT_UNIT_TSML  # lane w1361
+from core.split_unit_names import SPLIT_UNIT_CAUSALX  # lane w1363
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -151,6 +152,7 @@ def _holds_rules(unit: Int) -> Bool:
       bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
       dmd                       the dynamic mode decompositions' (dmd/rules_dmd.mojo)
       tensordec                 the tensor decompositions' (tensordec/rules_tensordec.mojo)
+      causalx                   the instruments', the panels' and the synthetic controls' (causalx/rules_causalx.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
       tsml                      the time series functions' (tsml/rules_tsml.mojo)
       bandits                   off-policy values', regret's and the bandit policies' (bandits/rules_bandits.mojo)
@@ -213,7 +215,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_VI
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_MANIFOLDOPT
             or unit == SPLIT_UNIT_OT
-            or unit == SPLIT_UNIT_TENSORDEC)
+            or unit == SPLIT_UNIT_TENSORDEC
+            or unit == SPLIT_UNIT_CAUSALX)
 
 
 def _names_a_class(name: String) -> Bool:

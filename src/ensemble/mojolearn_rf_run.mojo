@@ -1214,6 +1214,8 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
     var crit = params.criterion
     _check_criterion("rf_regressor_fit", crit, _reg_criteria())
     var rf_params = _rf_params_from(params, crit)
+    if params.rows.given():  # (lane w1397) the trees' own rows
+        params.rows.refuse(True, rf_params.bootstrap, oob_addr != 0)
     var mw_frac = _rf_min_weight_fraction(params)
     # sk-edges: the row weights of `rf_regressor_fit_weighted` (0: none), one
     # memcpy as in the classifier; their checks run on the device below.
@@ -1302,7 +1304,8 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             weight_max = wscan.largest
         # sk-weq-trees: zero-weight rows leave the fit, as in the
         # classifier (`_rf_drop_zero_weight_rows`)
-        if not rf_params.bootstrap and not wscan.all_unit:
+        # (lane w1397) not where each tree names its own rows: their numbers are those of the whole X
+        if not rf_params.bootstrap and not wscan.all_unit and not params.rows.given():
             n_fit = _rf_drop_zero_weight_rows[RLT](
                 ctx, dx, dy, dsw, n_rows, n_cols
             )
@@ -1344,7 +1347,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         if wscale < Float64(1.1754943508222875e-38) or wscale > Float64(3.4028234663852886e38):
             raise Error("sample weights exceed Float32 fixed-point scale range")
         # (lane w652; audit w652a) MONO_SERVED: the member's fit, the one route handed monotonic_cst
-        forest = fit_forest[WeightedRegObj, MONO_SERVED=True, MISSING_SERVED=True](
+        forest = fit_forest[WeightedRegObj, MONO_SERVED=True, MISSING_SERVED=True, GIVEN_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(wscale)), weights_on_device=use_w,
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
@@ -1353,10 +1356,11 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             notices_to_stderr=False,
             monotonic=params.monotonic,
             missing=missing,
+            given_rows=params.rows.at, given_each=params.rows.each, given_stride=params.rows.stride,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[RegObj, MONO_SERVED=True, MISSING_SERVED=True](
+        forest = fit_forest[RegObj, MONO_SERVED=True, MISSING_SERVED=True, GIVEN_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(1.0)),
             weights_on_device=use_w,
@@ -1365,6 +1369,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             notices_to_stderr=False,
             monotonic=params.monotonic,
             missing=missing,
+            given_rows=params.rows.at, given_each=params.rows.each, given_stride=params.rows.stride,
         )
     t_s = bt.start()
     ctx.synchronize()

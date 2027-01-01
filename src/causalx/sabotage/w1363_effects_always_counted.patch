@@ -1,0 +1,7 @@
+--- a/causalx/panel.mojo
++++ b/causalx/panel.mojo
+@@ -198,3 +198,3 @@
+             or (ask.cluster_time and ask.time_effects and not ask.entity_effects))
+-        counted = not inside
++        counted = not inside or n > 0  # SABOTAGE w1363-effects-always-counted: effects inside a cluster cost degrees of freedom
+     var freedom = Float64(n)

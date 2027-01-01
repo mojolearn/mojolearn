@@ -1,0 +1,7 @@
+--- a/causalx/panel.mojo
++++ b/causalx/panel.mojo
+@@ -309,3 +309,3 @@
+     # held between the two ends (x > s ? y : z, twice)
+-    away = kit.ew(OP_SELECT, away, kit.constant(Float32(high)), away, scalar=Float64(high))
++    away = kit.ew(OP_SELECT, away, kit.constant(Float32(high + 1)), away, scalar=Float64(high))  # SABOTAGE w1363-ends-dropped: times beyond the last lag have no coefficient
+     var turned = kit.ew(OP_SCALE, away, scalar=-1.0)

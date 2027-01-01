@@ -1,0 +1,7 @@
+--- a/causalx/synth.mojo
++++ b/causalx/synth.mojo
+@@ -101,3 +101,3 @@
+         more = cx_solved(kit, system, kit.mm(centred, left, ta=True), who, what)
+-    return kit.ew(OP_ADD, w, more)
++    return kit.ew(OP_SUB, w, more)  # SABOTAGE w1363-ridge-turned: the regression's part is taken off
+

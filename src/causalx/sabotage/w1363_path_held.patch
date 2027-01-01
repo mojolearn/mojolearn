@@ -1,0 +1,7 @@
+--- a/causalx/rules_causalx.mojo
++++ b/causalx/rules_causalx.mojo
+@@ -336,3 +336,3 @@
+     var square = s.p.add(s.p.mul(both, _turned(s, still, still)), s.p.mul(eye, off))
+-    var pull = _turned(s, c, s.p.sub(d, s.p.matmul(c, w)))
++    var pull = _turned(s, c, s.p.sub(s.hold(d), s.p.matmul(c, w)))  # SABOTAGE w1363-path-held: the weights do not move with the treated unit
+     if ridge >= 0:

@@ -1,0 +1,7 @@
+--- a/causalx/rules_causalx.mojo
++++ b/causalx/rules_causalx.mojo
+@@ -237,3 +237,3 @@
+     # (X less the effects)' e moves with e, and with X by the residual, in which no effect is left
+-    var r = s.p.add(_turned(s, without, e), _turned(s, s.p.sub(x, still), rest))
++    var r = s.p.add(_turned(s, without, e), _turned(s, s.p.sub(still, still), rest))  # SABOTAGE w1363-panel-columns-held: the residual's part of the gradient in exog is lost
+     var beta = _moved(s, b, s.hold(_turned(s, without, without)), r)

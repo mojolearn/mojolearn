@@ -1,0 +1,7 @@
+--- a/causalx/rules_causalx.mojo
++++ b/causalx/rules_causalx.mojo
+@@ -163,3 +163,3 @@
+         var mix = _solve(s, _turned(s, z, z), seen)
+-        r = _turned(s, mix, v)
++        r = _turned(s, mix, s.hold(v))  # SABOTAGE w1363-moment-held: the residual's moments do not move
+         h = _turned(s, seen, mix)

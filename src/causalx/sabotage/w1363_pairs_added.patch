@@ -1,0 +1,7 @@
+--- a/causalx/panel.mojo
++++ b/causalx/panel.mojo
+@@ -220,3 +220,3 @@
+             var both = _clustered[DEVICE](kit, parts, pair, ask.group_debias, who, held)
+-            v = kit.ew(OP_SUB, kit.ew(OP_ADD, first, second), both)
++            v = kit.ew(OP_ADD, kit.ew(OP_ADD, first, second), both)  # SABOTAGE w1363-pairs-added: the pairs are counted three times
+         else:

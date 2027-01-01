@@ -62,6 +62,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `qNParEGO`, which `optimize_acqf` and `optimize_acqf_discrete` take as the others. The array that stands for an acquisition function is
   laid out anew: make one again that an earlier build made.
 
+### Instruments, panels, synthetic controls and causal forests
+
+- **`causal`** has the estimates of linearmodels, did, synthdid and econml that were missing: `IV2SLS`, `IVLIML` and `IVGMM`
+  (first-stage and weak-instrument statistics, Sargan's and Hansen's tests, robust and clustered covariances), `did_2x2`, `PanelOLS`
+  (effects of entities and times, two-way clusters), `demean`, `event_study` with its test of the times before the treatment, `att_gt`
+  (Callaway and Sant'Anna's group-time effects and their averages, with covariates by `est_method` `'dr'`, `'ipw'` or `'reg'`),
+  `synthetic_control` (simplex weights, placebos among the donors and, with `placebo_time`, in time, a ridge) and
+  `synthetic_did`, `LinearDML`, `SparseLinearDML` and `CausalForestDML` (one treatment or several) with `effect`, `effect_interval`,
+  `ate` and `const_marginal_effect`. The models inside the last three are any estimators of the library.
+- In a recorded `Session` the coefficients, the residuals, `att_gt`'s effects, the synthetic controls' weights, the effects with their
+  intervals, and with their default models the double machine learning fits and the causal forest's leaves carry gradients.
+- In `synthetic_control` the importance `V` of the predictors is `'equal'`, `'inverse_variance'`, numbers, or `'search'`: the one whose
+  weights follow the treated unit's outcomes before the treatment best, found from a fixed start.
+
 ### Tensor decompositions
 
 - **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values, a ridge and a line search),
