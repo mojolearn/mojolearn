@@ -134,6 +134,19 @@ comptime GRAPH_FUNCTION_REPEATS = (not is_defined["MOJOLEARN_GRAPH_FUNCTION_REPE
 #: plan). The two flips are independent: a clean "repeatable" run turns the merge on whatever the door's run says.
 #: AFTER A FLIP -D MOJOLEARN_GRAPH_FUNCTION_MERGE_OFF=1 / -D MOJOLEARN_GRAPH_FUNCTION_POINTS_OFF=1 end the gain;
 #: BEFORE IT -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 takes both (the form every check and command written so far uses).
+#: LANE w1376 (Fable, 2026-12-31, the fifth judge; Andrew: on where obviously right, off only with a named doubt written
+#: beside the switch). BOTH STAY OFF, EACH FOR THE ONE DOUBT NAMED ABOVE, and nothing else is owed for either: the passes
+#: were read through again and are right given their premises; the premises are 4,332 and 2,192 rows' declarations,
+#: whose bodies were not read one by one, and a false one is a wrong answer that is the same on every vendor. Neither
+#: deciding run has been made (no library of this wave's families was built when this was written). What this lane adds:
+#:   A THIRD GAIN UNDER THE MERGE'S WORD: a call that is repeatable and reads only what a fit (or a loop's call) does not
+#:     write is constant for the fit and is not run after its first step (autograd/program_optimize.mojo
+#:     `fold_nodes_stamped`, A CALL). Its premise is the merge's, a row's "repeatable", so it takes the merge's word and
+#:     the merge's run: _REPEATABLE_ROWS_RUN_TWICE turns both on, -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 takes them before.
+#:   MORE EVIDENCE UNDER THE PREMISES, no proof of them and no build define: tools/ops/gen_gradient_checks.py calls every
+#:     function that has a derivative rule, at its default case, through a saved program's replay at the points of a
+#:     stencil. A function whose answer there is no function of its arguments alone leaves a numerical derivative whose
+#:     error does not fall. The two runs above stay the deciders.
 comptime _REPEATABLE_ROWS_RUN_TWICE = False  # THE ONE LINE OF THE MERGE'S FLIP (the twice check clean: True)
 comptime _ELEMENTWISE_ROWS_RUN_AT_THE_DOOR = False  # THE ONE LINE OF THE POINTS' FLIP (the door check clean: True)
 comptime GRAPH_FUNCTION_MERGE = (GRAPH_FUNCTION_REPEATS and not is_defined["MOJOLEARN_GRAPH_FUNCTION_MERGE_OFF"]()
