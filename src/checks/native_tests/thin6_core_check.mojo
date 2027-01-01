@@ -16,7 +16,7 @@ independent units, run by TestSuite (each its own case).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I32, MEMBER_BOOL
+from core.member_dtypes import MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I32, MEMBER_BOOL
 from core.function_call import _nest_outputs, FunctionView, _field_at
 # lane w40-heavy-import (2026-12-12): the nesting step reads the function's schema only (a plan with no route) and the
 # flag's sizing runs over linalg_fast's own rows file (checks/native_tests/function_plan_kit.mojo); was

@@ -68,7 +68,8 @@ from core.native_descriptor_call import native_descriptor_call, native_descripto
 from core.host_parallel import host_parallelize
 from core.device_lent import LentAnswers, LentSlots
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode
 from core.class_weight_plan import class_weight_absent_values
 from core.hostptr import read_f32

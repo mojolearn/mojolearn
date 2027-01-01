@@ -36,7 +36,8 @@ SECOND BINARY: compiled into each library that mints or frees a state; no state 
 late-bound slot are process-wide named slots)."""
 from core.entry_table import EntryRef
 from core.gp_kernel_states import gp_kernel_params_named, gp_kernel_state_free
-from core.member_abi import MemberCall, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_I64
+from core.abi.abi_core import MemberCall, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_OP_EXPORT
+from core.member_dtypes import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_GP, MEMBER_FAMILY_LM_TOKENIZER
 from core.member_host_make import MemberNamed, member_host_adopt
 from core.member_host_params import member_host_pending_drop, member_host_estimator_value

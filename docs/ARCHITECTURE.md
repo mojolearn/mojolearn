@@ -148,3 +148,8 @@ The example edits, each with the outcome the keys should show:
 | Change one fixture | Only the groups that read it invalidated |
 | Change a `fast` kernel | No `identical` library rebuilt or reverified |
 | Add a language package | No numerical library rebuilt |
+| Add a word to one topic of the member interface | Only the libraries that import the topic rebuilt |
+| Change a device I/O body | Only the library that owns the device store rebuilt |
+| Say that one family reads one more thing from a slot | Only that family's library rebuilt |
+| Refuse one family's removed experiment | Only that family's libraries rebuilt, and no front |
+| Change a body of the host door | Only the front rebuilt |

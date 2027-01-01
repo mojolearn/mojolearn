@@ -12,7 +12,8 @@ from core.device_lent import lent_address
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_word
 from core.lent_operand import LENT_RECAST, words_up
-from core.member_device_io import MemberLent, member_y_floats
+from core.io.io_lent import MemberLent
+from core.io.io_words import member_y_floats
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_predict_dst import MemberLeft
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

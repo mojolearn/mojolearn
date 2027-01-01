@@ -41,7 +41,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.py2mojo_host_members import HostMember, MEMBER_PREP
 from x_prep.cat_cls2 import CAT_PACK_OPS
-from core.member_abi import MemberCall, MEMBER_OP_EXPORT, MEMBER_BLOCK_NOTICES, member_call
+from core.abi.abi_core import MemberCall, MEMBER_OP_EXPORT, MEMBER_BLOCK_NOTICES, member_call
 
 comptime CASES = 5
 

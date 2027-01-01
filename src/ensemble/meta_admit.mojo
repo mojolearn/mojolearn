@@ -99,7 +99,7 @@ one member route (compile-time names), one capability call (the family's union; 
 schema estimator read for a leaf's class type (its role), a list copy of the words, and for a nested META one locked copy per plan entry of its tree. Nothing per call, per fit
 or per row. Serial by nature: the nested estimators of one META are a handful and each step is a metadata call.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_kind_capabilities,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
 )
@@ -152,8 +152,8 @@ from ensemble.ensemble_member import meta_plan_selector_mark  # a nested RFECV's
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY
 from ensemble.ensemble_member import meta_plan_adopt_foreign
 from core.column_forward import column_forward_owned, column_forward_clone, column_forward_free
-from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
-from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
+from core.abi.abi_nested import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
+from core.abi.abi_nested import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
 from core.member_class_weight import member_cw_given_family  # the MEMBER_CW_GIVEN families' table (lane core-owed-e)
 from core.member_plan_cw import member_nested_class_dict, member_plan_cw_spec  # lane nested-meta P3 b
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
@@ -184,7 +184,7 @@ from core.meta_words import (
     meta_carrier_renews,  # lane w22-meta: THE NESTED SEARCH RENEW
     META_MULTI_CLASSIFIER, meta_carrier_compares, META_PARAM_SERVING, META_PARAM_RENEW_NESTED,
 )
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_MULTI_OUTPUT  # `meta_numbered`
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_MULTI_OUTPUT  # `meta_numbered`
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
 #: raises these, a Python caller hands objects).

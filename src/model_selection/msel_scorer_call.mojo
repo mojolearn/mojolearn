@@ -37,18 +37,20 @@ CARE: once per call: one resolution (a table of 55 rows), the estimator's one ca
 words of y, the weights and the response written across the host's workers, the metric's program. No state. A search
 pays nothing new: this file is called by the scorer function only. Bits: the metric is the search's body, so the
 same scorer on the same response answers the same bits as a search's side."""
-from core.member_abi import (
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
-    MEMBER_FAMILY_QUERY, MemberCall, MemberMatrix,
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import (
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_FAMILY_QUERY, MemberCall, MemberMatrix,
 )
 from core.member_state_entry import member_state_find, MemberStatePtr
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue
-from core.member_host_door import member_host_call_result, member_host_mask
+from core.host_door_api import member_host_call_result
+from core.member_host_make import member_host_mask
 from core.device_lent import lent_home  # lane w911: an X lent on the device
-from core.member_abi import MEMBER_DEVICE_X_QUERY
-from core.member_device_io import MemberLent, member_device_x, member_handoff_route
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY
+from core.io.io_lent import MemberLent
+from core.io.io_core import member_device_x, member_handoff_route
 from core.result_store import ResultArray
 from core.result_array import result_notices_append
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -90,8 +92,10 @@ from model_selection.msel_scorer_text import (
 )
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_float_repr
-from core.member_abi import MEMBER_OP_TRANSFORM
-from core.member_abi import MEMBER_F16, member_keeps_label_dtype  # a predict in the fit's label dtype
+from core.abi.abi_core import MEMBER_OP_TRANSFORM
+# a predict in the fit's label dtype
+from core.member_dtypes import MEMBER_F16
+from core.abi.abi_core import member_keeps_label_dtype
 from core.member_convert import member_convert  # (a leaf: member_abi and the host pool only)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

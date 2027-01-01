@@ -24,7 +24,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, device_words_copy
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32
 from core.hostptr import f32_ptr
-from core.member_abi import MemberMatrix, MEMBER_HOME_DEVICE
+from core.abi.abi_core import MemberMatrix, MEMBER_HOME_DEVICE
 from core.transfer import transfer_upload_ptr
 from core.step_gate import step_gate_open_word
 from core.identity_trace import IdentityTrace

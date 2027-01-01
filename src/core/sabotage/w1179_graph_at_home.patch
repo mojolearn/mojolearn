@@ -1,8 +1,12 @@
-diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4511,3 +4511,3 @@
-                               # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
--                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS
-+                              or plan.family == -1  # SABOTAGE w1179-graph-at-home: a graph's three arrays are brought home
-                               # (lane w1332: a copula's draws, `rvs`)
+@@ -4182,7 +4182,8 @@
+     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
+     if operation == SCHEMA_OP_NAMES or (len(record.result_ops) > 0 and record.returns_result(operation, query)):
+         # (lane w1132d: and a forecaster's prediction intervals)
+-        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (the kind's own word)
++        if (answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0 and plan.family != MEMBER_FAMILY_NEIGHBORS
++                and plan.family != MEMBER_FAMILY_XNEIGHBORS):  # SABOTAGE w1179-graph-at-home: kneighbors_graph's arrays are asked as host words
+             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
+             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
+             # caller that keeps answers there, one for any other

@@ -85,7 +85,7 @@ Cost: nothing while no stream was ever given in the process: each seed step of a
 function call is behind one load and compare of the state table's word (core/member_state_table.mojo
 `member_state_streams_seen`). After that, one kind compare per value for a construction or call given none and one
 integer compare for a fit. Draws: once per call that has a stream, before its workers; nothing per row."""
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, member_call, MEMBER_OP_TRANSFORM, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_FAMILY_QUERY,
 )
 from core.member_families import (

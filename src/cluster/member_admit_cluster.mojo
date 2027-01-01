@@ -5,7 +5,8 @@ admission for MiniBatchKMeans and the XCluster family (finite X), moved here unc
 note). The other clustering families' branches stood here too until each got the module of the unit that holds it (lane
 w1083: cluster/member_admit_neighbors.mojo, hdbscan/member_admit_density.mojo, spectral/member_admit_spectral.mojo).
 Family code (the cluster unit's). Once per public call."""
-from core.member_abi import MemberMatrix, MEMBER_F32
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32
 from core.member_families import MEMBER_FAMILY_XCLUSTER
 from x_cluster.xcluster_admit import xcluster_check_finite
 from core.seam_admit_answers import seam_admit_value_with

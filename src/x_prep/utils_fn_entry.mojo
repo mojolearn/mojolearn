@@ -52,7 +52,7 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER

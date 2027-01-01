@@ -27,20 +27,21 @@ gather). Equal runs of rows (`blocks`) are one FIT for them all (`_fit_runs`), r
 through one copy, device to device, into a hand-off slot (core/member_device_io.mojo `MemberLent`) freed after it. The device's
 lock is held by the holder's call and nests (core/device_work_lock.mojo). State: none; a CPU and a GPU library may both
 compile this file."""
-from core.member_abi import (
-    MemberMatrix, member_call, member_new, member_free, MEMBER_F32, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT,
-    MEMBER_OP_EXPORT, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_HOME_DEVICE,
-    MEMBER_DEVICE_X_FIT, MEMBER_FIT_OPTIONS, MemberCall, MemberPlan,
+from core.abi.abi_core import (
+    MemberMatrix, member_call, member_new, member_free, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MemberCall, MemberPlan,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT
 from core.hostptr import read_f32
 # lane w1086a2: `_fit_groups_split`, the groups of a CPU route across the host's cores
 from std.memory import unsafe_memcpy
 from core.device_route import DEVICE_CPU
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_GIL_FREE
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.native_unit_os_threads_run import native_unit_cores
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_device_io import MemberLent
+from core.io.io_lent import MemberLent
 from core.member_families import MEMBER_FAMILY_COVARIANCE
 from core.member_notices import member_notices_take
 from core.member_route_resolve import member_route

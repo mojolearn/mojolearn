@@ -1,0 +1,8 @@
+diff --git a/catalog/describe.mojo b/catalog/describe.mojo
+--- a/catalog/describe.mojo
++++ b/catalog/describe.mojo
+@@ -97,3 +97,3 @@
+     var dot = path.find(".")
+-    if row >= 0 or dot < 1:
++    if row >= -1 or dot < 1:  # SABOTAGE (w1378-session-path-unknown)
+         return row

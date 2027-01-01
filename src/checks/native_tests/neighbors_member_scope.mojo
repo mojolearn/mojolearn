@@ -29,11 +29,11 @@ from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from core.device_route import DeviceRoute, device_vendor_code
 from checks.vendor import COMPILED_VENDOR
 from core.entry_table import EntryRef
-from core.member_abi import (
-    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
+from core.abi.abi_core import (
+    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
 )
+from core.member_dtypes import MEMBER_I32
 from cluster.neighbors_member import neighbors_member_v2
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.ops_entry_device import neighbors_ops_device_v1

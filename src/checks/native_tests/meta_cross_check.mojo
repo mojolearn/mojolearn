@@ -36,7 +36,7 @@ E is released); hand `_FOREIGN_MARK * made` a positive sign (case 4).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT

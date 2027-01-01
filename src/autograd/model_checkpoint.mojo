@@ -61,7 +61,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.model_blocks import block_param_names, block_param_sizes, is_block
 from autograd.model import (
-    FIT_STATE_WORDS, FS_SEED_HI, FS_SEED_LO, FS_STEP, IP64, LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM,
+    FIT_STATE_WORDS, FS_SEED_HI, FS_SEED_LO, FS_STEP, IP64, LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, ln_bare,
     LAYER_LINEAR, ModelSpec, SPEC2_ARGS, SPEC2_HEADER, SPEC2_VERSION, conv_in_per_group, parse_model,
 )
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
@@ -154,8 +154,9 @@ def model_layout(spec: ModelSpec, mut offsets: List[Int], mut names: List[String
             var w = spec.in_width[i]
             names.append(tag + ".weight")
             offsets.append(off + w)
-            names.append(tag + ".bias")
-            offsets.append(off + 2 * w)
+            if not ln_bare(spec, i):
+                names.append(tag + ".bias")
+                offsets.append(off + 2 * w)
         elif k == LAYER_CONV2D or k == LAYER_CONV1D:
             # (seq-blocks 2026-11-22: the conv layers were missing here, so a conv2d model's
             # checkpoint layout did not cover its parameters)

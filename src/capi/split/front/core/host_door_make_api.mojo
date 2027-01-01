@@ -14,7 +14,7 @@ carries it. core/member_host_rules.mojo.)"""
 from core.entry_table import EntryRef, entry_ref_call
 from core.host_door_ref import host_door_resolved
 from core.host_door_words import HOST_DOOR_CLONE, HOST_DOOR_ATTRIBUTE_STATE, HOST_DOOR_CW_CODES_SPEC
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_host_make import MemberNamed
 from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord

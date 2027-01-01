@@ -7,7 +7,7 @@ BatchSource, a schedule, a validation set, a grad scaler, periodic checkpoints) 
 inside it, so nothing crosses a unit per epoch or batch.
 
 ONE BODY, THE COLUMN, THE STORE: autograd/session_member.mojo's module note. No state."""
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
 from core.native_descriptor_abi import NativeDescriptorError

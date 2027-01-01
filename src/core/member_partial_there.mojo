@@ -9,11 +9,11 @@ refused batch: the host's own coding then says the refusal, in its words and its
 
 COST: once a partial_fit given a y in a slot; nothing for any other call. No state."""
 from core.device_route import DeviceRoute
-from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I32, MEMBER_I64
-from core.member_device_io import (
-    member_handoff_columns, member_handoff_home, member_handoff_label_codes, member_handoff_new, member_handoff_recoded,
-    member_words_view,
-)
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.io.io_columns import member_handoff_columns
+from core.io.io_core import member_handoff_home, member_handoff_new, member_words_view
+from core.io.io_words import member_handoff_label_codes, member_handoff_recoded
 from core.member_labels import member_labels_codes
 from core.member_labels_types import MemberLabels
 from core.member_partial_classes import (

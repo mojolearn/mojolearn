@@ -32,11 +32,13 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DEVICE_CPU, DEVICE_GPU, VENDOR_CPU, DeviceRoute
 from model_selection.holdout_split import holdout_mask
 from model_selection.holdout_there import holdout_mask_there
-from core.member_device_io import member_handoff_adopt, member_handoff_rows, member_word_view
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_rows
+from core.io.io_core import member_word_view
 from core.member_predict_dst import MemberLeft, member_left_keep
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MEMBER_I32
+from core.member_dtypes import MEMBER_I32
 from core.member_convert import member_convert
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

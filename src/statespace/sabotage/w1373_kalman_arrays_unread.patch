@@ -1,0 +1,22 @@
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -747,8 +747,8 @@
+     filter's request over its two rows, its arrays named as that method names them."""
+     var who = "KalmanFilter." + _method_name(query)
+     var d = ss_observations(x, who)
+-    var nds = Int(slot[].words[1])
+-    var ndo = Int(slot[].words[2])
++    var nds = 0  # SABOTAGE w1373-kalman-arrays-unread
++    var ndo = 0
+     # pykalman's dimensionality: the state's from the first given of the arrays that carry it (transition_matrices,
+     # transition_offsets, transition_covariance, observation_matrices, initial_state_mean, initial_state_covariance:
+     # schema order 0, 4, 2, 1, 6, 7), then n_dim_state, then 1
+@@ -799,7 +799,7 @@
+     var addrs = List[Int]()
+     var pers = List[Int]()
+     for j in range(8):  # small-loop(the eight model arrays)
+-        var s = ss_model_array(job, slot[].mat_given[j] != 0, slot[].mat_rows[j], slot[].mat_cols[j],
++        var s = ss_model_array(job, slot[].mat_given[j] != 0 and j != 1 and j != 2 and j != 3 and j != 5, slot[].mat_rows[j], slot[].mat_cols[j],
+                                slot[].mats[j], who, names[j], rows[j], cols[j], d, identity[j], True)
+         addrs.append(s[0])
+         pers.append(s[1])

@@ -51,9 +51,8 @@ from core.native_archive_writer import (
 )
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.archive_params_text import archive_params_text_except, archive_put_params
-from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
-)
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_GP
 # lane w55-schema-tables (2026-12-13): the count and each estimator's family and kind from the index, nothing decoded
 # (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)

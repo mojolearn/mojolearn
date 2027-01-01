@@ -12,7 +12,7 @@ refused by the call before the entry (it is not a "device_write" array).
 State: none."""
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FN_U8, FnArray, fn_field_dims, fn_lent
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_BOOL
+from core.member_dtypes import MEMBER_BOOL
 from core.result_array import ResultArray
 from core.result_store import result_at, result_release
 

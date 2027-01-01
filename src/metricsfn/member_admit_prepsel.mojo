@@ -3,7 +3,7 @@
 """THE PREPSEL UNIT'S HOST ADMISSION (lane split-seams-b, 2026-12-08): the branches of core/member_host_surface.mojo's
 admission for Prep and Select (their X shape, y and finite parts, and the data checks after FIT_XY), moved here
 unchanged (core/member_admit_linear.mojo's note). Family code (the prepsel unit's). Once per public call."""
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT
 from x_prep.prep_admit import prep_host_admit_x, prep_host_admit_data
 from core.seam_admit_answers import seam_admit_shape_with, seam_admit_value_with, seam_admit_after_xy_with

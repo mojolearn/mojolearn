@@ -28,11 +28,11 @@ from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.parity_b_common import (
     Kw, f64s, pb_call_kw, pb_fit, pb_fit_codes, pb_fit_kw, pb_free, pb_new,
 )
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, member_call, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_OP_IMPORT,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
 )
-from core.member_device_io import member_device_x, member_handoff_free, member_handoff_input, member_handoff_route
+from core.io.io_core import member_device_x, member_handoff_free, member_handoff_input, member_handoff_route
 from core.member_host_door import member_host_call_result
 from core.nan_canon import nan_f32
 from core.member_state_table import member_state_find

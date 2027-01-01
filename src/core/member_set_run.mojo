@@ -37,25 +37,26 @@ from core.native_unit_os_threads_run import native_unit_cores
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_route import DEVICE_CPU
 from core.host_parallel import host_parallelize
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_pin_settle,
-    member_y_pin_settle, member_weights_pin_settle,
-    MEMBER_OP_FIT, MEMBER_OP_CAPABILITIES, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_COLUMN_INDEX, MEMBER_SCOPE_NONE,
-    MEMBER_FIT_OPTIONS,
-    member_fit_lent,  # lane nested-meta: a nested estimator's lent words at its fit
+# lane nested-meta: a nested estimator's lent words at its fit
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_CAPABILITIES,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_COLUMN_INDEX, MEMBER_SCOPE_NONE, MEMBER_FIT_OPTIONS,
 )
+from core.abi.abi_pins import member_pin_settle, member_y_pin_settle, member_weights_pin_settle
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_nested import member_fit_lent
 from core.member_fit_handed import FoldHanded
 from core.member_fit_work import member_fit_work
 from core.device_route import DeviceRoute
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_device_io import (  # lane w1073: X in a hand-off slot (`member_slot_drawn`)
-    MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_free, member_handoff_new, member_handoff_rows,
-    member_word_view,
-)
-from core.member_device_io import (  # lane w1143: targets made of a y in a slot (`MemberTargetRule`)
-    member_handoff_class_rows, member_handoff_class_weight_rows, member_handoff_input, member_handoff_mapped, member_x_word,
-    member_y_floats,
-)
+# lane w1073: X in a hand-off slot (`member_slot_drawn`)
+from core.io.io_core import MemberHandoff, member_handoff_free, member_handoff_new, member_word_view
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_columns, member_handoff_rows
+# lane w1143: targets made of a y in a slot (`MemberTargetRule`)
+from core.io.io_columns import member_handoff_class_rows
+from core.io.io_words import member_handoff_class_weight_rows, member_handoff_mapped, member_y_floats
+from core.io.io_core import member_handoff_input, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.member_csr_x import member_csr_mark, member_laid_view
 from core.member_notices import member_notices_take  # `member_set_refused_notices`

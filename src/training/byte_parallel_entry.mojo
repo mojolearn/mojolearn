@@ -17,7 +17,7 @@ function; nothing is copied here but the device list of NEW.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MemberCall
+from core.abi.abi_core import MemberCall
 from core.byte_parallel_words import BP_NEW, BP_FREE, BP_STEP, BP_STATE, BP_GRADIENTS, BP_QUERY, BP_INFO, BP_GATHER
 from training.cross_vendor_trainer_member import (
     cross_lm_state_copy, cross_trainer_new, cross_trainer_free, cross_trainer_step_into, cross_trainer_state_into,

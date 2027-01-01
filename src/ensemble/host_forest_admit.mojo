@@ -29,7 +29,8 @@ from core.member_schema_types import (
 )
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_HOST_FOREST_NEW
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_U8
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_I32, MEMBER_U8
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_value_text,
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,

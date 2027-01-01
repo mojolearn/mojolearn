@@ -4,7 +4,7 @@
      var f = _float(o[1])
 -    var bits = _f32_bits(_float(o[2]))
 +    var bits = _f32_bits(0.1)
-     var args: List[Int] = [channels, bits, dims, 0, 0, 0]
+     # lane w1369: the fourth and fifth words are set where the scale and shift, or the running statistics, are left out
 @@ -559,3 +559,3 @@
      var f = _float(o[1])
 -    var bits = _f32_bits(_float(o[2]))

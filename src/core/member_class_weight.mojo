@@ -79,7 +79,8 @@ from core.class_weight_plan import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_CW_GIVEN
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_CW_GIVEN
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64
 from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_LINEAR_SVM,
     MEMBER_FAMILY_KERNEL_SVM,

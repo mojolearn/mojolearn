@@ -27,11 +27,11 @@ from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_pure import (
     fl, det, normals, det_x, has_words, close_to, all_close, same_values, shown, shown_texts, same_texts, Failures,
 )
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_FAMILY_QUERY,
-    MEMBER_OP_FIT,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_PREDICT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import (
@@ -44,8 +44,9 @@ from core.member_schema_types import (
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit, member_state_hold_callers
 from core.member_state_ops import member_state_mint_made, member_state_mint_words, member_state_clone
 from core.member_state_table import member_state_find
-from core.member_host_door import member_host_call_result, member_host_nested, member_host_attribute_state
-from core.member_host_door import member_host_grid
+from core.member_host_door import member_host_call_result, member_host_attribute_state
+from core.member_host_make import member_host_nested
+from core.member_host_make import member_host_grid
 from core.seam_meta import seam_meta_admit_result
 from core.member_container_result import member_container_result
 from core.member_host_params import member_host_estimator_value

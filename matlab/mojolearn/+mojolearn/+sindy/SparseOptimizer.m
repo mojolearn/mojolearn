@@ -1,5 +1,5 @@
 function o = SparseOptimizer(varargin)
-%SPARSEOPTIMIZER  A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.
+%SPARSEOPTIMIZER  A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.
 %   s = mojolearn.sindy.SparseOptimizer(optimizer, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

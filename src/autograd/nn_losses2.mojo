@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # Lane p090n-optim (2026-12-01): the element bodies of the losses `Sequential.compile(loss=...)` gained after
-# lane nn-losses: torch.nn.BCELoss (on probabilities), PoissonNLLLoss (log_input and full, eps 1e-8),
+# lane nn-losses: torch.nn.BCELoss (on probabilities), PoissonNLLLoss (log_input and full, its eps),
 # SoftMarginLoss and HingeEmbeddingLoss (margin). MultiLabelSoftMarginLoss is BCEWithLogitsLoss's element body
 # (autograd/nn_losses.mojo bce_logits_term with pos_weight 1) averaged over the classes, so it has no body here.
 # Each is ONE `@always_inline` body called by autograd/loss_ops.mojo's loss_term / loss_term_dp / loss_term_dy,
@@ -23,11 +23,10 @@ comptime LS_HINGE_EMBEDDING = 17    # the kind's scalar is the margin
 comptime LS2_FIRST = LS_BCE
 comptime LS2_LAST = LS_HINGE_EMBEDDING
 
-#: torch's constants: BCELoss clamps each log at -100 and its gradient's denominator at 1e-12; PoissonNLLLoss's
-#: eps (log_input=False) is its default 1e-8, fixed here (compile's eps is the optimizer's).
+#: torch's constants: BCELoss clamps each log at -100 and its gradient's denominator at 1e-12. PoissonNLLLoss's eps
+#: (log_input=False) is its kinds' scalar (lane w1369; it was the constant 1e-8 here).
 comptime _BCE_LOG_FLOOR = Float32(-100.0)
 comptime _BCE_GRAD_EPS = Float32(1e-12)
-comptime _POISSON_EPS = Float32(1e-8)
 comptime _HALF_LOG_2PI = Float32(0.9189385332046727)
 
 
@@ -78,7 +77,7 @@ def _stirling(y: Float32) -> Float32:
 
 
 @always_inline
-def poisson_term[KIND: Int](p: Float32, y: Float32) -> Float32:
+def poisson_term[KIND: Int](p: Float32, y: Float32, eps: Float32) -> Float32:
     """log_input: exp(p) - y p; else p - y log(p + eps); full adds the Stirling term. KIND is a compile-time
     parameter (one kernel per kind: Apple's shader compiler does not finish a kernel that chooses its loss
     formula by a run-time kind, docs/MODULAR_ASKS.md)."""
@@ -86,7 +85,7 @@ def poisson_term[KIND: Int](p: Float32, y: Float32) -> Float32:
     comptime if KIND == LS_POISSON_LOG or KIND == LS_POISSON_LOG_FULL:
         base = sub(ftz(identical_exp(p)), mul(y, p))
     else:
-        base = sub(p, mul(y, ftz(identical_log(add(p, _POISSON_EPS)))))
+        base = sub(p, mul(y, ftz(identical_log(add(p, eps)))))
     comptime if KIND == LS_POISSON_LOG_FULL or KIND == LS_POISSON_FULL:
         return add(base, _stirling(y))
     else:
@@ -94,20 +93,20 @@ def poisson_term[KIND: Int](p: Float32, y: Float32) -> Float32:
 
 
 @always_inline
-def poisson_dp[KIND: Int](p: Float32, y: Float32, g: Float32) -> Float32:
+def poisson_dp[KIND: Int](p: Float32, y: Float32, eps: Float32, g: Float32) -> Float32:
     comptime if KIND == LS_POISSON_LOG or KIND == LS_POISSON_LOG_FULL:
         return mul(g, sub(ftz(identical_exp(p)), y))
     else:
-        return mul(g, sub(Float32(1), ftz(identical_div(y, add(p, _POISSON_EPS)))))
+        return mul(g, sub(Float32(1), ftz(identical_div(y, add(p, eps)))))
 
 
 @always_inline
-def poisson_dy[KIND: Int](p: Float32, y: Float32, g: Float32) -> Float32:
+def poisson_dy[KIND: Int](p: Float32, y: Float32, eps: Float32, g: Float32) -> Float32:
     var d: Float32
     comptime if KIND == LS_POISSON_LOG or KIND == LS_POISSON_LOG_FULL:
         d = -p
     else:
-        d = -ftz(identical_log(add(p, _POISSON_EPS)))
+        d = -ftz(identical_log(add(p, eps)))
     comptime if KIND == LS_POISSON_LOG_FULL or KIND == LS_POISSON_FULL:
         if y > Float32(1):
             # d/dy of the Stirling term: log y + 0.5 / y
@@ -169,7 +168,7 @@ def ls2_term[KIND: Int](p: Float32, y: Float32, delta: Float32) -> Float32:
     elif KIND == LS_HINGE_EMBEDDING:
         return hinge_embedding_term(p, y, delta)
     else:
-        return poisson_term[KIND](p, y)
+        return poisson_term[KIND](p, y, delta)
 
 
 @always_inline
@@ -181,7 +180,7 @@ def ls2_dp[KIND: Int](p: Float32, y: Float32, delta: Float32, g: Float32) -> Flo
     elif KIND == LS_HINGE_EMBEDDING:
         return hinge_embedding_dp(p, y, delta, g)
     else:
-        return poisson_dp[KIND](p, y, g)
+        return poisson_dp[KIND](p, y, delta, g)
 
 
 @always_inline
@@ -194,4 +193,4 @@ def ls2_dy[KIND: Int](p: Float32, y: Float32, delta: Float32, g: Float32) -> Flo
         # the target is a label (1 or -1): no gradient
         return Float32(0)
     else:
-        return poisson_dy[KIND](p, y, g)
+        return poisson_dy[KIND](p, y, delta, g)

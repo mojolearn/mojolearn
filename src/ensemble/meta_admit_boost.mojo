@@ -89,7 +89,7 @@ from std.math import isnan, isinf
 from std.memory import bitcast
 from checks.numerics import NUMERIC_FAST
 from core.seed_u64 import seed_word_of
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
 )

@@ -53,9 +53,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.forest_config_run import ForestConfig, forest_target_check
 from ensemble.forest_member_run import FM_HEAD
-from core.member_abi import (
-    MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
-)
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_ISOLATION_FOREST,

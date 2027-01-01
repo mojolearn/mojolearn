@@ -11,7 +11,7 @@ bytes stay named after the last read through their address (AGENTS.md
 part 6), which the thin5 copy did not do.
 """
 from core.function_call import _field_at
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.result_store import ResultArray, RESULT_NESTING, RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS
 
 

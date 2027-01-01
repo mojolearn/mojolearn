@@ -80,19 +80,21 @@ no second buffer). Nothing is done per series at a fit (objective_ is a view of 
 export, paid only by a caller who reads it). The other host loops are driver loops over model structure
 (seasonalities) or the bytes of one name.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_RESULT_THERE, MEMBER_READS_TIMES
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DATETIME_NS,
-    MEMBER_C64, MEMBER_C128,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
-    MEMBER_GIL_FREE, MEMBER_X_AS_GIVEN, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans,
+    member_unsupported,
 )
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DATETIME_NS, MEMBER_C64, MEMBER_C128,
+)
+from core.abi.abi_given import MEMBER_X_AS_GIVEN
 # lane w19-core: the state walk (export by index, import) through the walk's common part
-from core.member_abi import MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE
+from core.abi.abi_core import MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE
 from core.member_walk import walk_name, walk_take_f32, walk_take_f64, walk_take_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -114,13 +116,14 @@ from tsa.xseq_prophet_run import (
 from tsa.xseq_prophet_run import prophet_run_design, prophet_run_slope  # lane w1116
 # lane w1180: the times, the series and the forecast in slots of the hand-off store
 from tsa.xseq_prophet_run import prophet_run_prepare_fit_there
-from core.member_abi import (
-    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF,
+from core.abi.abi_residency import (
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_Y_FIT,
 )
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_route, member_handoff_widened, member_word_view,
-    member_y_floats,
-)
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_enter import MemberHanded
+from core.io.io_core import MemberHandoff, member_handoff_finite, member_handoff_route, member_word_view
+from core.io.io_answer import member_handoff_widened
+from core.io.io_words import member_y_floats
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft
 from core.store_entry_table import xp_store_ref
@@ -1211,6 +1214,7 @@ def _new(call: _CallP) raises:
 def _prophet_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_RESULT_THERE | MEMBER_READS_TIMES
         # MEMBER_GIL_FREE (THE GIL RULE, as the FORECAST_X member; lane lock-device, 2026-12-09: was the DOOR bit,
         # "not traced"; now read): the glue entry is the sequence image forecast_seq reaches (its registries locked,
         # its contexts under the device-work lock) and the store has its lock. So its C calls take no process lock.

@@ -19,7 +19,7 @@ POSITIONS AND LABELS (Andrew, 2026-12-09, decided items 3 and 4; lane thin6-core
   0-based as the core computes them, in every language; the index base never applies to it and no adapter adds 1
   (R's `.ml_output` cluster_labels + 1 is deleted by its lane). A label that is also used as an index by the caller
   is the caller's arithmetic."""
-from core.member_abi import MEMBER_I64, MEMBER_I32, MEMBER_F64, MEMBER_F32
+from core.member_dtypes import MEMBER_I64, MEMBER_I32, MEMBER_F64, MEMBER_F32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 

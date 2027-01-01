@@ -23,7 +23,7 @@ from core.entry_table import EntryRef
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from cluster.nca_device import nca_fit_device, nca_transform_device
 from cluster.nca_objective import NCA_DECREASE, nca_host_scratch, nca_map_cell, nca_objective_host
 from naive_bayes.da_mode_words import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM

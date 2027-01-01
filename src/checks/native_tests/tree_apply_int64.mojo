@@ -22,11 +22,11 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, fixture_f32
 from checks.native_tests.mf_ada_fits import member_plan_of
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
-    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY,
-    MEMBER_FAMILY_QUERY,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_FAMILY_QUERY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_NONE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT

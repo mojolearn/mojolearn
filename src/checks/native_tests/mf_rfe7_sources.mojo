@@ -28,7 +28,7 @@ SVM, NB and x_prep images: python/mojolearn/tests/test_mf_rfe7_members.py.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberRef, member_call, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT,
     MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,

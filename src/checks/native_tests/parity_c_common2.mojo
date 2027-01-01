@@ -19,7 +19,7 @@ from checks.native_tests.parity_c_common import Block
 from core.result_store import ResultArray, result_at, result_release
 from core.function_route import function_find, function_run, function_plan_at, function_sizes
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 
 
 def fn_call(name: String, kw: Kw, array_keys: List[String], mut block: Block) raises -> List[ResultArray]:

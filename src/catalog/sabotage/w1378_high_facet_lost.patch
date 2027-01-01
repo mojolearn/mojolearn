@@ -1,0 +1,8 @@
+diff --git a/catalog/search.mojo b/catalog/search.mojo
+--- a/catalog/search.mojo
++++ b/catalog/search.mojo
+@@ -63,3 +63,3 @@
+                             + String(_BITS - 1))
+-            return 1 << bit
++            return (1 << bit) & 4294967295  # SABOTAGE (w1378-high-facet-lost)
+     raise Error("ValueError: mojolearn.catalog.search: no facet is named '" + name + "': the facets are " + _names(facets, name_at))

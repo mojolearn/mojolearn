@@ -22,7 +22,7 @@ THE REQUEST (descriptor; every address borrowed for the call):
     8 the column's device entry: the address of a `NativeDescriptorCall` (0: the host cores)
     9 the size words (GEOSTAT_FN_SIZE_OP only): one Int64 per shape symbol of the function, in its schema's order
   ints (GEOSTAT_FN_INTS): 0 d, 1 n, 2 f, 3 e, 4 g, 5 h, 6 a (the arrays' extents, -1 / 0 for an absent array),
-    7 estimator (1 cressie, 0 matheron), 8 return_counts (0 / 1), 9 bin_no (GEOSTAT_FN_NONE: None),
+    7 estimator (1 cressie, 0 matheron) / standard_bins' dim, 8 return_counts (0 / 1), 9 bin_no (GEOSTAT_FN_NONE: None),
     10 b (the bins), 11 r (the direction groups; 1 isotropic), 12 pos' and 13 field's dtype word (float32,
     core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device: lane w923. Such a call's answers without an
     address are device fields of the RESULT this entry mints), 14 bin_edges', 15 direction's and 16 angles' dtype word
@@ -373,6 +373,12 @@ def _standard_bins(a: _API, q: _API, f: _F64P) raises -> Int:
         d = q[unsafe_offset=0]
         n = q[unsafe_offset=1]
         rows = _pos(a, q)
+    # lane w1379: dim was accepted and ignored. Its default 2 stands for "as pos says" (GSTools' default), and a request
+    # without the word holds 0 (the schema's least dim is 1)
+    var dim = q[unsafe_offset=7]
+    if dim != 2 and dim != 0 and a[unsafe_offset=0] != 0 and dim != q[unsafe_offset=0]:
+        raise Error("ValueError: standard_bins: dim is " + String(dim) + ", and pos has " + String(q[unsafe_offset=0])
+                    + " rows, one a dimension")
     var there = on_device(q[unsafe_offset=_POS_DTYPE]) and a[unsafe_offset=5] == 0
     if q[unsafe_offset=10] != geo_bin_count(nb, n) + 1 or (not a[unsafe_offset=5] and not there):
         raise Error("RuntimeError: geostat function entry: the edges are sized " + String(q[unsafe_offset=10]) + ", the request "

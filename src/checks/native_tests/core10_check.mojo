@@ -19,7 +19,8 @@ from autograd.import_refusal import import_problems_text, import_problem_fields
 from core.member_schema_types import (SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
                                       SCHEMA_VALUE_TEXT)
 from core.member_schema import _tree_numbers
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32
 from core.device_route import DeviceRoute
 from core.member_call_forms import member_call_ids_x
 

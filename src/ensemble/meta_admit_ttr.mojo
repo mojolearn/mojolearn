@@ -14,7 +14,7 @@ A regressor or transformer handle the clone refuses: at construction, in the C l
 SECOND BINARY: compiled into the C library only; no state of its own. Cost: once per construction (two clones at
 most); nothing per fit, call or row.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE

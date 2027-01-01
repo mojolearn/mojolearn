@@ -52,15 +52,14 @@ from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
 from core.member_lent import lent_owned  # lane LENT: the save reads a lent view into owned bytes
 from core.member_host_surface import member_host_shape
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
-    MEMBER_HOME_HOST,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST,
 )
-from core.member_abi import member_keeps_label_dtype  # the label dtype mark's check (`archive_load_class_codes`)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_core import member_keeps_label_dtype  # the label dtype mark's check (`archive_load_class_codes`)
 # lane audit-roundtrip: the class-codes mark's two hooks live here, beside the class table they mark (the file entry and
 # HostForest.from_file call the same functions)
-from core.member_abi import MEMBER_CAN_CLASSIFIER
+from core.abi.abi_core import MEMBER_CAN_CLASSIFIER
 from core.member_dtypes import member_dtype_npy
 from core.native_archive_fields import native_archive_field_index
 from core.native_archive_writer import archive_add_named

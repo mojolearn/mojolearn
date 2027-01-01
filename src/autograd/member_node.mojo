@@ -118,14 +118,14 @@ from core.native_json_value import (
 from core.json_schema_value import json_call_value, json_integer_token
 from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES, MEMBER_OP_INVERSE_TRANSFORM
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES, MEMBER_OP_INVERSE_TRANSFORM
 from core.member_convert import member_convert
-from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
+from core.abi.abi_core import MEMBER_OP_PREDICT  # lane w1132d: `_method`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_FORECAST_X
 from core.member_families import MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS  # lane w1179: `_method`
 from core.member_families import MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_SIGNAL  # lane w1178: `_method`
 from core.member_families import MEMBER_FAMILY_COPULA, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_MIXTURE  # lane w1332: `_method`
-from core.member_abi import MEMBER_OP_TRANSFORM  # the same
+from core.abi.abi_core import MEMBER_OP_TRANSFORM  # the same
 from core.member_families import MEMBER_FAMILY_NLME, MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
 from core.device_array_rule import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes

@@ -112,7 +112,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "k": {"int": 1}},
       "arrays": [
-        {"name": "rr", "role": "data", "dtypes": ["F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["F64"], "doc": "Each line's RR intervals, left-aligned, then NaN (calc_rr's output)."}
+        {"name": "rr", "role": "data", "dtypes": ["F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "dtype_pack": {"int": 6}, "device_read": ["F64", "F32", "I32"], "doc": "Each line's RR intervals, left-aligned, then NaN (calc_rr's output)."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": null, "none": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number or None, got {repr}", "TypeError: fs must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float|None", "doc": "Sampling frequency in Hz (needed for rr_units='samples')."},

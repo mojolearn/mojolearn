@@ -10,7 +10,7 @@ from checks.native_tests.testsuite_base import require
 from core.label_values import (
     label_values_count, label_values_pick, label_values_places, label_values_texts, label_values_told,
 )
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_label_texts import member_label_texts
 from core.member_labels_types import MemberLabels
 from core.meta_words import meta_values_narrow, meta_values_tell

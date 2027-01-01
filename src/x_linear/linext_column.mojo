@@ -88,9 +88,10 @@ trait LxColumn(Movable):
         """The second stage (`lx_stack_solve`): ONE unit, the stacked blocks' p x p factor (blocks * p rows)."""
         ...
 
-    def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:
-        """How many of the words (the arena's at src, or y's n T words for src < 0; |v - center| with `absdev`) have
-        an order key <= key (`lx_count_le_cell` over chunks, the chunks' counts summed exactly)."""
+    def kth_key(mut self, src: Int, count: Int, center: Float32, absdev: Bool, k: Int) raises -> UInt32:
+        """The order key of the k-th smallest (0-based) of the words (the arena's at src, or y's n T words for src < 0;
+        |v - center| with `absdev`): the 32-bit keys halved 32 times by how many of the words have a key at or below the
+        middle one (`lx_count_le_cell` over chunks, the chunks' counts summed exactly)."""
         ...
 
     def ts_mean(mut self, nsub: Int, p: Int, sol: Int, med: Int) raises:

@@ -42,10 +42,12 @@ from core.native_archive_reader import (
 from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words, archive_add_named
 from core.archive_params_text import archive_params_text_except, archive_put_params
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_EXPORT_BYTES, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_HOME_HOST,
 )
+from core.abi.abi_layouts import MEMBER_EXPORT_BYTES
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (

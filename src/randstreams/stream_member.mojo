@@ -83,19 +83,19 @@ buffer of the draw's size (the door allocates the returned Array once too) and o
 family's parallel body (every host core on the CPU column, the device fill on a GPU column). Nothing per element here.
 """
 from std.memory import bitcast
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_dtypes import member_dtype_name
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_SPAN
 from randstreams.stream import RandStream, rs_stream, rs_integer_at, rs_u32_at
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a position handed to a save and back
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_F32
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a position handed to a save and back
 from core.member_walk import walk_row_i32, walk_take_i32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_row_u64, saved_take_u64,
@@ -136,7 +136,7 @@ from randstreams.draws import (
 from randstreams.device import rsd_run_device
 from x_decomp.cells import chol_serial, F32Ptr
 from x_decomp.eigh_ops_host import eigh_op_sym_host
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk

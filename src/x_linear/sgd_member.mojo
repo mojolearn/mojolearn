@@ -93,39 +93,38 @@ from std.memory import unsafe_memcpy
 from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_refusals import member_score_weights
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
-from core.member_abi import (
-    MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_DTYPE_UNSAID,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE_SAMPLES,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
-    MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MemberCall, MemberMatrix, MEMBER_DTYPE_UNSAID, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
+    MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_IMPORT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_PREDICT_PROBA,
+    MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported, MEMBER_BLOCK_FAMILY,
+    MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_HISTORY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_into
 from x_linear.route_slot import xl_route_slot_x as _route_slot_x
-from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
-from core.member_device_io import member_is_handoff, member_handoff_enter
+from core.io.io_core import member_is_handoff
+from core.io.io_enter import member_handoff_enter
 # lane w1090c: a fit's y and weights in slots, and the target block laid out on the device
-from core.member_device_io import (
-    MemberBlockParts, MemberHandoff, member_handoff_block, member_w_home, member_x_word, member_y_home,
-)
+from core.io.io_block import MemberBlockParts, member_handoff_block
+from core.io.io_core import MemberHandoff, member_x_word
+from core.io.io_enter import member_w_home, member_y_home
 from core.member_predict_dst import MemberLeft
 from core.fold_x_word import fold_x_slot
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_STEP
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_STEP
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -143,10 +142,10 @@ from x_linear.sgd import sgd_batch, sgd_mb_on
 from model_selection.holdout_split import holdout_count, holdout_mask, holdout_order
 # lane w1090e: early_stopping's split of codes and weights that lie in slots (`_validation_order`)
 from model_selection.holdout_there import holdout_mask_there
-from core.member_device_io import (
-    HANDED_W_POSITIVE, member_handoff_adopt, member_handoff_free, member_handoff_rows, member_handoff_weight_marks,
-    member_word_view,
-)
+from core.io.io_words import HANDED_W_POSITIVE, member_handoff_weight_marks
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_core import member_handoff_free, member_word_view
+from core.io.io_columns import member_handoff_rows
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

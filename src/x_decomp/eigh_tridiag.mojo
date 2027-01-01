@@ -164,7 +164,8 @@ comptime TD_NBP = TD_NB + 1
 comptime TD_EIG_TPB = 32
 #: Row splits of the back-transform's Y^T Z.
 comptime TD_KSPLIT = 16
-#: Panels between waits (bounds a command buffer's length).
+#: Panels between waits (bounds a command buffer's length). On every vendor: a caller may queue many solves before its
+#: own wait (x_decomp/kit_device.mojo `_ls_eigh`, one a candidate), so without these the queue has no bound in their number.
 comptime TD_SYNC_PANELS = 4
 
 

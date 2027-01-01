@@ -38,9 +38,10 @@ from core.member_schema_types import (
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # lane runtime-decisions: member_call_exog
 from core.member_schema_types import SCHEMA_DTYPE_TEXT  # lane core8: THE LABEL SETS' TEXT labels
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SchemaMethod  # audit runtime-decisions: member_call_columns
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_F32
-from core.member_abi import MEMBER_U8, MEMBER_I64  # lane thin3-core: THE RAGGED X's item dtypes
-from core.member_abi import MEMBER_I32  # lane capi-root2: an id list given as int32 (R's integer), widened once
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F64, MEMBER_F32
+from core.member_dtypes import MEMBER_U8, MEMBER_I64  # lane thin3-core: THE RAGGED X's item dtypes
+from core.member_dtypes import MEMBER_I32  # lane capi-root2: an id list given as int32 (R's integer), widened once
 from std.memory import unsafe_memcpy  # lane thin3-core: THE RAGGED X's join
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_present import MEMBER_Y_MATRIX  # audit runtime-decisions: a y given as columns is a matrix y

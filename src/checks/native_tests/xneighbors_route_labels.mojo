@@ -21,7 +21,7 @@ Fail-proof edit (must fail the case): drop `route.third` / `route.has_third` fro
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_EXPORT,
 )

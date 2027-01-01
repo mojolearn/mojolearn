@@ -27,7 +27,7 @@ CARE: per call the label step, one program or table run, one finiteness scan whe
 in this file. No state.
 """
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.host_finite_scan import host_all_finite_f32
 from core.metrics_program_plan import MetricProgramPlan

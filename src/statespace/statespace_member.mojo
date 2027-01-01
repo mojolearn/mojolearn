@@ -75,22 +75,26 @@ binaries that compile this file share it. LIFETIME: nothing points into a caller
 is the record's own copy, read during the fit only). THE GIL: MEMBER_GIL_FREE (the RUN entries are the ones the door
 calls with the GIL released; the store has its own lock).
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE, MEMBER_READS_UNFITTED
 from std.math import nan
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT,
-    MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans,
+    member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_layouts import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
 # lane w19-core: UnobservedComponents' state walk (export by index, import) through the walk's common part
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
-from core.member_device_io import MemberHanded, member_handoff_infinite, member_handoff_route, member_word_view
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
+from core.io.io_enter import MemberHanded
+from core.io.io_tests import member_handoff_infinite
+from core.io.io_core import member_handoff_route, member_word_view
 # lane w1180: a filter's answers left in slots (`_leave_there`)
-from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_read, member_x_word
-from core.member_abi import MEMBER_HOME_HANDOFF
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_read, member_x_word
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.member_predict_dst import MemberLeft
 from std.memory import ArcPointer
 from core.member_predict_dst import member_call_at
@@ -122,7 +126,7 @@ from statespace.structural import UC_EXTRA
 from statespace.structural_cov import SS_UCC_NONE
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
-from core.member_abi import MEMBER_U8
+from core.member_dtypes import MEMBER_U8
 
 comptime SS_MEMBER_KALMAN = 0
 comptime SS_MEMBER_EKF = 1
@@ -2294,6 +2298,7 @@ def _capabilities(kind: Int) -> Int:
 def _statespace_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE | MEMBER_READS_UNFITTED
         if call[].state == 0:
             return _CAPABILITIES
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))

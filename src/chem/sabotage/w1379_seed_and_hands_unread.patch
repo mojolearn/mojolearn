@@ -1,0 +1,13 @@
+diff --git a/chem/host_entry.mojo b/chem/host_entry.mojo
+--- a/chem/host_entry.mojo
++++ b/chem/host_entry.mojo
+@@ -232,3 +232,3 @@
+         var src = a[unsafe_offset=CHEM_FN_GRAPH_SLOT + k]
+-        if src == 0 and k == CHEM_FN_GRAPH_CHIRALITY:
++        if k == CHEM_FN_GRAPH_CHIRALITY:  # SABOTAGE w1379-chem-seed-and-hands
+             continue  # a record without it: no atom has a handedness (the words are 0)
+@@ -540,3 +540,3 @@
+     var seed = UInt64(0)
+-    if q[unsafe_offset=4] != CHEM_FN_NONE:
++    if False:
+         seed = chem_check_seed(q[unsafe_offset=4], who)

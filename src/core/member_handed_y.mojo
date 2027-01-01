@@ -16,12 +16,14 @@ from core.admitted_weights import (
     WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO, WEIGHTS_WORDS_RANK,
 )
 from core.device_route import DeviceRoute
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.family_cast_impl import family_min_f32
 from core.member_admit_words import member_value_error_finite
-from core.member_device_io import (
-    member_handoff_columns, member_handoff_finite, member_handoff_home, member_handoff_label_codes, member_handoff_new,
-    member_handoff_recoded, member_words_view, member_y_floats, member_handoff_weight_marks,
+from core.io.io_columns import member_handoff_columns
+from core.io.io_core import member_handoff_finite, member_handoff_home, member_handoff_new, member_words_view
+from core.io.io_words import (
+    member_handoff_label_codes, member_handoff_recoded, member_y_floats, member_handoff_weight_marks,
     HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE
@@ -36,7 +38,7 @@ from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_MANIFOLD  # 
 from core.member_families import MEMBER_FAMILY_PREP  # lane w1145: `handed_weights`
 from core.member_families import MEMBER_FAMILY_CAUSAL  # `handed_targets`: an int32 outcome as float64
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane w1150: `handed_targets`
-from core.member_abi import MEMBER_HOME_HANDOFF
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator, MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_CLASSES
 from core.member_labels_types import MemberLabels

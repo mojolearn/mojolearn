@@ -221,6 +221,14 @@ def _read_flag(ctx: DeviceContext, mut flag: DeviceBuffer[DType.int32], mut host
     return host.unsafe_ptr()[unsafe_offset=0] != 0
 
 
+def _read_flags(ctx: DeviceContext, mut first: DeviceBuffer[DType.int32], mut second: DeviceBuffer[DType.int32],
+                mut host: HostBuffer[DType.int32]) raises:
+    """Two control words into host[0] and host[1]: two 4-byte copies and one wait."""
+    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=first)
+    ctx.enqueue_copy(dst_ptr=host.unsafe_ptr().unsafe_offset(1), src_buf=second)
+    ctx.synchronize()
+
+
 def batched_min_lbfgs(
     ctx: DeviceContext,
     mut d_y_kf: DeviceBuffer[DType.float32],
@@ -389,7 +397,7 @@ def _lockstep_min_lbfgs[CSS: Bool = False](
     var bad = ctx.enqueue_create_buffer[DType.int32](max(1, bs))
     var any_active = ctx.enqueue_create_buffer[DType.int32](1)
     var any_searching = ctx.enqueue_create_buffer[DType.int32](1)
-    var flag_host = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var flag_host = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_memset(xp, Float32(0.0))
     ctx.enqueue_memset(gradp, Float32(0.0))
     ctx.enqueue_memset(gradc, Float32(0.0))
@@ -430,11 +438,10 @@ def _lockstep_min_lbfgs[CSS: Bool = False](
     )
 
     var k = 1
-    while k <= param.max_iterations:  # driver-loop: over the L-BFGS iterations (one flag word read each)
-        if not _read_flag(ctx, any_active, flag_host):
-            break
-
-        # `min_lbfgs:188-191` and `ls_backtrack:100-108`
+    while k <= param.max_iterations:  # driver-loop: over the L-BFGS iterations (two flag words, one wait each)
+        # `min_lbfgs:188-191` and `ls_backtrack:100-108`; a series that is not
+        # active takes no part, so the launch is queued before the host reads
+        # whether any is, and both answers come home behind one wait
         ctx.enqueue_memset(any_searching, Int32(0))
         ctx.enqueue_function[lbfgs_prelude_kernel](
             x.unsafe_ptr(), xp.unsafe_ptr(), grad.unsafe_ptr(), gradp.unsafe_ptr(),
@@ -446,9 +453,16 @@ def _lockstep_min_lbfgs[CSS: Bool = False](
             grid_dim=(grid, 1, 1), block_dim=(LBFGS_TPB, 1, 1),
         )
 
+        _read_flags(ctx, any_active, any_searching, flag_host)
+        if flag_host.unsafe_ptr()[unsafe_offset=0] == 0:
+            break
+        var searches = flag_host.unsafe_ptr()[unsafe_offset=1] != 0
+
         # THE SHARED LINE SEARCH (`ls_backtrack:109-121`, B at a time)
-        for _t in range(param.max_linesearch):  # driver-loop: over the shared line-search steps (one flag word read each)
-            if not _read_flag(ctx, any_searching, flag_host):
+        for t in range(param.max_linesearch):  # driver-loop: over the shared line-search steps (one flag word read each)
+            if t > 0:
+                searches = _read_flag(ctx, any_searching, flag_host)
+            if not searches:
                 break
             ctx.enqueue_memset(any_searching, Int32(0))
             ctx.enqueue_function[lbfgs_candidate_kernel](

@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_topics.mojo b/decomposition/rules_topics.mojo
+--- a/decomposition/rules_topics.mojo
++++ b/decomposition/rules_topics.mojo
+@@ -97,3 +97,3 @@
+     var ratio = s.p.div(x, mixed)
+-    var topics_step = s.p.add(topic_prior, s.p.mul(b, s.p.matmul(s.p.transpose(e), ratio)))
++    var topics_step = s.p.add(topic_prior, s.p.mul(b, s.p.matmul(s.p.transpose(e), s.hold(ratio))))  # SABOTAGE w1376-topics-rows-held (lane w1376): the topics' own equation does not move with the rows
+     var rows_step = s.p.add(doc_prior, s.p.mul(e, s.p.matmul(ratio, s.p.transpose(b))))

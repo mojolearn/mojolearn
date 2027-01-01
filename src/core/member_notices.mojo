@@ -31,9 +31,10 @@ by core/member_notice_text.mojo (its category and words) only. tools/ops/gen_mem
 the header's MOJOLEARN_NOTICE_<NAME> from the leaves too and refuses two modules giving one number. A producer reads
 the code as the compile-time constant it always was.
 """
-from core.member_abi import (
-    MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_F64,
+from core.abi.abi_core import (
+    MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES,
 )
+from core.member_dtypes import MEMBER_F64
 
 comptime MEMBER_NOTICE_WORDS = 3
 #: RandomForest (the RF layout): a = the `ensemble/rf_notices.mojo` bit mask of the fit. DecisionTree has

@@ -35,11 +35,12 @@ Cost: per get_feature_names_out call, one attribute read (a view of the state's 
 handful of short strings); nothing here runs on fit, transform or predict. Serial by nature (metadata: one name per
 column).
 """
-from core.member_abi import (
-    MemberPlan, MemberMatrix, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
-    MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,  # lane w696: `_fit_is_query`
+# lane w696: `_fit_is_query`
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_OP_FIT,
+    MEMBER_OP_PARTIAL_FIT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
 from core.member_schema_run import schema_attribute_read, SchemaAttributeRead

@@ -84,7 +84,7 @@ from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_words, native_descriptor_report
 from core.host_finite_scan import host_all_finite_f64
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_labels import member_labels_encode
 from survival.common import F64P, I32P, any_not_binary, any_not_positive, min_max, censored_at
 from survival.run import (

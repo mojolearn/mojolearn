@@ -4,7 +4,7 @@
              padding = _pos(o[3], "padding", 0)
 -        var groups = _pos(o[5], "groups", 1)
 +        var groups = 1
-         if schema_text_str(o[7]) != "zeros":
+         var padding_mode = schema_text_str(o[7])
 @@ -987,3 +987,3 @@
                  padding |= (total // 2) << shift
 -        var groups = _pos(o[5], "groups", 1)

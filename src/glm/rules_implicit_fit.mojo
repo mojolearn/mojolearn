@@ -84,7 +84,7 @@ THE GUARD refuses, in words, before a backward writes a gradient:
     locally constant there, and the coefficient has a derivative on one side only.
 
   - a value of the condition or of the Hessian that left float32's range (the exponential of a log link at a large
-    eta): found before the factorization, which would raise on it (`member_finite`).
+    eta): found before the factorization, which would raise on it (`implicit_finite`).
 
 REFUSED BY NAME (the rule answers False; the method's standard refusal names what is served): more than two classes
 with an L1 share, solver 'liblinear' (which penalises the intercept), class_weight,
@@ -117,13 +117,16 @@ per recorded call whose state was fitted on a tensor that requires a gradient, a
 (D, D) singular value decomposition and four products of the training rows; a call that asks no gradient through a fit
 pays nothing. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_NE, RULE_GT, RULE_GE,
+    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_NE, RULE_GT, RULE_GE,
 )
 from autograd.rule_text import rule_cut, rule_row
 from autograd.member_rule_kit import (
-    member_read, member_keep, member_kept, member_refuse_unsettled, MemberLink, member_link_of, member_link_pull,
+    member_read, member_keep, member_kept, MemberLink, member_link_of, member_link_pull,
     member_softmax, MR_SIGMOID, MR_EXP,
 )
+# lane w1376: the solve and the guard of the implicit function theorem are the kit's one piece (the fit's own system, its
+# terms and its pulls stay here: they are this family's mathematics)
+from autograd.function_rule_implicit import implicit_refuse_unsettled, implicit_solve
 # what the fit was given (autograd/rule_door.mojo RULE_FIT_*: X and y; X and labels; each with sample weights): the tensors are the
 # node's last inputs, in that order (autograd/ops_api.mojo `_member_take`)
 from autograd.rule_door import RULE_FIT_XL as MEMBER_FIT_XL, RULE_FIT_XY as _FIT_XY, RULE_FIT_XYW as MEMBER_FIT_XYW
@@ -488,7 +491,7 @@ def _guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, first: Int
         var at_edge = q.mul(near, off)
         unsettled = q.add(unsettled, at_edge)
     var a = _system(q, kind, t, size)
-    member_refuse_unsettled(r, unsettled, whole, a, size, m, String(_WORDS))
+    implicit_refuse_unsettled(r, unsettled, whole, a, size, m, String(_WORDS))
 
 
 # ---------------------------------------------------------------- more than two classes (audit w1100b)
@@ -653,7 +656,7 @@ def _class_guard(call: RuleCall, mut r: RuleBuild, kind: _Kind, state: Int, firs
     var left = q.abs(whole)
     var unsettled = q.compare(RULE_GT, left, bound)
     var a = _class_system(q, kind, t, m, classes, width)
-    member_refuse_unsettled(r, unsettled, whole, a, classes * width, m, String(_WORDS))
+    implicit_refuse_unsettled(r, unsettled, whole, a, classes * width, m, String(_WORDS))
 
 
 def _class_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int, labels: Bool, weighted: Bool, m: Int,
@@ -733,8 +736,7 @@ def _class_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, first: Int
     var a = _class_system(p, kind, t, m, classes, width)
     # ONE solve with the fit's own Hessian
     var column = p.reshape(theta_bar, [size, 1])
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var solved = p.call(String("linalg.solve"), [a, column], members, [size, 1])
+    var solved = implicit_solve(p, a, column, size, 1)
     var u = p.reshape(solved, [classes, width])
     var u_w = p.narrow(u, 1, 0, d)
     var u_turned = p.transpose(u)
@@ -917,8 +919,7 @@ def implicit_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, give
         theta_bar = p.mul(theta_bar, t.active)
     var a = _system(p, kind, t, size)
     # ONE solve with the fit's own Hessian (symmetric: its transpose is itself)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var u = p.call(String("linalg.solve"), [a, theta_bar], members, [size, 1])
+    var u = implicit_solve(p, a, theta_bar, size, 1)
     var u_w = p.narrow(u, 0, 0, d)
     var v = p.matmul(t.design, u)
     # to the fit's X: -kappa [(s r) u_w^T + (s h v) w^T]

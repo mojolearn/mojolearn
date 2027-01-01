@@ -4,7 +4,7 @@
 classical unit, split by rows file; core/split_unit.mojo): Prep, Select (fam2f, with their route words) and Dummy, with
 core/member_route_resolve.mojo's statements for them. Exports `mjunit_prepsel_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
@@ -99,6 +99,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
 # the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
 from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
 from core.experiment_guards_base import BASE_GUARDS_OK
+from core.experiment_guards_prep import PREP_GUARDS_OK
 
 
 @export
@@ -106,6 +107,7 @@ def mjunit_prepsel_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                       context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    comptime assert PREP_GUARDS_OK, "invalid integrated experiment configuration (prep guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

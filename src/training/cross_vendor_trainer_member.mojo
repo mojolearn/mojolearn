@@ -89,9 +89,8 @@ from core.device_plan import device_plan_logical
 from std.math import isfinite
 from std.ffi import c_int, c_uint, external_call
 from std.sys.info import CompilationTarget
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32
 # lane w776: a Worker handed whole to a save and taken back from it
 from core.member_walk import (
     walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i32, walk_take_i64,

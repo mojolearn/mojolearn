@@ -26,7 +26,7 @@ changes.
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_soft_run, vote_codes_run, vote_regress_run, vote_transform_run, CalFit,
 )

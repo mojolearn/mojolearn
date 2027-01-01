@@ -17,7 +17,7 @@ quantiles_, transform and inverse_transform, in `fixtures/prep_members/` (tools/
 
 Every unit is independent and the case table runs across host cores.
 """
-from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM
+from core.abi.abi_core import MEMBER_OP_INVERSE_TRANSFORM
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_host_members import HostMember, MEMBER_PREP, PREP_MEMBERS_DIR, host_idn_fam, rows_close
 from std.testing import TestSuite

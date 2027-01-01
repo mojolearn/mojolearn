@@ -444,6 +444,9 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     #: right child and for a leaf. Written by the missing-aware builder (`builder.mojo` `_finish_tree`) and the host
     #: column; the export hands it out as the model's missing sides
     var missing_left: List[UInt8]
+    #: (lane w1385) what the tree's weights, `leaf_units` over `weight_scale`, are multiplied by to be scikit-learn's: 1,
+    #: but for class_weight='balanced_subsample' over several outputs (ensemble/tree_class_weight.mojo `tree_weight_share`)
+    var weight_share: Float64
 
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, train_time: Float64,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
@@ -462,6 +465,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.weight_scale = Float32(0)
         self.target_scales = List[Float32]()
         self.missing_left = List[UInt8]()
+        self.weight_share = 1.0
 
 
 def get_tree_summary_text[

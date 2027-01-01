@@ -42,11 +42,11 @@ from model_selection.msel_split_spec_run import (
 )
 from glm.logistic_native_api import QnNativeDriver, QnQueryRequest, QN_NATIVE_BINARY, QN_NATIVE_DECISION
 from glm.host.logistic_native_host import qn_host_native_v1
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_BLOCK_COEF,
-    MEMBER_BLOCK_SCALARS,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from x_linear.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
 from x_linear.ops_entry_host import x_linear_ops_host_v1

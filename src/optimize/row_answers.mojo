@@ -13,7 +13,7 @@ A call that was lent nothing holds an empty value and downloads its rows as it d
 held here until the wait. CARE: once per field of a lent call. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import LentAnswers, device_view, publish_words
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_dtypes import member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_store import ResultArray

@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 101719239262812432
+const schemaHash int64 = 147533624169549290
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -4133,8 +4133,8 @@ var gaussianCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutpu
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. The points are answered on the host. Raises ValueError for a
-// parameter out of its range or an args of the wrong length.
+// same points on every device. In a mojolearn.ops Session on a GPU the points stay on the device.
+// Raises ValueError for a parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4247,8 +4247,8 @@ var studentTCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutpu
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. The points are answered on the host. Raises ValueError for a
-// parameter out of its range or an args of the wrong length.
+// same points on every device. In a mojolearn.ops Session on a GPU the points stay on the device.
+// Raises ValueError for a parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4362,8 +4362,8 @@ var claytonCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutput
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. The points are answered on the host. Raises ValueError for a
-// parameter out of its range or an args of the wrong length.
+// same points on every device. In a mojolearn.ops Session on a GPU the points stay on the device.
+// Raises ValueError for a parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4492,8 +4492,8 @@ var gumbelCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutput:
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. The points are answered on the host. Raises ValueError for a
-// parameter out of its range or an args of the wrong length.
+// same points on every device. In a mojolearn.ops Session on a GPU the points stay on the device.
+// Raises ValueError for a parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4622,8 +4622,8 @@ var frankCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutput: 
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. The points are answered on the host. Raises ValueError for a
-// parameter out of its range or an args of the wrong length.
+// same points on every device. In a mojolearn.ops Session on a GPU the points stay on the device.
+// Raises ValueError for a parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -25562,7 +25562,7 @@ type NearestNeighbors struct {
 type NearestNeighborsParams struct {
 	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors returned by `kneighbors`. Default: 5.
 	Radius                Opt[float64] `ml:"radius"`                   // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
-	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
@@ -25730,7 +25730,7 @@ func (e *NearestNeighbors) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *NearestNeighbors) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -25778,7 +25778,7 @@ type KNeighborsClassifier struct {
 type KNeighborsClassifierParams struct {
 	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors that vote. Default: 5.
 	Weights               Opt[string]  `ml:"weights"`                  // 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for `radius_neighbors` a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for `radius_neighbors` a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
 	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
@@ -25958,7 +25958,7 @@ func (e *KNeighborsClassifier) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *KNeighborsClassifier) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -26021,7 +26021,7 @@ type KNeighborsRegressor struct {
 type KNeighborsRegressorParams struct {
 	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors averaged. Default: 5.
 	Weights               Opt[string]  `ml:"weights"`                  // 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for `radius_neighbors` a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for `radius_neighbors` a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
 	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
@@ -26189,7 +26189,7 @@ func (e *KNeighborsRegressor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *KNeighborsRegressor) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -26355,7 +26355,7 @@ func (e *RadiusNeighborsClassifier) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *RadiusNeighborsClassifier) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -26507,7 +26507,7 @@ func (e *RadiusNeighborsRegressor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *RadiusNeighborsRegressor) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -27180,7 +27180,7 @@ type Mamba1BlockToArgs struct {
 	Device      Opt[string] `ml:"device"`       // This library's device keeps the block; another device is served by the library of that column. One of 'gpu', 'cpu'. Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // float32 only. One of 'float32'. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
-	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the block itself is returned. Default: False.
+	Copy        Opt[bool]   `ml:"copy"`         // Must be False: the block itself is returned. Build another block from `state_dict()` for a copy. Default: False.
 }
 
 func (e *Mamba1Block) bind(m *Model) {
@@ -27381,7 +27381,8 @@ func (e *Mamba1Block) DecodeSession(opts ...CallOption) (Outputs, error) {
 //     that column (default None).
 //   - dtype: float32 only (default None).
 //   - non_blocking: Accepted as torch takes it; the move is synchronous (default False).
-//   - copy: Accepted as torch takes it; the block itself is returned (default False).
+//   - copy: Must be False: the block itself is returned. Build another block from `state_dict()`
+//     for a copy (default False).
 //
 // To runs the Python method to. Its keyword options: Args(Mamba1BlockToArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Mamba1Block) To(opts ...CallOption) (*Mamba1Block, error) {
@@ -27438,7 +27439,7 @@ type Mamba2BlockStepArgs struct {
 	State Opt[Estimator] `ml:"state"` // The state, updated in place. Required.
 }
 type Mamba2BlockLoadStateDictArgs struct {
-	Strict Opt[bool] `ml:"strict"` // Must be True. Default: True.
+	Strict Opt[bool] `ml:"strict"` // Must be True: the block is rebuilt from one complete set of weights. Default: True.
 }
 type Mamba2BlockAllocateStateArgs struct {
 	BatchSize Opt[int] `ml:"batch_size"` // Number of sequences B. Required.
@@ -27450,7 +27451,7 @@ type Mamba2BlockToArgs struct {
 	Device      Opt[string] `ml:"device"`       // This library's device keeps the block. One of 'gpu', 'cpu'. Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // float32 only. One of 'float32'. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
-	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the block itself is returned. Default: False.
+	Copy        Opt[bool]   `ml:"copy"`         // Must be False: the block itself is returned. Build another block from `state_dict()` for a copy. Default: False.
 }
 
 func (e *Mamba2Block) bind(m *Model) {
@@ -27598,7 +27599,7 @@ func (e *Mamba2Block) NamedParameters(opts ...CallOption) (Outputs, error) {
 //   - out_proj.weight: The output projection, float32 (d_model, d_inner).
 //
 // Keyword options (Keyword(name, value)):
-//   - strict: Must be True (default True).
+//   - strict: Must be True: the block is rebuilt from one complete set of weights (default True).
 //
 // LoadStateDict runs the Python method load_state_dict, its arrays given in stateDict by their names (block_norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, dt_bias, A_log, D, norm.weight, out_proj.weight), each sent under its name. Its keyword options: Args(Mamba2BlockLoadStateDictArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Mamba2Block) LoadStateDict(stateDict map[string]Array, opts ...CallOption) (*Mamba2Block, error) {
@@ -27646,7 +27647,8 @@ func (e *Mamba2Block) DecodeSession(opts ...CallOption) (Outputs, error) {
 //   - device: This library's device keeps the block (default None).
 //   - dtype: float32 only (default None).
 //   - non_blocking: Accepted as torch takes it; the move is synchronous (default False).
-//   - copy: Accepted as torch takes it; the block itself is returned (default False).
+//   - copy: Must be False: the block itself is returned. Build another block from `state_dict()`
+//     for a copy (default False).
 //
 // To runs the Python method to. Its keyword options: Args(Mamba2BlockToArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Mamba2Block) To(opts ...CallOption) (*Mamba2Block, error) {
@@ -27697,7 +27699,7 @@ type Mamba3BlockStepArgs struct {
 	State Opt[Estimator] `ml:"state"` // The state, updated in place. Required.
 }
 type Mamba3BlockLoadStateDictArgs struct {
-	Strict Opt[bool] `ml:"strict"` // Must be True. Default: True.
+	Strict Opt[bool] `ml:"strict"` // Must be True: the block is rebuilt from one complete set of weights. Default: True.
 }
 type Mamba3BlockAllocateStateArgs struct {
 	BatchSize Opt[int] `ml:"batch_size"` // Number of sequences B. Required.
@@ -27709,7 +27711,7 @@ type Mamba3BlockToArgs struct {
 	Device      Opt[string] `ml:"device"`       // This library's device keeps the block. One of 'gpu', 'cpu'. Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // float32 only. One of 'float32'. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
-	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the block itself is returned. Default: False.
+	Copy        Opt[bool]   `ml:"copy"`         // Must be False: the block itself is returned. Build another block from `state_dict()` for a copy. Default: False.
 }
 
 func (e *Mamba3Block) bind(m *Model) {
@@ -27855,7 +27857,7 @@ func (e *Mamba3Block) NamedParameters(opts ...CallOption) (Outputs, error) {
 //   - out_proj.weight: The output projection, float32 (d_model, d_inner).
 //
 // Keyword options (Keyword(name, value)):
-//   - strict: Must be True (default True).
+//   - strict: Must be True: the block is rebuilt from one complete set of weights (default True).
 //
 // LoadStateDict runs the Python method load_state_dict, its arrays given in stateDict by their names (block_norm.weight, in_proj.weight, dt_bias, B_norm.weight, C_norm.weight, B_bias, C_bias, D, out_proj.weight), each sent under its name. Its keyword options: Args(Mamba3BlockLoadStateDictArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Mamba3Block) LoadStateDict(stateDict map[string]Array, opts ...CallOption) (*Mamba3Block, error) {
@@ -27903,7 +27905,8 @@ func (e *Mamba3Block) DecodeSession(opts ...CallOption) (Outputs, error) {
 //   - device: This library's device keeps the block (default None).
 //   - dtype: float32 only (default None).
 //   - non_blocking: Accepted as torch takes it; the move is synchronous (default False).
-//   - copy: Accepted as torch takes it; the block itself is returned (default False).
+//   - copy: Must be False: the block itself is returned. Build another block from `state_dict()`
+//     for a copy (default False).
 //
 // To runs the Python method to. Its keyword options: Args(Mamba3BlockToArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Mamba3Block) To(opts ...CallOption) (*Mamba3Block, error) {
@@ -28006,7 +28009,7 @@ type TransformerBlockStepArgs struct {
 	State Opt[Estimator] `ml:"state"` // The state, updated in place. Required.
 }
 type TransformerBlockLoadStateDictArgs struct {
-	Strict Opt[bool] `ml:"strict"` // Must be True. Default: True.
+	Strict Opt[bool] `ml:"strict"` // Must be True: the block is rebuilt from one complete set of weights. Default: True.
 }
 type TransformerBlockAllocateStateArgs struct {
 	BatchSize Opt[int] `ml:"batch_size"` // Number of sequences. Required.
@@ -28019,7 +28022,7 @@ type TransformerBlockToArgs struct {
 	Device      Opt[string] `ml:"device"`       // This library's device keeps the block. One of 'gpu', 'cpu'. Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // float32 only. One of 'float32'. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
-	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the block itself is returned. Default: False.
+	Copy        Opt[bool]   `ml:"copy"`         // Must be False: the block itself is returned. Build another block from `state_dict()` for a copy. Default: False.
 }
 
 func (e *TransformerBlock) bind(m *Model) {
@@ -28208,7 +28211,7 @@ func (e *TransformerBlock) NamedParameters(opts ...CallOption) (Outputs, error) 
 //     when query-key normalization is on.
 //
 // Keyword options (Keyword(name, value)):
-//   - strict: Must be True (default True).
+//   - strict: Must be True: the block is rebuilt from one complete set of weights (default True).
 //
 // LoadStateDict runs the Python method load_state_dict, its arrays given in stateDict by their names (input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight, q_proj.bias, k_proj.bias, v_proj.bias, o_proj.bias, input_layernorm.bias, post_attention_layernorm.bias, up_proj.bias, down_proj.bias, gate_proj.bias, q_norm.weight, k_norm.weight), each sent under its name. Its keyword options: Args(TransformerBlockLoadStateDictArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *TransformerBlock) LoadStateDict(stateDict map[string]Array, opts ...CallOption) (*TransformerBlock, error) {
@@ -28257,7 +28260,8 @@ func (e *TransformerBlock) DecodeSession(opts ...CallOption) (Outputs, error) {
 //   - device: This library's device keeps the block (default None).
 //   - dtype: float32 only (default None).
 //   - non_blocking: Accepted as torch takes it; the move is synchronous (default False).
-//   - copy: Accepted as torch takes it; the block itself is returned (default False).
+//   - copy: Must be False: the block itself is returned. Build another block from `state_dict()`
+//     for a copy (default False).
 //
 // To runs the Python method to. Its keyword options: Args(TransformerBlockToArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *TransformerBlock) To(opts ...CallOption) (*TransformerBlock, error) {
@@ -38421,7 +38425,7 @@ type StepLR struct {
 }
 type StepLRParams struct {
 	Gamma     Opt[float64] `ml:"gamma"`      // The decay factor. Default: 0.1.
-	LastEpoch Opt[int]     `ml:"last_epoch"` // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch Opt[int]     `ml:"last_epoch"` // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type StepLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it and the closed-form rate taken there (PyTorch's deprecated form). Default: None.
@@ -38623,7 +38627,7 @@ type ExponentialLR struct {
 	cloner[ExponentialLR]
 }
 type ExponentialLRParams struct {
-	LastEpoch Opt[int] `ml:"last_epoch"` // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch Opt[int] `ml:"last_epoch"` // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type ExponentialLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it and the closed-form rate taken there (PyTorch's deprecated form). Default: None.
@@ -38833,7 +38837,7 @@ type OneCycleLRParams struct {
 	DivFactor      Opt[float64] `ml:"div_factor"`       // Initial rate = max_lr / div_factor; nonzero. Default: 25.0.
 	FinalDivFactor Opt[float64] `ml:"final_div_factor"` // Final rate = initial / final_div_factor; nonzero. Default: 10000.0.
 	ThreePhase     Opt[bool]    `ml:"three_phase"`      // Use PyTorch's three-phase cycle: up to max_lr, back down to the initial rate, then down to the final rate. Default: False.
-	LastEpoch      Opt[int]     `ml:"last_epoch"`       // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch      Opt[int]     `ml:"last_epoch"`       // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type OneCycleLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next step; a step: last_epoch set to it (PyTorch's deprecated form). Default: None.
@@ -39063,7 +39067,7 @@ type ConstantWithWarmupLR struct {
 }
 type ConstantWithWarmupLRParams struct {
 	WarmupSteps Opt[int] `ml:"warmup_steps"` // Warmup steps; >= 0. Default: 0.
-	LastEpoch   Opt[int] `ml:"last_epoch"`   // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch   Opt[int] `ml:"last_epoch"`   // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type ConstantWithWarmupLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next step; a step: last_epoch set to it. Default: None.
@@ -39264,7 +39268,7 @@ type WarmupLinearLRParams struct {
 	WarmupSteps Opt[int]     `ml:"warmup_steps"` // Warmup steps; >= 0. Default: 0.
 	TotalSteps  Opt[int]     `ml:"total_steps"`  // Last step of the decay (>= max(1, warmup_steps)), or None. Default: None.
 	MinLr       Opt[float64] `ml:"min_lr"`       // The rate the decay ends at; finite and >= 0. Default: 0.0.
-	LastEpoch   Opt[int]     `ml:"last_epoch"`   // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch   Opt[int]     `ml:"last_epoch"`   // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type WarmupLinearLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next step; a step: last_epoch set to it. Default: None.
@@ -39469,7 +39473,7 @@ type WarmupCosineLRParams struct {
 	WarmupSteps Opt[int]     `ml:"warmup_steps"` // Warmup steps; >= 0. Default: 0.
 	TotalSteps  Opt[int]     `ml:"total_steps"`  // Last step of the decay (>= max(1, warmup_steps)), or None. Default: None.
 	MinLr       Opt[float64] `ml:"min_lr"`       // The rate the decay ends at; finite and >= 0. Default: 0.0.
-	LastEpoch   Opt[int]     `ml:"last_epoch"`   // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch   Opt[int]     `ml:"last_epoch"`   // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type WarmupCosineLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next step; a step: last_epoch set to it. Default: None.
@@ -40501,7 +40505,7 @@ type SequentialToArgs struct {
 	Device      Opt[string] `ml:"device"`       // The library's own device (or None) keeps the model; another device is refused, naming the library that serves it. Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
-	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the model itself is returned. Default: False.
+	Copy        Opt[bool]   `ml:"copy"`         // Must be False: the model itself is returned. Load its `state_dict()` into another model for a copy. Default: False.
 }
 type SequentialSaveArgs struct {
 	Optimizer Opt[bool] `ml:"optimizer"` // True: also the optimizer state, the schedule and the loss history, to continue training (a model that holds none, as one loaded from a file saved with optimizer=False, raises); False: the inference model only. Default: True.
@@ -42516,7 +42520,8 @@ var sequentialToMethod = &methodInfo{name: "to", op: opTransform, fitOutput: 0, 
 //     (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and
 //     predicts run in that dtype (default None).
 //   - non_blocking: Accepted as torch takes it; the move is synchronous (default False).
-//   - copy: Accepted as torch takes it; the model itself is returned (default False).
+//   - copy: Must be False: the model itself is returned. Load its `state_dict()` into another model
+//     for a copy (default False).
 //
 // Outputs:
 //   - self: The model itself, so calls can be chained.
@@ -49488,11 +49493,18 @@ var programValidateMethod = &methodInfo{name: "validate", op: opPredict, fitOutp
 //     training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical;
 //     broken_by, the operations that break it: node, op and why; and why, where the mode or the
 //     library promises none); unverified (the operations no verify test covers, or 'unknown');
-//     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op,
-//     message, and alternatives, what would be taken instead: the arguments that have a derivative,
-//     or the device that runs the operation); and unknown (check, node, op and why: the reason of
-//     every 'unknown'). A node is numbered as in inspect().
+//     peak_memory (the most the program holds at one time: bytes, the sum of value_bytes,
+//     gradient_bytes and parameter_bytes; node, the operation where that is; largest_node and
+//     largest_bytes, its largest value, -1 for an input; device_bytes, the device's memory, 0 where
+//     it is not known; a training step holds at most these bytes, and may hold fewer; an
+//     operation's own working memory and an optimizer's state not counted; a program that needs
+//     more than the device has is a problem, but on an Apple GPU, which shares the machine's
+//     memory, the bytes are stated alone; or 'unknown' where a shape depends on the data); problems
+//     (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT,
+//     NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message,
+//     and alternatives, what would be taken instead: the arguments that have a derivative, or the
+//     device that runs the operation); and unknown (check, node, op and why: the reason of every
+//     'unknown'). A node is numbered as in inspect().
 //
 // Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *Program) Validate(opts ...CallOption) (Array, error) {
@@ -50350,11 +50362,18 @@ var importedProgramValidateMethod = &methodInfo{name: "validate", op: opPredict,
 //     training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical;
 //     broken_by, the operations that break it: node, op and why; and why, where the mode or the
 //     library promises none); unverified (the operations no verify test covers, or 'unknown');
-//     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op,
-//     message, and alternatives, what would be taken instead: the arguments that have a derivative,
-//     or the device that runs the operation); and unknown (check, node, op and why: the reason of
-//     every 'unknown'). A node is numbered as in inspect().
+//     peak_memory (the most the program holds at one time: bytes, the sum of value_bytes,
+//     gradient_bytes and parameter_bytes; node, the operation where that is; largest_node and
+//     largest_bytes, its largest value, -1 for an input; device_bytes, the device's memory, 0 where
+//     it is not known; a training step holds at most these bytes, and may hold fewer; an
+//     operation's own working memory and an optimizer's state not counted; a program that needs
+//     more than the device has is a problem, but on an Apple GPU, which shares the machine's
+//     memory, the bytes are stated alone; or 'unknown' where a shape depends on the data); problems
+//     (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT,
+//     NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message,
+//     and alternatives, what would be taken instead: the arguments that have a derivative, or the
+//     device that runs the operation); and unknown (check, node, op and why: the reason of every
+//     'unknown'). A node is numbered as in inspect().
 //
 // Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *ImportedProgram) Validate(opts ...CallOption) (Array, error) {
@@ -56573,7 +56592,7 @@ type LSTMRegressorParams struct {
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Reshuffle the rows every epoch. Default: True.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	OptimizerOptions   Opt[Value]   `ml:"optimizer_options"`   // Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: None.
-	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Unused by this model; accepted for a common signature. Default: 'tanh'.
+	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: 'tanh'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
@@ -56785,7 +56804,7 @@ type LSTMClassifierParams struct {
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Reshuffle the rows every epoch. Default: True.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	OptimizerOptions   Opt[Value]   `ml:"optimizer_options"`   // Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: None.
-	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Unused by this model; accepted for a common signature. Default: 'tanh'.
+	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: 'tanh'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
@@ -57006,7 +57025,7 @@ type GRURegressorParams struct {
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Reshuffle the rows every epoch. Default: True.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	OptimizerOptions   Opt[Value]   `ml:"optimizer_options"`   // Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: None.
-	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Unused by this model; accepted for a common signature. Default: 'tanh'.
+	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: 'tanh'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
@@ -57218,7 +57237,7 @@ type GRUClassifierParams struct {
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Reshuffle the rows every epoch. Default: True.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	OptimizerOptions   Opt[Value]   `ml:"optimizer_options"`   // Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: None.
-	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Unused by this model; accepted for a common signature. Default: 'tanh'.
+	Nonlinearity       Opt[string]  `ml:"nonlinearity"`        // Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: 'tanh'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	PredictChunk       Opt[int]     `ml:"predict_chunk"`       // Rows processed per chunk at prediction time. Default: 4096.
 	LrSchedule         Opt[Value]   `ml:"lr_schedule"`         // A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Default: None.
@@ -57868,7 +57887,7 @@ type SGDClassifier struct {
 	nFeaturesInScalar[int64]
 }
 type SGDClassifierParams struct {
-	Loss               Opt[string]  `ml:"loss"`                // The loss; 'log_loss' also gives `predict_proba`. One of 'hinge', 'log_loss', 'modified_huber', 'squared_hinge', 'perceptron'. Default: 'hinge'.
+	Loss               Opt[string]  `ml:"loss"`                // The loss; 'log_loss' also gives `predict_proba`. The regression losses 'squared_error', 'huber', 'epsilon_insensitive' and 'squared_epsilon_insensitive' are fitted to the targets 1 and -1. One of 'hinge', 'log_loss', 'modified_huber', 'squared_hinge', 'perceptron', 'squared_error', 'huber', 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'hinge'.
 	Penalty            Opt[string]  `ml:"penalty"`             // The regularization term. One of 'l2', 'l1', 'elasticnet'. Default: 'l2'.
 	Alpha              Opt[float64] `ml:"alpha"`               // The regularization strength. Default: 0.0001.
 	L1Ratio            Opt[float64] `ml:"l1_ratio"`            // The l1 share of the elastic-net penalty. Default: 0.15.
@@ -57876,9 +57895,9 @@ type SGDClassifierParams struct {
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of epochs. Default: 1000.
 	Tol                Opt[float64] `ml:"tol"`                 // The stopping tolerance; None never stops early. Default: 0.001.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Whether to shuffle the rows each epoch. Default: True.
-	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
-	Epsilon            Opt[float64] `ml:"epsilon"`             // The width of the insensitive zone of the epsilon losses. Default: 0.1.
-	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; ignored. Default: None.
+	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: 0.
+	Epsilon            Opt[float64] `ml:"epsilon"`             // The width of the insensitive zone of the losses 'epsilon_insensitive' and 'squared_epsilon_insensitive' and the threshold of 'huber'; the other losses have none. Default: 0.1.
+	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value. Default: None.
 	RandomState        Opt[Value]   `ml:"random_state"`        // The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // The learning-rate schedule. One of 'constant', 'optimal', 'invscaling', 'adaptive', 'pa1', 'pa2'. Default: 'optimal'.
 	Eta0               Opt[float64] `ml:"eta0"`                // The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Default: 0.01.
@@ -57986,7 +58005,7 @@ type SGDRegressorParams struct {
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of epochs. Default: 1000.
 	Tol                Opt[float64] `ml:"tol"`                 // The stopping tolerance; None never stops early. Default: 0.001.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Whether to shuffle the rows each epoch. Default: True.
-	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: 0.
 	Epsilon            Opt[float64] `ml:"epsilon"`             // The width of the insensitive zone of the epsilon losses and Huber's threshold. Default: 0.1.
 	RandomState        Opt[Value]   `ml:"random_state"`        // The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // The learning-rate schedule. One of 'constant', 'optimal', 'invscaling', 'adaptive', 'pa1', 'pa2'. Default: 'invscaling'.
@@ -58092,9 +58111,9 @@ type PerceptronParams struct {
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of epochs. Default: 1000.
 	Tol                Opt[float64] `ml:"tol"`                 // The stopping tolerance; None never stops early. Default: 0.001.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Whether to shuffle the rows each epoch. Default: True.
-	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: 0.
 	Eta0               Opt[float64] `ml:"eta0"`                // The constant learning rate. Default: 1.0.
-	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; ignored. Default: None.
+	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value. Default: None.
 	RandomState        Opt[Value]   `ml:"random_state"`        // The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	EarlyStopping      Opt[bool]    `ml:"early_stopping"`      // When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`, keeping each class's share; the model never trains on them. The score is the accuracy (for more than two classes, of each class's one-vs-rest problem, which stops on its own). Not available with `partial_fit`. Default: False.
 	ValidationFraction Opt[float64] `ml:"validation_fraction"` // The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Default: 0.1.
@@ -58198,9 +58217,9 @@ type PassiveAggressiveClassifierParams struct {
 	ValidationFraction Opt[float64] `ml:"validation_fraction"` // The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Default: 0.1.
 	NIterNoChange      Opt[int]     `ml:"n_iter_no_change"`    // Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Default: 5.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Whether to shuffle the rows each epoch. Default: True.
-	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: 0.
 	Loss               Opt[string]  `ml:"loss"`                // 'hinge' is PA-I, 'squared_hinge' PA-II. One of 'hinge', 'squared_hinge'. Default: 'hinge'.
-	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; ignored. Default: None.
+	NJobs              Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value. Default: None.
 	RandomState        Opt[Value]   `ml:"random_state"`        // The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Default: False.
 	ClassWeight        Opt[Value]   `ml:"class_weight"`        // Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
@@ -58303,7 +58322,7 @@ type PassiveAggressiveRegressorParams struct {
 	ValidationFraction Opt[float64] `ml:"validation_fraction"` // The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Default: 0.1.
 	NIterNoChange      Opt[int]     `ml:"n_iter_no_change"`    // Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Default: 5.
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Whether to shuffle the rows each epoch. Default: True.
-	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	Verbose            Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: 0.
 	Loss               Opt[string]  `ml:"loss"`                // 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II. One of 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'epsilon_insensitive'.
 	Epsilon            Opt[float64] `ml:"epsilon"`             // The width of the insensitive zone. Default: 0.1.
 	RandomState        Opt[Value]   `ml:"random_state"`        // The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
@@ -58404,7 +58423,7 @@ type SGDOneClassSVMParams struct {
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of epochs. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance; None never stops early. Default: 0.001.
 	Shuffle      Opt[bool]    `ml:"shuffle"`       // Whether to shuffle the rows each epoch. Default: True.
-	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: 0.
 	RandomState  Opt[Value]   `ml:"random_state"`  // The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	LearningRate Opt[string]  `ml:"learning_rate"` // The learning-rate schedule. One of 'constant', 'optimal', 'invscaling', 'adaptive'. Default: 'optimal'.
 	Eta0         Opt[float64] `ml:"eta0"`          // The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Default: 0.01.
@@ -70239,7 +70258,7 @@ type MultiStepLR struct {
 }
 type MultiStepLRParams struct {
 	Gamma     Opt[float64] `ml:"gamma"`      // The decay factor. Default: 0.1.
-	LastEpoch Opt[int]     `ml:"last_epoch"` // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch Opt[int]     `ml:"last_epoch"` // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type MultiStepLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). Default: None.
@@ -70360,7 +70379,7 @@ type CosineAnnealingLR struct {
 }
 type CosineAnnealingLRParams struct {
 	EtaMin    Opt[float64] `ml:"eta_min"`    // The lowest rate. Default: 0.0.
-	LastEpoch Opt[int]     `ml:"last_epoch"` // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch Opt[int]     `ml:"last_epoch"` // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type CosineAnnealingLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). Default: None.
@@ -70485,7 +70504,7 @@ type CosineAnnealingWarmRestarts struct {
 type CosineAnnealingWarmRestartsParams struct {
 	TMult     Opt[int]     `ml:"T_mult"`     // The cycle growth, a whole number >= 1. Default: 1.
 	EtaMin    Opt[float64] `ml:"eta_min"`    // The lowest rate. Default: 0.0.
-	LastEpoch Opt[int]     `ml:"last_epoch"` // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch Opt[int]     `ml:"last_epoch"` // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type CosineAnnealingWarmRestartsStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; a whole epoch: last_epoch set to it. Default: None.
@@ -70740,7 +70759,7 @@ type LinearLRParams struct {
 	StartFactor Opt[float64] `ml:"start_factor"` // The first factor, in (0, 1]. Default: 0.3333333333333333.
 	EndFactor   Opt[float64] `ml:"end_factor"`   // The last factor, in [0, 1]. Default: 1.0.
 	TotalIters  Opt[int]     `ml:"total_iters"`  // The epochs of the change. Default: 5.
-	LastEpoch   Opt[int]     `ml:"last_epoch"`   // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch   Opt[int]     `ml:"last_epoch"`   // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type LinearLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). Default: None.
@@ -70868,7 +70887,7 @@ type PolynomialLR struct {
 type PolynomialLRParams struct {
 	TotalIters Opt[int]     `ml:"total_iters"` // The epochs of the decay. Default: 5.
 	Power      Opt[float64] `ml:"power"`       // The exponent. Default: 1.0.
-	LastEpoch  Opt[int]     `ml:"last_epoch"`  // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch  Opt[int]     `ml:"last_epoch"`  // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type PolynomialLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). Default: None.
@@ -71001,7 +71020,7 @@ type CyclicLRParams struct {
 	CycleMomentum Opt[bool]    `ml:"cycle_momentum"` // Cycle the optimizer's momentum inversely to the rate, as PyTorch (default True): SGD's and RMSprop's momentum, Adam's and AdamW's betas[0]; refused for an optimizer with neither (PyTorch's words) and for the other optimizers. Sequential.configure takes False only. Default: True.
 	BaseMomentum  Opt[float64] `ml:"base_momentum"`  // The lowest momentum of the cycle. Default: 0.8.
 	MaxMomentum   Opt[float64] `ml:"max_momentum"`   // The highest momentum of the cycle (the momentum at construction). Default: 0.9.
-	LastEpoch     Opt[int]     `ml:"last_epoch"`     // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch     Opt[int]     `ml:"last_epoch"`     // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type CyclicLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next step; a step: last_epoch set to it. Default: None.
@@ -71133,7 +71152,7 @@ type ConstantLR struct {
 type ConstantLRParams struct {
 	Factor     Opt[float64] `ml:"factor"`      // The multiplier of the rate during the first total_iters epochs; in [0, 1]. Default: 0.3333333333333333.
 	TotalIters Opt[int]     `ml:"total_iters"` // The epochs the factor holds. Default: 5.
-	LastEpoch  Opt[int]     `ml:"last_epoch"`  // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch  Opt[int]     `ml:"last_epoch"`  // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 type ConstantLRStepArgs struct {
 	Epoch Opt[int] `ml:"epoch"` // None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). Default: None.
@@ -71256,7 +71275,7 @@ type SequentialLR struct {
 	cloner[SequentialLR]
 }
 type SequentialLRParams struct {
-	LastEpoch Opt[int] `ml:"last_epoch"` // Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: -1.
+	LastEpoch Opt[int] `ml:"last_epoch"` // The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: -1.
 }
 
 func (e *SequentialLR) bind(m *Model) {
@@ -74570,7 +74589,7 @@ type KNeighborsTransformer struct {
 type KNeighborsTransformerParams struct {
 	Mode         Opt[string]  `ml:"mode"`          // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'distance'.
 	NNeighbors   Opt[int]     `ml:"n_neighbors"`   // Number of neighbors returned by `kneighbors`. Default: 5.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
@@ -74702,7 +74721,7 @@ func (e *KNeighborsTransformer) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *KNeighborsTransformer) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -74750,7 +74769,7 @@ type RadiusNeighborsTransformer struct {
 type RadiusNeighborsTransformerParams struct {
 	Mode         Opt[string]  `ml:"mode"`          // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'distance'.
 	Radius       Opt[float64] `ml:"radius"`        // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
@@ -74879,7 +74898,7 @@ func (e *RadiusNeighborsTransformer) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *RadiusNeighborsTransformer) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }

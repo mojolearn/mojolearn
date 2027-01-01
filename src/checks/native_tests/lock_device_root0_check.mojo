@@ -26,7 +26,8 @@ RUN OWED (GPU leg, one GPU): `bash tools/ops/native_testsuite.sh one gpu lock_de
 The same command on a two-GPU box (CUDA_VISIBLE_DEVICES=0,1) runs the same cases with device 1 present.
 """
 from std.testing import TestSuite
-from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_F32
+from core.abi.abi_core import MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F32
 from checks.native_tests.lock_device_threads import (
     LockDeviceCase, lock_device_family_case, Y_NONE, LOCK_DEVICE_FEATURES,
 )

@@ -9,7 +9,7 @@
 THE LIFETIME RULE is HandedSlot's: the fit that reads the word names this value again after the stage that reads it has
 returned. Imports no device code and no kernel. Cost: one slot or one list, once per fit that names such a metric."""
 from core.device_route import DeviceRoute
-from core.member_device_io import member_handoff_route
+from core.io.io_core import member_handoff_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 from core.pairwise_ask import PairwiseAsk

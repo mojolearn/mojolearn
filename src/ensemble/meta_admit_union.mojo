@@ -26,7 +26,7 @@ the list does not hold.
 SECOND BINARY: compiled into the C library only; no state of its own. Cost: once per construction (one clone per entry,
 a few words per entry); nothing per fit, call or row.
 """
-from core.member_abi import MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM
+from core.abi.abi_core import MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema import schema_given
 from core.member_schema_types import (

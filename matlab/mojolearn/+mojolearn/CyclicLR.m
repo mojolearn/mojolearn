@@ -17,7 +17,7 @@ classdef CyclicLR < mojolearn.Model
 %     cycle_momentum: Cycle the optimizer's momentum inversely to the rate, as PyTorch (default True): SGD's and RMSprop's momentum, Adam's and AdamW's betas[0]; refused for an optimizer with neither (PyTorch's words) and for the other optimizers. Sequential.configure takes False only (bool, default true).
 %     base_momentum: The lowest momentum of the cycle (float, default 0.8).
 %     max_momentum: The highest momentum of the cycle (the momentum at construction) (float, default 0.9).
-%     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
+%     last_epoch: The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (int, default -1).
 %   Methods: step, get_last_lr, get_lr, state_dict, load_state_dict
 %   Fitted attributes (properties): last_epoch, base_lrs, optimizer, max_lr, mode, gamma, cycle_momentum
 %

@@ -17,8 +17,9 @@ targets are at most NEWTON_TARGETS: dZ then holds at most that many words a row.
 glm/impl/gs_solve.mojo; one whose factor is not trusted in float32 (a singular Hessian: a free column without a penalty,
 separated classes) takes the conjugate gradient direction for that step, on every column alike.
 
-COST a Newton step: 'newton-cg' two passes over X and two waits a conjugate gradient step; 'newton-cholesky'
+COST a Newton step: 'newton-cg' two passes over X and one wait a conjugate gradient step; 'newton-cholesky'
 C (d + 1) / B products of C B targets and one wait. State: none."""
+from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
@@ -38,7 +39,8 @@ from glm.impl.qn.qn_solvers import update_and_check
 from glm.impl.qn.qn_tiled_multi import qntm_tiled_into
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.simple_mat.dense import (
-    VEC_ELEM_TPB, ax, ax_inplace, axpy_inplace, copy_vec, dot_kernel, dot_self_kernel, read_scalars,
+    VEC_ELEM_TPB, ax, ax_inplace, axpy_inplace, copy_vec, dot_kernel, dot_self_kernel, ieee_div_f32,
+    read_scalars,
 )
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
@@ -294,39 +296,66 @@ def newton_turn_kernel(p: _P, r: _P, n: Int32, beta: Float32):
         p.unsafe_store(i, ftz(identical_mul_add(beta, p.unsafe_load(i), -r.unsafe_load(i))))
 
 
+@always_inline
+def _bends(bend: Float32) -> Bool:
+    """bend > 0, a NaN is not: by the word, one test on the device and the host."""
+    var word = bitcast[DType.int32](bend)
+    return word > 0 and word <= 0x7F800000
+
+
+def newton_move_kernel(drt: _P, r: _P, p: _P, hp: _P, bend_at: _P, n: Int32, rr: Float32):
+    """drt = length p + drt and r = length hp + r, length = rr / bend (the host's quotient, `ieee_div_f32`: both are
+    flushed reductions); nothing where the product bends no way, which the host reads after."""
+    var i = _thread()
+    if i >= Int(n):
+        return
+    var bend = bend_at.unsafe_load(0)
+    if not _bends(bend):
+        return
+    # (an infinite bend, which `ieee_div_f32` does not take, divides to an exact zero or a NaN on every column)
+    var length = ieee_div_f32(rr, bend) if bitcast[DType.int32](bend) < 0x7F800000 else rr / bend
+    drt.unsafe_store(i, ftz(identical_mul_add(length, p.unsafe_load(i), drt.unsafe_load(i))))
+    r.unsafe_store(i, ftz(identical_mul_add(length, hp.unsafe_load(i), r.unsafe_load(i))))
+
+
 struct NewtonCG(Movable):
     """The conjugate gradients' vectors for one fit."""
 
     var r: DeviceBuffer[DType.float32]
     var p: DeviceBuffer[DType.float32]
     var hp: DeviceBuffer[DType.float32]
+    #: r'r, |r|_1, p'Hp; the last two viewed once a fit
     var slots: DeviceBuffer[DType.float32]
+    var size_at: DeviceBuffer[DType.float32]
+    var bend_at: DeviceBuffer[DType.float32]
     var stage: HostBuffer[DType.float32]
 
     def __init__(out self, ctx: DeviceContext, n: Int) raises:
         self.r = ctx.enqueue_create_buffer[DType.float32](n)
         self.p = ctx.enqueue_create_buffer[DType.float32](n)
         self.hp = ctx.enqueue_create_buffer[DType.float32](n)
-        self.slots = ctx.enqueue_create_buffer[DType.float32](2)
-        self.stage = ctx.enqueue_create_host_buffer[DType.float32](2)
+        var slots = ctx.enqueue_create_buffer[DType.float32](3)
+        self.size_at = slots.create_sub_buffer[DType.float32](1, 1)
+        self.bend_at = slots.create_sub_buffer[DType.float32](2, 1)
+        self.slots = slots^
+        self.stage = ctx.enqueue_create_host_buffer[DType.float32](3)
         ctx.synchronize()
 
     def _sizes(mut self, ctx: DeviceContext, n: Int) raises:
-        """r'r and |r|_1 into the stage's two words. One wait."""
-        var second = self.slots.create_sub_buffer[DType.float32](1, 1)
+        """r'r and |r|_1 of the r just queued into the stage's first two words, and the p'Hp queued before them into the
+        third. One wait."""
         ctx.enqueue_function[dot_self_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
             self.slots.unsafe_ptr(), self.r.unsafe_ptr(), Int32(n), grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
         ctx.enqueue_function[nrm1_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
-            second.unsafe_ptr(), self.r.unsafe_ptr(), Int32(n), grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
+            self.size_at.unsafe_ptr(), self.r.unsafe_ptr(), Int32(n), grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
-        read_scalars(ctx, self.slots, self.stage, 2)
-        _ = second^
+        read_scalars(ctx, self.slots, self.stage, 3)
 
     def direction[SP: Bool, //](mut self, ctx: DeviceContext, mut f: GLMWithData[SP], mut curv: DeviceBuffer[DType.float32],
                                 mut grad: DeviceBuffer[DType.float32], mut drt: DeviceBuffer[DType.float32]) raises:
         """drt: the conjugate gradients' answer to H drt = -grad (module note of newton_words.mojo), or -grad when H has
-        no curvature along it to float32. Two waits a step."""
+        no curvature along it to float32. One wait a step."""
         var dims = f.dims
         var n = dims.n_param
         var weighted = Int32(1) if f.weighted else Int32(0)
@@ -346,19 +375,19 @@ struct NewtonCG(Movable):
             if f.l2 != Float32(0.0):
                 axpy_inplace(ctx, self.hp, f.l2, self.p, dims.n_weights)
             ctx.enqueue_function[dot_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
-                self.slots.unsafe_ptr(), self.p.unsafe_ptr(), self.hp.unsafe_ptr(), Int32(n),
+                self.bend_at.unsafe_ptr(), self.p.unsafe_ptr(), self.hp.unsafe_ptr(), Int32(n),
                 grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
-            read_scalars(ctx, self.slots, self.stage, 1)
-            var bend = self.stage.unsafe_ptr().unsafe_load(0)
-            if not (bend > Float32(0.0)):
+            # the move reads the bend where it lies and is no move where the host is about to stop on it
+            ctx.enqueue_function[newton_move_kernel](
+                drt.unsafe_ptr(), self.r.unsafe_ptr(), self.p.unsafe_ptr(), self.hp.unsafe_ptr(),
+                self.bend_at.unsafe_ptr(), Int32(n), rr, grid_dim=(_grid(n), 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
+            )
+            self._sizes(ctx, n)
+            if not _bends(self.stage.unsafe_ptr().unsafe_load(2)):
                 if step == 0:
                     ax(ctx, drt, Float32(-1.0), grad, n)
                 return
-            var length = rr / bend
-            axpy_inplace(ctx, drt, length, self.p, n)
-            axpy_inplace(ctx, self.r, length, self.hp, n)
-            self._sizes(ctx, n)
             if self.stage.unsafe_ptr().unsafe_load(1) <= enough:
                 return
             var next_rr = self.stage.unsafe_ptr().unsafe_load(0)

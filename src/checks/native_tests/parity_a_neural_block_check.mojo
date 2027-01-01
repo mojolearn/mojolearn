@@ -29,11 +29,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, member_call, MEMBER_I64,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM,
-    MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberRef, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT,
+    MEMBER_OP_TRANSFORM, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
 )
+from core.member_dtypes import MEMBER_I64
 from mamba.nn_block_member import (
     nn_block_member_v2, NNB_Q_FORWARD, NNB_Q_STEP, NNB_Q_ALLOCATE_STATE, NNB_BLOCK_MADE,
 )

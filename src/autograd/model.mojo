@@ -25,6 +25,8 @@ from sequence.ops import OP_SCALE
 from autograd.ops import OP_AG_ACCUMULATE
 from autograd.ops import AXIS_ROWS  # lane w600a: the kept curve's fold along the batches
 from autograd.ce_classes_body import nn_mean_over_kept  # lane w600a: the kept curve's quotient (torch's NaN at 0)
+from autograd.ce_classes_body import slo_cross_entropy_classes, slo_soft_cross_entropy  # lane w1369: label_smoothing
+from autograd.session_loss_options import slo_kl_div_log_target  # lane w1369: log_target=True
 from autograd.loss_fold import LossFold
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook, fit_checkpoint_call, fit_peer_copy
 from core.host_parallel import host_parallelize
@@ -64,7 +66,7 @@ from autograd.rankn_layout import rankn_concat
 from autograd.rankn_api import RankNRules, rn_as_shape, rn_dims, rn_resolve, rn_shape, rn_with_batch
 # Lane neural-blocks (2026-11-22): the neural building blocks (codes 32..41) and the version-2 backward rules
 from autograd.model_blocks import (
-    LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, block_forward, block_init_bounds, block_param_sizes, block_reads,
+    LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, zero_bias, block_forward, block_init_bounds, block_param_sizes, block_reads,
     block_shape, bn_state, is_block, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
@@ -95,7 +97,7 @@ from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
 from autograd.nn_losses3_ops import (
     LOSS_CE_IGNORE, LOSS_MULTI_MARGIN, LOSS_NLL_IGNORE, NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT,
 )
-from autograd.nn_losses3 import nn_loss3_model_loss
+from autograd.nn_losses3 import nn_loss3_model_loss, nn_multi_margin_loss
 # nn-losses end
 # nn-losses-2 begin
 from autograd.nn_log_softmax import is_nn_log_softmax, log_softmax_axis
@@ -108,7 +110,7 @@ from autograd.ssm_ops import OP_SSM_S4D_INIT
 # nn-attention begin
 from autograd.nn_attention import (
     nn_attention_is, nn_attention_source, nn_attention_check_source, nn_attention_forward,
-    nn_attention_key_padding_length, NN_MHA_SELF,
+    nn_attention_key_padding_length, NN_MHA_SELF, NN_INIT_NORMAL_BY_SIZE,
 )
 # nn-attention end
 # lane nn-optim (2026-11-23): rmsprop, adagrad, lamb and the schedules multi_step .. reduce_on_plateau
@@ -376,7 +378,10 @@ comptime LOSS_TOKEN_CROSS_ENTROPY = 4
 comptime LOSS_L1 = 5             # torch.nn.L1Loss
 comptime LOSS_SMOOTH_L1 = 6      # torch.nn.SmoothL1Loss(beta): the loss scalar is beta
 comptime LOSS_NLL = 7            # torch.nn.NLLLoss on log-probabilities, class-code targets (one-hot on the executor)
-comptime LOSS_KL_DIV = 8         # torch.nn.KLDivLoss(log_target=False) on log-probabilities, dense targets
+comptime LOSS_KL_DIV = 8         # torch.nn.KLDivLoss on log-probabilities, dense targets
+#: LOSS_KL_DIV's scalar word when the target holds log-probabilities too, log_target=True (lane w1369; 1 otherwise).
+#: LOSS_CROSS_ENTROPY's is 1, or -label_smoothing
+comptime KL_LOG_TARGET = Float32(2)
 comptime LOSS_WORD_REDUCTION = 256
 # nn-losses end
 # nn-losses-2 begin: torch.nn.CTCLoss on (T, C) log-probabilities per sample (autograd/nn_ctc.mojo); the loss scalar
@@ -609,6 +614,11 @@ def _arg(prog: List[Int], base: Int, k: Int) -> Int:
     return prog[base + 1 + k]
 
 
+def ln_bare(spec: ModelSpec, i: Int) -> Bool:
+    """Whether layer norm record i holds no bias (lane w1369: a transformer layer with bias=False)."""
+    return spec.version == SPEC2_VERSION and spec.arg0[i] == 1
+
+
 # lane w640 (S3, PyTorch's dilation on Sequential.conv1d / conv2d): the sixth argument of a conv1d / conv2d record
 # is groups | (dilation - 1) << CONV_DILATION_SHIFT (the transposed 3-D convolution's own packing,
 # autograd/sequential_admit.mojo, puts groups above dilation); a record written before dilation (dilation 1) has
@@ -701,8 +711,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) rai
         elif k == LAYER_LAYER_NORM:
             if not (f > Float32(0)):
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
+            if a0 != 0 and a0 != 1:
+                raise Error(_layer_name(i) + " (LayerNorm): the bias flag must be 0 or 1")
             p_off = off
-            off += 2 * width
+            off += width if a0 == 1 else 2 * width  # lane w1369: a0 1 is bias=False (a transformer layer's)
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -1010,6 +1022,8 @@ struct FitConfig(Copyable, Movable):
     # model_fit_setup; uploaded once a fit (`class_weight_dev`, the device or host executor's words), never per batch
     var class_weight: List[Float32]
     var class_weight_dev: Int
+    #: PoissonNLLLoss's eps (lane w1369), added to the prediction inside the logarithm when log_input is False
+    var poisson_eps: Float32
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -1049,6 +1063,7 @@ struct FitConfig(Copyable, Movable):
         self.amp = AmpConfig()
         self.class_weight = List[Float32]()
         self.class_weight_dev = 0
+        self.poisson_eps = Float32(1e-8)
 
 
 struct FitValidation(Copyable, Movable):
@@ -1267,7 +1282,8 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
         elif k == LAYER_LAYER_NORM:
             var w = spec.in_width[i]
             _fill(ex, P.unsafe_offset(off), w, Float32(1))
-            _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
+            if not ln_bare(spec, i):
+                _fill(ex, P.unsafe_offset(off).unsafe_offset(w), w, Float32(0))
         elif k == LAYER_CONV2D:
             # fan_in = C / groups kh kw, the weight's second dimension times the window; the bias from the same
             # draw with the same bound, as PyTorch's _ConvNd.reset_parameters
@@ -1301,6 +1317,10 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
                 elif bounds[j] == BLOCK_INIT_NORMAL:
                     # lane w640 (S5): PyTorch's nn.Embedding weight, N(0, 1)
                     _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, Float32(1))
+                elif bounds[j] == NN_INIT_NORMAL_BY_SIZE:
+                    # lane w1369: multihead_attention's bias_k / bias_v, xavier_normal_ of a (1, 1, E) tensor:
+                    # sqrt(2 / (E + E)) = 1 / sqrt(E)
+                    _init_normal(ex, P.unsafe_offset(o), sizes[j], o, seed, model_fan_in_bound(sizes[j]))
                 elif bounds[j] < Float32(0):
                     _fill(ex, P.unsafe_offset(o), sizes[j], -bounds[j] - Float32(1))
                 else:
@@ -2285,7 +2305,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var d = spec.in_width[i]
             var off = spec.param_off[i]
             var weight = _param(tape, ex, P, Gr, off, 1, d, train)
-            var lbias = _param(tape, ex, P, Gr, off + d, 1, d, train)
+            var lbias = zero_bias(tape, ex, d, train) if ln_bare(spec, i) else _param(tape, ex, P, Gr, off + d, 1, d,
+                                                                                      train)
             h = layer_norm(tape, ex, h, weight, lbias, spec.farg[i])
         elif k == LAYER_DROPOUT:
             if train and spec.farg[i] > Float32(0):
@@ -2717,6 +2738,8 @@ def model_loss[E: Exec](
     nn-losses: bce_with_logits and huber were compositions of up to twelve
     tape operations, a second copy of those bodies; mse was three)."""
     if cfg.loss == LOSS_CROSS_ENTROPY:
+        if cfg.huber_delta < Float32(0):  # lane w1369: CrossEntropyLoss(label_smoothing=), its scalar word
+            return _smoothed_cross_entropy(tape, ex, cfg, pred, target)
         if _fused_codes(cfg):
             # target holds the (B, 1) codes as float values
             if cfg.masked or len(cfg.class_weight) > 0:
@@ -2745,6 +2768,8 @@ def model_loss[E: Exec](
         kind = LS_MSE
     elif cfg.loss == LOSS_BCE_WITH_LOGITS:
         kind = LS_BCE_LOGITS
+        if len(cfg.class_weight) > 0:  # lane w1369: BCEWithLogitsLoss(weight=)
+            return _output_weighted_loss(tape, ex, cfg, pred, target, kind, cfg.huber_delta)
     elif cfg.loss == LOSS_HUBER:
         kind = LS_HUBER
     elif cfg.loss == LOSS_L1:
@@ -2755,10 +2780,49 @@ def model_loss[E: Exec](
         kind = LS_NLL
     elif cfg.loss == LOSS_KL_DIV:
         kind = LS_KL_DIV
+        if cfg.huber_delta == KL_LOG_TARGET:  # lane w1369: KLDivLoss(log_target=True), its scalar word
+            return slo_kl_div_log_target(tape, ex, pred, target, cfg.reduction)
     else:
         return _seg_model_loss(tape, ex, cfg, pred, target)
     var averaged = cfg.reduction != REDUCTION_SUM
     return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
+
+
+# lane w1369 begin: the loss objects' options the fused bodies have no form for, composed of the Session losses' bodies
+def _smoothed_cross_entropy[E: Exec](
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor,
+) raises -> Tensor:
+    """CrossEntropyLoss(label_smoothing=eps), eps the scalar word's negative: (1 - eps) the class loss and eps / C the
+    sum over the classes, with the fit's class weights and ignored rows (codes -1, as the fused form reads them):
+    autograd/ce_classes_body.mojo, the body of Session.cross_entropy(label_smoothing=)."""
+    var eps = -cfg.huber_delta
+    var weight: Optional[Tensor] = None
+    if len(cfg.class_weight) > 0:
+        weight = Optional[Tensor](_loss_weight_row(tape, ex, cfg))
+    if _fused_codes(cfg):
+        return slo_cross_entropy_classes(tape, ex, pred, target, False, cfg.reduction, True, -1, weight, None, eps, 0)
+    return slo_soft_cross_entropy(tape, ex, pred, target, cfg.reduction, None, weight, eps)
+
+
+def _loss_weight_row[E: Exec](mut tape: Tape, mut ex: E, cfg: FitConfig) raises -> Tensor:
+    """The loss object's weights, uploaded once a fit, as a (1, outputs) constant."""
+    return tape.variable(ex, FP(unsafe_from_address=cfg.class_weight_dev), 1, len(cfg.class_weight), False)
+
+
+def _output_weighted_loss[E: Exec](
+    mut tape: Tape, mut ex: E, cfg: FitConfig, pred: Tensor, target: Tensor, kind: Int, delta: Float32,
+) raises -> Tensor:
+    """BCELoss / BCEWithLogitsLoss / MultiLabelSoftMarginLoss with weight=, one weight an output: each element's loss
+    times its output's weight, then the mean over every element or the sum (PyTorch's: the weights rescale, they do not
+    normalize). MultiLabelSoftMarginLoss's sum adds each sample's mean over the classes."""
+    var terms = tape.multiply(ex, tape.loss_terms(ex, pred, target, kind, delta), _loss_weight_row(tape, ex, cfg))
+    if cfg.reduction != REDUCTION_SUM:
+        return tape.mean(ex, terms)
+    var total = tape.sum(ex, terms)
+    if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN:
+        return tape.scale(ex, total, identical_div(Float32(1), Float32(len(cfg.class_weight))))
+    return total
+# lane w1369 end
 
 
 # lane p090n-optim begin
@@ -2790,11 +2854,19 @@ def _seg_model_loss[E: Exec](
             # lane p090n-loss2: multi_margin and the masked cross_entropy / nll, past every older code (this branch
             # was the refusal of an unknown code; every older loss makes the same compares as before)
             if cfg.loss > LOSS_LAST:
+                if cfg.loss == LOSS_MULTI_MARGIN and len(cfg.class_weight) > 0:  # lane w1369: MultiMarginLoss(weight=)
+                    return nn_multi_margin_loss(tape, ex, pred, target, cfg.huber_delta, cfg.margin_p, cfg.reduction,
+                                                Optional[Tensor](_loss_weight_row(tape, ex, cfg)))
                 return nn_loss3_model_loss(tape, ex, cfg.loss, cfg.reduction, cfg.huber_delta, cfg.margin_p, pred,
                                            target, cfg.class_weight_dev, len(cfg.class_weight))
             raise Error("model: loss code " + String(cfg.loss) + " is not an elementwise loss")
         var kind = _elem_kind_p090n(cfg)
         var delta = Float32(1) if kind == LS_BCE_LOGITS else cfg.huber_delta
+        # lane w1369: poisson_nll's scalar word is its variant, and what its body reads is PoissonNLLLoss's eps
+        if cfg.loss == LOSS_POISSON_NLL:
+            delta = cfg.poisson_eps
+        elif len(cfg.class_weight) > 0:
+            return _output_weighted_loss(tape, ex, cfg, pred, target, kind, delta)
         var averaged = cfg.reduction != REDUCTION_SUM
         if cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN and not averaged:
             # MultiLabelSoftMarginLoss sums each sample's mean over the classes: the mean over every element
@@ -4110,7 +4182,13 @@ def _model_fit_state[
     # weighted by class (autograd/nn_losses3.mojo nn_masked_class_loss): one length test a call when unweighted
     var weighted = len(cfg.class_weight) > 0
     if weighted:
-        if (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
+        # lane w1369: a weight an output of the elementwise classification losses, on one row of outputs a sample
+        if (cfg.loss == LOSS_BCE or cfg.loss == LOSS_BCE_WITH_LOGITS or cfg.loss == LOSS_MULTILABEL_SOFT_MARGIN
+                or cfg.loss == LOSS_MULTI_MARGIN):
+            if spec.version == SPEC2_VERSION and spec.out_shape[spec.n_layers() - 1].ndim != 1:
+                raise Error("ValueError: Sequential.fit: the loss's weight= weighs the outputs of a model with one row "
+                            + "of outputs a sample; flatten() the output first")
+        elif (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
             # (lane w650: the weight is the loss object's, CrossEntropyLoss(weight=) / NLLLoss(weight=); the texts only)
             raise Error("ValueError: Sequential.fit: a loss weight= weights the classes of CrossEntropyLoss or NLLLoss "
                         + "on class labels (one label a sample)")
@@ -4533,7 +4611,10 @@ def _model_fit_state[
     # is their sums' quotient: torch's loss over the epoch's kept (weighted) targets, not each batch's mean weighted by
     # all its rows. Decided once a fit; every other fit allocates nothing more and keeps its words
     var kept_curve = ((cfg.masked or len(cfg.class_weight) > 0) and cfg.loss == LOSS_CROSS_ENTROPY
-                      and cfg.target == TARGET_CODES and cfg.reduction != REDUCTION_SUM)
+                      and cfg.target == TARGET_CODES and cfg.reduction != REDUCTION_SUM
+                      # lane w1369: a smoothed loss is two sums, not one fold of kept terms: its epoch word is the
+                      # batches' losses weighted by their rows, as every other loss's
+                      and cfg.huber_delta >= Float32(0))
     comptime if planned or stepped:
         kept_curve = False  # (the plan's shards are refused for these fits; a step ends no epoch)
     var dkept = dummy_ptr()
@@ -4764,6 +4845,10 @@ def _model_fit_state[
             if cfg.masked:
                 raise Error("ValueError: Sequential.fit(devices=): the labels hold ignore_index, so a shard's loss "
                             + "is a mean over its valid rows, not its rows; fit without devices")
+            if len(cfg.class_weight) > 0 and cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL_IGNORE:
+                # lane w1369: the outputs' weights are words of the first device's memory
+                raise Error("ValueError: Sequential.fit(devices=): a loss weight= is held by one device; fit without "
+                            + "devices")
             if len(cfg.class_weight) > 0:
                 # lane w600a (S2): a weighted mean divides by the kept targets' weights, not the rows
                 raise Error("ValueError: Sequential.fit(devices=): a loss weight= makes a shard's loss a mean over "

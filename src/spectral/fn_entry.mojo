@@ -50,14 +50,15 @@ from std.atomic import Atomic, Ordering
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import (
-    MemberMatrix, MemberPlan, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_PREDICT, MEMBER_X_COO, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_FAMILY, member_new,
-    member_call, member_call_of, member_free,
+from core.abi.abi_core import (
+    MemberMatrix, MemberPlan, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_FIT_OPTIONS,
+    MEMBER_FAMILY_QUERY, MEMBER_BLOCK_FAMILY, member_new, member_call, member_call_of, member_free,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_sparse import MEMBER_X_COO
 # lane w925a: A lent on the device
-from core.member_abi import MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED, member_kind_capabilities
-from core.member_device_io import member_device_x
+from core.abi.abi_core import MEMBER_HOME_HANDOFF, MEMBER_X_UNTESTED, member_kind_capabilities
+from core.io.io_core import member_device_x
 from core.member_notices import member_notices_take
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_lent import LentSlots, lent_home

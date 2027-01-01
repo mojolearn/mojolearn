@@ -450,6 +450,24 @@ def _operation_of(reason: String) -> String:
     return String("")
 
 
+def _shape_taken(reason: String, start: Int) -> String:
+    """The shape a refusal says an array has to have, in the two ways the families write it: "(samples, states), or ..." of "x is
+    (samples, states), or ...; got shape (3,)", and "(2, n), a row for each variable" of "nodes has shape (3, 4); it is (2, n), a row
+    for each variable"; "" where it says none."""
+    var whole: List[String] = ["\n"]
+    var at = reason.find("; it is (", start)
+    if at >= 0:
+        return _until(reason, at + 8, whole)
+    at = reason.find(" is (", start)
+    if at < 0:
+        return String("")
+    var ends: List[String] = ["; got shape ", ", got shape "]
+    var words = _until(reason, at + 4, ends)
+    if at + 4 + words.byte_length() == reason.byte_length():  # (no shape given behind it: no statement of what is taken)
+        return String("")
+    return words^
+
+
 def _allowed(reason: String, start: Int) -> String:
     """What an argument refusal says is taken: "a float in the range [0, inf)" of "... must be a float in the range [0,
     inf). Got -1 instead."; "" where it says none."""
@@ -462,7 +480,7 @@ def _allowed(reason: String, start: Int) -> String:
             at = found
             phrase = says[i].byte_length()
     if at < 0:
-        return String("")
+        return _shape_taken(reason, start)
     var ends: List[String] = [", got", "; got", ". ", " Got ", " (got", "; ", ", not ", "\n"]
     if reason.find(" is not one of ", at) == at:
         ends.append(String(": "))  # (what follows the list there says why: "... 'cityblock' and 'minkowski': on a line ...")
@@ -488,7 +506,10 @@ def _given(reason: String) -> String:
         if found >= 0 and (at < 0 or found < at):
             at = found
     if at < 0:
-        return String("")
+        # ("nodes has shape (3, 4); it is (2, n)": the shape is what was given)
+        var shaped = reason.find(" has shape (")
+        var close = reason.find(")", max(shaped, 0))
+        return String(reason[byte=shaped + 5:close + 1]) if shaped >= 0 and close > shaped else String("")
     var start = at + 5  # (each of the three is five bytes)
     if reason.find("an unexpected ", start) == start or reason.find("multiple values ", start) == start:
         return String("")
@@ -517,6 +538,9 @@ def _refused_word(reason: String, mut after: Int) -> String:
             break
         var end = start + word.byte_length()
         var before = String(reason[byte=0:start])
+        if reason.find(" (it has: ", end) == end:  # ("the program has no input or parameter 'x' (it has: input0)")
+            after = end
+            return word^
         if not (before.endswith("argument ") or before.endswith("parameter ")):
             var stands = reason.find(" (", end) == end and before.find("nknown ") >= 0
             for i in range(len(follows)):  # small-loop(three phrases)
@@ -533,7 +557,7 @@ def _listed(reason: String, after: Int) -> String:
     " ('a', 'b')"; "" where neither does."""
     if reason.find(" (", after) == after:
         var inside: List[String] = [")"]
-        return _until(reason, after + 2, inside)
+        return _until(reason, after + (10 if reason.find(" (it has: ", after) == after else 2), inside)
     if reason.find(": the ", after) != after:
         return String("")
     var says = reason.find(" are ", after)

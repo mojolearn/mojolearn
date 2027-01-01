@@ -43,10 +43,10 @@ from core.native_archive_writer import archive_f64_words
 from core.native_archive_writer import archive_add_named  # w520-s2: the optional fit words, in name order
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_owned, archive_uint
 from core.host_archive_impl import host_archive_svc_gather
-from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY, MEMBER_F32,
-    MEMBER_F64, MEMBER_I32,
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_float_repr, schema_repr_text, schema_parse_float
