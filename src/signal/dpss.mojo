@@ -66,7 +66,8 @@ comptime _FOUR = UInt64(0x4010000000000000)  # 4.0
 @always_inline
 def dpss_extended(m: Int, sym: Bool) -> Int:
     """SciPy's `_extend`: the length the tapers are computed at (m + 1 for sym=False)."""
-    return m if sym else m + 1
+    var extended = m if sym else m + 1
+    return extended
 
 
 @always_inline
