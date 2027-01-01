@@ -25,6 +25,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   They answer the fields, the energy and the enstrophy.
 - **`pde.reaction_diffusion`**: several species that react by a saved program, diffuse at their own rates and are carried by a velocity; without a
   reaction, the advection-diffusion equation.
+- **`pde.navier_stokes_walls`**: the same equations in a box with (moving) walls or in a channel, by Chorin's projection method on a staggered grid, with the
+  pressure solved outright and differentiable too.
 - **`pde.darcy`**: the pressure of a flow through a medium whose permeability varies, in one, two or three dimensions, a batch of media in one call; its
   iterations depend on the contrast of the permeability and not on the grid. Differentiable in the permeability and the source.
 - The time-stepped ones take their diffusion exactly (`method='ETDRK4'`) or implicitly (`'ARK324L2SA'`), and carry the exact gradients of their steps in the fields at

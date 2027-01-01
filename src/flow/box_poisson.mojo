@@ -20,9 +20,9 @@ SYMMETRIC: the solve is its own transpose. Where every side is periodic or close
 
 CARE, a solve: four launches and two passes an axis. State: none."""
 from core.d64_words import D64_TWO, dfrom_f32, dmul, dto_f32
-from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_m, pk_q, pk_s
 from flow.transform import FlowGrid, Transforms
-from pde.pde_body import pde_coord, pde_extent, pde_pick
+from pde.pde_body import pde_coord, pde_extent, pde_pick, pde_stride
 from signal.design_words import dcos_sin
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
@@ -43,6 +43,25 @@ def sides_word(kinds: List[Int]) -> Int:
     for a in range(len(kinds)):  # small-loop(the axes)
         word |= kinds[a] << (2 * (3 - len(kinds) + a))
     return word
+
+
+@always_inline
+def neighbour_of(i: Int, g: StiffArgs, axis: Int, up: Bool) -> Int:
+    """The cell beside cell i across its lower or upper face along `axis`; -1: a side that is open, -2: a closed one. g as `FlowGrid.args`, i4 the sides."""
+    var n = pde_extent(g.i0, g.i1, g.i2, axis)
+    var stride = pde_stride(g.i1, g.i2, axis)
+    var c = pde_coord(i, g.i1, g.i2, axis)
+    if up:
+        if c + 1 < n:
+            return i + stride
+        if side_of(g.i4, axis) == BOX_PERIODIC:
+            return i - (n - 1) * stride
+    else:
+        if c > 0:
+            return i - stride
+        if side_of(g.i4, axis) == BOX_PERIODIC:
+            return i + (n - 1) * stride
+    return -1 if side_of(g.i4, axis) == BOX_OPEN else -2
 
 
 @always_inline
@@ -216,7 +235,7 @@ struct BoxTurned(StiffCell):
 
 
 struct BoxGiven(StiffCell):
-    """a [rows, n] = s3 times the real fields that the passes back left in b."""
+    """a [rows, n] = the real fields that the passes back left in b."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
@@ -233,7 +252,7 @@ struct BoxGiven(StiffCell):
                     odd = not odd
                 j = _stands_at(j, n)
             at = at * n + j
-        var x = pk_m(g.s3, b[unsafe_offset=2 * (row * g.n + at)])
+        var x = b[unsafe_offset=2 * (row * g.n + at)]
         a[unsafe_offset=u] = -x if odd else x
 
 
@@ -257,14 +276,12 @@ struct BoxPoisson[DEVICE: Bool](Movable):
         self.angles = col.rent(3 * count)
         col.cells[AxisNumbers](count, 400, self.g, StiffWords(a=self.angles))
 
-    def solved(mut self, mut col: StiffColumn[Self.DEVICE], b: Int, into: Int, scale: Float32 = Float32(1)) raises:
-        """into = scale times the solution of -lap_h u = b, each [rows, n]; the two may be one array."""
+    def solved(mut self, mut col: StiffColumn[Self.DEVICE], b: Int, into: Int) raises:
+        """into = the solution of -lap_h u = b, each [rows, n]; the two may be one array."""
         var count = self.rows * self.g.n
         col.cells[BoxTaken](count, 8, self.g, StiffWords(a=self.passes.one, b=b))
         self.passes.turned(col, self.rows, False)
         col.cells[BoxDivided](count, 24 << self.g.i3, self.g, StiffWords(a=self.passes.other, b=self.passes.one, c=self.angles))
         col.cells[BoxTurned](count, 16 << self.g.i3, self.g, StiffWords(a=self.passes.one, b=self.passes.other, c=self.angles))
         self.passes.turned(col, self.rows, True)
-        var g = self.g
-        g.s3 = scale
-        col.cells[BoxGiven](count, 8, g, StiffWords(a=into, b=self.passes.one))
+        col.cells[BoxGiven](count, 8, self.g, StiffWords(a=into, b=self.passes.one))

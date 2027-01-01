@@ -6951,7 +6951,19 @@ pde.navier_stokes_3d_vjp	grad_enstrophy	must	grad_enstrophy == velocity0[:-4]	fl
 pde.navier_stokes_3d_vjp	->grad_velocity0	shape_of	velocity0	flow/navier_entry.mojo	else String("grad_velocity0"), call.field.shape)
 pde.navier_stokes_*_vjp	->grad_viscosity	shape_of	viscosity	flow/navier_entry.mojo	answers.place("grad_viscosity", call.rate.shape)
 pde.navier_stokes_*_vjp	->grad_forcing	shape_of	forcing	flow/navier_entry.mojo	answers.place("grad_forcing", call.force.shape)
-pde.navier_stokes_*_vjp	->grad_args	shape_of	args	flow/navier_entry.mojo	answers.place("grad_args", call.args.shape)
+pde.navier_stokes_2d_vjp	->grad_args	shape_of	args	flow/navier_entry.mojo	answers.place("grad_args", call.args.shape)
+pde.navier_stokes_3d_vjp	->grad_args	shape_of	args	flow/navier_entry.mojo	answers.place("grad_args", call.args.shape)
+pde.navier_stokes_walls*	velocity0	must	velocity0[-call.grid_axes - 1] == call.grid_axes and min(velocity0[-call.grid_axes:]) >= 2	flow/walls.mojo	, grid), a part of the velocity an axis
+pde.navier_stokes_walls*	viscosity	must	viscosity == velocity0[:-call.grid_axes - 1] or viscosity == [] or viscosity == [1]	flow/walls.mojo	one number, or the axes of the batch
+pde.navier_stokes_walls*	forcing	must	forcing == velocity0 or forcing == velocity0[-call.grid_axes - 1:]	flow/walls.mojo	the shape of one member's velocity0, or of all of them
+pde.navier_stokes_walls*	wall_velocity	shape	[=grid_axes,2,=grid_axes]	flow/walls.mojo	the shape (grid_axes, 2, grid_axes)
+pde.navier_stokes_walls*	grid_axes	minimum	2	flow/walls.mojo	: a flow without divergence on one axis does not move
+pde.navier_stokes_walls*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.navier_stokes_walls	->velocity	shape_of	velocity0	flow/walls.mojo	answers.place("velocity", call.field.shape)
+pde.navier_stokes_walls	->pressure	rule	velocity0[:-call.grid_axes - 1] + velocity0[-call.grid_axes:]	flow/walls.mojo	answers.place("pressure", joined(call.lead, call.box))
+pde.navier_stokes_walls_vjp	grad_velocity	must	grad_velocity == velocity0	flow/walls.mojo	the shape of velocity0
+pde.navier_stokes_walls_vjp	grad_pressure	must	grad_pressure == velocity0[:-call.grid_axes - 1] + velocity0[-call.grid_axes:]	flow/walls.mojo	the shape of the pressure answered
+pde.navier_stokes_walls_vjp	->grad_velocity0	shape_of	velocity0	flow/walls.mojo	answers.place("grad_velocity0", call.field.shape)
 pde.reaction_diffusion*	u0	must	len(u0) >= call.grid_axes + 1	flow/reaction.mojo	the species' axis before the
 pde.reaction_diffusion*	diffusivity	must	len(diffusivity) <= 1	flow/reaction.mojo	one number, or a number a species
 pde.reaction_diffusion*	velocity	shape	[=grid_axes]	flow/reaction.mojo	a number an axis of the grid, x first

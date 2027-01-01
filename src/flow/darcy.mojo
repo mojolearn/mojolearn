@@ -24,14 +24,14 @@ none."""
 from cde.request import Answers, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s, pk_sqrt
-from flow.box_poisson import BOX_OPEN, BOX_PERIODIC, BoxPoisson, side_of, sides_word
+from flow.box_poisson import BOX_OPEN, BoxPoisson, neighbour_of, sides_word
 from flow.incompressible import MembersAdded
 from flow.mode_steps import RowSums
 from flow.request import (
     A_FIELD, A_FORCING, A_GRAD, F_TOL, Given, I_METHOD, I_STEPS, answer_words, axes_of, landed, lengths, lent_words, refuse_shape,
 )
 from flow.transform import FlowGrid, Laid
-from pde.pde_body import pde_coord, pde_extent, pde_pick, pde_stride
+from pde.pde_body import pde_pick
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 #: the iterations between two looks at which members still move
@@ -59,25 +59,6 @@ def harmonic_slope(x: Float32, y: Float32) -> Float32:
     var sum = pk_a(x, y)
     var part = pk_q(y, sum) if sum > Float32(0) else Float32(0)
     return pk_m(Float32(2), pk_m(part, part))
-
-
-@always_inline
-def neighbour_of(i: Int, g: StiffArgs, axis: Int, up: Bool) -> Int:
-    """The cell beside cell i across its lower or upper face along `axis`; -1: a side that is open, -2: a closed one. g as `FlowGrid.args`, i4 the sides."""
-    var n = pde_extent(g.i0, g.i1, g.i2, axis)
-    var stride = pde_stride(g.i1, g.i2, axis)
-    var c = pde_coord(i, g.i1, g.i2, axis)
-    if up:
-        if c + 1 < n:
-            return i + stride
-        if side_of(g.i4, axis) == BOX_PERIODIC:
-            return i - (n - 1) * stride
-    else:
-        if c > 0:
-            return i - stride
-        if side_of(g.i4, axis) == BOX_PERIODIC:
-            return i + (n - 1) * stride
-    return -1 if side_of(g.i4, axis) == BOX_OPEN else -2
 
 
 struct FaceWeights(StiffCell):

@@ -5,6 +5,7 @@
 | `pde.navier_stokes_2d` | `w_t + u . grad w = nu lap w + g`, the vorticity of a plane flow | `pde.navier_stokes_2d_vjp` |
 | `pde.navier_stokes_3d` | `u_t + u . grad u = -grad p + nu lap u + f`, `div u = 0` | `pde.navier_stokes_3d_vjp` |
 | `pde.reaction_diffusion` | `u_s' = D_s lap u_s - c . grad u_s + R_s(t, u, args)` | `pde.reaction_diffusion_vjp` |
+| `pde.navier_stokes_walls` | `navier_stokes_2d`'s and `_3d`'s equations in a box or a channel | `pde.navier_stokes_walls_vjp` |
 | `pde.darcy` | `-div(k grad p) = s` | `pde.darcy_vjp` |
 
 float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
@@ -15,6 +16,12 @@ float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions
 library's Fourier passes between four cells that make them cosine and sine transforms. `src/flow/darcy.mojo` is conjugate gradients on finite volumes
 with harmonic means, preconditioned by it, so the iterations grow with the square root of the permeability's greatest over its least and not with the
 grid. Its gradient is one more solve.
+
+## Walls
+
+`src/flow/walls.mojo` is Chorin's projection on Harlow and Welch's staggered grid, two axes or three, in a box, a channel or a periodic box. Its central
+differences are written once an edge, so their transpose is a sum over the same edges; the pressure is the box solver's, exact for the matrix div grad
+of these differences.
 
 ## One integrator for the periodic flows
 

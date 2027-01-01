@@ -5,6 +5,7 @@ of the function's own transpose with the node's own arguments and the gradient t
 
   navier_stokes_2d, navier_stokes_3d   in the start, viscosity, forcing and args, of every answer
   reaction_diffusion                   in u0, diffusivity, args and velocity
+  navier_stokes_walls                  in the start, viscosity and forcing, of both answers
   darcy                                in permeability and source, by the implicit function (flow/darcy.mojo)
 
 The derivations stand beside the steps (flow/mode_steps.mojo, incompressible.mojo, reaction.mojo). CARE: once per node, output and set of shapes; a
@@ -15,22 +16,25 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from core.native_json_value import JsonDoc
 from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
 
-comptime FLOW_FLUID_RULE = 23750  # this family's: 23750 .. 23752
+comptime FLOW_FLUID_RULE = 23750  # this family's: 23750 .. 23759
 comptime FLOW_REACTION_RULE = 23751
 comptime FLOW_DARCY_RULE = 23752
+comptime FLOW_WALLS_RULE = 23753
 
 
 def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, field: String, given: String, rate: String, others: List[String], like: Bool,
-            words: String) raises -> Bool:
+            words: String, fixed: String) raises -> Bool:
     """One call of the transpose: its answers are the gradients in `field`, in `rate` ("": none, whose gradient a call may leave out) and in `others`, in
-    that order. `like`: the answer has the field's shape, which then need not be a tensor itself. False: an argument is given in a form it does not
-    take."""
+    that order. `like`: the answer has the field's shape, which then need not be a tensor itself. `fixed`: an argument that may be a tensor and has no
+    gradient (the kit refuses one that asks for it). False: an argument is given in a form it does not take."""
     var start = call.array(field)
     var allowed: List[String] = [field.copy()]
     if rate != "":
         allowed.append(rate.copy())
     allowed.extend(others.copy())
-    if (start < 0 and not like) or not rule_named_only(call, allowed):
+    var known = allowed.copy()
+    known.append(fixed.copy())
+    if (start < 0 and not like) or not rule_named_only(call, known):
         return False
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
@@ -70,11 +74,13 @@ struct FlowRules(RuleFamily):
             return FLOW_FLUID_RULE
         if name == "pde.reaction_diffusion":
             return FLOW_REACTION_RULE
+        if name == "pde.navier_stokes_walls":
+            return FLOW_WALLS_RULE
         return FLOW_DARCY_RULE if name == "pde.darcy" else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= FLOW_FLUID_RULE and rule <= FLOW_DARCY_RULE
+        return rule >= FLOW_FLUID_RULE and rule <= FLOW_WALLS_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -84,6 +90,9 @@ struct FlowRules(RuleFamily):
                           + "reads another answer than the field itself; dt and length are numbers")
         if name == "pde.reaction_diffusion":
             return String(". Its rule serves gradients with respect to u0, diffusivity, args and velocity; dt and length are numbers")
+        if name == "pde.navier_stokes_walls":
+            return String(". Its rule serves gradients with respect to velocity0, viscosity and forcing, velocity0 a tensor where the loss reads the "
+                          + "pressure; dt, length and wall_velocity are numbers")
         if name == "pde.darcy":
             return String(". Its rule serves the gradients of the pressure with respect to permeability and source; length and tol are numbers, and the "
                           + "residual has none")
@@ -98,15 +107,19 @@ struct FlowRules(RuleFamily):
             if call.output != 0:  # (the residual is the iteration's own word, not a function of the equation)
                 return False
             return _pulled(call, r, arguments, String("permeability"), String("grad_pressure"), String(""), [String("source")], True,
-                           String("the pressure is not finite, and has no derivative there: a permeability of 0 around a source"))
+                           String("the pressure is not finite, and has no derivative there: a permeability of 0 around a source"), String(""))
+        if rule == FLOW_WALLS_RULE:
+            return _pulled(call, r, arguments, String("velocity0"), String("grad_velocity") if call.output == 0 else String("grad_pressure"),
+                           String("viscosity"), [String("forcing")], call.output == 0, moving, String("wall_velocity"))
         if rule == FLOW_REACTION_RULE:
-            return _pulled(call, r, arguments, String("u0"), String("grad_u"), String("diffusivity"), [String("args"), String("velocity")], True, moving)
+            return _pulled(call, r, arguments, String("u0"), String("grad_u"), String("diffusivity"), [String("args"), String("velocity")], True, moving,
+                           String(""))
         var plane = call.name == "pde.navier_stokes_2d"
         var answers: List[String] = [String("grad_velocity"), String("grad_energy"), String("grad_enstrophy")]
         if plane:
             answers.insert(0, String("grad_vorticity"))
         return _pulled(call, r, arguments, String("vorticity0") if plane else String("velocity0"), answers[call.output], String("viscosity"),
-                       [String("forcing"), String("args")], call.output == 0, moving)
+                       [String("forcing"), String("args")], call.output == 0, moving, String(""))
 
 
 def rule_rows_flow(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

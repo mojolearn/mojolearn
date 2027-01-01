@@ -1,0 +1,477 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""INCOMPRESSIBLE FLOW BETWEEN WALLS (lane S15), two axes or three: pde.navier_stokes_walls and its transpose behind the C interface.
+
+THE GRID is the staggered one of F. H. Harlow and J. E. Welch (Phys. Fluids 8 (1965) 2182): the pressure in the middle of a cell, the velocity's part along x on
+its faces across x, and so on. Place i of part c is the face of cell i on its lower side along c, so an array holds as many faces as cells: the
+walls' lower face stands at 0, where the velocity is 0, and the upper one is not stored.
+
+A STEP is A. J. Chorin's (Math. Comp. 22 (1968) 745), of first order in dt:
+    u* = u + dt (-div(u u) + nu lap u + f),   lap phi = div u*,   u+ = u* - grad phi,   p = phi / dt,
+with central differences; u u at the edges between faces by the means of the two beside it. Along a wall the velocity outside is twice the wall's less
+the one inside. phi is found outright (flow/box_poisson.mojo, closed sides where there are walls), for the matrix div grad of these very differences:
+what leaves a cell after a step is rounding.
+
+THE TRANSPOSE. The projection is its own. With lambda the projected gradient, the products' is a sum over the edges: the edge below face i along d of part
+c, where the product is A B with A the mean of part d and B that of part c, carries
+    S = (lambda_c[i] - lambda_c[i - d]) / h_d + (lambda_d[i] - lambda_d[i - c]) / h_c,
+so part c gets dt A S / 2 from the two edges it is beside, along every d; in a cell's middle, where the product is the square of a mean e, e times the
+difference of lambda_c over the cell from the two cells it is beside. Diffusion is its own transpose, the walls at rest.
+
+CARE, a step: two launches, the divergence, the solve (four launches and two passes an axis) and the difference; no wait. State: none."""
+from cde.request import Answers, joined, lead_of, same_shape
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
+from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_s
+from flow.box_poisson import BOX_CLOSED, BOX_PERIODIC, BoxPoisson, neighbour_of, side_of, sides_word
+from flow.incompressible import MembersAdded
+from flow.march import MarchStep, copied, marched, marched_back
+from flow.mode_steps import RateSum, rows_summed
+from flow.request import (
+    A_FIELD, A_FORCING, A_GRAD, A_GRAD_MORE, A_RATE, A_VELOCITY, F_DT, Given, I_METHOD, I_WITH_RATE, answer_words, axes_of, every_of, landed, lengths,
+    lent_words, positive, refuse_shape, steps_of,
+)
+from flow.transform import FlowGrid
+from pde.pde_body import pde_coord, pde_pick
+from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
+
+
+@always_inline
+def on_wall(i: Int, g: StiffArgs, c: Int) -> Bool:
+    """Whether face i of part c lies in a wall."""
+    return side_of(g.i4, 2 - c) != BOX_PERIODIC and pde_coord(i, g.i1, g.i2, 2 - c) == 0
+
+
+@always_inline
+def _over(g: StiffArgs, d: Int) -> Float32:
+    """1 / h along direction d."""
+    return pde_pick(2 - d, g.s0, g.s1, g.s2)
+
+
+@always_inline
+def _mean(x: Float32, y: Float32) -> Float32:
+    return pk_m(Float32(0.5), pk_a(x, y))
+
+
+@always_inline
+def _edge_low(i: Int, g: StiffArgs, c: Int, d: Int) -> Int:
+    """The cell before i along d where the edge below face i along d is inside the box, -1 where it lies in a wall across c or d."""
+    if on_wall(i, g, c):
+        return -1
+    return max(neighbour_of(i, g, 2 - d, False), -1)
+
+
+@always_inline
+def _edge_product(v: FPtr, i: Int, g: StiffArgs, c: Int, d: Int) -> Float32:
+    """u_c u_d on the edge below face i of part c along d, d another direction."""
+    var low = _edge_low(i, g, c, d)
+    if low < 0:
+        return Float32(0)
+    var before = neighbour_of(i, g, 2 - c, False)
+    return pk_m(_mean(v[unsafe_offset=d * g.n + i], v[unsafe_offset=d * g.n + before]), _mean(v[unsafe_offset=c * g.n + i], v[unsafe_offset=c * g.n + low]))
+
+
+@always_inline
+def _curvature(v: FPtr, i: Int, g: StiffArgs, c: Int, walls: FPtr, moving: Bool) -> Float32:
+    """lap u_c at face i, which is in no wall. `walls` [directions, 2 ends, parts] the walls' velocities, read where `moving`."""
+    var here = v[unsafe_offset=c * g.n + i]
+    var sum = Float32(0)
+    for d in range(g.i3):  # small-loop(the directions)
+        var beside = Float32(0)
+        for end in range(2):  # small-loop(the two sides)
+            var j = neighbour_of(i, g, 2 - d, end == 1)
+            var x = Float32(0)
+            if j >= 0:
+                x = v[unsafe_offset=c * g.n + j]
+            elif d != c:
+                x = -here
+                if moving:
+                    x = pk_fma(Float32(2), walls[unsafe_offset=(2 * d + end) * g.i3 + c], x)
+            beside = pk_a(beside, x)
+        var over = _over(g, d)
+        sum = pk_fma(pk_m(over, over), pk_fma(Float32(-2), here, beside), sum)
+    return sum
+
+
+struct Pushed(StiffCell):
+    """a = u* [members, i3 parts, n] of the velocities b: c the viscosities, d the walls' velocities (i6 1: given), e the forcing; i5 1: a viscosity a member,
+    with 2 a forcing for all, or with 4 one a member; s3 dt."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        var i = u - row * g.n
+        var member = row // g.i3
+        var own = row - member * g.i3
+        if on_wall(i, g, own):
+            a[unsafe_offset=u] = Float32(0)
+            return
+        var v = b.unsafe_offset(member * g.i3 * g.n)
+        var rate = pk_m(c[unsafe_offset=member * (g.i5 & 1)], _curvature(v, i, g, own, d, g.i6 != 0))
+        for r in range(g.i3):  # small-loop(the directions)
+            var high = neighbour_of(i, g, 2 - r, True)
+            var out = Float32(0)
+            var into = Float32(0)
+            if r == own:
+                var here = v[unsafe_offset=own * g.n + i]
+                var low = neighbour_of(i, g, 2 - r, False)
+                var x = _mean(v[unsafe_offset=own * g.n + low], here)
+                var y = _mean(here, v[unsafe_offset=own * g.n + high] if high >= 0 else Float32(0))
+                into = pk_m(x, x)
+                out = pk_m(y, y)
+            else:
+                into = _edge_product(v, i, g, own, r)
+                if high >= 0:
+                    out = _edge_product(v, high, g, own, r)
+            rate = pk_fma(pk_s(into, out), _over(g, r), rate)
+        if g.i5 >= 2:  # a forcing: 2 one for all, 4 one a member
+            rate = pk_a(rate, e[unsafe_offset=(u if g.i5 >= 4 else own * g.n + i)])
+        a[unsafe_offset=u] = pk_fma(g.s3, rate, v[unsafe_offset=own * g.n + i])
+
+
+struct Inside(StiffCell):
+    """a = the velocities b, 0 in the walls."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        a[unsafe_offset=u] = Float32(0) if on_wall(u - row * g.n, g, row % g.i3) else b[unsafe_offset=u]
+
+
+struct Outflow(StiffCell):
+    """a [members, n] = -div of the velocities b."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var member = u // g.n
+        var i = u - member * g.n
+        var v = b.unsafe_offset(member * g.i3 * g.n)
+        var sum = Float32(0)
+        for r in range(g.i3):  # small-loop(the directions)
+            var high = neighbour_of(i, g, 2 - r, True)
+            var beyond = v[unsafe_offset=r * g.n + high] if high >= 0 else Float32(0)
+            sum = pk_fma(pk_s(v[unsafe_offset=r * g.n + i], beyond), _over(g, r), sum)
+        a[unsafe_offset=u] = sum
+
+
+struct Graded(StiffCell):
+    """a [members, i3 parts, n] = b - s3 grad c, c [members, n]; 0 in the walls."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        var i = u - row * g.n
+        var member = row // g.i3
+        var own = row - member * g.i3
+        if on_wall(i, g, own):
+            a[unsafe_offset=u] = Float32(0)
+            return
+        var phi = c.unsafe_offset(member * g.n)
+        var rise = pk_m(pk_s(phi[unsafe_offset=i], phi[unsafe_offset=neighbour_of(i, g, 2 - own, False)]), _over(g, own))
+        a[unsafe_offset=u] = pk_fma(-g.s3, rise, b[unsafe_offset=u])
+
+
+@always_inline
+def _edge_pull(v: FPtr, l: FPtr, i: Int, g: StiffArgs, c: Int, d: Int) -> Float32:
+    """A S / 2 of the edge below face i of part c along d (module note)."""
+    var low = _edge_low(i, g, c, d)
+    if low < 0:
+        return Float32(0)
+    var before = neighbour_of(i, g, 2 - c, False)
+    var s = pk_m(pk_s(l[unsafe_offset=c * g.n + i], l[unsafe_offset=c * g.n + low]), _over(g, d))
+    s = pk_fma(pk_s(l[unsafe_offset=d * g.n + i], l[unsafe_offset=d * g.n + before]), _over(g, c), s)
+    return pk_m(Float32(0.5), pk_m(_mean(v[unsafe_offset=d * g.n + i], v[unsafe_offset=d * g.n + before]), s))
+
+
+struct PushedBack(StiffCell):
+    """a, the gradient in the velocities b of the one in u*, d, which is 0 in the walls; c the viscosities, i5 apart; s3 dt."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        var i = u - row * g.n
+        var member = row // g.i3
+        var own = row - member * g.i3
+        if on_wall(i, g, own):
+            a[unsafe_offset=u] = Float32(0)
+            return
+        var v = b.unsafe_offset(member * g.i3 * g.n)
+        var l = d.unsafe_offset(member * g.i3 * g.n)
+        var sum = pk_m(c[unsafe_offset=member * (g.i5 & 1)], _curvature(l, i, g, own, e, False))
+        for r in range(g.i3):  # small-loop(the directions)
+            var high = neighbour_of(i, g, 2 - r, True)
+            if r == own:
+                var low = neighbour_of(i, g, 2 - r, False)
+                var here = v[unsafe_offset=own * g.n + i]
+                var bar = l[unsafe_offset=own * g.n + i]
+                var x = pk_m(_mean(v[unsafe_offset=own * g.n + low], here), pk_s(bar, l[unsafe_offset=own * g.n + low]))
+                var y = pk_m(_mean(here, v[unsafe_offset=own * g.n + high] if high >= 0 else Float32(0)),
+                             pk_s(l[unsafe_offset=own * g.n + high] if high >= 0 else Float32(0), bar))
+                sum = pk_fma(pk_a(x, y), _over(g, r), sum)
+            else:
+                sum = pk_a(sum, _edge_pull(v, l, i, g, own, r))
+                if high >= 0:
+                    sum = pk_a(sum, _edge_pull(v, l, high, g, own, r))
+        a[unsafe_offset=u] = pk_fma(g.s3, sum, l[unsafe_offset=own * g.n + i])
+
+
+struct Spread(StiffCell):
+    """a += d lap(b), the walls' velocities in e (i6 1: given): each face's part in the gradient in the viscosity, over dt."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        var i = u - row * g.n
+        var member = row // g.i3
+        var own = row - member * g.i3
+        if not on_wall(i, g, own):
+            a[unsafe_offset=u] = pk_fma(d[unsafe_offset=u], _curvature(b.unsafe_offset(member * g.i3 * g.n), i, g, own, e, g.i6 != 0), a[unsafe_offset=u])
+
+
+struct Weighed(StiffCell):
+    """a += s3 b."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        a[unsafe_offset=u] = pk_fma(g.s3, b[unsafe_offset=u], a[unsafe_offset=u])
+
+
+struct Scaled(StiffCell):
+    """a = s3 b."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        a[unsafe_offset=u] = pk_m(g.s3, b[unsafe_offset=u])
+
+
+struct WallCall(Movable):
+    """A call read and checked: what both directions share."""
+
+    var where: String
+    var axes: Int
+    var field: Given
+    var rate: Given
+    var force: Given
+    var walls: Given
+    var lead: List[Int]
+    var members: Int
+    var box: List[Int]
+    var grid: FlowGrid
+    var over: SIMD[DType.float32, 4]
+    var sides: Int
+    var dt: Float64
+    var steps: Int
+
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises:
+        self.where = where.copy()
+        self.axes = axes_of(q, where)
+        if self.axes < 2:
+            raise Error("ValueError: " + where + ": a flow without divergence on one axis does not move: grid_axes must be 2 or 3")
+        self.field = Given(a, q, A_FIELD)
+        self.rate = Given(a, q, A_RATE)
+        self.force = Given(a, q, A_FORCING)
+        self.walls = Given(a, q, A_VELOCITY)
+        var rank = len(self.field.shape)
+        if rank < self.axes + 1 or self.field.shape[rank - self.axes - 1] != self.axes:
+            refuse_shape(self.field, "velocity0", String("the shape (..., ") + String(self.axes) + ", grid), a part of the velocity an axis", where)
+        self.lead = lead_of(self.field.shape, self.axes + 1)
+        self.members = f5_count(self.lead)
+        self.box = List[Int]()
+        for k in range(rank - self.axes, rank):  # small-loop(the axes)
+            if self.field.shape[k] < 2:
+                refuse_shape(self.field, "velocity0", "two cells or more an axis", where)
+            self.box.append(self.field.shape[k])
+        if self.members < 1:
+            refuse_shape(self.field, "velocity0", "a member or more", where)
+        var side = lengths(a, q, f, self.axes, where)
+        self.grid = FlowGrid(self.box, side)
+        self.over = SIMD[DType.float32, 4](1.0)
+        for k in range(self.axes):  # small-loop(the axes)
+            self.over[3 - self.axes + k] = Float32(Float64(self.box[k]) / side[k])
+        # 0: walls on every side; 1: a channel, x periodic; 2: periodic
+        var form = q[unsafe_offset=I_METHOD]
+        var kinds = List[Int](length=self.axes, fill=BOX_PERIODIC if form == 2 else BOX_CLOSED)
+        if form == 1:
+            kinds[self.axes - 1] = BOX_PERIODIC
+        self.sides = sides_word(kinds)
+        if self.rate.count != 1 and not same_shape(self.rate.shape, self.lead):
+            refuse_shape(self.rate, "viscosity", "one number, or the axes of the batch", where)
+        if self.force.address != 0 and not same_shape(self.force.shape, self.field.shape) and not same_shape(self.force.shape, joined([self.axes], self.box)):
+            refuse_shape(self.force, "forcing", "the shape of one member's velocity0, or of all of them", where)
+        if self.walls.address != 0:
+            if not same_shape(self.walls.shape, [self.axes, 2, self.axes]):
+                refuse_shape(self.walls, "wall_velocity", "the shape (grid_axes, 2, grid_axes)", where)
+            self.walls.checked("wall_velocity", where, True)
+        self.dt = positive(f[unsafe_offset=F_DT], "dt", where)
+        self.steps = steps_of(q, where)
+        self.field.checked("velocity0", where, True)
+        self.rate.checked("viscosity", where, False)
+        if self.force.address != 0:
+            self.force.checked("forcing", where, True)
+
+    def by_member(self) -> Int:
+        return 1 if self.rate.count > 1 else 0
+
+    def each_force(self) -> Bool:
+        return self.force.count == self.field.count
+
+    def there(self) -> Bool:
+        return self.field.there or self.rate.there or self.force.there or self.walls.there
+
+
+struct WallSteps[DEVICE: Bool](MarchStep, Movable):
+    comptime ON_DEVICE = Self.DEVICE
+
+    var box: BoxPoisson[Self.ON_DEVICE]
+    var g: StiffArgs
+    var count: Int  # words of a state
+    var members: Int
+    var dt: Float64
+    var steps: Int
+    var rate: Int
+    var walls: Int
+    var force: Int
+    var star: Int
+    var outflow: Int
+    var phi: Int
+    var force_bar: Int  # the gradients gained a step; 0: not asked
+    var rate_bar: Int
+    var pressure_bar: Int  # the gradient in the last step's pressure; 0: none
+
+    def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], call: WallCall, forces: Bool, rates: Bool) raises:
+        self.box = BoxPoisson[Self.ON_DEVICE](col, call.grid, call.sides, call.over, call.members)
+        self.members = call.members
+        self.count = call.field.count
+        self.dt = call.dt
+        self.steps = call.steps
+        self.rate = lent_words(col, call.rate)
+        self.walls = lent_words(col, call.walls) if call.walls.address != 0 else 0
+        self.force = lent_words(col, call.force) if call.force.address != 0 else 0
+        self.g = self.box.g
+        self.g.i5 = call.by_member()
+        if self.force != 0:
+            self.g.i5 += 4 if call.each_force() else 2
+        self.g.i6 = 1 if self.walls != 0 else 0
+        self.g.s3 = Float32(call.dt)
+        self.star = col.rent(self.count)
+        self.outflow = col.rent(call.members * call.grid.points)
+        self.phi = col.rent(call.members * call.grid.points)
+        self.force_bar = col.rent(self.count, True) if forces else 0
+        self.rate_bar = col.rent(self.count, True) if rates else 0
+        self.pressure_bar = 0
+
+    def words(self) -> Int:
+        return self.count
+
+    def _graded(self, mut col: StiffColumn[Self.ON_DEVICE], src: Int, phi: Int, scale: Float32, into: Int) raises:
+        var g = self.g
+        g.s3 = scale
+        col.cells[Graded](self.count, 8, g, StiffWords(a=into, b=src, c=phi))
+
+    def projected(mut self, mut col: StiffColumn[Self.ON_DEVICE], src: Int, into: Int) raises:
+        """into = src without the part that has a divergence, 0 in the walls; phi is left. The two may be one array."""
+        col.cells[Inside](self.count, 2, self.g, StiffWords(a=into, b=src))
+        self._freed(col, into, into)
+
+    def _freed(mut self, mut col: StiffColumn[Self.ON_DEVICE], src: Int, into: Int) raises:
+        """`projected` of a velocity that is 0 in the walls."""
+        col.cells[Outflow](self.members * self.g.n, 12, self.g, StiffWords(a=self.outflow, b=src))
+        self.box.solved(col, self.outflow, self.phi)
+        self._graded(col, src, self.phi, Float32(1), into)
+
+    def step(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, new: Int) raises:
+        col.cells[Pushed](self.count, 80, self.g, StiffWords(a=self.star, b=y, c=self.rate, d=self.walls, e=self.force))
+        self._freed(col, self.star, new)
+
+    def step_back(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, lam: Int) raises:
+        self.projected(col, lam, self.star)
+        if self.pressure_bar != 0 and step == self.steps - 1:
+            # p = -(-lap)^-1 div u* / dt, whose transpose is grad (-lap)^-1 / dt
+            self.box.solved(col, self.pressure_bar, self.phi)
+            self._graded(col, self.star, self.phi, Float32(-1.0 / self.dt), self.star)
+        if self.force_bar != 0:
+            col.cells[Weighed](self.count, 1, self.g, StiffWords(a=self.force_bar, b=self.star))
+        if self.rate_bar != 0:
+            col.cells[Spread](self.count, 30, self.g, StiffWords(a=self.rate_bar, b=y, d=self.star, e=self.walls))
+        col.cells[PushedBack](self.count, 100, self.g, StiffWords(a=lam, b=y, c=self.rate, d=self.star))
+
+
+def navier_stokes_walls[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    var call = WallCall(a, q, f, String("mojolearn.pde.navier_stokes_walls"))
+    var col = StiffColumn[DEVICE]()
+    var there = call.there()
+    var answers = Answers(there)
+    var cells = call.members * call.grid.points
+    var velocity = answers.place("velocity", call.field.shape)
+    var pressure = answers.place("pressure", joined(call.lead, call.box))
+    var run = WallSteps[DEVICE](col, call, False, False)
+    var y = col.rent(run.count)
+    var other = col.rent(run.count)
+    var given = lent_words(col, call.field)
+    run.projected(col, given, y)
+    var last = marched(run, col, 0, call.steps, y, other)
+    var velocity_words = answer_words(col, velocity, run.count, there)
+    copied(col, velocity_words, last, run.count)
+    var pressure_words = answer_words(col, pressure, cells, there)
+    # (phi is the last step's; before any step there is no pressure)
+    col.cells[Scaled](cells, 1, StiffArgs(s3=Float32(1.0 / call.dt) if call.steps > 0 else Float32(0)), StiffWords(a=pressure_words, b=run.phi))
+    landed(col, velocity_words, velocity, run.count, there)
+    landed(col, pressure_words, pressure, cells, there)
+    run.box.passes.release(col)
+    answers.mint(result)
+    col.close()
+
+
+def navier_stokes_walls_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """The steps again and the transpose of each."""
+    var call = WallCall(a, q, f, String("mojolearn.pde.navier_stokes_walls_vjp"))
+    var by_velocity = Given(a, q, A_GRAD)
+    var by_pressure = Given(a, q, A_GRAD_MORE)
+    if by_velocity.address == 0 and by_pressure.address == 0:
+        raise Error("TypeError: " + call.where + ": give grad_velocity or grad_pressure, or both")
+    if by_velocity.address != 0 and not same_shape(by_velocity.shape, call.field.shape):
+        refuse_shape(by_velocity, "grad_velocity", "the shape of velocity0", call.where)
+    if by_pressure.address != 0 and not same_shape(by_pressure.shape, joined(call.lead, call.box)):
+        refuse_shape(by_pressure, "grad_pressure", "the shape of the pressure answered", call.where)
+    var every = every_of(q, call.where)
+    var with_rate = q[unsafe_offset=I_WITH_RATE] != 0
+    var with_force = call.force.address != 0
+    var col = StiffColumn[DEVICE]()
+    var there = call.there() or by_velocity.there or by_pressure.there
+    var answers = Answers(there)
+    var count = call.field.count
+    var field_at = answers.place("grad_velocity0", call.field.shape)
+    var rate_at = answers.place("grad_viscosity", call.rate.shape) if with_rate else 0
+    var force_at = answers.place("grad_forcing", call.force.shape) if with_force else 0
+    var run = WallSteps[DEVICE](col, call, with_force, with_rate)
+    var y = col.rent(count)
+    var other = col.rent(count)
+    var lam = col.rent(count, by_velocity.address == 0)
+    if by_velocity.address != 0:
+        var given = lent_words(col, by_velocity)
+        copied(col, lam, given, count)
+    if by_pressure.address != 0:
+        run.pressure_bar = lent_words(col, by_pressure)
+    var start = lent_words(col, call.field)
+    run.projected(col, start, y)
+    marched_back(run, col, call.steps, every, y, other, lam)
+    var field_words = answer_words(col, field_at, count, there)
+    run.projected(col, lam, field_words)
+    landed(col, field_words, field_at, count, there)
+    if with_rate:
+        var rows = call.members * call.axes
+        var sums = rows_summed(col, run.rate_bar, rows, call.grid.points)
+        var rate_words = answer_words(col, rate_at, call.rate.count, there)
+        col.cells[RateSum](call.rate.count, rows, StiffArgs(i0=call.axes, i1=call.by_member(), i3=call.members, s0=Float32(call.dt)),
+                           StiffWords(a=rate_words, b=sums))
+        landed(col, rate_words, rate_at, call.rate.count, there)
+    if with_force:
+        var force_words = answer_words(col, force_at, call.force.count, there)
+        if call.each_force():
+            copied(col, force_words, run.force_bar, count)
+        else:
+            col.cells[MembersAdded](call.force.count, call.members, StiffArgs(i0=call.force.count, i1=call.members),
+                                    StiffWords(a=force_words, b=run.force_bar))
+        landed(col, force_words, force_at, call.force.count, there)
+    run.box.passes.release(col)
+    answers.mint(result)
+    col.close()

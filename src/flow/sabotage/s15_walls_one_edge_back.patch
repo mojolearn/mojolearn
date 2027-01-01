@@ -1,0 +1,8 @@
+diff --git a/flow/walls.mojo b/flow/walls.mojo
+--- a/flow/walls.mojo
++++ b/flow/walls.mojo
+@@ -212,3 +212,3 @@
+                 if high >= 0:
+-                    sum = pk_a(sum, _edge_pull(v, l, high, g, own, r))
++                    sum = pk_a(sum, Float32(0))  # SABOTAGE s15-walls-one-edge-back
+         a[unsafe_offset=u] = pk_fma(g.s3, sum, l[unsafe_offset=own * g.n + i])

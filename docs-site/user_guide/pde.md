@@ -13,6 +13,7 @@ on a periodic box.
 | Poisson: `laplacian(u) = f` | `pde.spectral_poisson` |
 | Viscous Burgers, one dimension | `pde.spectral_burgers` (pseudo-spectral, dealiased) |
 | Incompressible Navier-Stokes, two and three dimensions | `pde.navier_stokes_2d`, `pde.navier_stokes_3d` (pseudo-spectral, dealiased, a batch of flows a call) |
+| Incompressible Navier-Stokes between walls or in a channel | `pde.navier_stokes_walls` (Chorin's projection on a staggered grid) |
 | Reaction, diffusion and advection of several species | `pde.reaction_diffusion` (the reaction a saved program) |
 | Darcy's flow through a medium of varying permeability | `pde.darcy` (finite volumes, preconditioned conjugate gradients, a batch of media a call) |
 

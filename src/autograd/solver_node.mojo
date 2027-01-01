@@ -240,7 +240,7 @@ def solver_row(name: String) -> SolverRow:
     more than is held, never less.)"""
     if name == "pde.heat" or name == "pde.advection":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 1, 2, True)
-    if name == "pde.navier_stokes_2d" or name == "pde.navier_stokes_3d" or name == "pde.reaction_diffusion":
+    if name == "pde.navier_stokes_2d" or name == "pde.navier_stokes_3d" or name == "pde.navier_stokes_walls" or name == "pde.reaction_diffusion":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 1, 0, True)
     if name == "pde.wave":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 2, 2, True)
