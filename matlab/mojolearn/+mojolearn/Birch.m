@@ -1,5 +1,5 @@
 classdef Birch < mojolearn.Model
-%BIRCH  BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+%BIRCH  BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made.
 %
 %   m = mojolearn.Birch(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

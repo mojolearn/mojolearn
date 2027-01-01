@@ -1,5 +1,5 @@
 classdef LanguageModelTrainer < mojolearn.Model
-%LANGUAGEMODELTRAINER  FP32 decoder language model trainer (AdamW, mean cross-entropy).
+%LANGUAGEMODELTRAINER  FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.
 %
 %   m = mojolearn.LanguageModelTrainer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

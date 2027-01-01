@@ -3,8 +3,8 @@ function varargout = split_descriptor(varargin)
 %   [schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256] = mojolearn.model_selection.split_descriptor(X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64/I32/I64). The training data, in the order given to cross_val_score; read on the host and hashed as given (dtype, shape, bytes).
-%     y: an array (F32/F64/I32/I64). The targets, in the same order.
-%     groups: an array (F32/F64/I32/I64), optional. Group labels, when the splitter reads them.
+%     y: an array (F32/F64/I32/I64). The targets, in the same order. They are read on the host, one copy of a tensor, and hashed as given.
+%     groups: an array (F32/F64/I32/I64), optional. Group labels, when the splitter reads them. They are read on the host, one copy of a tensor, and hashed as given.
 %     estimator: The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified) (estimator|None, default null).
 %     cv: The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, given as one TREE) (int|estimator|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

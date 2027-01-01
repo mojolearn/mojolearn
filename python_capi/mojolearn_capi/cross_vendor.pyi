@@ -79,7 +79,7 @@ class Coordinator(_Estimator):
     """The port run listened on (-1 before run)."""
 
 class LearningRateTable(_Estimator):
-    """Own positive float32 learning rates indexed by absolute training step."""
+    """Own positive float32 learning rates indexed by absolute training step, held on the host."""
 
     rates: Sequence[Float]
     start_step: Int

@@ -1,5 +1,5 @@
 function varargout = category_codes(varargin)
-%CATEGORY_CODES  The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+%CATEGORY_CODES  The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given. Names are texts, looked up on the host.
 %   [codes] = mojolearn.adapters.single_cell.category_codes(index, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     index: The categories' names, in order (a categorical column's categories, or a factor's levels) (list, required).

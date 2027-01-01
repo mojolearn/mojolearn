@@ -1,5 +1,5 @@
 function varargout = gradcheck(varargin)
-%GRADCHECK  Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
+%GRADCHECK  Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees. The inputs are read on the host, one copy each to the device.
 %   [passed, report] = mojolearn.ops.gradcheck(forward, backward, inputs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     inputs: an array (F32/F64/F16/I32/I64/U8), or a cell of them. One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked).

@@ -1,5 +1,5 @@
 classdef StepLR < mojolearn.Model
-%STEPLR  Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
+%STEPLR  Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
 %
 %   m = mojolearn.StepLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -7,9 +7,9 @@
 \usage{constants}
 \format{An environment holding:
 \itemize{
-\item value(key, ...): The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+\item value(key, ...): The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values, a table read on the host. Example: value('elementary charge') is 1.602176634e-19.
 \item unit(key, ...): The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number. Example: unit('proton mass') is 'kg'.
-\item precision(key, ...): The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+\item precision(key, ...): The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. The table is read on the host. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
 \item find(sub = NULL, disp = FALSE, ...): The names of the physical constants that hold a text, letter case apart, in order (scipy.constants.find); all of them for None. The list is returned, never printed. Example: find('boltzmann') is ['Boltzmann constant', 'Boltzmann constant in Hz/K', 'Boltzmann constant in eV/K', 'Boltzmann constant in inverse meter per kelvin', 'Stefan-Boltzmann constant'].
 \item convert_temperature(val, old_scale, new_scale, ..., device = NULL): Temperatures of one scale in another (scipy.constants.convert_temperature): Celsius, Kelvin, Fahrenheit or Rankine, through kelvins. In a session it has a gradient in val. Example: convert_temperature([-40, 40], 'Celsius', 'Kelvin') is [233.15, 313.15].
 \item lambda2nu(lambda_, ..., device = NULL): The optical frequency of a wavelength (scipy.constants.lambda2nu): the speed of light in vacuum over it. In a session it has a gradient in lambda_. Example: lambda2nu([1, 2]) is [299792458, 149896229].

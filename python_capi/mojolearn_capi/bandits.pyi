@@ -270,10 +270,10 @@ class UCB(_FittedObject):
     def best(self) -> BestArm:
         """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones."""
 
-def arm_probabilities_vjp(state: ArrayLike, grad_probabilities: ArrayLike, contexts: ArrayLike | None = ..., advice: ArrayLike | None = ..., wrt: Literal["state", "advice", "contexts"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def arm_probabilities_vjp(state: ArrayLike, grad_probabilities: ArrayLike, contexts: ArrayLike | None = ..., arm_features: ArrayLike | None = ..., advice: ArrayLike | None = ..., wrt: Literal["state", "advice", "contexts", "arm_features"] = ..., *, along: ArrayLike | None = ..., along_of: Literal["rewards", "state", "contexts", "arm_features", "advice", "propensities"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities."""
 
-def arm_scores_vjp(state: ArrayLike, grad_scores: ArrayLike, contexts: ArrayLike | None = ..., arm_features: ArrayLike | None = ..., pending: Int = ..., wrt: Literal["contexts", "arm_features", "state"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def arm_scores_vjp(state: ArrayLike, grad_scores: ArrayLike, contexts: ArrayLike | None = ..., arm_features: ArrayLike | None = ..., pending: Int = ..., wrt: Literal["contexts", "arm_features", "state"] = ..., *, along: ArrayLike | None = ..., along_of: Literal["rewards", "state", "contexts", "arm_features", "advice", "propensities"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores."""
 
 def choose_arms(expected_rewards: ArrayLike, policy: Literal["epsilon_greedy", "softmax"] = ..., *, epsilon: Float = ..., tau: Float = ..., seed: Int | Estimator | None = ..., first_round: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
@@ -294,10 +294,10 @@ def estimate_policy_value(reward: ArrayLike, action: ArrayLike, action_dist: Arr
 def estimate_policy_value_vjp(reward: ArrayLike, action: ArrayLike, action_dist: ArrayLike, grad_value: ArrayLike, pscore: ArrayLike | None = ..., estimated_rewards_by_reg_model: ArrayLike | None = ..., *, estimator: Literal["ips", "snips", "dm", "dr"] = ..., lambda_: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
     """The gradient of a number in the arguments of estimate_policy_value, given its gradient in the value."""
 
-def observe_vjp(state: ArrayLike, grad_state: ArrayLike, arms: ArrayLike, rewards: ArrayLike, contexts: ArrayLike | None = ..., arm_features: ArrayLike | None = ..., advice: ArrayLike | None = ..., propensities: ArrayLike | None = ..., new_state: ArrayLike | None = ..., wrt: Literal["rewards", "state", "contexts", "arm_features", "advice", "propensities"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def observe_vjp(state: ArrayLike, grad_state: ArrayLike, arms: ArrayLike, rewards: ArrayLike, contexts: ArrayLike | None = ..., arm_features: ArrayLike | None = ..., advice: ArrayLike | None = ..., propensities: ArrayLike | None = ..., new_state: ArrayLike | None = ..., wrt: Literal["rewards", "state", "contexts", "arm_features", "advice", "propensities"] = ..., *, along: ArrayLike | None = ..., along_of: Literal["rewards", "state", "contexts", "arm_features", "advice", "propensities"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names."""
 
-def suggest_vjp(state: ArrayLike, grad_propensities: ArrayLike, advice: ArrayLike | None = ..., pending: Int = ..., wrt: Literal["state", "advice"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def suggest_vjp(state: ArrayLike, grad_propensities: ArrayLike, advice: ArrayLike | None = ..., pending: Int = ..., wrt: Literal["state", "advice"] = ..., *, along: ArrayLike | None = ..., along_of: Literal["rewards", "state", "contexts", "arm_features", "advice", "propensities"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones."""
 
 class BestArm(_Record):

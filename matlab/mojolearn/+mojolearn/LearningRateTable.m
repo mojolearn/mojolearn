@@ -1,5 +1,5 @@
 classdef LearningRateTable < mojolearn.Model
-%LEARNINGRATETABLE  Own positive float32 learning rates indexed by absolute training step.
+%LEARNINGRATETABLE  Own positive float32 learning rates indexed by absolute training step, held on the host.
 %
 %   m = mojolearn.LearningRateTable(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
