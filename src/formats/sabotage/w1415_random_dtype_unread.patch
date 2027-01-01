@@ -1,0 +1,7 @@
+--- a/formats/sparse_make_entry.mojo
++++ b/formats/sparse_make_entry.mojo
+@@ -483,3 +483,3 @@
+     var seed = q[unsafe_offset=30] if fn_given(q, 31) else Int(seed_of_none(SEED_NONE_SAMPLER, "sparse.random"))
+-    var dtype = _asked(q, FN_F64)
++    var dtype = FN_F64  # SABOTAGE w1415-random-dtype-unread
+     var made = make_random(rows, cols, count, seed, values_dtype_is_real(dtype), _format(q, SP_COO), _keeps(q, dtype))
