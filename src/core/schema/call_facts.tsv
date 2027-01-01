@@ -3,7 +3,8 @@
 # (tools/ops/gen_catalog.py `read_call_facts`), so catalog.describe and catalog.validate know them in every language. A line:
 # path, name, fact, value, file, words (a tab between).
 #   path    the function's; with stars, every function it fits that has the argument. A line that names the function goes before a pattern
-#           of a class's own, with parentheses: "nn.Conv2d().forward" a method, "nn.Conv2d()" the constructor; no other line speaks of a class
+#           of a class's own, with parentheses: "nn.Conv2d().forward" a method, "nn.Conv2d()" the constructor, "embedding.Embedding.from_pretrained()"
+#           a named one; no other line speaks of a class. Of a value (a list of numbers) a line speaks only where it may be an array
 #   name    an argument, or "->" and the name of an answer; "->*" every answer that no line names
 #   fact    shape: its axes as the schema writes them, "[m,n]", forms with " or " between; "..." first or last for any more axes. An axis is a
 #           symbol, a number, a sum or a product of them with spaces ("n + 3"), or "=horizon", the number the call gives that argument.
@@ -13,7 +14,7 @@
 #           undecided: why no form can be stated, in words: a shape that the values decide, a list or a mapping, what a program answers. minimum, exclusive_minimum, maximum, exclusive_maximum: the range of a number
 #   file    the file under src that refuses a call that does not satisfy it, or that sizes the answer
 #   words   words of that file which say so. tools/tests/test_gen_catalog.py fails when they are no longer there, so an admission can not change
-#           without its line; and on a path, a name or a fact that is none. Written from the code, never from a doc
+#           without its line; and on a path, a name or a fact that is none. Written from the code; the words may be those of the schema's row
 # ---- bayesopt
 bayesopt.single_task_gp	train_X	shape	[n,d]	bayesopt/bayesopt_fn_entry.mojo	: train_X must be the points, (n, d), got shape
 bayesopt.single_task_gp	train_Y	shape	[n,m]	bayesopt/bayesopt_fn_entry.mojo	 must hold a row of outcomes for each of the

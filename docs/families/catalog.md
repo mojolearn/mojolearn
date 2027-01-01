@@ -70,7 +70,15 @@ answer that can have axes is counted, whatever its class word (`array`, `data`, 
 
 What holds for many operations is said once. A function whose row declares it elementwise answers the broadcast of its arrays; a line with
 stars speaks of a method of every law (`stats.*.rvs`), and the name `->*` of every answer that no line names; a class's array without a shape
-has the count of axes that its schema states.
+has the count of axes that its schema states; a value that the schema calls a list of numbers, and that may be an array, has one axis.
+
+A class has lines of its own, written with parentheses: `cluster.KMeans()` for its constructor, `cluster.KMeans().fit` for a method and
+`embedding.Embedding.from_pretrained()` for a named constructor.
+
+A `rule` that is no word of `SHAPE_WORDS`, and every `must`, is an expression: a part of Python over the arguments' shapes, which
+`src/catalog/shape_expression.mojo` reads and the generator checks. A list of arrays stays a list when it holds one. What the values decide
+is `unknown`, and nothing is judged by it. A new function of the language is added there and in `SHAPE_WORDS` and `FUNCTIONS` together, and
+needs a line of the table that uses it.
 
 `tools/tests/test_gen_catalog.py` fails when the words of a line are no longer in the file it names, so an admission that changes takes its
 line with it. To describe a new function that reads an array's rank at the call, add its lines there.

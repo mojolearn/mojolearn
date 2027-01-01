@@ -153,13 +153,13 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
                                  "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable", "answers_array"},
         "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
                         "program_capturable", "optimizer_declared", "repeatable", "elementwise", "residency_unverified",
-                        "twice_differentiable", "answers_array"},
+                        "twice_differentiable", "answers_array", "counted_copies"},
         "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared",
-                  "repeatable", "host_stated", "answers_number"}}
+                  "repeatable", "host_stated", "answers_number", "host_operation"}}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
     # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, optimizer_declared 32768,
-    # gradient_owed 65536, repeatable 131072, host_stated 524288, answers_number 2^30 = 1073741824)
-    assert int(rows(files, "index.tsv")[2][3]) == 771109 + 1073741824
+    # gradient_owed 65536, repeatable 131072, host_stated 524288, answers_number 2^30 = 1073741824, host_operation 2^35 = 34359738368)
+    assert int(rows(files, "index.tsv")[2][3]) == 771109 + 1073741824 + 34359738368
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):
@@ -219,6 +219,10 @@ def test_the_gradient_the_copies_the_tests_and_the_composition_are_read(tree):
     # (a test states no copy in Scaler's fit, and no GPU has passed it; wave's call has one, which nothing states; total's schema names no GPU)
     assert [(x["residency"], x["residency_why"], x["resident_on"]) for x in (scaler, wave, total)] == [
         ("written", None, []), ("missing", None, []), ("host_stated", "it runs on the CPU alone (its schema's devices)", [])]
+    # (what crosses in a call, by the same test's report: none in Scaler's fit, one to the device in wave's, and total is the host's)
+    assert [x["transfers"] for x in (scaler, wave, total)] == [
+        {"word": "zero_copy"},
+        {"word": "counted", "to_device": 1, "from_device": 0, "test": "identity.moved", "some_calls_make_none": False}, {"word": "host"}]
     assert [e[p]["composable"] for p in ("preprocessing.Scaler", "signal.wave", "total")] == ["member", "node", "node"]
     assert scaler["verify"] == {"tests": ["Scaler", "identity.pipe"], "count": 2,
                                 "command": "python -m mojolearn verify --lanes Scaler,identity.pipe"}
@@ -911,8 +915,28 @@ def test_the_copies_of_an_optional_argument_are_shown_and_decide_nothing():
         return C.Source.transfers(held, ["signal.wave"], ["signal.wave"])
     said = ["signal.wave: 0 to the device and 1 from it in one call given an argument that the host reads (counted by the verify test %s)" % setting]
     # (the same row twice, as the test calls it twice, is said once)
-    assert transfers(there, home, home) == (True, said, ["cuda"]) and transfers(home) == (False, said, [])
+    assert transfers(there, home, home)[:3] == (True, said, ["cuda"]) and transfers(home)[:3] == (False, said, [])
     assert transfers(there, (0, 1, "identity.other"))[0] is False
+    # (and the entry names the argument beside the word of a call without it)
+    counts = transfers(there, home)[3]
+    assert counts == ([there], [("bounds", *home)])
+    assert C.Facts(residency=("resident", ""), counts=counts).transfers == {
+        "word": "zero_copy", "arguments": [{"argument": "bounds", "to_device": 0, "from_device": 1, "test": setting}]}
+
+
+def test_a_layer_has_the_copies_of_the_model_that_holds_it(tmp_path):
+    def lane(name, down, function="Sequential"):
+        made = {"function": function, "arguments": '{"layers": [{"@make": "Conv2d"}, {"@make": "Flatten"}]}'}
+        return {"lane": name, "calls": [{"method": "function", "values": [{"key": k, "text": v} for k, v in made.items()]}],
+                "expect": [{"name": "report", "text": json.dumps([{"function": function + ".forward", "uploads": 0, "downloads": down}])}]}
+    assert C.layers_said([lane("identity.stays", 0)]) == [("Conv2d", "identity.stays"), ("Flatten", "identity.stays")]
+    # (a model that copies says nothing of its layers, nor does another class's report)
+    assert C.layers_said([lane("identity.home", 1), lane("identity.other", 0, "Ridge")]) == []
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps({"lanes": [lane("identity.stays", 0)]}))
+    # (what a person's test counts stays what its report names)
+    read, layers = C.lanes_and_layers(path)
+    assert read == C.lanes_read(path) and read[1] == [("Sequential.forward", 0, 0, "identity.stays")] and len(layers) == 2
 
 
 def test_the_first_sentence():
