@@ -559,6 +559,43 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
     _ = len(field.data)
 
 
+struct AxisWalk(Movable):
+    """Where each element of a pass over an N-d array lies, one after another (audit w1374; lane w1351's T9): `offset` is the
+    sum of index x stride over the axes, which are given the fastest first. Made once a task, at the task's first element
+    `q`, where its index on each axis is unravelled with one divide and one modulo an axis; `step` moves it to the next
+    element: one addition, and a carry where an axis ends. Each element was unravelled whole before (two divisions an
+    axis an element) at the three passes below, which wrote the loop each for themselves. No extent is 0."""
+    var extents: List[Int]
+    var strides: List[Int]
+    var at: List[Int]
+    var offset: Int
+
+    def __init__(out self, q: Int, var extents: List[Int], var strides: List[Int]):
+        var at = List[Int](capacity=max(len(extents), 1))
+        var offset = 0
+        var rest = q
+        for a in range(len(extents)):  # small-loop(the axes, once a task)
+            var index = rest % extents[a]
+            rest //= extents[a]
+            at.append(index)
+            offset += index * strides[a]
+        self.extents = extents^
+        self.strides = strides^
+        self.at = at^
+        self.offset = offset
+
+    @always_inline
+    def step(mut self):
+        """To the next element (past the last one: back to the first)."""
+        for a in range(len(self.extents)):  # small-loop(the axes that end at this element: most often the first alone)
+            self.at[a] += 1
+            self.offset += self.strides[a]
+            if self.at[a] < self.extents[a]:
+                return
+            self.offset -= self.at[a] * self.strides[a]
+            self.at[a] = 0
+
+
 def column_major_nd_copy(src: Int, src_dtype: Int, src_item: Int, extents: List[Int], dst: Int, wanted: Int,
                          what: String) raises:
     """Row-major (C order) elements at `src` of `src_dtype` (`src_item` bytes each), of the given extents, into `dst`
@@ -595,15 +632,17 @@ def column_major_nd_copy(src: Int, src_dtype: Int, src_item: Int, extents: List[
         var held = List[UInt8](unsafe_uninit_length=max((hi - lo) * src_item, 8) if convert else 8)
         var out = Int(held.unsafe_ptr()) - lo * src_item if convert else dst
         var step = src_item if convert else item
+        var axes = List[Int](capacity=max(rank, 1))
+        var jumps = List[Int](capacity=max(rank, 1))
+        for a in range(rank):  # small-loop(the field's axes, the first fastest: at most 8)
+            axes.append(e[unsafe_offset=a])
+            jumps.append(s[unsafe_offset=a])
+        var walk = AxisWalk(lo, axes^, jumps^)
         for q in range(lo, hi):  # native data loop (this task's elements)
-            var rest = q
-            var source = 0
-            for a in range(rank):  # small-loop(the field's axes: at most 8)
-                source += (rest % e[unsafe_offset=a]) * s[unsafe_offset=a]
-                rest //= e[unsafe_offset=a]
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out + q * step),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + source * src_item),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + walk.offset * src_item),
                           count=step)
+            walk.step()
         if convert:
             try:
                 member_convert(Int(held.unsafe_ptr()), src_dtype, hi - lo, dst + lo * item, wanted, 1, hi - lo, False)
@@ -673,15 +712,17 @@ def result_copy_planes(field: ResultArray, desc: Int) raises:
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
         var lo = task * chunk
         var hi = min(count, lo + chunk)
+        if lo >= hi:
+            return
+        var axes = List[Int](capacity=max(rank, 1))
+        var jumps = List[Int](capacity=max(rank, 1))
+        for axis in range(rank - 1, -1, -1):  # small-loop(the field's axes, the last fastest: at most eight)
+            axes.append(Int(words[unsafe_offset=6 + axis]))
+            jumps.append(Int(words[unsafe_offset=14 + axis]))
+        var walk = AxisWalk(lo, axes^, jumps^)
         for q in range(lo, hi):  # native data loop (this task's elements, row-major)
-            var rest = q
-            var off = 0
-            var axis = rank - 1
-            while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
-                var extent = Int(words[unsafe_offset=6 + axis])
-                off += (rest % extent) * Int(words[unsafe_offset=14 + axis])
-                rest //= extent
-                axis -= 1
+            var off = walk.offset
+            walk.step()
             var re: Float64
             var im: Float64
             if in_f32:
@@ -737,15 +778,19 @@ def result_copy_times(field: ResultArray, desc: Int, per: Int64) raises:
     var chunk = host_predict_chunk(count, tasks)
 
     def _times(task: Int) {imm w, imm ns, imm data, imm rank, imm count, imm chunk, imm per}:
-        for q in range(task * chunk, min(count, (task + 1) * chunk)):  # native data loop (this task's elements)
-            var rest = q
-            var off = 0
-            var axis = rank - 1
-            while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
-                var extent = Int(w[unsafe_offset=6 + axis])
-                off += (rest % extent) * Int(w[unsafe_offset=14 + axis])
-                rest //= extent
-                axis -= 1
+        var lo = task * chunk
+        var hi = min(count, lo + chunk)
+        if lo >= hi:
+            return
+        var axes = List[Int](capacity=max(rank, 1))
+        var jumps = List[Int](capacity=max(rank, 1))
+        for axis in range(rank - 1, -1, -1):  # small-loop(the field's axes, the last fastest: at most eight)
+            axes.append(Int(w[unsafe_offset=6 + axis]))
+            jumps.append(Int(w[unsafe_offset=14 + axis]))
+        var walk = AxisWalk(lo, axes^, jumps^)
+        for q in range(lo, hi):  # native data loop (this task's elements)
+            var off = walk.offset
+            walk.step()
             var t = ns[unsafe_offset=q]
             var ticks = Float64(t // per) + Float64(t % per) / Float64(per)  # (floored: the remainder is never negative)
             if t == Int64(-9223372036854775807) - Int64(1):  # NaT

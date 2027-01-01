@@ -840,7 +840,9 @@ def verify_c_call_noticed(family: Int, state: Int, op: Int, x: Int, rows: Int, c
     var named = _c_named(keys, values, True)
     var akeys = _CKeys(array_keys)
     # [0 *result | 1 *value (a float64 word) | 2 dsts[0] | 3 dst_ranks[0] | 4 dst_shapes[0] | 5 dst_dtypes[0]]
-    var out = List[Int64](length=6, fill=Int64(0))
+    # (on this frame: audit w1374, lane w1351's T2. It was a list, one allocation a call, which a program replayed in a
+    # solver's loop and every estimator node of a session made for six words)
+    var out = Array[Int64, 6](fill=Int64(0))
     out[2] = Int64(dst)
     out[3] = Int64(dst_rank)
     out[4] = Int64(dst_shape)
@@ -868,7 +870,7 @@ def verify_c_call_noticed(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         # the call's value word as the caller reads it (mojolearn_member_call_named's `value`: an admit method's scalar
         # output, Sequential.train_step's loss), copied for the caller's judging; one copy per call that asks for it
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=value_at)[] = out[1]
-    _ = len(out)  # written through its address above
+    _ = out  # written through its address above
     noticed = rc == VERIFY_C_NOTICED
     if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
         verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
