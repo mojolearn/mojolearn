@@ -8,6 +8,7 @@
 
 THE REQUEST. Array k has address k, its rank at int 10 k, its extents behind it, its dtype word at int 10 k + 9:
   0 F, Y or xl       1 CV, rank, ref_point, pf, weights or xu       2 ideal_point or ref_dirs       3 a gradient given, or sampling       4 epsilon
+  5 ref_points, whose three places are 69, 70 and 78 (`_slot`)
 The whole numbers and the settings: QM_* and FM_* below. The work is float64 on every column. A float32 or int32 array on the device is widened
 there (core/lent_wide.mojo). Of a call that was lent an array on the device the answers stay there, as do those of a caller that keeps them (QM_THERE).
 
@@ -42,17 +43,18 @@ from moo.run import (
     IN_SPREAD, MooArray, moo_boxes_on, moo_crowding_on, moo_directions_on, moo_indicator_on, moo_mask_on, moo_scalarize_on, moo_sort_on,
     moo_spread_on, moo_volume_on,
 )
+from moo.volume_cells import MOO_FACE_STEPS, moo_face_work
 from moo.words import (
-    MA_MOEAD, MA_NSGA2, MA_NSGA3, MG_ETA_CROSS, MG_ETA_MUTATE, MG_LEN, MG_NEAR, MG_OBJECTIVE, MG_PROB_CROSS, MG_PROB_MUTATE, MG_PROB_NEAR, MG_RHO,
+    MA_MOEAD, MA_NSGA2, MA_NSGA3, MA_RNSGA2, MA_SPEA2, MG_ETA_CROSS, MG_ETA_MUTATE, MG_LEN, MG_NEAR, MG_OBJECTIVE, MG_PROB_CROSS, MG_PROB_MUTATE, MG_PROB_NEAR, MG_RHO,
     MG_SEED, MG_THETA, MK_EPSILON, MK_PBI, MK_TCHEBYCHEFF, MK_WEIGHTED_SUM, MOO_GENERATIONS,
 )
 
 comptime MOO_FN_ABI = "mojolearn.moo.functions.v1"
 comptime MOO_FN_OPERATION_COUNT = 13
 comptime MOO_FN_OPERATIONS = "0 minimize -;1 non_dominated_sort -;2 crowding_distance -;3 is_non_dominated -;4 hypervolume -;5 indicator -;6 scalarize -;7 get_reference_directions -;8 nondominated_partitioning -;9 crowding_distance_vjp -;10 hypervolume_vjp -;11 indicator_vjp -;12 scalarize_vjp -"
-comptime MOO_FN_ADDRESSES = 5
-comptime MOO_FN_INTS = 69
-comptime MOO_FN_FLOATS = 8
+comptime MOO_FN_ADDRESSES = 6
+comptime MOO_FN_INTS = 79
+comptime MOO_FN_FLOATS = 9
 
 # ---- the arrays
 comptime AM_ROWS = 0
@@ -60,6 +62,7 @@ comptime AM_SECOND = 1
 comptime AM_THIRD = 2
 comptime AM_GIVEN = 3
 comptime AM_BOUNDS = 4
+comptime AM_AIMS = 5
 # ---- the whole numbers
 comptime QM_FUNC = 50
 comptime QM_ALGORITHM = 51
@@ -79,7 +82,7 @@ comptime QM_INDICATOR = 64
 comptime QM_ETA_CROSS = 65    # 1 where the setting is given
 comptime QM_PROB_CROSS = 66
 comptime QM_PROB_MUTATE = 67
-comptime QM_SCALED = 68
+comptime QM_SCALED = 68       # (69 .. 78: array 5)
 # ---- the settings
 comptime FM_ETA_CROSS = 0
 comptime FM_PROB_CROSS = 1
@@ -89,8 +92,11 @@ comptime FM_PROB_NEAR = 4
 comptime FM_THETA = 5
 comptime FM_RHO = 6
 comptime FM_SCALING = 7
+comptime FM_EPSILON = 8
 
 comptime _MOST = 2147483647
+comptime _MOST_STRONG = 4096       # SPEA2 keeps the distances between every two of 2 pop_size members, and their order: 8 pop_size^2 words
+comptime _MOST_DIRECTIONS = 16384  # MOEA/D compares the neighbourhoods of every two directions before its first generation
 comptime _where_root = "mojolearn.moo."
 
 
@@ -123,13 +129,19 @@ struct _Answers(Movable):
 # ---------------------------------------------------------------- what is asked
 
 
+@always_inline
+def _slot(k: Int) -> Int:
+    """Where array k's rank stands, its extents and, 9 on, its dtype word behind it."""
+    return 10 * k + (19 if k == AM_AIMS else 0)
+
+
 def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
-    return f5_rank_shape(q, 10 * k, 10 * k + 1)
+    return f5_rank_shape(q, _slot(k), _slot(k) + 1)
 
 
 def _array(a: F5IntPtr, q: F5IntPtr, k: Int) -> MooArray:
     """Array k where it lies, float64 words."""
-    return MooArray(a[unsafe_offset=k], True, a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=10 * k + 9]))
+    return MooArray(a[unsafe_offset=k], True, a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=_slot(k) + 9]))
 
 
 def _finite(x: MooArray, count: Int, name: String, where: String) raises:
@@ -253,6 +265,10 @@ def _volume[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) r
     var f = _Rows(a, q, AM_ROWS, String("F"), 2, where)
     if f.m > 3 and f.n > _MOST // (64 * f.m * f.m) // f.n:
         raise Error("ValueError: " + where + ": F holds " + String(f.n) + " rows; the lists of " + String(f.m) + " objectives pass what one call takes")
+    if moo_face_work(f.n, f.m) > MOO_FACE_STEPS:
+        raise Error("ValueError: " + where + ": the exact volume of " + String(f.n) + " points in " + String(f.m) + " objectives may take n (n / 2)^(M - 3) "
+                    + "steps for each of them, more than one call is given (8 times that is at most 4294967296): give fewer points, those that no "
+                    + "other dominates (is_non_dominated), or fewer objectives")
     var name = String("ref_point")
     var bound = _required(_line(a, q, AM_SECOND, name, f.m, String("a number for each objective"), where), name, where)
     var seed = MooArray()
@@ -313,7 +329,7 @@ def _words(f: F5FloatPtr, q: F5IntPtr, where: String) raises -> List[UInt64]:
     var words = List[UInt64](length=MG_LEN, fill=UInt64(0))
     words[MG_THETA] = dw(_setting(f, FM_THETA, String("theta"), 0.0, 1.0e300, where))
     words[MG_RHO] = dw(_setting(f, FM_RHO, String("rho"), 0.0, 1.0e300, where))
-    return words^
+    return words^  # (MG_D and MG_WIDE: moo/evolve.mojo's)
 
 
 def _scalarize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, pulls: Bool, result: Int) raises:
@@ -420,24 +436,43 @@ def _minimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
                         + "; the lower one must not be above the upper one")
     var directions = MooArray()
     var count = 0
+    var directed = algorithm == MA_NSGA3 or algorithm == MA_MOEAD
     if a[unsafe_offset=AM_THIRD] != 0:
-        if algorithm == MA_NSGA2:
-            raise Error("ValueError: " + where + ": ref_dirs is for algorithm='nsga3' or 'moead'; 'nsga2' has no reference directions")
+        if not directed:
+            raise Error("ValueError: " + where + ": ref_dirs is for algorithm='nsga3' or 'moead'; the others have no reference directions")
         var rows = _Rows(a, q, AM_THIRD, String("ref_dirs"), 2, where)
         if rows.m != m:
             raise Error("ValueError: " + where + ": ref_dirs has " + String(rows.m) + " columns and the program " + String(m) + " objectives")
         directions = rows.x
         count = rows.n
-    elif algorithm != MA_NSGA2:
+    elif directed:
         raise Error("TypeError: " + where + ": algorithm='" + ("nsga3" if algorithm == MA_NSGA3 else "moead") + "' needs ref_dirs, a direction a row: "
                     + "get_reference_directions('das-dennis', " + String(m) + ", n_partitions)")
     var members = q[unsafe_offset=QM_MEMBERS]
     if members == -1:
-        members = 100 if algorithm == MA_NSGA2 else count
+        members = count if directed else 100
+    if a[unsafe_offset=AM_AIMS] != 0:
+        if algorithm != MA_RNSGA2:
+            raise Error("ValueError: " + where + ": ref_points is for algorithm='rnsga2' alone; 'nsga3' and 'moead' take ref_dirs")
+        var aims = _Rows(a, q, AM_AIMS, String("ref_points"), 2, where)
+        if aims.m != m:
+            raise Error("ValueError: " + where + ": ref_points has " + String(aims.m) + " columns and the program " + String(m) + " objectives")
+        directions = aims.x
+        count = aims.n
+    elif algorithm == MA_RNSGA2:
+        raise Error("TypeError: " + where + ": algorithm='rnsga2' needs ref_points, the objectives you would like, a point a row")
     if members < 2 or members > 1 << 20:
         raise Error("ValueError: " + where + ": pop_size must be from 2 to 1048576, got " + String(members))
     if algorithm == MA_MOEAD and members != count:
         raise Error("ValueError: " + where + ": MOEA/D has a member a direction: pop_size must be None or " + String(count) + ", got " + String(members))
+    if algorithm == MA_MOEAD and members > _MOST_DIRECTIONS:
+        raise Error("ValueError: " + where + ": MOEA/D takes at most " + String(_MOST_DIRECTIONS) + " directions, got " + String(members))
+    if algorithm == MA_SPEA2 and members > _MOST_STRONG:
+        raise Error("ValueError: " + where + ": pop_size must be at most " + String(_MOST_STRONG) + " with algorithm='spea2', which keeps the distances "
+                    + "between every two members, got " + String(members))
+    if algorithm == MA_RNSGA2 and count > _MOST // (16 * members):
+        raise Error("ValueError: " + where + ": ref_points holds " + String(count) + " points; with " + String(members) + " members that passes what one "
+                    + "call takes")
     var generations = _count(q, QM_GENERATIONS, String("n_gen"), 1, MOO_GENERATIONS, where)
     var seed = q[unsafe_offset=QM_SEED]
     if seed == -1:
@@ -449,8 +484,10 @@ def _minimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
         raise Error("ValueError: " + where + ": a population of " + String(members) + " members of " + String(d) + " variables passes 2147483647 numbers")
     task.settings = _words(f, q, where)
     # (each algorithm's own: the spread and the share of the crossover)
-    var eta = 15.0 if algorithm == MA_NSGA2 else (30.0 if algorithm == MA_NSGA3 else 20.0)
-    var share = 0.9 if algorithm == MA_NSGA2 else 1.0
+    var eta = 15.0
+    if directed:
+        eta = 30.0 if algorithm == MA_NSGA3 else 20.0
+    var share = 1.0 if directed else 0.9
     if q[unsafe_offset=QM_ETA_CROSS] != 0:
         eta = _setting(f, FM_ETA_CROSS, String("eta_crossover"), 0.0, 1.0e6, where)
     if q[unsafe_offset=QM_PROB_CROSS] != 0:
@@ -470,6 +507,8 @@ def _minimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
         task.kind = q[unsafe_offset=QM_METHOD]
         if task.kind == -1:
             task.kind = MK_TCHEBYCHEFF if m == 2 else MK_PBI
+    if algorithm == MA_RNSGA2:
+        task.epsilon = _setting(f, FM_EPSILON, String("epsilon"), 0.0, 1.0e300, where)
     for j in range(d):  # small-loop(the variables)
         task.table.append(dw(low[j]))
     for j in range(d):  # small-loop(the variables)
@@ -528,7 +567,7 @@ def moo_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             raise Error("RuntimeError: mojolearn moo entry: the request layout differs")
         var wide = LentWide(aa, na, pp, np)  # (float32 and int32 numbers on the device widened there)
         for k in range(MOO_FN_ADDRESSES):  # small-loop(the arrays)
-            wide.ranked(k, 10 * k + 9, 10 * k)
+            wide.ranked(k, _slot(k) + 9, _slot(k))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             _run[MooHost](operation, f5_ints(wide.aa), f5_ints(wide.pp), f5_floats(ff), result)
         else:

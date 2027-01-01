@@ -6,13 +6,16 @@ and a point z (the ideal point; 0 where none is given):
   weighted_sum        sum w_k f_k
   tchebycheff         max w_k |f_k - z_k| + rho sum w_k |f_k - z_k|
   pbi                 s + theta |e|, s = (f - z)'w / |w| and e = f - z - s w / |w| (Q. Zhang and H. Li, 2007; z no larger than f)
-  asf                 max (f_k - z_k) / w_k + rho sum (f_k - z_k) / w_k (A. Wierzbicki, 1980)
+  asf                 max (f_k - z_k) / w_k + rho sum (f_k - z_k) / w_k (A. Wierzbicki, 1980), a w_k below 1e-6 counted as 1e-6: a direction along
+                      an axis has weights of 0
   epsilon_constraint  w_q f_q + sum over the others of w_k max(f_k - z_k, 0), z the bounds and w their penalties
 
 Of equal largest terms the first is taken, whose slope stands for the corner. No allocation, no state."""
-from core.d64_words import D64, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dlt, dmul, dneg, dsqrt, dsub
+from core.d64_words import D64, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub
 from optimize.word_column import WordP
 from moo.words import MG_OBJECTIVE, MG_RHO, MG_THETA, MK_ASF, MK_EPSILON, MK_PBI, MK_WEIGHTED_SUM
+
+comptime _LEAST_WEIGHT = UInt64(0x3EB0C6F7A0B5ED8D)  # 1e-6
 
 
 @always_inline
@@ -25,7 +28,7 @@ def _term[KIND: Int](f: WordP, wt: WordP, z: WordP, given: Bool, k: Int) -> D64:
     """What the largest is taken of."""
     var d = _less(f, z, given, k)
     comptime if KIND == MK_ASF:
-        return ddiv(d, wt[unsafe_offset=k])
+        return ddiv(d, dmax(wt[unsafe_offset=k], _LEAST_WEIGHT))
     else:
         return dmul(wt[unsafe_offset=k], dabs(d))
 
@@ -121,8 +124,10 @@ def moo_scalar_pull[KIND: Int](f: WordP, wt: WordP, z: WordP, given: Bool, g: Wo
             var d = _less(f, z, given, k)
             var weight = wt[unsafe_offset=k]
             comptime if KIND == MK_ASF:
+                var least = dlt(weight, _LEAST_WEIGHT)  # (the divisor is then a constant)
+                weight = dmax(weight, _LEAST_WEIGHT)
                 to[unsafe_offset=k] = ddiv(share, weight)
-                in_w[unsafe_offset=k] = dneg(dmul(share, ddiv(ddiv(d, weight), weight)))
+                in_w[unsafe_offset=k] = D64_ZERO if least else dneg(dmul(share, ddiv(ddiv(d, weight), weight)))
             else:
                 var signed = dneg(weight) if dlt(d, D64_ZERO) else weight
                 to[unsafe_offset=k] = dmul(share, signed)

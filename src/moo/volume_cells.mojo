@@ -16,7 +16,8 @@ out.
 
 THE ARRANGEMENT OF k is the points ascending in the first of the other objectives, each row that one, then the others, last k, cut at r. Limiting
 keeps the order, so an area is one walk over the rows and no unit sorts. Every face is a unit of its own. n faces take n^2 steps in two and
-three objectives. From four on a unit holds M - 3 lists of points in words of its own.
+three objectives. From four on a unit holds M - 3 lists of points in words of its own, and every objective more is a list for each row of the one
+before: at the worst n (n / 2)^(M - 3) steps a face, which the entry holds to MOO_FACE_STEPS.
 
 No allocation, no state. `scr`: the unit's own words."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, deq, dfma, dgt, dle, dlt, dmax, dmin, dmul, dneg, dsub
@@ -38,12 +39,20 @@ def moo_face_slots(n: Int, m: Int) -> Int:
     return (m - 3) * (n * (m - 1) + 3) if m > 3 else 0
 
 
+#: the most steps of one face that a call is taken with
+comptime MOO_FACE_STEPS = 1 << 32
+
+
 @always_inline
 def moo_face_work(n: Int, m: Int) -> Int:
-    """About the steps of a face: it sizes the host's tasks."""
+    """About the steps of a face, 8 n (n / 2)^(M - 3) from three objectives on, or MOO_FACE_STEPS + 1 where there are more: it sizes the host's tasks,
+    and the entry refuses what passes it."""
     var work = 8 * n
+    var each = max(n // 2, 1)
     for _ in range(3, m):  # small-loop(the objectives past the third)
-        work *= max(n // 2, 1)
+        if work > MOO_FACE_STEPS // each:
+            return MOO_FACE_STEPS + 1
+        work *= each
     return work
 
 

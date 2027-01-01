@@ -7,7 +7,8 @@ Every array of a call is a part of one run of 64-bit words (optimize/word_column
 part begins. Numbers are float64 words, places and ranks whole ones.
 
 THE SCORES of a member are three words: how far it breaks the constraints (0: not at all), its rank, and the number that parts members of one
-rank, the larger the better (the crowding distance; for the reference directions the turn in which a member is taken, turned)."""
+rank, the larger the better: the crowding distance; for the reference directions minus the turn in which a member is taken; of SPEA2 the rank is
+the raw fitness, a whole number, and the other minus the density, which is below 1; of R-NSGA-II minus the preference distance."""
 
 comptime MOO_UNSET = UInt64(0xFFFFFFFFFFFFFFFF)
 #: the numbers one unit adds up, in order; the sums of the runs are then added in order by one unit a column
@@ -67,7 +68,8 @@ comptime MC_SCALAR_PULL = 28  # the same, i6 the gradient given: to: M of the ro
 # ---- a population (moo/evolve_cells.mojo)
 comptime MC_SEED = 30      # i0 to, i1 D, i2 the table (D least, D largest), i3 rows given, i4 their count, i5 the seed
 comptime MC_EVAL = 31      # i0 X, i1 Y, i2 the first member
-comptime MC_VARY = 32      # KIND the algorithm; i0 parents, i1 to, i2 scores, i3 table, i4 settings, i5 members, i6 D, i7 generation, i8 neighbours
+comptime MC_VARY = 32      # KIND the algorithm; i0 parents, i1 to, i2 scores, i3 table, i4 settings, i5 members, i6 D, i7 generation, i8 neighbours;
+                           # of MOEA/D i2 is the directions whose turn it is
 # ---- the reference directions (moo/direction_cells.mojo)
 comptime MC_DIRECTION = 33 # i0 to, i1 M, i2 partitions, i3 the scaling (-1: none)
 comptime MC_CLASS = 34     # i0 members, i1 scores, i2 how many are kept, i3 to
@@ -79,17 +81,42 @@ comptime MC_ASSOCIATE = 39 # i0 rows, i1 a row's numbers, i2 M, i3 classes, i4 i
 comptime MC_COUNT = 40     # i0 members, i1 classes, i2 what MC_ASSOCIATE made, i3 to
 comptime MC_TURN = 41      # i0 members, i1 classes, i2 as above, i3 counts, i4 scores, i5 the seed, i6 generation
 comptime MC_NEIGHBOURS = 42  # i0 directions, i1 their count, i2 M, i3 T, i4 to
-comptime MC_REPLACE = 43   # KIND the scalarization; i0 directions, i1 their count, i2 M, i3 rows, i4 a row's numbers, i5 scores, i6 neighbours, i7 T, i8 ideal, i9 settings, i10 order
+comptime MC_REPLACE = 43   # KIND the scalarization; i0 directions, i1 their count, i2 M, i3 members, i4 their objectives, i5 scores, i6 neighbours, i7 T, i8 MC_LEAST_SO_FAR's, i9 settings, i10 whose turn it is
 # ---- the boxes (moo/box_body.mojo)
 comptime MC_ASCEND = 44    # i0 rows, i1 n, i2 M, i3 the reference point, i4 to
 comptime MC_BOX = 45       # i0 rows, i1 n, i2 M, i3 the reference point, i4 the ascending numbers, i5 to, i6 the boxes
 
 comptime MC_KEPT = 46      # i0 ranks, i1 scores: the rank of a member into its scores
+comptime MC_DRAW = 47      # i0 to, i1 the seed, i2 generation, i3 the stream's low word
+comptime MC_SIDE = 48      # i0 the first row, i1 the rows, i2 D, i3 the units, i4 MooProblem's layout, i5 to: an input of a program behind another
+# ---- the turns of MOEA/D (moo/direction_cells.mojo)
+comptime MC_MARK = 49      # i0 neighbours, i1 T, i2 a row's words, i3 to: a bit a direction
+comptime MC_TURNS = 50     # i0 directions, i1 MC_MARK's, i2 a row's words, i3 draws, i5 turns so far, i6 new ones
+comptime MC_ORDER = 51     # i0 directions, i1 turns, i2 to
+comptime MC_TURN_SIZE = 52 # i0 directions, i1 turns, i2 to
+comptime MC_LEAST_SO_FAR = 53  # i0 the new ones' objectives, i1 a row's numbers, i2 M, i3 ideal, i4 to
+# ---- SPEA2 (moo/strength_cells.mojo)
+comptime MC_STRENGTH = 54  # i0 members, i1 objectives, i2 a row's numbers, i3 rows, i4 scores (-1: none broken), i5 to
+comptime MC_RAW = 55       # the same, i5 strengths, i6 scores
+comptime MC_APART = 56     # i0 members, i1 objectives, i2 a row's numbers, i3 rows, i4 to: the square of a distance, a pair
+comptime MC_NEARER = 57    # i0 members, i1 MC_APART's, i2 to: each row's others, the nearest first, itself the last
+comptime MC_DENSITY = 58   # i0 members, i1 MC_APART's, i2 MC_NEARER's, i3 k, i4 scores
+comptime MC_FREE = 59      # i0 members, i1 scores, i2 to: how many no member dominates
+comptime MC_THIN = 60      # i0 members, i1 MC_APART's, i2 MC_NEARER's, i3 scores, i4 rounds of leaving, i5 the round
+comptime MC_THINNED = 61   # i0 rounds of leaving, i1 scores
+# ---- R-NSGA-II (moo/prefer_cells.mojo)
+comptime MC_WIDTH = 62     # i0 members, i1 ranks, i2 rows, i3 a row's numbers, i4 to
+comptime MC_AIM = 63       # i0 rows, i1 a row's numbers, i2 M, i3 points, i4 their count, i5 widths, i6 to
+comptime MC_PREFER = 64    # i0 members, i1 ranks, i2 points, i3 MC_AIM's, i4 to
+comptime MC_CLEAR = 65     # i0 members, i1 ranks, i2 rows, i3 a row's numbers, i4 widths, then epsilon, i5 states so far, i6 new ones, i8 draws, i9 M
+comptime MC_PREFERRED = 66 # i0 members, i1 ranks, i2 MC_PREFER's, i3 states, i4 scores
 
 # ---- the algorithms
-comptime MA_NSGA2 = 0
+comptime MA_NSGA2 = 0      # (MC_VARY's kind of every algorithm whose parents win a contest by rank and worth)
 comptime MA_NSGA3 = 1
 comptime MA_MOEAD = 2
+comptime MA_SPEA2 = 3
+comptime MA_RNSGA2 = 4
 
 # ---- the scalarizations
 comptime MK_WEIGHTED_SUM = 0
@@ -98,7 +125,7 @@ comptime MK_PBI = 2
 comptime MK_ASF = 3
 comptime MK_EPSILON = 4
 
-# ---- the settings of a population step, float64 words but for the last two
+# ---- the settings of a population step, float64 words but for those said to be whole numbers
 comptime MG_ETA_CROSS = 0
 comptime MG_PROB_CROSS = 1
 comptime MG_ETA_MUTATE = 2
@@ -109,13 +136,16 @@ comptime MG_RHO = 6
 comptime MG_OBJECTIVE = 7  # a whole number
 comptime MG_SEED = 8       # a whole number
 comptime MG_NEAR = 9       # a whole number: the neighbours of a direction
-comptime MG_LEN = 10
+comptime MG_D = 10         # a whole number: the variables
+comptime MG_WIDE = 11      # a whole number: the objectives and constraints
+comptime MG_LEN = 12
 
 # ---- the streams: the high word of each, plus the generation; the low word is the member's (or the pair's) number
 comptime MT_SEED = UInt32(0xE0000000)
 comptime MT_CROSS = UInt32(0xE1000000)
 comptime MT_MUTATE = UInt32(0xE2000000)
 comptime MT_TURN = UInt32(0xE3000000)
+comptime MT_DRAW = UInt32(0xE4000000)
 #: the most generations of a call: the streams' high words hold 2^24
 comptime MOO_GENERATIONS = 1 << 24
 

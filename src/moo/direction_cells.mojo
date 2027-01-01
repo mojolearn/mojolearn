@@ -13,16 +13,22 @@ direction that holds r members of the whole fronts takes its first new one at tu
 members are taken in the order of their turns, and the order in which a direction takes its own and the one among directions at the same turn are
 the draws. So a member's place is known by itself, of turn and draw, and the whole is one launch.
 
-MOEA/D (Q. Zhang and H. Li, 2007), every direction at once: each makes a new member, all are evaluated together, and each direction takes the best for
-it of the one it has and the new ones made in a neighbourhood that it is in. (The paper takes the directions one after another, each seeing what the
-ones before it left: a chain.) No allocation, no state. `own`: the unit's own words."""
-from core.d64_words import D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, ddiv, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsub
+MOEA/D (Q. Zhang and H. Li, 2007). A generation takes the directions one after another (the paper's step 2): direction i makes a new member of two
+of its neighbours' (2.1), the ideal point takes in its objectives (2.3), and each neighbour for whose own scalarization the new member is no worse
+goes on with it (2.4), so the next direction sees what this one left. Two directions whose neighbourhoods share no direction neither write nor
+read a member of the other's. THE TURNS: every direction has a number, the least that no direction sharing a neighbour with it and drawn before
+it has (M. Jones and P. Plassmann, 1993); the directions of a turn move together, and the turns follow one another. That is the loop of the
+paper over the directions in the order of their turns, and within one in their own order: the ideal point that direction i of a turn is judged
+from holds the new members of the directions before it and its own (MC_LEAST_SO_FAR). Parents that are any two members (H. Li and Q. Zhang, 2009:
+`prob_neighbor_mating` below 1) are read as the turn before left them.
+No allocation, no state. `own`: the unit's own words."""
+from core.d64_words import D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, ddiv, dfma, dfrom_int, dgt, disnan, dle, dlt, dmax, dmin, dmul, dneg, dsub
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordP
 from randstreams.stream import rs_u32_at
 from moo.evolve_cells import moo_stream
 from moo.scalar_body import moo_scalar
-from moo.words import MOO_UNSET, MS_BROKEN, MS_LEN, MS_RANK, MS_WORTH, MT_TURN
+from moo.words import MG_D, MG_WIDE, MOO_UNSET, MS_BROKEN, MS_LEN, MS_RANK, MS_WORTH, MT_TURN
 
 comptime _LEAST_WIDTH = UInt64(0x3EB0C6F7A0B5ED8D)  # 1e-6
 comptime _OFF_AXIS = UInt64(0x412E848000000000)     # 1e6: one over the weight of the other objectives in an extreme point
@@ -297,29 +303,110 @@ def moo_neighbours(i: Int, a: QuadArgs, w: WordP, own: WordP):
 
 
 @always_inline
-def moo_replace[KIND: Int](k: Int, a: QuadArgs, w: WordP):
-    """MC_REPLACE. The member direction k goes on with: of the rows, whose first half are the members and whose second the new ones."""
+def moo_mark(u: Int, a: QuadArgs, w: WordP):
+    """MC_MARK. Word u % i2 of direction u // i2's neighbourhood, a bit a direction."""
+    var i = u // a.i2
+    var base = (u - i * a.i2) * 64
+    var bits = UInt64(0)
+    for s in range(a.i1):  # the neighbours
+        var j = Int(w[unsafe_offset=a.i0 + i * a.i1 + s]) - base
+        if j >= 0 and j < 64:
+            bits |= UInt64(1) << UInt64(j)
+    w[unsafe_offset=a.i3 + u] = bits
+
+
+@always_inline
+def moo_turns(i: Int, a: QuadArgs, w: WordP, own: WordP):
+    """MC_TURNS. Direction i's turn, once every direction that shares a neighbour with it and was drawn before it has one: the least that none of
+    those has. own: a bit a turn."""
+    var old = w.unsafe_offset(a.i5)
+    var made = w.unsafe_offset(a.i6)
+    made[unsafe_offset=i] = old[unsafe_offset=i]
+    if old[unsafe_offset=i] != MOO_UNSET:
+        return
+    var wide = a.i2
+    var mine = w.unsafe_offset(a.i1 + i * wide)
+    var second = w[unsafe_offset=a.i3 + i]
+    for e in range(wide):  # the turns, 64 a word
+        own[unsafe_offset=e] = UInt64(0)
+    for j in range(a.i0):  # the directions drawn before it
+        var first = w[unsafe_offset=a.i3 + j]
+        if j == i or first > second or (first == second and j > i):
+            continue
+        var theirs = w.unsafe_offset(a.i1 + j * wide)
+        var shared = False
+        for e in range(wide):  # the directions, 64 a word
+            shared = shared or (mine[unsafe_offset=e] & theirs[unsafe_offset=e]) != UInt64(0)
+        if not shared:
+            continue
+        var turn = old[unsafe_offset=j]
+        if turn == MOO_UNSET:
+            return
+        own[unsafe_offset=Int(turn >> 6)] |= UInt64(1) << (turn & 63)
+    var least = 0
+    while (own[unsafe_offset=least // 64] >> UInt64(least % 64)) & 1 == 1:  # (fewer are taken than there are directions)
+        least += 1
+    made[unsafe_offset=i] = UInt64(least)
+
+
+@always_inline
+def moo_order(i: Int, a: QuadArgs, w: WordP):
+    """MC_ORDER. Direction i into its place: by turn, and within one by its own number."""
+    var mine = w[unsafe_offset=a.i1 + i]
+    var place = 0
+    for j in range(a.i0):  # the directions
+        var theirs = w[unsafe_offset=a.i1 + j]
+        place += 1 if theirs < mine or (theirs == mine and j < i) else 0
+    w[unsafe_offset=a.i2 + place] = UInt64(i)
+
+
+@always_inline
+def moo_turn_size(g: Int, a: QuadArgs, w: WordP):
+    """MC_TURN_SIZE. How many directions turn g has."""
+    var count = 0
+    for i in range(a.i0):  # the directions
+        count += 1 if Int(w[unsafe_offset=a.i1 + i]) == g else 0
+    w[unsafe_offset=a.i2 + g] = UInt64(count)
+
+
+@always_inline
+def moo_least_so_far(u: Int, a: QuadArgs, w: WordP):
+    """MC_LEAST_SO_FAR. Objective u % M of the ideal point that the direction at place u // M of the turn is judged from."""
+    var t = u // a.i2
+    var k = u - t * a.i2
+    var least = w[unsafe_offset=a.i3 + k]
+    for i in range(t + 1):  # the new members up to its own
+        least = dmin(least, w[unsafe_offset=a.i0 + i * a.i1 + k])
+    w[unsafe_offset=a.i4 + u] = least
+
+
+@always_inline
+def moo_replace[KIND: Int](u: Int, a: QuadArgs, w: WordP):
+    """MC_REPLACE. Neighbour u % T of the direction at place u // T of the turn goes on with the new member made for that direction, which stands at
+    n + u // T of the rows, where it breaks the constraints by less, or by as much and is no worse for the neighbour. The neighbourhoods of a turn
+    share no direction, so no other unit reads or writes this member."""
     var n = a.i1
     var m = a.i2
     var near = a.i7
-    var line = w.unsafe_offset(a.i0 + k * m)
-    var ideal = w.unsafe_offset(a.i8)
+    var t = u // near
     var g = w.unsafe_offset(a.i9)
-    var best = k
+    var d = Int(g[unsafe_offset=MG_D])
+    var wide = Int(g[unsafe_offset=MG_WIDE])
+    var k = Int(w[unsafe_offset=a.i6 + Int(w[unsafe_offset=a.i10 + t]) * near + u - t * near])
     var broken = w[unsafe_offset=a.i5 + k * MS_LEN + MS_BROKEN]
-    var value = moo_scalar[KIND](w.unsafe_offset(a.i3 + k * a.i4), line, ideal, True, g, m)
-    for i in range(n):  # the new members
-        var mine = False
-        for t in range(near):  # the neighbourhood it was made for
-            mine = mine or Int(w[unsafe_offset=a.i6 + i * near + t]) == k
-        if not mine:
-            continue
-        var theirs = w[unsafe_offset=a.i5 + (n + i) * MS_LEN + MS_BROKEN]
-        if dgt(theirs, broken):
-            continue
-        var other = moo_scalar[KIND](w.unsafe_offset(a.i3 + (n + i) * a.i4), line, ideal, True, g, m)
-        if dlt(theirs, broken) or dlt(other, value):
-            best = n + i
-            broken = theirs
-            value = other
-    w[unsafe_offset=a.i10 + k] = UInt64(best)
+    var theirs = w[unsafe_offset=a.i5 + (n + t) * MS_LEN + MS_BROKEN]
+    if dgt(theirs, broken):
+        return
+    var mine = w.unsafe_offset(a.i4 + k * wide)
+    var made = w.unsafe_offset(a.i4 + (n + t) * wide)
+    if not dlt(theirs, broken):
+        var line = w.unsafe_offset(a.i0 + k * m)
+        var ideal = w.unsafe_offset(a.i8 + t * m)
+        var held = moo_scalar[KIND](mine, line, ideal, True, g, m)  # (none of a member with an infinite objective: it is never kept for that)
+        if not (disnan(held) or dle(moo_scalar[KIND](made, line, ideal, True, g, m), held)):
+            return
+    for e in range(wide):  # its objectives and constraints
+        mine[unsafe_offset=e] = made[unsafe_offset=e]
+    for j in range(d):  # its variables
+        w[unsafe_offset=a.i3 + k * d + j] = w[unsafe_offset=a.i3 + (n + t) * d + j]
+    w[unsafe_offset=a.i5 + k * MS_LEN + MS_BROKEN] = theirs

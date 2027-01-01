@@ -7,21 +7,26 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
 from moo.box_body import moo_ascend_one, moo_box
 from moo.direction_cells import (
-    moo_associate, moo_class, moo_count, moo_direction, moo_extreme, moo_least, moo_most, moo_neighbours, moo_plane, moo_replace, moo_turn,
+    moo_associate, moo_class, moo_count, moo_direction, moo_extreme, moo_least, moo_least_so_far, moo_mark, moo_most, moo_neighbours, moo_order,
+    moo_plane, moo_replace, moo_turn, moo_turn_size, moo_turns,
 )
-from moo.evolve_cells import moo_eval, moo_seed, moo_vary
+from moo.evolve_cells import moo_draw, moo_eval, moo_seed, moo_side, moo_vary
 from moo.indicator_cells import moo_astray, moo_ends, moo_gap, moo_near_pull, moo_nearest, moo_spread, moo_spread_pull
+from moo.prefer_cells import moo_aim, moo_clear_one, moo_prefer, moo_preferred, moo_width
 from moo.scalar_body import moo_scalar, moo_scalar_pull
 from moo.sort_cells import (
     moo_broken, moo_crowd, moo_crowd_ends, moo_crowd_pull, moo_fold, moo_folded, moo_gather, moo_mask, moo_place, moo_rank, moo_take, moo_tallied,
     moo_tally,
 )
+from moo.strength_cells import moo_apart, moo_density, moo_free, moo_nearer, moo_raw, moo_strength, moo_thin, moo_thinned
 from moo.volume_cells import moo_arrange, moo_bound, moo_edge_pull, moo_face, moo_face_pull, moo_slab
 from moo.words import (
     MC_ARRANGE, MC_ASCEND, MC_ASSOCIATE, MC_ASTRAY, MC_BOUNDS, MC_BOX, MC_BROKEN, MC_CLASS, MC_COUNT, MC_CROWD, MC_CROWD_ENDS, MC_CROWD_PULL,
     MC_DIRECTION, MC_EDGE_PULL, MC_ENDS, MC_EVAL, MC_EXTREME, MC_FACE, MC_FACE_PULL, MC_FILL, MC_FOLD, MC_FOLDED, MC_GAP, MC_GATHER, MC_KEPT, MC_LEAST,
     MC_MASK, MC_MOST, MC_NEAREST, MC_NEAR_PULL, MC_NEIGHBOURS, MC_PLACE, MC_PLANE, MC_RANK, MC_REPLACE, MC_SCALAR, MC_SCALAR_PULL, MC_SEED,
     MC_SLAB, MC_SPREAD, MC_SPREAD_PULL, MC_TAKE, MC_TALLIED, MC_TALLY, MC_TURN, MC_VARY, MS_LEN, MS_RANK,
+    MC_AIM, MC_APART, MC_CLEAR, MC_DENSITY, MC_DRAW, MC_FREE, MC_LEAST_SO_FAR, MC_MARK, MC_NEARER, MC_ORDER, MC_PREFER, MC_PREFERRED, MC_RAW,
+    MC_SIDE, MC_STRENGTH, MC_THIN, MC_THINNED, MC_TURNS, MC_TURN_SIZE, MC_WIDTH,
 )
 
 
@@ -126,6 +131,46 @@ struct MooBody(WordBody):
         elif CELL == MC_BOX:
             moo_box(u, words.unsafe_offset(a.i0), a.i2, 1, a.i1, a.i2, words.unsafe_offset(a.i3), words.unsafe_offset(a.i4),
                     words.unsafe_offset(a.i5 + u * a.i2), words.unsafe_offset(a.i5 + (a.i6 + u) * a.i2))
+        elif CELL == MC_DRAW:
+            moo_draw(u, a, words)
+        elif CELL == MC_SIDE:
+            moo_side(u, a, words)
+        elif CELL == MC_MARK:
+            moo_mark(u, a, words)
+        elif CELL == MC_TURNS:
+            moo_turns(u, a, words, own)
+        elif CELL == MC_ORDER:
+            moo_order(u, a, words)
+        elif CELL == MC_TURN_SIZE:
+            moo_turn_size(u, a, words)
+        elif CELL == MC_LEAST_SO_FAR:
+            moo_least_so_far(u, a, words)
+        elif CELL == MC_STRENGTH:
+            moo_strength(u, a, words)
+        elif CELL == MC_RAW:
+            moo_raw(u, a, words)
+        elif CELL == MC_APART:
+            moo_apart(u, a, words)
+        elif CELL == MC_NEARER:
+            moo_nearer(u, a, words)
+        elif CELL == MC_DENSITY:
+            moo_density(u, a, words)
+        elif CELL == MC_FREE:
+            moo_free(a, words)
+        elif CELL == MC_THIN:
+            moo_thin(u, a, words)
+        elif CELL == MC_THINNED:
+            moo_thinned(u, a, words)
+        elif CELL == MC_WIDTH:
+            moo_width(u, a, words)
+        elif CELL == MC_AIM:
+            moo_aim(u, a, words)
+        elif CELL == MC_PREFER:
+            moo_prefer(u, a, words)
+        elif CELL == MC_CLEAR:
+            moo_clear_one(u, a, words)
+        elif CELL == MC_PREFERRED:
+            moo_preferred(u, a, words)
 
 
 comptime MooHost = WordHost[MooBody]

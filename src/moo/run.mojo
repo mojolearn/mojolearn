@@ -68,7 +68,8 @@ def moo_give[C: WordColumn](mut c: C, at: Int, count: Int, to: MooArray) raises:
 
 
 struct MooFronts(Movable):
-    """Where the ranks of a set of members stand, and how many rounds the last set took."""
+    """Where the ranks of a set of members stand (or another whole number each that rounds give them: `settle`), and how many rounds the last set
+    took."""
 
     var ranks: Int    # two runs of a rank a member, a round's and the one's before
     var tallies: Int
@@ -89,17 +90,25 @@ struct MooFronts(Movable):
         return self.ranks + self.side * self.members
 
     def find[C: WordColumn](mut self, mut c: C, n: Int, m: Int, wide: Int, rows: Int, scores: Int, wanted: Int) raises:
-        """The fronts of n members, at least until `wanted` have a rank. Rounds are asked for as many at a time as the set before needed, so a
-        population, whose fronts change little from one generation to the next, costs one read a generation."""
+        """The fronts of n members, at least until `wanted` have a rank."""
+        self.settle[C, MC_RANK](c, n, 0, 2 * n * m, QuadArgs(n, m, wide, rows, scores), wanted)
+
+    def settle[C: WordColumn, CELL: Int](mut self, mut c: C, n: Int, slots: Int, work: Int, var a: QuadArgs, wanted: Int) raises:
+        """Rounds of the launch CELL, each of which reads what the one before it gave n members (i5) and gives its own (i6), i7 the round's number,
+        at least until `wanted` of them have something. Rounds are asked for as many at a time as the set before needed, so a population, whose
+        fronts change little from one generation to the next, costs one read a generation."""
         self.side = 0
         c.run[MC_FILL](n, 0, 0, 1, QuadArgs(self.ranks, -1))
         var runs = moo_runs(n)
         var done = self.tallies + 2 * runs
         var round = 0
         var batch = self.rounds
-        while True:  # driver-loop: over batches of fronts
-            for _ in range(batch):  # driver-loop: over the fronts, each of which needs the ones before it
-                c.run[MC_RANK](n, 0, 0, 2 * n * m, QuadArgs(n, m, wide, rows, scores, self.at(), self.ranks + (1 - self.side) * self.members, round))
+        while True:  # driver-loop: over batches of rounds
+            for _ in range(batch):  # driver-loop: over the rounds, each of which needs the ones before it
+                a.i5 = self.at()
+                a.i6 = self.ranks + (1 - self.side) * self.members
+                a.i7 = round
+                c.run[CELL](n, slots, 0, work, a)
                 self.side = 1 - self.side
                 round += 1
             c.run[MC_TALLY](runs, 0, 0, 256, QuadArgs(self.at(), n, self.tallies))
@@ -111,7 +120,7 @@ struct MooFronts(Movable):
             if n - Int(words[0]) >= wanted:
                 break
             batch = round  # (as many again)
-        self.rounds = max(self.fronts, 1)
+        self.rounds = max(self.fronts, 1) if CELL == MC_RANK else round
 
 
 def moo_sort_on[C: WordColumn](f: MooArray, n: Int, m: Int, broken: MooArray, to: MooArray) raises -> Int:

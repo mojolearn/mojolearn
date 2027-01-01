@@ -22,7 +22,7 @@ from usermodel.eval import um_forward, um_header, um_load_inputs, um_ref
 from usermodel.words import UH_D, UH_OUT, UH_OUTN
 from moo.words import (
     MA_MOEAD, MA_NSGA2, MG_ETA_CROSS, MG_ETA_MUTATE, MG_NEAR, MG_PROB_CROSS, MG_PROB_MUTATE, MG_PROB_NEAR, MG_SEED, MS_BROKEN, MS_LEN, MS_RANK,
-    MS_WORTH, MT_CROSS, MT_MUTATE, MT_SEED,
+    MS_WORTH, MT_CROSS, MT_DRAW, MT_MUTATE, MT_SEED,
 )
 
 comptime _TWO_POW_M32 = UInt64(0x3DF0000000000000)
@@ -68,6 +68,23 @@ def moo_seed(u: Int, a: QuadArgs, w: WordP):
 
 
 @always_inline
+def moo_draw(i: Int, a: QuadArgs, w: WordP):
+    """MC_DRAW. Number i of a stream of the generation's: an order of chance."""
+    w[unsafe_offset=a.i0 + i] = UInt64(rs_u32_at(moo_stream(UInt64(a.i1), MT_DRAW, a.i2, a.i3), UInt64(i)))
+
+
+@always_inline
+def moo_side(u: Int, a: QuadArgs, w: WordP):
+    """MC_SIDE. Number u of i3 units of D numbers, for a program that is run over all of them at once: each of its inputs has the units behind one
+    another. i4: of each variable the first one of its input, then the input's numbers. A unit past the i1 rows repeats the last one."""
+    var b = u // a.i2
+    var j = u - b * a.i2
+    var first = Int(w[unsafe_offset=a.i4 + 2 * j])
+    var size = Int(w[unsafe_offset=a.i4 + 2 * j + 1])
+    w[unsafe_offset=a.i5 + first * a.i3 + b * size + j - first] = w[unsafe_offset=a.i0 + min(b, a.i1 - 1) * a.i2 + j]
+
+
+@always_inline
 def moo_eval(t: Int, a: QuadArgs, plans: WordP, w: WordP, own: WordP):
     """MC_EVAL. The program's numbers at member i2 + t, in float64."""
     var i = a.i2 + t
@@ -84,7 +101,8 @@ def moo_eval(t: Int, a: QuadArgs, plans: WordP, w: WordP, own: WordP):
 
 @always_inline
 def _contest[KIND: Int](s: WordP, i: Int, j: Int) -> Int:
-    """The better of two members: it breaks the constraints by less; of NSGA-II then the lower rank, then the less crowded. Else the first drawn."""
+    """The better of two members: it breaks the constraints by less; then, but for NSGA-III, the lower rank, then the larger worth. Else the first
+    drawn."""
     var mine = s.unsafe_offset(i * MS_LEN)
     var theirs = s.unsafe_offset(j * MS_LEN)
     if dlt(mine[unsafe_offset=MS_BROKEN], theirs[unsafe_offset=MS_BROKEN]):
@@ -138,13 +156,16 @@ def moo_mutated(x: D64, low: D64, high: D64, u: D64, eta: D64) -> D64:
 
 @always_inline
 def moo_vary[KIND: Int](t: Int, a: QuadArgs, w: WordP):
-    """MC_VARY. New member t of i5. NSGA-II and III: a pair of new ones of two parents, each the winner of a contest of two. MOEA/D: one for each
-    direction, of two members of its neighbourhood or, now and then, of all."""
+    """MC_VARY. New member t. MOEA/D: that of the direction whose turn it is at place t, of two members of its neighbourhood or, now and then, of
+    all. The others: a pair of new ones of two parents, each the winner of a contest of two."""
     var n = a.i5
     var d = a.i6
     var g = w.unsafe_offset(a.i4)
     var seed = g[unsafe_offset=MG_SEED]
-    var pair = t if KIND == MA_MOEAD else t // 2
+    var who = t  # (the draws are the direction's or the member's own, whatever turn or place it has)
+    comptime if KIND == MA_MOEAD:
+        who = Int(w[unsafe_offset=a.i2 + t])
+    var pair = who if KIND == MA_MOEAD else t // 2
     var draws = moo_stream(seed, MT_CROSS, a.i7, pair)
     var four = rs_block(draws, UInt64(0))
     var also = rs_block(draws, UInt64(1))
@@ -158,8 +179,8 @@ def moo_vary[KIND: Int](t: Int, a: QuadArgs, w: WordP):
         other = _below(rs_word(four, 1), count - 1)
         other += 1 if other >= mine else 0
         if close:
-            mine = Int(w[unsafe_offset=a.i8 + t * near + mine])
-            other = Int(w[unsafe_offset=a.i8 + t * near + other])
+            mine = Int(w[unsafe_offset=a.i8 + who * near + mine])
+            other = Int(w[unsafe_offset=a.i8 + who * near + other])
     else:
         var s = w.unsafe_offset(a.i2)
         mine = _contest[KIND](s, _below(rs_word(four, 0), n), _below(rs_word(four, 1), n))
@@ -171,7 +192,7 @@ def moo_vary[KIND: Int](t: Int, a: QuadArgs, w: WordP):
             mine = other
             other = held
     var crosses = dlt(moo_share(rs_word(also, 0)), g[unsafe_offset=MG_PROB_CROSS])
-    var changes = moo_stream(seed, MT_MUTATE, a.i7, t)
+    var changes = moo_stream(seed, MT_MUTATE, a.i7, who)
     for j in range(d):  # the variables
         var x = w[unsafe_offset=a.i0 + mine * d + j]
         var low = w[unsafe_offset=a.i3 + j]
