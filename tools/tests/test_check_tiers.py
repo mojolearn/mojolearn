@@ -610,6 +610,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "recsys",
                                         # lane S3: the ensemble Kalman methods
                                         "assimilation",
+                                        # lane S13: integrate's equation systems
+                                        "equations",
                                         "streaming",
                                         # lane w1434: linprog's and milp's float64 methods
                                         "linprog"}

@@ -3776,6 +3776,7 @@ def _functions_lines(plans):
             "from ._runtime import _end_of, _pair_item, _tuple_of  # noqa: F401",
             "from ._runtime import _one_behind_another  # noqa: F401",  # lane w1330 (a method's python_args)
             "from ._runtime import _by_place_or_name  # noqa: F401",  # lane w1338 (a method's python_names)
+            "from ._runtime import _Symbol, _rate_of, _statements  # noqa: F401",  # lane S13 (a method's python_symbols)
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
             "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818
@@ -4104,7 +4105,10 @@ def object_lines(functions, def_names):
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
                 if m.get("python_names"):  # (lane w1338: NumPoly's poly(1, q1=x), each of them by its variable's name too)
                     formals.append("**named")
-            out += [""] + (["    @property"] if m.get("property") else []) + [
+            symbols = m.get("python_symbols")
+            if symbols == "takes":  # (lane S13: system.equations(D(x) == v, ...))
+                formals[0] = "*%s" % formals[0].split("=")[0]
+            out +=[""] + (["    @property"] if m.get("property") else []) + [
                     "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals))]
             out += held_doc(f, bodies, "%s with what the object holds%s" % (
                 "," if f["path"] in bodies else "", ", which the object is from then on" if m["in_place"] else
@@ -4114,6 +4118,9 @@ def object_lines(functions, def_names):
                 if m.get("python_names"):
                     out.append("        %s = _by_place_or_name(%s, named, %r)" % (name, name, m["python_names"]))
                 out.append("        %s = %s[0] if len(%s) == 1 else %s" % (name, name, name, name))
+            if symbols == "takes":
+                name = m["own"][0]["name"]
+                out.append("        %s = _statements(%s)" % (name, name))
             spelled = plan.object_operators(o, "spellings").get("()") if m["name"] == "__call__" else None
             if spelled:  # (lane w1232a: p(q), another object of the class where the points stand)
                 name = m["own"][0]["name"]
@@ -4135,7 +4142,9 @@ def object_lines(functions, def_names):
                     ", ".join(changed), ", %r" % (tuple(m["drops"]),) if m["drops"] else "")
                 out.append("        self._change(%s)" % change if m["in_place"] else "        return self._like(%s, %s)" % (
                     object_class(module, m["answers"]), change))
-                if m.get("returns"):  # (lane w813: ode.set_integrator answers the object, ode.integrate its y)
+                if symbols == "answers":  # (lane S13: x = system.state("x"))
+                    out.append("        return _Symbol(%s)" % m["own"][0]["name"])
+                elif m.get("returns"):  # (lane w813: ode.set_integrator answers the object, ode.integrate its y)
                     out.append("        return self" if m["returns"] == "self" else "        return self.%s" % m["returns"])
             elif m.get("wraps"):  # (audit w1000a: RotationSpline's __call__ answers a Rotation at order 0)
                 w = m["wraps"]
@@ -4148,6 +4157,12 @@ def object_lines(functions, def_names):
             if m.get("operators"):
                 out += [""] + ["    %s = %s" % (name, m["name"]) for name in m["operators"]]
         out += object_operators_py(o)
+        if any(m.get("python_symbols") for m in o["kind"]["methods"]):  # (lane S13)
+            out += ["", "    @staticmethod", "    def D(x):",
+                    '        """The derivative of a state in time, in an equation: D(x) == v."""',
+                    "        return _rate_of(x)", "", "    @staticmethod", "    def symbol(name):",
+                    '        """A name of the system as a symbol: \'t\', or a part of a component, \'r.p.v\'."""',
+                    "        return _Symbol(name)"]
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]

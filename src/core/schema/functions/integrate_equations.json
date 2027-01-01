@@ -1,0 +1,193 @@
+{
+  "module": "integrate",
+  "declares": {"repeatable": ["equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect", "system_structure", "system_describe", "system_compile", "system_names"]},
+  "source": "lane S13 (2027-01-01): a model as named quantities and equations, analyzed, simplified and compiled into the programs the solvers take (the aim of ModelingToolkit's, its public interface alone read; C. C. Pantelides, 1988, for the graph; I. S. Duff and J. K. Reid, 1978, for the blocks; Modelica's public description for the two kinds of ports). Searched before adding: no function reads an equation, holds an equation-variable graph or checks a unit; UniversalDE takes a program somebody wrote. Called and not written again: sparse.csgraph.maximum_bipartite_matching and connected_components, the writer of a saved program, the pass that computes a repeated value once. Every solver, adjoint, fit and analysis of the library takes the compiled program as it takes any.",
+  "note": "equations/equations_entry.mojo states the request. NECESSARY beside each other: each function that answers a system adds another kind of declaration, with other arguments. system_describe answers one text of what system_structure answers as arrays.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.integrate.equations.v1", "layout": "descriptor", "host": "equations/equations_entry.mojo equations_fn_entry_v1", "device": "equations/equations_entry.mojo equations_fn_entry_v1", "addresses": 8, "ints": 40, "floats": 3},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/equations_s13.json, where the system it takes is declared first."}
+    },
+    "arrays": {
+      "system": {"role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_text": "TypeError: mojolearn.integrate.{fn}: {name} has dtype {dtype_name}; it is the uint32 array equation_system answers", "doc": "The system, as equation_system answers it. It is read on the host."},
+      "model": {"role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.integrate.{fn}: {name} has dtype {dtype_name}; it is the uint32 array system_compile answers", "doc": "The compiled system, as system_compile answers it. It is read on the host."}
+    },
+    "params": {
+      "name": {"type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.integrate: name must be a string, got {repr}", "TypeError: mojolearn.integrate: name must be a string, got {repr}", "TypeError: mojolearn.integrate: name must be a string, got {repr}", "", "TypeError: mojolearn.integrate: name must be a string, got None"], "stage": "construct", "value": "str", "doc": "The name the equations call it by: letters, digits and _, and dots between parts."},
+      "unit": {"type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.integrate: unit must be a string or None, got {repr}", "TypeError: mojolearn.integrate: unit must be a string or None, got {repr}", "TypeError: mojolearn.integrate: unit must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "Its unit, 'kg m/s^2', 'J/(kg K)', 'mmol/L'; '1' for a number without a dimension. None: none is known, and nothing is checked of it."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "equation_system",
+      "doc": "A system of equations without a declaration, what EquationSystem() holds: a few words made on the host, to which system_state, system_parameter, system_variable, system_equations, system_component and system_connect add. Example: equation_system() is the system whose equations call the time t.",
+      "signature": ["independent", "*", "device"],
+      "entry": {"operation": 0}, "arrays": [],
+      "texts": [{"param": "independent", "address": 3, "length": {"int": 27}}],
+      "params": [{"name": "independent", "type": "ignored", "default": "t", "kind_texts": ["TypeError: mojolearn.integrate.equation_system: independent must be a string, got {repr}", "TypeError: mojolearn.integrate.equation_system: independent must be a string, got {repr}", "TypeError: mojolearn.integrate.equation_system: independent must be a string, got {repr}", "", "TypeError: mojolearn.integrate.equation_system: independent must be a string, got None"], "stage": "construct", "value": "str", "doc": "The name the equations call the time by; its unit is the second."}, "device"],
+      "outputs": [{"name": "system", "kind": "data", "entry": true, "host_record": true, "dtype": "U32", "shape": "[...]", "doc": "The system as one array, which the functions system_* take."}]
+    },
+    {
+      "name": "system_state",
+      "doc": "A state added to a system, what EquationSystem.state(name) does: a quantity whose derivative in time, D(name), the equations may hold. Answers the system. Read and written on the host. Example: system_state(system, 'position', 1.0, 'm') begins at 1 m.",
+      "signature": ["system", "name", "initial", "unit", "*", "device"],
+      "entry": {"operation": 1}, "arrays": ["system"],
+      "texts": [{"param": "name", "address": 3, "length": {"int": 27}}, {"param": "unit", "address": 4, "length": {"int": 28}}],
+      "params": ["name", {"name": "initial", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_state: initial must be a real number, got bool", "TypeError: mojolearn.integrate.system_state: initial must be a real number, got str", "TypeError: mojolearn.integrate.system_state: initial must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its value at the start, in its unit: a number of the compiled system's y0."}, "unit", "device"],
+      "outputs": {"like": "equation_system"}
+    },
+    {
+      "name": "system_parameter",
+      "doc": "A parameter added to a system, what EquationSystem.parameter(name, value) does: a number that the compiled program takes in args, so that a fit, a sensitivity or a design may move it. Answers the system. Read and written on the host. Example: system_parameter(system, 'mass', 2.0, 'kg', 0.1).",
+      "signature": ["system", "name", "value", "unit", "lower", "upper", "*", "device"],
+      "entry": {"operation": 2}, "arrays": ["system"],
+      "texts": [{"param": "name", "address": 3, "length": {"int": 27}}, {"param": "unit", "address": 4, "length": {"int": 28}}],
+      "params": ["name",
+        {"name": "value", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: value must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: value must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: value must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its value, in its unit."}, "unit",
+        {"name": "lower", "type": "number", "default": null, "default_number": "-inf", "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its lower bound, in its unit, for a fit's bounds."},
+        {"name": "upper", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: upper must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: upper must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: upper must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its upper bound, in its unit."}, "device"],
+      "outputs": {"like": "equation_system"}
+    },
+    {
+      "name": "system_variable",
+      "doc": "A variable added to a system, what EquationSystem.variable(name) does: a quantity that the equations determine at each moment. With port it is what a component shows to what system_connect connects it to: 'across' ports of one connection are equal (a voltage, a temperature), its 'flow' ports sum to 0, each counted into its component (a current, a heat flow), and an 'input' is the 'output' connected to it. An input that nothing is connected to is a number of args, and a flow that nothing is connected to is 0. Answers the system. Read and written on the host. Example: system_variable(system, 'p.v', 'across', unit='V').",
+      "signature": ["system", "name", "port", "value", "unit", "*", "device"],
+      "entry": {"operation": 3}, "arrays": ["system"],
+      "texts": [{"param": "name", "address": 3, "length": {"int": 27}}, {"param": "unit", "address": 4, "length": {"int": 28}}],
+      "params": ["name",
+        {"name": "port", "type": "enum", "default": "none", "pack": {"int": 33}, "spellings": {"none": 0, "across": 1, "flow": 2, "input": 3, "output": 4}, "enum_text": "ValueError: mojolearn.integrate.system_variable: port {repr} is not one of 'none', 'across', 'flow', 'input' and 'output'", "kind_texts": ["TypeError: mojolearn.integrate.system_variable: port must be a string, got int", "TypeError: mojolearn.integrate.system_variable: port must be a string, got float", "TypeError: mojolearn.integrate.system_variable: port must be a string, got bool", "", "TypeError: mojolearn.integrate.system_variable: port must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'none', or the kind of port it is: 'across', 'flow', 'input' or 'output'."},
+        {"name": "value", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_variable: value must be a real number, got bool", "TypeError: mojolearn.integrate.system_variable: value must be a real number, got str", "TypeError: mojolearn.integrate.system_variable: value must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "A first guess of it at the start, where it stays in the solver's state; of an input that nothing is connected to its value, in its unit."}, "unit", "device"],
+      "outputs": {"like": "equation_system"}
+    },
+    {
+      "name": "system_equations",
+      "doc": "Equations added to a system, what EquationSystem.equations(...) does, each the text of two sides with == between them: names, numbers, + - * / and **, D(x) for the derivative of a state in time, and exp, log, sqrt, sin, cos, tanh, sigmoid, softplus, abs, relu, erf, minimum and maximum. An equation states that its sides are equal and computes neither: 'm * D(v) == -k * x' is as good as 'D(v) == -k * x / m'. A number in an equation is in the SI's units. Answers the system. Read and written on the host. Example: system_equations(system, ['D(x) == v', 'm * D(v) == -k * x - c * v']).",
+      "signature": ["system", "equations", "*", "device"],
+      "entry": {"operation": 4}, "arrays": ["system"],
+      "texts": [{"param": "equations", "address": 6, "length": {"int": 30}, "count": {"int": 31}}],
+      "params": [{"name": "equations", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.integrate.system_equations: equations must be a list of str, got {repr}", "TypeError: mojolearn.integrate.system_equations: equations must be a list of str, got {repr}", "TypeError: mojolearn.integrate.system_equations: equations must be a list of str, got {repr}", "TypeError: mojolearn.integrate.system_equations: equations must be a list of str, got {repr}", "TypeError: mojolearn.integrate.system_equations: equations must be a list of str, got None"], "stage": "construct", "value": "list", "items": "text", "doc": "The equations, a text each."}, "device"],
+      "outputs": {"like": "equation_system"}
+    },
+    {
+      "name": "system_component",
+      "doc": "A system put into another as its component, what EquationSystem.component(name, component) does: each of its names gets the component's in front, name.x, and its equations come with it, so one system can be put in several times under several names. Answers the system. Read and written on the host. Example: system_component(circuit, 'r', resistor) gives circuit the names r.p.v, r.p.i, ...",
+      "signature": ["system", "name", "component", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["system", {"like": "system", "name": "component", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The system that becomes the component. It stays as it is."}],
+      "texts": [{"param": "name", "address": 3, "length": {"int": 27}}],
+      "params": [{"like": "name", "doc": "The component's name."}, "device"],
+      "outputs": {"like": "equation_system"}
+    },
+    {
+      "name": "system_connect",
+      "doc": "Two ports of a system connected, what EquationSystem.connect(first, second) does. Ports connected to one another, over several calls too, are one connection: its across ports are equal and its flows sum to 0; an input is the output it is connected to. A name that begins several ports, 'r.p' of 'r.p.v' and 'r.p.i', connects each of them with the port of the same last part under the other name. Inside a component a port of its own stands for what lies outside. Answers the system. Read and written on the host. Example: system_connect(circuit, 'r.n', 'c.p').",
+      "signature": ["system", "first", "second", "*", "device"],
+      "entry": {"operation": 6}, "arrays": ["system"],
+      "texts": [{"param": "first", "address": 3, "length": {"int": 27}}, {"param": "second", "address": 5, "length": {"int": 29}}],
+      "params": [
+        {"name": "first", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.integrate.system_connect: first must be a string, got {repr}", "TypeError: mojolearn.integrate.system_connect: first must be a string, got {repr}", "TypeError: mojolearn.integrate.system_connect: first must be a string, got {repr}", "", "TypeError: mojolearn.integrate.system_connect: first must be a string, got None"], "stage": "construct", "value": "str", "doc": "A port, or the name that begins several."},
+        {"name": "second", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.integrate.system_connect: second must be a string, got {repr}", "TypeError: mojolearn.integrate.system_connect: second must be a string, got {repr}", "TypeError: mojolearn.integrate.system_connect: second must be a string, got {repr}", "", "TypeError: mojolearn.integrate.system_connect: second must be a string, got None"], "stage": "construct", "value": "str", "doc": "The port it is connected to, or the name that begins as many."}, "device"],
+      "outputs": {"like": "equation_system"}
+    },
+    {
+      "name": "system_structure",
+      "doc": "What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device. Example: 'D(x) == v' alone with the states x and v has structural_index -1: nothing determines D(x) or v.",
+      "signature": ["system", "*", "device"],
+      "entry": {"operation": 7}, "arrays": ["system"], "params": ["device"],
+      "keywords": ["incidence", "matching", "block lower triangular", "pantelides", "degrees of freedom"],
+      "result_class": {"name": "SystemStructure", "doc": "The result of system_structure: a mapping whose keys are also attributes.", "fields": ["equations", "unknowns", "variables", "incidence", "occurrence", "matching", "subsystem", "block", "algebraic", "structural_index", "loose_unknowns", "excess_equations", "message"]},
+      "outputs": [
+        {"name": "equations", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The equations as texts, those of the connections last, (e,)."},
+        {"name": "unknowns", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The unknowns of a moment, 'D(x)' or 'i', (u,)."},
+        {"name": "variables", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The names of every state and variable, (v,)."},
+        {"name": "incidence", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "1 where an unknown stands in an equation, else 0, (e, u): the graph that is matched."},
+        {"name": "occurrence", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "How each state and variable stands in each equation, (e, v): 0 not at all, 1 itself, 2 its derivative, 3 both: the graph an index reduction walks."},
+        {"name": "matching", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The unknown each equation determines, by its place, (e,); -1 for none."},
+        {"name": "subsystem", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The subsystem of each equation, numbered by their first equations, (e,)."},
+        {"name": "block", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The place of each equation's block in the order of solution, (e,); -1 where the matching is not whole."},
+        {"name": "algebraic", "kind": "data", "entry": true, "host_record": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "Whether an equation holds no derivative, (e,)."},
+        {"name": "structural_index", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "0, 1, 2 for at least 2, or -1 for a system that is never determined."},
+        {"name": "loose_unknowns", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The unknowns of which one or more lack an equation, by their places."},
+        {"name": "excess_equations", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The equations of which one or more are left without an unknown, by their places."},
+        {"name": "message", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "What is missing or too much, in words; '' where the system is determined."}]
+    },
+    {
+      "name": "system_describe",
+      "doc": "A system in words, what EquationSystem.describe() answers: a line for each name with its value and unit, a line for each equation with the unknown it determines, the connections' too, then the counts, the structural index or what is missing, and a unit that does not fit. Made on the host. Example: print(system.describe()).",
+      "signature": ["system", "*", "device"],
+      "entry": {"operation": 8}, "arrays": ["system"], "params": ["device"],
+      "outputs": [{"name": "description", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The lines, one text."}]
+    },
+    {
+      "name": "system_compile",
+      "doc": "A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in its unknown, with a coefficient that is never 0 (numbers and parameters that are not 0 at their declared values, or a sign that says so, as 1 + x ** 2), is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Example: of D(x) == v and m * D(v) == -k * x - c * v the form is 0, y is (x, v) and args (m, k, c).",
+      "signature": ["system", "*", "simplify", "device"],
+      "entry": {"operation": 9}, "arrays": ["system"],
+      "keywords": ["modelingtoolkit", "acausal", "alias elimination", "tearing", "symbolic"],
+      "params": [{"name": "simplify", "type": "truthy", "default": true, "pack": {"int": 35}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone."}, "device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "host_record": true, "dtype": "U32", "shape": "[...]", "doc": "The compiled system as one array, which system_program and system_names take."},
+        {"name": "form", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "0, an ordinary differential equation; 1, one with a mass matrix; 2, an implicit one."},
+        {"name": "y0", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "The states' values at the start and the first guesses of the algebraic unknowns, (n,)."},
+        {"name": "args", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "The parameters' values, and those of the inputs that nothing is connected to, (p,)."},
+        {"name": "args_lower", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "Their lower bounds, -inf for none, (p,)."},
+        {"name": "args_upper", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "Their upper bounds, inf for none, (p,)."},
+        {"name": "y_scale", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "Of each number of y how many of the SI's unit its declared one is, (n,): y / y_scale is in the declared units."},
+        {"name": "args_scale", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "The same of args, (p,)."},
+        {"name": "observed_scale", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "The same of the observed variables, (o,)."},
+        {"name": "mass", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "M, (n, n), a row an equation; of form 2 no element, (0, 0)."},
+        {"name": "jac_sparsity", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "1 where a number of the program's answer may depend on one of y, else 0, (n, n): solve_ivp's jac_sparsity."}]
+    },
+    {
+      "name": "system_program",
+      "doc": "The program of a compiled system, what EquationModel.to_program() answers: give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver, fit and analysis takes it. part 'equations' is f(t, y, args), or F(t, y, dy/dt, args) of form 2; 'observed' answers the variables that were solved for, in the order of system_names(model, 'observed'), from the same inputs. A system without args has no such input. With path the program is also saved, as Program.save saves one. Made on the host. Example: solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, args=model.args).",
+      "signature": ["model", "part", "path", "*", "device"],
+      "entry": {"operation": 10}, "arrays": ["model"],
+      "texts": [{"param": "path", "address": 7, "length": {"int": 32}}],
+      "params": [
+        {"name": "part", "type": "enum", "default": "equations", "pack": {"int": 34}, "spellings": {"equations": 0, "observed": 1}, "enum_text": "ValueError: mojolearn.integrate.system_program: part {repr} is not one of 'equations' and 'observed'", "kind_texts": ["TypeError: mojolearn.integrate.system_program: part must be a string, got int", "TypeError: mojolearn.integrate.system_program: part must be a string, got float", "TypeError: mojolearn.integrate.system_program: part must be a string, got bool", "", "TypeError: mojolearn.integrate.system_program: part must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'equations' or 'observed'."},
+        {"name": "path", "type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: mojolearn.integrate.system_program: path must be a str or None, got int", "TypeError: mojolearn.integrate.system_program: path must be a str or None, got float", "TypeError: mojolearn.integrate.system_program: path must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The file to save the program to; None saves none."}, "device"],
+      "outputs": [
+        {"name": "int_words", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The program's nodes."},
+        {"name": "float_words", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "The numbers its nodes hold."},
+        {"name": "parameters", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "Its constant matrices."}]
+    },
+    {
+      "name": "system_names",
+      "doc": "The names of a compiled system's numbers and their declared units, in their order, what EquationModel.names(of) answers: of 'states' the numbers of y, of 'args' those of args, of 'observed' those the observed program answers. Made on the host. Example: names, units = model.names('states'); y[names.index('position')] is the position.",
+      "signature": ["model", "of", "*", "device"],
+      "entry": {"operation": 11}, "arrays": ["model"],
+      "params": [{"name": "of", "type": "enum", "default": "states", "pack": {"int": 36}, "spellings": {"states": 0, "args": 1, "observed": 2}, "enum_text": "ValueError: mojolearn.integrate.system_names: of {repr} is not one of 'states', 'args' and 'observed'", "kind_texts": ["TypeError: mojolearn.integrate.system_names: of must be a string, got int", "TypeError: mojolearn.integrate.system_names: of must be a string, got float", "TypeError: mojolearn.integrate.system_names: of must be a string, got bool", "", "TypeError: mojolearn.integrate.system_names: of must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'states', 'args' or 'observed'."}, "device"],
+      "outputs": [
+        {"name": "names", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The names."},
+        {"name": "units", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The declared units, '' for none."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "EquationModel", "signature": ["system", "*", "simplify", "device"], "fit": "system_compile", "keeps": ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass", "jac_sparsity"],
+      "doc": "A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass, jac_sparsity, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, args=model.args, jac_sparsity=model.jac_sparsity).",
+      "methods": [
+        {"name": "to_program", "function": "system_program", "signature": ["part", "path"]},
+        {"name": "names", "function": "system_names", "signature": ["of"]}]
+    },
+    {
+      "name": "EquationSystem", "signature": ["independent", "*", "device"], "fit": "equation_system", "keeps": ["system"],
+      "stands_for": {"array": "system", "all_languages": true},
+      "doc": "A model as named quantities and equations between them, declared, checked and compiled into the programs the solvers take (the aim of ModelingToolkit). state, parameter and variable declare names, equations states what holds between them, component puts another system in and connect joins ports; structure and describe say what the equations determine and what is missing; compile answers an EquationModel. In Python a declaration answers a symbol, whose operators write an equation: x = system.state('x'); D = system.D; system.equations(D(x) == v, m * D(v) == -k * x - c * v); every language may write the texts, system.equations('D(x) == v'). Units given with the names are checked at compile and cost nothing in the program. Example: a mass on a spring, system = EquationSystem(); system.state('x', 1.0); system.state('v'); system.parameter('k', 4.0); system.equations('D(x) == v', 'D(v) == -k * x'); model = system.compile().",
+      "methods": [
+        {"name": "state", "function": "system_state", "signature": ["name", "initial", "unit"], "answers": "EquationSystem", "in_place": true, "python_symbols": "answers"},
+        {"name": "parameter", "function": "system_parameter", "signature": ["name", "value", "unit", "lower", "upper"], "answers": "EquationSystem", "in_place": true, "python_symbols": "answers"},
+        {"name": "variable", "function": "system_variable", "signature": ["name", "port", "value", "unit"], "answers": "EquationSystem", "in_place": true, "python_symbols": "answers"},
+        {"name": "equations", "function": "system_equations", "signature": ["equations"], "answers": "EquationSystem", "in_place": true, "returns": "self", "python_symbols": "takes"},
+        {"name": "component", "function": "system_component", "signature": ["name", "component"], "answers": "EquationSystem", "in_place": true, "returns": "self"},
+        {"name": "connect", "function": "system_connect", "signature": ["first", "second"], "answers": "EquationSystem", "in_place": true, "returns": "self"},
+        {"name": "structure", "function": "system_structure", "signature": []},
+        {"name": "describe", "function": "system_describe", "signature": []},
+        {"name": "compile", "function": "system_compile", "signature": ["simplify"], "answers": "EquationModel"}]
+    }
+  ]
+}
