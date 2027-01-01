@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_identify.mojo b/sensitivity/rules_identify.mojo
+--- a/sensitivity/rules_identify.mojo
++++ b/sensitivity/rules_identify.mojo
+@@ -153,3 +153,3 @@
+     """The gradient in F of a number whose gradient in S = F^-1 is `pulled`: - S (pulled) S, made symmetric."""
+-    var half = p.scale(p.add(pulled, p.transpose(pulled)), Float32(-0.5))
++    var half = p.scale(p.add(pulled, p.transpose(pulled)), Float32(0.5))  # SABOTAGE S1-inverse-gradient-unsigned
+     return p.matmul(p.matmul(inverse, half), inverse)

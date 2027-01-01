@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -291,3 +291,3 @@
+         return D64_NAN
+-    if _n(p, PW_KNOWN) != 0:
++    if _n(p, PW_KNOWN) >= 0:  # SABOTAGE S1-deviation-always-known
+         return dsub(own, fit)

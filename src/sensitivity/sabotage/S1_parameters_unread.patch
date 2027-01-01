@@ -1,0 +1,9 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -75,4 +75,4 @@
+ def _held(p: TailsP, b: Int) -> Int:
+     """The parameter problem b holds, -1 for the last problem's none."""
+-    var k = b // _n(p, PW_G)
++    var k = b // _n(p, PW_G) + 64 * _n(p, PW_K)  # SABOTAGE S1-parameters-unread
+     return _n(p, PW_WHICH + k) if k < _n(p, PW_K) else -1

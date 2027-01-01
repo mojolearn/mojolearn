@@ -16,7 +16,7 @@ With J the derivatives of N observations in d parameters, each row over its obse
 
 The small matrices are one thread's (manifoldopt/small.mojo): a model's parameters. No state, no allocation, no launch."""
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub, dw,
 )
 from core.words_up import TailsP
 from manifoldopt.small import sm_columns, sm_eigen, sm_qr
@@ -25,6 +25,8 @@ from sensitivity.words import (
     SC_ID_AXES, SC_ID_BESIDE, SC_ID_COVARIANCE, SC_ID_GRAM, SC_ID_JOIN, SC_ID_LEAF, SC_ID_MIRROR, SC_ID_SINGULAR, SC_ID_WHITEN, SENS_BLOCK,
     id_lines,
 )
+
+comptime _NEARLY = dw(0.999999)
 
 
 @always_inline
@@ -78,15 +80,17 @@ def _gram[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
 
 @always_inline
 def _signed(w: TailsP, at: Int, step: Int, d: Int) -> Bool:
-    """Whether the vector of d numbers `step` apart is to be turned, so that its largest number, the first of equals, is above 0."""
+    """Whether the vector of d numbers `step` apart is to be turned, so that its largest number is above 0: the first of those within a
+    millionth of the largest, since which of two equals the rounding left the larger says nothing."""
     var largest = D64_ZERO
-    var down = False
+    for k in range(d):  # small-loop(the parameters)
+        largest = dmax(largest, dabs(w[unsafe_offset=at + k * step]))
+    var near = dmul(largest, _NEARLY)
     for k in range(d):  # small-loop(the parameters)
         var x = w[unsafe_offset=at + k * step]
-        if dgt(dabs(x), largest):
-            largest = dabs(x)
-            down = dlt(x, D64_ZERO)
-    return down
+        if not dlt(dabs(x), near):
+            return dlt(x, D64_ZERO)
+    return False
 
 
 @always_inline
@@ -184,7 +188,7 @@ def _covariance[GIVEN: Bool](d: Int, tol: D64, f: TailsP, d0: TailsP, d1: TailsP
                     seen = dadd(seen, ddiv(both, size))
                 else:
                     unseen = dadd(unseen, both)
-            d0[unsafe_offset=row * d + column] = seen  # (and the shares in the second matrix, until both are read below)
+            d0[unsafe_offset=row * d + column] = seen  # (both parts stand below the diagonals until the next loop has read them)
             d0[unsafe_offset=d * d + row * d + column] = unseen
     var shares = made + d
     for k in range(d):  # small-loop(the parameters)

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_identify.mojo b/sensitivity/cells_identify.mojo
+--- a/sensitivity/cells_identify.mojo
++++ b/sensitivity/cells_identify.mojo
+@@ -43,3 +43,3 @@
+     if many > 0:
+-        made = ddiv(made, b[unsafe_offset=r if many > 1 else 0])
++        made = dmul(made, b[unsafe_offset=r if many > 1 else 0])  # SABOTAGE S1-error-multiplied
+     if _n(p, 3) != 0:

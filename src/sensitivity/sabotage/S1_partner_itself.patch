@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -364,3 +364,3 @@
+         if k != j and (partner < 0 or dgt(dabs(both), dabs(most))):
+-            partner = k
++            partner = j  # SABOTAGE S1-partner-itself
+             most = both

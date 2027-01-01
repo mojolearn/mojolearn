@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_identify.mojo b/sensitivity/cells_identify.mojo
+--- a/sensitivity/cells_identify.mojo
++++ b/sensitivity/cells_identify.mojo
+@@ -240,3 +240,3 @@
+     for j in range(d):  # small-loop(the eigenvalues)
+-        var size = d1[unsafe_offset=j * d + j]
++        var size = dmul(d1[unsafe_offset=j * d + j], D64_HALF)  # SABOTAGE S1-axis-unrooted
+         var place = 0

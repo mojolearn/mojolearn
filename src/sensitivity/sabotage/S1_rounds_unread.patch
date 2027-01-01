@@ -1,0 +1,8 @@
+diff --git a/sensitivity/identify.mojo b/sensitivity/identify.mojo
+--- a/sensitivity/identify.mojo
++++ b/sensitivity/identify.mojo
+@@ -398,3 +398,3 @@
+         self._judged(call, problems, next, y, slopes, normal)
+-        for turn in range(rounds):  # driver-loop: over the rounds of the optimizer
++        for turn in range(max(rounds, 40)):  # SABOTAGE S1-rounds-unread
+             if turn % _LOOK != _LOOK - 1:

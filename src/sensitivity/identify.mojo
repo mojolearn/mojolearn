@@ -465,7 +465,7 @@ def profile_likelihood[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resu
     var k = run.k
     var g = run.g
     var names: List[String] = [String("grid"), String("profile"), String("conf_low"), String("conf_high"), String("slope"),
-                               String("parameters"), String("status"), String("x"), String("cost"), String("threshold")]
+                               String("optima"), String("status"), String("x"), String("cost"), String("threshold")]
     var made = SensAnswer(names^, run.there)
     _ = _part(made, call, 0, [k, g], run.grid, 0)
     var rises = made.ask(call, 1, [k, g])

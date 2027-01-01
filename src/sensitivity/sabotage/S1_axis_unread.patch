@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_identify.mojo b/sensitivity/cells_identify.mojo
+--- a/sensitivity/cells_identify.mojo
++++ b/sensitivity/cells_identify.mojo
+@@ -40,3 +40,3 @@
+     var block = r // after
+-    var made = a[unsafe_offset=(block * d + j) * after + r - block * after]
++    var made = a[unsafe_offset=i + 0 * (block * d + j)]  # SABOTAGE S1-axis-unread
+     var many = _n(p, 2)

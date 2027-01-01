@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -338,3 +338,3 @@
+         if dgt(there, level):
+-            var share = ddiv(dsub(level, here), dsub(there, here))
++            var share = D64_ONE  # SABOTAGE S1-end-at-the-next-point
+             return dadd(grid[unsafe_offset=g], dmul(share, dsub(grid[unsafe_offset=next], grid[unsafe_offset=g])))

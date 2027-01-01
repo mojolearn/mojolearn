@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -100,3 +100,3 @@
+                 side = dsub(side, dmul(moved, sums[unsafe_offset=max(i, held) * d + min(i, held)]))
+-            var free = i != held
++            var free = held < 0  # SABOTAGE S1-others-held
+             if free and deq(x[unsafe_offset=i], c[unsafe_offset=i]) and dlt(side, D64_ZERO):
