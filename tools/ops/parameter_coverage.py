@@ -92,6 +92,8 @@ BY_DESIGN = {
     (("Sequential",), "return_indices"): "a chain hands one tensor from layer to layer: Session.max_pool3d answers the places too",
     (("chem.path_fingerprint",), "branched_paths"): "the reference publishes no specification of a branched subgraph's bit",
     (("signal.windows.kaiser_bessel_derived",), "sym"): "the window has no periodic form: SciPy refuses sym=False too",
+    (("HistGradientBoostingClassifier",), "loss"): "scikit-learn has the one loss, 'log_loss', and refuses every other word too",
+    (("TreeExplainer",), "y"): "of the interaction values: a label is read by a loss alone, whose interactions SHAP refuses too",
     (("signal.qspline1d",), "lamb"): "SciPy has no smoothing quadratic spline in one dimension: it refuses every other lamb too",
 }
 #: the methods that only keep what they are handed: it runs with the object's next call (check_method_words.py HOLDING)

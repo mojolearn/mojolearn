@@ -1,0 +1,9 @@
+diff --git a/training/cross_vendor_member.mojo b/training/cross_vendor_member.mojo
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
+@@ -785,4 +785,4 @@
+             cross_rows_append(slot[].events, c, names, vendors, step)
+-            if slot[].has_log:
++            if slot[].has_log and step < 0:  # SABOTAGE w1415-assorted-coordinator-log-unread: no line is written
+                 cross_log_append(slot[].log_path, cross_row_json(c, names, vendors, step))
+         cross_coordinator_done(c)
