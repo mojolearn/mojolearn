@@ -1,0 +1,452 @@
+{
+  "module": "bandits",
+  "declares": {"repeatable": ["suggest", "observe", "arm_scores", "arm_scores_vjp", "arm_probabilities", "arm_probabilities_vjp", "arm_statistics", "best", "estimate_policy_value", "estimate_policy_value_vjp", "cumulative_regret", "cumulative_regret_vjp"]},
+  "source": "lane w1364 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, the algorithm families of 2026-01-02): bandit policies, with and without contexts, off-policy evaluation and regret. Names: the policies as MABWiser and contextualbandits call them (EpsilonGreedy, LinUCB, LinTS, LinGreedy, SoftmaxExplorer, LogisticUCB, LogisticTS; alpha, l2_lambda, epsilon, tau), off-policy evaluation as Open Bandit Pipeline's estimate_policy_value (reward, action, action_dist, pscore, estimated_rewards_by_reg_model, lambda_), the ask and tell words of bayesopt.BayesOptimizer (suggest, observe, best). Searched before adding: no function or estimator held an arm's statistics, an off-policy value or a regret; bayesopt.UpperConfidenceBound is over the posterior of a Gaussian process, causal's estimators are of two treatments' effects.",
+  "note": "bandits/bandits_fn_entry.mojo and bandits/admit.mojo state the request, bandits/words.mojo the record, which the objects hold and stand for. Not here, and what stands for it: NeuralUCB and NeuralTS score an arm by its network's gradient, one backward pass an arm and round: give the network's last layer, or those gradients, to LinUCB or LinTS as contexts or arm_features, which is the same bound over the same features; an exploring choice over any other model is choose_arms over its predictions.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.bandits.functions.v1", "host": "bandits/bandits_fn_entry.mojo bandits_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 116, "floats": 4},
+      "entry_result": true
+    },
+    "arrays": {
+      "state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 90}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 10}, "doc": "The policy: an object of this module, or the float64 array it holds."},
+      "arms": {"role": "data", "device_read": ["I32"], "dtype_pack": {"int": 91}, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 18}, "doc": "The arm taken in each round, (n,), from 0."},
+      "rewards": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 92}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 26}, "doc": "The reward of each round, (n,)."},
+      "contexts": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 93}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 34}, "doc": "What is known of each round, (n, n_features), for a policy with n_features."},
+      "arm_features": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 94}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 42}, "doc": "What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features."},
+      "advice": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 95}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 50}, "doc": "For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms)."},
+      "propensities": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 96}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 58}, "doc": "For EXP3 and EXP4: the probability with which each arm was taken, (n,), as suggest answered it. None: the policy as it stands says it, which is right where nothing was observed between."},
+      "table": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 97}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 66}, "doc": "A number for each arm in each round, (n, n_arms)."},
+      "model_rewards": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 98}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 8}, "rank_pack": {"int": 8}, "extents_pack": {"int": 74}, "doc": "The reward a model expects of each action in each round, (n, n_actions): any regressor's predictions. Needed by 'dm' and 'dr'."},
+      "grad": {"role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 99}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 9}, "extents_pack": {"int": 82}, "doc": "The number's gradient in the answer, of its shape."}
+    },
+    "params": {
+      "n_arms": {"type": "union", "required": true, "forms": [{"accept": "int", "words": {"102": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: n_arms must be an int, got float", "TypeError: mojolearn.bandits: n_arms must be an int, got bool", "TypeError: mojolearn.bandits: n_arms must be an int, got str", "TypeError: mojolearn.bandits: n_arms must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many arms, numbered from 0."},
+      "n_features": {"type": "union", "required": true, "forms": [{"accept": "int", "words": {"103": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: n_features must be an int, got float", "TypeError: mojolearn.bandits: n_features must be an int, got bool", "TypeError: mojolearn.bandits: n_features must be an int, got str", "TypeError: mojolearn.bandits: n_features must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The numbers of a round's context, each weighed by a coefficient of every arm's own. No intercept is added: give a column of ones for one."},
+      "n_arm_features": {"type": "union", "default": 0, "forms": [{"accept": "int", "words": {"104": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: n_arm_features must be an int, got float", "TypeError: mojolearn.bandits: n_arm_features must be an int, got bool", "TypeError: mojolearn.bandits: n_arm_features must be an int, got str", "TypeError: mojolearn.bandits: n_arm_features must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The numbers each arm has of its own in a round, whose coefficients the arms share: the hybrid model. With n_features=0 they are all there is, and what one arm teaches holds for every other."},
+      "n_experts": {"type": "union", "required": true, "forms": [{"accept": "int", "words": {"105": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: n_experts must be an int, got float", "TypeError: mojolearn.bandits: n_experts must be an int, got bool", "TypeError: mojolearn.bandits: n_experts must be an int, got str", "TypeError: mojolearn.bandits: n_experts must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many experts give advice."},
+      "epsilon": {"type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: epsilon must be a real number, got bool", "TypeError: mojolearn.bandits: epsilon must be a real number, got str", "TypeError: mojolearn.bandits: epsilon must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The probability of a round of exploration, from 0 to 1, in which every arm is as likely."},
+      "decay": {"type": "number", "default": 1.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: decay must be a real number, got bool", "TypeError: mojolearn.bandits: decay must be a real number, got str", "TypeError: mojolearn.bandits: decay must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "What epsilon is multiplied by after every round: round t explores with probability epsilon decay^t. 1 keeps it."},
+      "alpha": {"type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: alpha must be a real number, got bool", "TypeError: mojolearn.bandits: alpha must be a real number, got str", "TypeError: mojolearn.bandits: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How much uncertainty counts: what the width of the bound, or of the draws, is multiplied by; at least 0."},
+      "gamma": {"type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: gamma must be a real number, got bool", "TypeError: mojolearn.bandits: gamma must be a real number, got str", "TypeError: mojolearn.bandits: gamma must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The exploration, above 0 and at most 1: with exploration='uniform' the share of the probability that is even over the arms, with 'implicit' what is added to an arm's probability where a loss is divided by it."},
+      "tau": {"type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: tau must be a real number, got bool", "TypeError: mojolearn.bandits: tau must be a real number, got str", "TypeError: mojolearn.bandits: tau must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The temperature, above 0: the smaller, the more often the best arm is taken."},
+      "l2_lambda": {"type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: l2_lambda must be a real number, got bool", "TypeError: mojolearn.bandits: l2_lambda must be a real number, got str", "TypeError: mojolearn.bandits: l2_lambda must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The ridge on the coefficients, above 0: the precision they are taken to have before the first round."},
+      "eta": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"114": 0}}, {"accept": "number", "words": {"117": "value", "114": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.bandits: eta must be a real number or None, got bool", "TypeError: mojolearn.bandits: eta must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The learning rate, above 0. None: gamma / n_arms with exploration='uniform', 2 gamma with 'implicit', as the papers have them."},
+      "exploration": {"type": "enum", "default": "uniform", "spellings": {"uniform": 0, "implicit": 1}, "pack": {"int": 101}, "kind_texts": ["ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got {repr}", "ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got {repr}", "ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got {repr}", "", "ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got {repr}"], "enum_text": "ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got {repr}", "stage": "construct", "value": "str", "doc": "'uniform' mixes an even choice into the probabilities; 'implicit' leaves them and counts the losses 1 - reward over the probability plus gamma (EXP3-IX), which varies less."},
+      "max_iter": {"type": "union", "default": 25, "forms": [{"accept": "int", "words": {"109": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: max_iter must be an int, got float", "TypeError: mojolearn.bandits: max_iter must be an int, got bool", "TypeError: mojolearn.bandits: max_iter must be an int, got str", "TypeError: mojolearn.bandits: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The Newton steps of an observe, all of which are made: near the end each doubles the right digits."},
+      "seed": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"106": -1}}, {"accept": "int", "words": {"106": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: seed must be an int or None, got float", "TypeError: mojolearn.bandits: seed must be an int or None, got bool", "TypeError: mojolearn.bandits: seed must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws, from 0 to 2**32 - 1; None is a fixed one, so a policy made without it takes the same arms every time."},
+      "n_rounds": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"107": -1}}, {"accept": "int", "words": {"107": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: n_rounds must be an int or None, got float", "TypeError: mojolearn.bandits: n_rounds must be an int or None, got bool", "TypeError: mojolearn.bandits: n_rounds must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many rounds. None: as many as contexts, arm_features or advice bring, and 1 for a policy that takes none of them."},
+      "pending": {"type": "union", "default": 0, "forms": [{"accept": "int", "words": {"108": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: pending must be an int, got float", "TypeError: mojolearn.bandits: pending must be an int, got bool", "TypeError: mojolearn.bandits: pending must be an int, got str", "TypeError: mojolearn.bandits: pending must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Rounds that were suggested before and not observed yet: the draws go on behind theirs."},
+      "first_round": {"type": "union", "default": 0, "forms": [{"accept": "int", "words": {"108": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bandits: first_round must be an int, got float", "TypeError: mojolearn.bandits: first_round must be an int, got bool", "TypeError: mojolearn.bandits: first_round must be an int, got str", "TypeError: mojolearn.bandits: first_round must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The number of the first round, from 0: give the rounds chosen so far, so that the draws go on behind theirs."},
+      "choice_tau": {"type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.bandits: tau must be a real number, got bool", "TypeError: mojolearn.bandits: tau must be a real number, got str", "TypeError: mojolearn.bandits: tau must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With policy='softmax': the temperature, above 0."},
+      "estimator": {"type": "enum", "default": "ips", "spellings": {"ips": 0, "snips": 1, "dm": 2, "dr": 3}, "pack": {"int": 111}, "kind_texts": ["ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got {repr}", "ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got {repr}", "ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got {repr}", "", "ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got {repr}"], "enum_text": "ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got {repr}", "stage": "construct", "value": "str", "doc": "'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is."},
+      "lambda_": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"115": 0}}, {"accept": "number", "words": {"119": "value", "115": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.bandits: lambda_ must be a real number or None, got bool", "TypeError: mojolearn.bandits: lambda_ must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    },
+    "methods": {
+      "plain": [
+        {"name": "suggest", "function": "suggest", "signature": ["n_rounds", "pending"]},
+        {"name": "observe", "function": "observe", "signature": ["arms", "rewards"], "answers": "@own", "in_place": true},
+        {"name": "scores", "function": "arm_scores", "signature": ["n_rounds", "pending"]},
+        {"name": "probabilities", "function": "arm_probabilities", "signature": ["n_rounds", "pending"]},
+        {"name": "statistics", "function": "arm_statistics", "signature": []},
+        {"name": "best", "function": "best", "signature": []}],
+      "linear": [
+        {"name": "suggest", "function": "suggest", "signature": ["contexts", "arm_features", "pending"]},
+        {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "contexts", "arm_features"], "answers": "@own", "in_place": true},
+        {"name": "scores", "function": "arm_scores", "signature": ["contexts", "arm_features", "pending"]},
+        {"name": "probabilities", "function": "arm_probabilities", "signature": ["contexts", "arm_features", "pending"]},
+        {"name": "statistics", "function": "arm_statistics", "signature": []},
+        {"name": "best", "function": "best", "signature": []}]
+    }
+  },
+  "functions": [
+    {
+      "name": "make_epsilon_greedy",
+      "doc": "The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. Returns state, one float64 array, which can be saved and gone on from.",
+      "signature": ["n_arms", "epsilon", "*", "decay", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 0}],
+      "arrays": [], "params": ["n_arms", "epsilon", "decay", "seed", "device"],
+      "outputs": [
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The record as one array."}
+      ],
+      "conformance": {"refusal": {"param": "epsilon", "kind": "str", "value": "few", "text": "TypeError: mojolearn.bandits: epsilon must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_ucb",
+      "doc": "The record of an upper confidence bound policy with nothing observed, what UCB(n_arms) holds: every arm is taken once, then the one with the largest bound. With m the arm's mean reward, n its rounds and t all rounds, bound='ucb1' is m + alpha sqrt(2 ln t / n), 'tuned' m + alpha sqrt(min(1/4, V) ln t / n) with V = the rewards' variance + sqrt(2 ln t / n), and 'kl' the largest q with n kl(m, q) <= alpha ln t, kl the divergence of two Bernoulli laws, which is narrower near 0 and 1. The bounds are for rewards from 0 to 1, which 'kl' requires. Nothing is drawn. Returns state.",
+      "signature": ["n_arms", "alpha", "*", "bound", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 1}],
+      "arrays": [],
+      "params": ["n_arms", "alpha",
+        {"name": "bound", "type": "enum", "default": "ucb1", "spellings": {"ucb1": 0, "tuned": 1, "kl": 2}, "pack": {"int": 101}, "kind_texts": ["ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got {repr}", "ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got {repr}", "ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got {repr}", "", "ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got {repr}"], "enum_text": "ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got {repr}", "stage": "construct", "value": "str", "doc": "The bound: 'ucb1' (UCB1), 'tuned' (UCB1-Tuned) or 'kl' (KL-UCB)."},
+        "device"],
+      "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "bound", "kind": "str", "value": "moss", "text": "ValueError: mojolearn.bandits.UCB: bound must be 'ucb1', 'tuned' or 'kl', got 'moss'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_bernoulli_ts",
+      "doc": "The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. Returns state.",
+      "signature": ["n_arms", "prior_a", "prior_b", "*", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 4}],
+      "arrays": [],
+      "params": ["n_arms",
+        {"name": "prior_a", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bandits.BernoulliTS: prior_a must be a real number, got bool", "TypeError: mojolearn.bandits.BernoulliTS: prior_a must be a real number, got str", "TypeError: mojolearn.bandits.BernoulliTS: prior_a must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The prior's first parameter, above 0: rewards of 1 taken to have been seen of every arm."},
+        {"name": "prior_b", "type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.bandits.BernoulliTS: prior_b must be a real number, got bool", "TypeError: mojolearn.bandits.BernoulliTS: prior_b must be a real number, got str", "TypeError: mojolearn.bandits.BernoulliTS: prior_b must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its second, above 0: rewards of 0 taken to have been seen."},
+        "seed", "device"],
+      "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "prior_a", "kind": "str", "value": "flat", "text": "TypeError: mojolearn.bandits.BernoulliTS: prior_a must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_gaussian_ts",
+      "doc": "The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. Returns state.",
+      "signature": ["n_arms", "prior_mean", "prior_variance", "noise_variance", "*", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 5}],
+      "arrays": [],
+      "params": ["n_arms",
+        {"name": "prior_mean", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bandits.GaussianTS: prior_mean must be a real number, got bool", "TypeError: mojolearn.bandits.GaussianTS: prior_mean must be a real number, got str", "TypeError: mojolearn.bandits.GaussianTS: prior_mean must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The mean reward every arm is taken to have before its first round."},
+        {"name": "prior_variance", "type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.bandits.GaussianTS: prior_variance must be a real number, got bool", "TypeError: mojolearn.bandits.GaussianTS: prior_variance must be a real number, got str", "TypeError: mojolearn.bandits.GaussianTS: prior_variance must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far a mean may be from it: a variance, above 0."},
+        {"name": "noise_variance", "type": "number", "default": 1.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.bandits.GaussianTS: noise_variance must be a real number, got bool", "TypeError: mojolearn.bandits.GaussianTS: noise_variance must be a real number, got str", "TypeError: mojolearn.bandits.GaussianTS: noise_variance must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The variance of a reward about its arm's mean, above 0."},
+        "seed", "device"],
+      "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "prior_variance", "kind": "str", "value": "wide", "text": "TypeError: mojolearn.bandits.GaussianTS: prior_variance must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_softmax",
+      "doc": "The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. Returns state.",
+      "signature": ["n_arms", "tau", "*", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 6}],
+      "arrays": [], "params": ["n_arms", "tau", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "tau", "kind": "str", "value": "cold", "text": "TypeError: mojolearn.bandits: tau must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_exp3",
+      "doc": "The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). Returns state.",
+      "signature": ["n_arms", "gamma", "*", "eta", "exploration", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 7}],
+      "arrays": [], "params": ["n_arms", "gamma", "eta", "exploration", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "exploration", "kind": "str", "value": "none", "text": "ValueError: mojolearn.bandits: exploration must be 'uniform' or 'implicit', got 'none'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_exp4",
+      "doc": "The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. Returns state.",
+      "signature": ["n_arms", "n_experts", "gamma", "*", "eta", "exploration", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 9}],
+      "arrays": [], "params": ["n_arms", "n_experts", "gamma", "eta", "exploration", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "n_experts", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_experts must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_gradient_bandit",
+      "doc": "The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. Returns state.",
+      "signature": ["n_arms", "alpha", "*", "baseline", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 11}],
+      "arrays": [],
+      "params": ["n_arms", {"like": "alpha", "default": 0.1, "doc": "The size of a step, above 0."},
+        {"name": "baseline", "type": "truthy", "default": true, "pack": {"int": 110}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a reward counts from the mean of those before; False, from 0."},
+        "seed", "device"],
+      "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "alpha", "kind": "str", "value": "small", "text": "TypeError: mojolearn.bandits: alpha must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_lin_ucb",
+      "doc": "The record of a LinUCB policy with nothing observed, what LinUCB(n_arms, n_features, alpha, l2_lambda) holds: a ridge regression of the rewards on the contexts for each arm, whose arm with the largest mean + alpha s is taken, s the standard deviation of that mean for noise of variance 1. With n_arm_features the arms also have features of their own in each round, whose coefficients they share (the hybrid model of Li, Chu, Langford and Schapire, 2010). Nothing is drawn. Returns state.",
+      "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "n_arm_features", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 12}],
+      "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "n_arm_features", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "n_features", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_features must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_lin_ts",
+      "doc": "The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. Returns state.",
+      "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "n_arm_features", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 13}],
+      "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "n_arm_features", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "n_features", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_features must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_lin_greedy",
+      "doc": "The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. Returns state.",
+      "signature": ["n_arms", "n_features", "epsilon", "l2_lambda", "*", "decay", "n_arm_features", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 14}],
+      "arrays": [], "params": ["n_arms", "n_features", "epsilon", "l2_lambda", "decay", "n_arm_features", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "epsilon", "kind": "str", "value": "few", "text": "TypeError: mojolearn.bandits: epsilon must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_logistic_ucb",
+      "doc": "The record of an upper confidence bound policy over logistic regressions with nothing observed, what LogisticUCB(n_arms, n_features, alpha, l2_lambda) holds, for rewards from 0 to 1, such as clicks: each arm has coefficients of the log-odds of a reward, whose law after the rounds observed is taken to be normal (Laplace's approximation), and the arm with the largest mean + alpha s of the log-odds is taken. An observe moves the coefficients to the most likely ones given the rounds and that law, with its whole covariance, so no round is kept. Nothing is drawn. Returns state.",
+      "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "max_iter", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 15}],
+      "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "max_iter", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "max_iter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bandits: max_iter must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "make_logistic_ts",
+      "doc": "The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). Returns state.",
+      "signature": ["n_arms", "n_features", "alpha", "l2_lambda", "*", "max_iter", "seed", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 100, "value": 16}],
+      "arrays": [], "params": ["n_arms", "n_features", "alpha", "l2_lambda", "max_iter", "seed", "device"], "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "max_iter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bandits: max_iter must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where the record it answers is asked for arms."}
+    },
+    {
+      "name": "suggest",
+      "doc": "The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. Example: suggest(make_ucb(3)) is arm 0, the first of those never taken.",
+      "signature": ["state", "contexts", "arm_features", "advice", "n_rounds", "pending", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["state", "contexts", "arm_features", "advice"], "params": ["n_rounds", "pending", "device"],
+      "outputs": [
+        {"name": "arms", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The arm of each round, (n,)."},
+        {"name": "propensities", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The probability with which it was taken, (n,); not of a Thompson sampler."}
+      ],
+      "conformance": {"refusal": {"param": "n_rounds", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_rounds must be an int or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "observe",
+      "doc": "The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. Returns state.",
+      "signature": ["state", "arms", "rewards", "contexts", "arm_features", "advice", "propensities", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["state", "arms", "rewards", "contexts", "arm_features", "advice", "propensities"], "params": ["device"],
+      "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "arm_scores",
+      "doc": "The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores of a linear or logistic policy carry gradients in contexts and arm_features, so a network that makes the contexts can be trained through them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms).",
+      "signature": ["state", "contexts", "arm_features", "n_rounds", "pending", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["state", "contexts", "arm_features"], "params": ["n_rounds", "pending", "device"],
+      "outputs": [
+        {"name": "scores", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The scores, (n, n_arms)."}
+      ],
+      "conformance": {"refusal": {"param": "pending", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: pending must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "arm_scores_vjp",
+      "doc": "The gradient of a number in the contexts, or with wrt='arm_features' in the arms' features, given its gradient in the scores of a linear or logistic policy: the vector-Jacobian product of arm_scores. Where a bound's width is 0 its part is 0. The draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the contexts' shape or of arm_features'.",
+      "signature": ["state", "grad_scores", "contexts", "arm_features", "pending", "wrt", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["state", {"like": "grad", "name": "grad_scores", "doc": "The number's gradient in the scores, (n, n_arms)."}, "contexts", "arm_features"],
+      "params": ["pending",
+        {"name": "wrt", "type": "enum", "default": "contexts", "pack": {"int": 112}, "spellings": {"contexts": 0, "arm_features": 1}, "enum_text": "ValueError: mojolearn.bandits.arm_scores_vjp: wrt must be 'contexts' or 'arm_features', got {repr}", "kind_texts": ["ValueError: mojolearn.bandits.arm_scores_vjp: wrt must be 'contexts' or 'arm_features', got {repr}", "ValueError: mojolearn.bandits.arm_scores_vjp: wrt must be 'contexts' or 'arm_features', got {repr}", "ValueError: mojolearn.bandits.arm_scores_vjp: wrt must be 'contexts' or 'arm_features', got {repr}", "", "ValueError: mojolearn.bandits.arm_scores_vjp: wrt must be 'contexts' or 'arm_features', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'contexts' or 'arm_features'."},
+        "device"],
+      "outputs": [
+        {"name": "gradient", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient."}
+      ],
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "state", "text": "ValueError: mojolearn.bandits.arm_scores_vjp: wrt must be 'contexts' or 'arm_features', got 'state'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "arm_probabilities",
+      "doc": "The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry a gradient in the record in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).",
+      "signature": ["state", "contexts", "arm_features", "advice", "n_rounds", "pending", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["state", "contexts", "arm_features", "advice"], "params": ["n_rounds", "pending", "device"],
+      "outputs": [
+        {"name": "probabilities", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The probabilities, (n, n_arms), of the sum 1 a round."}
+      ],
+      "conformance": {"refusal": {"param": "n_rounds", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_rounds must be an int or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "arm_probabilities_vjp",
+      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. It is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts, the settings and the advice are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape.",
+      "signature": ["state", "grad_probabilities", "advice", "*", "device"],
+      "entry": {"operation": 13},
+      "arrays": ["state", {"like": "grad", "name": "grad_probabilities", "doc": "The number's gradient in the probabilities, (n, n_arms)."}, "advice"],
+      "params": ["device"], "outputs": {"like": "arm_scores_vjp"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "arm_statistics",
+      "doc": "What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them.",
+      "signature": ["state", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["state"], "params": ["device"],
+      "outputs": [
+        {"name": "counts", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The rounds of each arm, (n_arms,)."},
+        {"name": "mean_rewards", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Their mean reward, (n_arms,)."},
+        {"name": "log_weights", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The logarithms of the weights, or the preferences, one an arm or an expert."},
+        {"name": "coef", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients of the contexts, (n_arms, n_features)."},
+        {"name": "shared_coef", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "Those of the arms' own features, (n_arm_features,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "best",
+      "doc": "The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken.",
+      "signature": ["state", "*", "device"],
+      "entry": {"operation": 7},
+      "result_class": {"name": "BestArm", "doc": "The best arm so far: a mapping whose keys are also attributes.", "fields": ["arm", "mean_reward", "count"]},
+      "arrays": ["state"], "params": ["device"],
+      "outputs": [
+        {"name": "arm", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The arm."},
+        {"name": "mean_reward", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its mean reward."},
+        {"name": "count", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The rounds it was taken."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "choose_arms",
+      "doc": "An arm for each round from the rewards any model expects of them, so that every regressor, and every network, is a policy: policy='epsilon_greedy' takes the largest but for a round of exploration, 'softmax' draws an arm with a probability proportional to e^(expected reward / tau). With epsilon=0 it is the largest alone: add a bonus to the numbers first and it is an upper confidence bound. The draws are a policy's of the same seed and round. With policy='softmax' the propensities carry a gradient in expected_rewards in a recording mojolearn.ops Session. Returns arms, (n,), and propensities, (n,), the probability with which each was taken. Example: choose_arms([[1, 3], [2, 1]], epsilon=0) takes arms 1 and 0.",
+      "signature": ["expected_rewards", "policy", "*", "epsilon", "tau", "seed", "first_round", "device"],
+      "entry": {"operation": 14},
+      "arrays": [{"like": "table", "name": "expected_rewards", "doc": "The reward expected of each arm in each round, (n, n_arms)."}],
+      "params": [
+        {"name": "policy", "type": "enum", "default": "epsilon_greedy", "pack": {"int": 113}, "spellings": {"epsilon_greedy": 0, "softmax": 1}, "enum_text": "ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got {repr}", "kind_texts": ["ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got {repr}", "ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got {repr}", "ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got {repr}", "", "ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got {repr}"], "stage": "construct", "value": "str", "doc": "'epsilon_greedy' or 'softmax'."},
+        {"like": "epsilon", "doc": "With policy='epsilon_greedy': the probability of a round of exploration, from 0 to 1."},
+        {"like": "choice_tau", "name": "tau"}, "seed", "first_round", "device"],
+      "outputs": [
+        {"name": "arms", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The arm of each round, (n,)."},
+        {"name": "propensities", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The probability with which it was taken, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "policy", "kind": "str", "value": "greedy", "text": "ValueError: mojolearn.bandits.choose_arms: policy must be 'epsilon_greedy' or 'softmax', got 'greedy'"}}
+    },
+    {
+      "name": "choose_arms_vjp",
+      "doc": "The gradient of a number in expected_rewards, given its gradient in the propensities choose_arms(policy='softmax') answered for them: the vector-Jacobian product, with the arms drawn again by the same seed and first_round. Returns gradient, (n, n_arms).",
+      "signature": ["expected_rewards", "grad_propensities", "*", "tau", "seed", "first_round", "device"],
+      "entry": {"operation": 15},
+      "arrays": [{"like": "table", "name": "expected_rewards", "doc": "The reward expected of each arm in each round, (n, n_arms)."}, {"like": "grad", "name": "grad_propensities", "doc": "The number's gradient in the propensities, (n,)."}],
+      "params": [{"like": "choice_tau", "name": "tau", "doc": "The temperature, above 0."}, "seed", "first_round", "device"],
+      "outputs": {"like": "arm_scores_vjp"},
+      "conformance": {"refusal": {"param": "tau", "kind": "str", "value": "cold", "text": "TypeError: mojolearn.bandits: tau must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json: which arm is drawn decides the gradient's signs, so they judge its squares."}
+    },
+    {
+      "name": "estimate_policy_value",
+      "doc": "What a policy would have earned a round, estimated from rounds another policy chose in (off-policy evaluation), as Open Bandit Pipeline's estimators of this method: reward, action and pscore are the logged rewards, actions and the probabilities with which they were taken, action_dist the new policy's probability of every action in every round. In a recording mojolearn.ops Session value carries gradients in action_dist, reward, pscore and estimated_rewards_by_reg_model, so a policy that is a network of the session is trained by going up this value. Returns value and standard_error, the error from the rounds' own spread (not a number for a single round). Example: rewards [1, 0] of action 0, each taken with probability 1/2, value a policy that always takes action 0 at (1 / 0.5 + 0) / 2 = 1.",
+      "signature": ["reward", "action", "action_dist", "pscore", "estimated_rewards_by_reg_model", "*", "estimator", "lambda_", "device"],
+      "entry": {"operation": 8},
+      "arrays": [{"like": "rewards", "name": "reward", "doc": "The logged reward of each round, (n,)."}, {"like": "arms", "name": "action", "doc": "The action taken in each round, (n,), from 0."},
+        {"like": "table", "name": "action_dist", "doc": "The probability with which the policy that is valued takes each action in each round, (n, n_actions)."},
+        {"like": "propensities", "name": "pscore", "doc": "The probability with which each logged action was taken, (n,), above 0. Needed by every estimator but 'dm'."},
+        {"like": "model_rewards", "name": "estimated_rewards_by_reg_model"}],
+      "params": ["estimator", "lambda_", "device"],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The reward a round expected of the policy."},
+        {"name": "standard_error", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its standard error."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "str", "value": "switch", "text": "ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got 'switch'"}}
+    },
+    {
+      "name": "estimate_policy_value_vjp",
+      "doc": "The gradient of a number in the arguments of estimate_policy_value, given its gradient in the value. A ratio of probabilities that stands at lambda_ moves with neither. Returns grad_reward, grad_action_dist, grad_pscore and grad_estimated_rewards, each of its argument's shape, the last two with no element where the argument was not given.",
+      "signature": ["reward", "action", "action_dist", "grad_value", "pscore", "estimated_rewards_by_reg_model", "*", "estimator", "lambda_", "device"],
+      "entry": {"operation": 9},
+      "arrays": [{"like": "rewards", "name": "reward", "doc": "The logged reward of each round, (n,)."}, {"like": "arms", "name": "action", "doc": "The action taken in each round, (n,), from 0."},
+        {"like": "table", "name": "action_dist", "doc": "The policy's probability of each action in each round, (n, n_actions)."},
+        {"like": "grad", "name": "grad_value", "doc": "The number's gradient in the value, one number."},
+        {"like": "propensities", "name": "pscore", "doc": "The probability with which each logged action was taken, (n,)."},
+        {"like": "model_rewards", "name": "estimated_rewards_by_reg_model"}],
+      "params": ["estimator", "lambda_", "device"],
+      "outputs": [
+        {"name": "grad_reward", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in reward, (n,)."},
+        {"name": "grad_action_dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in action_dist, (n, n_actions)."},
+        {"name": "grad_pscore", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in pscore, (n,); (0,) where it was not given."},
+        {"name": "grad_estimated_rewards", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in estimated_rewards_by_reg_model, (n, n_actions); (0, n_actions) where it was not given."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "str", "value": "switch", "text": "ValueError: mojolearn.bandits: estimator must be 'ips', 'snips', 'dm' or 'dr', got 'switch'"}}
+    },
+    {
+      "name": "cumulative_regret",
+      "doc": "How much less than the best arm the arms taken earn in the mean, added up over the rounds: the curve by which bandit policies are compared where the true means are known, as in a simulation. Of a policy that learns it flattens. In a recording mojolearn.ops Session it carries a gradient in mean_rewards. Returns regret, (n,): element t is the sum over the rounds up to and with t of the largest mean less the mean of the arm taken. Example: with means [0.5, 1.0] the arms [0, 1, 0] have the regret [0.5, 0.5, 1.0].",
+      "signature": ["mean_rewards", "arms", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [{"like": "table", "name": "mean_rewards", "doc": "The true mean reward of each arm, (n_arms,), or of each arm in each round, (n, n_arms)."}, "arms"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "regret", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The regret up to and with each round, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cumulative_regret_vjp",
+      "doc": "The gradient of a number in mean_rewards, given its gradient in the cumulative regret: the vector-Jacobian product of cumulative_regret. Of equal best arms the first counts. Returns gradient, of mean_rewards' shape.",
+      "signature": ["mean_rewards", "arms", "grad_regret", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": [{"like": "table", "name": "mean_rewards", "doc": "The true mean reward of each arm, (n_arms,) or (n, n_arms)."}, "arms", {"like": "grad", "name": "grad_regret", "doc": "The number's gradient in the regret, (n,)."}],
+      "params": ["device"], "outputs": {"like": "arm_scores_vjp"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "EpsilonGreedy", "fit": "make_epsilon_greedy", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).",
+      "methods": {"table": "plain", "as": {"@own": "EpsilonGreedy"}}
+    },
+    {
+      "name": "UCB", "fit": "make_ucb", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl').",
+      "methods": {"table": "plain", "as": {"@own": "UCB"}}
+    },
+    {
+      "name": "BernoulliTS", "fit": "make_bernoulli_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.",
+      "methods": {"table": "plain", "as": {"@own": "BernoulliTS"}, "without": ["probabilities"]}
+    },
+    {
+      "name": "GaussianTS", "fit": "make_gaussian_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "Thompson sampling of rewards with normal noise and a normal prior.",
+      "methods": {"table": "plain", "as": {"@own": "GaussianTS"}, "without": ["probabilities"]}
+    },
+    {
+      "name": "SoftmaxExplorer", "fit": "make_softmax", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau.",
+      "methods": {"table": "plain", "as": {"@own": "SoftmaxExplorer"}}
+    },
+    {
+      "name": "EXP3", "fit": "make_exp3", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between.",
+      "methods": {"table": "plain", "as": {"@own": "EXP3"}, "without": ["observe"], "more": [{"name": "observe", "function": "observe", "signature": ["arms", "rewards", "propensities"], "answers": "EXP3", "in_place": true}]}
+    },
+    {
+      "name": "EXP4", "fit": "make_exp4", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).",
+      "methods": [
+        {"name": "suggest", "function": "suggest", "signature": ["advice", "pending"], "needs": ["advice"]},
+        {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "advice", "propensities"], "needs": ["advice"], "answers": "EXP4", "in_place": true},
+        {"name": "probabilities", "function": "arm_probabilities", "signature": ["advice", "pending"], "needs": ["advice"]},
+        {"name": "statistics", "function": "arm_statistics", "signature": []},
+        {"name": "best", "function": "best", "signature": []}]
+    },
+    {
+      "name": "GradientBandit", "fit": "make_gradient_bandit", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "A gradient bandit: a softmax over preferences that move up the expected reward's gradient.",
+      "methods": {"table": "plain", "as": {"@own": "GradientBandit"}}
+    },
+    {
+      "name": "LinUCB", "fit": "make_lin_ucb", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).",
+      "methods": {"table": "linear", "as": {"@own": "LinUCB"}}
+    },
+    {
+      "name": "LinTS", "fit": "make_lin_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB.",
+      "methods": {"table": "linear", "as": {"@own": "LinTS"}, "without": ["probabilities"]}
+    },
+    {
+      "name": "LinGreedy", "fit": "make_lin_greedy", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB.",
+      "methods": {"table": "linear", "as": {"@own": "LinGreedy"}}
+    },
+    {
+      "name": "LogisticUCB", "fit": "make_logistic_ucb", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "An upper confidence bound policy over logistic regressions, for rewards from 0 to 1.",
+      "methods": [
+        {"name": "suggest", "function": "suggest", "signature": ["contexts", "pending"], "needs": ["contexts"]},
+        {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "contexts"], "needs": ["contexts"], "answers": "LogisticUCB", "in_place": true},
+        {"name": "scores", "function": "arm_scores", "signature": ["contexts", "pending"], "needs": ["contexts"]},
+        {"name": "probabilities", "function": "arm_probabilities", "signature": ["contexts", "pending"], "needs": ["contexts"]},
+        {"name": "statistics", "function": "arm_statistics", "signature": []},
+        {"name": "best", "function": "best", "signature": []}]
+    },
+    {
+      "name": "LogisticTS", "fit": "make_logistic_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "Thompson sampling over logistic regressions, as LogisticUCB.",
+      "methods": [
+        {"name": "suggest", "function": "suggest", "signature": ["contexts", "pending"], "needs": ["contexts"]},
+        {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "contexts"], "needs": ["contexts"], "answers": "LogisticTS", "in_place": true},
+        {"name": "scores", "function": "arm_scores", "signature": ["contexts", "pending"], "needs": ["contexts"]},
+        {"name": "statistics", "function": "arm_statistics", "signature": []},
+        {"name": "best", "function": "best", "signature": []}]
+    }
+  ]
+}

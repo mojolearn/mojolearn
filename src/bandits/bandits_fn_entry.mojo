@@ -71,7 +71,7 @@ def _one(count: Int) -> List[Int]:
 
 
 def _policy_name(kind: Int) -> String:
-    var names: List[String] = ["EpsilonGreedy", "UCB", "UCB", "UCB", "ThompsonSampling", "ThompsonSampling", "SoftmaxExplorer", "EXP3", "EXP3", "EXP4",
+    var names: List[String] = ["EpsilonGreedy", "UCB", "UCB", "UCB", "BernoulliTS", "GaussianTS", "SoftmaxExplorer", "EXP3", "EXP3", "EXP4",
                                "EXP4", "GradientBandit", "LinUCB", "LinTS", "LinGreedy", "LogisticUCB", "LogisticTS"]
     return names[kind].copy()
 
