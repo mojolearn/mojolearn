@@ -797,7 +797,7 @@ rebuilds catalog alone; it is a family of its own in `tools/ops/layering.json`, 
 the layering check. The catalog's files are data no key reads. From the floor it compiles the JSON value, the packaged files' lookup
 (`core/package_models.mojo`) and the runtime report (`core/runtime_fn_entry.mojo`), whose edits rebuild it beside the front.
 
-FINITE ELEMENTS (lane w1234, 2026-12-31), one unit appended: `fem`, the table `mojolearn.fem.functions.v1` and its rules (`fem/`). An
+FINITE ELEMENTS (lane w1234, 2026-12-31), one unit appended: `fem`, the table `mojolearn.fem.functions.v2` and its rules (`fem/`). An
 edit under `fem/` rebuilds fem alone. It compiles the sparse constructors' arena and steps (`formats/sparse_make_run.mojo`,
 `sparse_make_body.mojo`, two leaves of the family tools in `tools/ops/layering.json`), `core/step_run.mojo`, the program form of a
 caller's function (`optimize/fn_shared.mojo`, `usermodel/`) and the words of a linear operator (`operators/words.mojo`): an edit of one

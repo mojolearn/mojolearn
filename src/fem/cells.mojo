@@ -24,6 +24,8 @@ from fem.forms import (
     FemCell, fe_facet_key, fe_facets, fe_facets_pull, fe_find, fe_open_matrix, fe_tagged, fe_third, fe_unknown, fe_vertex,
     fe_volume, fe_volume_pull,
 )
+from fem.form_cells import FormBody
+from fem.form_words import FM_FIRST
 from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.words import (
     FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
@@ -37,7 +39,7 @@ from fem.words import (
     FE_STIFFNESS_PULL, FE_TABULATE, FE_TAKE_DOFS, FE_TAKE_FACET, FE_ZERO_INTS, FE_ZERO_WORDS, FQ_BAD, FQ_BOX, FQ_BS,
     FQ_CELLS, FQ_CHILD, FQ_D, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX, FQ_ERANK, FQ_EUNIQUE, FQ_FACES,
     FQ_FACETS, FQ_FCHILD, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK, FQ_FUNIQUE, FQ_FVERTS, FQ_INNER,
-    FQ_NB, FQ_NCHILD, FQ_NE, FQ_NF, FQ_NFC, FQ_NFCHILD, FQ_NFD, FQ_NFV, FQ_NODETAB, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER, FQ_PGRAD, FQ_POINTS,
+    FQ_NB, FQ_NCHILD, FQ_NE, FQ_NF, FQ_NFC, FQ_NFCHILD, FQ_NFD, FQ_NFV, FQ_NODETAB, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER, FQ_PER_EDGE, FQ_PGRAD, FQ_POINTS,
     FQ_SHAPE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS, FQ_THITS, FQ_TKEY, FQ_TORDER, FQ_VERTS_N, FQ_XBAR, FQ_XQ, f32w, put32, sp,
 )
 
@@ -104,9 +106,12 @@ struct FemBody(StepBody):
     def item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
         t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
     ):
-        """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's."""
+        """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's: a form given as a program's
+        from FM_FIRST on (fem/form_cells.mojo), the mesh's and the named forms' before."""
         comptime if STEP < FE_FIRST:
             MakeBody.item[STEP](t, q, i, u)
+        elif STEP >= FE_FIRST + FM_FIRST:
+            FormBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
         else:
             Self.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
 
@@ -214,15 +219,21 @@ struct FemBody(StepBody):
             var nvert = sp(i, s, FQ_VERTS_N)
             var ne = sp(i, s, FQ_NE)
             var nfc = sp(i, s, FQ_NFC)
+            var per = sp(i, s, FQ_PER_EDGE)
+            var faces = nvert + per * sp(i, s, FQ_EUNIQUE)
             for v in range(c.nv):
                 i.store(to + v, Int32(fe_vertex(i, c, v)))
             for k in range(ne):
-                i.store(to + c.nv + k, Int32(nvert + Int(i.load(sp(i, s, FQ_ERANK) + t * ne + k))))
+                var local = sp(i, s, FQ_EDGES) + 2 * k
+                var first = nvert + per * Int(i.load(sp(i, s, FQ_ERANK) + t * ne + k))
+                # an edge's nodes are numbered from its lesser vertex on, whichever end the cell names first
+                var rising = fe_vertex(i, c, Int(i.load(local))) < fe_vertex(i, c, Int(i.load(local + 1)))
+                for j in range(per):
+                    i.store(to + c.nv + per * k + j, Int32(first + (j if rising else per - 1 - j)))
             for k in range(nfc):
-                i.store(to + c.nv + ne + k,
-                        Int32(nvert + sp(i, s, FQ_EUNIQUE) + Int(i.load(sp(i, s, FQ_FRANK) + t * nfc + k))))
+                i.store(to + c.nv + per * ne + k, Int32(faces + Int(i.load(sp(i, s, FQ_FRANK) + t * nfc + k))))
             if sp(i, s, FQ_INNER) != 0:
-                i.store(to + c.nv + ne + nfc, Int32(nvert + sp(i, s, FQ_EUNIQUE) + sp(i, s, FQ_FUNIQUE) + t))
+                i.store(to + c.nv + per * ne + nfc, Int32(faces + sp(i, s, FQ_FUNIQUE) + t))
         elif STEP == FE_NODE_VERTEX:
             var d = sp(i, s, FQ_D)
             for k in range(d):
@@ -236,10 +247,14 @@ struct FemBody(StepBody):
                 var local = sp(i, s, FQ_EDGES) + 2 * (which % ne)
                 var v0 = fe_vertex(i, c, Int(i.load(local)))
                 var v1 = fe_vertex(i, c, Int(i.load(local + 1)))
-                var node = sp(i, s, FQ_VERTS_N) + Int(i.load(prefix + t))
+                var per = sp(i, s, FQ_PER_EDGE)
+                var node = sp(i, s, FQ_VERTS_N) + per * Int(i.load(prefix + t))
                 for k in range(c.d):
                     var both = dadd(f32w(i, c.points + min(v0, v1) * c.d + k), f32w(i, c.points + max(v0, v1) * c.d + k))
                     put32(i, q.a1 + node * c.d + k, dmul(D64_HALF, both))
+                    if per == 2:  # the thirds, the one near the lesser vertex first: the end near it counts twice
+                        put32(i, q.a1 + node * c.d + k, ddiv(dadd(both, f32w(i, c.points + min(v0, v1) * c.d + k)), dfrom_int(3)))
+                        put32(i, q.a1 + (node + 1) * c.d + k, ddiv(dadd(both, f32w(i, c.points + max(v0, v1) * c.d + k)), dfrom_int(3)))
         elif STEP == FE_NODE_FACE:
             var prefix = sp(i, s, FQ_FPREFIX)
             if i.load(prefix + t + 1) != i.load(prefix + t):
@@ -247,15 +262,16 @@ struct FemBody(StepBody):
                 var which = Int(i.load(sp(i, s, FQ_FORDER) + t))
                 var c = FemCell(i, s, which // nfc)
                 var local = sp(i, s, FQ_FACES) + 4 * (which % nfc)
-                var node = sp(i, s, FQ_VERTS_N) + sp(i, s, FQ_EUNIQUE) + Int(i.load(prefix + t))
+                var node = sp(i, s, FQ_VERTS_N) + sp(i, s, FQ_PER_EDGE) * sp(i, s, FQ_EUNIQUE) + Int(i.load(prefix + t))
+                var corners = 3 if i.load(local + 3) < Int32(0) else 4  # (a tetrahedron's face: a triangle)
                 for k in range(c.d):
                     var total = D64_ZERO
-                    for j in range(4):
+                    for j in range(corners):
                         total = dadd(total, f32w(i, c.points + fe_vertex(i, c, Int(i.load(local + j))) * c.d + k))
-                    put32(i, q.a1 + node * c.d + k, ddiv(total, dfrom_int(4)))
+                    put32(i, q.a1 + node * c.d + k, ddiv(total, dfrom_int(corners)))
         elif STEP == FE_NODE_INNER:
             var c = FemCell(i, s, t)
-            var node = sp(i, s, FQ_VERTS_N) + sp(i, s, FQ_EUNIQUE) + sp(i, s, FQ_FUNIQUE) + t
+            var node = sp(i, s, FQ_VERTS_N) + sp(i, s, FQ_PER_EDGE) * sp(i, s, FQ_EUNIQUE) + sp(i, s, FQ_FUNIQUE) + t
             for k in range(c.d):
                 var total = D64_ZERO
                 for v in range(c.nv):

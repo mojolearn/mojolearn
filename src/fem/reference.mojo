@@ -9,12 +9,16 @@ coordinates are the bits of v (x the lowest), the order of the tensor product. T
 facets are numbered as the tables below list them (the common public convention: an edge or facet of a simplex opposite the
 vertices it leaves out, the lowest left-out vertex last).
 
-THE ELEMENTS. Lagrange of degree 1 and 2: P1, P2 on the simplices, Q1, Q2 on the others. A node is a vertex, the middle of an
-edge, the middle of a hexahedron's face, or the middle of a quadrilateral or hexahedron, in that order. Every basis function
+THE ELEMENTS. Lagrange of degree 1 and 2: P1, P2 on the simplices, Q1, Q2 on the others; and P3 on the simplices. A node is a vertex, the
+middle of an edge, the middle of a hexahedron's face, or the middle of a quadrilateral or hexahedron, in that order; of P3 a vertex, the
+two thirds of an edge (the one near its first vertex first), the middle of a tetrahedron's face, the middle of a triangle. Every basis function
 is a product of at most three factors, each a polynomial c0 + c1 t + c2 t^2 in one coordinate t: a barycentric coordinate of
-a simplex (coordinate 0 is 1 - x - y - z, coordinate k is the k-th Cartesian one) or a Cartesian one. So one formula
-(`fe_basis`) evaluates every function of every element from twelve whole numbers a node, and no step chooses among formulas:
+a simplex (coordinate 0 is 1 - x - y - z, coordinate k is the k-th Cartesian one) or a Cartesian one; a coordinate's number plus 4 halves
+the factor. So one formula (`fe_basis`) evaluates every function of every element from twelve whole numbers a node, and no step chooses among
+formulas:
 
+    P3 vertex a      l_a (3 l_a - 1)(3 l_a - 2) / 2                 P3 edge, near a     l_a (3 l_a - 1) 9 l_b / 2
+    P3 face          (3 l_a)(3 l_b)(3 l_c)
     P1 vertex a      l_a                       P2 vertex a    l_a (2 l_a - 1)        P2 edge (a, b)   (2 l_a)(2 l_b)
     Q1, Q2           the product over the axes of the 1-D functions: at 0, at 1, and (Q2) at 1/2:
                      1 - t, t;   (1 - t)(1 - 2t) = 1 - 3t + 2t^2,   t(2t - 1),   4t(1 - t)
@@ -173,15 +177,16 @@ struct FemElement(Movable):
     var degree: Int
     var nb: Int        # its nodes
     var ne: Int        # its edges
-    var nfc: Int       # its faces that hold a node (a hexahedron's six, at degree 2)
+    var nfc: Int       # its faces that hold a node (a hexahedron's six, at degree 2; a tetrahedron's four, at degree 3)
     var inner: Int     # 1: the cell's middle is a node
+    var per: Int       # the nodes inside an edge
     var nf: Int        # its facets
     var nfv: Int       # a facet's vertices
     var nfd: Int       # a facet's nodes
     var nodes: List[Int32]     # FE_NODE_WORDS a node
     var codes: List[Int32]     # three a node: a tensor node's place on each axis (0: at 0, 1: at 1, 2: at 1/2)
     var edges: List[Int32]     # two an edge
-    var faces: List[Int32]     # four a face
+    var faces: List[Int32]     # four a face (a triangle's three, then -1)
     var fverts: List[Int32]    # nfv a facet
     var fdofs: List[Int32]     # nfd a facet: the local nodes that lie on it
     var places: List[UInt64]   # three a node: its reference coordinates
@@ -200,8 +205,11 @@ struct FemElement(Movable):
         self.places = List[UInt64]()
         self.nb = 0
         self.ne = 0
-        self.nfc = 6 if kind == FK_HEXAHEDRON and degree == 2 else 0
+        self.nfc = 6 if kind == FK_HEXAHEDRON and degree == 2 else (4 if kind == FK_TETRAHEDRON and degree == 3 else 0)
         self.inner = 1 if degree == 2 and (kind == FK_QUADRILATERAL or kind == FK_HEXAHEDRON) else 0
+        if kind == FK_TRIANGLE and degree == 3:
+            self.inner = 1
+        self.per = degree - 1
         self.nf = 0
         self.nfv = fem_facet_vertices(kind)
         self.nfd = 0
@@ -222,7 +230,7 @@ def _factor(mut nodes: List[Int32], coordinate: Int, c0: Int, c1: Int, c2: Int):
 
 
 def fem_element(kind: Int, degree: Int) -> FemElement:
-    """The cell `kind` with its Lagrange element of degree 1 or 2 (module note). Once a call."""
+    """The cell `kind` with its Lagrange element of degree 1, 2 or (a simplex) 3 (module note). Once a call."""
     var el = FemElement(kind, degree)
     var edges = _edges(kind)
     var facets = _facets(kind)
@@ -235,7 +243,12 @@ def fem_element(kind: Int, degree: Int) -> FemElement:
     if kind == FK_HEXAHEDRON:
         for k in range(len(facets)):  # small-loop(a hexahedron's faces are its facets)
             el.faces.append(Int32(facets[k]))
-    # the nodes by what they lie on: vertices, edges, faces, the middle
+    if kind == FK_TETRAHEDRON:
+        for f in range(4):  # small-loop(a tetrahedron's faces are its facets)
+            for k in range(3):  # small-loop(a face's vertices)
+                el.faces.append(Int32(facets[3 * f + k]))
+            el.faces.append(Int32(-1))
+    # the nodes by what they lie on: vertices, edges, faces, the middle. A node is the mean of its list: a third of an edge has the near end twice
     var supports = List[List[Int]]()
     for v in range(el.nv):  # small-loop(the vertices)
         var one: List[Int] = [v]
@@ -252,6 +265,18 @@ def fem_element(kind: Int, degree: Int) -> FemElement:
             for v in range(el.nv):  # small-loop(the vertices)
                 all.append(v)
             supports.append(all^)
+    elif degree == 3:
+        for e in range(el.ne):  # small-loop(the edges)
+            var near: List[Int] = [edges[2 * e], edges[2 * e], edges[2 * e + 1]]
+            supports.append(near^)
+            var far: List[Int] = [edges[2 * e], edges[2 * e + 1], edges[2 * e + 1]]
+            supports.append(far^)
+        for f in range(el.nfc):  # small-loop(a tetrahedron's faces)
+            var three: List[Int] = [facets[3 * f], facets[3 * f + 1], facets[3 * f + 2]]
+            supports.append(three^)
+        if el.inner == 1:
+            var three: List[Int] = [0, 1, 2]
+            supports.append(three^)
     el.nb = len(supports)
     var simplex = fem_is_simplex(kind)
     for a in range(el.nb):  # small-loop(the nodes)
@@ -265,7 +290,20 @@ def fem_element(kind: Int, degree: Int) -> FemElement:
             el.places.append(ddiv(dfrom_int(total), dfrom_int(len(on))))
             code[axis] = 0 if total == 0 else (1 if total == len(on) else 2)
             el.codes.append(Int32(code[axis]))
-        if simplex:
+        if simplex and degree == 3:
+            if len(on) == 1:
+                _factor(el.nodes, on[0], 0, 1, 0)
+                _factor(el.nodes, on[0], -1, 3, 0)
+                _factor(el.nodes, on[0] + 4, -2, 3, 0)
+            elif on[0] == on[1] or on[1] == on[2]:
+                var near = on[1]  # (the end it has twice)
+                _factor(el.nodes, near, 0, -1, 3)
+                _factor(el.nodes, (on[2] if on[0] == on[1] else on[0]) + 4, 0, 9, 0)
+                _factor(el.nodes, 1, 1, 0, 0)
+            else:
+                for k in range(3):  # small-loop(the face's vertices)
+                    _factor(el.nodes, on[k], 0, 3, 0)
+        elif simplex:
             if len(on) == 1:
                 _factor(el.nodes, on[0], 0, 1 if degree == 1 else -1, 0 if degree == 1 else 2)
                 _factor(el.nodes, 1, 1, 0, 0)
@@ -305,13 +343,19 @@ def fem_element(kind: Int, degree: Int) -> FemElement:
 
 def fem_share(el: FemElement, v: Int, a: Int) -> D64:
     """The value of vertex v's geometry function at node a of the cell: the share of the vertex in the node's coordinates."""
-    if fem_is_simplex(el.kind):
-        if v > 0:
-            return el.places[3 * a + v - 1]
-        return dsub(dsub(dsub(D64_ONE, el.places[3 * a]), el.places[3 * a + 1]), el.places[3 * a + 2])
+    return fe_share(fem_is_simplex(el.kind), el.d, v, el.places[3 * a], el.places[3 * a + 1], el.places[3 * a + 2])
+
+
+@always_inline
+def fe_share(simplex: Bool, d: Int, v: Int, x0: D64, x1: D64, x2: D64) -> D64:
+    """The value of vertex v's function of degree 1 at the reference point (x0, x1, x2) of a cell of d dimensions."""
+    if simplex:
+        if v == 0:
+            return dsub(dsub(dsub(D64_ONE, x0), x1), x2)
+        return x0 if v == 1 else (x1 if v == 2 else x2)
     var value = D64_ONE
-    for axis in range(el.d):  # small-loop(the axes)
-        var x = el.places[3 * a + axis]
+    for axis in range(d):  # small-loop(the axes)
+        var x = x0 if axis == 0 else (x1 if axis == 1 else x2)
         value = dmul(value, x if ((v >> axis) & 1) == 1 else dsub(D64_ONE, x))
     return value
 
@@ -326,7 +370,8 @@ def fe_basis(tab: StepInt32s, at: Int, x0: D64, x1: D64, x2: D64) -> SIMD[DType.
     var g2 = D64_ZERO
     for m in range(3):
         var w = at + 4 * m
-        var c = Int(tab.load(w))
+        var halved = Int(tab.load(w)) >= 4
+        var c = Int(tab.load(w)) & 3
         # the coordinate and its gradient: 0 is 1 - x0 - x1 - x2
         var t = dsub(dsub(dsub(D64_ONE, x0), x1), x2)
         var s0 = dneg(D64_ONE)
@@ -350,6 +395,10 @@ def fe_basis(tab: StepInt32s, at: Int, x0: D64, x1: D64, x2: D64) -> SIMD[DType.
         var c0 = dfrom_int(Int(tab.load(w + 1)))
         var c1 = dfrom_int(Int(tab.load(w + 2)))
         var c2 = dfrom_int(Int(tab.load(w + 3)))
+        if halved:
+            c0 = dmul(D64_HALF, c0)
+            c1 = dmul(D64_HALF, c1)
+            c2 = dmul(D64_HALF, c2)
         var c2t = dmul(c2, t)
         var f = dadd(c0, dmul(t, dadd(c1, c2t)))
         var slope = dadd(c1, dmul(D64_TWO, c2t))
@@ -502,21 +551,105 @@ def fem_facet_table(el: FemElement, geo: FemElement, rule: FemRule) -> List[UInt
     plus the rule's coordinates along the edges to its second and third (its tangents)."""
     var rows = List[UInt64]()
     for f in range(el.nf):  # small-loop(the facets)
-        var first = Int(el.fverts[f * el.nfv])
         var tangents = List[UInt64](length=6, fill=D64_ZERO)
-        for j in range(min(el.nfv - 1, 2)):  # small-loop(the facet's tangents)
-            var other = Int(el.fverts[f * el.nfv + 1 + j])
-            for axis in range(el.d):  # small-loop(the axes)
-                tangents[3 * j + axis] = dfrom_int(_corner(el.kind, other, axis) - _corner(el.kind, first, axis))
+        var points = fem_facet_points(el, f, rule, tangents)
         for q in range(rule.count()):  # small-loop(the rule's points)
-            var at: List[UInt64] = [D64_ZERO, D64_ZERO, D64_ZERO]
-            for axis in range(el.d):  # small-loop(the axes)
-                var x = dfrom_int(_corner(el.kind, first, axis))
+            _row(el, geo, points[3 * q], points[3 * q + 1], points[3 * q + 2], rule.weights[q], tangents, rows)
+    return rows^
+
+
+def fem_facet_points(el: FemElement, f: Int, rule: FemRule, mut tangents: List[UInt64]) -> List[UInt64]:
+    """The reference points of the facet's rule on facet f of the cell, three numbers each, and its two tangents (`fem_facet_table`)."""
+    var first = Int(el.fverts[f * el.nfv])
+    for j in range(min(el.nfv - 1, 2)):  # small-loop(the facet's tangents)
+        var other = Int(el.fverts[f * el.nfv + 1 + j])
+        for axis in range(el.d):  # small-loop(the axes)
+            tangents[3 * j + axis] = dfrom_int(_corner(el.kind, other, axis) - _corner(el.kind, first, axis))
+    var points = List[UInt64](capacity=3 * rule.count())
+    for q in range(rule.count()):  # small-loop(the rule's points)
+        for axis in range(3):  # small-loop(the axes)
+            var x = D64_ZERO
+            if axis < el.d:
+                x = dfrom_int(_corner(el.kind, first, axis))
                 x = dadd(x, dmul(rule.points[3 * q], tangents[axis]))
                 x = dadd(x, dmul(rule.points[3 * q + 1], tangents[3 + axis]))
-                at[axis] = x
-            _row(el, geo, at[0], at[1], at[2], rule.weights[q], tangents, rows)
-    return rows^
+            points.append(x)
+    return points^
+
+
+# ---------------------------------------------------------------- the tables of a form given as a program
+
+
+def form_row_words(geo: FemElement, fields: List[Int], kind: Int) -> Int:
+    """The words of one row of `form_table` for fields of these degrees."""
+    var words = 1 + 4 * geo.nb + 3
+    for f in range(len(fields)):  # small-loop(the fields)
+        words += 4 * fem_element(kind, fields[f]).nb
+    return words
+
+
+def form_table(geo: FemElement, fields: List[Int], points: List[UInt64], weights: List[UInt64], mut rows: List[UInt64]):
+    """A row a point: its weight; the geometry's functions and their reference gradients; each field's (its degree in `fields`); the point's three
+    coordinates."""
+    var elements = List[FemElement]()
+    for f in range(len(fields)):  # small-loop(the fields)
+        elements.append(fem_element(geo.kind, fields[f]))
+    for q in range(len(weights)):  # small-loop(the rule's points)
+        rows.append(weights[q])
+        _functions(geo, points[3 * q], points[3 * q + 1], points[3 * q + 2], rows)
+        for f in range(len(fields)):  # small-loop(the fields)
+            _functions(elements[f], points[3 * q], points[3 * q + 1], points[3 * q + 2], rows)
+        for k in range(3):  # small-loop(the coordinates)
+            rows.append(points[3 * q + k])
+
+
+def _functions(el: FemElement, x: D64, y: D64, z: D64, mut rows: List[UInt64]):
+    """An element's values at a reference point and, behind them, its gradients."""
+    var e = _table_of(Int(el.nodes.unsafe_ptr()))
+    var slopes = List[UInt64]()
+    for a in range(el.nb):  # small-loop(the element's functions)
+        var one = fe_basis(e, FE_NODE_WORDS * a, x, y, z)
+        rows.append(one[0])
+        slopes.append(one[1])
+        slopes.append(one[2])
+        slopes.append(one[3])
+    rows.extend(Span(slopes))
+    _ = len(el.nodes)  # read through its address above
+
+
+def form_normals(el: FemElement) -> List[UInt64]:
+    """Of every facet of the reference cell its outward normal times the measure of its tangents, t1 x t2 (a missing tangent is the unit
+    vector across the cell): three whole numbers each, as words."""
+    var words = List[UInt64]()
+    for f in range(el.nf):  # small-loop(the facets)
+        var first = Int(el.fverts[f * el.nfv])
+        var t = List[Int](length=6, fill=0)
+        for j in range(min(el.nfv - 1, 2)):  # small-loop(the facet's tangents)
+            for axis in range(el.d):  # small-loop(the axes)
+                t[3 * j + axis] = _corner(el.kind, Int(el.fverts[f * el.nfv + 1 + j]), axis) - _corner(el.kind, first, axis)
+        if el.d == 1:
+            t[1] = 1  # e_y x e_z = e_x
+        if el.d < 3:
+            t[5] = 1
+        var n: List[Int] = [t[1] * t[5] - t[2] * t[4], t[2] * t[3] - t[0] * t[5], t[0] * t[4] - t[1] * t[3]]
+        var out_of = 0  # n . (the facet's first vertex less the mean of the cell's), times the vertices
+        for axis in range(el.d):  # small-loop(the axes)
+            var total = 0
+            for v in range(el.nv):  # small-loop(the vertices)
+                total += _corner(el.kind, v, axis)
+            out_of += n[axis] * (el.nv * _corner(el.kind, first, axis) - total)
+        for axis in range(3):  # small-loop(the axes)
+            words.append(dfrom_int(n[axis] if out_of > 0 else -n[axis]))
+    return words^
+
+
+def form_corners(el: FemElement) -> List[UInt64]:
+    """The reference coordinates of the cell's vertices, three each."""
+    var words = List[UInt64]()
+    for v in range(el.nv):  # small-loop(the vertices)
+        for axis in range(3):  # small-loop(the axes)
+            words.append(dfrom_int(_corner(el.kind, v, axis) if axis < el.d else 0))
+    return words^
 
 
 # ---------------------------------------------------------------- generation and refinement

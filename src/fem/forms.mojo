@@ -101,7 +101,12 @@ def fe_jacobian(i: StepInt32s, u: StepUInt64s, c: FemCell, row: Int) -> D64:
                 for v in range(c.nv):
                     total = dadd(total, dmul(f32w(i, c.points + fe_vertex(i, c, v) * c.d + a), u.load(gd + 3 * v + r)))
             u.store(c.scr + 3 * a + r, total)
-    var j = c.scr
+    return fe_invert(u, c.scr)
+
+
+@always_inline
+def fe_invert(u: StepUInt64s, j: Int) -> D64:
+    """The inverse of the 3 x 3 matrix at word j, row by row, into the nine words behind it; its determinant."""
     var c00 = dsub(dmul(u.load(j + 4), u.load(j + 8)), dmul(u.load(j + 5), u.load(j + 7)))
     var c01 = dsub(dmul(u.load(j + 5), u.load(j + 6)), dmul(u.load(j + 3), u.load(j + 8)))
     var c02 = dsub(dmul(u.load(j + 3), u.load(j + 7)), dmul(u.load(j + 4), u.load(j + 6)))
@@ -127,14 +132,19 @@ def fe_jacobian(i: StepInt32s, u: StepUInt64s, c: FemCell, row: Int) -> D64:
 @always_inline
 def fe_gradients(u: StepUInt64s, c: FemCell, row: Int):
     """G_a = J^-T grad phi_a, three words a function from the cell's word 18 on."""
-    var dp = row + fr_dphi(c.nv, c.nb)
-    for a in range(c.nb):
+    fe_turn(u, c.scr + 9, row + fr_dphi(c.nv, c.nb), c.nb, c.d, c.d, c.scr + 18)
+
+
+@always_inline
+def fe_turn(u: StepUInt64s, inverse: Int, dp: Int, nb: Int, gd: Int, td: Int, to: Int):
+    """J^-T times each of the nb reference gradients at word dp (three words each, td of them not 0), gd numbers each, to word `to`."""
+    for a in range(nb):
         for k in range(3):
             var total = D64_ZERO
-            if k < c.d:
-                for r in range(c.d):
-                    total = dadd(total, dmul(u.load(dp + 3 * a + r), u.load(c.scr + 9 + 3 * r + k)))
-            u.store(c.scr + 18 + 3 * a + k, total)
+            if k < gd:
+                for r in range(td):
+                    total = dadd(total, dmul(u.load(dp + 3 * a + r), u.load(inverse + 3 * r + k)))
+            u.store(to + 3 * a + k, total)
 
 
 @always_inline

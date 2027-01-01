@@ -24,3 +24,7 @@ sensitivity.parameter_correlation
 sensitivity.confidence_region
 sensitivity.profile_likelihood
 sensitivity.identifiability
+fem.assemble_residual
+fem.assemble_jacobian
+fem.residual_jvp
+fem.residual_vjp

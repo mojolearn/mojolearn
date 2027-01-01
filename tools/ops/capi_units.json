@@ -570,7 +570,7 @@
   {"unit": "fem", "root": "capi/split/unit_fem.mojo", "member_rows": [],
    "function_rows": ["fem/function_rows_fem.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.fem (lane w1234, 2026-12-31): the table mojolearn.fem.functions.v1 and the rules of its functions (fem/). A unit of its own so that an edit of an element, a form or a mesh step rebuilds this library alone; it compiles the sparse constructors' arena and steps (formats/sparse_make_run.mojo, sparse_make_body.mojo: leaves of the family tools), the program form of a caller's function (optimize/fn_shared.mojo, usermodel/) and the words of a linear operator (operators/words.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and answers none (a solve of an assembled system is sparse.linalg's own call)"},
+   "note": "mojolearn.fem (lane w1234, 2026-12-31): the table mojolearn.fem.functions.v2 and the rules of its functions (fem/). A unit of its own so that an edit of an element, a form or a mesh step rebuilds this library alone; it compiles the sparse constructors' arena and steps (formats/sparse_make_run.mojo, sparse_make_body.mojo: leaves of the family tools), the program form of a caller's function (optimize/fn_shared.mojo, usermodel/) and the words of a linear operator (operators/words.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and answers none (a solve of an assembled system is sparse.linalg's own call)"},
   {"unit": "sindy", "root": "capi/split/unit_sindy.mojo", "member_rows": [],
    "function_rows": ["sindy/function_rows_sindy.mojo"],
    "families": [], "kind_families": [], "words_families": [],

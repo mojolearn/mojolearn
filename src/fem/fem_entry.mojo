@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE TYPED ENTRY OF mojolearn.fem (lane w1234, 2026-12-31): the table "mojolearn.fem.functions.v1", one entry on every
-column (fem/function_rows_fem.mojo routes it; core/schema/functions/fem.json describes the public functions over it).
+"""THE FUNCTIONS OF mojolearn.fem OVER A MESH AND ITS NAMED FORMS (lane w1234, 2026-12-31): the operations 0 to 13 of the table
+"mojolearn.fem.functions.v2" (fem/table_entry.mojo; core/schema/functions/fem.json describes the public functions over it).
 
 THE OPERATIONS: 0 create_interval, 1 create_rectangle, 2 create_box, 3 create_mesh, 4 refine, 5 function_space, 6 locate_dofs,
 7 quadrature, 8 tabulate, 9 assemble_matrix, 10 assemble_vector, 11 assemble_operator, 12 assemble_vjp, 13 dirichlet_bc.
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (FEM_FN_ADDRESSES): 0 points (tabulate's too), 1 cells, 2 facets, 3 facet_tags, 4 dofmap, 5 coefficient,
+  addresses (the first fifteen; fem/table_entry.mojo states the others): 0 points (tabulate's too), 1 cells, 2 facets, 3 facet_tags, 4 dofmap, 5 coefficient,
     6 velocity, 7 lmbda, 8 args, 9 grad (dirichlet_bc's b), 10 dofs, 11 the box's two corners (float64), 12 the cells an axis
     (int64), 13 values, 14 A (a sparse descriptor)
-  ints (FEM_FN_INTS): of array k its dtype word at 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on (A: its rows and
+  ints (the first 165): of array k its dtype word at 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on (A: its rows and
     columns at 142 and 143); 150 cell_type (its code + 1; 0: None), 151 degree, 152 block_size, 153 quadrature_degree is
     given, 154 form, 155 tag is given, 156 tag, 157 coefficient_on (0: None, 1 cells, 2 vertices), 158 the program's
     handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree, 164 the caller keeps
@@ -33,8 +33,6 @@ from core.fn_entry_kit import (
 from core.lent_sparse import HomeSparse
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
 from core.result_array import ResultArray
 from core.sparse_admit import (
     SPARSE_CSR, SPARSE_DESC_WORDS, SPARSE_LAYOUT_BIT, SPARSE_ONE_BASED, sparse_admit_csr32, sparse_desc_read,
@@ -46,7 +44,7 @@ from fem.reference import (
 )
 from fem.run import FemMatrix, FemPart, FemRun, fem_sized
 from fem.words import (
-    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_FOLDED, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
     FE_ADVECTION, FE_ADVECTION_PULL, FE_CSR_ORDER, FE_CSR_RANGE,
     FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_GRID_CELLS, FE_GRID_POINTS, FE_MASS,
     FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
@@ -61,13 +59,6 @@ from operators.words import HELD_SPARSE, OperatorView, operator_held, operator_m
 from optimize.fn_shared import opt_objective_plan
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_NIN, UH_OUTN, uh_in_size
-
-comptime FEM_FN_ABI = "mojolearn.fem.functions.v1"
-comptime FEM_FN_OPERATION_COUNT = 14
-comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime FEM_FN_ADDRESSES = 15
-comptime FEM_FN_INTS = 165
-comptime FEM_FN_FLOATS = 1
 
 comptime FEM_CREATE_INTERVAL = 0
 comptime FEM_CREATE_RECTANGLE = 1
@@ -115,6 +106,35 @@ comptime _Q_COMPONENT = 162
 comptime _Q_RULE = 163
 comptime _Q_ANSWERS = 164
 
+# what the functions of a form given as a program read beside those (fem/form_entry.mojo; module note)
+comptime _A_STATE = 15
+comptime _A_FIELDS = 16
+comptime _A_GEOMETRY = 17
+comptime _A_ALONG = 18
+comptime _A_SPACES = 19
+comptime _A_PLACES = 20
+comptime _A_CELLS_TO = 21
+comptime _A_POINTS_TO = 22
+comptime _A_PATH = 23
+comptime _Q_BOUNDARY_PROGRAM = 270
+comptime _Q_INTERIOR_PROGRAM = 271
+comptime _Q_PRECONDITIONER_PROGRAM = 272
+comptime _Q_ELEMENT = 273
+comptime _Q_FIELDS_ON = 274
+comptime _Q_LINEAR_SOLVER = 275
+comptime _Q_PRECONDITIONER = 276
+comptime _Q_MAXITER = 277
+comptime _Q_LINEAR_MAXITER = 278
+comptime _Q_METHOD = 279
+comptime _Q_PATH_COUNT = 280
+comptime _Q_FORMAT = 281
+comptime _Q_EDGE = 282
+comptime _F_RTOL = 0
+comptime _F_ATOL = 1
+comptime _F_XTOL = 2
+comptime _F_LINEAR_RTOL = 3
+comptime _F_THETA = 4
+
 #: the forms (the schema's codes)
 comptime _F_MASS = 0
 comptime _F_STIFFNESS = 1
@@ -132,9 +152,15 @@ def _refused(who: String, text: String) -> Error:
     return Error("ValueError: mojolearn.fem." + who + ": " + text)
 
 
+@always_inline
+def _ints_of(k: Int) -> Int:
+    """Where array k's numbers stand among the ints: its dtype word, its rank, its extents."""
+    return 10 * k if k < _A_STATE else 170 + 10 * (k - _A_STATE)
+
+
 def _arr(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
     """Array k of the request (module note)."""
-    return fn_array(a, q, k, 10 * k + 1, 10 * k)
+    return fn_array(a, q, k, _ints_of(k) + 1, _ints_of(k))
 
 
 def _checked(mut r: FemRun, who: String) raises:
@@ -165,6 +191,16 @@ def _checked(mut r: FemRun, who: String) raises:
         raise _refused(who, "dofs names an unknown twice")
     if flags[FB_UNUSED] != 0:
         raise _refused(who, "a point is no cell's vertex: its unknown would have an empty row in every matrix; leave it out")
+    if flags[FB_FOLDED] != 0:
+        raise _refused(who, "more than two cells have one facet: a form between cells has two sides")
+
+
+def _degree_checked(who: String, kind: Int, degree: Int) raises:
+    """An element there is: degree 1 or 2, and 3 on a simplex."""
+    if degree < 1 or degree > 3:
+        raise _refused(who, "degree is 1, 2 or 3, got " + String(degree))
+    if degree == 3 and not fem_is_simplex(kind):
+        raise _refused(who, "degree 3 is an element of intervals, triangles and tetrahedra; " + fem_kind_name(kind) + " cells have 1 and 2")
 
 
 def _by_vertices(a: FnIntPtr, q: FnIntPtr, k: Int, vertices: Int, cells: Int) raises -> Bool:
@@ -217,8 +253,7 @@ def _open(a: FnIntPtr, q: FnIntPtr, who: String, degree: Int, bs: Int) raises ->
                        + " and points " + String(d))
     if vertices < 1 or count < 1:
         raise _refused(who, "a mesh has at least one vertex and one cell")
-    if degree < 1 or degree > 2:
-        raise _refused(who, "degree is 1 or 2, got " + String(degree))
+    _degree_checked(who, kind, degree)
     if bs < 1 or bs > 8:
         raise _refused(who, "block_size is from 1 to 8, got " + String(bs))
     fem_sized(who, vertices * d)
@@ -440,24 +475,31 @@ def _refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 # ---------------------------------------------------------------- the spaces
 
 
-def _space(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String, degree: Int) raises:
-    """The element's nodes on every cell: the caller's dofmap, the cells' own vertices (degree 1), or numbered here."""
+def _dofmap_given(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String, nb: Int) raises -> Tuple[Int, Int]:
+    """(the caller's dofmap of `nb` nodes a cell in the arena, checked (-1: none was given), its nodes)."""
     var given = _arr(a, q, _A_DOFMAP)
     var given_there = on_device_array(given)
+    if not given.given():
+        return (-1, 0)
     var cells = r.get(FQ_CELLS_N)
-    if given.given():
-        if given.rank() != 2 or given.dims[0] != cells or given.dims[1] != r.nb:
-            raise _refused(who, "dofmap holds the " + String(r.nb) + " nodes of each of the " + String(cells)
-                           + " cells, as fem.function_space answers it")
-        var at = r.take(given.address, cells * r.nb, given_there)
-        r.step[FE_CHECK_INDEX](cells, 2 * cells * r.nb, at, r.nb, 2147483647)
-        var most = r.zeros(1)
-        r.step[FE_MOST](cells * r.nb, cells * r.nb, at, most)
-        var nodes = Int(r.m.run.ints(most, 1)[0]) + 1
-        fem_sized(who, nodes * r.get(FQ_BS))
-        r.set(FQ_DOFMAP, at)
-        r.set(FQ_NODES_N, nodes)
-    elif degree == 2:
+    if given.rank() != 2 or given.dims[0] != cells or given.dims[1] != nb:
+        raise _refused(who, "dofmap holds the " + String(nb) + " nodes of each of the " + String(cells)
+                       + " cells, as fem.function_space answers it")
+    var at = r.take(given.address, cells * nb, given_there)
+    r.step[FE_CHECK_INDEX](cells, 2 * cells * nb, at, nb, 2147483647)
+    var most = r.zeros(1)
+    r.step[FE_MOST](cells * nb, cells * nb, at, most)
+    return (at, Int(r.m.run.ints(most, 1)[0]) + 1)
+
+
+def _space(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String, degree: Int) raises:
+    """The element's nodes on every cell: the caller's dofmap, the cells' own vertices (degree 1), or numbered here."""
+    var given = _dofmap_given(r, a, q, who, r.nb)
+    if given[0] >= 0:
+        fem_sized(who, given[1] * r.get(FQ_BS))
+        r.set(FQ_DOFMAP, given[0])
+        r.set(FQ_NODES_N, given[1])
+    elif degree >= 2:
         r.number()
         _ = r.nodes()
 
@@ -468,7 +510,7 @@ def _function_space(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var r = _open(a, q, who, degree, 1)
     var cells = r.get(FQ_CELLS_N)
     var count = r.get(FQ_VERTS_N)
-    if degree == 2:
+    if degree >= 2:
         r.number()
         count = r.nodes()
     var points = r.node_points()
@@ -486,6 +528,12 @@ def _function_space(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
 def _tagged(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
     """The facets a boundary form or locate_dofs reads: those with the tag, or all of those given."""
+    var asked = _tag_asked(r, a, q, who)
+    r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), asked[0], asked[1])
+
+
+def _tag_asked(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises -> Tuple[Int, Bool]:
+    """The caller's facets in the arena; (the tag asked for, whether every facet counts)."""
     if not _given_facets(r, a, q, who):
         raise _refused(who, "facets is needed: the facets of the boundary, as fem.create_mesh answers them")
     var every = q[unsafe_offset=_Q_TAG_GIVEN] == 0
@@ -494,7 +542,7 @@ def _tagged(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
     var tag = 0 if every else q[unsafe_offset=_Q_TAG]
     if tag < -2147483648 or tag > 2147483647:  # (it is compared as an int32 word)
         raise _refused(who, "tag is a number facet_tags can hold, an int32, got " + String(tag))
-    r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), tag, every)
+    return (tag, every)
 
 
 def _locate(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -551,8 +599,7 @@ def _tabulate(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var degree = q[unsafe_offset=_Q_DEGREE]
     if kind < 0:
         raise _refused(who, "cell_type is needed")
-    if degree < 1 or degree > 2:
-        raise _refused(who, "degree is 1 or 2, got " + String(degree))
+    _degree_checked(who, kind, degree)
     var d = fem_dim(kind)
     var x = _arr(a, q, _A_POINTS)
     var x_there = on_device_array(x)
@@ -974,43 +1021,28 @@ def _dirichlet(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
-def fem_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
-                    sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of "mojolearn.fem.functions.v1" (module note)."""
-    try:
-        if na != FEM_FN_ADDRESSES or np != FEM_FN_INTS or nf != FEM_FN_FLOATS or not aa or not pp or not ff or not result:
-            raise Error("RuntimeError: mojolearn.fem entry: the request layout differs")
-        if operation < 0 or operation >= FEM_FN_OPERATION_COUNT:
-            raise Error("RuntimeError: mojolearn.fem entry: unknown operation " + String(operation))
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var handle: Int
-        if operation <= FEM_CREATE_BOX:
-            handle = _create(operation, a, q)
-        elif operation == FEM_CREATE_MESH:
-            handle = _create_mesh(a, q)
-        elif operation == FEM_REFINE:
-            handle = _refine(a, q)
-        elif operation == FEM_FUNCTION_SPACE:
-            handle = _function_space(a, q)
-        elif operation == FEM_LOCATE_DOFS:
-            handle = _locate(a, q)
-        elif operation == FEM_QUADRATURE:
-            handle = _quadrature(q)
-        elif operation == FEM_TABULATE:
-            handle = _tabulate(a, q)
-        elif operation == FEM_ASSEMBLE_MATRIX:
-            handle = _assemble_matrix(a, q)
-        elif operation == FEM_ASSEMBLE_VECTOR:
-            handle = _assemble_vector(a, q)
-        elif operation == FEM_ASSEMBLE_OPERATOR:
-            handle = _assemble_operator(a, q)
-        elif operation == FEM_ASSEMBLE_VJP:
-            handle = _assemble_vjp(a, q)
-        else:
-            handle = _dirichlet(a, q)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
-        return 0
-    except error:
-        native_descriptor_report(error, context, sink)
-        return 1
+def fem_named_call(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """The RESULT of one of this file's operations (fem/table_entry.mojo calls it, which has checked the request's layout)."""
+    if operation <= FEM_CREATE_BOX:
+        return _create(operation, a, q)
+    if operation == FEM_CREATE_MESH:
+        return _create_mesh(a, q)
+    if operation == FEM_REFINE:
+        return _refine(a, q)
+    if operation == FEM_FUNCTION_SPACE:
+        return _function_space(a, q)
+    if operation == FEM_LOCATE_DOFS:
+        return _locate(a, q)
+    if operation == FEM_QUADRATURE:
+        return _quadrature(q)
+    if operation == FEM_TABULATE:
+        return _tabulate(a, q)
+    if operation == FEM_ASSEMBLE_MATRIX:
+        return _assemble_matrix(a, q)
+    if operation == FEM_ASSEMBLE_VECTOR:
+        return _assemble_vector(a, q)
+    if operation == FEM_ASSEMBLE_OPERATOR:
+        return _assemble_operator(a, q)
+    if operation == FEM_ASSEMBLE_VJP:
+        return _assemble_vjp(a, q)
+    return _dirichlet(a, q)
