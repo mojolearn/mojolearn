@@ -1355,8 +1355,8 @@ signal.filtfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.
 signal.sosfiltfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
 signal.lfilter	->zf	undecided	zi's shape: x's, the axis max(len(a), len(b)) - 1 long	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
 signal.sosfilt	->zf	undecided	zi's shape: the sections, and x's shape with the axis 2 long	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
-signal.upfirdn	->y	undecided	x's shape, the axis as long as the filter and the rates up and down make it	signal/fn_entry.mojo	var n_out = sig_output_len(taps.count, sig.n, up, down)
-signal.resample_poly	->y	undecided	x's shape, the axis about up / down times as long	signal/fn_entry.mojo	var y = _out(a, 0, sig.with_axis(plan.n_out))
+signal.upfirdn	->y	undecided	x's shape, the axis ((n - 1) * up + len(h) - 1) // down + 1 long	signal/fn_entry.mojo	var n_out = sig_output_len(taps.count, sig.n, up, down)
+signal.resample_poly	->y	undecided	x's shape, the axis n * up / down long, rounded up	signal/fn_entry.mojo	var y = _out(a, 0, sig.with_axis(plan.n_out))
 signal.decimate	->y	undecided	x's shape, the axis (n + q - 1) // q long	signal/fn_entry.mojo	var n_out = (sig.n + down - 1) // down
 signal.upfirdn	up	minimum	1	signal/fn_entry.mojo	Both up and down must be >= 1
 signal.upfirdn	down	minimum	1	signal/fn_entry.mojo	Both up and down must be >= 1
@@ -1397,9 +1397,9 @@ signal.coherence	->f	shape	[frequencies]	signal/fn_entry.mojo	device_words_copy(
 signal.coherence	->Cxy	undecided	the broadcast of x and y but for the axis, which is as long as f	signal/fn_entry.mojo	operands could not be broadcast together: mojolearn.signal.coherence takes x and y
 signal.istft	->t	undecided	as long as x's first axis: the count of its samples where Zxx is one signal's	signal/fn_entry.mojo	var tlen = shape[0]
 signal.istft	->x	undecided	Zxx's axes before its last two, and behind them the count of samples	signal/fn_entry.mojo	shape.append(n_out)
-signal.dwt	->cA	undecided	data's shape, the axis as long as the wavelet and the mode make it	signal/fn_entry.mojo	var ca = _out(a, 0, sig.with_axis(n_out))
-signal.dwt	->cD	undecided	data's shape, the axis as long as the wavelet and the mode make it	signal/fn_entry.mojo	var cd = _out(a, 1, sig.with_axis(n_out))
-signal.idwt	->y	undecided	the coefficients' shape, the axis as long as the wavelet and the mode make it	signal/fn_entry.mojo	var y = _out(a, 0, one.with_axis(full))
+signal.dwt	->cA	undecided	data's shape, the axis (n + f - 1) // 2 long for a wavelet of f taps, (n + 1) // 2 under mode='periodization'	signal/fn_entry.mojo	var ca = _out(a, 0, sig.with_axis(n_out))
+signal.dwt	->cD	undecided	data's shape, the axis (n + f - 1) // 2 long for a wavelet of f taps, (n + 1) // 2 under mode='periodization'	signal/fn_entry.mojo	var cd = _out(a, 1, sig.with_axis(n_out))
+signal.idwt	->y	undecided	the coefficients' shape, the axis 2 * n - f + 2 long for a wavelet of f taps, 2 * n under mode='periodization'	signal/fn_entry.mojo	var y = _out(a, 0, one.with_axis(full))
 signal.wavedec	->coeffs	undecided	a list, each of data's shape with its own length along the axis	signal/fn_entry.mojo	each of data's shape with its own length along the axis
 signal.waverec	->out	undecided	the coefficients' shape, the axis as long as the last level makes it	signal/fn_entry.mojo	shape[d_axis] = full
 signal.waverec	coeffs	undecided	a list, each of one shape but for the axis	signal/fn_entry.mojo	coefficient shape mismatch
@@ -3394,7 +3394,7 @@ pde.shallow_water	hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	h, hu and hv must have 
 pde.shallow_water	->h	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("h"), MEMBER_F32, h, False))
 pde.shallow_water	->hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hu"), MEMBER_F32, h, False))
 pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hv"), MEMBER_F32, h, False))
-pde.*	coefficient	undecided	u0's shape, or, where one rate for each direction is taken, that with an axis of the directions in front	pde/pde_run.mojocoefficient has shape
+pde.*	coefficient	undecided	u0's shape, or, where one rate for each direction is taken, that with an axis of the directions in front	pde/pde_run.mojo	coefficient has shape
 pde.*_backward	grad	undecided	u0's shape	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
 pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
 pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
