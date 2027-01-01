@@ -707,7 +707,7 @@ def test_what_is_wrong_in_the_solvers_tables_is_said():
 
 # ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write
 
-VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378", "w1420")
+VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378", "w1420", "w1428")
                 for test in json.loads((ROOT / ("src/core/schema/verify_lanes.d/catalog_%s.json" % name)).read_text())["lanes"]]
 
 
@@ -715,7 +715,7 @@ def test_the_pairs_of_families_state_the_shapes_of_the_tables():
     """The verify tests of lane w1420 judge compositions by entries written by hand: what the two tables state of an operation is what its
     entry there says."""
     facts, session, held = C.read_call_facts(ROOT / C.CALL_TABLE), C.read_session_operations(ROOT / C.SESSION_TABLE), set()
-    lines = {line for test in VERIFY_TESTS if ".w1420." in test["lane"]  # (an operation may have another entry in another test)
+    lines = {line for test in VERIFY_TESTS if test["lane"].split(".")[1] in ("w1420", "w1428")  # (an operation may have another entry in another test)
              for f in test["verify"]["files"] if f["name"].startswith("shards/") for line in f["text"].split("\n")[:-1]}
     for entry in map(json.loads, sorted(lines)):
         path = entry["path"]

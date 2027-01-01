@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -630,3 +630,3 @@
+     for f in range(which + 1, len(forms)):  # small-loop(a shape's forms)
+-        if _has_numbers(forms[f], t.dims) and not _has_numbers(forms[which], t.dims):
++        if f < 0 and _has_numbers(forms[f], t.dims):  # SABOTAGE (w1428-column-refused)
+             which = f

@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -304,3 +304,3 @@
+                             + " and " + String(dims[k]) + " long there")
+-            if not gone[k] and (rule == "one_shape" or rule == "but_along"):
++            if not gone[k] and rule == "none":  # SABOTAGE (w1428-shape-apart-unheld)
+                 raise Error("the samples must have one shape except along axis, got " + shape_text(given[0]) + " and " + shape_text(given[t]))

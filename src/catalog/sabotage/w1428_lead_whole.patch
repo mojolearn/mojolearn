@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -844,3 +844,3 @@
+                     return
+-                if rule == "lead":
++                if rule == "none":  # SABOTAGE (w1428-lead-whole)
+                     shapes.append(_leading(json_string(op.doc, json_member(op.doc, json_item(op.doc, parameters, k), "shape")),
