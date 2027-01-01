@@ -1,7 +1,10 @@
 diff --git a/stiff/steps_ark.mojo b/stiff/steps_ark.mojo
 --- a/stiff/steps_ark.mojo
 +++ b/stiff/steps_ark.mojo
-@@ -63,2 +63,2 @@
+@@ -63,5 +63,5 @@
  def ark_weight(j: Int) -> Float32:
 -    return ARK_GAMMA if j == 3 else ark_implicit(3, j)
 +    return ARK_GAMMA if j == 3 else ark_implicit(3, 0)  # SABOTAGE s11-ark-weight-misplaced
+
+
+ def ark_less(j: Int) -> Float32:

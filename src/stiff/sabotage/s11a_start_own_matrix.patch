@@ -1,0 +1,8 @@
+diff --git a/stiff/start.mojo b/stiff/start.mojo
+--- a/stiff/start.mojo
++++ b/stiff/start.mojo
+@@ -91,3 +91,3 @@
+         ops.sys.col.cells[Stretched](m, 1, StiffArgs(s0=h), StiffWords(a=r, b=r))
+-        if (not ops.sys.matrix(0, Float32(1), h, Float32(0), False, True)
++        if (not ops.sys.matrix(0, Float32(1), h, Float32(0), False, False)  # SABOTAGE s11a-start-own-matrix
+                 or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1)))):

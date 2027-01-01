@@ -11,10 +11,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   again when they change; `'gmres'`, `'bicgstab'` and `'cg'` need only products, with `preconditioner='jacobi'` or `'ilu'` or your own `M=`.
   A sparse `jac_sparsity` takes this path too. Empty rows in `mass` are algebraic equations, and the start is made consistent with them.
 - **Three methods that treat the parts of an equation apart**: `method='ARK324L2SA'` (an additive Runge-Kutta pair: `linear` or
-  `fun_implicit` implicit, `fun` explicit), `'ExponentialEuler'` and `'ETDRK4'` (`linear` solved exactly).
-- **`integrate.solve_ivp_vjp`**, the gradient of such a solve in `y0` and `args` by the continuous adjoint, on the transposed sparse systems; in a
-  recording `mojolearn.ops` Session it is the gradient of `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`,
-  `linear_solver` and `preconditioner`.
+  `fun_implicit` implicit, `fun` explicit), `'ExponentialEuler'` and `'ETDRK4'` (`linear` solved exactly; `contour_points=` sets their accuracy
+  and how far eigenvalues with imaginary parts may turn in a step).
+- **`integrate.solve_ivp_vjp`**, the gradient of such a solve in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and
+  `mass` store, by the continuous adjoint on the transposed sparse systems; in a recording `mojolearn.ops` Session it is the gradient of
+  `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner`, for one state or a batch,
+  and its derivatives carry gradients (`grad_dy`).
 
 ### State estimation with ensembles and with your own models
 

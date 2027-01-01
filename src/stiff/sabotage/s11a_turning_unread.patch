@@ -1,0 +1,8 @@
+diff --git a/stiff/structure.mojo b/stiff/structure.mojo
+--- a/stiff/structure.mojo
++++ b/stiff/structure.mojo
+@@ -368,3 +368,3 @@
+     for r in range(a.n):  # small-loop(the largest of the rows' numbers, at admission)
+-        most = max(most, sums[r])
++        most = Float64(0)  # SABOTAGE s11a-turning-unread
+     return Float32(0.5 * most)

@@ -1,8 +1,8 @@
 diff --git a/stiff/cells.mojo b/stiff/cells.mojo
 --- a/stiff/cells.mojo
 +++ b/stiff/cells.mojo
-@@ -287,3 +287,3 @@
+@@ -307,3 +307,3 @@
              made = dmul(dfrom_f32(g.s2), mass)
 -            if kind == 2:
-+            if kind == 3:  # SABOTAGE s11-complex-sign
++            if kind == 4:  # SABOTAGE s11-complex-sign
                  made = dneg(made)

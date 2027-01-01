@@ -252,8 +252,11 @@ print(res.y.max())   # close to 0.293
 * `mass` is a sparse matrix too. An empty row makes its equation algebraic, and the start is made consistent with it.
 * If `fun` couples the unknowns, `jac_sparsity` says which; it may be sparse.
 * `method="ARK324L2SA"` takes `linear` and `fun_implicit` implicitly and `fun` explicitly. `"ETDRK4"` and `"ExponentialEuler"` solve the
-  linear part exactly; they are for diffusion and other matrices with negative real eigenvalues.
-* `integrate.solve_ivp_vjp` answers the gradient in `y0` and `args`, and in a recording session `solve_ivp` carries it.
+  linear part exactly; they are for diffusion and other matrices with negative real eigenvalues. Where the eigenvalues have imaginary parts
+  too, the steps are kept short enough for them, and a larger `contour_points` (16, at most 32) allows longer ones.
+* `integrate.solve_ivp_vjp` answers the gradient in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and `mass` store.
+  In a recording session `solve_ivp` carries all of them.
+* `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner` too, for one state or a batch.
 
 ## Integrals of a function
 

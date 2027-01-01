@@ -1,13 +1,13 @@
-# Large stiff systems (lane S11, 2027-01-01; written, not compiled, not run)
+# Large stiff systems (lanes S11 and S11a, 2027-01-01; written, not compiled, not run)
 
 `integrate.solve_ivp` integrates `M y' = L y + f(t, y)`, one state of n unknowns or a batch with one structure, without a dense n x n
 array. The sources are `src/stiff/`, the unit `stiff`; `src/optimize/stiff_call.mojo` reads the calls.
 
 | public name | what it has here |
 |---|---|
-| `integrate.solve_ivp` | `linear` (L), `mass` (M), `fun_implicit`, `linear_solver`, `preconditioner`, `M` (a preconditioner of your own), a sparse `jac_sparsity`; methods `'BDF'`, `'Radau'`, `'ARK324L2SA'`, `'ExponentialEuler'`, `'ETDRK4'` |
-| `integrate.solve_ivp_vjp` | the gradient in `y0` and `args`; what a recorded `solve_ivp` of this form runs backward |
-| `integrate.forward_sensitivity` | `linear`, `jac_sparsity`, `linear_solver`, `preconditioner`: the state and its derivatives as one system |
+| `integrate.solve_ivp` | `linear` (L), `mass` (M), `fun_implicit`, `linear_solver`, `preconditioner`, `M` (a preconditioner of your own), a sparse `jac_sparsity`, `contour_points`; methods `'BDF'`, `'Radau'`, `'ARK324L2SA'`, `'ExponentialEuler'`, `'ETDRK4'` |
+| `integrate.solve_ivp_vjp` | the gradient in `y0` and `args`, with `matrix_gradients=True` in the stored numbers of `linear` and `mass`, and with `grad_dy` that of a loss on `forward_sensitivity`'s `dy`; what a recorded call of this form runs backward |
+| `integrate.forward_sensitivity` | `linear`, `jac_sparsity`, `linear_solver`, `preconditioner`: one state or a batch, each with its derivatives |
 
 ## When a call comes here
 
@@ -29,10 +29,12 @@ in `stiff_call.mojo` puts the dense step behind.
 ## The linear systems
 
 - **Sparse** (`linear_solver='sparse'`): the iteration matrix a M - b J has the union of the places of M, L and f's Jacobian. f's part is found by one
-  tangent sweep a group of columns that share no row (Curtis, Powell, Reid). Ordering and analysis are made once an integration, the
-  numbers when the step or the Jacobian changes. A batch is one block diagonal matrix, so its states share the analysis.
+  tangent sweep a group of columns that share no row (Curtis, Powell, Reid). Ordering and analysis are made once an integration for all matrices of one
+  structure (the real ones, and the complex ones), the numbers when the step or the Jacobian changes. A batch is one block diagonal matrix, so its states
+  share the analysis.
 - **Matrix-free** (`'gmres'`, `'bicgstab'`, `'cg'`): J v = L v + (df/dy) v, the program's exact tangent, no difference quotient. The iteration runs on
-  the scaled system and ends at 0.05 of Newton's own bound (Brown and Hindmarsh 1986), so it follows `rtol`. Preconditioners: `'jacobi'`, `'ilu'` or `M`.
+  the scaled system and ends at 0.05 of Newton's own bound (Brown and Hindmarsh 1986) for each state alone, times a number under the eigenvalues of
+  `mass`: it follows `rtol`, and multiplying an equation by a constant changes nothing. Preconditioners: `'jacobi'`, `'ilu'` or `M`.
 - `linear_solver=None` takes the factorization where every entry's place is known (a matrix, and a program that is pointwise or comes with
   `jac_sparsity`), else GMRES.
 - Radau's and the exponential methods' complex systems are solved as real ones of twice the order.
@@ -40,16 +42,21 @@ in `stiff_call.mojo` puts the dense step behind.
 ## Methods
 
 - `'ARK324L2SA'`: Kennedy and Carpenter's additive pair, order 3(2), four stages with one matrix. `linear` and `fun_implicit` are implicit, `fun` explicit.
-- `'ExponentialEuler'`, `'ETDRK4'` (Cox and Matthews): `linear` exactly. Each stage is one sweep over eight conjugate pairs of points on the parabola of
-  Weideman and Trefethen, a sparse complex solve a point; its error is 5e-8 where the spectrum of L lies on or near the negative real axis.
-- Empty rows of `mass` are algebraic equations (`'BDF'`, `'Radau'`). The start is made consistent by Brown, Hindmarsh and Petzold's iteration on the
-  matrix the steps use.
+- `'ExponentialEuler'`, `'ETDRK4'` (Cox and Matthews): `linear` exactly. Each stage is one sweep over the conjugate pairs of `contour_points` points
+  (16) on the parabola of Weideman and Trefethen, a sparse complex solve a pair; its error is 2.85^-16 = 5e-8 where the spectrum of L lies on the
+  negative real axis. Eigenvalues with an imaginary part must stay inside the contour: the steps are held to a bound made of the skew part of L
+  (`src/stiff/steps_etd.mojo` `contour_reach`), and more points allow longer ones. Of a `LinearOperator` no such bound is known.
+- Empty rows of `mass` are algebraic equations (`'BDF'`, `'Radau'`). The start is made consistent by Newton's iteration for the slopes and the algebraic
+  variables (Brown, Hindmarsh and Petzold's problem) on a matrix of the steps' places whose solution does not depend on how stiff the equation is.
 
 ## Gradients
 
 The continuous adjoint M^T da/ds = J^T a along the kept forward states, integrated by BDF, its systems the transposes. The gradient in `args` is the
-integral of (df/dargs)^T a by three Gauss points a step. It is the exact solution's gradient to `rtol`, not that of the steps taken. The stored
-numbers of `linear` and `mass` are constants: a coefficient to differentiate goes in `args`. Where `mass` has empty rows
+integral of (df/dargs)^T a by three Gauss points a step. It is the exact solution's gradient to `rtol`, not that of the steps taken, so
+`adjoint='discrete'` has no gradient here. The number of `linear` at (i, j) gets the integral of a_i y_j, that of `mass` the integral of -a_i y'_j: in the
+order the matrix stores them, and no n x n array is made for a sparse one. The derivatives S_j of `forward_sensitivity` have adjoints of their own; the
+state's adjoint gains the slope of their pullback along S_j, a program's second derivative and no Hessian. In a recording Session a tensor `linear` or
+`mass`, or the `data` of a sparse one, carries its gradient. Where `mass` has empty rows
 (index 1) a loss reads the algebraic variables y_a as functions of the others and of `args`: with G the algebraic equations, xi = -G_a^-T w_a gives
 the jump w_d + G_d^T xi of the adjoint and G_args^T xi beside the integral (`src/stiff/start.mojo` `adjoint_jump`), and the adjoint starts again consistently.
 
@@ -71,5 +78,5 @@ runs, in ascending order; the steps' decisions are made on the host from those n
 
 ## Tests
 
-`src/core/schema/verify_lanes.d/stiff_s11.json`, each value worked by hand beside it; thirteen faults in `src/stiff/sabotage/` and
+`src/core/schema/verify_lanes.d/stiff_s11.json` and `stiff_s11a.json`, each value worked by hand beside it; eighteen faults in `src/stiff/sabotage/` and
 `src/optimize/sabotage/s11_call_unrouted.patch`. Recipes: `recipes/fem_heat`, `recipes/reaction_diffusion_front`.
