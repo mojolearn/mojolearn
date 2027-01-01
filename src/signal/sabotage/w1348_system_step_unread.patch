@@ -1,0 +1,8 @@
+diff --git a/signal/systems_fn_entry.mojo b/signal/systems_fn_entry.mojo
+--- a/signal/systems_fn_entry.mojo
++++ b/signal/systems_fn_entry.mojo
+@@ -97,3 +97,3 @@ def _step_of(a: FnIntPtr, q: FnIntPtr) raises -> Float64:
+     var count = line_given(x, String("dt"))
+-    if count == 0:
++    if count >= 0:  # SABOTAGE w1348-sys-step-unread: every system is a continuous one
+         return 0.0

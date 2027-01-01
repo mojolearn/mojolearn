@@ -74,7 +74,7 @@
       "name": "system_tf",
       "doc": "A transfer function as TransferFunction holds it: normalize's, the denominator's first coefficient 1, one numerator a vector and several one a row. Example: system_tf([2, 4], [2, 6]) is ([1, 2], [1, 3]).",
       "signature": ["num", "den", "*", "dt", "device"],
-      "entry": {"operation": 1}, "arrays": [{"like": "num", "optional": false}, {"like": "den", "optional": false}, "dt"], "params": ["device"],
+      "entry": {"operation": 1}, "arrays": [{"like": "num", "optional": false}, {"like": "den", "optional": false}, {"like": "dt", "doc": "The system's step, one positive number, or None or 0 for a continuous one. It is checked and changes neither polynomial."}], "params": ["device"],
       "outputs": [{"name": "num", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "den", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
     },
     {
@@ -194,43 +194,43 @@
       "name": "system_scaled",
       "doc": "A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r).",
       "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 0}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 0}], "arrays": ["K", "A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     },
     {
       "name": "system_scaled_output",
       "doc": "A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q).",
       "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 1}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 1}], "arrays": ["K", "A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     },
     {
       "name": "system_divided",
       "doc": "A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k.",
       "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 2}], "arrays": [{"like": "K", "doc": "A number."}, "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 2}], "arrays": [{"like": "K", "doc": "A number."}, "A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     },
     {
       "name": "system_offset",
       "doc": "A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output).",
       "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 0}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 0}], "arrays": ["K", "A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     },
     {
       "name": "system_offset_less",
       "doc": "A state-space system less a gain, SciPy's sys - K: D - K.",
       "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 1}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 1}], "arrays": ["K", "A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     },
     {
       "name": "system_offset_from",
       "doc": "A gain less a state-space system, SciPy's K - sys: -C and K - D.",
       "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 2}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 2}], "arrays": ["K", "A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     },
     {
       "name": "system_negated",
       "doc": "A state-space system with its output's sign changed, SciPy's -sys: -C and -D.",
       "signature": ["*", "A", "B", "C", "D", "dt", "device"],
-      "entry": {"operation": 17}, "arrays": ["A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+      "entry": {"operation": 17}, "arrays": ["A", "B", "C", "D", {"like": "dt", "doc": "The system's step, which changes none of these matrices."}], "params": ["device"], "outputs": {"like": "system_series"}
     }
   ],
   "objects": [
