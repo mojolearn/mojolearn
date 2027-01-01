@@ -1,7 +1,7 @@
 diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 --- a/glm/linear_member.mojo
 +++ b/glm/linear_member.mojo
-@@ -1594,7 +1594,7 @@
+@@ -1648,7 +1648,7 @@
              var tol = 0.0
              if kinds[i] == _CHOL_TARGETS:
                  var named = Int(fit_option(call, _FIT_OPTION_SOLVER))

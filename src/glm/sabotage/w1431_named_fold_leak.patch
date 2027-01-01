@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -1770,7 +1770,7 @@
+         var group = -1
+         for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+             if (solvers[leads[k]] == solver and centers[leads[k]] == centers[i]
+-                    and _members_alike_w(member_members_call(request, leads[k]), call)):
++                    and True):  # SABOTAGE w1431-named-fold-leak (lane w1431): every member of a named solver's request is taken for a member of the first fold's group and is fitted on that fold's rows, targets and weights
+                 group = k
+                 break
+         if group < 0:

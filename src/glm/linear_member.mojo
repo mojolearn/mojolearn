@@ -146,6 +146,7 @@ from glm.ridge_named_run import (
     RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SAGA, RIDGE_SOLVER_SVD,
     ridge_named_run, ridge_named_there, ridge_solver_named, ridge_steps_cut,
 )
+from glm.ridge_named_run import ridge_named_members_run  # lane w1431: a fold group's members over one preparation
 # audit w1107a: LinearRegression's rank_ and singular_
 from glm.linear_fit_types import LF_FACTOR, LinearFactor
 from glm.linear_model_state import (
@@ -343,7 +344,12 @@ def _fit(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointe
     _fit_whole(slot, call)
 
 
-def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin],
+               gather: Int = 0) raises:
+    """`gather` (lane w1431): 0, a fit. Else the address of a `_NamedKept`: a fit by a NAMED solver is made ready by
+    every statement below and `_fit_named`'s, and its request is KEPT there, not run (`_fit_members_named` runs it with
+    its fold group's over one preparation, and then `_named_done`); any other fit is refused. One compare a lone fit
+    that names no solver."""
     var estimator = _name(slot[].ridge)
     var route = call[].route
     var rows = call[].x.rows
@@ -406,13 +412,15 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
                 member_w_home(call, w_words)
                 weights = call[].weights.data
         slot[].code = named if slot[].ridge else RIDGE_SOLVER_AUTO  # (solver_ is Ridge's, as below)
-        _fit_named(slot, call, weights, named, home)
+        _fit_named(slot, call, weights, named, home, gather)
         _ = len(y_words)
         _ = len(w_words)
         if home:
             member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_HOME,
                               Float64(RIDGE_HOME_RIDGE if slot[].ridge else RIDGE_HOME_LINEAR), Float64(named))
         return
+    if gather != 0:
+        raise Error("RuntimeError: mojolearn: only a fit by a named solver is made ready for a request of several")
     if (weights != 0 and (call[].y.data < 0 or weights < 0)
             and (slot[].ridge or call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO)):
         var parts = MemberBlockParts()
@@ -605,9 +613,48 @@ def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     _fitted_targets(slot, call, targets, cols)
 
 
+struct _NamedKept(Movable):
+    """One member's fit by a named solver, made ready by `_fit_whole` and `_fit_named` and NOT run (lane w1431,
+    `_fit_members_named`): the lone fit's own request and settings, kept until its fold group's run returned."""
+    var ready: Bool
+    var request: LinearFitRequest
+    var solver: Int
+    var targets: Int
+    var most: Int
+    var seed: Int
+    var tol: Float64
+
+    def __init__(out self):
+        self.ready = False
+        self.request = LinearFitRequest(0, 0, 0, 0, 0, 0, 0, False, 0.0)
+        self.solver = 0
+        self.targets = 0
+        self.most = 0
+        self.seed = 0
+        self.tol = 0.0
+
+
+def _named_done(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
+                call: MutPointer[MemberCall, MutUntrackedOrigin], solver: Int, most: Int, rows: Int, cols: Int,
+                targets: Int, mut singular: List[Float32]) raises:
+    """What `_fit_named` does once its solver wrote the coefficients, the intercepts and `slot.iterations`: the notice
+    of a 'sag' / 'saga' fit max_iter cut, LinearRegression's factor (`singular`: the values 'svd' factored by), the
+    fitted state. One body for a lone fit and for a member of a request of several (`_fit_members_named`)."""
+    if ridge_steps_cut(solver, slot[].iterations, most):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER, 0.0, 0.0)
+    if not slot[].ridge:
+        slot[].factor.form = LINEAR_FACTOR_VALUES
+        slot[].factor.side = min(rows, cols)
+        slot[].factor.cut = fit_option(call, _FIT_OPTION_CUT)
+        swap(slot[].factor.words, singular)
+    _fitted_targets(slot, call, targets, cols)
+
+
 def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
-               call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int, solver: Int, home: Bool) raises:
-    """Ridge by the solver the caller names, 'svd', 'lsqr' or 'sparse_cg' (glm/ridge_named_run.mojo; lane w768a), on any
+               call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int, solver: Int, home: Bool,
+               gather: Int = 0) raises:
+    """`gather`: `_fit_whole`'s (0: a fit).
+    Ridge by the solver the caller names, 'svd', 'lsqr' or 'sparse_cg' (glm/ridge_named_run.mojo; lane w768a), on any
     target count; LinearRegression on several targets by 'svd' without a penalty (lane w935a). `home` (lane w1090h): the
     solver takes host words here ('lsqr'; `_fit_whole` asked `ridge_named_there`), so a fold's or a hand-off's X (THE FOLD
     X WORD) is read out of its slot once, as its y and weights were by the caller; otherwise X, y and the weights go on as
@@ -640,18 +687,25 @@ def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     # tolerance. The singular values it factors by are singular_: the decomposition's own words, moved here)
     var singular = List[Float32]()
     var most = Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0
+    if gather != 0:
+        # (lane w1431) a member of a request of several: the request is its fold group's run's now. A member whose
+        # rows came home for its solver (`home`) is its lone fit's: the copy is this call's
+        if home or not slot[].ridge:
+            raise Error("RuntimeError: mojolearn: this named fit is not made ready for a request of several")
+        var kept = MutPointer[_NamedKept, MutUntrackedOrigin](unsafe_from_address=gather)
+        kept[].request = request.copy()
+        kept[].solver = solver
+        kept[].targets = targets
+        kept[].most = most
+        kept[].seed = Int(fit_option(call, _FIT_OPTION_SEED))
+        kept[].tol = fit_option(call, _FIT_OPTION_TOL)
+        kept[].ready = True
+        return
     ridge_named_run(solver, call[].route, request, targets, Int(slot[].intercepts.unsafe_ptr()),
                     most, fit_option(call, _FIT_OPTION_TOL),
                     slot[].iterations, singular, Int(fit_option(call, _FIT_OPTION_SEED)) if slot[].ridge else 0)
-    if ridge_steps_cut(solver, slot[].iterations, most):
-        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER, 0.0, 0.0)
-    if not slot[].ridge:
-        slot[].factor.form = LINEAR_FACTOR_VALUES
-        slot[].factor.side = min(rows, cols)
-        slot[].factor.cut = fit_option(call, _FIT_OPTION_CUT)
-        swap(slot[].factor.words, singular)
     _ = len(held)  # read through its address above
-    _fitted_targets(slot, call, targets, cols)
+    _named_done(slot, call, solver, most, rows, cols, targets, singular)
 
 
 def _fitted_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
@@ -1650,11 +1704,246 @@ def _chol_run(request: MembersAt, route: DeviceRoute, estimator: String, from_gr
     _ = len(ridge.status)
 
 
+# ---------------------------------------------------------------- several members, a named solver's (lane w1431)
+def _named_shape(call: MutPointer[MemberCall, MutUntrackedOrigin], slot_x: Bool, mut solver: Int) -> Int:
+    """Whether `_fit_members_named` fits this member, and by which of the three forms of `_fit` (_MEMBERS_*): a Ridge
+    whose lone fit is a named solver's ('svd', 'lsqr', 'sparse_cg', 'sag', 'saga': glm/ridge_named_run.mojo), not
+    positive, with no fit output. -1: anything else. `solver`: its code. No word of the call or the state is changed.
+    One store lookup."""
+    var address = 0
+    try:
+        address = _STORE.lookup(call[].state)
+    except:
+        return -1
+    var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=address)
+    if not slot[].ridge or call[].fit_output != 0 or call[].column_index.rows > 0:
+        return -1
+    if history_asked(call, _FIT_OPTION_POSITIVE):
+        return -1
+    solver = Int(fit_option(call, _FIT_OPTION_SOLVER))
+    if not ridge_solver_named(solver):
+        return -1
+    if member_is_handoff(call[].x):
+        return _MEMBERS_HANDED if slot_x and call[].row_index.rows == 0 else -1
+    if call[].row_index.rows > 0:
+        return _MEMBERS_INDEXED if slot_x else -1
+    return _MEMBERS_WHOLE
+
+
+def _fit_members_named(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """MEMBER_FIT_MEMBERS for the Ridge members whose lone fit is a named solver's (`_named_shape`): a fold group's
+    members over ONE preparation of its rows (glm/ridge_named_run.mojo `ridge_named_members_run`: of 'svd' one
+    factorization too, of 'sparse_cg' one matrix of the smaller side), each member's words its lone fit's.
+
+    THE FOLD GROUPS: members whose calls name the same rows, targets and weights (`_members_alike_w`), with the same
+    solver and fit_intercept. A group's rows are made ready ONCE on its first member's call by the statements of `_fit`
+    for its form (`_handoff_op`, `_fold_op`), and every member is then made ready by `_fit_whole` ITSELF over those
+    views (`gather`: every statement of a lone fit up to its solver's run, which is kept and not run): its request is
+    the lone fit's own. The first ready member's request gives the group's rows; X's deferred finite test is that
+    member's, once a group.
+    WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit_named` leaves it (`_named_done`); ALONE, where making it or
+    its group's rows ready refused, where the group's shared part refused, or where its own solve did (its lone fit
+    raises its own words); FAILED where a fold's slot was not freed.
+    THE WAITS: the iterative solves ('lsqr', 'sparse_cg', 'sag', 'saga') run one member after another (each is one
+    request of another entry); what a set saves is the preparation, the factorization and the Gram product, once a fold.
+    THE ROOM: a group after another, each group's rows given back before the next group's are taken.
+    Never refuses the whole request."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var estimator = _name(True)
+    var slot_x = _route_slot_x(carrier)
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var solvers = List[Int](length=count, fill=0)
+    var centers = List[Bool](length=count, fill=False)
+    var leads = List[Int]()  # per group: its first member
+    for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
+        var call = member_members_call(request, i)
+        var solver = 0
+        var shape = _named_shape(call, slot_x, solver)
+        if shape < 0:
+            continue
+        shapes[i] = shape
+        solvers[i] = solver
+        centers[i] = MutPointer[LinearMemberSlot, MutUntrackedOrigin](
+            unsafe_from_address=_STORE.lookup(call[].state))[].intercept
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+            if (solvers[leads[k]] == solver and centers[leads[k]] == centers[i]
+                    and _members_alike_w(member_members_call(request, leads[k]), call)):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            group = len(leads) - 1
+        group_of[i] = group
+    var groups = len(leads)
+    if groups == 0:
+        return
+    # THE ROOM: a group's rows are taken, read by its own shared run and given back before the next group's are taken:
+    # one fold's rows on the device at a time, as a lone fit holds
+    for g in range(groups):  # driver-loop: over the fold groups (each its own shared run)
+        _named_group(request, carrier[].route, estimator, leads[g], g, group_of, shapes[leads[g]], solvers[leads[g]])
+
+
+def _named_group(request: MembersAt, route: DeviceRoute, estimator: String, first: Int, group: Int,
+                 group_of: List[Int], shape: Int, solver: Int) raises:
+    """One fold group of `_fit_members_named`: its rows made ready on its first member's call, its members made ready
+    by `_fit_whole`, ONE shared run of the solver, their answers, its rows given back. `first`: its first member;
+    `shape`: its form (_MEMBERS_*)."""
+    var count = request[].count
+    var lead = member_members_call(request, first)
+    var fold = MemberFoldX()
+    var host_y = List[Float32]()
+    var host_w = List[Float32]()
+    var x0 = lead[].x
+    var y0 = lead[].y
+    var w0 = lead[].weights
+    var index0 = lead[].row_index
+    var keep = MemberHandoffSaved(x0, lead[].flags)
+    var entered = False
+    var ready = False
+    var takes = 0
+    try:
+        if shape == _MEMBERS_HANDED:
+            keep = member_handoff_enter(lead, estimator)
+            entered = True
+        elif shape == _MEMBERS_INDEXED:
+            # `_fold_op`'s statements: the fold's rows on the device, the targets and the weights through the index
+            member_fold_x_open(lead, fold, estimator)
+            takes += 1
+            lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+            if y0.rows > 0:
+                _dense(y0, "y", estimator)
+                if y0.rows != x0.rows:
+                    raise Error("ValueError: X and y have different numbers of rows")
+                host_y = List[Float32](unsafe_uninit_length=max(fold.rows * y0.cols, 1))
+                member_fold_take_f32(y0.data, fold.index, fold.rows, y0.cols, Int(host_y.unsafe_ptr()))
+                lead[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, y0.cols)
+            if w0.rows > 0:
+                member_weight_rows(w0, x0.rows, estimator)
+                host_w = List[Float32](unsafe_uninit_length=fold.rows)
+                member_fold_take_f32(w0.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
+                lead[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+            lead[].row_index = MemberMatrix()
+        ready = True
+    except:
+        pass  # (MEMBERS_ALONE: the group's members' lone fits say what is refused, or fit with the device to themselves)
+    # the group's views, as its first member's call holds them now; each member is made ready over them
+    var gx = lead[].x
+    var gy = lead[].y
+    var gw = lead[].weights
+    var gflags = lead[].flags
+    var kept = List[_NamedKept](capacity=count)
+    var order = List[Int](capacity=count)  # the run's members, by their numbers in the caller's
+    var order_at = List[Int](capacity=count)  # and by their places in `kept`
+    if ready:
+        for i in range(first, count):  # driver-loop: over the members (this group's, in the caller's order)
+            if group_of[i] != group:
+                continue
+            var call = member_members_call(request, i)
+            var cx = call[].x
+            var cy = call[].y
+            var cw = call[].weights
+            var cindex = call[].row_index
+            var cflags = call[].flags
+            call[].x = gx
+            call[].y = gy
+            call[].weights = gw
+            call[].row_index = MemberMatrix()
+            # (X's deferred finite test is made by the group's first ready member, once: the same rows)
+            call[].flags = gflags if len(order) == 0 else gflags & ~MEMBER_X_UNTESTED
+            kept.append(_NamedKept())
+            var j = len(kept) - 1
+            try:
+                var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
+                _fit_whole(slot, call, Int(Pointer(to=kept[j])))
+            except:
+                kept[j].ready = False  # (MEMBERS_ALONE: its lone fit raises its own words)
+            if i != first:
+                call[].x = cx
+                call[].y = cy
+                call[].weights = cw
+                call[].row_index = cindex
+            call[].flags = cflags if i != first else gflags
+            if kept[j].ready:
+                order.append(i)
+                order_at.append(j)
+    # ONE shared run: the preparation (and the factorization) once, each member's solve over it
+    var members = len(order)
+    var alphas = List[Float64](capacity=members)
+    var coefs = List[Int](capacity=members)
+    var intercepts = List[Int](capacity=members)
+    var mosts = List[Int](capacity=members)
+    var tols = List[Float64](capacity=members)
+    var seeds = List[Int](capacity=members)
+    var iterations = List[List[Float64]](capacity=members)
+    var fitted = List[Bool](length=members, fill=False)
+    for r in range(members):  # driver-loop: over the run's members (their requests' words)
+        var j = order_at[r]
+        var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](
+            unsafe_from_address=_STORE.lookup(member_members_call(request, order[r])[].state))
+        alphas.append(kept[j].request.alpha)
+        coefs.append(kept[j].request.coef)
+        intercepts.append(Int(slot[].intercepts.unsafe_ptr()))
+        mosts.append(kept[j].most)
+        tols.append(kept[j].tol)
+        seeds.append(kept[j].seed)
+        iterations.append(List[Float64]())
+    if members > 0:
+        try:
+            var source = order_at[0]
+            ridge_named_members_run(solver, route, kept[source].request, kept[source].targets, alphas, coefs,
+                                    intercepts, mosts, tols, seeds, iterations, fitted)
+        except:
+            for r in range(members):  # small-loop(the run's members: none is fitted; each lone fit says why)
+                fitted[r] = False
+    # the members' states
+    for r in range(members):  # driver-loop: over the run's members (their fitted states)
+        if not fitted[r]:
+            continue  # MEMBERS_ALONE: its lone fit
+        var i = order[r]
+        var j = order_at[r]
+        try:
+            var call = member_members_call(request, i)
+            var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
+            slot[].iterations = iterations[r].copy()
+            var none = List[Float32]()
+            _named_done(slot, call, solver, kept[j].most, kept[j].request.rows, kept[j].request.cols, kept[j].targets,
+                        none)
+            member_members_answer(request, i, MEMBERS_FITTED)
+        except error:
+            member_members_refuse(request, i, String(error))
+    # the group's rows given back (after the run: its operations read them)
+    if entered:
+        keep.restore(lead)
+    else:
+        lead[].x = x0
+        lead[].y = y0
+        lead[].weights = w0
+        lead[].row_index = index0
+    try:
+        member_fold_x_close(fold)
+    except error:
+        if ready:
+            for i in range(count):  # driver-loop: over the members (this group's, with its lone fit's words)
+                if group_of[i] == group:
+                    member_members_refuse(request, i, "RuntimeError: a " + estimator + " member's fold slot was not freed: "
+                                          + String(error))
+    request[].waits += takes
+    # read through their addresses by the run above
+    _ = len(kept)
+    _ = len(host_y)
+    _ = len(host_w)
+    _ = len(iterations)
+
+
 def _fit_members_both(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the centered-Gram request for the members whose lone fit is that
-    route (`_fit_members`), then the weighted entry's for those whose lone fit is its Cholesky (`_fit_members_chol`).
-    No member is named by both (`_members_shape`, `_chol_shape`); one that neither names stays MEMBERS_ALONE. Refuses the
-    whole operation only where neither request could be asked."""
+    route (`_fit_members`), then the weighted entry's for those whose lone fit is its Cholesky (`_fit_members_chol`),
+    then the named solvers' shared runs (`_fit_members_named`).
+    No member is named by two (`_members_shape`, `_chol_shape`, `_named_shape`); one that none names stays
+    MEMBERS_ALONE. Refuses the whole operation only where neither request could be asked."""
     var gram = True
     try:
         _fit_members(carrier)
@@ -1665,6 +1954,10 @@ def _fit_members_both(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raise
         _fit_members_chol(carrier)
     except:
         chol = False
+    try:
+        _fit_members_named(carrier)
+    except:
+        pass  # (its members' lone fits)
     if not gram and not chol:
         raise Error("TypeError: a Ridge member fits several members in one request only on a GPU route with the "
                     + "centered-Gram fit or the weighted solve")

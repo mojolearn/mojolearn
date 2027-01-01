@@ -1,7 +1,7 @@
 diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 --- a/glm/linear_member.mojo
 +++ b/glm/linear_member.mojo
-@@ -1262,7 +1262,7 @@
+@@ -1316,7 +1316,7 @@
                  continue
              var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=states[i])
              _members_begin(slot, col_counts[k])
@@ -10,7 +10,7 @@ diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
              order.append(i)
      # ONE request of the table: every group and member of the run
      var served = 1
-@@ -1604,7 +1604,7 @@
+@@ -1658,7 +1658,7 @@
                      cap = ridge_positive_cap(given_iter)
              _chol_begin(slot, kinds[i], code, col_counts[k], target_counts[k])
              results.append(List[Float32](length=ridge_fit_result_words(target_counts[k], col_counts[k]), fill=0.0))
