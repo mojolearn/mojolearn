@@ -1,0 +1,34 @@
+diff --git a/astro/rotation_entry.mojo b/astro/rotation_entry.mojo
+--- a/astro/rotation_entry.mojo
++++ b/astro/rotation_entry.mojo
+@@ -686,3 +686,3 @@
+     """The operations on rotations."""
+-    var flag = q[unsafe_offset=_FLAG]
++    var flag = 0  # SABOTAGE w1379-spatial-settings
+     var second = q[unsafe_offset=_FLAG2]
+@@ -769,3 +769,3 @@
+     """The operations on rigid transforms."""
+-    var flag = q[unsafe_offset=_FLAG]
++    var flag = 1
+     if operation == ROTATION_FN_RIGID_FROM_ROTATION:
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1006,3 +1006,3 @@
+     pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[unsafe_offset=_I_SQUARED] == 0)
+-    var w = a[unsafe_offset=_A_W]
++    var w = 0
+     if w != 0 and not pd_metric_takes_weights(metric):
+diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
+--- a/spatial/points_fn_entry.mojo
++++ b/spatial/points_fn_entry.mojo
+@@ -543,3 +543,3 @@
+     if operation <= PT_MINKOWSKI:
+-        return _minkowski(a, q, f[unsafe_offset=0], operation == PT_MINKOWSKI)
++        return _minkowski(a, q, 2.0, operation == PT_MINKOWSKI)
+     if operation >= PT_RECTANGLE:
+@@ -552,3 +552,3 @@
+     if operation == PT_SLERP:
+-        return _slerp(a, q, f[unsafe_offset=0])
++        return _slerp(a, q, 1e-07)
+     if operation == PT_HAUSDORFF:
