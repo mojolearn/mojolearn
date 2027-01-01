@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_vectors_entry.mojo b/x_prep/stats_vectors_entry.mojo
+--- a/x_prep/stats_vectors_entry.mojo
++++ b/x_prep/stats_vectors_entry.mojo
+@@ -147,7 +147,7 @@
+     for i in range(len(given)):  # small-loop(the size's axes)
+         if not (given[i] >= 0.0) or Float64(Int(given[i])) != given[i]:
+             raise Error("ValueError: size must be made of non-negative integers")
+-        shape.append(Int(given[i]))
++        shape.append(1)
+     return shape^
+
+

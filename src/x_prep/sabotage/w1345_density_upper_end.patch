@@ -1,0 +1,12 @@
+diff --git a/optimize/density_fn_entry.mojo b/optimize/density_fn_entry.mojo
+--- a/optimize/density_fn_entry.mojo
++++ b/optimize/density_fn_entry.mojo
+@@ -379,7 +379,7 @@
+                   or operation == _RVS)
+     if rooted and not (f[unsafe_offset=2] > 0.0):
+         raise Error("ValueError: " + where + ": xtol must be positive")
+-    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), dw(f[unsafe_offset=2]), seed]
++    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1] * 2.0), dw(f[unsafe_offset=2]), seed]
+     var d = _Density[C](plans^, program, second, slots, shape, sources, count, flags, settings^)
+     # ---- the parts of the elements (one unless they are many)
+     while d.part():  # driver-loop: over the parts of the elements

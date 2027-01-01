@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_bins_entry.mojo b/x_prep/stats_bins_entry.mojo
+--- a/x_prep/stats_bins_entry.mojo
++++ b/x_prep/stats_bins_entry.mojo
+@@ -345,7 +345,7 @@
+     var z: List[D64] = [sd_ndtri(dadd(D64_HALF, dmul(D64_HALF, dw(f[unsafe_offset=0]))))]
+     var o = prog.alloc(4 * n)
+     prep_program_stage(prog.program, SB_REACH, n, at[0], at[1], hazard, before, _words(prog, z), q[unsafe_offset=_Q_WORD],
+-                       1 if q[unsafe_offset=_Q_FLAG] != 0 else 0, o, o + 2 * n)
++                       1, o, o + 2 * n)
+     var names: List[String] = [String("low"), String("high")]
+     var dtypes: List[Int] = [FN_F64, FN_F64]
+     var fields = FnResult(names^, dtypes^)
