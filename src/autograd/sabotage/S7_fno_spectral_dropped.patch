@@ -1,0 +1,11 @@
+--- a/autograd/fno_layers.mojo
++++ b/autograd/fno_layers.mojo
+@@ -59,7 +59,7 @@
+     if skip == FNO_SKIP_IDENTITY:
+         layers.append(FnoLayer(FNO_ADD, hidden, hidden, entry))
+         return
+-    var main = len(layers) - 1
++    var main = entry  # SABOTAGE S7-fno-spectral-dropped
+     layers.append(FnoLayer(FNO_FROM, hidden, hidden, entry))
+     layers.append(FnoLayer(FNO_GATE if skip == FNO_SKIP_GATE else FNO_MAP, hidden, hidden))
+     layers.append(FnoLayer(FNO_ADD, hidden, hidden, main))

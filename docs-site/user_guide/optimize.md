@@ -263,6 +263,34 @@ them, with respect to the initial state, or many of them, `args` and `event_time
 matrix). An event whose value only touches zero has no derivative and is refused. `dae.solve_dae` and `dde.solve_dde` take the two as well,
 without a gradient.
 
+### Large stiff systems
+
+A differential equation on a grid or a mesh has many unknowns, and each depends on a few others. Give that part as a sparse matrix, `linear`, and
+only the rest as `fun`: `solve_ivp` integrates `mass y' = linear y + fun(t, y)` and makes no dense matrix.
+
+```python
+import numpy as np
+from mojolearn import integrate, sparse
+
+n = 400                                                                           # the heat equation on n inner points
+heat = sparse.diags([1.0, -2.0, 1.0], [-1, 0, 1], shape=(n, n), format="csr")
+start = np.sin(np.pi * np.arange(1, n + 1) / (n + 1))
+res = integrate.solve_ivp(None, (0, 2e4), start, method="BDF", t_eval=[2e4], rtol=1e-4, atol=1e-6, linear=heat)
+print(res.y.max())   # close to 0.293
+```
+
+* `linear_solver` is `'sparse'`, a factorization whose ordering is made once, or `'gmres'`, `'bicgstab'` or `'cg'`, which need only products:
+  `linear` may then be a `LinearOperator`. `preconditioner` is `'jacobi'` or `'ilu'`, or give your own as `M`.
+* `mass` is a sparse matrix too. An empty row makes its equation algebraic, and the start is made consistent with it.
+* If `fun` couples the unknowns, `jac_sparsity` says which; it may be sparse.
+* `method="ARK324L2SA"` takes `linear` and `fun_implicit` implicitly and `fun` explicitly. `"ETDRK4"` and `"ExponentialEuler"` solve the
+  linear part exactly; they are for diffusion and other matrices with negative real eigenvalues. Where the eigenvalues have imaginary parts
+  too, the steps are kept short enough for them, and a larger `contour_points` (16, at most 32) allows longer ones.
+* `integrate.solve_ivp_vjp` answers the gradient in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and `mass` store.
+  In a recording session `solve_ivp` carries all of them.
+* `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner` too, for one state or a batch.
+* A large state takes no `events`, `reset` or `event_times`: integrate from one reset to the next, a call each.
+
 ## Integrals of a function
 
 The integrand is a program too: its first inputs are the variables of integration, in SciPy's order, and its others take

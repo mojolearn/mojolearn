@@ -1,0 +1,10 @@
+--- a/autograd/pino_fit.mojo
++++ b/autograd/pino_fit.mojo
+@@ -385,6 +385,6 @@
+     for k in range(len(whole)):  # small-loop(the functions, the solutions, the weights)
+         ins.append(_first(s, whole[k], batch))
+     var u = _answered(s, plan, ws, ins[0])
+-    var loss = _mean_square(s, _rows_of(s, _residual(s, plan, equation, ws, ins[0], u, where)), 0, residual_weight)
++    var loss = _mean_square(s, _rows_of(s, _residual(s, plan, equation, ws, ins[0], u, where)), 0, Float32(0))  # SABOTAGE S7a-pino-equation-dropped
+     if y.given():
+         var missed = _rows_of(s, _op2(s, OPS_SUB, u, ins[1]))

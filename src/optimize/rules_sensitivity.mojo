@@ -38,6 +38,7 @@ from optimize.rules_hybrid_ivp import (
     hybrid_sweep,
 )
 from optimize.rules_solvers import FN_RULE_SENSITIVITY, _Asks, _answers, _ask_jacobian, _asks, _made, _output_named
+from optimize.rules_stiff_ivp import stiff_slopes_rule
 from optimize.sensitivity_program import event_record, event_slopes_record, event_values, sensitivity_record
 from usermodel.lower import UmRecord
 
@@ -50,6 +51,9 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild, extent: Int) raises -> Bo
     var root = rule_opened(call.arguments, doc)
     if root < 0:
         return False
+    if not (rule_absent(doc, root, "linear") and rule_absent(doc, root, "jac_sparsity") and rule_absent(doc, root, "linear_solver")
+            and rule_absent(doc, root, "preconditioner")):
+        return stiff_slopes_rule(call, r, doc, root)  # lanes S11, S11a: large states have no joined program, whose adjoint this is
     var program = rule_program_of(doc, root, String("fun"))
     var start_at = call.array("y0")
     var args_at = call.array("args")
@@ -616,4 +620,5 @@ def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' fields, and t_eval itself, of y and of dy, with "
                   + "rtol, atol and max_step given as numbers, and with reset or event_times those times too; the events of a batch of states that no event "
-                  + "resets have none")
+                  + "resets have none. With linear, jac_sparsity, linear_solver or preconditioner it is integrate.solve_ivp_vjp's: y0, args and the numbers "
+                  + "that linear stores")

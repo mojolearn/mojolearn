@@ -1,33 +1,64 @@
-# WHERE A FUNCTION IS ASKED FOR BY A NAME THAT IS NO LITERAL (tools/ops/front_names.py, module note 4e; lane w1435).
-# One row a call of function_find, verify_c_function_find or function_schema_find whose argument is not one literal, in
-# any module a library compiles: the staged module, the call's line of code (stripped, as tools/ops/mojo_code.py reads
-# it), what the name can be, and the reading that says so. Four columns, TAB between them.
+# WHERE A FUNCTION IS ASKED FOR BY A NAME THAT IS NO LITERAL (tools/ops/front_names.py, module note 4e; lane w1435, audit w1444).
+# One row a line of code, in any module a library compiles, that (1) calls function_find, verify_c_function_find,
+# function_schema_find or the C function mojolearn_function_find by its symbol with an argument that is not one literal, or
+# (2) joins two words over a bare "." or "_" in a module that makes the nodes of function calls. The staged module, the
+# line (stripped, as tools/ops/mojo_code.py reads it), how often the module holds that line, what the name can be, and the
+# reading that says so. Five columns, TAB between them.
 #   whole     the name is handed on as it was given: a whole word of the tests' data, of a literal of the code, of a
 #             schema file or of a packaged file. No piece of it is put together here or by a caller.
-#   names:a,b the call can make these names (put together from pieces): they are in every group's key
+#   pieces    the name may be put together at run time by whoever handed it here (a derivative rule: "stats." + law + ".pdf").
+#             Of its pieces one at least is a literal of the code that is the beginning of the path with its dot, its end
+#             from a "_" or a "." on, or what stands behind another path: front_names.py `joined_names` holds every path of
+#             such a literal in every group's key
+#   none      what the line makes is no function's name (a class's member, an array's, a mark, a row of a rule table)
+#   names:a,b the call can make these names (put together from other pieces): they are in every group's key
 #   every     the call can make any name: no group is keyed by names while this row stands
-# A call that is not here keeps every group's key whole and fails tools/tests/test_front_names.py. Write its row only
-# after reading where its argument comes from, up to the literal or the request that first holds it.
-capi/mojolearn_core_capi.mojo	_put(function, function_find(_c_text(name)))	whole	the C caller's text: mojolearn_function_find (the verify command's runner, which asks for the verify functions by literal names) and the same find handed to the units (core/verify_c.mojo verify_c_function_find: the rows below)
-core/function_route.mojo	var found = function_schema_find(name)	whole	function_find's own body: the name it was handed
-core/verify_run.mojo	var id = function_find(path)	whole	a call's function of a verify test (its row's text)
-core/verify_run.mojo	var id = function_find(name)	whole	the function that makes a state for a verify test (its row's text: a make's on_function)
-core/verify_run.mojo	id = function_find(lane.function_path)	whole	a function test's function path (its row's text)
-core/verify_run.mojo	id = function_find(lane.name)	whole	a function test named by its function's path (the test's own name)
-autograd/rule_rows.mojo	return verify_c_function_reads(verify_c_function_find(name), String(RULE_UNIT_OF)) - 1	whole	the rule door: the name of the function node whose rule is asked for, which the session was given when the node was made
-autograd/function_node.mojo	plan.function = verify_c_function_find(plan.name)	whole	a function node's own name, given to the session's call
-autograd/function_node.mojo	var made = fn_signature(verify_c_function_signature(verify_c_function_find(name)))	whole	the same name at the path's first call in a session
-autograd/function_rule_state.mojo	signature = verify_c_function_signature(verify_c_function_find(call.name))	whole	a recorded call's name: the node's, found when it was made
-autograd/program_calls.mojo	var function = verify_c_function_find(path)	whole	a call of a recorded program, by the path the program holds for it (the node's name)
-autograd/program_vmap.mojo	function = verify_c_function_find(path)	whole	a call of a recorded program, by the path the program holds for it
-autograd/program_vmap.mojo	var function = verify_c_function_find(path)	whole	a call of a recorded program, by the path the program holds for it
-optimize/rules_solvers.mojo	var solver = verify_c_function_find(call.name)	whole	the recorded call whose rule this is: its own name
-optimize/rules_sensitivity.mojo	if call.output >= verify_c_function_describe(verify_c_function_find(call.name), devices):	whole	the recorded call whose rule this is: its own name
-optimize/rules_sensitivity.mojo	var own = verify_c_function_find(call.name)	whole	the recorded call whose rule this is: its own name
-optimize/rules_implicit_ivp.mojo	if call.output == _output_named(verify_c_function_find(call.name), String("y")):	whole	the recorded call whose rule this is: its own name
-optimize/rules_implicit_ivp.mojo	var solver = verify_c_function_find(call.name)	whole	the recorded call whose rule this is: its own name
-optimize/rules_adjoint_ivp.mojo	var solver = verify_c_function_find(call.name)	whole	the recorded call whose rule this is: its own name
-optimize/rules_finders.mojo	var function = verify_c_function_find(call.name)	whole	the recorded call whose rule this is: its own name
-control/linear_run.mojo	return verify_c_function_find(self.name)	whole	a LibraryCall's name: the literal its maker was given (control/margins.mojo, horizon.mojo, reduction.mojo, linear_fn_entry.mojo; linear_run.mojo `called` and `function` hand on their caller's literal)
-metrics/silhouette_forms.mojo	var handle = verify_c_function_call(verify_c_function_find(name), keys, values, block.keys, block.datas, block.ranks,	whole	`_called`'s name: the two literals of this module (resample.resample_indices, metrics.pairwise_distances)
-formats/single_cell_exec.mojo	var id = verify_c_function_find(api)	whole	a workflow step's "api" word, copied from the step's row of the plan (formats/single_cell_plan.mojo: json_put of the row's own member)
+# A line that is not here, or that stands oftener than its row says, keeps every group's key whole and fails
+# tools/tests/test_front_names.py. Write its row, or raise its count, only after reading where its words come from, up to the
+# literal or the request that first holds them.
+capi/mojolearn_core_capi.mojo	_put(function, function_find(_c_text(name)))	2	pieces	the C caller's text: mojolearn_function_find (the verify command's runner, which asks for the verify functions by literal names) and the same find handed to the units (core/verify_c.mojo verify_c_function_find: the rows below)
+core/function_route.mojo	var found = function_schema_find(name)	1	pieces	function_find's own body: the name it was handed
+core/verify_run.mojo	var id = function_find(path)	1	whole	a call's function of a verify test (its row's text)
+core/verify_run.mojo	var id = function_find(name)	1	whole	the function that makes a state for a verify test (its row's text: a make's on_function)
+core/verify_run.mojo	id = function_find(lane.function_path)	1	whole	a function test's function path (its row's text)
+core/verify_run.mojo	id = function_find(lane.name)	1	whole	a function test named by its function's path (the test's own name)
+core/verify_documents.mojo	if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:	1	whole	the CPU column's library asked for the literal verification.lanes, two lines above
+recipe/recipe_run_entry.mojo	if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:	1	whole	the CPU column's library asked for the literal verification.recipe, two lines above
+cli/cli_library.mojo	var rc = self.handle.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(made.unsafe_ptr()))	1	whole	the command line's own program (in no library, and no verify test runs it): the path its user typed or a command's literal
+autograd/rule_rows.mojo	return verify_c_function_reads(verify_c_function_find(name), String(RULE_UNIT_OF)) - 1	1	pieces	the rule door: the name of the function node whose rule is asked for, which the session or a rule's program was given when the node was made
+autograd/function_node.mojo	plan.function = verify_c_function_find(plan.name)	1	pieces	a function node's own name: the request's, or a rule's, which may have joined it (autograd/function_rules_expr.mojo _library, function_rule_state.mojo special, metricsfn/rules_laws.mojo)
+autograd/function_node.mojo	var made = fn_signature(verify_c_function_signature(verify_c_function_find(name)))	1	pieces	the same name at the path's first call in a session
+autograd/function_rule_state.mojo	signature = verify_c_function_signature(verify_c_function_find(call.name))	1	pieces	a recorded call's name: the node's, found when it was made
+autograd/program_calls.mojo	var function = verify_c_function_find(path)	1	pieces	a call of a recorded program, by the path the program holds for it (the node's name)
+autograd/program_derive.mojo	var function = verify_c_function_find(path)	1	pieces	the same, where a program is differentiated (_call_varies: a name the front does not know says nothing)
+autograd/program_vmap.mojo	function = verify_c_function_find(path)	1	pieces	a call of a recorded program, by the path the program holds for it
+autograd/program_vmap.mojo	var function = verify_c_function_find(path)	1	pieces	a call of a recorded program, by the path the program holds for it
+optimize/rules_solvers.mojo	var solver = verify_c_function_find(call.name)	1	pieces	the recorded call whose rule this is: its own name
+optimize/rules_sensitivity.mojo	if call.output >= verify_c_function_describe(verify_c_function_find(call.name), devices):	1	pieces	the recorded call whose rule this is: its own name
+optimize/rules_sensitivity.mojo	var own = verify_c_function_find(call.name)	1	pieces	the recorded call whose rule this is: its own name
+optimize/rules_implicit_ivp.mojo	if call.output == _output_named(verify_c_function_find(call.name), String("y")):	1	pieces	the recorded call whose rule this is: its own name
+optimize/rules_implicit_ivp.mojo	var solver = verify_c_function_find(call.name)	1	pieces	the recorded call whose rule this is: its own name
+optimize/rules_adjoint_ivp.mojo	var solver = verify_c_function_find(call.name)	2	pieces	the recorded call whose rule this is: its own name
+optimize/rules_finders.mojo	var function = verify_c_function_find(call.name)	2	pieces	the recorded call whose rule this is: its own name
+optimize/rules_shooting.mojo	var function = verify_c_function_find(String(_NAME))	1	whole	the module's constant _NAME, the literal integrate.multiple_shooting
+control/linear_run.mojo	return verify_c_function_find(self.name)	1	whole	a LibraryCall's name: the literal its maker was given (control/margins.mojo, horizon.mojo, reduction.mojo, linear_fn_entry.mojo, each one whole literal or one of two; linear_run.mojo `called` and `function` hand on their caller's, and only src/control imports them)
+metrics/silhouette_forms.mojo	var handle = verify_c_function_call(verify_c_function_find(name), keys, values, block.keys, block.datas, block.ranks,	1	whole	`_called`'s name: the two literals of this module (resample.resample_indices, metrics.pairwise_distances)
+formats/single_cell_exec.mojo	var id = verify_c_function_find(api)	1	whole	a workflow step's "api" word, copied from the step's row of the plan (formats/single_cell_plan.mojo: json_put of the row's own member)
+formats/single_cell_exec.mojo	return _csr_element(handle, bases[which] + ".", slot, key, shape)	1	none	the beginning of a sparse answer's field names
+formats/single_cell_exec.mojo	return _csr_element(handle, bases[0] + ".", slot, key, List[Int]())	1	none	the beginning of a sparse answer's field names
+training/rules_optimizer_steps.mojo	return call.name.startswith(String(name) + ".")	1	none	a compare: whether the call is a member of the class
+autograd/member_rules_score.mojo	var inner = RuleCall(String(call.name[byte=:dot]) + "." + method, call.keys, call.values, keys, [0, 1], shapes, ids,	1	none	a class's method, by the class of the call's own name
+autograd/member_rule_kit.mojo	return String(call.name[byte=:dot]) + "." + member	1	none	member_path: a class's member ("PCA.components_"); its node has "@state", which member_plan_read takes and no find
+autograd/member_compose.mojo	raise Error("ValueError: Session.function: " + owner + "." + method + ": the state has seen tokens that require a "	1	none	the words of a refusal
+autograd/member_compose.mojo	var path = owner + "."	4	none	the beginning of a class's members, whose nodes have "@state"
+autograd/member_compose.mojo	var own = _own_value(s, outs[0], point, made, owner + "." + method)	1	none	a class's method, for a refusal's words
+autograd/member_compose.mojo	return _own_value(s, first, last, made, owner + "." + method)	2	none	a class's method, for a refusal's words
+autograd/member_compose.mojo	last = _weighted_outcomes(s, owner + "." + columns[1], hs, pi, first, made, why)	1	none	a class's method, whose node has "@state"
+autograd/member_compose.mojo	last = _paired_outcomes(s, owner + "." + columns[1], hs, pi, made, why)	1	none	a class's method, whose node has "@state"
+autograd/member_compose_folds.mojo	if base.endswith("_" + averages[k]):	1	none	a compare: the ending of a metric's name
+autograd/member_compose_nets.mojo	return _convolutional(s, owner + "." + columns[1], state, kept, given.x, made)	1	none	a class's fitted numbers, whose node has "@state"
+autograd/member_compose_nets.mojo	var numbers = _fitted(s, owner + "." + columns[1], state, made)	1	none	a class's fitted numbers, whose node has "@state"
+autograd/ops_api.mojo	var mark = "." + String(MEMBER_TEXTS_OUTPUT)	1	none	the mark behind an answer of texts
+autograd/function_rule_state.mojo	if rule_row(SPECIAL_GUARDS, base + "." + c.array_keys[j], edge) >= 0:	1	none	a row of the guards' table: a function and its argument
+autograd/function_rules_expr.mojo	if rule_row(SPECIAL_GUARDS, base + "." + names[j], edge) >= 0:	1	none	a row of the guards' table: a function and its argument
+autograd/program_vmap.mojo	if verify_c_function_reads(function, ask + "unless:" + name + "." + doc.names[v][h] + "="	1	none	a question of a function's row: an argument and its key

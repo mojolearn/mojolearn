@@ -24,6 +24,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
   ints  56, 59  the dtype words of y0 and args, float32 or float64, which a session may lend on the device (lane w922a)
         70  dtype (0 None, 1 'float32', 2 'float64')
         66  reset's UserObjective handle; 69 the count of event_times (address 7) (lane S5: optimize/hybrid_call.mojo)
+  the words of a call with linear, mass, M, fun_implicit, linear_solver or preconditioner: optimize/stiff_call.mojo's
 
 THE WORD OF A CALL (lane S10) is float32, or with dtype='float64' a float64 on every column (optimize/ivp_body.mojo `WideStepper`,
 the explicit methods): y0 and args as they were given, the program's numbers as they were written (usermodel/lower.mojo
@@ -74,6 +75,7 @@ from optimize.words import (
     IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM,
     IV_WIDE,
 )
+from optimize.stiff_call import stiff_asked, stiff_ivp_run  # lane S11
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import ode_implicit
 from optimize.stepper_call import (  # what every stepper admits and answers
@@ -146,6 +148,9 @@ def ivp_word_served(method: Int, where: String) raises:
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`."""
+    if stiff_asked(a, q, f):  # lane S11: one large state, its linear systems sparse or matrix-free (optimize/stiff_call.mojo)
+        stiff_ivp_run(a, q, f, result)
+        return
     var notices = List[String]()
     var own = LsodaOptions()
     var given = String("")  # of the options that only LSODA reads

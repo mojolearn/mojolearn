@@ -8,6 +8,7 @@ integrate.odeint, as autograd/rule_family.mojo asks a family for them.
   optimize/rules_implicit_ivp.mojo   'Radau', and which adjoint a call takes
   optimize/rules_adjoint_ivp.mojo    the continuous adjoint, events, odeint (8885)
   optimize/rules_hybrid_ivp.mojo     the continuous adjoint across events that reset the state, and across scheduled times
+  optimize/rules_stiff_ivp.mojo      solve_ivp of one large state: one call of solve_ivp_vjp
   optimize/rules_steppers.mojo       the solver objects: a step, ode's integrate, the dense outputs (23210, 23211)
   optimize/rules_sensitivity.mojo   forward_sensitivity: the adjoint of the equation of a solution and its derivative (22872)
   optimize/rules_shooting.mojo      multiple_shooting: the implicit function theorem at the fit (22874)

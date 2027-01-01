@@ -1,0 +1,10 @@
+--- a/pde/neuralops_spectral.mojo
++++ b/pde/neuralops_spectral.mojo
+@@ -219,6 +219,6 @@
+         var inner = sides // 65536
+         var mi = sides - inner * 65536
+         var r0 = r // (2 * mi)
+-        return _spec2_k1(r0, h // inner, m1 // (2 * mi)) * inner + _spec2_k1(r - r0 * 2 * mi, inner, mi)
++        return r0 * inner + _spec2_k1(r - r0 * 2 * mi, inner, mi)  # SABOTAGE S7-spec3-gradient-row
+     else:
+         return _spec2_k1(r, h, m1)

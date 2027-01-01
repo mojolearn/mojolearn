@@ -1,0 +1,8 @@
+diff --git a/mechanics/network.mojo b/mechanics/network.mojo
+--- a/mechanics/network.mojo
++++ b/mechanics/network.mojo
+@@ -175,3 +175,3 @@
+         total = made.step(UO_ADD, total, other, 1)
+-    if level == 0 and net.mass != Float32(0):
++    if level == 0 and net.mass < Float32(0):  # SABOTAGE (s6-no-unit-mass)
+         var square = made.dot(x[0] + n, x[0] + n, n)

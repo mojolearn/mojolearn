@@ -1,0 +1,9 @@
+diff --git a/optimize/stiff_call.mojo b/optimize/stiff_call.mojo
+--- a/optimize/stiff_call.mojo
++++ b/optimize/stiff_call.mojo
+@@ -131,4 +131,4 @@
+     """Whether solve_ivp's call is a spread integration's (module note WHEN)."""
+-    if stiff_named(a, q, f):
++    if stiff_named(a, q, f) and False:  # SABOTAGE s11-call-unrouted
+         return True
+     if a[unsafe_offset=_A_SPARSITY] == 0:

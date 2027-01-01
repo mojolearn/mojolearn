@@ -21,6 +21,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
   bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
 
+### Large stiff systems without a dense matrix
+
+- **`integrate.solve_ivp` integrates one large state by sparse or matrix-free linear algebra**: `M y' = L y + f(t, y)` with `linear=` L and
+  `mass=` M as sparse matrices or linear operators, `f` a program. `linear_solver='sparse'` orders the matrix once and factors its numbers
+  again when they change; `'gmres'`, `'bicgstab'` and `'cg'` need only products, with `preconditioner='jacobi'` or `'ilu'` or your own `M=`.
+  A sparse `jac_sparsity` takes this path too. Empty rows in `mass` are algebraic equations, and the start is made consistent with them.
+- **Three methods that treat the parts of an equation apart**: `method='ARK324L2SA'` (an additive Runge-Kutta pair: `linear` or
+  `fun_implicit` implicit, `fun` explicit), `'ExponentialEuler'` and `'ETDRK4'` (`linear` solved exactly; `contour_points=` sets their accuracy
+  and how far eigenvalues with imaginary parts may turn in a step).
+- **`integrate.solve_ivp_vjp`**, the gradient of such a solve in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and
+  `mass` store, by the continuous adjoint on the transposed sparse systems; in a recording `mojolearn.ops` Session it is the gradient of
+  `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner`, for one state or a batch,
+  and its derivatives carry gradients (`grad_dy`).
+
 ### State estimation with ensembles and with your own models
 
 - **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
@@ -29,6 +43,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   member in one launch. All carry gradients in a recording Session.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
+
+### Mechanics: symplectic integration, Hamiltonian and Lagrangian networks
+
+- **`mechanics.solve_hamiltonian`** follows a Hamiltonian system from its energy, a saved program: `leapfrog`, `symplectic_euler` and `ruth3` for an energy
+  T(p) + V(q), `implicit_midpoint` for any, to the tolerance `tol`, and `order` 4, 6 or 8 by composition. In a recording Session its answer carries gradients in `y0` and `args`,
+  from kept states (`adjoint='discrete'`) or by undoing the steps (`adjoint='reversible'`), whose memory does not grow with them.
+- **`mechanics.HamiltonianNN`** learns an energy from states and their derivatives, and `solve` follows the learned motion;
+  **`mechanics.LagrangianNN`** learns from coordinates, velocities and accelerations. Their answers carry gradients in the weights and the states,
+  and a fit's last weights in its first ones and in the data.
+
 ### Fitting differential equations by multiple shooting
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
@@ -38,6 +62,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
   (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
+
+### Physics-informed networks and neural operators
+
+- **`neuralops.PINN`** fits a network to a differential equation, given as a saved program of the points, the values and the derivatives it
+  names, and to values or derivatives at points, each with its weight. Collocation points come from a uniform, Latin hypercube or Sobol
+  sampler, `refine_every` adds points where the equation holds worst, and unknown numbers of the equation are fitted from
+  `coefficients` into `coefficients_`.
+- **`neuralops.PINO`** fits a Fourier neural operator, the model of `nn.FNO`, to an equation on its grid, with solutions or without them
+  (`neuralops.pino_init`, `pino_fit` and `pino_evaluate`, the last with gradients in the weights and the functions).
+- **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
+  behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
+  points and the functions.
+- **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
+  channel MLP and skips. New with it:
+  `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.
 
 ### Options of the new modules
 

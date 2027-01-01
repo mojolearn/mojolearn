@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
 --- a/optimize/rules_implicit_ivp.mojo
 +++ b/optimize/rules_implicit_ivp.mojo
-@@ -306,4 +306,4 @@
+@@ -314,4 +314,4 @@
      var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
 -    var continuous = _text_is(doc, root, "adjoint", String("continuous"))
 +    var continuous = not _absent(doc, root, "adjoint")  # SABOTAGE w1100b-adjoint-word-continuous: 'discrete' runs the continuous adjoint

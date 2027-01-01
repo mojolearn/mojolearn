@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
+--- a/mechanics/network_cells.mojo
++++ b/mechanics/network_cells.mojo
+@@ -181,3 +181,3 @@
+     for i in range(n):
+-        ws[unsafe_offset=acc + i] = pk_s(ws[unsafe_offset=acc + i], bent[unsafe_offset=1 + n + i])
++        ws[unsafe_offset=acc + i] = pk_s(ws[unsafe_offset=acc + i], Float32(0))  # SABOTAGE (s6-velocity-term-dropped)
+     var inverts = lu_factor(ws, mass, n, piv, 0) == Int32(0)
