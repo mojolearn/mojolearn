@@ -25,7 +25,7 @@ import gen_catalog
 import gen_member_schema
 import gen_verify_table
 from residency_calls import (
-    NODE, PLAIN, Call, Untested, construct_json, function_answer, lend_arrays, method_answer, read_on_host, tensor_of, value_json)
+    NODE, PLAIN, Call, Untested, construct_json, function_answer, host_record, lend_arrays, method_answer, read_on_host, tensor_of, value_json)
 
 SELF = CC.CASE_STATE
 SESSION = "Session"
@@ -145,7 +145,16 @@ def call_settings(c):
 
 
 def lane_array(a):
-    """An array of a verify test in a case's normal form; what this does not know stays in it, and `tensor_of` refuses it."""
+    """An array of a verify test in a case's normal form; what this does not know stays in it, and `tensor_of` refuses it. A CSR or a CSC matrix
+    is a case's sparse parts."""
+    for word, layout in (("csr", 1), ("csc", 2)):
+        m = a.get(word)
+        if isinstance(m, dict) and set(a) <= {"key", "name", "dtype", "index", word, "tamper", "note"} and set(m) == {
+                "rows", "cols", "data", "indices", "indptr"}:
+            index = a.get("index", "I64")  # (gen_verify_table.py's own default)
+            return {"key": a.get("key", a.get("name")), "ref": "", "sparse": {
+                "layout": layout, "rows": m["rows"], "cols": m["cols"], "data": {"dtype": a.get("dtype", "F32"), "data": m["data"]},
+                "indices": {"dtype": index, "data": m["indices"]}, "indptr": {"dtype": index, "data": m["indptr"]}}}
     data, left = a.get("data", a.get("values")), {"name", "values", "tamper", "note"}
     shape = a.get("shape")
     if shape is None and isinstance(a.get("rows"), int):  # (the older word for the extents: `cols` 0, a vector)
@@ -378,10 +387,15 @@ class Builder:
         self.values(step, call)
         for a in step.arrays:
             if a.get("ref"):
-                if sum(b["key"] == a["key"] for b in step.arrays) > 1:
+                listed = any(s["name"] == a["key"] and s.get("list") for s in f["arrays"])
+                beside = [b for b in step.arrays if b["key"] == a["key"]]
+                if len(beside) > 1 and not (listed and all(b.get("ref") for b in beside)):
                     raise Untested("form", "%s is a list of what another call answered" % a["key"])
                 mark = self.answered(call, f, step, a, next((s for s in row.get("arrays") or [] if isinstance(s, dict) and s["name"] == a["key"]), {}))
-                call.arguments[a["key"]] = [mark] if any(s["name"] == a["key"] and s.get("list") for s in f["arrays"]) else mark
+                if listed:  # (a list of answers, each an input of its own)
+                    call.arguments.setdefault(a["key"], []).append(mark)
+                else:
+                    call.arguments[a["key"]] = mark
                 call.taken.append(a["key"])
         call.down = 0 if home else None
         lend_arrays(call, f, row, [a for a in step.arrays if not a.get("ref")], home, home)
@@ -394,7 +408,8 @@ class Builder:
     def answered(self, call, f, taker, a, spec):
         """The mark of array `a` of `call`, of function `f` (the step `taker`; `spec`: the array's row of the schema), which an earlier function
         of the recipe answered: that function is a node of the chain, made once, and its answer is read where it lies, in the width it has (a
-        float64, a whole number, a half). One that the docs give to the host comes home from the device. A record that was made in host
+        float64, a whole number, a half). One that the docs give to the host comes home from the device, but for a record that its function
+        always answers in host memory (residency_calls.py `host_record`), which is read there. A record that was made in host
         memory, of numbers alone, is read there; the test gives it a second time as a tensor (`Call.hosted`)."""
         key, steps = a["key"], self.recipe.steps
         at = next((k for k in reversed(range(steps.index(taker))) if (steps[k].answer or "").lstrip("$") == a["ref"].lstrip("$")), None)
@@ -418,9 +433,10 @@ class Builder:
         if at not in self.makers:
             self.makers[at] = self.add(self.function(step))
         node, copies = self.makers[at], spec.get("head_home") or 0
-        maker = self.nodes[node]
-        if maker.up or not (maker.lies() or "device_answers" in (self.lib.schema.get(step.name) or {})):
-            if copies and not k and "F32" in reads:
+        maker, made_by = self.nodes[node], self.lib.schema.get(step.name) or {}
+        held = host_record(made_by, a["field"])
+        if held or maker.up or not (maker.lies() or "device_answers" in made_by):
+            if copies and not k and "F32" in reads and not held:
                 call.hosted[node] = call.hosted.get(node, 0) + copies
             elif not stated:
                 raise Untested("crosses", "%s, which %s answers, is formed in host memory" % (key, step.name))

@@ -602,6 +602,10 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # predict_proba arrays of a multi-output classifier). Read nested by every adapter (manifest
                # "core_nested"); found present by its prefix
                "entry_nested",
+               # lane w1424 (read by tools/ops/residency_recipes.py alone): true on an entry output that is a RECORD the entry
+               # always answers in host memory, whatever it was lent on the device: the words by which the host lays later calls
+               # out (an operator's plan, a model's table). A later function that reads it on the host brings nothing home
+               "host_record",
                # lane owed-py (manifest only): true: Python's answer leaves this output out (solve's singular: numpy's
                # solve returns x; the singular matrix is the call's RuntimeWarning, its RESULT notice)
                "python_hidden"} | STATE_OUTPUT_KEYS
@@ -2750,6 +2754,8 @@ def check_output(gen, f, o, w, req, outs):
         # lane w7-core / w27-core: the entry writes the nested value's fields (and its "@nesting") into its own RESULT
         gen.problem(w, "entry_nested takes true, on a plain entry output of an entry_result function (a mapping keyed "
                        "by the data or a list of per-item values, written nested by the entry)")
+    if "host_record" in o and (o["host_record"] is not True or entry is not True):
+        gen.problem(w, "host_record takes true, on an entry output (a record the entry always answers in host memory)")
     for key in ("list", "sparse", "positions"):
         if key in o and o[key] is not True:
             gen.problem(w, "%s takes true" % key)

@@ -255,11 +255,18 @@ class Call:
         self.tensors += tensors
         self.arguments[key] = [[{"@input": next(at)} for _ in range(n)] for n in counts]
 
-    def lend_sparse(self, key, s, reads):
+    def lend_sparse(self, key, s, reads, stated=False):
         """A sparse matrix (`s`: a case's parts): its values a tensor, and so its two index arrays where the function reads whole numbers on the
-        device; where it does not, those are the host's, numbers of the call (src/autograd/ops_api.mojo `_function_lend_form`)."""
+        device; where it does not, those are the host's, numbers of the call (src/autograd/ops_api.mojo `_function_lend_form`). One that the
+        function reads on the host alone, as its docs say (`stated`), is numbers of the call, every part."""
         if s["layout"] not in (1, 2) or not s["data"]["data"] or s["data"]["dtype"] not in ("F32", "F64"):
             raise Untested("form", "%s is a sparse matrix in a form not read here" % key)
+        if stated and not reads:
+            self.arguments[key] = dict({"@sparse": ("csr", "csc")[s["layout"] - 1]}, **{
+                name: written(dict(s[name], key=key + "." + name, shape=[len(s[name]["data"])], ref="")) for name in ("data", "indices", "indptr")},
+                shape=[s["rows"], s["cols"]])
+            self.stated.append(key)
+            return
         if "F32" not in reads:
             raise Untested("crosses", "%s, a sparse matrix, is read in host memory (device_read: %s)" % (key, ", ".join(reads) or "none"))
         mark = {"@sparse": ("csr", "csc")[s["layout"] - 1]}
@@ -350,7 +357,7 @@ def lend_arrays(call, f, row, arrays, home=False, loose=False):
         spec = specs.get(name) or {}
         reads = spec.get("device_read") or []
         if "sparse" in given[0]:
-            call.lend_sparse(key, given[0]["sparse"], reads)
+            call.lend_sparse(key, given[0]["sparse"], reads, read_on_host(name, spec.get("doc"), f.get("doc")))
             continue
         if spec.get("inplace") and spec.get("device_write"):
             # (an array that the function writes where it lies: torch.nn.init's tensor)
@@ -409,6 +416,12 @@ def lend_defaults(call, row):
         except (TypeError, ValueError):
             continue
         call.lend(a["name"], [Tensor("F32", [1], [element(stands)])], False)
+
+
+def host_record(row, name):
+    """Whether output `name` of a function (`row`: its schema) is a record that it always answers in host memory (the schema's "host_record"):
+    nothing of it comes home for a later function that reads it there."""
+    return any(isinstance(o, dict) and o.get("name") == name and o.get("host_record") is True for o in row.get("outputs") or [])
 
 
 def first_answered(f, expect):

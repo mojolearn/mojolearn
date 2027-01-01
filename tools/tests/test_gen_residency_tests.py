@@ -534,6 +534,56 @@ def test_a_record_whose_settings_are_read_on_the_host():
     assert lent.heads == 1 and R.moves(P.Chain([lent], [], ""))
 
 
+def test_a_record_that_always_lies_in_host_memory_and_a_list_of_them():
+    """(an operator made of a matrix on the device, then combined: sparse.linalg.operator_from_matrix and operator_sum)"""
+    def made(taker="m.join", marked=True, doc="The records, read on the host.", plain=()):
+        out = dict(REAL, name="record", dtype="U32", shape="[...]")
+        rows = {"m.make": {"arrays": [{"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}],
+                           "outputs": [dict({"name": "record"}, **({"host_record": True} if marked else {}))]},
+                "m.join": {"arrays": [{"name": "records", "list": True, "dtypes": ["U32"], "doc": doc}]},
+                "m.size": {"arrays": [{"name": "records", "dtypes": ["U32"], "doc": doc}]}}
+        functions = {path: {"path": path, "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "doc": "", "outputs": [out],
+                            "arrays": [{k: v for k, v in a.items() if k in ("name", "list")} for a in row["arrays"]],
+                            "signature": [{"name": a["name"]} for a in row["arrays"]]} for path, row in rows.items()}
+        given = [{"key": "records", "ref": name, "field": "record"} for name in ("$a", "$b")]
+        test = {"lane": "identity.join", "calls": [
+            {"function": "m.make", "arrays": [f32("x", [1], [1.0])], "as": "$a"}, {"function": "m.make", "arrays": [f32("x", [1], [2.0])], "as": "$b"},
+            {"function": taker, "arrays": given[:2 if taker == "m.join" else 1] + list(plain)}]}
+        return R.chained(library(functions=functions, schema=rows, recipes={taker: [test]}, served=lambda path, names: set()), taker,
+                         R.Untested("value", ""))
+
+    def counts(chain, taker):
+        test = R.chain_lane(taker, chain, "residency-m")
+        return [(r["function"], r["uploads"], r["downloads"]) for r in json.loads(test["expect"][-1]["text"])], test
+    # the record is read where it lies, in host memory, though what it was made of lies on the device: nothing crosses
+    rows, test = counts(made(), "m.join")
+    assert rows == [("m.make", 0, 0)] * 2 + [("m.join", 0, 0)] * 2 and test["lane"] == "identity.residency.m.join"
+    assert nodes_of(test)[-1][1] == {"records": [{"@input": 0}, {"@input": 1}]}
+    assert R.chained_in([test]) == {"m.make": "identity.residency.m.join"}
+    # one that the schema does not mark stays on the device, as every answer of an array there, and comes home
+    assert counts(made("m.size", marked=False), "m.size")[0][1:] == [("m.size", 0, 1)] * 2
+    assert counts(made("m.size"), "m.size")[0][1:] == [("m.size", 0, 0)] * 2
+    with pytest.raises(R.Untested) as said:
+        made(doc="The records.")
+    assert said.value.what == "crosses"
+    with pytest.raises(R.Untested, match="a list of what another call answered"):
+        made(plain=[array("records", "U32", [1], [1])])
+
+
+def test_a_sparse_matrix_of_a_verify_test():
+    parts = {"rows": 2, "cols": 2, "data": [1.0, 2.0], "indices": [0, 1], "indptr": [0, 1, 2]}
+    a = P.lane_array({"key": "A", "dtype": "F32", "csr": parts, "tamper": True})
+    lent = lent_at([{"name": "A", "dtypes": ["F32"], "device_read": ["F32", "I32"]}], [a])
+    assert lent.arguments["A"]["@sparse"] == "csr" and [t.dtype for t in lent.tensors] == ["F32", "I32", "I32"]
+    # one that the docs give to the host is numbers of the call, every part
+    home = lent_at([{"name": "A", "dtypes": ["F32"], "doc": "The matrix, read on the host."}], [P.lane_array({"key": "A", "csc": parts})])
+    assert home.arguments["A"]["@sparse"] == "csc" and home.arguments["A"]["data"]["@array"] == [1.0, 2.0] and home.stated == ["A"]
+    assert not home.tensors and home.arguments["A"]["shape"] == [2, 2]
+    with pytest.raises(R.Untested) as said:
+        lent_at([{"name": "A", "dtypes": ["F32"]}], [a])
+    assert said.value.what == "crosses"
+
+
 def test_complex_arrays_in_a_list_and_the_numbers_of_a_call_in_their_own_width():
     z = {"name": "zs", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"]}
     made = lent_at([z], [array("zs", "C64", [1], [1.0, 2.0]), array("zs", "F32", [1], [3.0])], lists=("zs",))

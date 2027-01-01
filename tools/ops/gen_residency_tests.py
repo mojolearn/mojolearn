@@ -66,6 +66,7 @@ WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   by hand   a hand-written verify test counts its copies already, none or some, and none is generated
   listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`, `counted`, `setting`), why. A row whose
             operation has no such test fails this tool
+  chained   it is lent nothing, and a test of a function that reads its answer calls it first: its copies stand in that test's report
   setting   an ARGUMENT, not an operation (its path, a dot, its name): the docs say that the host reads it, and no verify test gives it in a
             form that a tensor can stand for
 
@@ -928,12 +929,28 @@ def made(lib, listed):
         lanes += [setting_lane(*x) for x in settings.get(domain, [])]
         if lanes:
             out[domain] = lanes
+    # (a function that is lent nothing and makes what the next one reads, a policy, a library: its row stands in that one's report)
+    beside = chained_in(x for domain in sorted(out) for x in out[domain])
+    left = [(path, "chained", "its copies are stated in the test %s" % beside[path]) if what in ("value", "no case", "form") and path in beside
+            else (path, what, why) for path, what, why in left]
     left.sort(key=lambda row: row[0].encode())
     idle = sorted(set(listed) - used)
     if idle:
         raise SystemExit("gen_residency_tests: %s: no operation has a test that these rows leave out: %s" % (
             LISTED, ", ".join("%s (%s)" % key for key in idle)))
     return out, left
+
+
+def chained_in(lanes):
+    """{a function that the tests `lanes` call before the one they are of: the first of those tests}. The rows of a test's report are its
+    session's function calls, in order, whole."""
+    out = {}
+    for x in lanes:
+        called = [v["text"] for c in x["calls"] if c["method"] == "function" and "on" not in c for v in c["values"] if v["key"] == "function"]
+        for path in called[:-1]:
+            if path != called[-1]:
+                out.setdefault(path, x["lane"])
+    return out
 
 
 def file_text(domain, lanes):

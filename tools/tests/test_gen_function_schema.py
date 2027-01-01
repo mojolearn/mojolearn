@@ -1009,6 +1009,8 @@ def test_w880_device_read_array(repo):
         found = checked(with_first(dtypes=["F64"], cast="F64", **keys))[1]
         assert any("device_read lists dtypes" in str(p) for p in found) is refused, found
     assert "device_read" not in fn.manifest_function(gen, f)["arrays"][0]
+    # (lane w1424) an output may say that it is a record which always lies in host memory; the manifest and the layout do not hold it
+    assert "host_record" in fn.OUTPUT_KEYS
     # (lane w1416) a record whose settings the entry reads on the host says how many copies that is: no row of the layout holds it
     record = with_first(device_read=taken, head_home=2)
     assert not any("head_home" in str(p) for p in checked(record)[1]) and "head_home" not in fn.manifest_function(gen, record)["arrays"][0]
