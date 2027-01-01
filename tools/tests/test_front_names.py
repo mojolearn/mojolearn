@@ -570,11 +570,11 @@ def test_the_checkouts_readers_are_the_ones_listed_and_every_finder_call_has_its
     # a row of a line that is gone is taken out with the line
     assert sorted((at, row[0]) for at, row in facts.items() if row[0] > asked.get(at, 0)) == []
     # every line planted in one of the modules that ask now, or in a rule's, is found missing
-    for rel in ("autograd/function_node.mojo", "metricsfn/rules_laws.mojo", "core/verify_run.mojo"):
-        text = staged_modules()[rel].read_text()
-        more = text + '\n\ndef planted(law: String) raises -> Int:\n    return verify_c_function_find(String("stats.") + law)\n'
-        new = [line for line in FN.file_doubts(rel, more)[1] if (rel, line) not in facts]
-        assert new == ['return verify_c_function_find(String("stats.") + law)'], rel
+    for rel, finder in (("autograd/function_node.mojo", "verify_c_function_find"),
+                        ("metricsfn/rules_laws.mojo", "verify_c_function_find"), ("core/verify_run.mojo", "function_find")):
+        line = 'return %s(String("stats.") + law)' % finder
+        more = staged_modules()[rel].read_text() + "\n\ndef planted(law: String) raises -> Int:\n    %s\n" % line
+        assert [at for at in FN.file_doubts(rel, more)[1] if (rel, at) not in facts] == [line], rel
     # the refusal of an unknown name says no count (tools/ops/front_names.py, module note 2)
     route = (REPO / "src" / FN.ROUTE).read_text()
     body = route[route.index("def function_find(name: String)"):route.index("def _plan_build(")]
