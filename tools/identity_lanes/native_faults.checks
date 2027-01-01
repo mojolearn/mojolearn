@@ -3449,6 +3449,9 @@ checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1383_last_batch
 checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_arranged_by_place.patch
 # w1383-drawn-by-place: simulated_lines numbers a batch's samples from nought. device_room_batches cases 0 and 1 FAIL
 checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_drawn_by_place.patch
+# w1436-members-by-place: streaming/learn.mojo _pulled_back_on numbers a run's members from nought. device_room_batches case 8 FAILS
+# ("byte ... in one batch and ... in several")
+checks/native_tests/device_room_batches.mojo	streaming/sabotage/w1436_members_by_place.patch
 # w1383-batch-over-batch (GPU): conformal/device.mojo _cross_intervals starts every batch of test rows at the first.
 # device_room_batches_device FAILS ("case 8")
 checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_batch_over_batch.patch

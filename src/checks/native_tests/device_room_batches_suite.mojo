@@ -31,6 +31,9 @@ What an answer should BE is not judged here: each operation has its own checks a
    16  GridSearchCV over four alphas of Ridge, three folds (lane w1426): the members of a fold fitted by one request, a
        fold group a queue under the bound (glm/impl/gram_members.mojo); every split's score and the refit's predictions.
        It fails too, as every case, where the request was never asked: then the members were fitted one by one
+  both columns again
+   17  streaming.test_then_learn_values_vjp of an ARFRegressor of three trees whose errors weigh them (lane w1436): the
+       tapes of every tree, or of one at a time (streaming/learn.mojo `_members_at_once`)
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -49,7 +52,8 @@ from core.result_store import ResultArray
 from std.memory import bitcast
 
 comptime _BOTH = 8
-comptime _CASES = 17
+comptime _CASES = 18
+comptime _STREAMED = 17      # the last case, which the library of either column runs
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -415,7 +419,41 @@ def _searched() raises -> List[UInt8]:
     return kept^
 
 
+def _streamed() raises -> List[UInt8]:
+    """Case 17: twelve rows of a step, so that a tree splits, and a gradient in every answer."""
+    var kw = Kw()
+    kw.put_int("n_features", 1)
+    kw.put_int("n_models", 3)
+    kw.put_float("lambda_value", 4.0)
+    kw.put_text("aggregation_method", "mean")
+    kw.put_bool("disable_weighted_vote", False)
+    kw.put_int("grace_period", 8)
+    kw.put_float("delta", 0.5)
+    kw.put_text("leaf_prediction", "model")
+    kw.put_float("leaf_learning_rate", 0.01)
+    kw.put_int("max_leaves", 4)
+    kw.put_int("seed", 7)
+    var none = Block()
+    var made = fn_call(String("streaming.arf_regressor"), kw, List[String](), none)
+    var block = Block()
+    for f in range(len(made)):  # small-loop(the model and no answer)
+        if made[f].name == "model":
+            block.raw(made[f].data, made[f].dtype, [made[f].count()])
+    require(block.count() == 1, "streaming.arf_regressor answered no model")
+    var x: List[Float32] = [0.0, 5.0, 0.5, 4.5, 1.0, 5.5, 0.25, 4.0, 0.75, 5.25, 0.0, 4.75]
+    var y: List[Float32] = [1.0, 3.0, 1.5, 3.5, 0.5, 2.5, 1.0, 3.0, 1.25, 3.25, 0.75, 2.75]
+    var bar: List[Float32] = [1.0, -1.0, 0.5, 2.0, 1.0, 0.25, -0.5, 1.0, 1.0, 1.0, -2.0, 1.0]
+    block.f32(x, [12, 1])
+    block.f32(y, [12])
+    block.f32(bar, [12])
+    var kept = List[UInt8]()
+    kept_call(String("streaming.test_then_learn_values_vjp"), Kw(), [String("model"), String("X"), String("y"), String("grad_y_pred")], block, kept)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == _STREAMED:
+        return _streamed()
     if which == 16:
         return _searched()
     if which < 6:
@@ -459,11 +497,16 @@ def _device_body(which: Int) raises:
         raise Error("case " + String(_BOTH + which) + ": " + String(error))
 
 
+def _shared_body(which: Int) raises:
+    """Cases 0 to 7, and the last one as number 8 of them."""
+    body(which if which < _BOTH else _STREAMED)
+
+
 def run_shared_cases() raises:
-    """Cases 0 to 7."""
-    check_cases_serial("device_room_batches", _BOTH, body)
+    """Cases 0 to 7 and 17."""
+    check_cases_serial("device_room_batches", _BOTH + 1, _shared_body)
 
 
 def run_device_cases() raises:
-    """Cases 8 to 15."""
+    """Cases 8 to 17."""
     check_cases_serial("device_room_batches_device", _CASES - _BOTH, _device_body)
