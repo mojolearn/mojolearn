@@ -706,8 +706,10 @@ def _predict(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, scored: Bool, back: Bool, 
     var answered: List[Int] = [n, targets]
     if len(lib.weak) == 0:
         answered = _answer_shape(shape_of(q, A_X), g.dims, targets)
-    if back:
-        _same_shape(q, A_GRAD, List[Int]() if scored else answered, "grad", "the score" if scored else "the prediction", where)
+    if back and scored:
+        _same_shape(q, A_GRAD, List[Int](), "grad", "the score", where)
+    elif back:
+        _same_shape(q, A_GRAD, answered, "grad", "the prediction", where)
     var answers = _Answers(g.there() or there(a, q, A_COEF) or (back and there(a, q, A_GRAD)))
     if back:
         _gives_back(answers, q, g)
