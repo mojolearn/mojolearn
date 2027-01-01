@@ -1,0 +1,23 @@
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -220,6 +220,20 @@
+     var state = LxMemberSlot()
+     state.words = List[Float64](length=fixed, fill=0.0)
+     for k in range(fixed):  # small-loop(the kind's parameter words)
+         state.words[k] = source[unsafe_offset=k]
++    # SABOTAGE w1347-extended-linear-parameters-unread: these parameters are their defaults whatever is given
++    if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
++        state.words[1] = 1.0
++        state.words[2] = 1000.0
++        state.words[3] = 1e-3
++        state.words[4] = 1e-4
++    elif kind == LX_KIND_RANSAC:
++        for k in range(6, 9):
++            state.words[k] = 1.0e300
++        state.words[9] = 0.99
++        state.words[10] = 0.0
++    elif kind == LX_KIND_THEILSEN:
++        state.words[1] = 1.0
++        state.words[3] = 0.0
+     if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
+         var cursor = LX_MTCV_WORDS
