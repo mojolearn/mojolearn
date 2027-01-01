@@ -3861,6 +3861,107 @@ spatial.distance.jensenshannon	base	exclusive_minimum	1	spatial/distance_fn_entr
 spatial.distance.jensenshannon	->distance	rule	reduce_all	spatial/distance_fn_entry.mojo	fields.append(answer.field(String("distance"), MEMBER_F32, shape))
 spatial.distance.*	v	shape	[d]	spatial/distance_fn_entry.mojo	: the vectors have different lengths,
 spatial.distance.*	->distance	shape	[]	spatial/distance_fn_entry.mojo	var field = _f32_field(String("distance"), 0, 1, 0)
+# ---- ndimage (src/image/ndi_*.mojo, fn_entry.mojo, src/medimg/fn_entry.mojo): an array of 1 to 8 axes; a filter's answer has its shape
+ndimage.map_coordinates	coordinates	undecided	(the count of input's axes, ...): an axis of the coordinates, and behind it any shape	image/fn_entry.mojo	: invalid shape for coordinate array
+ndimage.map_coordinates	->out	undecided	coordinates' shape without its first axis	image/fn_entry.mojo	var y = _out(fields, out_shape, where)
+ndimage.zoom	->out	undecided	each axis of input times its zoom, rounded	image/fn_entry.mojo	var out_d = img_zoom_out_dims(in_d, zooms, where)
+ndimage.affine_transform	matrix	undecided	(r,), (r, r), (r, r + 1) or (r + 1, r + 1), r the count of input's axes	medimg/fn_entry.mojo	: invalid shape for the matrix (ndim,), (ndim, ndim), (ndim,
+ndimage.affine_transform	->out	undecided	output_shape, or output's shape, or input's where neither is given	medimg/fn_entry.mojo	# SciPy: an output array gives the shape when output_shape does not
+ndimage.geometric_transform	->out	undecided	output_shape, or input's shape where it is None	image/ndi_program_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.rotate	input	shape	[m,n,...]	image/ndi_move_entry.mojo	"ValueError: input array should be at least 2D"
+ndimage.rotate	->out	undecided	input's shape; under reshape=True the two axes of axes as long as the turned plane needs	image/ndi_move_entry.mojo	m.made[first] = _extent(identical_mul64(c, h), identical_mul64(s, w))
+ndimage.label	->labeled	shape_of	input	medimg/fn_entry.mojo	return FnResult([String("labeled"), String("num_features")], [FN_I32, FN_I64])
+ndimage.label	->num_features	shape	[]	medimg/fn_entry.mojo	_I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
+ndimage.label	structure	undecided	3 long on as many axes as input has	medimg/fn_entry.mojo	"ValueError: structure dimensions must be equal to 3"
+ndimage.watershed_ift	structure	undecided	3 long on as many axes as input has	image/ndi_objects_entry.mojo	"RuntimeError: structure dimensions must be equal to 3"
+ndimage.watershed_ift	markers	undecided	input's shape	image/ndi_objects_entry.mojo	"RuntimeError: input and markers must have equal shape"
+ndimage.find_objects	->objects	undecided	a list: for each label a row (start, stop) for each axis of input	image/ndi_objects_entry.mojo	var at = result.alloc(result.named(path^, FN_I64), [rank if there else 0, 2])
+ndimage.value_indices	arr	shape	[n,...]	image/ndi_admit.mojo	: input must have 1 to
+ndimage.value_indices	->indices	undecided	for each value a tuple, an axis of arr each, of as many positions as hold it	image/ndi_objects_entry.mojo	at.append(result.alloc(result.named(path + "." + String(a), FN_I64), [count]))
+ndimage.iterate_structure	structure	shape	[n,...]	image/ndi_admit.mojo	: input must have 1 to
+ndimage.iterate_structure	->iterated_structure	undecided	each axis of structure, s, is s + (iterations - 1) (s - 1) long	image/ndi_binary_entry.mojo	var length = s.dims[a] + times * (s.dims[a] - 1)
+ndimage.iterate_structure	->modified_origin	undecided	one number for each axis of structure	image/ndi_binary_entry.mojo	unsafe_from_address=result.alloc(1, [rank])
+ndimage.generate_binary_structure	rank	maximum	8	image/ndi_binary_entry.mojo	: rank must be at most
+ndimage.generate_binary_structure	->out	undecided	rank axes, each 3 long	image/ndi_binary_entry.mojo	List[Int](length=max(rank, 0), fill=3)
+ndimage.binary_*	mask	undecided	input's shape	image/ndi_binary_entry.mojo	"RuntimeError: mask and input must have equal sizes"
+ndimage.binary_*	structure	undecided	as many axes as axes names, by default input's	image/ndi_binary.mojo	"RuntimeError: structure.ndim ("
+ndimage.binary_*	structure1	undecided	as many axes as axes names, by default input's	image/ndi_binary.mojo	"RuntimeError: structure.ndim ("
+ndimage.binary_*	structure2	undecided	as many axes as axes names, by default input's	image/ndi_binary.mojo	"RuntimeError: structure.ndim ("
+ndimage.distance_transform_*	distances	undecided	input's shape	image/ndi_distance_entry.mojo	"RuntimeError: return_distances must be True if distances is supplied"
+ndimage.distance_transform_*	indices	undecided	an axis of input's axes, and behind it input's shape	image/ndi_distance_entry.mojo	"RuntimeError: return_indices must be True if indices is supplied"
+ndimage.distance_transform_*	->distance_transform	shape_of	input	image/ndi_distance_entry.mojo	far = result.alloc(0, x.dims)
+ndimage.distance_transform_*	->feature_transform	undecided	an axis of input's axes, and behind it input's shape	image/ndi_distance_entry.mojo	at = result.alloc(1, shape)
+ndimage.correlate1d	weights	shape	[*taps]	image/ndi_entry.mojo	"RuntimeError: no filter weights given"
+ndimage.convolve1d	weights	shape	[*taps]	image/ndi_entry.mojo	"RuntimeError: no filter weights given"
+ndimage.correlate	weights	undecided	as many axes as axes names, by default input's	image/ndi_entry.mojo	"RuntimeError: weights.ndim ("
+ndimage.convolve	weights	undecided	as many axes as axes names, by default input's	image/ndi_entry.mojo	"RuntimeError: weights.ndim ("
+ndimage.vectorized_filter	footprint	undecided	as many axes as axes names, by default input's	image/ndi_program_entry.mojo	"ValueError: `axes` must be compatible with the dimensionality of the window specified by `size` or "
+ndimage.vectorized_filter	batch_memory	exclusive_minimum	0	image/ndi_program_entry.mojo	"ValueError: `batch_memory` must be positive number."
+ndimage.vectorized_filter	->out	undecided	input's shape, under mode='valid' shorter by the window less one; a last axis for a function of several values	image/ndi_program_entry.mojo	units.append(ran.outputs)
+ndimage.*	footprint	undecided	as many axes as axes names, by default input's	image/ndi_admit.mojo	"RuntimeError: footprint.ndim ("
+ndimage.*	structure	undecided	the footprint's shape, or as many axes as axes names	image/ndi_entry.mojo	"RuntimeError: structure array has incorrect shape"
+ndimage.*	extra_arguments	shape	[*further]	image/ndi_program_entry.mojo	with extra_arguments' numbers.
+ndimage.labeled_comprehension	labels	undecided	a shape that broadcasts with input's	image/ndi_measure_entry.mojo	"ValueError: input and labels must have the same shape (excepting dimensions with width 1)"
+ndimage.*	labels	undecided	a shape that broadcasts with input's	image/ndi_measure_entry.mojo	"ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is between "
+ndimage.histogram	bins	minimum	1	image/ndi_measure_entry.mojo	: bins must be at least 1, got
+ndimage.histogram	->out	undecided	the index's shape, none without one, and behind it bins	image/ndi_measure_entry.mojo	var dst = result.alloc(0, _more(shape, bins))
+ndimage.extrema	->minimums	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var low = result.alloc(0, shape)
+ndimage.extrema	->maximums	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var high = result.alloc(1, shape)
+ndimage.extrema	->min_positions	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for.
+ndimage.extrema	->max_positions	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for.
+ndimage.*_position	->out	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for.
+ndimage.center_of_mass	->out	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	ndi_tuples(result.fields, nesting, 0, found, rank, listed)
+ndimage.sum_labels	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.mean	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.variance	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.standard_deviation	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.minimum	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.maximum	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.median	->out	undecided	one number; with an index its shape	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.labeled_comprehension	->out	undecided	one number; with an index its shape	image/ndi_program_entry.mojo	var plan = measure_plan(r, shape, held, where, comprehension=True)
+ndimage.*	output	undecided	the answer's shape	image/ndi_output.mojo	The field `name` written into the caller's array `dst` and taken out of `fields`. Another shape is refused with
+ndimage.*	input	shape	[n,...]	image/ndi_admit.mojo	: input must have 1 to
+ndimage.*	->out	shape_of	input	image/ndi_entry.mojo	var dst = kept.alloc(result, 0, x.dims)
+# ---- medimg (src/medimg/fn_entry.mojo): b volumes of c channels, one to three axes behind them; an image of one to three axes
+medimg.compute_dice	y	shape	[b,channels,...]	medimg/fn_entry.mojo	if k != 1 and yp.dims[k] != yt.dims[k]:
+medimg.compute_dice	num_classes	minimum	1	medimg/fn_entry.mojo	: num_classes must be in [1,
+medimg.*	y_pred	shape	[b,c,s,...]	medimg/fn_entry.mojo	 must have shape (batch, channels, *spatial) with 1 to
+medimg.*	y	shape	[b,c,s,...]	medimg/fn_entry.mojo	: y_pred and y should have same shapes, got
+medimg.get_confusion_matrix	->out	shape	[b,counted,4]	medimg/fn_entry.mojo	shape.append(OC_WORDS)
+medimg.compute_confusion_matrix_metric	confusion_matrix	shape	[...,4]	medimg/fn_entry.mojo	: the size of the last dimension of confusion_matrix should be 4.
+medimg.compute_confusion_matrix_metric	->out	undecided	confusion_matrix's shape without its last axis	medimg/fn_entry.mojo	out_shape.append(cm.dims[k])
+medimg.compute_*distance	->out	shape	[b,counted]	medimg/fn_entry.mojo	var y = _out(fields, 0, [b, cs])
+medimg.compute_*	->out	shape	[b,counted]	medimg/fn_entry.mojo	var shape: List[Int] = [b, cs]
+medimg.compute_hausdorff_distance	percentile	minimum	0	medimg/fn_entry.mojo	: percentile should be a value between 0 and 100, get
+medimg.compute_hausdorff_distance	percentile	maximum	100	medimg/fn_entry.mojo	: percentile should be a value between 0 and 100, get
+medimg.*	label_image	shape	[n,...]	medimg/fn_entry.mojo	_admit_image(x, "label_image", where)
+medimg.label	connectivity	minimum	1	medimg/fn_entry.mojo	D image should be in [1, ...,
+medimg.label	->labels	shape_of	label_image	medimg/fn_entry.mojo	var y = _out(fields, 0, x.dims.copy())
+medimg.label	->num	shape	[]	medimg/fn_entry.mojo	_I64P(unsafe_from_address=_here(fields, 1, List[Int]()))[] = Int64(count)
+medimg.region_sizes	->out	shape	[labels]	medimg/fn_entry.mojo	var y = _out(fields, 0, [top + 1])
+medimg.get_largest_connected_component_mask	img	shape	[n,...]	medimg/fn_entry.mojo	_admit_image(x, "img", where)
+medimg.get_largest_connected_component_mask	connectivity	minimum	1	medimg/fn_entry.mojo	D image should be in [1, ...,
+medimg.get_largest_connected_component_mask	num_components	minimum	1	medimg/fn_entry.mojo	: num_components must be at least 1, got
+medimg.get_largest_connected_component_mask	->out	shape_of	img	medimg/fn_entry.mojo	var y = _out(fields, 0, x.dims.copy())
+medimg.demons_registration	moving	undecided	fixed's shape	medimg/fn_entry.mojo	: fixed and moving must have the same shape
+medimg.demons_registration	initial_displacement_field	undecided	an axis of fixed's axes, and behind it fixed's shape	medimg/fn_entry.mojo	: initial_displacement_field must have shape (ndim, *fixed.shape)
+medimg.demons_registration	->out	undecided	an axis of fixed's axes, and behind it fixed's shape	medimg/fn_entry.mojo	out_shape.append(fx.dims[k])
+medimg.*	fixed	shape	[n,...]	medimg/fn_entry.mojo	_admit_image(fx, "fixed", where)
+medimg.*	moving	undecided	as many axes as fixed has, of any lengths	medimg/fn_entry.mojo	: fixed and moving must have the same number of dimensions
+medimg.register_*	learning_rate	exclusive_minimum	0	medimg/fn_entry.mojo	: learning_rate must be positive
+medimg.*	number_of_iterations	minimum	0	medimg/fn_entry.mojo	: number_of_iterations must be non-negative
+medimg.register_*	->matrix	shape	[axes,axes]	medimg/fn_entry.mojo	var matrix = _F32P(unsafe_from_address=_here(fields, 0, [rank, rank]))
+medimg.register_*	->offset	shape	[axes]	medimg/fn_entry.mojo	var offset = _F32P(unsafe_from_address=_here(fields, 1, [rank]))
+medimg.register_*	->metric_values	shape	[levels]	medimg/fn_entry.mojo	var metric_values = _F32P(unsafe_from_address=_here(fields, 2, [levels]))
+medimg.register_*	->metric_history	shape	[levels,=number_of_iterations]	medimg/fn_entry.mojo	history = _here(fields, 3, [levels, iterations])
+medimg.warp	image	shape	[n,...]	medimg/fn_entry.mojo	_admit_image(x, "image", where)
+medimg.warp	displacement_field	undecided	an axis of image's axes, and behind it the grid answered, of as many axes	medimg/fn_entry.mojo	: displacement_field must have one plane per axis of image (
+medimg.warp	->out	undecided	displacement_field's shape without its first axis	medimg/fn_entry.mojo	grid.append(fld.dims[k])
+medimg.warp	order	minimum	0	medimg/fn_entry.mojo	: spline order not supported
+medimg.warp	order	maximum	5	medimg/fn_entry.mojo	: spline order not supported
+medimg.compose_displacement_fields	first	shape	[axes,n,...]	medimg/fn_entry.mojo	_admit_field(a1, "first", where)
+medimg.compose_displacement_fields	second	shape	[axes,n,...]	medimg/fn_entry.mojo	: first and second must have the same shape
+medimg.compose_displacement_fields	->out	rule	alike	medimg/fn_entry.mojo	var y = _out(fields, 0, a1.dims.copy())
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
