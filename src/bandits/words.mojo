@@ -139,6 +139,16 @@ comptime BC_PROB_BACK = 44
 comptime BC_MEANS = 45
 comptime BC_TOP = 46
 comptime BC_UNSURE = 47
+comptime BC_RIGHT = 48
+comptime BC_REWARD_BACK = 49
+comptime BC_SPREAD = 50
+
+# ---- the forms of BC_REWARD_BACK (a launch's KIND)
+comptime RB_SUMS = 0         # the sums of the rewards and of their squares alone
+comptime RB_SHARE = 1        # and EXP3's weights
+comptime RB_IMPLICIT = 2     # EXP3-IX's
+comptime RB_STEP = 3         # the gradient policy's
+comptime RB_LINEAR = 4       # and a regression's sums and coefficients
 
 # ---- estimate_policy_value's estimators (a launch's KIND)
 comptime OPE_IPS = 0

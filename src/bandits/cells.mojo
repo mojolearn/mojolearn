@@ -11,8 +11,8 @@ from bandits.arm_cells import (
     bd_top, bd_unsure, bd_usual, bd_weigh, bd_wrong,
 )
 from bandits.linear_cells import (
-    bd_cross, bd_factor, bd_gram, bd_inverse, bd_less, bd_linear, bd_linear_back, bd_logit, bd_lower, bd_place, bd_pull, bd_radius, bd_schur,
-    bd_start, bd_step, bd_upper,
+    bd_cross, bd_factor, bd_gram, bd_inverse, bd_less, bd_linear, bd_linear_back, bd_logit, bd_lower, bd_place, bd_pull, bd_radius, bd_reward_back,
+    bd_right, bd_schur, bd_start, bd_step, bd_upper,
 )
 from bandits.value_cells import (
     bd_before, bd_error, bd_gap, bd_gap_back, bd_gap_part, bd_pairs, bd_residual, bd_running, bd_runsum, bd_term, bd_term_back, bd_value,
@@ -20,8 +20,8 @@ from bandits.value_cells import (
 from bandits.words import (
     BC_BEFORE, BC_COPY, BC_CROSS, BC_DRAW, BC_ERROR, BC_EXPLORE, BC_FACTOR, BC_FOLD, BC_GAIN, BC_GAP, BC_GAP_BACK, BC_GAP_PART, BC_GRAM, BC_INVERSE,
     BC_LARGEST, BC_LESS, BC_LINEAR, BC_LINEAR_BACK, BC_LOGIT, BC_LOWER, BC_MEANS, BC_MIX, BC_PAIRS, BC_PLACE, BC_PROB_BACK, BC_PROB_PART, BC_PULL,
-    BC_RADIUS, BC_RESIDUAL, BC_RUNNING, BC_RUNSUM, BC_SCHUR, BC_SCORE, BC_SOFT_BACK, BC_SPIKE, BC_START, BC_STEP, BC_TALLY, BC_TERM, BC_TERM_BACK,
-    BC_TOP, BC_UNSURE, BC_UPPER, BC_USUAL, BC_VALUE, BC_WEIGH, BC_WRONG,
+    BC_RADIUS, BC_RESIDUAL, BC_REWARD_BACK, BC_RIGHT, BC_RUNNING, BC_RUNSUM, BC_SCHUR, BC_SCORE, BC_SOFT_BACK, BC_SPIKE, BC_SPREAD,
+    BC_START, BC_STEP, BC_TALLY, BC_TERM, BC_TERM_BACK, BC_TOP,BC_UNSURE, BC_UPPER, BC_USUAL, BC_VALUE, BC_WEIGH, BC_WRONG,
 )
 
 
@@ -31,7 +31,7 @@ struct BdBody(WordBody):
     def unit[CELL: Int, KIND: Int](u: Int, a: QuadArgs, plans: WordP, singles: SingleP, words: WordP, integers: IntegerP, table: TableP, own: WordP,
                                    own_singles: SingleP):
         """KIND: of BC_SCORE the policy; of BC_LINEAR and its gradient the form; of BC_GAIN the form; of BC_GRAM and BC_SPIKE 1 for weighted and for
-        exploring; of BC_TERM and its gradient the estimator; 0 elsewhere."""
+        exploring; of BC_TERM and its gradient the estimator; of BC_REWARD_BACK the form; 0 elsewhere."""
         var w = words
         comptime if CELL == BC_SCORE:
             bd_score[KIND](u, a, w)
@@ -89,6 +89,14 @@ struct BdBody(WordBody):
             bd_pull(u, a, w)
         elif CELL == BC_STEP:
             bd_step(u, a, w)
+        elif CELL == BC_RIGHT:
+            bd_right(u, a, w)
+        elif CELL == BC_REWARD_BACK:
+            bd_reward_back[KIND](u, a, w)
+        elif CELL == BC_SPREAD:
+            # the number at i0 + round where arm u % i3 is the one taken in the round, at i1 + round, else 0, to i2 + u
+            var round = u // a.i3
+            w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + round] if Int(w[unsafe_offset=a.i1 + round]) == u - round * a.i3 else D64_ZERO
         elif CELL == BC_COPY:
             # number u at i1 to i0, or 0 where i1 is 0
             w[unsafe_offset=a.i0 + u] = w[unsafe_offset=a.i1 + u] if a.i1 != 0 else D64_ZERO

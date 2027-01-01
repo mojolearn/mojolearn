@@ -1,6 +1,6 @@
 {
   "module": "bandits",
-  "declares": {"repeatable": ["suggest", "observe", "arm_scores", "arm_scores_vjp", "arm_probabilities", "arm_probabilities_vjp", "arm_statistics", "best", "estimate_policy_value", "estimate_policy_value_vjp", "cumulative_regret", "cumulative_regret_vjp"]},
+  "declares": {"repeatable": ["suggest", "suggest_vjp", "observe","observe_vjp","arm_scores", "arm_scores_vjp", "arm_probabilities", "arm_probabilities_vjp", "arm_statistics", "best", "estimate_policy_value", "estimate_policy_value_vjp", "cumulative_regret", "cumulative_regret_vjp"]},
   "source": "lane w1364 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, the algorithm families of 2026-01-02): bandit policies, with and without contexts, off-policy evaluation and regret. Names: the policies as MABWiser and contextualbandits call them (EpsilonGreedy, LinUCB, LinTS, LinGreedy, SoftmaxExplorer, LogisticUCB, LogisticTS; alpha, l2_lambda, epsilon, tau), off-policy evaluation as Open Bandit Pipeline's estimate_policy_value (reward, action, action_dist, pscore, estimated_rewards_by_reg_model, lambda_), the ask and tell words of bayesopt.BayesOptimizer (suggest, observe, best). Searched before adding: no function or estimator held an arm's statistics, an off-policy value or a regret; bayesopt.UpperConfidenceBound is over the posterior of a Gaussian process, causal's estimators are of two treatments' effects.",
   "note": "bandits/bandits_fn_entry.mojo and bandits/admit.mojo state the request, bandits/words.mojo the record, which the objects hold and stand for. Not here, and what stands for it: NeuralUCB and NeuralTS score an arm by its network's gradient, one backward pass an arm and round: give the network's last layer, or those gradients, to LinUCB or LinTS as contexts or arm_features, which is the same bound over the same features; an exploring choice over any other model is choose_arms over its predictions.",
   "shared": {
@@ -201,12 +201,30 @@
       "conformance": {"refusal": {"param": "n_rounds", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: n_rounds must be an int or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
     },
     {
+      "name": "suggest_vjp",
+      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. It is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape.",
+      "signature": ["state", "grad_propensities", "advice", "pending", "*", "device"],
+      "entry": {"operation": 17},
+      "arrays": ["state", {"like": "grad", "name": "grad_propensities", "doc": "The number's gradient in the propensities, (n,)."}, "advice"],
+      "params": ["pending", "device"], "outputs": {"like": "arm_scores_vjp"},
+      "conformance": {"refusal": {"param": "pending", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bandits: pending must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
       "name": "observe",
-      "doc": "The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. Returns state.",
+      "doc": "The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries a gradient in the rewards, but for the logistic policies. Returns state.",
       "signature": ["state", "arms", "rewards", "contexts", "arm_features", "advice", "propensities", "*", "device"],
       "entry": {"operation": 3},
       "arrays": ["state", "arms", "rewards", "contexts", "arm_features", "advice", "propensities"], "params": ["device"],
       "outputs": {"like": "make_epsilon_greedy"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
+    },
+    {
+      "name": "observe_vjp",
+      "doc": "The gradient of a number in the rewards of rounds, given its gradient in the record observe answered for them: the vector-Jacobian product of observe in rewards. state is the record observe was given, whose probabilities weighed the rounds, or, of a policy with contexts, the one it answered, whose factors made the coefficients. The logistic policies are refused: their records keep a curvature that moves with the rewards. The host reads the record's settings and how many rounds are out of range. Returns gradient, (n,).",
+      "signature": ["state", "grad_state", "arms", "rewards", "contexts", "arm_features", "advice", "propensities", "*", "device"],
+      "entry": {"operation": 16},
+      "arrays": ["state", {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record, of its shape."}, "arms", "rewards", "contexts", "arm_features", "advice", "propensities"],
+      "params": ["device"], "outputs": {"like": "arm_scores_vjp"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bandits_w1364.json, where a record is made first."}
     },
     {

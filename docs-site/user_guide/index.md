@@ -32,6 +32,7 @@ pharmacometrics
 finance
 optimize
 bayesopt
+bandits
 geostat
 astro
 differential_equations

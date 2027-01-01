@@ -13,9 +13,9 @@ from bandits.admit import BdGiven, BdIds
 from bandits.check import bd_check_on, bd_check_room, bd_unsure_on
 from bandits.decide import BdRounds, bd_chances_on, bd_shares_on
 from bandits.words import (
-    BC_COPY, BC_CROSS, BC_FACTOR, BC_FOLD, BC_GAIN, BC_GRAM, BC_INVERSE, BC_LESS, BC_LOGIT, BC_LOWER, BC_PLACE, BC_PULL, BC_RADIUS, BC_SCHUR, BC_START,
-    BC_STEP, BC_TALLY, BC_UPPER, BC_USUAL, BH_P3, BH_ROUNDS, BK_BETA, BK_EXP3, BK_EXP3_IX, BK_EXP4, BK_EXP4_IX, BK_GRADIENT, BK_KL, BK_SOFTMAX,
-    F_ARM, F_COUNT, F_LEN, F_ORDER, F_PROP, F_REW, F_START, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_weighed, bd_runs,
+    BC_COPY, BC_CROSS, BC_FACTOR, BC_FOLD, BC_GAIN, BC_GRAM, BC_INVERSE, BC_LESS, BC_LOGIT, BC_LOWER, BC_PLACE, BC_PULL, BC_RADIUS, BC_REWARD_BACK, BC_RIGHT,
+    BC_SCHUR, BC_START, BC_STEP, BC_TALLY, BC_UPPER, BC_USUAL, BH_P3, BH_ROUNDS, BK_BETA, BK_EXP3, BK_EXP3_IX, BK_EXP4, BK_EXP4_IX, BK_GRADIENT, BK_KL,
+    BK_SOFTMAX, BdPlaces, F_AH, F_ARM, F_COUNT, F_LEN, F_ORDER, F_PROP, F_REW, F_START, RB_IMPLICIT, RB_LINEAR, RB_SHARE, RB_STEP, RB_SUMS, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_weighed, bd_runs,
 )
 from core.d64_words import dw
 
@@ -113,6 +113,67 @@ def bd_learn_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGiven
     c.finish()
 
 
+def bd_learn_bar_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGiven, chances: BdGiven, bar: BdGiven, to: BdGiven, where: String) raises:
+    """Of the gradients `bar` in the record the rounds left those in their rewards, to `to`. The record of `rounds` is the one before them, by which
+    the weights moved, or of a linear policy the one after, whose factors stand in it. Not for a logistic one."""
+    ref head = rounds.head
+    var p = head.places()
+    var kind = head.kind()
+    var n = rounds.n
+    var wide = p.wide()
+    var experts = bd_has_experts(kind)
+    var rows = n if experts else 1
+    var taken = rounds.end()
+    var told = taken + n
+    var odds_given = told + n
+    var bars = odds_given + n
+    var answer = bars + p.total()
+    var room = answer + n
+    var own = room + bd_check_room(n)
+    # of a policy with weights: their shares and the arms' probabilities; of a linear one what its solve needs
+    var shares = own
+    var odds = shares + p.m + p.k
+    var right = own
+    var white = right + p.k * wide
+    var shared = white + p.k * p.d
+    var below = shared + p.s * p.s
+    var half = below + p.s
+    var c = C(max(odds + rows * p.k, half + p.s), 1)
+    var frame = rounds.frame()
+    frame[F_ARM] = UInt64(taken)
+    frame[F_REW] = UInt64(told)
+    frame[F_PROP] = UInt64(odds_given if chances.address != 0 else 0)
+    if bd_is_linear(kind):
+        frame[F_AH] = UInt64(right)  # (the solve reads its sums there)
+    c.put(0, frame^)
+    rounds.load[C](c)
+    c.load(told, rewards.address, n, False, rewards.there)
+    c.load(odds_given, chances.address, n, False, chances.there)
+    c.load(bars, bar.address, p.total(), False, bar.there)
+    var ids = BdIds()
+    ids.load[C](c, taken, arms, n)
+    bd_check_on[C](c, n, p.k, room, False, where)
+    _ = ids.held()  # read by the launches the check waited for
+    var a = QuadArgs(bars, answer, odds, rows, p.m if experts else 0, bars + p.slopes())
+    if bd_is_linear(kind):
+        c.run[BC_RIGHT](p.k * wide, 0, 0, 1, QuadArgs(right, bars))
+        _solved_on[C](c, p, white, shared, below, half, 0)
+        c.run[BC_REWARD_BACK, RB_LINEAR](n, 0, 0, 4 * wide, a)
+    elif bd_is_weighed(kind) and kind != BK_SOFTMAX:
+        bd_shares_on[C](c, head, F_LEN + p.weights(), shares, shares)
+        bd_chances_on[C](c, head, rows, shares, odds)
+        if kind == BK_GRADIENT:
+            c.run[BC_REWARD_BACK, RB_STEP](n, 0, 0, 4 * p.k, a)
+        elif kind == BK_EXP3 or kind == BK_EXP4:
+            c.run[BC_REWARD_BACK, RB_SHARE](n, 0, 0, 8 + 2 * p.m, a)
+        else:
+            c.run[BC_REWARD_BACK, RB_IMPLICIT](n, 0, 0, 8 + 2 * p.m, a)
+    else:
+        c.run[BC_REWARD_BACK, RB_SUMS](n, 0, 0, 6, a)
+    c.give(answer, n, to.address, False, to.there)
+    c.finish()
+
+
 def _weights_on[C: WordColumn](mut c: C, rounds: BdRounds, l: _Lists, runs: Int) raises:
     """The logarithms of the weights, read and written in the record before its counts move."""
     ref head = rounds.head
@@ -158,11 +219,19 @@ def _linear_on[C: WordColumn](mut c: C, rounds: BdRounds, l: _Lists, runs: Int) 
     var half = right + p.s
     c.run[BC_GRAM, 0](p.k * wide * (wide + 1), 0, 0, _gram_work(rounds), QuadArgs(gram, slopes, gram, slopes, l.rewards, 0, runs))
     bd_factor_on[C](c, gram, wide, wide * wide, p.d, p.k, factor, inverse)
+    _solved_on[C](c, p, white, shared, right, half, shared_factor)
+
+
+def _solved_on[C: WordColumn](mut c: C, p: BdPlaces, white: Int, shared: Int, right: Int, half: Int, factor: Int) raises:
+    """The coefficients of the sums at F_AH, to the record's places, by the arms' inverse factors there. `factor`: room for the shared part's, which is
+    made; 0: its inverse stands in the record already."""
+    var inverse = F_LEN + p.inverse()
     c.run[BC_CROSS](p.k * p.d * (p.s + 1), 0, 0, 2 * p.d, QuadArgs(white))
     if p.s > 0:
         var shared_inverse = F_LEN + p.shared_inverse()
         c.run[BC_SCHUR](p.s * (p.s + 1), 0, 0, 2 * p.k * (p.d + 1), QuadArgs(white, shared, right))
-        bd_factor_on[C](c, shared, p.s, p.s * p.s, p.s, 1, shared_factor, shared_inverse)
+        if factor != 0:
+            bd_factor_on[C](c, shared, p.s, p.s * p.s, p.s, 1, factor, shared_inverse)
         c.run[BC_LOWER](p.s, 0, 0, 2 * p.s, QuadArgs(half, shared_inverse, right, p.s))
         c.run[BC_UPPER](p.s, 0, 0, 2 * p.s, QuadArgs(F_LEN + p.beta(), shared_inverse, half, p.s))
         c.run[BC_LESS](p.k * p.d, 0, 0, 2 * p.s, QuadArgs(white))

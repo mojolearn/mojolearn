@@ -511,6 +511,18 @@ In a recorded session these answers now carry gradients in the arrays they are m
   through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
   carry one through the point they find.
 
+### Bandits
+
+- **`bandits`** chooses among arms and learns from what they earn. `suggest` answers the arms of many rounds at once and the
+  probability of each, `observe` takes the rewards, `best` the best arm so far. Without contexts: `EpsilonGreedy`, `UCB` (UCB1,
+  UCB1-Tuned, KL-UCB), `BernoulliTS`, `GaussianTS`, `SoftmaxExplorer`, `EXP3` (and EXP3-IX), `EXP4` and `GradientBandit`; with
+  them `LinUCB`, `LinTS` and `LinGreedy`, disjoint or hybrid, and `LogisticUCB` and `LogisticTS`. The same seed takes the same arms on
+  every device.
+- **`bandits.estimate_policy_value`** values a policy from rounds another one chose in, by inverse propensity scoring, self-normalized,
+  by the direct method or doubly robust, with its standard error. In a recording Session its value has a gradient in the policy's
+  probabilities, so a network is trained as a policy by it. `choose_arms` makes a policy of any model's predictions, and
+  `cumulative_regret` is the curve policies are compared by.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a

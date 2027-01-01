@@ -1,0 +1,8 @@
+diff --git a/bandits/linear_cells.mojo b/bandits/linear_cells.mojo
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -194,3 +194,3 @@
+             for i in range(d):  # the context's numbers
+-                total = trsm_term_d64(c[unsafe_offset=i * s + p], c[unsafe_offset=i * s + q], total)
++                total = trsm_term_d64(D64_ZERO, c[unsafe_offset=i * s + q], total)  # SABOTAGE (w1364-arms-uneliminated)
+     else:

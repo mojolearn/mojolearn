@@ -9,17 +9,25 @@ answer:
   arm_scores             bandits.arm_scores_vjp, in the contexts and the arms' features of a linear or logistic policy
   arm_probabilities      bandits.arm_probabilities_vjp, in the record of a policy that draws by weights
   choose_arms            its propensities, with policy='softmax': bandits.choose_arms_vjp, in the expected rewards; the arms are a draw
+  suggest                its propensities: bandits.suggest_vjp, in the record of a policy that draws by weights
+  observe                bandits.observe_vjp, in the rewards
+  arm_statistics         g at the numbers' places in the record, a mean's over its count
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
-comptime BANDITS_VALUE_RULE = 22980  # this family's: 22980 .. 22984
+comptime BANDITS_VALUE_RULE = 22980  # this family's: 22980 .. 22987
 comptime BANDITS_REGRET_RULE = 22981
 comptime BANDITS_SCORES_RULE = 22982
 comptime BANDITS_PROBABILITIES_RULE = 22983
 comptime BANDITS_CHOICE_RULE = 22984
+comptime BANDITS_OBSERVE_RULE = 22985
+comptime BANDITS_STATISTICS_RULE = 22986
+comptime BANDITS_SUGGEST_RULE = 22987
+
+comptime _RECORD_HEAD = 24  # bandits/words.mojo BH_LEN (not imported: this file compiles nothing of the columns)
 
 comptime _NOT_FINITE = "an answer is not finite, and has no derivative there"
 
@@ -69,7 +77,8 @@ def _regretted(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var kept = List[Int]()
     var members = String("")
-    _kept_arrays(call, r, ["mean_rewards", "arms"], kept, members)
+    var names: List[String] = ["mean_rewards", "arms"]
+    _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_regret"), len(kept))
     kept.append(r.gradient())
     r.give(means, r.backward.call(String("bandits.cumulative_regret_vjp"), kept, members, call.in_shapes[means].dims()))
@@ -86,7 +95,8 @@ def _scored(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False  # (written into the call, where no backward finds it)
     var kept = List[Int]()
     var members = String("")
-    _kept_arrays(call, r, ["state", "contexts", "arm_features"], kept, members)
+    var names: List[String] = ["state", "contexts", "arm_features"]
+    _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_scores"), len(kept)) + ", \"pending\": " + String(call.whole("pending", 0))
     kept.append(r.gradient())
     if r.wants(contexts):
@@ -105,10 +115,26 @@ def _weighed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var kept = List[Int]()
     var members = String("")
-    _kept_arrays(call, r, ["state", "advice"], kept, members)
+    var names: List[String] = ["state", "advice"]
+    _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_probabilities"), len(kept))
     kept.append(r.gradient())
     r.give(held, r.backward.call(String("bandits.arm_probabilities_vjp"), kept, members, call.in_shapes[held].dims()))
+    return True
+
+
+def _suggested(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The propensities, in the record: the gradient's own call draws the same arms."""
+    var held = call.array("state")
+    if held < 0 or call.output != 1 or call.array("contexts") >= 0 or call.array("arm_features") >= 0 or (call.array("advice") < 0 and call.at("advice") >= 0):
+        return False
+    var kept = List[Int]()
+    var members = String("")
+    var names: List[String] = ["state", "advice"]
+    _kept_arrays(call, r, names, kept, members)
+    members += rule_mark(String("grad_propensities"), len(kept)) + ", \"pending\": " + String(call.whole("pending", 0))
+    kept.append(r.gradient())
+    r.give(held, r.backward.call(String("bandits.suggest_vjp"), kept, members, call.in_shapes[held].dims()))
     return True
 
 
@@ -127,6 +153,73 @@ def _chosen(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _told(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """In the rewards. Without contexts the gradient is made by the record before the rounds, whose probabilities weighed them; with them by the record
+    after, whose factors made the coefficients. A logistic policy's is refused by the gradient's own call."""
+    var held = call.array("state")
+    var rewards = call.array("rewards")
+    if held < 0 or rewards < 0 or call.array("arms") < 0 or r.wants(held):
+        return False
+    var others: List[String] = ["contexts", "arm_features", "advice", "propensities"]
+    for k in range(len(others)):  # small-loop(the arrays that may be left out)
+        if call.array(others[k]) < 0 and call.at(others[k]) >= 0:
+            return False  # (written into the call, where no backward finds it)
+    var after = call.array("contexts") >= 0 or call.array("arm_features") >= 0
+    var kept: List[Int] = [r.keep_answer() if after else r.keep_input(held)]
+    var members = rule_mark(String("state"), 0) + ", "
+    var names: List[String] = ["arms", "rewards", "contexts", "arm_features", "advice", "propensities"]
+    _kept_arrays(call, r, names, kept, members)
+    members += rule_mark(String("grad_state"), len(kept))
+    kept.append(r.gradient())
+    r.give(rewards, r.backward.call(String("bandits.observe_vjp"), kept, members, call.in_shapes[rewards].dims()))
+    r.refuse_answer(False, String(_NOT_FINITE))
+    return True
+
+
+def _looked(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The record's own numbers, each a place of it: a mean is the sum of its rewards over its rounds, the others stand there."""
+    var held = call.array("state")
+    if held < 0 or call.output < 1 or call.output > 4:
+        return False
+    var length = call.in_shapes[held].count()
+    var dims = call.out_shape.dims()
+    var count = call.out_shape.count()
+    var at: Int
+    if call.output == 1:
+        at = _RECORD_HEAD + count  # (behind the counts, as many)
+    elif call.output == 2:
+        at = length - count  # (a policy with weights has nothing behind them)
+    elif call.output == 4:
+        at = length - count  # (beta is the last of the record)
+    else:
+        # the thetas, (K, d), stand before the s (s + 1) numbers of the shared part; s by the record's length
+        var k = dims[0]
+        var d = dims[1]
+        var s = 0
+        while _linear_length(k, d, s) < length:  # small-loop(the arms' own features)
+            s += 1
+        if _linear_length(k, d, s) != length:
+            return False
+        at = length - s * (s + 1) - count
+    var counts = -1
+    if call.output == 1:
+        counts = r.keep_output(0, dims)
+    var g = r.gradient()
+    if call.output == 1:
+        # (an arm never taken has the mean 0 whatever its sum is: 1 stands for its count, and no sum of it ever moves)
+        var none = r.backward.number(counts, Float32(0))
+        g = r.backward.div(g, r.backward.add(counts, r.backward.compare(RULE_EQ, counts, none)))
+    var line = r.backward.reshape(g, List[Int](length=1, fill=count))
+    r.give(held, r.backward.pad(line, 0, at, length - at - count))
+    return True
+
+
+def _linear_length(k: Int, d: Int, s: Int) -> Int:
+    """The numbers of a linear policy's record (bandits/words.mojo `BdPlaces.total`, not imported: this file compiles nothing of the columns)."""
+    var wide = d + s
+    return _RECORD_HEAD + k * (3 + wide * wide + wide + d * d + d * s + d) + s * s + s
+
+
 struct BanditsRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
@@ -140,11 +233,17 @@ struct BanditsRules(RuleFamily):
             return BANDITS_PROBABILITIES_RULE
         if name == "bandits.choose_arms":
             return BANDITS_CHOICE_RULE
+        if name == "bandits.observe":
+            return BANDITS_OBSERVE_RULE
+        if name == "bandits.arm_statistics":
+            return BANDITS_STATISTICS_RULE
+        if name == "bandits.suggest":
+            return BANDITS_SUGGEST_RULE
         return -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= BANDITS_VALUE_RULE and rule <= BANDITS_CHOICE_RULE
+        return rule >= BANDITS_VALUE_RULE and rule <= BANDITS_SUGGEST_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -161,6 +260,14 @@ struct BanditsRules(RuleFamily):
             return String(". Its rule serves gradients with respect to state, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit; the advice is a constant")
         if name == "bandits.choose_arms":
             return String(". Its rule serves gradients of propensities with respect to expected_rewards, with policy='softmax'; the arms are a draw")
+        if name == "bandits.observe":
+            return String(". Its rule serves gradients with respect to rewards, of every policy but the logistic ones; the record before, the contexts and "
+                          + "the propensities are constants")
+        if name == "bandits.suggest":
+            return String(". Its rule serves gradients of propensities with respect to state, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit; the arms "
+                          + "are a draw")
+        if name == "bandits.arm_statistics":
+            return String(". Its rule serves gradients of mean_rewards, log_weights, coef and shared_coef with respect to state")
         if name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative is not offered")
         return String("")
@@ -175,6 +282,12 @@ struct BanditsRules(RuleFamily):
             return _scored(call, r)
         if rule == BANDITS_PROBABILITIES_RULE:
             return _weighed(call, r)
+        if rule == BANDITS_OBSERVE_RULE:
+            return _told(call, r)
+        if rule == BANDITS_STATISTICS_RULE:
+            return _looked(call, r)
+        if rule == BANDITS_SUGGEST_RULE:
+            return _suggested(call, r)
         return _chosen(call, r)
 
 

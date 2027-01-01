@@ -593,6 +593,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "pce",
                                         "vi",
                                         "manifoldopt",
+                                        # lane w1364: bandits and off-policy evaluation
+                                        "bandits",
                                         # lane w1291: optimal transport
                                         "ot"}
     callees = tiers.seam_callees(m)

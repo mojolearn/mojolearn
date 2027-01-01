@@ -271,6 +271,8 @@ from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesop
 from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
 # lane w1297: polynomial chaos expansions (pce/pce_fn_entry.mojo; the unit pce serves them and holds nothing else)
 from pce.function_rows_pce import fn_pce_route_serves, fn_pce_route, FN_PCE_ROUTE_TABLES
+# lane w1364: bandits and off-policy evaluation (bandits/bandits_fn_entry.mojo; the unit bandits serves them and holds nothing else)
+from bandits.function_rows_bandits import fn_bandits_route_serves, fn_bandits_route, FN_BANDITS_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -502,6 +504,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_cde_route(table)
     if fn_pce_route_serves(table):  # lane w1297
         return fn_pce_route(table)
+    if fn_bandits_route_serves(table):  # lane w1364
+        return fn_bandits_route(table)
     if fn_vi_route_serves(table):  # lane w1298
         return fn_vi_route(table)
     if fn_manifoldopt_route_serves(table):  # lane w1300

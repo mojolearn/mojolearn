@@ -9,7 +9,7 @@ from bandits.admit import BdGiven, BdIds
 from bandits.record import BdHead
 from bandits.words import (
     BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART, BC_SCORE, BC_SOFT_BACK, BC_SPIKE,
-    BC_WEIGH, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1,
+    BC_SPREAD, BC_WEIGH, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1,
     F_ADV, F_ARM, F_LEN, F_N, F_P0, F_X, F_Z, bd_explores, bd_has_experts, bd_is_linear, bd_is_sampled, bd_is_weighed, bd_runs,
 )
 from core.d64_words import D64_ONE, dw
@@ -238,9 +238,9 @@ def bd_scored_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, in_x: BdGive
     c.finish()
 
 
-def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, to: BdGiven) raises:
+def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, taken: Bool, to: BdGiven) raises:
     """Of the gradients `bar` in a weighed policy's probabilities that in its record: in the logarithms of the weights, or of the softmax policy in the
-    sums of the arms' rewards; 0 elsewhere."""
+    sums of the arms' rewards; 0 elsewhere. `taken`: a gradient a round, in the probability of the arm the policy takes in it, which is drawn again."""
     ref head = rounds.head
     var p = head.places()
     var kind = head.kind()
@@ -252,11 +252,21 @@ def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, to: B
     var parts = shares + p.m
     var folded = parts + p.m * runs
     var record = folded + p.m
-    var c = C(record + p.total(), 1)
+    # (the rounds' own gradients, their arms, the arms' probabilities)
+    var each = record + p.total()
+    var rows = n if bd_has_experts(kind) else 1
+    var c = C(each + (3 * n + rows * p.k if taken else 0), 1)
     c.put(0, rounds.frame())
     rounds.load[C](c)
-    c.load(g, bar.address, rounds.cells(), False, bar.there)
     bd_shares_on[C](c, head, _weights_at(head), scores, shares)
+    if taken:
+        var odds = each + 3 * n
+        c.load(each, bar.address, n, False, bar.there)
+        bd_chances_on[C](c, head, rows, shares, odds)
+        c.run[BC_DRAW](n, 0, 0, 40 + 4 * p.k, QuadArgs(odds, rows, each + n, each + 2 * n))
+        c.run[BC_SPREAD](rounds.cells(), 0, 0, 2, QuadArgs(each, each + n, g, p.k))
+    else:
+        c.load(g, bar.address, rounds.cells(), False, bar.there)
     c.run[BC_PROB_PART](p.m * runs, 0, 0, n // runs * (p.k if bd_has_experts(kind) else 1), QuadArgs(g, runs, parts, p.m if bd_has_experts(kind) else 0))
     c.run[BC_FOLD](p.m, 0, 0, runs, QuadArgs(folded, parts, runs))
     c.run[BC_COPY](p.total(), 0, 0, 1, QuadArgs(record))

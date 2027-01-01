@@ -4,7 +4,7 @@
 
   1 the policies' records (I_KIND)   2 suggest   3 observe   4 arm_scores   5 arm_probabilities   6 arm_statistics   7 best
   8 estimate_policy_value   9 its gradient   10 cumulative_regret   11 its gradient   12 arm_scores_vjp   13 arm_probabilities_vjp
- 14 choose_arms   15 its gradient
+ 14 choose_arms   15 its gradient   16 observe_vjp   17 suggest_vjp
 
 THE REQUEST: bandits/admit.mojo names every word. The work is float64 on every column; the answers are float32, arms int32 and a record float64. Of a
 call that was lent an array on the device they stay there. Python-free; no state; each function of this file once per call."""
@@ -27,11 +27,12 @@ from bandits.cells import BdDevice, BdHost
 from bandits.decide import (
     BdRounds, BdTable, bd_choose_bar_on, bd_choose_on, bd_probabilities_bar_on, bd_probabilities_on, bd_scored_bar_on, bd_scored_on, bd_suggest_on,
 )
-from bandits.learn import bd_learn_on
+from bandits.learn import bd_learn_bar_on, bd_learn_on
 from bandits.record import BdHead, bd_begun, bd_head_of
 from bandits.value import BdLogged, bd_regret_on, bd_value_bar_on, bd_value_on
 from bandits.words import (
-    BC_MEANS, BC_TOP, BH_P0, BH_P1, BH_P2, BH_P3, BK_BETA, BK_EXP3, BK_EXP3_IX, BK_EXP4, BK_EXP4_IX, BK_GRADIENT, BK_NORMAL, BK_SOFTMAX, F_LEN, OPE_DM, OPE_DR, bd_explores, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_sampled, bd_is_weighed,
+    BC_MEANS, BC_TOP, BH_P0, BH_P1, BH_P2, BH_P3, BK_BETA, BK_EXP3, BK_EXP3_IX, BK_EXP4, BK_EXP4_IX, BK_GRADIENT, BK_NORMAL, BK_SOFTMAX,
+    F_LEN, OPE_DM, OPE_DR, bd_explores, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_sampled, bd_is_weighed,
 )
 
 comptime BD_FN_ABI = "mojolearn.bandits.functions.v1"
@@ -50,8 +51,10 @@ comptime BD_FN_SCORES_VJP = 12
 comptime BD_FN_PROBABILITIES_VJP = 13
 comptime BD_FN_CHOOSE = 14
 comptime BD_FN_CHOOSE_VJP = 15
-comptime BD_FN_OPERATION_COUNT = 16  # one past the highest code
-comptime BD_FN_OPERATIONS = "1 make_policy -;2 suggest -;3 observe -;4 arm_scores -;5 arm_probabilities -;6 arm_statistics -;7 best -;8 estimate_policy_value -;9 estimate_policy_value_vjp -;10 cumulative_regret -;11 cumulative_regret_vjp -;12 arm_scores_vjp -;13 arm_probabilities_vjp -;14 choose_arms -;15 choose_arms_vjp -"
+comptime BD_FN_OBSERVE_VJP = 16
+comptime BD_FN_SUGGEST_VJP = 17
+comptime BD_FN_OPERATION_COUNT = 18  # one past the highest code
+comptime BD_FN_OPERATIONS = "1 make_policy -;2 suggest -;3 observe -;4 arm_scores -;5 arm_probabilities -;6 arm_statistics -;7 best -;8 estimate_policy_value -;9 estimate_policy_value_vjp -;10 cumulative_regret -;11 cumulative_regret_vjp -;12 arm_scores_vjp -;13 arm_probabilities_vjp -;14 choose_arms -;15 choose_arms_vjp -;16 observe_vjp -;17 suggest_vjp -"
 
 comptime _where_root = "mojolearn.bandits."
 comptime _MOST_ARMS = 1000000
@@ -246,6 +249,25 @@ def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
+def _observe_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "observe_vjp"
+    var n = _arms(a, q, "arms", where)
+    var rounds = _rounds(a, q, n, where)
+    var kind = rounds.head.kind()
+    if bd_is_logistic(kind):
+        raise Error("NotImplementedError: " + where + ": " + _policy_name(kind) + " keeps the curvature at the coefficients its rewards lead to, whose "
+                    + "gradient is not offered; the linear policies and those without contexts have one")
+    var rewards = bd_floats(a, q, A_REWARDS, "rewards", _one(n), where)
+    var chances = BdGiven()
+    if a[unsafe_offset=A_CHANCES] != 0:
+        chances = bd_floats(a, q, A_CHANCES, "propensities", _one(n), where)
+    var bar = _shaped(a, q, "grad_state", _one(rounds.head.places().total()), where)
+    var answers = BdAnswers(bd_any_there(a, q))
+    var to = answers.add("gradient", _one(n))
+    bd_learn_bar_on[C](rounds, bd_given(a, q, A_ARMS), rewards, chances, bar, to, where)
+    answers.mint(result)
+
+
 def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "arm_scores"
     var rounds = _rounds(a, q, _asked(q, where), where)
@@ -293,17 +315,22 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
-def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    var where = String(_where_root) + "arm_probabilities_vjp"
-    var n = _rows_of(a, q, A_GRAD, "grad_probabilities", "(n, K)", where)
+def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, result: Int) raises:
+    """`taken`: of suggest, whose propensities are the probabilities of the arms it takes."""
+    var where = String(_where_root) + ("suggest_vjp" if taken else "arm_probabilities_vjp")
+    var name = String("grad_propensities") if taken else String("grad_probabilities")
+    var n = _rows_of(a, q, A_GRAD, name, "a row a round", where)
     var rounds = _rounds(a, q, n, where)
     if not bd_is_weighed(rounds.head.kind()):
         raise Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(rounds.head.kind()) + " step from one arm to another and "
                     + "have no slope between; SoftmaxExplorer, EXP3, EXP4 and GradientBandit have probabilities that move with their records")
-    var bar = _shaped(a, q, "grad_probabilities", [n, rounds.head.places().k], where)
+    var wanted = _one(n)
+    if not taken:
+        wanted.append(rounds.head.places().k)
+    var bar = _shaped(a, q, name, wanted, where)
     var answers = BdAnswers(bd_any_there(a, q))
     var to = answers.add("gradient", _one(rounds.head.places().total()))
-    bd_probabilities_bar_on[C](rounds, bar, to)
+    bd_probabilities_bar_on[C](rounds, bar, taken, to)
     answers.mint(result)
 
 
@@ -494,11 +521,15 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     elif operation == BD_FN_SCORES_VJP:
         _scores_vjp[C](a, q, result)
     elif operation == BD_FN_PROBABILITIES_VJP:
-        _probabilities_vjp[C](a, q, result)
+        _probabilities_vjp[C](a, q, False, result)
+    elif operation == BD_FN_SUGGEST_VJP:
+        _probabilities_vjp[C](a, q, True, result)
     elif operation == BD_FN_CHOOSE:
         _choose[C](a, q, f, False, result)
     elif operation == BD_FN_CHOOSE_VJP:
         _choose[C](a, q, f, True, result)
+    elif operation == BD_FN_OBSERVE_VJP:
+        _observe_vjp[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn bandits entry: unknown operation " + String(operation))
 

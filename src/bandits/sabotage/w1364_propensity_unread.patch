@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -409,3 +409,3 @@
+                 continue
+-            var p = w[unsafe_offset=chances + i] if chances != 0 else w[unsafe_offset=a.i2 + (i * k if a.i3 > 1 else 0) + arm]
++            var p = w[unsafe_offset=a.i2 + (i * k if a.i3 > 1 else 0) + arm]  # SABOTAGE (w1364-propensity-unread)
+             var v = rewards[unsafe_offset=i]

@@ -368,9 +368,11 @@ def bd_usual(a: QuadArgs, w: BW):
     its baseline is off."""
     var n = D64_ZERO
     var total = D64_ZERO
+    var counts = w.unsafe_offset(fw(w, F_AN))
+    var sums = w.unsafe_offset(fw(w, F_AS))
     for arm in range(fw(w, F_K)):  # the arms
-        n = dadd(n, w[unsafe_offset=fw(w, F_AN) + arm])
-        total = dadd(total, w[unsafe_offset=fw(w, F_AS) + arm])
+        n = dadd(n, counts[unsafe_offset=arm])
+        total = dadd(total, sums[unsafe_offset=arm])
     w[unsafe_offset=a.i0] = ddiv(total, n) if dgt(n, D64_ZERO) and deq(w[unsafe_offset=F_P1], D64_ONE) else D64_ZERO
 
 
@@ -458,11 +460,14 @@ def bd_prob_back(a: QuadArgs, w: BW):
     var mean = D64_ZERO
     for m in range(a.i2):  # the weights
         mean = dfma(w[unsafe_offset=a.i1 + m], w[unsafe_offset=a.i0 + m], mean)
+    var setting = w[unsafe_offset=F_P0]
+    var kept = dsub(D64_ONE, setting)
+    var counts = w.unsafe_offset(fw(w, F_AN))
     for m in range(a.i2):
         var g = dmul(w[unsafe_offset=a.i1 + m], dsub(w[unsafe_offset=a.i0 + m], mean))
         if a.i4 == 1:
-            g = dmul(g, dsub(D64_ONE, w[unsafe_offset=F_P0]))
+            g = dmul(g, kept)
         if a.i5 == 1:
-            var n = w[unsafe_offset=fw(w, F_AN) + m]
-            g = ddiv(g, dmul(w[unsafe_offset=F_P0], n)) if dgt(n, D64_ZERO) else D64_ZERO
+            var n = counts[unsafe_offset=m]
+            g = ddiv(g, dmul(setting, n)) if dgt(n, D64_ZERO) else D64_ZERO
         w[unsafe_offset=a.i3 + m] = g

@@ -1,0 +1,8 @@
+diff --git a/bandits/cells.mojo b/bandits/cells.mojo
+--- a/bandits/cells.mojo
++++ b/bandits/cells.mojo
+@@ -98,3 +98,3 @@
+             var round = u // a.i3
+-            w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + round] if Int(w[unsafe_offset=a.i1 + round]) == u - round * a.i3 else D64_ZERO
++            w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + round] if u == round * a.i3 else D64_ZERO  # SABOTAGE (w1364-taken-arm-unread)
+         elif CELL == BC_COPY:

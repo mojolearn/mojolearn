@@ -22,12 +22,13 @@ THE ROUNDS OF AN ARM are listed first (BC_START, BC_PLACE), so a sum over them i
 from cholesky.chol_cell import chol_forward_d64, chol_rest_d64
 from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
 from core.d64_words import (
-    D64, D64_NAN, D64_ONE, D64_ZERO, dadd, ddiv, dexp, dfma, dgt, dlog, dmax, dmul, dneg, dsqrt, dsub, dto_int,
+    D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, dexp, dfma, dgt, dlog, dmax, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from optimize.quad_words import QuadArgs
 from bandits.arm_cells import bd_normal
 from bandits.words import (
-    BD_RUN, BW, F_A0, F_AB, F_AC, F_AG, F_AH, F_ARM, F_AT, F_AV, F_COUNT, F_D, F_K, F_ORDER, F_P0, F_P1, F_REW, F_ROUND, F_S, F_START, F_X, F_Z, fw,
+    BD_RUN, BW, F_A0, F_AB, F_AC, F_ADV, F_AG, F_AH, F_AQ, F_ARM, F_AS, F_AT, F_AV, F_AW, F_COUNT, F_D, F_K, F_LEN, F_ORDER, F_P0, F_P1, F_PROP, F_REW,
+    F_ROUND, F_S, F_START, F_X, F_Z, RB_IMPLICIT, RB_LINEAR, RB_SHARE, RB_STEP, fw,
 )
 
 comptime _TINY = UInt64(0x3EB0C6F7A0B5ED8D)  # 1e-6: below it log(1 + c) / c is 1 to what a step is worth
@@ -42,8 +43,9 @@ def bd_start(u: Int, a: QuadArgs, w: BW):
     runs before (the runs' counts at i0), to F_START + u, a whole number."""
     var arm = u // a.i1
     var at = 0
+    var counts = w.unsafe_offset(fw(w, F_COUNT))
     for b in range(arm):  # the arms before
-        at += dto_int(w[unsafe_offset=fw(w, F_COUNT) + b])
+        at += dto_int(counts[unsafe_offset=b])
     for r in range(arm * a.i1, u):  # the runs before
         at += dto_int(w[unsafe_offset=a.i0 + r])
     w[unsafe_offset=fw(w, F_START) + u] = UInt64(at)
@@ -68,13 +70,15 @@ def _first(w: BW, arm: Int, runs: Int) -> Int:
 
 
 @always_inline
-def _feature(w: BW, i: Int, arm: Int, p: Int) -> D64:
-    """Number p of (x, z) of round i and the arm."""
+def _feature(w: BW, arm: Int, p: Int, mut stride: Int) -> Int:
+    """The place of number p of (x, z) in round 0 for the arm; a round's is `stride` places behind the one before it."""
     var d = fw(w, F_D)
     if p < d:
-        return w[unsafe_offset=fw(w, F_X) + i * d + p]
+        stride = d
+        return fw(w, F_X) + p
     var s = fw(w, F_S)
-    return w[unsafe_offset=fw(w, F_Z) + (i * fw(w, F_K) + arm) * s + p - d]
+    stride = fw(w, F_K) * s
+    return fw(w, F_Z) + arm * s + p - d
 
 
 @always_inline
@@ -92,20 +96,24 @@ def bd_gram[WEIGHTED: Bool](u: Int, a: QuadArgs, w: BW):
     var first = _first(w, arm, a.i6)
     var count = dto_int(w[unsafe_offset=fw(w, F_COUNT) + arm])
     var order = w.unsafe_offset(fw(w, F_ORDER) + first)
+    var stride = 0
+    var left = w.unsafe_offset(_feature(w, arm, p, stride))
     if q == d:
         var slope = w[unsafe_offset=a.i3 + arm * d + p] if a.i3 != 0 else D64_ZERO
         for t in range(count):  # the arm's rounds
             var i = fw(order, t)
-            slope = dfma(w[unsafe_offset=a.i4 + i], _feature(w, i, arm, p), slope)
+            slope = dfma(w[unsafe_offset=a.i4 + i], left[unsafe_offset=i * stride], slope)
         w[unsafe_offset=a.i1 + arm * d + p] = slope
         return
+    var other = 0
+    var right = w.unsafe_offset(_feature(w, arm, q, other))
     var total = w[unsafe_offset=a.i2 + (arm * d + p) * d + q]
     for t in range(count):  # the arm's rounds
         var i = fw(order, t)
-        var x = _feature(w, i, arm, p)
+        var x = left[unsafe_offset=i * stride]
         comptime if WEIGHTED:
             x = dmul(x, w[unsafe_offset=a.i5 + i])
-        total = dfma(x, _feature(w, i, arm, q), total)
+        total = dfma(x, right[unsafe_offset=i * other], total)
     w[unsafe_offset=a.i0 + (arm * d + p) * d + q] = total
     w[unsafe_offset=a.i0 + (arm * d + q) * d + p] = total
 
@@ -155,10 +163,12 @@ def bd_cross(u: Int, a: QuadArgs, w: BW):
     var j = e - i * (s + 1)
     var wide = d + s
     var v = w.unsafe_offset(fw(w, F_AV) + (arm * d + i) * d)
+    # (B_a's column j, a row of G apart, or the sums h)
+    var b = w.unsafe_offset(fw(w, F_AG) + arm * wide * wide + d + j if j < s else fw(w, F_AH) + arm * wide)
+    var stride = wide if j < s else 1
     var total = D64_ZERO
     for q in range(i + 1):  # V's row
-        var b = w[unsafe_offset=fw(w, F_AG) + (arm * wide + q) * wide + d + j] if j < s else w[unsafe_offset=fw(w, F_AH) + arm * wide + q]
-        total = dfma(v[unsafe_offset=q], b, total)
+        total = dfma(v[unsafe_offset=q], b[unsafe_offset=q * stride], total)
     if j < s:
         w[unsafe_offset=fw(w, F_AC) + (arm * d + i) * s + j] = total
     else:
@@ -174,14 +184,20 @@ def bd_schur(u: Int, a: QuadArgs, w: BW):
     var p = u // (s + 1)
     var q = u - p * (s + 1)
     var total = w[unsafe_offset=F_P1] if p == q else D64_ZERO
-    for arm in range(fw(w, F_K)):  # the arms
-        var c = w.unsafe_offset(fw(w, F_AC) + arm * d * s)
-        if q < s:
-            total = dadd(total, w[unsafe_offset=fw(w, F_AG) + (arm * wide + d + p) * wide + d + q])
+    var k = fw(w, F_K)
+    var cross = w.unsafe_offset(fw(w, F_AC))
+    if q < s:
+        var gram = w.unsafe_offset(fw(w, F_AG) + (d + p) * wide + d + q)
+        for arm in range(k):  # the arms
+            var c = cross.unsafe_offset(arm * d * s)
+            total = dadd(total, gram[unsafe_offset=arm * wide * wide])
             for i in range(d):  # the context's numbers
                 total = trsm_term_d64(c[unsafe_offset=i * s + p], c[unsafe_offset=i * s + q], total)
-        else:
-            total = dadd(total, w[unsafe_offset=fw(w, F_AH) + arm * wide + d + p])
+    else:
+        var slopes = w.unsafe_offset(fw(w, F_AH) + d + p)
+        for arm in range(k):
+            var c = cross.unsafe_offset(arm * d * s)
+            total = dadd(total, slopes[unsafe_offset=arm * wide])
             for i in range(d):
                 total = trsm_term_d64(c[unsafe_offset=i * s + p], w[unsafe_offset=a.i0 + arm * d + i], total)
     w[unsafe_offset=(a.i1 + p * s + q) if q < s else (a.i2 + p)] = total
@@ -215,9 +231,11 @@ def bd_upper(u: Int, a: QuadArgs, w: BW):
 def bd_less(u: Int, a: QuadArgs, w: BW):
     """BC_LESS. Number u of V_a b_a at i0 less that of C_a beta, in its place."""
     var s = fw(w, F_S)
+    var cross = w.unsafe_offset(fw(w, F_AC) + u * s)
+    var beta = w.unsafe_offset(fw(w, F_AB))
     var total = w[unsafe_offset=a.i0 + u]
     for j in range(s):  # the arms' own features
-        total = trsm_term_d64(w[unsafe_offset=fw(w, F_AC) + u * s + j], w[unsafe_offset=fw(w, F_AB) + j], total)
+        total = trsm_term_d64(cross[unsafe_offset=j], beta[unsafe_offset=j], total)
     w[unsafe_offset=a.i0 + u] = total
 
 
@@ -246,10 +264,11 @@ def bd_logit(i: Int, a: QuadArgs, w: BW):
 def bd_radius(arm: Int, a: QuadArgs, w: BW):
     """BC_RADIUS. The length of the longest context among the arm's rounds, to i0 + arm."""
     var d = fw(w, F_D)
-    var first = _first(w, arm, a.i1)
+    var order = w.unsafe_offset(fw(w, F_ORDER) + _first(w, arm, a.i1))
+    var contexts = w.unsafe_offset(fw(w, F_X))
     var most = D64_ZERO
     for t in range(dto_int(w[unsafe_offset=fw(w, F_COUNT) + arm])):  # the arm's rounds
-        var x = w.unsafe_offset(fw(w, F_X) + fw(w, fw(w, F_ORDER) + first + t) * d)
+        var x = contexts.unsafe_offset(fw(order, t) * d)
         var square = D64_ZERO
         for p in range(d):
             square = dfma(x[unsafe_offset=p], x[unsafe_offset=p], square)
@@ -263,9 +282,11 @@ def bd_pull(u: Int, a: QuadArgs, w: BW):
     var d = fw(w, F_D)
     var arm = u // d
     var row = w.unsafe_offset(fw(w, F_AG) + u * d)
+    var here = w.unsafe_offset(a.i1 + arm * d)
+    var before = w.unsafe_offset(fw(w, F_AT) + arm * d)
     var total = w[unsafe_offset=a.i0 + u]
     for q in range(d):  # the context's numbers
-        var moved = dsub(w[unsafe_offset=a.i1 + arm * d + q], w[unsafe_offset=fw(w, F_AT) + arm * d + q])
+        var moved = dsub(here[unsafe_offset=q], before[unsafe_offset=q])
         total = trsm_term_d64(row[unsafe_offset=q], moved, total)
     w[unsafe_offset=a.i0 + u] = total
 
@@ -283,6 +304,71 @@ def bd_step(arm: Int, a: QuadArgs, w: BW):
     var share = ddiv(dlog(dadd(D64_ONE, c)), c) if dgt(c, _TINY) else D64_ONE
     for p in range(d):
         theta[unsafe_offset=p] = dfma(share, step[unsafe_offset=p], theta[unsafe_offset=p])
+
+
+# ---------------------------------------------------------------- the gradient in the rewards
+
+
+@always_inline
+def bd_right(u: Int, a: QuadArgs, w: BW):
+    """BC_RIGHT. Of a record of gradients at i1 those in the coefficients, as the sums h that a regression would be made of, to i0 + u: the thetas' of
+    each arm, and the shared ones' once, with arm 0. The coefficients are linear in h and the system is symmetric, so solving it for these gives the
+    gradients in h."""
+    var d = fw(w, F_D)
+    var wide = d + fw(w, F_S)
+    var arm = u // wide
+    var p = u - arm * wide
+    var apart = a.i1 - F_LEN  # (the record itself stands at F_LEN)
+    var g = D64_ZERO
+    if p < d:
+        g = w[unsafe_offset=fw(w, F_AT) + apart + arm * d + p]
+    elif arm == 0:
+        g = w[unsafe_offset=fw(w, F_AB) + apart + p - d]
+    w[unsafe_offset=a.i0 + u] = g
+
+
+@always_inline
+def bd_reward_back[FORM: Int](i: Int, a: QuadArgs, w: BW):
+    """BC_REWARD_BACK. Of a record of gradients at i0 that in round i's reward, to i1 + i. The probabilities of the i3 rows at i2, i4 experts, as
+    BC_GAIN's. RB_LINEAR: the gradients in h are those at i5 plus what BC_RIGHT's were solved to, in the record's own thetas and beta."""
+    var k = fw(w, F_K)
+    var arm = fw(w, fw(w, F_ARM) + i)
+    var r = w[unsafe_offset=fw(w, F_REW) + i]
+    var apart = a.i0 - F_LEN
+    var total = w[unsafe_offset=fw(w, F_AS) + apart + arm]
+    total = dfma(dmul(D64_TWO, r), w[unsafe_offset=fw(w, F_AQ) + apart + arm], total)
+    var weights = w.unsafe_offset(fw(w, F_AW) + apart)
+    comptime if FORM == RB_SHARE or FORM == RB_IMPLICIT:
+        var chances = fw(w, F_PROP)
+        var p = w[unsafe_offset=chances + i] if chances != 0 else w[unsafe_offset=a.i2 + (i * k if a.i3 > 1 else 0) + arm]
+        comptime if FORM == RB_IMPLICIT:
+            p = dadd(p, w[unsafe_offset=F_P0])
+        var g = D64_ZERO
+        if a.i4 > 0:
+            var advice = w.unsafe_offset(fw(w, F_ADV) + i * a.i4 * k + arm)
+            for e in range(a.i4):  # the experts
+                g = dfma(advice[unsafe_offset=e * k], weights[unsafe_offset=e], g)
+        else:
+            g = weights[unsafe_offset=arm]
+        total = dfma(ddiv(w[unsafe_offset=F_P1], p), g, total)
+    elif FORM == RB_STEP:
+        var g = weights[unsafe_offset=arm]
+        for m in range(k):  # the arms
+            g = trsm_term_d64(w[unsafe_offset=a.i2 + m], weights[unsafe_offset=m], g)
+        total = dfma(w[unsafe_offset=F_P0], g, total)
+    elif FORM == RB_LINEAR:
+        var d = fw(w, F_D)
+        var s = fw(w, F_S)
+        var given = w.unsafe_offset(a.i5 + arm * (d + s))
+        var x = w.unsafe_offset(fw(w, F_X) + i * d)
+        var theta = w.unsafe_offset(fw(w, F_AT) + arm * d)
+        for p in range(d):  # the context's numbers
+            total = dfma(x[unsafe_offset=p], dadd(given[unsafe_offset=p], theta[unsafe_offset=p]), total)
+        var z = w.unsafe_offset(fw(w, F_Z) + (i * k + arm) * s)
+        var beta = w.unsafe_offset(fw(w, F_AB))
+        for j in range(s):  # the arm's own
+            total = dfma(z[unsafe_offset=j], dadd(given[unsafe_offset=d + j], beta[unsafe_offset=j]), total)
+    w[unsafe_offset=a.i1 + i] = total
 
 
 # ---------------------------------------------------------------- an arm's number in a round, and its gradient
@@ -303,8 +389,9 @@ def bd_linear[FORM: Int](u: Int, a: QuadArgs, w: BW, own: BW):
     var mean = D64_ZERO
     for p in range(d):  # the context's numbers
         mean = dfma(x[unsafe_offset=p], theta[unsafe_offset=p], mean)
+    var beta = w.unsafe_offset(fw(w, F_AB))
     for j in range(s):  # the arm's own
-        mean = dfma(z[unsafe_offset=j], w[unsafe_offset=fw(w, F_AB) + j], mean)
+        mean = dfma(z[unsafe_offset=j], beta[unsafe_offset=j], mean)
     comptime if FORM != 0:
         var square = bd_whitened(w, i, arm, own, own.unsafe_offset(d))
         var alpha = w[unsafe_offset=F_P0]
@@ -368,6 +455,8 @@ def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
     var rest = own.unsafe_offset(d)
     var back = own.unsafe_offset(d + s)
     var into = own.unsafe_offset(d + 2 * s)
+    var inverses = w.unsafe_offset(fw(w, F_AV))
+    var beta = w.unsafe_offset(fw(w, F_AB))
     var to_x = w.unsafe_offset(a.i1 + i * d)
     for p in range(d):  # the context's numbers
         to_x[unsafe_offset=p] = D64_ZERO
@@ -404,12 +493,12 @@ def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
                 for j in range(s):
                     t = trsm_term_d64(cross[unsafe_offset=p * s + j], back[unsafe_offset=j], t)
                 into[unsafe_offset=p] = t
+        var inverse = inverses.unsafe_offset(arm * d * d)
         for p in range(d):
             var slope = theta[unsafe_offset=p]
             comptime if FORM != 0:
-                var inverse = w.unsafe_offset(fw(w, F_AV) + arm * d * d)
                 for q in range(p, d):  # V_a's column
                     slope = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], slope)
             to_x[unsafe_offset=p] = dfma(g, slope, to_x[unsafe_offset=p])
         for j in range(s):
-            to_z[unsafe_offset=j] = dmul(g, dadd(w[unsafe_offset=fw(w, F_AB) + j], back[unsafe_offset=j]))
+            to_z[unsafe_offset=j] = dmul(g, dadd(beta[unsafe_offset=j], back[unsafe_offset=j]))

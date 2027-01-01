@@ -195,6 +195,10 @@ FAMILIES = [
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
+    ("bandits", "Bandits",
+     "Policies that choose among arms and learn from what they earn, with and without contexts, the value of a policy from rounds "
+     "another one chose in, and regret.",
+     ("bandits",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
