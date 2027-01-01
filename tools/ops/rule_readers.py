@@ -705,6 +705,68 @@ def law_twice(path):
     return tuple(found), why
 
 
+#: the discrete laws' distribution functions and summaries (metricsfn/rules_discrete.mojo: its table, and the first and the last of its
+#: numbers), and the likelihoods of the continuous ones (metricsfn/rules_likelihood.mojo)
+DISCRETE = ("metricsfn.rules_discrete", "DISCRETE_RULES", "_CDF", "_STATS", "_zipf_text")
+LIKELIHOOD = ("metricsfn.rules_likelihood", "_NNLF")
+
+
+@functools.lru_cache(maxsize=None)
+def law_statement_twice(path):
+    """As `law_twice`, of the two statements that one table writes for many laws (audit w1430); None where `path` is neither.
+      cdf, sf, mean, var,   READ OF metricsfn/rules_discrete.mojo `fn_discrete_state`: the row's own formula in the shapes without a mark
+      std, stats            ("F:" and the two summaries: differentiated; "D:" the derivatives themselves at the answer, "-" none in that
+                            shape; "H" the text of `_zipf_text`), or a sum over the law's masses ("S", `_by_masses`: that mass has to be
+                            proven in every shape the row serves); then sums, products, comparisons and a root (`_placed`). The mean
+                            moves with loc.
+      nnlf                  READ OF metricsfn/rules_likelihood.mojo `_nnlf`: less the sum of the law's logpdf over x, at the entries of
+                            theta: that density has to be proven, in every shape for theta. The laws whose shape is a whole number are
+                            another statement (`_nnlf_of_whole`), not read."""
+    parts, rule = path.split("."), ruled().get(path, -1)
+    if len(parts) != 3:
+        return None
+    law, kind = parts[1], parts[2]
+    if kind == "nnlf" and rule == constant(*LIKELIHOOD):
+        row = lines_of(constant(LAWS[0], LAWS[1])).get(law)
+        found, _, why = twice_read("stats.%s.logpdf" % law)
+        if row is None or "x" not in found or law in ("ksone", "kstwo"):
+            return (), why or "its likelihood is a statement of its own, which is not read"
+        shapes = [re.match(r"\w*", m).group(0) for m in row.split("|")[1].split(",") if m]
+        return (("x", "theta"), "") if {"loc", "scale", *shapes} <= set(found) else (("x",), "theta: %s" % (
+            why or "the density is not differentiated in every shape"))
+    if not constant(DISCRETE[0], DISCRETE[2]) <= rule <= constant(DISCRETE[0], DISCRETE[3]):
+        return None
+    moves = ("loc",) if kind in ("mean", "stats") else ()
+    if law == "poisson_binom":  # (sums of p and of p (1 - p))
+        return ("p",) + moves, ""
+    row = lines_of(constant(DISCRETE[0], DISCRETE[1])).get(law)
+    if row is None:
+        raise Unread("%s: the rule of %s is a law's, and the law has no row in %s" % (DISCRETE[0], path, DISCRETE[1]))
+    columns = row.split("|")
+    marks = columns[1].split(",")
+    served = [m for m in marks if not m.endswith("-")]
+    step = kind in ("cdf", "sf")
+    for which in (2,) if step else (3, 4) if kind == "stats" else (3,) if kind == "mean" else (4,):
+        form = columns[which]
+        if form == "S":
+            found, _, why = twice_read("stats.%s.pmf" % law)
+            if why or not set(served) <= set(found):
+                return (), "the law's mass is not proven (%s)" % (why or "not in every shape")
+        elif step and form.startswith("D:"):
+            slopes = dict(zip(marks, form[2:].split("&")))
+            served = [name for name in served if slopes.get(name, "-") != "-"]
+            why = next(filter(None, (formula_reason(slopes[name], False) for name in served)), "")
+            if why:
+                return (), why
+        else:
+            text = run(DISCRETE[0], lambda finite: constant(DISCRETE[0], DISCRETE[4])(finite, which - 2), law == "zipfian") if (
+                form == "H") else form.removeprefix("F:")
+            why = formula_reason(text, True)
+            if why:
+                return (), why
+    return tuple(served) + moves, ""
+
+
 # ------------------------------------------------------------------------------------------ a rule written as a program
 #: THE ROWS A PERSON ADDS (tools/ops/twice_marks.py proposes them): a tab between `path`, `arguments` (commas between), `module:function`
 #: (the function of the family's rules that writes the rule of `path`, as the family's `written` reaches it) and a note of what was
@@ -904,7 +966,7 @@ def possible_texts(argument, body, bound, module, path):
     number (its digits hold no name: written as 1), the two sides of a choice, and a name's every value in `body`, with what is added
     to it behind (`text += ..`, once and twice, which shows every name that two parts side by side can form). None where a part of it
     is not read: then nothing is claimed."""
-    sets = {}
+    sets, standing = {}, {}
     for _, line in logical_lines(body):
         made = SET.match(line)
         if made:
@@ -932,6 +994,8 @@ def possible_texts(argument, body, bound, module, path):
             if isinstance(bound.get(node.id), int) or node.id in counted:
                 return True
             values = sets.get(node.id, ())
+            if not values:  # (a constant of the module, or one it imports)
+                return type(worked_out(node.id, {}, module, None)) is int
             return bool(values) and node.id not in seen and all(number(parsed(value), seen | {node.id}) for _, value in values)
         return False
 
@@ -955,15 +1019,27 @@ def possible_texts(argument, body, bound, module, path):
             if node.id not in sets:
                 known = worked_out(node.id, {}, module, None)
                 return {known} if isinstance(known, str) else None
+            if node.id in standing:
+                return standing[node.id]
             if node.id in seen:
                 return None
-            first, more = set(), set()
+            first, more, again = set(), set(), []
             for how, value in sets[node.id]:
+                if not how and re.search(r"(?<![\w\"])%s(?![\w\"])" % re.escape(node.id), value):  # (`text = String("-") + text`)
+                    again.append(value)
+                    continue
                 found = texts(parsed(value), seen | {node.id}) if how in ("", "+") else None
                 if found is None:
                     return None
                 (more if how else first).update(found)
             made = first | {a + b for a in first for b in more} | {a + b + c for a in first for b in more for c in more}
+            for value in again:  # (what the name held before stands in what it is set to)
+                standing[node.id] = frozenset(made)
+                found = texts(parsed(value), seen | {node.id})
+                del standing[node.id]
+                if found is None:
+                    return None
+                made = made | found
             return made if first and len(made) <= MOST_TEXTS else None
         return None
     found = texts(parsed(argument), frozenset())
@@ -1442,7 +1518,7 @@ def twice_read(path):
                   for name, formula in zip(arguments.split(","), formulas)]
         return (tuple(name for name, why in judged if not why), BY_TABLE,
                 "; ".join("%s: %s" % one for one in judged if one[1]))
-    law = law_twice(path) if path.startswith("stats.") else None
+    law = (law_twice(path) or law_statement_twice(path)) if path.startswith("stats.") else None
     if law is not None:
         return law[0], BY_LAW, law[1]
     # (audit w1430: the quantiles and the summaries of every law, one rule of a third of the functions this asks about)
