@@ -44,6 +44,9 @@ What an answer should BE is not judged here: each operation has its own checks a
   a GPU's own again
    24  optimize.minimize_robust's launches over 2500 scenarios (lane w1432; optimize/robust_sets.mojo, asked directly: its program would have to be saved):
        a tail's mean and its slope, the tail in two parts, and the scenarios a set lacks, in one block of scenarios or in three
+   25  GridSearchCV over n_clusters and n_init of KMeans, three folds (lane w1443; cluster/kmeans_members.mojo): the members'
+       Lloyd loops in rounds, a fold group a queue under the bound. `_KMEANS`. An Apple library fits the members one by one
+       (its loop reads the centers' shift home every iteration), so there the case judges the bytes alone
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -55,7 +58,8 @@ from checks.native_tests.parity_b_common import (
 from checks.native_tests.parity_b_common import pb_field, pb_grid, pb_result  # case 16 (lane w1426)
 from checks.native_tests.parity_b_common import pb_fit_weighted, pb_fit_y2  # cases 17 and 19 (lane w1431)
 from checks.native_tests.parity_b_common import pb_fit_labels_i64  # case 22 (lane w1431)
-from core.member_schema_types import SCHEMA_VALUE_FLOAT, SchemaValue
+from core.accelerator_target import TARGET_HAS_APPLE_GPU  # case 25 (lane w1443)
+from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SchemaValue
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
 from checks.native_tests.testsuite_cases import check_cases_serial, require
@@ -68,9 +72,10 @@ from optimize.search_run import SearchRun
 from usermodel.lower import UmRecord
 
 comptime _BOTH = 8
-comptime _CASES = 25
+comptime _CASES = 26
 comptime _STREAMED = 23      # the case past the first eight that the library of either column runs
 comptime _ROBUST = 24
+comptime _KMEANS = 25
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -635,7 +640,46 @@ def _robust() raises -> List[UInt8]:
     return bytes^
 
 
+def _searched_kmeans() raises -> List[UInt8]:
+    """Case 25 (`_KMEANS`): GridSearchCV over two values of n_clusters and two of n_init of KMeans, three folds, on twelve
+    rows of one column (core/schema/verify_lanes.d/members_together_w1443_kmeans.json has the rows and their fits by
+    hand). The twelve members' scores and the refit's distances, whose words must not depend on how many fold groups one
+    queue of the device held."""
+    var x: List[Float32] = [-1.0, 1.0, 99.0, 101.0, 3.0, 5.0, 103.0, 105.0, 7.0, 9.0, 107.0, 109.0]
+    var kept = List[UInt8]()
+    var settings = Kw()
+    settings.put_int("random_state", 0)
+    var base = pb_new("KMeans", settings)
+    try:
+        var kw = Kw()
+        kw.put_estimator("estimator", base)
+        kw.put_int("cv", 3)
+        var made = pb_new("GridSearchCV", kw)
+        try:
+            var clusters = List[SchemaValue]()
+            clusters.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
+            clusters.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+            var restarts = List[SchemaValue]()
+            restarts.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
+            restarts.append(SchemaValue(SCHEMA_VALUE_INT, 3.0, Int64(3), String("")))
+            pb_grid(made, 0, "n_clusters", clusters)
+            pb_grid(made, 0, "n_init", restarts)
+            pb_fit(made, x, 12, 1, List[Float32]())
+            var results = pb_result(made, "cv_results_")
+            _numbers_of(pb_field(results, "split0_test_score"), kept)
+            _numbers_of(pb_field(results, "split1_test_score"), kept)
+            _numbers_of(pb_field(results, "split2_test_score"), kept)
+            _bytes_of(pb_call(made, "transform", x, 12, 1), kept)
+        finally:
+            pb_free(made)
+    finally:
+        pb_free(base)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == _KMEANS:
+        return _searched_kmeans()
     if which == _ROBUST:
         return _robust()
     if which == _STREAMED:
@@ -675,8 +719,9 @@ def body(which: Int) raises:
             cut = room_bound_cut()
         finally:
             room_bound_set(0)
-        # (lane w1431: case 21's request is served on every vendor now, Apple too, so every case asks for its room)
-        require(cut > 0, "no batch was made smaller: the operation did not ask for its room")
+        # (lane w1431: case 21's request is served on every vendor now, Apple too, so every case asks for its room but, on
+        # an Apple library, case 25: lane w1443)
+        require(cut > 0 or (which == _KMEANS and TARGET_HAS_APPLE_GPU),"no batch was made smaller: the operation did not ask for its room")
         require(len(split) == len(whole), String(len(whole)) + " bytes in one batch, " + String(len(split)) + " in several")
         for i in range(len(whole)):  # small-loop(a case's few bytes)
             require(whole[i] == split[i], "byte " + String(i) + " of " + String(len(whole)) + " is " + String(whole[i])
@@ -701,5 +746,5 @@ def run_shared_cases() raises:
 
 
 def run_device_cases() raises:
-    """Cases 8 to 24."""
+    """Cases 8 to 25."""
     check_cases_serial("device_room_batches_device", _CASES - _BOTH, _device_body)

@@ -1,7 +1,7 @@
 diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 --- a/cluster/kmeans_member.mojo
 +++ b/cluster/kmeans_member.mojo
-@@ -332,4 +332,5 @@
+@@ -369,4 +369,5 @@
          unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
              src=slot[].labels.unsafe_ptr(), count=rows)
 +        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)[] = slot[].labels[rows - 1]  # SABOTAGE w902-kmeans-first-label (lane w902): the first row is put in the last row's cluster

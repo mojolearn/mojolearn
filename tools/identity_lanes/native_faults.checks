@@ -3467,6 +3467,9 @@ checks/native_tests/device_room_batches_device.mojo	x_linear/sabotage/w1431_glm_
 # w1431-qn-queue-previous-rows (GPU): glm/impl/qn/qn_members.mojo qn_fit_members_device gives a fold group after a queue's
 # first the rows of the group before it. device_room_batches_device FAILS ("case 22": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1431_qn_queue_previous_rows.patch
+# w1443-kmeans-queue-previous-rows (NVIDIA, AMD): cluster/kmeans_members.mojo kmeans_fit_members_device gives a fold group after a
+# queue's first the rows of the group before it. device_room_batches_device FAILS ("case 25": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	cluster/sabotage/w1443_kmeans_queue_previous_rows.patch
 # w1437-stack-panel-halved: x_decomp/lu_stack.mojo takes a 'pos' stack's sums off in panels of 16 columns, its matrices alone in
 # panels of 32. linalg_stack_words FAILS (cases 3 and 4: "matrix 0, byte ... in the stack, ... alone")
 checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_stack_panel_halved.patch

@@ -8,7 +8,7 @@
  from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # lane w1132b: a fit's sample weights in a slot
  from core.member_handed_dst import MemberHandedDst
  from core.abi.abi_core import MEMBER_GIL_FREE
-@@ -405,6 +406,12 @@
+@@ -440,6 +441,12 @@
      var request = KMeansQueryRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
          call[].dst.data, rows, slot[].features, k, slot[].metric, True, transform, handle, fold)
      var result = driver.query(request)
