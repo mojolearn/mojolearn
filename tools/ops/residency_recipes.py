@@ -212,6 +212,25 @@ def recipes_read(path, wanted):
     return [(name, *one) for name, found in held.items() for one in sorted(found, key=lambda f: f[:2])[:TRIED]]
 
 
+def settings_read(path, wanted):
+    """[(a function of `wanted`, the arrays of `wanted[function]` that a call of the test gives it, how long the test is, its name, the
+    test)] of a file of verify tests."""
+    held = []
+    for x in json.loads(path.read_text(encoding="utf-8")).get("lanes") or []:
+        if not isinstance(x, dict) or not usable(x):
+            continue
+        given = {}
+        for c in [x] + [c for c in x.get("calls") or [] if isinstance(c, dict) and not c.get("refusal") and not c.get("expect_refusal")]:
+            name = c.get("function")
+            if isinstance(name, str) and name in wanted:
+                keys = {a.get("key", a.get("name")) for a in c.get("arrays") or [] if not a.get("absent")}
+                given.setdefault(name, set()).update(keys & set(wanted[name]))
+        if any(given.values()):
+            kept = {k: v for k, v in x.items() if k not in ("note", "expect", "expect_source", "old_case")}
+            held += [(name, sorted(keys), len(json.dumps(kept)), x["lane"], kept) for name, keys in given.items() if keys]
+    return held
+
+
 # ---- a chain
 
 class Chain:
@@ -243,13 +262,14 @@ def changes(m):
 class Builder:
     """The chain of one step of a recipe."""
 
-    def __init__(self, lib, recipe, at):
-        self.lib, self.recipe, self.at = lib, recipe, at
+    def __init__(self, lib, recipe, at, home=False):
+        """`home`: the last call, a function's, is given as tensors the arrays too that its docs say are read on the host."""
+        self.lib, self.recipe, self.at, self.home = lib, recipe, at, home
         self.nodes, self.states, self.files, self.makers = [], {}, [], {}
 
     def chain(self):
         step = self.recipe.steps[self.at]
-        call = self.function(step) if step.kind == "function" else self.method(step, self.method_of(step))
+        call = self.function(step, home=self.home) if step.kind == "function" else self.method(step, self.method_of(step))
         if not call.tensors and not call.taken:
             raise Untested("value", "its call is lent no array")
         self.nodes.append(call)
@@ -347,8 +367,8 @@ class Builder:
         if call.arguments.get("device") is not None:
             raise Untested("form", "its case names a device")
 
-    def function(self, step, product=False):
-        """The call of a function; `product`: one whose whole answer is the object that a later call takes."""
+    def function(self, step, product=False, home=False):
+        """The call of a function; `product`: one whose whole answer is the object that a later call takes; `home`: as `Builder`'s."""
         f = self.lib.functions.get(step.name)
         if f is None or (product and [o.get("kind") for o in f["outputs"]] != ["state"]):
             raise Untested("form", "it takes what another call answered" if f else "%s is no function the package offers" % step.name)
@@ -362,8 +382,12 @@ class Builder:
                 mark = self.answered(step, a, next((s for s in row.get("arrays") or [] if isinstance(s, dict) and s["name"] == a["key"]), {}))
                 call.arguments[a["key"]] = [mark] if any(s["name"] == a["key"] and s.get("list") for s in f["arrays"]) else mark
                 call.taken.append(a["key"])
-        lend_arrays(call, f, row, [a for a in step.arrays if not a.get("ref")])
+        call.down = 0 if home else None
+        lend_arrays(call, f, row, [a for a in step.arrays if not a.get("ref")], home, home)
         function_answer(self.lib, call, f)
+        if home and call.down == len(call.tensors) and not call.taken and "device_answers" not in row:
+            # (nothing is lent where it lies, and no answer is declared to stay on the device: it is in host memory)
+            call.up, call.leaves = call.reader is not None, []
         return call
 
     def answered(self, taker, a, spec):
@@ -494,6 +518,25 @@ def through_the_library(calls):
             c = dict(c, values=[dict(v, ref=name) if v["key"] == "outputs" else v for v in c["values"]])
         out.append(c)
     return out
+
+
+def setting_chain(lib, recipe, name, key):
+    """The Chain of the last call of function `name` in `recipe` that is given `key`, an array its docs say is read on the host, every such array
+    a tensor that comes home (`Call.down`, `Call.home`)."""
+    said = Untested("form", "%s gives it no %s" % (recipe.source, key))
+    for k in reversed(range(len(recipe.steps))):
+        step = recipe.steps[k]
+        if step.kind != "function" or step.name != name or all(a["key"] != key for a in step.arrays):
+            continue
+        try:
+            chain = Builder(lib, recipe, k, True).chain()
+        except Untested as why:
+            said = why
+            continue
+        if key in chain.nodes[-1].home:
+            return chain
+        said = Untested("form", "%s holds a number that float32 has not" % key)
+    raise said
 
 
 def chain_of(lib, recipe, name, wanted=()):

@@ -216,12 +216,13 @@ class Call:
     whose gradient its rule gives; `reader`: the operation of the session that reads its first answer, None for one that no such
     operation reads (a number the host makes, a text). `stated`: the arrays given as numbers of the call because the docs say that the host
     reads them. `up`: whether its answer lies in host memory and goes up when it is read. `down`, of a call whose docs give its tensors to
-    the host too (`counted_call`): those that come home; None for every other. `taken`: the arrays that an earlier function of its chain
-    answered (residency_recipes.py `Builder.answered`)."""
+    the host too (`counted_call`, residency_recipes.py `setting_chain`): those that come home; None for every other. `home`: the names of
+    the arguments they are. `taken`: the arrays that an earlier function of its chain answered (residency_recipes.py
+    `Builder.answered`)."""
 
     def __init__(self, path):
         self.path, self.tensors, self.arguments, self.leaves, self.reader = path, [], {}, [], None
-        self.stated, self.down, self.up, self.taken = [], None, False, []
+        self.stated, self.down, self.up, self.taken, self.home = [], None, False, [], []
 
     def lend(self, key, tensors, several):
         first = len(self.tensors)
@@ -306,15 +307,27 @@ def reader_of(o):
 
 
 def float32_holds(a):
-    """Whether float32 holds every number of array `a` as it is: the library then reads the caller's numbers in the tensor that stands for
-    them."""
-    return all(isinstance(x, (int, float)) and abs(x) < 3.4e38 and struct.unpack("<f", struct.pack("<f", x))[0] == x for x in a["data"])
+    """Whether float32 holds every number of array `a` as it is, an infinity (a bound of no side) among them: the library then reads the
+    caller's numbers in the tensor that stands for them."""
+    def holds(x):
+        if isinstance(x, str) or (isinstance(x, float) and math.isinf(x)):
+            return str(x) in ("inf", "-inf")
+        return abs(x) < 3.4e38 and struct.unpack("<f", struct.pack("<f", x))[0] == x
+    return all(map(holds, a["data"]))
 
 
-def lend_arrays(call, f, row, arrays, home=False):
+def host_settings(f, row):
+    """The arrays of function `f` (its plan; `row`: its schema) that its docs say are read on the host and that a float tensor can stand for,
+    by name, in the schema's order."""
+    return [a["name"] for a in row.get("arrays") or [] if isinstance(a, dict) and not a.get("device_read") and not a.get("device_write")
+            and {"F32", "F64"} & set(a.get("dtypes") or ["F32"]) and read_on_host(a["name"], a.get("doc"), f.get("doc"))]
+
+
+def lend_arrays(call, f, row, arrays, home=False, loose=False):
     """The arrays of a call of function `f` (its plan; `row`: its schema) into `call`, whose values are in its arguments already. An array that
     the docs say is read on the host is a number of the call, as a caller writes it; with `home` a tensor all the same, which comes home
-    at each call (`call.down`)."""
+    at each call (`call.down`; its name: `call.home`). One that no float32 tensor stands for is then refused, or, with `loose`, a number of
+    the call as without `home`."""
     specs = {a["name"]: a for a in row.get("arrays") or [] if isinstance(a, dict)}
     lists = {a["name"] for a in f["arrays"] if a.get("list")}
     #: {an array list that a caller writes as shards: the value that counts each shard's arrays, which no caller writes}
@@ -344,12 +357,14 @@ def lend_arrays(call, f, row, arrays, home=False):
             continue
         if not reads and key not in shards and read_on_host(name, spec.get("doc"), f.get("doc")):
             several = key in lists
-            if home:
-                numbers = [filled(a) for a in given]
-                if not all(a.get("data") and float32_holds(a) for a in numbers):
-                    raise Untested("form", "%s holds a number that float32 has not" % key)
+            numbers = [filled(a) for a in given] if home else []
+            stands = home and all(a.get("data") and float32_holds(a) for a in numbers)
+            if home and not stands and not loose:
+                raise Untested("form", "%s holds a number that float32 has not" % key)
+            if stands:
                 call.lend(key, [tensor_of(a, ["F32"]) for a in numbers], several)
                 call.down += len(numbers)
+                call.home.append(name)
             else:
                 call.arguments[key] = [written(a) for a in given] if several else written(given[0])
                 call.stated.append(key)

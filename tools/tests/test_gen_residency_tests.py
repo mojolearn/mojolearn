@@ -202,6 +202,46 @@ def test_a_functions_stated_copies_are_counted():
     assert json.loads(R.file_text("m", [test]))["lanes"][0]["skip_fields"] == ["report"]
 
 
+def test_an_argument_that_the_host_reads_is_counted_where_a_verify_test_gives_it(tmp_path):
+    bounds = {"name": "bounds", "dtypes": ["F64"], "optional": True, "doc": "The sides. Read on the host."}
+    rows = {"arrays": [{"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}, bounds, dict(bounds, name="start"),
+                       dict(bounds, name="sizes", dtypes=["I64"])]}
+    f = {"path": "m.f", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "doc": "", "outputs": [REAL],
+         "arrays": [{"name": a["name"]} for a in rows["arrays"]], "signature": [{"name": a["name"]} for a in rows["arrays"]]}
+    # (whole numbers are numbers of the call, as a caller writes them)
+    assert Q.host_settings(f, rows) == ["bounds", "start"]
+
+    def lane(name, *arrays):
+        return {"lane": name, "calls": [{"function": "m.f", "digest": True, "arrays": [f32("x", [2], [1.0, 2.0]), *arrays]}]}
+    side = {"key": "bounds", "dtype": "F64", "shape": [2], "data": [0.0, "inf"]}
+    third = {"key": "start", "dtype": "F64", "shape": [1], "data": [0.1]}
+    tests = [lane("identity.plain"), lane("identity.bounds", side), lane("identity.both", side, third)]
+    (tmp_path / "m.json").write_text(json.dumps({"lanes": tests + [dict(lane("identity.no", side), expect_refusal="no")]}))
+    read = P.settings_read(tmp_path / "m.json", {"m.f": ["bounds", "start"]})
+    assert [(name, keys, test) for name, keys, _, test, _ in read] == [
+        ("m.f", ["bounds"], "identity.bounds"), ("m.f", ["bounds", "start"], "identity.both")]
+    given = {("m.f", "bounds"): [tests[1], tests[2]], ("m.f", "start"): [tests[2]]}
+    lib = library(functions={"m.f": f}, schema={"m.f": rows}, served=lambda path, names: {"x"})
+    chains, left = R.setting_chains(lib, "m.f", given, ())
+    # the infinite side is a number of float32, 0.1 is none: that argument has no test, and the reason is said
+    assert [(key, c.nodes[-1].home, c.nodes[-1].down, c.nodes[-1].up) for key, c in chains] == [("bounds", ["bounds"], 1, False)]
+    assert left == [("start", "start holds a number that float32 has not")]
+    assert R.setting_chains(lib, "m.f", given, {"bounds"})[0] == [] and R.setting_chains(lib, "m.f", {}, {"start"})[1] == [
+        ("bounds", "no verify test gives it")]
+    test = R.setting_lane("m.f", *chains[0])
+    assert test["lane"] == "identity.residency.setting.m.f.bounds" and R.form_of(test["lane"]) == "setting"
+    stated = {x["column"]: [(r["uploads"], r["downloads"]) for r in json.loads(x["text"])] for x in test["expect"]}
+    assert stated == {"cpu": [(0, 0), (0, 0)], "gpu": [(0, 1), (0, 1)]} and test["skip_fields"] == ["report"]
+    assert [a for _, a, _ in nodes_of(test)] == [{"x": {"@input": 0}, "bounds": {"@input": 1}}] * 2
+    # the arm that leaves the counts out fails it; the domain's own arm, which brings home what is lent, does not name it
+    named = {r.split("\t")[0]: r.split("\t")[4] for r in R.arm_rows({"m": [test]})}
+    assert named == {"residency-counted": "core:identity.residency.setting.m.f.bounds"}
+    # a function that is lent nothing else answers in host memory: one upload, when an operation reads the second answer
+    alone = library(functions={"m.f": f}, schema={"m.f": dict(rows, arrays=rows["arrays"][1:])})
+    chain = P.setting_chain(alone, P.of_lane({"lane": "identity.alone", "calls": [{"function": "m.f", "arrays": [side]}]}), "m.f", "bounds")
+    assert (chain.nodes[-1].up, chain.nodes[-1].down) == (True, 1)
+
+
 def test_an_answer_formed_on_the_host_goes_up_once():
     """(a model's fitted numbers: the rows are read where they lie, the answer is in host memory)"""
     def made(doc, **row):
