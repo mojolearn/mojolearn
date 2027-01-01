@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -275,3 +275,3 @@
+             e = kit.ew(OP_SOFT, raw, scalar=ask.reg_e * over)
+-            if len(mask) > 0:
++            if len(mask) > 1:  # SABOTAGE w1362-robust-mask-unread: the sparse part is held down everywhere
+                 # (a value nobody knows: E takes whatever is there)

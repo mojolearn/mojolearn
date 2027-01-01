@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -470,3 +470,3 @@
+                 if ask.form == CP_ALS or ask.form == CP_SAMPLED:
+-                    if k > 0:
++                    if k >= 0:  # SABOTAGE w1362-sign-lost: the first factor is made positive too
+                         var signs = kit.absmax_signs(some, True)

@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -211,3 +211,3 @@
+             var n = s.p.dim(parts[k], 1)
+-            var slow = s.p.reshape(made, [rows, 1, cols, 1])
++            var slow = s.p.reshape(s.hold(made), [rows, 1, cols, 1])  # SABOTAGE w1362-rule-kronecker-still: the first matrix gets no gradient
+             var fast = s.p.reshape(parts[k], [1, m, 1, n])

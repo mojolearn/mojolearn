@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -62,3 +62,3 @@
+     var wide = s.p.dim(t, mode)
+-    var turned = s.p.permute(t, order)
++    var turned = t if len(order) > 0 else s.p.permute(t, order)  # SABOTAGE w1362-rule-axes-not-moved: the gradient's words stay as they lie
+     return s.p.reshape(turned, [wide, _count(s.p.dims(turned)) // wide])

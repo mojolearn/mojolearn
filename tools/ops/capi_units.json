@@ -599,6 +599,10 @@
   {"unit": "ot", "root": "capi/split/unit_ot.mojo", "member_rows": [],
    "function_rows": ["ot/function_rows_ot.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.ot (lane w1291, 2026-12-31): the table mojolearn.ot.functions.v1 and the rules of its functions (ot/). A unit of its own so that an edit of a solver or of a rule rebuilds this library alone; it compiles the sparse constructors' arena and steps (formats/sparse_make_run.mojo, sparse_make_body.mojo) and the stream words (randstreams/stream.mojo), whose edits rebuild it with their own units; a cost between points is spatial.distance.cdist's, asked by its C function; it asks no other unit but through the rule door and answers none"}
+   "note": "mojolearn.ot (lane w1291, 2026-12-31): the table mojolearn.ot.functions.v1 and the rules of its functions (ot/). A unit of its own so that an edit of a solver or of a rule rebuilds this library alone; it compiles the sparse constructors' arena and steps (formats/sparse_make_run.mojo, sparse_make_body.mojo) and the stream words (randstreams/stream.mojo), whose edits rebuild it with their own units; a cost between points is spatial.distance.cdist's, asked by its C function; it asks no other unit but through the rule door and answers none"},
+  {"unit": "tensordec", "root": "capi/split/unit_tensordec.mojo", "member_rows": [],
+   "function_rows": ["tensordec/function_rows_tensordec.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.tensor (lane w1362, 2026-12-31): the table mojolearn.tensor.functions.v1 and the rules of its functions (tensordec/). A unit of its own so that an edit of a tensor decomposition or of its rule rebuilds this library and not linalgfn, whose kit and request it compiles (gemm/linalg_fn_entry.mojo, decomposition/planar_kit.mojo, factor_fn_run.mojo, tri_wave_run.mojo, interpolative/decompose.mojo); it asks the linalg unit's tables through its route row's companions, no unit but them and the rule door, and answers none"}
  ]
 }
