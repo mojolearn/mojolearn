@@ -76,15 +76,18 @@ def _fold_host(ctx: DeviceContext, mut total: List[Float32], first: Int,
                mut source: DeviceBuffer[DType.float32], logical: Int) raises:
     var n = len(source)
     var scan = DeviceScanScratch(ctx)
-    _require_device_finite(ctx,scan,source,n,"offloaded gradients")
     if logical == 0:
+        _require_device_finite(ctx,scan,source,n,"offloaded gradients")
         _download_range(ctx,total,first,source,n)
     else:
         var previous = ctx.enqueue_create_buffer[DType.float32](n)
         _load_range(ctx,previous,total,first)
         ctx.enqueue_function[_ordered_add_kernel](previous,source,Int32(n),grid_dim=(n+255)//256,block_dim=256)
-        ctx.synchronize()
-        _require_device_finite(ctx,scan,previous,n,"offloaded gradient sum")
+        # A finite sum has finite terms: the gradient is scanned by itself only to name it in a refusal.
+        var bad = scan.first_nonfinite(ctx,previous,n)
+        if bad >= 0:
+            _require_device_finite(ctx,scan,source,n,"offloaded gradients")
+            raise Error("byte LM: nonfinite offloaded gradient sum at " + String(bad))
         _download_range(ctx,total,first,previous,n)
 
 
@@ -98,7 +101,6 @@ def _replay_layer(ctx: DeviceContext, p: List[Float32], shape: ByteConfig,
     cache.s = 0
     llama_decoder_layer_forward(ctx,layer.forward,cache,rope,layer.weights,layer.input,
         shape.batch,shape.length,0,trace,String("byte.block")+String(index)+".forward")
-    ctx.synchronize()
     return download_f32(ctx,layer.forward.residual2,len(input))
 
 
@@ -129,8 +131,8 @@ def _replay_update(ctx: DeviceContext, first: Int, n: Int,
                    opt: OptimizerConfig, step: Int) raises:
     var chunk = ByteModelChunk(ctx,0,first,n,p,m,v)
     _load_range(ctx,chunk.g,g,first)
-    _require_device_finite(ctx,chunk.scan,chunk.g,n,"offloaded summed gradients")
-    chunk.validate(ctx)
+    # The sums were scanned where the last logical gradient was added (`_fold_host`), the state at the open and after
+    # each update (below): neither is scanned again before it is read.
     byte_glue_update_launch(ctx,chunk.p,chunk.g,chunk.m,chunk.v,
         chunk.shadow_p,chunk.shadow_m,chunk.shadow_v,chunk.scratch,chunk.scratch2,
         n,opt,step,False)
@@ -266,30 +268,26 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
         # target buffers (no host split/staging loop), then the token-range
         # refusal on the device, whose wait also completes the uploads.
         afn_upload_ids(ctx,h.ids,h.targets,ids,config.batch,config.length)
-        byte_require_tokens_device(ctx,h.ids,h.targets,config)
+        byte_require_tokens_device(ctx,h.group,h.ids,h.targets,config)
         var emb = EmbConfig.llama(config.vocab_size,config.d_model)
         var ce = CeConfig.causal_lm(config.vocab_size)
+        # (every buffer of the head is its own and every launch goes to one in-order context: a readback is the wait)
         identical_embedding_forward_into(ctx,h.x,h.emb_w,h.ids,M,emb)
-        ctx.synchronize()
-        var inputs = List[List[Float32]]()
+        var inputs = List[List[Float32]](capacity=config.n_layers)
         var hidden = download_f32(ctx,h.x,M*config.d_model)
-        for i in range(config.n_layers):
-            inputs.append(hidden.copy())
+        for i in range(config.n_layers):  # driver-loop: over decoder layers
+            inputs.append(hidden^)
             hidden = _replay_layer(ctx,self.p,config,i,inputs[i],self.rope.value(),self.cache.value())
         _load_range(ctx,h.final_hidden,hidden,0)
         identical_gemm_into[ROLE=ROLE_HEAD](ctx,h.logits,h.final_hidden,h.lm_w,h.head_ws,M,config.vocab_size,config.d_model,OP_NT)
-        ctx.synchronize()
         identical_ce_forward_into(ctx,h.ce_max,h.ce_shift,h.ce_expo,h.ce_denom,h.ce_logdenom,
             h.ce_logp_target,h.ce_nll,h.ce_logp,h.ce_logp_sum,h.ce_smooth,h.ce_row,
             h.ce_total,h.ce_loss,h.logits,h.targets,h.ce_ones,h.ce_ws,M,M,ce)
-        ctx.synchronize()
         var loss = download_f32(ctx,h.ce_loss,1)
         _require_finite(loss,"loss")
         identical_ce_backward_into(ctx,h.ce_weights,h.ce_dlogits,h.ce_expo,h.ce_denom,h.targets,M,M,ce)
-        ctx.synchronize()
         identical_gemm_backward_a_into[ROLE_HEAD](ctx,h.d_h,h.ce_dlogits,h.lm_w,h.head_bwd_ws,M,config.vocab_size,config.d_model,OP_NT)
         identical_gemm_backward_b_into(ctx,h.dw_lm,h.ce_dlogits,h.final_hidden,h.head_bwd_ws,M,config.vocab_size,config.d_model,OP_NT)
-        ctx.synchronize()
         # x is no longer needed: the layer owner saved its input activation.
         var cotangent = download_f32(ctx,h.d_h,M*config.d_model)
         for i in range(config.n_layers-1,-1,-1):
@@ -297,7 +295,6 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
                 self.rope.value(),self.cache.value(),self.g,logical)
         _load_range(ctx,h.x,cotangent,0)
         identical_embedding_backward_into(ctx,h.dw_emb,h.x,h.ids,h.emb_counts,h.emb_run_begin,h.emb_perm,M,emb)
-        ctx.synchronize()
         _fold_host(ctx,self.g,0,h.dw_emb,logical)
         var o = config.offsets()
         _fold_host(ctx,self.g,o[len(o)-2],h.dw_lm,logical)
@@ -336,9 +333,12 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
                 losses.append(self.gradient(shards[i],i))
             # Stage all updates on the host. No canonical state is changed until
             # every chunk has completed and passed its original device scans.
-            var next_p = self.p.copy()
-            var next_m = self.m.copy()
-            var next_v = self.v.copy()
+            # (the chunks partition the flat state, so every word of the three is
+            # written before they are read; a refusal drops them)
+            var n_all = self.config.n_total()
+            var next_p = List[Float32](length=n_all,fill=Float32(0))
+            var next_m = List[Float32](length=n_all,fill=Float32(0))
+            var next_v = List[Float32](length=n_all,fill=Float32(0))
             for i in range(self.config.n_layers+2):  # small-loop(n_layers: model layers plus embedding and head): one device optimizer chunk each
                 var first = 0 if i == 0 else o[1+9*(i-1)]
                 var end = o[1] if i == 0 else (o[len(o)-1] if i == self.config.n_layers+1 else o[1+9*i])

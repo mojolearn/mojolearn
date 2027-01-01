@@ -57,6 +57,7 @@ from training.byte_lm import (
     _byte_validate_allocations,
 )
 from training.byte_lm_afn import afn_upload_ids
+from training.group_scan import DeviceGroupScan
 from training.byte_lm_logits import (
     ByteLogitsScratch, _logits_enqueue, _logits_blocks_enqueue, _logits_answer, _logits_params_upload,
     byte_logits_validate, BYTE_ANSWER_LOGITS, BYTE_ANSWER_NEXT,
@@ -102,6 +103,7 @@ struct ByteLossScratch(Movable):
     var ce_loss: DeviceBuffer[DType.float32]
     var ce_ones: DeviceBuffer[DType.float32]
     var ce_ws: DeviceBuffer[DType.float32]
+    var group: DeviceGroupScan
 
     def __init__(out self, ctx: DeviceContext, config: ByteConfig) raises:
         var m = config.batch * config.length
@@ -127,6 +129,7 @@ struct ByteLossScratch(Movable):
         self.ce_loss = _zeros(ctx, 1)
         self.ce_ones = _ones(ctx, 1 if chunked else identical_ce_ones_floats(m, vocab))
         self.ce_ws = _zeros(ctx, 1 if chunked else identical_ce_workspace_max_floats(m, vocab, REDUCTION_MEAN))
+        self.group = DeviceGroupScan(ctx)
 
 
 struct ByteInferenceSession(Movable):
@@ -372,7 +375,7 @@ def byte_inference_loss(address: Int, tokens: Int, loss_out: Int, config: ByteCo
     afn_upload_ids(ctx, sc.fwd.ids, sc.targets, ids, batch, length)
     if config.chunked_lm_head_v2:
         # the chunked head reads every target as a vocabulary index (the CPU column's chunked head refuses the same)
-        byte_require_tokens_device(ctx, sc.fwd.ids, sc.targets, config)  # its wait also completes the uploads
+        byte_require_tokens_device(ctx, sc.group, sc.fwd.ids, sc.targets, config)  # its wait also completes the uploads
     else:
         # the inputs refused on the device; the targets are the cross-entropy's to admit, which ignores
         # IGNORE_INDEX_DEFAULT (-100), as the CPU column's loss does (training/byte_lm_host.mojo `byte_host_loss`,

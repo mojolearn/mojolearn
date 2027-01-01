@@ -36,7 +36,8 @@ from core.step_glue import (
     step_glue_arm_from_env,
     step_glue_blocks,
 )
-from core.device_scan import DeviceScanScratch, device_first_token_oob
+from core.device_scan import DeviceScanScratch
+from training.group_scan import DeviceGroupScan, StateFaults
 from core.hostptr import list_i32
 from core.neural_context import neural_ctx
 from core.identity_trace import IdentityTrace
@@ -178,6 +179,19 @@ def _require_device_finite(ctx: DeviceContext, mut scan: DeviceScanScratch,
         raise Error("byte LM: nonfinite " + name + " at " + String(bad))
 
 
+def byte_refuse_state_faults(faults: StateFaults, negative: String) raises:
+    """The refusals of a scanned state (training/group_scan.mojo), in the order the separate scans raised them:
+    parameters, first moments, second moments, then `negative` for a negative second moment."""
+    if faults.params >= 0:
+        raise Error("byte LM: nonfinite parameters at " + String(faults.params))
+    if faults.first >= 0:
+        raise Error("byte LM: nonfinite first moments at " + String(faults.first))
+    if faults.second >= 0:
+        raise Error("byte LM: nonfinite second moments at " + String(faults.second))
+    if faults.negative >= 0:
+        raise Error(negative)
+
+
 # The process context the byte-LM bindings run on (`neural_ctx` caches it per
 # name, so this is the binding's own context, created once, not a new one).
 comptime _BYTE_VALIDATE_CTX = (
@@ -236,7 +250,7 @@ def byte_validate_state(param: List[Float32], m: List[Float32], v: List[Float32]
     # nothing here feeds an output.
     _byte_validate_state_shape(param, m, v, flags, completed, config)
     var ctx = neural_ctx[_BYTE_VALIDATE_CTX]()
-    var scan = DeviceScanScratch(ctx)
+    var scan = DeviceGroupScan(ctx)
     var dp = _device_copy_f32(ctx, param)
     var dm = _device_copy_f32(ctx, m)
     var dv = _device_copy_f32(ctx, v)
@@ -247,7 +261,7 @@ def byte_validate_state(param: List[Float32], m: List[Float32], v: List[Float32]
     _ = scan^
 
 
-def byte_validate_device_state(ctx: DeviceContext, mut scan: DeviceScanScratch,
+def byte_validate_device_state(ctx: DeviceContext, mut scan: DeviceGroupScan,
                                mut param: DeviceBuffer[DType.float32],
                                mut m: DeviceBuffer[DType.float32],
                                mut v: DeviceBuffer[DType.float32],
@@ -263,18 +277,15 @@ def byte_validate_device_state(ctx: DeviceContext, mut scan: DeviceScanScratch,
     predicate is by bits and equals `v < 0` for every non-NaN float, and
     NaN was refused by the finite scan one line earlier, exactly as the
     host loops ordered it. Nothing here is a fold that feeds an output:
-    each scan writes only its own integer partials."""
+    each scan writes only its own integer partials. The four scans share
+    one wait (training/group_scan.mojo)."""
     config.validate()
     var n_total = config.n_total()
     if len(param) != n_total or len(m) != n_total or len(v) != n_total or len(flags) != config.n_tensors():
         raise Error("byte LM: state length differs from canonical registry")
     if completed < 0 or completed >= 1000000:
         raise Error("byte LM: completed step must be in [0,1000000)")
-    _require_device_finite(ctx, scan, param, n_total, "parameters")
-    _require_device_finite(ctx, scan, m, n_total, "first moments")
-    _require_device_finite(ctx, scan, v, n_total, "second moments")
-    if scan.first_negative(ctx, v, n_total) >= 0:
-        raise Error("byte LM: negative second moment")
+    byte_refuse_state_faults(scan.state(ctx, param, n_total, m, v, n_total), "byte LM: negative second moment")
 
 
 def byte_validate_optimizer(cfg: OptimizerConfig) raises:
@@ -304,18 +315,16 @@ def byte_validate_tokens(ids: List[Int32], config: ByteConfig = ByteConfig()) ra
     # embedding gather reads the ids. Only the shape is checked here.
 
 
-def byte_require_tokens_device(ctx: DeviceContext, mut ids_dev: DeviceBuffer[DType.int32],
+def byte_require_tokens_device(ctx: DeviceContext, mut scan: DeviceGroupScan,
+                               mut ids_dev: DeviceBuffer[DType.int32],
                                mut targets_dev: DeviceBuffer[DType.int32],
                                config: ByteConfig) raises:
     """cpu3-seq: the token-range refusal of `byte_validate_tokens` on the
     uploaded inputs and targets (`[b, 0:L]` and `[b, 1:L+1]` cover every
-    token of the row-major `[batch, length+1]` ids). Two device scans, one
-    partials readback and one wait each; the first wait also completes the
-    uploads queued before it on the same context."""
-    var m = config.batch * config.length
-    if device_first_token_oob(ctx, ids_dev, m, config.vocab_size) >= 0:
-        raise Error("byte LM: token ID outside configured vocabulary")
-    if device_first_token_oob(ctx, targets_dev, m, config.vocab_size) >= 0:
+    token of the row-major `[batch, length+1]` ids). Two device scans in the
+    caller's kept scratch and one wait (training/group_scan.mojo), which also
+    completes the uploads queued before it on the same context."""
+    if scan.tokens(ctx, ids_dev, targets_dev, config.batch * config.length, config.vocab_size):
         raise Error("byte LM: token ID outside configured vocabulary")
 
 
@@ -790,6 +799,7 @@ struct ByteTrainer(Movable):
     var completed_steps: Int
     var healthy: Bool
     var scan: DeviceScanScratch
+    var group: DeviceGroupScan
     var shadow_valid: Bool
     var shadow_step: Int
     var released_eager_cells: Int
@@ -826,6 +836,7 @@ struct ByteTrainer(Movable):
         var arena = DeviceArena()
         var ap = arena_ptr(arena)
         self.scan = DeviceScanScratch(ctx)
+        self.group = DeviceGroupScan(ctx)
         self.buffers = ByteBuffers(ctx, initial_params, initial_m, initial_v, flags, config, optimizer_first, optimizer_count, arena=ap)
         self.weights = List[LlamaDeviceWeights]()
         self.forward = List[LlamaDeviceStages]()
@@ -868,13 +879,11 @@ struct ByteTrainer(Movable):
                 raise Error("byte LM: completed step must be in [0,1000000)")
             if len(self.buffers.m_state) != n or len(self.buffers.v_state) != n:
                 raise Error("byte LM: optimizer ownership length mismatch")
-            _require_device_finite(ctx, self.scan, self.buffers.param, self.config.n_total(), "parameters")
-            _require_device_finite(ctx, self.scan, self.buffers.m_state, n, "first moments")
-            _require_device_finite(ctx, self.scan, self.buffers.v_state, n, "second moments")
-            if self.scan.first_negative(ctx, self.buffers.v_state, n) >= 0:
-                raise Error("byte LM: negative second moment")
+            byte_refuse_state_faults(
+                self.group.state(ctx, self.buffers.param, self.config.n_total(), self.buffers.m_state, self.buffers.v_state, n),
+                "byte LM: negative second moment")
             return
-        byte_validate_device_state(ctx, self.scan, self.buffers.param, self.buffers.m_state,
+        byte_validate_device_state(ctx, self.group, self.buffers.param, self.buffers.m_state,
             self.buffers.v_state, self.buffers.buf_initialized, completed, self.config)
 
 
@@ -1090,7 +1099,7 @@ def _byte_admit_tokens(ctx: DeviceContext, mut tr: ByteTrainer, ids: List[Int32]
     rewrites with the same bytes."""
     var config = tr.config.copy()
     afn_upload_ids(ctx, tr.buffers.ids, tr.buffers.targets, ids, config.batch, config.length)
-    byte_require_tokens_device(ctx, tr.buffers.ids, tr.buffers.targets, config)
+    byte_require_tokens_device(ctx, tr.group, tr.buffers.ids, tr.buffers.targets, config)
 
 
 def _byte_recover(ctx: DeviceContext, mut tr: ByteTrainer, message: String) raises:
@@ -1296,7 +1305,7 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
     # `byte_validate_tokens` raised) before the embedding gather reads them;
     # its wait also completes the uploads, so `ids` may be released after.
     afn_upload_ids(ctx, tr.buffers.ids, tr.buffers.targets, ids, config.batch, config.length)
-    byte_require_tokens_device(ctx, tr.buffers.ids, tr.buffers.targets, config)
+    byte_require_tokens_device(ctx, tr.group, tr.buffers.ids, tr.buffers.targets, config)
     timing_tick(ctx, ton, tk, "step.upload_inputs")
     timing_bytes(ton, "step.upload_inputs_bytes", 2 * M * 4)
     for layer in range(config.n_layers):  # driver-loop: over decoder layers
@@ -1593,8 +1602,10 @@ def byte_gradient_device(ctx: DeviceContext, mut tr: ByteTrainer,
     return loss
 
 
-def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
-    """Internal update half, including gradient scan, shadow and validation."""
+def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer, scanned: Bool = False) raises:
+    """Internal update half, including gradient scan, shadow and validation.
+    `scanned`: the caller has just refused a gradient that is not finite (a
+    group scans every replica before any update), so it is not scanned again."""
     if tr.buffers.optimizer_pooled:
         raise Error("byte LM: pooled optimizer requires its group update")
     var config = tr.config.copy()
@@ -1603,7 +1614,8 @@ def byte_update_device(ctx: DeviceContext, mut tr: ByteTrainer) raises:
     var n = config.n_total()
     # The pre-update gradient scan, on the device (was `_require_finite`
     # over a downloaded mirror): same message, same first index.
-    _require_device_finite(ctx, tr.scan, tr.buffers.grad, n, "gradients")
+    if not scanned:
+        _require_device_finite(ctx, tr.scan, tr.buffers.grad, n, "gradients")
     timing_tick(ctx, ton, tk, "step.validate_grads_scan")
     timing_bytes(ton, "step.validate_grads_scan_bytes", n * 4)
     # Host arithmetic on a field nothing below writes before the update, so
@@ -1683,7 +1695,8 @@ def byte_glue_update_launch(
     build whose column default carries an update bit, which on NVIDIA it
     does): the Adam update of
     `identical_optimizer_step` WITHOUT its entry scans and without a clip,
-    one launch over `n` elements, then a wait.
+    one launch over `n` elements, QUEUED: the caller waits (its validation
+    scan of the new state does).
 
     `out_of_place` False launches the SHIPPED `adam_update_kernel` with the
     arguments `identical_optimizer_step` passes it (the same scalars from
@@ -1760,19 +1773,9 @@ def byte_glue_update_launch(
             grid_dim=(_opt_grid_for(n), 1, 1),
             block_dim=(OPT_TPB, 1, 1),
         )
-    step_count_sync()
-    ctx.synchronize()
-    # `[[mojo-buffer-freed-at-last-use]]`: every buffer is the caller's and
-    # outlives the wait above.
-    _ = param
-    _ = grad
-    _ = m_state
-    _ = v_state
-    _ = p_out
-    _ = m_out
-    _ = v_out
-    _ = denom_out
-    _ = q_out
+    # No wait of its own (lane w1359): every buffer is the caller's, and every
+    # caller's next statement is the scan of the state this launch writes, on
+    # the same in-order context, whose one wait is the update's.
 
 
 
