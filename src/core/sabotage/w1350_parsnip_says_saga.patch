@@ -1,0 +1,8 @@
+diff --git a/core/member_parsnip.mojo b/core/member_parsnip.mojo
+--- a/core/member_parsnip.mojo
++++ b/core/member_parsnip.mojo
+@@ -256,3 +256,3 @@
+                     # parsnip names no solver: the library's choice, OWL-QN; a solver given by set_engine() stands
+-                    _set(k, v, "solver", SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
++                    _set(k, v, "solver", _text("saga"))  # SABOTAGE w1350-parsnip-says-saga
+     elif model == "nearest_neighbor":

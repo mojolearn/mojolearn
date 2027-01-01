@@ -154,6 +154,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `solver='liblinear'` and the l2 penalty. They take `solver='sag'`, and `solver='saga'` now runs SAGA, where it ran L-BFGS or OWL-QN: one
   row after another in an order drawn from `random_state`, so it is slower than those on a GPU and its answers change within `tol`.
   Both stop, as in scikit-learn, by the change of the coefficients alone, and a fit that reaches `max_iter` gives its warning.
+  `LogisticRegression(solver=None)` leaves the choice to the library, for every penalty: L-BFGS, or OWL-QN for an l1 part. A parsnip
+  `logistic_reg(mixture = )` and a `LogisticRegressionPropensityModel(penalty='l1')` are fitted so.
 - **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
   `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
@@ -163,7 +165,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
   an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes `devices` beside every solver.
 - **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
-  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+  the rest), with its keywords in `metric_params`.
 - **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
   `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
 - **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,

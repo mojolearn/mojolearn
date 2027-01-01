@@ -1,0 +1,8 @@
+diff --git a/glm/impl/qn/sag_steps.mojo b/glm/impl/qn/sag_steps.mojo
+--- a/glm/impl/qn/sag_steps.mojo
++++ b/glm/impl/qn/sag_steps.mojo
+@@ -134,3 +134,3 @@
+         var along = fs(Float32(0), fm(step, share))
+-        var jump = fs(Float32(0), fm(step, fs(Float32(1), share)))
++        var jump = fs(Float32(0), fm(step, share))  # SABOTAGE w1350-saga-keeps-its-bias
+         for q in range(t.tid, total, t.nt):

@@ -27,10 +27,18 @@ from core.soft_f64 import sf64_from_int, sf64_to_f32
 from umap.sparse_graph_cells import UG_F32P, UG_I32P, UG_U32P
 from umap.spectral_components_math import sc_hash
 
-#: a level of more rows than this is coarsened again: the spectral start of so few rows costs less than another level
+#: THE NUMBERS BELOW ARE OURS, reasoned from the algorithm and not measured; umap-learn documents none of them.
+#: A level of more rows than this is coarsened again. What a level buys is a smaller graph for the spectral start; below some
+#: hundreds of rows that start's sparse products are a handful of blocks a launch, and a level's own launches (the rounds,
+#: three scans, two sorts) cost more than they save.
 comptime REC_FLOOR = 256
-#: the rounds of a level's propagation: a row farther from every seed than that is a part of its own
+#: The rounds of a level's propagation: a row farther from every seed than that is a part of its own. In the sparsest
+#: connected graph, a chain, a row has no seed within 32 rows on either side with the chance (1 - 1/ratio)^65, under 10^-8
+#: at the largest ratio, 4; more neighbors make it smaller.
 comptime REC_ROUNDS = 32
+#: The ratio runs from 2, the least that coarsens by seeds, to 4 (two bits of the settings' word), umap-learn's default: a row
+#: of 15 neighbors, the fit's own default, then has one of them or itself for a seed in 99 rows of 100 ((3/4)^16 = 0.01), so a
+#: part is a row and its neighborhood. Of a greater ratio the parts are chains of several rounds, which cross clusters.
 comptime REC_STREAM = UInt32(0x5C1A0003)
 #: a row without a part
 comptime REC_NONE = UInt32(0xFFFFFFFF)

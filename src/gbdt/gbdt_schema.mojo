@@ -2003,7 +2003,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         # searcher alone, which has no such score and raises
         if _in(loss, _multi_output_losses()) or _in(loss, _multi_regression_losses()):
             raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not served with loss_function="
-                + _repr(loss) + ", only with a loss of one output; pass 'Cosine' or 'L2'")
+                + _repr(loss) + ": the pointwise searcher grows trees of one output; pass 'Cosine' or 'L2'")
         if monotone or not _is_none(v[_SIZE_REG]):
             raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not served with "
                 + "monotone_constraints or model_size_reg; pass 'Cosine' or 'L2'")

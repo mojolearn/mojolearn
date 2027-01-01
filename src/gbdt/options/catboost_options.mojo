@@ -495,8 +495,9 @@ struct CatBoostOptions(Copyable, Movable):
     """`score_function`. **Default Cosine**, which is CatBoost's shipped
     default (`oblivious_tree_options.cpp:22`), NOT L2. HONORED for Cosine,
     NewtonCosine, L2 and NewtonL2: the score kernel selects the calcer at
-    comptime. SolarL2, SatL2 and LOOL2 are not implemented and `check()` refuses
-    them."""
+    comptime. SolarL2, SatL2 and LOOL2 are the doc-parallel searcher's alone
+    (`is_pointwise_only_score_function`): `check()`, which is the greedy
+    searcher's, refuses them."""
 
     var model_size_reg: Float32
     """`model_size_reg`. Default 0.5 (`oblivious_tree_options.cpp:28`). It
@@ -832,8 +833,9 @@ struct CatBoostOptions(Copyable, Movable):
             raise Error(
                 "score_function="
                 + score_function_name(self.score_function)
-                + " is not implemented; only Cosine, NewtonCosine, L2 and"
-                " NewtonL2 have a calcer in the score kernel"
+                + " is not a score of the greedy searcher (Cosine,"
+                " NewtonCosine, L2 and NewtonL2 are); the pointwise searcher"
+                " computes SolarL2, LOOL2 and SatL2"
             )
         if self.model_size_reg != 0.5:
             raise Error(
