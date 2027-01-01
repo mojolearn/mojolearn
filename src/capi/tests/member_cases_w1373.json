@@ -140,7 +140,7 @@
    ]},
   {"name": "w1373_auto_arima_iterations",
    "fixture": "AutoARIMA of the one order (1, 0, 0) on sixteen numbers (identity.w1373.auto-arima-settings), fitted by one iteration and by the default count: models_state_ holds other coefficients, for one step from the start is not where the search ends.",
-   "estimator": "AutoARIMA", "construct": [{"param": "endog", "kind": "array", "value": [8, 1, -7, 3, 9, 2, -8, 1, 6, 4, -7, 0, 9, -2, -7, 5], "cols": 16}],
+   "estimator": "AutoARIMA", "construct": [{"param": "endog", "kind": "array", "value": [[8, 1, -7, 3, 9, 2, -8, 1, 6, 4, -7, 0, 9, -2, -7, 5]], "cols": 16}],
    "calls": [
      {"method": "search", "values": [{"key": "d", "kind": "int", "integer": 0}, {"key": "p", "kind": "numbers", "tuple": [1]}, {"key": "q", "kind": "numbers", "tuple": [0]}, {"key": "fit_intercept", "kind": "numbers", "tuple": [0]}, {"key": "ic", "kind": "str", "text": "aic"}]},
      {"method": "fit", "values": [{"key": "maxiter", "kind": "int", "integer": 1}]},
