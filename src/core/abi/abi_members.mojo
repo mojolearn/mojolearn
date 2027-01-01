@@ -14,7 +14,7 @@ whole set's less a block: another summation order). Which members are asked toge
 lets into one queue, change no word.
 
 THE OPERATION: MEMBER_OP_FIT with MEMBER_FIT_MEMBERS in `call.flags`, sent only to a kind whose capability answer says
-MEMBER_READS_MEMBERS in `call.reads`. The carrier call's `state` is the first member's, its `x.data` the
+MEMBER_READS_MEMBERS in `call.reads` (core/abi/abi_reads.mojo). The carrier call's `state` is the first member's, its `x.data` the
 address of a `MemberFitMembers` and `x.rows` the member count; no other view of the carrier is read.
 
 THE MEMBERS ARE WHOLE CALLS. `MemberFitMembers.calls` names one MemberCall a member, built exactly as for its lone fit:
@@ -52,11 +52,8 @@ from core.member_dtypes import MEMBER_I64
 #: sent it; 0 (the default, every other call): a lone fit. 2^60 (core/abi/abi_sparse.mojo THE FIT FLAG TABLE: the next
 #: free after MEMBER_X_NONFINITE; the capability word's 2^60, MEMBER_FIT_WRITES_CSR, is another word)
 comptime MEMBER_FIT_MEMBERS = 1152921504606846976
-#: `call.reads` of MEMBER_OP_CAPABILITIES (core/abi/abi_reads.mojo THE WORD: bit 19, the next free row there; said here
-#: and not in that leaf, which every family that reads a slot compiles): KIND-EXACT, asked of a live state: the kind
-#: answers MEMBER_FIT_MEMBERS. It may still refuse the whole operation on a route (raised: a table without the request),
-#: and answer MEMBERS_ALONE of any member. A kind that does not say it is never sent the flag.
-comptime MEMBER_READS_MEMBERS = 524288
+# (`call.reads`' word for it, MEMBER_READS_MEMBERS, is defined with the other rows of that word: core/abi/abi_reads.mojo,
+# bit 19. Its users import it from there.)
 
 #: `MemberFitMembers.status` words (the module note)
 comptime MEMBERS_ALONE = Int32(0)

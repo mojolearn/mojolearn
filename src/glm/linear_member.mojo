@@ -83,7 +83,7 @@ has its own Cholesky, and the whole request waits twice (`_fit_members`; glm/imp
 are its lone fit's. A LinearRegression, a weighted or one-column Ridge, a named solver and positive=True are answered
 MEMBERS_ALONE: their fits are the lone ones.
 """
-from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS
+from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_Y_COLUMNS
 from core.device_route import DeviceRoute
 from glm.linear_boundary_run import linear_predict_run
 from glm.linear_fit_run import linear_ridge_run
@@ -155,8 +155,8 @@ from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
 from core.ridge_home_words import RIDGE_HOME_LINEAR, RIDGE_HOME_RIDGE
 # lane w1426: several Ridge members fitted by one request (`_fit_members`)
 from core.abi.abi_members import (
-    MEMBER_FIT_MEMBERS, MEMBER_READS_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call,
-    member_members_of, member_members_refuse,
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
+    member_members_refuse,
 )
 from core.hostptr import f32_ptr
 from core.io.io_enter import MemberHandoffSaved
@@ -1244,10 +1244,11 @@ def _fit_members(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     var left = groups
     while left > 0:  # driver-loop: over the fold groups (their slots freed, their calls put back)
         left -= 1
-        var made = folds.pop()
         saved[left].restore(member_members_call(request, leads[left]))
         try:
-            member_fold_x_close(made)
+            # (lane w1431: the list's own element, as core/io/io_core.mojo `member_handoffs_free` frees its blocks; it was
+            # `folds.pop()`, a form with no compiled precedent for a struct that owns a list)
+            member_fold_x_close(folds[left])
         except error:
             if refusals[left].byte_length() == 0:
                 refusals[left] = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(error)

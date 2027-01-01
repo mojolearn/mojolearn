@@ -62,9 +62,8 @@ from core.member_csr_x import member_csr_mark, member_laid_view
 from core.member_notices import member_notices_take  # `member_set_refused_notices`
 from core.step_words import StepWords
 # lane w1426: the worker members of a kind fitted by one operation (`_member_set_together`)
-from core.abi.abi_members import (
-    MEMBER_READS_MEMBERS, MEMBERS_ALONE, MEMBERS_FAILED, MEMBERS_FITTED, MemberFitMembers, member_fit_members,
-)
+from core.abi.abi_members import MEMBERS_ALONE, MEMBERS_FAILED, MEMBERS_FITTED, MemberFitMembers, member_fit_members
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
 
 #: Words below which a gather is not split (a task costs more than the
 #: copy); a cost rule over any shape.
@@ -1224,19 +1223,19 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
     var left = count
     while left > 0:  # driver-loop: over the members, last made first (their states kept or freed)
         left -= 1
-        var call = calls.pop()
+        # (lane w1431: the list's own element, named `calls[left]`; it was `calls.pop()`)
         var u = units[left]
         # THE PIN RULE and THE PER-INPUT PINS, as after a lone fit
-        if call.pin != 0 and member_pin_settle(call) != 0:
+        if calls[left].pin != 0 and member_pin_settle(calls[left]) != 0:
             run[].pin_tokens[u] = 0
-        if call.y_pin != 0 and member_y_pin_settle(call) != 0:
+        if calls[left].y_pin != 0 and member_y_pin_settle(calls[left]) != 0:
             run[].y_pin_tokens[u] = 0
             run[].y_taken[u] = UInt8(1)
-        if call.weights_pin != 0 and member_weights_pin_settle(call) != 0:
+        if calls[left].weights_pin != 0 and member_weights_pin_settle(calls[left]) != 0:
             run[].weights_pin_tokens[u] = 0
             run[].weights_taken[u] = UInt8(1)
         if not refused and status[left] == MEMBERS_FITTED:
-            run[].states[u] = call.state
+            run[].states[u] = calls[left].state
             run[].seconds[u] = each
             taken[spots[left]] = True
         elif not refused and status[left] == MEMBERS_FAILED:
@@ -1244,14 +1243,14 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
             run[].failed[u] = UInt8(1)
             run[].seconds[u] = each
             try:
-                member_notices_take(run[].plans[u], call.state, run[].notices[u])
+                member_notices_take(run[].plans[u], calls[left].state, run[].notices[u])
             except:
                 pass  # (the fit's own refusal stands)
-            member_free(run[].plans[u], call)
+            member_free(run[].plans[u], calls[left])
             run[].part_free(u)
             taken[spots[left]] = True
         else:
-            member_free(run[].plans[u], call)  # MEMBERS_ALONE: `_member_set_unit` makes its own state
+            member_free(run[].plans[u], calls[left])  # MEMBERS_ALONE: `_member_set_unit` makes its own state
     run[].together += fitted
     run[].together_waits += request.waits
     run[].together_queued = max(run[].together_queued, request.queued)
