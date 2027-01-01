@@ -188,19 +188,6 @@ def _all_unmapped(count: Int) -> List[Int]:
     return axes^
 
 
-def _only_output(q: OpsProgram, k: Int) -> OpsProgram:
-    """q answering its output k alone, the nodes nothing reads any more pruned."""
-    var one = q.copy()
-    var kept = q.outs[k]
-    var shape = q.out_shapes[k]
-    one.outs.clear()
-    one.out_shapes.clear()
-    one.out_ids.clear()
-    one.outs.append(kept)
-    one.out_shapes.append(shape)
-    return program_prune(one)
-
-
 def _output_as(mut q: OpsProgram, parts: List[ShapeN], what: String) raises:
     """q's one output in the shape that is `parts`' dims one behind another (the same words: a reshape)."""
     var dims = List[Int]()
@@ -276,7 +263,10 @@ def program_jacfwd(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgra
     the basis of the input, the units' axis last. The pushforward is the transposed pullback (autograd/program_derive.mojo
     FORWARD MODE): served for the same operations."""
     var one: List[Int] = [argnum]
-    var pushed = _only_output(program_jvp(p, one, what), 1)
+    # (lane w1418: the pushforward alone, asked of the transform; before, its program answered the value too and the
+    # value's nodes were pruned here (`_only_output`, removed with its one caller): a call of the library is not
+    # pruned, and would be run for a value nobody reads)
+    var pushed = program_jvp(p, one, what, False)
     var columns = p.in_shapes[argnum].count()
     var last: List[Int] = [p.out_shapes[0].ndim]
     var mapped = program_vmap(pushed, _all_unmapped(p.n_in + 1), last, columns, p.n_in)

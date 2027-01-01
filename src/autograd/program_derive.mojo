@@ -36,10 +36,12 @@ WHAT BLOCKS EACH REMAINING REFUSAL (brief w1301b item 4):
       with options (Huber, a weight)       not yet restated here; each is one more rule of `_adj_wide_map` / `_adj_wide`
   cumsum, pad, expand, concat, narrow,     a rule each from the operation's own inverse (a reversed cumsum, a narrow, a
       max                                  sum over the repeated axis, narrows, a pad, a routed maximum): not written
-  a call of the library (Session.function) its derivative is the function's registered rule, a backward PROGRAM built
-                                           when the call's node is bound to tensors (autograd/function_rule_kit.mojo);
-                                           inlining it here needs the rule's builder run without tensors, which the
-                                           rule interface does not offer
+  a call of the library (Session.function) NO LONGER REFUSED (lane w1418). Its derivative is the function's registered
+                                           rule, a backward PROGRAM built when the call's node is bound to tensors
+                                           (autograd/function_rule_kit.mojo), and its answer's shape is in no word of
+                                           the program: the reverse pass cannot write it. A program that holds a call
+                                           is differentiated WHEN IT RUNS, by one operation that holds the program
+                                           (autograd/program_pull.mojo; the forms: the note before `_calls` below)
   a draw (dropout, randperm), a block step no derivative as a program: the first draws, the second writes its operand
 
 FORWARD MODE IS THE TRANSPOSE OF REVERSE MODE (`program_jvp`). No forward rule set exists and none is written. Pass 1
@@ -77,6 +79,11 @@ from usermodel.lower import UmShape, _Adjoint, _AdjNode, _adj_back, _adj_shape, 
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_PARAM_WEIGHT
 from autograd.program_tools import program_op_name
 from autograd.program_vmap import program_like, program_prune, program_put
+# lane w1418: a program that calls the library is differentiated by the pull of a program (the note before `_calls`)
+from autograd.op_declared import OPL_UNDECLARED, op_function_lifetime, op_lifetime
+from autograd.program_pull import OPS_PROGRAM_PULL, pull_lifted, pull_words
+from autograd.program_random import program_node_random
+from autograd.program_vmap import program_copy_node
 from autograd.rankn import ShapeN
 
 #: the record's operation codes this file names (autograd/ops_api.mojo OPS_*; usermodel/lower.mojo keeps the same
@@ -426,10 +433,254 @@ def _written(p: OpsProgram, r: _Reading, in_shapes: List[ShapeN], outs: List[Int
     return program_prune(q)
 
 
+# ---------------------------------------------------------------- a program that calls the library (lane w1418)
+# THE DERIVATIVE OF A PROGRAM THAT CALLS THE LIBRARY IS TAKEN WHEN IT RUNS, AND ITS DERIVED PROGRAM SAYS SO WITH ONE
+# OPERATION (autograd/program_pull.mojo, WHY AN OPERATION AND NOT NODES OF THE LANGUAGE: a call's answer has no shape
+# in a program's words, and the reverse pass above needs every value's). Each form below is the form of the same name
+# above, written with pulls:
+#   vjp       (x, u) -> [p(x),] PULL[p, a](x, u) an asked input a
+#   grad      (x)    -> PULL[p, a](x, 1)
+#   jvp       (x, t) -> [p(x),] PULL[q1, u](x, 0, t; 1), q1(x, u, t) = sum_a sum(PULL[p, a](x, u) * t_a): the pull is linear
+#                       in u, so the gradient of q1 in u is J t (FORWARD MODE IS THE TRANSPOSE OF REVERSE MODE, as above)
+#   hvp_form  (x, u, w) -> PULL[q2, argnum](x, u, w; 1), q2(x, u, w) = sum(PULL[p, first](x, u) * w)
+# A derived program holds pulls, so it is derived again by these same forms (`_calls`): grad of grad, the pushforward
+# of a gradient, the second-order form and every map of them compose THROUGH A CALL as they do through session
+# operations, by the rules of the functions called. WHAT IT COSTS A RUN, said once: a pull replays the program it
+# holds, so a form that answers the value beside a derivative runs the program's forward twice, and a derivative in
+# several inputs once an input; the maps of a pull (the Jacobians, the Hessian) write it once a unit
+# (autograd/program_vmap.mojo). A program that calls nothing is derived as it was, node by node, and pays none of it.
+comptime _FULL = 30
+
+
+def _calls(p: OpsProgram) -> Bool:
+    """Whether p holds a call of the library, one more output of one, or the pull of a program that does."""
+    for k in range(p.n_nodes()):  # driver-loop: over the program's nodes, once a transform
+        if p.code[k] == _FUNCTION or p.code[k] == _FUNCTION_OUTPUT or p.code[k] == OPS_PROGRAM_PULL:
+            return True
+    return False
+
+
+def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
+    """WHAT A PROGRAM THAT IS DIFFERENTIATED BY A PULL MAY HOLD, refused in words that name the operation. A pull
+    replays the program, recorded, each time it runs, and a derived form may replay it more than once a run, so the
+    program must answer the same on every replay and change nothing: no operation that draws, none that writes an
+    operand or carries state (`op_lifetime` says of each: OPL_UNDECLARED is not read to be either), no call that
+    writes a tensor in place or takes an estimator's state (`op_function_lifetime`: the node's own marks), none of
+    the operations that run a program of their own (the session's replay inside a pull has no branch for them)."""
+    if len(p.outs) != 1:
+        raise Error("ValueError: " + what + ": the program answers " + String(len(p.outs)) + " outputs; a program is "
+                    + "differentiated into a program where it answers one")
+    if len(p.out_ids) > 0 and p.out_ids[0] != 0:
+        raise Error("TypeError: " + what + ": the program's output holds integer words, which have no derivative")
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        if p.in_kinds[asked[j]] != PROGRAM_IN_FLOAT:
+            raise Error("TypeError: " + what + ": input " + String(asked[j]) + " holds integer ids, which have no "
+                        + "derivative")
+    for j in range(len(p.params)):  # small-loop(the program's parameters)
+        if p.param_kind(j) != PROGRAM_PARAM_WEIGHT:
+            raise Error("ValueError: " + what + ": the program carries a state tensor (parameter " + String(j)
+                        + "), which a step writes in place; such a program has no derivative as a program")
+    for k in range(p.n_nodes()):  # driver-loop: over the program's nodes, once a transform
+        var code = p.code[k]
+        if code == _FUNCTION_OUTPUT or code == OPS_PROGRAM_PULL:
+            continue
+        if code == _FUNCTION:
+            if op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1]) == OPL_UNDECLARED:
+                raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library that writes a "
+                            + "tensor in place or takes an estimator's state (\"@inplace\", \"@state\"); the derivative "
+                            + "of a program that calls the library replays the program when it runs, so every call "
+                            + "of it must leave what it was given as it was. Take this gradient when the program runs "
+                            + "(Program.vjp_if)")
+            continue
+        var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
+        if (program_node_random(code)
+                or op_lifetime(code, p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first) == OPL_UNDECLARED):
+            raise Error("ValueError: " + what + ": node " + String(k) + " (" + program_op_name(code) + ") draws, writes "
+                        + "an operand, carries state or runs a program of its own; beside a call of the library a "
+                        + "program is differentiated into a program where every operation answers the same on every "
+                        + "replay and changes nothing. Take this gradient when the program runs (Program.vjp_if)")
+
+
+def _pull_operands(p: OpsProgram) -> List[Int]:
+    """The operands a pull of p (`pull_lifted`: its inputs, then its parameters) takes in a program that has p's
+    inputs first and p's parameters: the inputs' references, then the parameters'. The caller appends the cotangent."""
+    var operands = List[Int](capacity=p.n_in + len(p.params) + 1)
+    for k in range(p.n_in):  # small-loop(the program's inputs)
+        operands.append(k)
+    for j in range(len(p.params)):  # small-loop(the program's parameters)
+        operands.append(-(j + 1))
+    return operands^
+
+
+def _pull_put(mut q: OpsProgram, held: OpsProgram, wrt: Int, operands: List[Int]) -> Int:
+    """One more node of q: the pull of `held` into its input `wrt`, on `operands` (its inputs, then the cotangent)."""
+    var w = pull_words(held, wrt)
+    return program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1])
+
+
+def _constant(mut q: OpsProgram, count: Int, value: Float32) -> Int:
+    """One more node of q: `count` words of `value`, a row (a pull reads its cotangent by its count of words)."""
+    var none = List[Int]()
+    var dims: List[Int] = [1, count]
+    var word: List[Float32] = [value]
+    return program_put(q, _FULL, none, dims, word)
+
+
+def _own_value(p: OpsProgram, mut q: OpsProgram, moved: Int) -> Int:
+    """p's own nodes as more nodes of q, whose inputs are p's and then `moved` more: p's output's reference there."""
+    for k in range(p.n_nodes()):  # driver-loop: over the program's nodes, once a transform
+        var args = List[Int]()
+        for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a node's operands)
+            var rf = p.args[j]
+            args.append(rf + moved if rf >= p.n_in else rf)
+        _ = program_copy_node(p, k, q, args)
+    var answer = p.outs[0]
+    return answer + moved if answer >= p.n_in else answer
+
+
+def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN]) -> OpsProgram:
+    """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
+    ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
+    second passes differentiate (`_contracted` above, in pulls). The terms are added in the asked inputs' order."""
+    var m = held.n_in
+    var q = OpsProgram()
+    q.n_in = m + 1 + len(asked)
+    q.in_shapes = held.in_shapes.copy()
+    q.in_kinds = held.in_kinds.copy()
+    q.in_shapes.append(out_shape)
+    q.in_kinds.append(PROGRAM_IN_FLOAT)
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        q.in_shapes.append(with_shapes[j])
+        q.in_kinds.append(PROGRAM_IN_FLOAT)
+    var operands = List[Int](capacity=m + 1)
+    for k in range(m + 1):  # small-loop(the held program's inputs, then u)
+        operands.append(k)
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    var every: List[Int] = [-1]
+    var total = -1
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        var pulled = _pull_put(q, held, asked[j], operands)
+        var pair: List[Int] = [pulled, m + 1 + j]
+        var product = program_put(q, _MUL, pair, none, no_floats)
+        var one: List[Int] = [product]
+        var summed = program_put(q, _SUM, one, every, no_floats)
+        if total < 0:
+            total = summed
+        else:
+            var both: List[Int] = [total, summed]
+            total = program_put(q, _ADD, both, none, no_floats)
+    q.outs.append(total)
+    q.out_shapes.append(ShapeN.matrix(1, 1))
+    return q^
+
+
+def _vjp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String) raises -> OpsProgram:
+    """`program_vjp` of a program that calls the library (the note above)."""
+    _pull_admit(p, asked, what)
+    var held = pull_lifted(p)
+    var q = program_like(p)
+    q.n_in = p.n_in + 1
+    q.in_shapes = p.in_shapes.copy()
+    q.in_kinds = p.in_kinds.copy()
+    q.in_shapes.append(p.out_shapes[0])
+    q.in_kinds.append(PROGRAM_IN_FLOAT)
+    if with_value:
+        q.outs.append(_own_value(p, q, 1))
+        q.out_shapes.append(p.out_shapes[0])
+    var operands = _pull_operands(p)
+    operands.append(p.n_in)  # (the cotangent: the one input behind p's own)
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        q.outs.append(_pull_put(q, held, asked[j], operands))
+        q.out_shapes.append(p.in_shapes[asked[j]])
+    return q^
+
+
+def _grad_by_pull(p: OpsProgram, asked: List[Int], what: String) raises -> OpsProgram:
+    """`program_grad` of a program that calls the library (the note above)."""
+    _pull_admit(p, asked, what)
+    if p.out_shapes[0].count() != 1:
+        raise Error("ValueError: " + what + ": the program answers " + String(p.out_shapes[0].count()) + " numbers; "
+                    + "a gradient is of one number (the derivative of every number is Program.jacrev or Program.jacfwd)")
+    var held = pull_lifted(p)
+    var q = program_like(p)
+    q.n_in = p.n_in
+    q.in_shapes = p.in_shapes.copy()
+    q.in_kinds = p.in_kinds.copy()
+    var operands = _pull_operands(p)
+    operands.append(_constant(q, 1, Float32(1.0)))
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        q.outs.append(_pull_put(q, held, asked[j], operands))
+        q.out_shapes.append(p.in_shapes[asked[j]])
+    return q^
+
+
+def _jvp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String) raises -> OpsProgram:
+    """`program_jvp` of a program that calls the library (the note above): the pull, in the cotangent, of the contracted
+    pulls. The cotangent the inner pulls read is a node of zeros (the pull is linear in it: its value is no part of
+    the answer)."""
+    _pull_admit(p, asked, what)
+    var held = pull_lifted(p)
+    var tangents = List[ShapeN]()
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        tangents.append(p.in_shapes[asked[j]])
+    var inner = _contracted_pulls(held, asked, p.out_shapes[0], tangents)
+    var n = p.n_in
+    var a = len(asked)
+    var q = program_like(p)
+    q.n_in = n + a
+    q.in_shapes = p.in_shapes.copy()
+    q.in_kinds = p.in_kinds.copy()
+    for j in range(a):  # small-loop(the asked inputs)
+        q.in_shapes.append(p.in_shapes[asked[j]])
+        q.in_kinds.append(PROGRAM_IN_FLOAT)
+    if with_value:
+        q.outs.append(_own_value(p, q, a))
+        q.out_shapes.append(p.out_shapes[0])
+    var operands = _pull_operands(p)
+    operands.append(_constant(q, p.out_shapes[0].count(), Float32(0.0)))
+    for j in range(a):  # small-loop(the asked inputs' tangents)
+        operands.append(n + j)
+    operands.append(_constant(q, 1, Float32(1.0)))
+    # the cotangent is the inner program's input behind p's inputs and parameters
+    q.outs.append(_pull_put(q, inner, held.n_in, operands))
+    q.out_shapes.append(p.out_shapes[0])
+    return q^
+
+
+def _hvp_form_by_pull(p: OpsProgram, argnum: Int, first: Int, what: String) raises -> OpsProgram:
+    """`program_hvp_form` of a program that calls the library (the note above): the pull, in input `argnum`, of the
+    contracted pull in input `first`."""
+    var both: List[Int] = [argnum, first]
+    _pull_admit(p, both, what)
+    var held = pull_lifted(p)
+    var one: List[Int] = [first]
+    var with_w: List[ShapeN] = [p.in_shapes[first]]
+    var inner = _contracted_pulls(held, one, p.out_shapes[0], with_w)
+    var n = p.n_in
+    var q = program_like(p)
+    q.n_in = n + 2
+    q.in_shapes = p.in_shapes.copy()
+    q.in_kinds = p.in_kinds.copy()
+    q.in_shapes.append(p.out_shapes[0])
+    q.in_kinds.append(PROGRAM_IN_FLOAT)
+    q.in_shapes.append(p.in_shapes[first])
+    q.in_kinds.append(PROGRAM_IN_FLOAT)
+    var operands = _pull_operands(p)
+    operands.append(n)       # u
+    operands.append(n + 1)   # w
+    operands.append(_constant(q, 1, Float32(1.0)))
+    q.outs.append(_pull_put(q, inner, argnum, operands))
+    q.out_shapes.append(p.in_shapes[argnum])
+    return q^
+
+
 def program_vjp(p: OpsProgram, argnums: List[Int], with_value: Bool, what: String) raises -> OpsProgram:
     """THE PULLBACK (the module note): the program of (p's inputs, u) that answers [p's output when `with_value`,] then
     J^T u in each input of `argnums` (none named: every input), u a cotangent of the output's shape."""
     var asked = _argnums(p, argnums, what)
+    if _calls(p):  # lane w1418: a program that calls the library (one walk of its nodes a transform)
+        return _vjp_by_pull(p, asked, with_value, what)
     var extra: List[ShapeN] = [p.out_shapes[0]]
     var r = _read(p, extra, what)
     var n_in = p.n_in
@@ -456,6 +707,8 @@ def program_grad(p: OpsProgram, argnums: List[Int], what: String) raises -> OpsP
     input of `argnums`, in that input's shape. A program that answers more than one number is refused in words (JAX's
     grad refuses it too): the Jacobian is `jacrev` / `jacfwd`."""
     var asked = _argnums(p, argnums, what)
+    if _calls(p):  # lane w1418: a program that calls the library (one walk of its nodes a transform)
+        return _grad_by_pull(p, asked, what)
     var extra = List[ShapeN]()
     var r = _read(p, extra, what)
     if r.b.shape(r.answer).count() != 1:
@@ -495,10 +748,14 @@ def _contracted(mut r: _Reading, pulled: List[Int], asked: List[Int], first_tang
     return total
 
 
-def program_jvp(p: OpsProgram, argnums: List[Int], what: String) raises -> OpsProgram:
+def program_jvp(p: OpsProgram, argnums: List[Int], what: String, with_value: Bool = True) raises -> OpsProgram:
     """THE PUSHFORWARD, BY TRANSPOSITION (the module note): the program of (p's inputs, a tangent an input of `argnums`,
-    in their order) that answers p's output and J t, of the output's shape."""
+    in their order) that answers p's output (where `with_value`; lane w1418: the Jacobian by columns asks J t alone,
+    and a program that calls the library would run its forward once more for a value nobody reads) and J t, of the
+    output's shape."""
     var asked = _argnums(p, argnums, what)
+    if _calls(p):  # lane w1418: a program that calls the library (one walk of its nodes a transform)
+        return _jvp_by_pull(p, asked, with_value, what)
     var extra = List[ShapeN]()
     for j in range(len(asked)):  # small-loop(the asked inputs)
         extra.append(p.in_shapes[asked[j]])
@@ -524,6 +781,10 @@ def program_jvp(p: OpsProgram, argnums: List[Int], what: String) raises -> OpsPr
     for j in range(len(asked)):  # small-loop(the asked inputs)
         in_shapes.append(p.in_shapes[asked[j]])
     var tangent_out = _shaped(r, pushed, answer_like, p.out_shapes[0])
+    if not with_value:
+        var alone: List[Int] = [tangent_out]
+        var alone_shapes: List[ShapeN] = [p.out_shapes[0]]
+        return _written(p, r, in_shapes, alone, alone_shapes)
     var outs: List[Int] = [r.answer, tangent_out]
     var out_shapes: List[ShapeN] = [p.out_shapes[0], p.out_shapes[0]]
     return _written(p, r, in_shapes, outs, out_shapes)
@@ -538,6 +799,8 @@ def program_hvp_form(p: OpsProgram, argnum: Int, what: String, first: Int = -1) 
     var asked = _argnums(p, one, what)
     var other: List[Int] = [argnum if first < 0 else first]
     var pulled_in = _argnums(p, other, what)
+    if _calls(p):  # lane w1418: a program that calls the library (one walk of its nodes a transform)
+        return _hvp_form_by_pull(p, asked[0], pulled_in[0], what)
     var extra: List[ShapeN] = [p.out_shapes[0], p.in_shapes[pulled_in[0]]]
     var r = _read(p, extra, what)
     var n_in = p.n_in

@@ -832,7 +832,8 @@ def _fit_may_record_custom(p: OpsProgram) -> Bool:
     (lane w878: its derivative rule, or its refusal, is a custom node: autograd/function_rules.mojo)."""
     for k in range(p.n_nodes()):  # driver-loop: over captured operations, once per fit
         if (p.code[k] == OPS_CUSTOM_VJP or p.code[k] == OPS_SCAN or p.code[k] == OPS_CHECKPOINT
-                or p.code[k] == OPS_SCAN_CKPT or p.code[k] == OPS_FUNCTION or p.code[k] == OPS_FUNCTION_OUTPUT):
+                or p.code[k] == OPS_SCAN_CKPT or p.code[k] == OPS_FUNCTION or p.code[k] == OPS_FUNCTION_OUTPUT
+                or p.code[k] == 127):  # (lane w1418: the pull of a program that calls the library records its rules' nodes)
             return True
     return False
 
