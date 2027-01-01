@@ -1,0 +1,8 @@
+diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
+--- a/signal/fn_entry.mojo
++++ b/signal/fn_entry.mojo
+@@ -2899,3 +2899,3 @@
+     var r = yx.rank()
+-    var axis = _axis(q[unsafe_offset=_Q_AXIS], r)
++    var axis = r - 1  # SABOTAGE w1379-integral-axis
+     var sig = _Sig(yx.address, yx.dims.copy(), axis)

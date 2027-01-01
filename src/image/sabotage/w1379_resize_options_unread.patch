@@ -1,0 +1,22 @@
+diff --git a/image/fn_entry.mojo b/image/fn_entry.mojo
+--- a/image/fn_entry.mojo
++++ b/image/fn_entry.mojo
+@@ -279,5 +279,5 @@
+     var mode = img_skimage_mode(mode_name, where, fmode)
+-    var cval = f[unsafe_offset=_F_CVAL]
+-    var clip = q[unsafe_offset=_Q_CLIP] != 0
+-    var preserve_range = q[unsafe_offset=_Q_PRESERVE] != 0
++    var cval = Float64(0)  # SABOTAGE w1379-image-options
++    var clip = True
++    var preserve_range = False
+     var down = False
+@@ -673,3 +673,3 @@
+             raise Error("ValueError: " + where + ": spacings must be positive")
+-    var is_seg = q[unsafe_offset=_Q_IS_SEG] != 0
++    var is_seg = False
+     var order = q[unsafe_offset=_Q_ORDER]
+@@ -679,3 +679,3 @@
+                     + String(order_z))
+-    var thr = f[unsafe_offset=_F_THR]
++    var thr = Float64(3)
+     var sp = List[Int]()
