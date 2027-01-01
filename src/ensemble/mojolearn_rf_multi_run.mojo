@@ -297,6 +297,8 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     var crit = params.criterion
     _check_criterion("rf_regressor_fit", crit, _reg_criteria())
     var rf_params = _rf_params_from(params, crit)
+    if params.rows.given():  # (lane w1397) the trees' own rows
+        params.rows.refuse(True, rf_params.bootstrap, params.oob != 0)
     var mw_frac = _rf_min_weight_fraction(params)
     var xp = _f32_ptr(params.x)
     _ = _f32_ptr(params.y)  # (refuses a null address)
@@ -353,7 +355,8 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
             raise Error("sample weights must have positive total")
         if weights_addr < 0:
             weight_max = wscan.largest
-        if not rf_params.bootstrap and not wscan.all_unit:
+        # (lane w1397) not where each tree names its own rows: their numbers are those of the whole X
+        if not rf_params.bootstrap and not wscan.all_unit and not params.rows.given():
             n_fit = _rf_drop_zero_weight_rows[CLT](ctx, dx, dy, dsw, n_rows, n_cols)
             if n_fit < n_rows:
                 host_x = 0
@@ -392,6 +395,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False, label_codes=codes_addr, missing=missing,
+            given_rows=params.rows.at, given_each=params.rows.each, given_stride=params.rows.stride,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
@@ -401,6 +405,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
             tree_importances=params.tree_importance,
             notices_to_stderr=False, label_codes=codes_addr, missing=missing,
+            given_rows=params.rows.at, given_each=params.rows.each, given_stride=params.rows.stride,
         )
     t_s = bt.start()
     ctx.synchronize()

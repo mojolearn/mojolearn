@@ -1,7 +1,7 @@
 --- a/causalx/forest.mojo
 +++ b/causalx/forest.mojo
-@@ -353,3 +353,3 @@
-     var table = kit.hstack2(kit.hstack2(kit.ew(OP_MUL, wt, row_t), wt),
--                            kit.hstack2(kit.hstack2(kit.ew(OP_MUL, wt, row_y), kit.ew(OP_MUL, row_y, one)), one))
-+                            kit.hstack2(kit.hstack2(kit.ew(OP_MUL, one, row_y), kit.ew(OP_MUL, row_y, one)), one))  # SABOTAGE w1363-leaf-mean-of-y: a leaf holds the mean of Y for that of T times Y
-     var every = kit.zeros(nodes, 1)
+@@ -193,3 +193,3 @@
+         line.unsafe_store(cf_place(0, i, d), wt)
+-        line.unsafe_store(cf_side(i, d), tf_mul(wt, side))
++        line.unsafe_store(cf_side(i, d), tf_mul(own, side))  # SABOTAGE w1363-leaf-mean-of-y: a leaf holds the mean of Y for that of T times Y
+     line.unsafe_store(cf_side(0, d), tf_mul(side, own))

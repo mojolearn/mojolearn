@@ -16,7 +16,7 @@ leaves its word 0.
    2  y, treated, post, exog, weights, clusters             the two by two difference in differences, the same least squares
    3  dependent, exog, entity, time, weights, clusters      causalx/panel.mojo panel_fit
    4  y, entity, time, cohort, weights, clusters            causalx/panel.mojo event_fit
-   5  y, entity, time, cohort                               causalx/staggered.mojo
+   5  y, entity, time, cohort, covariates                   causalx/staggered.mojo
    6  Y1, Y0, X1, X0                                        causalx/synth.mojo synth_fit
    7  Y1, Y0                                                causalx/synth.mojo synth_did_fit
    8  Y, T, X, W, sample_weight, groups                     causalx/dml.mojo, the linear or the sparse final stage
@@ -41,17 +41,16 @@ from core.seam_meta_state import seam_meta_publish_late
 from core.seed_none import SEED_NONE_MODEL, seed_of_none
 from core.normal_dist_helpers_run import normal_inv_cdf64
 from core.tensor_view import shape_text
-from causalx.dml import (
-    DmlAsk, DmlMade, DmlRows, cx_lasso, dml_effects, dml_linear, dml_residuals, dml_sparse,
-)
-from causalx.forest import CF_MOMENTS, ForestAsk, forest_effects, forest_fit
+from causalx.crossfit import DmlAsk, DmlRows, dml_residuals
+from causalx.dml import DmlMade, cx_lasso, dml_effects, dml_linear, dml_marginal, dml_sparse
+from causalx.forest import CF_MOST, ForestAsk, cf_width, forest_effects, forest_fit
 from causalx.groups import cx_whole_numbers
 from causalx.iv import IV_CLUSTERED, IV_GMM, IV_LIML, IV_UNADJUSTED, IvAsk, IvData, cx_pvalues, iv_answers, iv_fit
 from causalx.panel import PanelAsk, demeaned, event_answers, event_fit, panel_answers, panel_fit
 from causalx.staggered import staggered_answers, staggered_fit
 from causalx.steps import cx_field, cx_level, cx_number, cx_ones, cx_refused, cx_whole
 from causalx.synth import SY_GIVEN, synth_answers, synth_did_answers, synth_did_fit, synth_fit
-from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_on, mx_rows
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_on
 from decomposition.tri_wave_run import Planar
 from dmd.steps import dm_matrix
 from gemm.linalg_fn_entry import (
@@ -86,6 +85,7 @@ comptime _Q_PART = 71  # fixed: which of an operation's functions
 comptime _Q_COV = 72
 comptime _Q_DEBIASED = 73
 comptime _Q_GROUP_DEBIAS = 74
+comptime _Q_EARLIER = 75
 comptime _Q_WEIGHT = 76
 comptime _Q_ITER_LIMIT = 77
 comptime _Q_ENTITY = 78
@@ -112,6 +112,7 @@ comptime _Q_ITERATIONS = 98
 comptime _Q_SEED = 99
 comptime _Q_SEED_GIVEN = 100
 comptime _Q_INTERCEPT = 101
+comptime _Q_METHOD = 102
 comptime _Q_TREATMENTS = 103
 comptime _Q_TREES = 104
 comptime _Q_DEPTH = 105
@@ -369,7 +370,8 @@ def _staggered[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
     if foreseen < 0:
         raise cx_refused(who, "anticipation must be at least 0, got " + String(foreseen))
     var made = staggered_fit[DEVICE](a, kit, y, entity, time, cohort, f[unsafe_offset=_F_NEVER], q[unsafe_offset=_Q_CONTROL],
-                                     q[unsafe_offset=_Q_BASE], foreseen, who, held)
+                                     q[unsafe_offset=_Q_BASE], foreseen, _table(a, kit, 4, n, String("covariates"), who),
+                                     q[unsafe_offset=_Q_METHOD], who, held)
     staggered_answers(a, kit, made)
 
 
@@ -409,8 +411,12 @@ def _synth[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mu
         for i in range(count):  # small-loop(a number a predictor)
             words.append(Float32(_at_least(given[i], 0.0, String("a number of V"), who)))
         v = dm_matrix(kit, words, count, 1)
+    var earlier = q[unsafe_offset=_Q_EARLIER]
+    if earlier < 0 or earlier >= first:
+        raise cx_refused(who, "placebo_time must be from 1 to " + String(first - 1) + ", a time or more on each side of it before the treatment; got "
+            + String(earlier))
     var made = synth_fit[DEVICE](a, kit, y1, y0, first, x1, x0, form, v, _at_least(f[unsafe_offset=_F_RIDGE], 0.0, String("ridge"), who),
-                                 _yes(q, _Q_PLACEBO), _at_least(f[unsafe_offset=_F_THRESHOLD], 0.0, String("mspe_threshold"), who), who, held)
+                                 _yes(q, _Q_PLACEBO), _at_least(f[unsafe_offset=_F_THRESHOLD], 0.0, String("mspe_threshold"), who), earlier, who, held)
     synth_answers(a, kit, made)
 
 
@@ -553,13 +559,7 @@ def _dml_effect(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit) raises:
     var rows = kit.r(x) if x >= 0 else 1
     var part = q[unsafe_offset=_Q_PART]
     if part == _MARGINAL:
-        # each treatment's own: the coefficients as a table, a row a treatment
-        var per = kit.r(params) // treatments
-        var columns = -1
-        for j in range(treatments):  # driver-loop: over the treatments
-            var own = dml_effects(kit, mx_rows(kit, params, j * per, (j + 1) * per), -1, x, 1, rows, 1.0, False, who).effect
-            columns = own if columns < 0 else kit.hstack2(columns, own)
-        cx_field(a, kit, String("effect"), [rows, treatments], columns)
+        cx_field(a, kit, String("effect"), [rows, treatments], dml_marginal(kit, params, x, treatments, rows, who))
         return
     var cov = -1
     if part == _INTERVAL or part == _MEAN_INTERVAL:
@@ -593,16 +593,17 @@ def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, m
     var nuisance = _dml_ask(q, who)
     ask.seed = nuisance.seed
     var r = dml_residuals[DEVICE](a, kit, given.rows, nuisance, held)
-    var made = forest_fit[DEVICE](a, kit, r, given.x, given.rows.weights, ask, held)
+    var made = forest_fit[DEVICE](kit, r, given.x, given.rows.weights, ask, held)
     var nodes = len(made.feature)
+    var treatments = kit.c(r.t)
     _whole_words(a, String("offsets"), made.offsets)
     _whole_words(a, String("feature"), made.feature)
     var bytes = result_bytes(made.threshold.unsafe_ptr(), nodes)
     linalg_fn_field(a, String("threshold"), FN_F32, [nodes], bytes^)
     _whole_words(a, String("left"), made.left)
-    cx_field(a, kit, String("moments"), [nodes, CF_MOMENTS], made.moments)
+    cx_field(a, kit, String("moments"), [nodes, cf_width(treatments)], made.moments)
     cx_field(a, kit, String("residuals_y"), [n], r.y)
-    cx_field(a, kit, String("residuals_t"), [n], r.t)
+    cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
 
 
 def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
@@ -616,8 +617,11 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
         raise cx_refused(who, "offsets, feature, threshold and left are not one forest's")
     var moments = _table(a, kit, 5, nodes, String("moments"), who)
     _needed(moments, String("moments"), who)
-    if kit.c(moments) != CF_MOMENTS:
-        raise cx_refused(who, "moments has " + String(kit.c(moments)) + " columns, a forest's has " + String(CF_MOMENTS))
+    var treatments = 1
+    while treatments < CF_MOST and cf_width(treatments) < kit.c(moments):  # small-loop(the treatments a forest takes: 8 at most)
+        treatments += 1
+    if kit.c(moments) != cf_width(treatments):
+        raise cx_refused(who, "moments has " + String(kit.c(moments)) + " columns, which no number of treatments has")
     _sound_nodes(a, trees, nodes, kit.c(x), who)
     var part = q[unsafe_offset=_Q_PART]
     var wants = part == _INTERVAL
@@ -627,7 +631,10 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
     var move = f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0]
     var at = LINALG_FN_IN0
     var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3], a[unsafe_offset=at + 4],
-                                      nodes, trees, moments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, held)
+                                      nodes, trees, moments, treatments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, part == _MARGINAL, held)
+    if part == _MARGINAL:
+        cx_field(a, kit, String("effect"), [kit.r(x), treatments], made)
+        return
     var effect = kit.ew(OP_SCALE, mx_cols(kit, KitPair(made, -1), 0, 1).re, scalar=move)
     if part == _MEAN:
         effect = kit.ew(OP_SCALE, kit._sum(effect, True), scalar=1.0 / Float64(kit.r(x)))

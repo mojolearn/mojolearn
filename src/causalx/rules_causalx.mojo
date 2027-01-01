@@ -270,7 +270,7 @@ def _demean(call: RuleCall, mut s: RuleStatement) raises -> Int:
 def _staggered(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """att, in y: each cell's fixed sum of the outcomes (causalx/staggered.mojo), its weights made again from the times, the cohorts and
     the cells the function answered (`others`: group, time)."""
-    if call.output != 2 or call.whole("anticipation", 0) != 0:
+    if call.output != 2 or call.whole("anticipation", 0) != 0 or call.array(String("covariates")) >= 0:
         return -1
     var y = _table(s, String("y"))
     var time = _table(s, String("time"))
@@ -424,7 +424,7 @@ struct CausalxRules(RuleFamily):
         if name == "causal.demean":
             return String(". Its rule serves demeaned in x")
         if name == "causal.att_gt":
-            return String(". Its rule serves att in y, for anticipation 0")
+            return String(". Its rule serves att in y, without covariates, for anticipation 0")
         if name == "causal.synthetic_control":
             return String(". Its rule serves weights, synthetic and gap in Y1, Y0, X1 and X0, with V 'equal' and ridge 0")
         if name == "causal.linear_dml_effect" or name == "causal.linear_dml_ate" or name == "causal.linear_dml_const_marginal_effect":

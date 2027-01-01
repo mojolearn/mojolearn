@@ -41,12 +41,13 @@ def cx_without_cell(u: Int, rows: Int, cols: Int, x: F32Ptr) -> Float32:
 
 @always_inline
 def cx_put_back_cell(u: Int, cols: Int, w: F32Ptr) -> Float32:
-    """Word u of (cols, cols): row j the weights w (cols, cols - 1) of the other units, with a 0 at its own place."""
+    """Word u of (lines, cols): line j the weights w (lines, cols - 1) of the other units, with a 0 at its own place, j's rest by cols."""
     var j = u // cols
     var c = u - j * cols
-    if c == j:
+    var own = j % cols
+    if c == own:
         return Float32(0.0)
-    return w.unsafe_load(j * (cols - 1) + (c - 1 if c > j else c))
+    return w.unsafe_load(j * (cols - 1) + (c - 1 if c > own else c))
 
 
 def cxk_move_kernel[BACK: Bool](x: F32Ptr, dst: F32Ptr, rows: Int64, cols: Int64, total: Int64):
@@ -97,17 +98,31 @@ def cx_without[DEVICE: Bool](mut kit: LinKit, x: Int, who: String, mut held: Lis
 
 
 def cx_put_back[DEVICE: Bool](mut kit: LinKit, w: Int, mut held: List[Planar]) raises -> Int:
-    """The weights w (cols, cols - 1) as (cols, cols), a 0 at each row's own place."""
-    var cols = kit.r(w)
-    return _moved[DEVICE, True](kit, w, cols, cols, cols, cols, held)
+    """The weights w (k cols, cols - 1), k rounds of a row a unit, as (k cols, cols), a 0 at each row's own place."""
+    var lines = kit.r(w)
+    var cols = kit.c(w) + 1
+    return _moved[DEVICE, True](kit, w, lines, cols, lines, cols, held)
 
 
 def cx_simplex[DEVICE: Bool](mut kit: LinKit, c: Int, d: Int, batch: Int, who: String, mut held: List[Planar]) raises -> Int:
     """The weights (batch, n) of the problems |C w - d| whose matrices lie under one another in c (batch rows, n) and whose sides are the
     rows of d (batch, rows). One weight is 1."""
+    var ends = List[Int32]()
+    var made = cx_simplex_ends[DEVICE](kit, c, d, batch, who, ends, held)
+    for b in range(len(ends)):  # small-loop(one word a problem)
+        if Int(ends[b]) != ST_SOLVED:
+            raise cx_refused(who, "the weights were not found: the numbers of the units are too far apart in size for float32 (problem "
+                + String(b) + ", status " + String(Int(ends[b])) + ")")
+    return made
+
+
+def cx_simplex_ends[DEVICE: Bool](mut kit: LinKit, c: Int, d: Int, batch: Int, who: String, mut found: List[Int32],
+                                  mut held: List[Planar]) raises -> Int:
+    """`cx_simplex`, and how each problem ended, ST_SOLVED or another word, in `found`."""
     var n = kit.c(c)
     var rows = kit.r(c) // batch
     if n == 1:
+        found = List[Int32](length=batch, fill=Int32(ST_SOLVED))
         return kit.constant(Float32(1.0), batch, 1)
     if (2 * n + 1) * (2 * n + 1) > I32_MAX:
         raise cx_refused(who, String(n) + " weights are too many for one problem: its system has more than 2147483647 numbers")
@@ -166,9 +181,8 @@ def cx_simplex[DEVICE: Bool](mut kit: LinKit, c: Int, d: Int, batch: Int, who: S
         programs_on_host[False](r)
     _ = rooms^  # read by the solve, which has waited
     _ = len(multipliers)  # written through its address by the solve
+    found = List[Int32](capacity=batch)
     for b in range(batch):  # small-loop(one word a problem)
-        if Int(ends[b]) != ST_SOLVED:
-            raise cx_refused(who, "the weights were not found: the numbers of the units are too far apart in size for float32 (problem "
-                + String(b) + ", status " + String(Int(ends[b])) + ")")
+        found.append(ends[b])
     held.append(made^)
     return mx_lend(kit, held[len(held) - 1]).re

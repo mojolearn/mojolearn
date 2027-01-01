@@ -4,8 +4,9 @@
 
 THE WEIGHTS of Abadie, Diamond and Hainmueller (2010): w >= 0 with sum 1 that makes (x1 - X0 w)' V (x1 - X0 w) least, X the predictors
 of the time before the treatment (the outcomes of that time where none are given) and V their importance, a number each: equal, the
-inverse of each predictor's variance over the units, or the caller's. V is fixed: the outer search of some programs for a V, whose
-answer depends on where it starts, is not made.
+inverse of each predictor's variance over the units, the caller's, or (SY_SEARCH) the one whose weights follow the treated unit's outcomes
+before the treatment best, found by causalx/importance.mojo's search from a fixed start, which divides the predictors by their spread first;
+each placebo has then a V of its own.
 
 AUGMENTED (Ben-Michael, Feller and Rothstein 2021): a ridge regression on the predictors takes off what the weights leave,
     w + (x1 - X0 w)' (X0c X0c' + ridge I)^-1 X0c,   X0c the predictors less their mean over the donors;
@@ -14,6 +15,9 @@ it still adds to 1 and may be negative.
 INFERENCE by placebos in space: every donor is taken for the treated unit in its turn, its weights found among the other donors, and the
 p-value is the share of units, the treated one among them, whose ratio of the mean squared gap after the treatment to that before it is
 at least the treated unit's. Ratios are compared as products, so a gap of 0 before the treatment is no division.
+
+A PLACEBO IN TIME: the fit made again of the times before the treatment alone, as if the treatment had come at an earlier one of them:
+where the method is sound the gap from there on is small.
 
 SYNTHETIC DIFFERENCE IN DIFFERENCES (Arkhangelsky et al. 2021): weights w of the donors and weights l of the times before, each with a
 free level (taken out as the mean over the rows of its problem) and the first with a ridge zeta^2 T0, zeta = (N1 T1)^(1/4) times the
@@ -27,7 +31,8 @@ made only for the ridge, whose system each of them has of its own. State: none. 
 from std.math import isfinite
 from core.d64_words import dsqrt64
 from core.tails64 import nan64, normal_sf2
-from causalx.steps import cx_column, cx_field, cx_number, cx_refused, cx_root, cx_solved
+from causalx.importance import cx_searched
+from causalx.steps import cx_field, cx_number, cx_refused, cx_root, cx_solved
 from causalx.weights import cx_put_back, cx_simplex, cx_without
 from checks.numerics import pinned_mul_f64
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_over, mx_rows
@@ -39,12 +44,18 @@ from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_DIV, OP_MUL, OP_SCALE
 comptime SY_EQUAL = 0
 comptime SY_INVERSE_VARIANCE = 1
 comptime SY_GIVEN = 2
+comptime SY_SEARCH = 3
 
 
 struct SynthMade(Movable):
     var weights: Int
     var synthetic: Int
     var gap: Int
+    #: (p, 1): the importance of each predictor as it was given, adding to 1
+    var importance: Int
+    #: of the placebo in time, (its times, 1), -1 without one; and the mean of it from the earlier treatment on
+    var earlier: Int
+    var earlier_att: Float64
     #: (times, donors), -1 without placebos
     var placebos: Int
     var att: Float64
@@ -56,6 +67,9 @@ struct SynthMade(Movable):
         self.weights = -1
         self.synthetic = -1
         self.gap = -1
+        self.importance = -1
+        self.earlier = -1
+        self.earlier_att = nan64()
         self.placebos = -1
         self.att = nan64()
         self.rmspe_before = nan64()
@@ -97,39 +111,85 @@ def _gap_squares(mut kit: LinKit, gaps: Int, first: Int) raises -> List[Float32]
     return dm_words(kit, kit.hstack2(before, after))
 
 
+struct _Unit(Movable):
+    """The treated unit's fit: its weights (n, 1), and the predictors it was made of, times the roots of their importance (p, 1)."""
+    var weights: Int
+    var x1: Int
+    var x0: Int
+    var root: Int
+    #: of SY_SEARCH, the predictors over their spread, before the search: what the placebos' searches start from
+    var even1: Int
+    var even0: Int
+
+    def __init__(out self, x1: Int, x0: Int):
+        self.weights = -1
+        self.x1 = x1
+        self.x0 = x0
+        self.root = -1
+        self.even1 = -1
+        self.even0 = -1
+
+
+def _unit[DEVICE: Bool](mut kit: LinKit, y1: Int, y0: Int, first: Int, x1: Int, x0: Int, v_form: Int, v: Int, ridge: Float64, who: String,
+                        mut held: List[Planar]) raises -> _Unit:
+    """The weights of the module note for the one unit y1 (T, 1), with x1 (p, 1) and x0 (p, n), or -1 for the outcomes before `first`."""
+    var n = kit.c(y0)
+    var made = _Unit(x1 if x0 >= 0 else mx_rows(kit, y1, 0, first), x0 if x0 >= 0 else mx_rows(kit, y0, 0, first))
+    var p = kit.r(made.x0)
+    if v_form == SY_EQUAL:
+        made.root = kit.constant(Float32(1.0), p, 1)
+    else:
+        if v_form == SY_GIVEN:
+            var least = -Float64(kit.max_word(kit.ew(OP_SCALE, v, scalar=-1.0)))
+            if least < 0.0:
+                raise cx_refused(who, "V must not be negative, got " + String(least))
+            made.root = kit.ew(OP_SQRT, v)
+        else:
+            var whole = kit.hstack2(made.x1, made.x0)
+            var mean = kit.ew(OP_SCALE, kit._sum(whole, False), scalar=1.0 / Float64(n + 1))
+            var spread = kit.ew(OP_SCALE, kit._sum(kit.ew(OP_SQ, kit.ew(OP_SUB, whole, mean)), False), scalar=1.0 / Float64(n))
+            # (a predictor that is the same number for every unit says nothing: its weight is 0, as 1 / 0 is here)
+            made.root = kit.ew(OP_RECIP, kit.ew(OP_SQRT, spread))
+        if v_form == SY_SEARCH:
+            made.even1 = kit.ew(OP_MUL, made.x1, made.root)
+            made.even0 = kit.ew(OP_MUL, made.x0, made.root)
+            if p > 1 and n > 1:
+                var found = cx_searched[DEVICE](kit, made.even0, kit.reshape(made.even1, 1, p), kit.reshape(mx_rows(kit, y1, 0, first), 1, first),
+                                                mx_rows(kit, y0, 0, first), True, who)
+                made.root = kit.ew(OP_MUL, made.root, dm_matrix(kit, found, p, 1))
+        made.x1 = kit.ew(OP_MUL, made.x1, made.root)
+        made.x0 = kit.ew(OP_MUL, made.x0, made.root)
+    made.weights = kit.reshape(cx_simplex[DEVICE](kit, made.x0, kit.reshape(made.x1, 1, p), 1, who, held), n, 1)
+    if ridge > 0.0:
+        made.weights = _augmented(kit, made.x1, made.x0, made.weights, ridge, who)
+    return made^
+
+
 def synth_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y1_in: Int, y0: Int, first: Int, x1_in: Int, x0_in: Int, v_form: Int, v: Int,
-                            ridge: Float64, placebo: Bool, threshold: Float64, who: String, mut held: List[Planar]) raises -> SynthMade:
+                            ridge: Float64, placebo: Bool, threshold: Float64, earlier: Int, who: String, mut held: List[Planar]) raises -> SynthMade:
     """The fit of the module note. y1_in (T, treated units), y0 (T, donors); `first`: how many times lie before the treatment; x1_in
     (p, 1 or the treated units) and x0_in (p, donors) or -1; v (p, 1) with SY_GIVEN; ridge 0: none; threshold: a placebo whose mean
-    squared gap before the treatment is more than this many times the treated unit's is left out of the p-value (0: none is)."""
+    squared gap before the treatment is more than this many times the treated unit's is left out of the p-value (0: none is); earlier: how
+    many times lie before the placebo in time, 0 for none."""
     var t = kit.r(y0)
     var n = kit.c(y0)
     var y1 = _one_unit(kit, y1_in)
-    var x1 = mx_rows(kit, y1, 0, first)
-    var x0 = mx_rows(kit, y0, 0, first)
-    if x0_in >= 0:
-        x1 = _one_unit(kit, x1_in)
-        x0 = x0_in
-    var p = kit.r(x0)
-    if v_form == SY_GIVEN:
-        var least = -Float64(kit.max_word(kit.ew(OP_SCALE, v, scalar=-1.0)))
-        if least < 0.0:
-            raise cx_refused(who, "V must not be negative, got " + String(least))
-        var root = kit.ew(OP_SQRT, v)
-        x1 = kit.ew(OP_MUL, x1, root)
-        x0 = kit.ew(OP_MUL, x0, root)
-    elif v_form == SY_INVERSE_VARIANCE:
-        var whole = kit.hstack2(x1, x0)
-        var mean = kit.ew(OP_SCALE, kit._sum(whole, False), scalar=1.0 / Float64(n + 1))
-        var spread = kit.ew(OP_SCALE, kit._sum(kit.ew(OP_SQ, kit.ew(OP_SUB, whole, mean)), False), scalar=1.0 / Float64(n))
-        # (a predictor that is the same number for every unit says nothing: its weight is 0, as 1 / 0 is here)
-        var root = kit.ew(OP_RECIP, kit.ew(OP_SQRT, spread))
-        x1 = kit.ew(OP_MUL, x1, root)
-        x0 = kit.ew(OP_MUL, x0, root)
+    var own_x1 = _one_unit(kit, x1_in) if x0_in >= 0 else -1
     var made = SynthMade()
-    var w = kit.reshape(cx_simplex[DEVICE](kit, x0, kit.reshape(x1, 1, p), 1, who, held), n, 1)
-    if ridge > 0.0:
-        w = _augmented(kit, x1, x0, w, ridge, who)
+    var unit = _unit[DEVICE](kit, y1, y0, first, own_x1, x0_in, v_form, v, ridge, who, held)
+    var x0 = unit.x0
+    var p = kit.r(x0)
+    var w = unit.weights
+    var square = kit.ew(OP_SQ, unit.root)
+    made.importance = kit.ew(OP_DIV, square, kit._sum(square, True))
+    if earlier > 0:
+        # the times before the treatment alone, and the caller's V cut to the outcomes there are
+        var past1 = mx_rows(kit, y1, 0, first)
+        var past0 = mx_rows(kit, y0, 0, first)
+        var cut = mx_rows(kit, v, 0, earlier) if v_form == SY_GIVEN and x0_in < 0 else v
+        var then = _unit[DEVICE](kit, past1, past0, earlier, own_x1, x0_in, v_form, cut, ridge, who, held)
+        made.earlier = kit.ew(OP_SUB, past1, kit.mm(past0, then.weights))
+        made.earlier_att = Float64(kit.total_word(mx_rows(kit, made.earlier, earlier, first))) / Float64(first - earlier)
     made.weights = w
     made.synthetic = kit.mm(y0, w)
     made.gap = kit.ew(OP_SUB, y1, made.synthetic)
@@ -141,13 +201,25 @@ def synth_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y1_in: Int, y0: Int, f
         return made^
     if n < 3:
         raise cx_refused(who, "placebos need three donors or more: a donor is compared with the others; take placebo = False")
-    var others = cx_without[DEVICE](kit, x0, who, held)
-    var found = cx_simplex[DEVICE](kit, others, kit.transpose(x0), n, who, held)
+    var others: Int
+    var sides: Int
+    if v_form == SY_SEARCH and p > 1:
+        # each placebo by the V that follows its own outcomes best
+        others = cx_without[DEVICE](kit, unit.even0, who, held)
+        sides = kit.transpose(unit.even0)
+        var past = mx_rows(kit, y0, 0, first)
+        var roots = dm_matrix(kit, cx_searched[DEVICE](kit, others, sides, kit.transpose(past), past, False, who), n, p)
+        others = kit.ew(OP_MUL, others, kit.reshape(roots, n * p, 1))
+        sides = kit.ew(OP_MUL, sides, roots)
+    else:
+        others = cx_without[DEVICE](kit, x0, who, held)
+        sides = kit.transpose(x0)
+    var found = cx_simplex[DEVICE](kit, others, sides, n, who, held)
     if ridge > 0.0:
         var rows = List[KitPair](capacity=n)
         for j in range(n):  # driver-loop: over the placebos, a system each
             var one = kit.reshape(mx_rows(kit, found, j, j + 1), n - 1, 1)
-            var more = _augmented(kit, cx_column(kit, x0, j), mx_rows(kit, others, j * p, (j + 1) * p), one, ridge, who)
+            var more = _augmented(kit, kit.reshape(mx_rows(kit, sides, j, j + 1), p, 1), mx_rows(kit, others, j * p, (j + 1) * p), one, ridge, who)
             rows.append(KitPair(kit.reshape(more, 1, n - 1), -1))
         found = dm_joined(kit, rows^, False).re
     var all = cx_put_back[DEVICE](kit, found, held)
@@ -183,6 +255,12 @@ def synth_answers(a: MxIntPtr, mut kit: LinKit, made: SynthMade) raises:
         cx_field(a, kit, String("placebo_gaps"), [t, n], made.placebos)
     else:
         cx_field(a, kit, String("placebo_gaps"), [t, 0], made.gap)
+    cx_field(a, kit, String("predictor_weights"), [kit.r(made.importance)], made.importance)
+    if made.earlier >= 0:
+        cx_field(a, kit, String("time_placebo_gap"), [kit.r(made.earlier)], made.earlier)
+    else:
+        cx_field(a, kit, String("time_placebo_gap"), [0], made.gap)
+    cx_number(a, String("time_placebo_att"), made.earlier_att)
 
 
 # ---------------------------------------------------------------- synthetic difference in differences

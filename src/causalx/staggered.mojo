@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""STAGGERED ADOPTION: Callaway and Sant'Anna's (2021) group-time effects without covariates, of a balanced panel (lane w1363,
-2026-12-31). Cohort g is the units treated first at time g; ATT(g, t) is how much more its outcome moved from a base time to t than
+"""STAGGERED ADOPTION: Callaway and Sant'Anna's (2021) group-time effects of a balanced panel (lane w1363, 2026-12-31), and through
+causalx/covariates.mojo those given covariates (lane w1397). Cohort g is the units treated first at time g; ATT(g, t) is how much more its outcome moved from a base time to t than
 that of units not treated:
 
     ATT(g, t) = mean over cohort g of (Y_t - Y_base) - mean over the controls of (Y_t - Y_base)
@@ -17,6 +17,7 @@ average) / (sum of the shares).
 
 THE HOST reads the cohorts and the times, a number each, and makes the list of cells: the model's structure. CARE: once a fit; no loop
 over units. State: none. Unsafe memory operations: none."""
+from causalx.covariates import cv_all
 from causalx.groups import cx_counts, cx_groups
 from causalx.iv import cx_pvalues
 from causalx.panel import cx_indicators
@@ -143,8 +144,10 @@ def _averages(mut kit: LinKit, att: List[Float32], influence_of: Int, member: In
 
 
 def staggered_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, entity: Int, time: Int, cohort: Int, never: Float64, control: Int,
-                                base: Int, anticipation: Int, who: String, mut held: List[Planar]) raises -> StaggeredMade:
-    """The group-time effects of the module note. y, and the numbers of each row's entity, time and cohort, (n, 1)."""
+                                base: Int, anticipation: Int, covariates: Int, method: Int, who: String,
+                                mut held: List[Planar]) raises -> StaggeredMade:
+    """The group-time effects of the module note. y, and the numbers of each row's entity, time and cohort, (n, 1); covariates (n, k),
+    -1 none, and CV_*, how they are taken into account."""
     var n = kit.r(y)
     # the panel, a row a unit and a column a time: sorted by time, then (the order is stable) by entity
     var by_time = cx_groups[DEVICE](kit, time, held)
@@ -225,15 +228,22 @@ def staggered_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, entity: In
         theirs = kit.take_cols_m(theirs, row, c)
     var moved = kit.ew(OP_SUB, kit.take_cols_m(panel, cx_matrix(kit, kept.at, 1, c), c),
                        kit.take_cols_m(panel, cx_matrix(kit, kept.base, 1, c), c))
-    var w_ours = kit.ew(OP_DIV, member, ours)
-    var w_theirs = kit.ew(OP_DIV, controls, theirs)
-    var mean_ours = kit._sum(kit.ew(OP_MUL, moved, w_ours), True)
-    var mean_theirs = kit._sum(kit.ew(OP_MUL, moved, w_theirs), True)
     var made = StaggeredMade()
-    made.att = kit.ew(OP_SUB, mean_ours, mean_theirs)
-    var one = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_ours), w_ours)
-    var two = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_theirs), w_theirs)
-    made.influence = kit.ew(OP_SCALE, kit.ew(OP_SUB, one, two), scalar=Float64(units))
+    var moves: Int
+    if covariates >= 0:
+        var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, kept.base, member, controls, moved, method, who, held)
+        made.att = given.att
+        moves = given.influence
+    else:
+        var w_ours = kit.ew(OP_DIV, member, ours)
+        var w_theirs = kit.ew(OP_DIV, controls, theirs)
+        var mean_ours = kit._sum(kit.ew(OP_MUL, moved, w_ours), True)
+        var mean_theirs = kit._sum(kit.ew(OP_MUL, moved, w_theirs), True)
+        made.att = kit.ew(OP_SUB, mean_ours, mean_theirs)
+        var one = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_ours), w_ours)
+        var two = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_theirs), w_theirs)
+        moves = kit.ew(OP_SUB, one, two)
+    made.influence = kit.ew(OP_SCALE, moves, scalar=Float64(units))
     made.errors = cx_errors(kit, cx_product(kit, made.influence, 1.0 / (Float64(units) * Float64(units))))
     for i in range(c):  # small-loop(the cells)
         made.cohorts.append(cohorts[kept.cohort[i]])

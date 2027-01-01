@@ -210,7 +210,15 @@ comptime XF_W_OUTPUTS = 20
 #: (Lane w707a) a constrained binary classifier's exported leaf holds [the clipped class-0 probability, the UNCLIPPED
 #: one]; the forest member writes 1 - p0 over the second word right after the export (`_mono_finish`).
 comptime XF_W_MONOTONIC = 21
-comptime XF_FIT_WORDS = 22
+#: THE TREES' OWN ROWS (lane w1397, XF_FIT of an RF image's regressor without a bootstrap; 0 in every other fit): the
+#: address of int32 row numbers of X (host words, or a hand-off slot's word), XF_W_ROWS_STRIDE of them a tree, tree after
+#: tree, of which each tree is grown on its first XF_W_ROWS_EACH, each row once. The caller drew them (a causal
+#: forest's subsamples, causalx/forest.mojo); every tree of the fit then grows in the fit's own launches. The row
+#: weights enter the bins as they do without a bootstrap, and a row of weight 0 stays a row. Read once per fit
+comptime XF_W_ROWS = 22
+comptime XF_W_ROWS_EACH = 23
+comptime XF_W_ROWS_STRIDE = 24
+comptime XF_FIT_WORDS = 25
 
 #: the params slot holding the fit's tree count in both layouts (the RF
 #: list of `_RandomForestBase._fit_params` and the ET list of
@@ -240,6 +248,29 @@ comptime XF_META_MAX = 8
 #: flag bits of `ForestFitArgs.bad`
 comptime FOREST_ARG_NO_INT = 1
 comptime FOREST_ARG_NO_FLOAT = 2
+
+
+struct TreesRows(Copyable, ImplicitlyCopyable, Movable):
+    """THE TREES' OWN ROWS of a fit (XF_W_ROWS): where they lie, how many a tree is grown on and how far apart two trees'
+    stand. `at` 0: none were given."""
+
+    var at: Int
+    var each: Int
+    var stride: Int
+
+    def __init__(out self):
+        self.at = 0
+        self.each = 0
+        self.stride = 0
+
+    def given(self) -> Bool:
+        return self.at != 0
+
+    def refuse(self, regressor: Bool, bootstrap: Bool, oob: Bool) raises:
+        """Once per fit that was given them: what they are not served with."""
+        if not regressor or bootstrap or oob or self.each < 1 or self.stride < self.each:
+            raise Error("mojolearn: internal error (please report it): the trees' own rows are a regressor's without a "
+                + "bootstrap or an out-of-bag score, one row or more a tree")
 
 
 struct ForestFitArgs(Movable, Sized):
@@ -284,6 +315,8 @@ struct ForestFitArgs(Movable, Sized):
     var x_missing: Bool
     #: XF_SHAPE_TREE_BALANCED: every tree weighs its own draws by their classes
     var tree_balanced: Bool
+    #: XF_W_ROWS: each tree's own rows (lane w1397)
+    var rows: TreesRows
 
     def __init__(out self, x: Int, y: Int, var ints: List[Int], var floats: List[Float64], var bad: List[UInt8],
                  criterion: Int) raises:
@@ -316,6 +349,7 @@ struct ForestFitArgs(Movable, Sized):
         self.monotonic = 0
         self.x_missing = False
         self.tree_balanced = False
+        self.rows = TreesRows()
 
     def __len__(self) -> Int:
         return len(self.ints)
@@ -385,6 +419,9 @@ def forest_fit_words(args: ForestFitArgs, shape: Int) -> List[Int]:
     words[XF_W_LOOP] = args.loop
     words[XF_W_OUTPUTS] = args.outputs
     words[XF_W_MONOTONIC] = args.monotonic
+    words[XF_W_ROWS] = args.rows.at
+    words[XF_W_ROWS_EACH] = args.rows.each
+    words[XF_W_ROWS_STRIDE] = args.rows.stride
     return words^
 
 
@@ -426,6 +463,11 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.tree_balanced = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_TREE_BALANCED) != 0
     args.outputs = a[unsafe_offset=XF_W_OUTPUTS]
     args.monotonic = a[unsafe_offset=XF_W_MONOTONIC]
+    var rows = TreesRows()
+    rows.at = a[unsafe_offset=XF_W_ROWS]
+    rows.each = a[unsafe_offset=XF_W_ROWS_EACH]
+    rows.stride = a[unsafe_offset=XF_W_ROWS_STRIDE]
+    args.rows = rows
     return args^
 
 

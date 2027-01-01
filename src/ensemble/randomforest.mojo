@@ -85,6 +85,7 @@ from ensemble.weighted_bootstrap_device import (
     scan_weights_device,
 )
 from core.device_fold import FOLD_TOTAL_AT
+from core.fold_x_device import fold_x_fill_i32  # the trees' own rows (`RowSampler.give_rows`)
 from ensemble.tree_class_weight_device import (  # class_weight='balanced_subsample'
     launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
 )
@@ -2201,6 +2202,10 @@ struct RowSampler(Movable):
     var sort_keys: Optional[DeviceBuffer[DType.uint32]]
     var sort_offsets: Optional[DeviceBuffer[DType.int32]]
     var sort_block_sums: Optional[DeviceBuffer[DType.int32]]
+    # (lane w1397) THE TREES' OWN ROWS (ensemble/forest_fit_request.mojo XF_W_ROWS): the caller's table on the device,
+    # `given_stride` rows a tree, of which a tree takes the first `n_sampled_rows`. None for every other fit
+    var given: Optional[DeviceBuffer[DType.int32]]
+    var given_stride: Int
 
     def __init__(
         out self,
@@ -2230,6 +2235,8 @@ struct RowSampler(Movable):
         self.n_sampled_rows = n_sampled_rows
         self.has_sample_weight = has_sample_weight
         self.n_selected = n_sampled_rows
+        self.given = Optional[DeviceBuffer[DType.int32]]()
+        self.given_stride = 0
         self.weight_qcdf = Optional[DeviceBuffer[DType.uint64]]()
         self.kept_rows = Optional[DeviceBuffer[DType.int32]]()
         var n = n_sampled_rows if n_sampled_rows > 0 else 1
@@ -2352,6 +2359,17 @@ struct RowSampler(Movable):
         self.prepare_weights(ctx, dw)
         _ = dw^
 
+    def give_rows(mut self, ctx: DeviceContext, at: Int, stride: Int, trees: Int) raises:
+        """(lane w1397) The trees' own rows, once per fit and after `prepare_weights`: `trees` x `stride` int32 row
+        numbers at the host address or hand-off word `at`, one upload or one device copy. Every tree is then grown on
+        its `n_sampled_rows` of them, whatever their weights."""
+        var table = ctx.enqueue_create_buffer[DType.int32](max(trees * stride, 1))
+        fold_x_fill_i32(ctx, table, at, trees * stride)
+        ctx.synchronize()  # (host words are the caller's until its entry returns)
+        self.given = Optional(table^)
+        self.given_stride = stride
+        self.n_selected = self.n_sampled_rows
+
     def rng_seed_for(self, tree_id: Int32) -> UInt32:
         """`:120-123`, the per-tree seed, exposed so a check can hold it to
         the same value the sampler uses."""
@@ -2449,7 +2467,18 @@ struct RowSampler(Movable):
     ) raises:
         """`:112-161`, the four-way dispatch in their order. All four arms
         run; see the struct docstring. Every arm is device work on the
-        queue: no upload, no host staging, no per-tree drain."""
+        queue: no upload, no host staging, no per-tree drain. (lane w1397) A fit given the trees' own rows copies the
+        tree's from their table instead, device to device; the sampler outlives the fit's last wait, and the table with
+        it."""
+        if self.given:
+            log_launch_ctx(ctx, "copy_given_rows")
+            ctx.enqueue_copy(
+                dst_buf=self.selected_rows_[slot],
+                src_buf=self.given.value().create_sub_buffer[DType.int32](
+                    Int(tree_id) * self.given_stride, self.n_sampled_rows
+                ),
+            )
+            return
         if self.bootstrap and self.has_sample_weight:
             # `:125-138` -- "Draw bootstrap rows according to sample
             # weights." fam2-forests: integer CDF + PCG bounded draw +
@@ -2707,20 +2736,24 @@ def fit_forest[
     monotonic: Int = 0,
     missing: Bool = False,
     tree_balanced: Bool = False,
+    given_rows: Int = 0,
+    given_each: Int = 0,
+    given_stride: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
     """`fit_forest_prepared` with this fit's own quantile table and bins,
     built at its start and dropped at its end: every caller's fit before
-    the data session existed, unchanged. `monotonic` and `MONO_SERVED`, `missing` and `MISSING_SERVED`:
-    `fit_forest_prepared`'s."""
+    the data session existed, unchanged. `monotonic` and `MONO_SERVED`, `missing` and `MISSING_SERVED`,
+    `given_rows`: `fit_forest_prepared`'s."""
     var prep = List[ForestPrep]()
     return fit_forest_prepared[O, MONO_SERVED, MISSING_SERVED](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-        tree_importances, monotonic, missing, tree_balanced,
+        tree_importances, monotonic, missing, tree_balanced, given_rows,
+        given_each, given_stride,
     )
 
 
@@ -2752,10 +2785,17 @@ def fit_forest_prepared[
     monotonic: Int = 0,
     missing: Bool = False,
     tree_balanced: Bool = False,
+    given_rows: Int = 0,
+    given_each: Int = 0,
+    given_stride: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
-    """THE SELECTION POINT OF A FIT WITH MISSING VALUES (lane w1101), once per fit: `missing` says the fit entry's one
+    """`given_rows` (lane w1397): THE TREES' OWN ROWS of a fit without a bootstrap (ensemble/forest_fit_request.mojo
+    XF_W_ROWS): the address or hand-off word of `given_stride` int32 row numbers a tree, of which a tree is grown on
+    the first `given_each`; 0 for every other fit, which pays one compare a fit and one a tree.
+
+    THE SELECTION POINT OF A FIT WITH MISSING VALUES (lane w1101), once per fit: `missing` says the fit entry's one
     device scan of X found a NaN (and no infinity). False (every fit without one, and every caller that passes
     nothing) runs the bodies below as before. True runs `_fit_forest_prepared_body[..., MISSING=True]`: the
     missing-aware table, bins, split search and partition (ensemble/missing_side.mojo;
@@ -2788,7 +2828,7 @@ def fit_forest_prepared[
                         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                         False, host_x_addr, tree_start, feature_importances,
                         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-                        tree_importances, monotonic, tree_balanced,
+                        tree_importances, monotonic, tree_balanced, given_rows, given_each, given_stride,
                     )
             if monotonic != 0:
                 raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
@@ -2798,7 +2838,7 @@ def fit_forest_prepared[
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                 False, host_x_addr, tree_start, feature_importances,
                 min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-                tree_importances, 0, tree_balanced,
+                tree_importances, 0, tree_balanced, given_rows, given_each, given_stride,
             )
     if missing:
         raise Error("ValueError: X contains NaN; this fit route takes no missing values (DecisionTree*, RandomForest* "
@@ -2810,7 +2850,7 @@ def fit_forest_prepared[
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                 oob_score, host_x_addr, tree_start, feature_importances,
                 min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-                tree_importances, monotonic, tree_balanced,
+                tree_importances, monotonic, tree_balanced, given_rows, given_each, given_stride,
             )
     if monotonic != 0:
         raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
@@ -2820,7 +2860,7 @@ def fit_forest_prepared[
         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-        tree_importances, 0, tree_balanced,
+        tree_importances, 0, tree_balanced, given_rows, given_each, given_stride,
     )
 
 
@@ -2879,6 +2919,9 @@ def _fit_forest_prepared_body[
     tree_importances: Bool = False,
     monotonic: Int = 0,
     tree_balanced: Bool = False,
+    given_rows: Int = 0,
+    given_each: Int = 0,
+    given_stride: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -3047,6 +3090,10 @@ def _fit_forest_prepared_body[
     var n_sampled = n_sampled_rows_for(
         rf_params.bootstrap, rf_params.max_samples, n_rows
     )
+    if given_rows != 0:  # (lane w1397) the trees' own rows
+        if rf_params.bootstrap or tree_start != 0:
+            raise Error("mojolearn: internal error (please report it): the trees' own rows are a whole fit's without a bootstrap")
+        n_sampled = given_each
     if n_sampled <= 0:
         raise Error(
             "max_samples "
@@ -3280,6 +3327,8 @@ def _fit_forest_prepared_body[
         # (`sample_weight`, `n_rows` Float32s); the host List only says
         # that weights were given
         sampler.prepare_weights(ctx, sample_weight)
+    if given_rows != 0:
+        sampler.give_rows(ctx, given_rows, given_stride, Int(rf_params.n_trees))
     # The fused bootstrap rows + labels launch serves the plain bootstrap
     # arm only, and only when the rows stay in drawn order.
     var fused_gather_ok = rf_params.bootstrap and not has_sw

@@ -258,10 +258,15 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
     weight_max: Float64 = 0,
     monotonic: Int = 0,
     tree_balanced: Bool = False,
+    given_rows: Int = 0,
+    given_each: Int = 0,
+    given_stride: Int = 0,
 ) raises -> RfHostForest:
     """The host fit on a COLUMN-major X already read: the one body `_rf_fit`
     and the data session entries below share, so a session member's forest
     is the forest the plain entry returns on the same X.
+
+    `given_rows` (lane w1397, XF_W_ROWS): a regressor's trees' own rows.
 
     `monotonic` (lane w652, XF_W_MONOTONIC): the address of the fit's n_cols constraint words, 0 for none; nonzero
     selects the constrained host fit `rf_host_fit[..., MONO=True]` once per fit (the device's `fit_forest_prepared`
@@ -301,12 +306,14 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
                 x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
                 tree_start, weights,
                 min_weight_leaf=min_weight_leaf, notices_to_stderr=False, mono=mono,
+                given_rows=given_rows, given_each=given_each, given_stride=given_stride,
             )
             return forest^
         forest = rf_host_fit(
             x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
             tree_start, weights,
             min_weight_leaf=min_weight_leaf, notices_to_stderr=False,
+            given_rows=given_rows, given_each=given_each, given_stride=given_stride,
         )
     return forest^
 
@@ -554,6 +561,8 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     var p = _params_from(params, crit)
     if params.oob != 0 and (not p.bootstrap or params.tree_start != 0):
         raise Error("RF OOB requires bootstrap, score storage, and an unsharded forest")
+    if params.rows.given():  # (lane w1397) the trees' own rows
+        params.rows.refuse(True, p.bootstrap, params.oob != 0)
     var weights = _read_weights(params.weights, n_rows, String("sample"))
     var x = _read_x_col_major(params.x, n_rows, n_cols, ROWMAJOR)
     # each output's sum of magnitudes over its column (the device's `device_abs_sum_blocked` per column)
@@ -572,8 +581,9 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     var ids = List[Int32](length=n_rows, fill=Int32(0))
     multi_output_row_ids_host(Int(ids.unsafe_ptr()), n_rows)
     var y_kept = List[Int32]()
+    # (lane w1397) every row stays where each tree names its own: their numbers are those of the whole X
     var n_fit = _host_drop_zero_weight_rows(x, weights, y_kept, Int(ids.unsafe_ptr()), n_rows, n_cols,
-                                            p.bootstrap)
+                                            p.bootstrap or params.rows.given())
     var labels: List[Int32]
     if n_fit == n_rows:
         labels = ids^
@@ -585,6 +595,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
         Float32(1.0), params.tree_start, weights,
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,
         mo_scales=scales,
+        given_rows=params.rows.at, given_each=params.rows.each, given_stride=params.rows.stride,
     )
     if params.oob != 0 and len(forest.missing_left) == 0:  # (lane w1101) as in the multi-output classifier
         rf_host_oob_multi[False](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
@@ -642,6 +653,8 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     var p = _params_from(params, crit)
     if oob_addr != 0 and (oob_score_addr == 0 or not p.bootstrap or tree_start != 0):
         raise Error("RF OOB requires bootstrap, score storage, and an unsharded forest")
+    if params.rows.given():  # (lane w1397) the trees' own rows
+        params.rows.refuse(not CLASSIFIER, p.bootstrap, oob_addr != 0)
     # `bindings/_mojolearn_rf.mojo:363-380`: the weights' checks in their
     # words; all-unit weights fit unweighted.
     var weights = _read_weights(weights_addr, n_rows, String("class") if CLASSIFIER else String("sample"))
@@ -659,7 +672,8 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
         )
     else:
         n_fit = _host_drop_zero_weight_rows_reg(
-            x, weights, y_kept_f, y_address, n_rows, n_cols, p.bootstrap
+            # (lane w1397) every row stays where each tree names its own: their numbers are those of the whole X
+            x, weights, y_kept_f, y_address, n_rows, n_cols, p.bootstrap or params.rows.given()
         )
     var y_fit = y_address
     if n_fit != n_rows:
@@ -678,6 +692,7 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     forest = _rf_fit_colmajor[CLASSIFIER](
         x^, y_fit, n_fit, n_cols, n_classes, p, weights, tree_start,
         min_weight_leaf=mwl, weight_max=weight_max, monotonic=params.monotonic, tree_balanced=tree_balanced,
+        given_rows=params.rows.at, given_each=params.rows.each, given_stride=params.rows.stride,
     )
     # (lane w1101) a fit whose X held a NaN forms no out-of-bag outputs here (the walk below tests `x <= threshold`
     # alone): the forest member forms them after the fit over the stored missing sides, as on the device column

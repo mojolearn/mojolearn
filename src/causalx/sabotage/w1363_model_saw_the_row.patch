@@ -1,7 +1,7 @@
---- a/causalx/dml.mojo
-+++ b/causalx/dml.mojo
-@@ -240,3 +240,3 @@
-                 continue
--            var train = rows_matching(folds, ptr64(arms), n, f, False, -1)
-+            var train = rows_matching(folds, ptr64(arms), n, f, True, -1)  # SABOTAGE w1363-model-saw-the-row: fitted on the rows it is asked of
-             var inside = _index(kit, train)
+--- a/causalx/crossfit.mojo
++++ b/causalx/crossfit.mojo
+@@ -450,3 +450,3 @@
+             inside.append(own^)
+-            outside.append(rows_matching(folds, ptr64(arms), n, f, False, -1))
++            outside.append(rows_matching(folds, ptr64(arms), n, f, True, -1))  # SABOTAGE w1363-model-saw-the-row: fitted on the rows it is asked of
+         tests.append(inside^)
