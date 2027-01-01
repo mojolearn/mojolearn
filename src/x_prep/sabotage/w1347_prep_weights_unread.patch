@@ -1,0 +1,11 @@
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -2705,7 +2705,7 @@
+     (their positive count; SplineTransformer's second FIT in a resized
+     caller arena, audit A6): the program is not run again."""
+     var out = PrepWeights()
+-    if call[].weights.rows == 0:
++    if call[].weights.rows >= 0:  # SABOTAGE w1347-prep-weights-unread: a fit's sample_weight is not read
+         return out^
+     var lent = member_is_handoff(call[].weights)  # (a slot's words, which the program below tests and the fit's reads there)
+     if lent:
