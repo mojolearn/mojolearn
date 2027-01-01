@@ -45,6 +45,12 @@ from pkpd.bodies import (
 )
 from pkpd.ode_bodies import _rounding_norm
 
+@always_inline
+def dae_start_room(n: Int, slots: Int) -> Int:
+    """`dae_start_words` of n components whose programs' scratch is IV_FUN_SLOTS = `slots` words, for the entry's count."""
+    return _VECTORS * n + 4 * n * n + dae_scratch_head(n) + slots
+
+
 comptime DAE_START_OK = 0
 comptime DAE_INDEX = 1     # the index is above 1, or the algebraic equations are singular at the start
 comptime DAE_NO_START = 2  # no consistent pair was reached
@@ -72,8 +78,7 @@ comptime _VECTORS = 10
 
 @always_inline
 def dae_start_words(spec: IPtr) -> Int:
-    var n = Int(spec[unsafe_offset=IV_N])
-    return _VECTORS * n + 4 * n * n + dae_scratch_head(n) + Int(spec[unsafe_offset=IV_FUN_SLOTS])
+    return dae_start_room(Int(spec[unsafe_offset=IV_N]), Int(spec[unsafe_offset=IV_FUN_SLOTS]))
 
 
 @fieldwise_init
@@ -226,11 +231,12 @@ def _moved(ws: FPtr, n: Int, part: Float32, y: Int, s: Int):
         ws[unsafe_offset=s * n + i] = pk_fma(part, pk_s(ws[unsafe_offset=_X * n + i], state), ws[unsafe_offset=SB_S * n + i])
 
 
-def _consistent[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places) -> Int:
+def _consistent[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places, t: Float32 = 0.0) -> Int:
+    """`t`: the solver's time of the pair, 0 but for a pair after a reset."""
     var n = P.n
     var pb = Int(spec[unsafe_offset=IV_PB])
     var least = _rounding_norm(prm[unsafe_offset=pb])
-    dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
+    dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, t, SB_Y * n, SB_S * n)
     if not dae_residual[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, _F * n):
         return DAE_NO_START
     for turn in range(_MAXITER):  # driver-loop: over the Newton steps
@@ -256,7 +262,7 @@ def _consistent[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: F
         var part = Float32(1)
         while True:  # driver-loop: over the halvings of one step (at most eleven)
             _moved(ws, n, part, _YT, _ST)
-            dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, Float32(0), _YT * n, _ST * n)
+            dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, t, _YT * n, _ST * n)
             var finite = dae_residual[IMPLICIT, ASKS](prm, spec, n, ws, P.r, _ST * n, _F * n)
             comptime if ASKS:
                 if step_asked(ws.unsafe_offset(P.r + dae_scratch_head(n))):
@@ -293,6 +299,21 @@ def dae_start_unit[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws
         pair[unsafe_offset=n + i] = pk_m(along, ws[unsafe_offset=SB_S * n + i])
         first[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
         slope[unsafe_offset=i] = pair[unsafe_offset=n + i]
+    return status
+
+
+def dae_settled[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, t: Float32, y: FPtr, slope: FPtr) -> Int:
+    """A state after a reset (lane S5a; optimize/hybrid_body.mojo): the consistent pair nearest to y and the guess `slope`, both the solver's, at its time t:
+    y in place, and its slope at ws[SB_S n ..], where dae/stepper.mojo `anew` reads it. `ws`: `dae_start_words`; `piv`: n ints. Returns DAE_START_*."""
+    var n = Int(spec[unsafe_offset=IV_N])
+    var P = _places(n)
+    dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+    for i in range(n):
+        ws[unsafe_offset=SB_Y * n + i] = y[unsafe_offset=i]
+        ws[unsafe_offset=SB_S * n + i] = slope[unsafe_offset=i]
+    var status = _consistent[IMPLICIT](prm, spec, ws, piv, P, t)
+    for i in range(n):
+        y[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
     return status
 
 

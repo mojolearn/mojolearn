@@ -1,10 +1,10 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -144,5 +144,5 @@
-     own.resets.logged = (own.resets.on and q[unsafe_offset=_I_KEPT] != 0 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
--    var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
-+    var held = IvpHeld(False)  # SABOTAGE (w1318-ode-states-come-home-gpu)
-     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
-     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
-     # reads the step's stages off its interpolant (optimize/rules_implicit_ivp.mojo), so such a call of one state keeps its
+@@ -207,5 +207,5 @@
+     addresses[3] = args.address
+-    var held = StepperHeld[W](ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
++    var held = StepperHeld[W](False)  # SABOTAGE (w1318-ode-states-come-home-gpu)
+     var fields = _ivp_fields(f5_ints(Int(addresses.unsafe_ptr())), q, f, table, String(_WHERE), "fun", False, own, given, notices, dense,
+                              held)
+     _ = len(addresses)  # (read through their addresses by the integration)

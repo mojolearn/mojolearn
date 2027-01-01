@@ -22,12 +22,21 @@ them needs (the stage times, a tolerance per component, SciPy's retry of a step 
 and DOP853 are the same stepper (`_rk_step`) over other coefficients, which solve_ivp's request holds as words
 (core/rk_tableau.mojo, the one home of the three tableaus); RK45's are that module's inlined functions. SciPy's `Radau` (radau.py; lane w741a) is
 integrate.solve_ivp's alone (`_radau_step`): BDF's Jacobian and inverse, over the three stages of a collocation step.
+
+THE WORD W of an integration (lane S10) is a compile-time parameter of the explicit pairs' steps, their start and their
+interpolants: DType.float32, the default, or DType.uint64, a binary64 number in 64 bits (pkpd/width_steps.mojo), which is
+float64 on every column, Apple's GPU included. One body. The state is `OdeState[W]`; `PkOde` is the float32 one, which BDF and
+Radau are written over. A function with W is called with it in brackets where a caller is generic.
 """
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_pow, pk_sqrt, pk_abs, pk_max, pk_min, pk_finite, pk_rms,
     pk_ulp_next, pk_inf, pk_copy, pk_fill,
 )
 from pkpd.rhs_bodies import pk_rhs, pk_jac
+from pkpd.width_steps import (
+    WPtr, oa, ofinite, ofma, oint, om, omax, omin, onum, opow, oq, os, osqrt, oulp_next,
+)
+from core.width_words import uabs, ueq, ugt, ule, ult
 from core.lu_inverse import lu_inverse
 # lane w883: the tableaus' one home (the names this file's kernels call are kept: no kernel line changed)
 from core.rk_tableau import (
@@ -64,8 +73,32 @@ def pk_ode_ws_words(method: Int, n: Int) -> Int:
     return 2 * n + 8 * n + 3 * n * n + 3 * 36 + 6 * n + 9 * n
 
 
+@always_inline
+def ode_eps[W: DType]() -> Scalar[W]:
+    """The spacing of the words at 1."""
+    return onum[W, 2.220446049250313e-16]() if W == DType.uint64 else onum[W, 1.1920928955078125e-07]()
+
+
+@always_inline
+def _step_floor[W: DType]() -> Scalar[W]:
+    """`_MIN_STEP_FLOOR`; of float64 ten times its smallest normal number."""
+    return onum[W, 2.2250738585072014e-307]() if W == DType.uint64 else onum[W, 1.1754943508222875e-37]()
+
+
+@always_inline
+def _safety[W: DType]() -> Scalar[W]:
+    comptime if W == DType.float32:
+        return rebind[Scalar[W]](_SAFETY)
+    else:
+        return onum[W, 0.9]()
+
+
+#: the float32 state, by the name that the implicit steps and every other float32 reader have
+comptime PkOde = OdeState[DType.float32]
+
+
 @fieldwise_init
-struct PkOde(Copyable, Movable):
+struct OdeState[W: DType](Copyable, Movable):
     var method: Int
     var n: Int
     var y: Int
@@ -88,19 +121,19 @@ struct PkOde(Copyable, Movable):
     var sc: Int
     var er: Int
     var piv: Int
-    var t: Float32
-    var t_old: Float32
-    var h_abs: Float32
-    var h_prev: Float32
+    var t: Scalar[Self.W]
+    var t_old: Scalar[Self.W]
+    var h_abs: Scalar[Self.W]
+    var h_prev: Scalar[Self.W]
     var order: Int
     var n_equal: Int
     var lu_ok: Bool
     var jac_const: Bool
-    var rtol: Float32
-    var atol: Float32
-    var max_step: Float32
-    var first_step: Float32
-    var newton_tol: Float32
+    var rtol: Scalar[Self.W]
+    var atol: Scalar[Self.W]
+    var max_step: Scalar[Self.W]
+    var first_step: Scalar[Self.W]
+    var newton_tol: Scalar[Self.W]
     var nfev: Int
     var njev: Int
     var nlu: Int
@@ -108,11 +141,11 @@ struct PkOde(Copyable, Movable):
     var max_steps: Int
     # The piece origin: o.t, o.t_old and the bounds the steps see are times since the piece began (pk_ode_begin),
     # so float32 resolves steps after a dose to 10 ulps of the elapsed time, not of the absolute record time.
-    var t0: Float32
+    var t0: Scalar[Self.W]
 
 
-def pk_ode_layout(method: Int, n: Int, wb: Int, pivb: Int, rtol: Float32, atol: Float32, max_step: Float32,
-                  first_step: Float32, max_steps: Int) -> PkOde:
+def pk_ode_layout[W: DType = DType.float32](method: Int, n: Int, wb: Int, pivb: Int, rtol: Scalar[W], atol: Scalar[W],
+                                            max_step: Scalar[W], first_step: Scalar[W], max_steps: Int) -> OdeState[W]:
     var y = wb
     var f = y + n
     var k = f + n
@@ -137,10 +170,11 @@ def pk_ode_layout(method: Int, n: Int, wb: Int, pivb: Int, rtol: Float32, atol: 
         t2 = t1 + n
         yn = t2 + n
     # newton_tol = max(10 EPS / rtol, min(0.03, rtol ** 0.5))
-    var ntol = pk_max(pk_q(pk_m(Float32(10.0), _EPS32), rtol), pk_min(Float32(0.03), pk_sqrt(rtol)))
-    return PkOde(method, n, y, f, k, yn, yo, t1, t2, dd, jm, mi, luw, rr, dcopy, yp, psi, dv, dy, sc, er, pivb,
-                 Float32(0), Float32(0), Float32(0), Float32(0), 1, 0, False, False, rtol, atol, max_step, first_step,
-                 ntol, 0, 0, 0, 0, max_steps, Float32(0))
+    var zero = oint[W](0)
+    var ntol = omax(oq(om(oint[W](10), ode_eps[W]()), rtol), omin(onum[W, 0.03](), osqrt(rtol)))
+    return OdeState[W](method, n, y, f, k, yn, yo, t1, t2, dd, jm, mi, luw, rr, dcopy, yp, psi, dv, dy, sc, er, pivb,
+                       zero, zero, zero, zero, 1, 0, False, False, rtol, atol, max_step, first_step,
+                       ntol, 0, 0, 0, 0, max_steps, zero)
 
 
 # ---------------------------------------------------------------- the right-hand side (lane w741)
@@ -162,6 +196,15 @@ trait OdeField:
     def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):
         """d f / d x at (t, x), n x n column-major."""
         ...
+
+    @staticmethod
+    @always_inline
+    def rhs_in[W: DType](prm: MutPointer[Scalar[W], MutAnyOrigin], pb: Int, spec: IPtr, n: Int, ws: MutPointer[Scalar[W], MutAnyOrigin],
+                         x_at: Int, r_at: Int, f_at: Int, t: Scalar[W]):
+        """`rhs` over the integration's word W: what the explicit steps call. A field that is float32 alone has this body; one
+        that has float64 too writes its own (optimize/ivp_body.mojo `ProgramField`)."""
+        comptime assert W == DType.float32, "this right-hand side is float32's alone"
+        Self.rhs(rebind[FPtr](prm), pb, spec, n, rebind[FPtr](ws), x_at, r_at, f_at, rebind[Float32](t))
 
 
 struct PkTerms(OdeField):
@@ -270,7 +313,7 @@ comptime _NOISE_NORM = Float32(0.1)
 
 
 @always_inline
-def _rtol_of[F: OdeField](o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
+def _rtol_of[F: OdeField, W: DType = DType.float32](o: OdeState[W], prm: MutPointer[Scalar[W], MutAnyOrigin], pb: Int, i: Int) -> Scalar[W]:
     comptime if F.VECTOR_TOL:
         return prm[unsafe_offset=pb + i]
     else:
@@ -278,7 +321,7 @@ def _rtol_of[F: OdeField](o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
 
 
 @always_inline
-def _atol_of[F: OdeField](o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
+def _atol_of[F: OdeField, W: DType = DType.float32](o: OdeState[W], prm: MutPointer[Scalar[W], MutAnyOrigin], pb: Int, i: Int) -> Scalar[W]:
     comptime if F.VECTOR_TOL:
         return prm[unsafe_offset=pb + o.n + i]
     else:
@@ -317,13 +360,14 @@ def ode_error_order(method: Int) -> Int:
 
 
 @always_inline
-def _rk_exponent(method: Int) -> Float32:
+def _rk_exponent[W: DType, M: Int]() -> Scalar[W]:
     """SciPy's error_exponent, -1 / (error_estimator_order + 1)."""
-    if method == PK_METHOD_RK23:
-        return Float32(-1.0 / 3.0)
-    if method == PK_METHOD_DOP853:
-        return Float32(-0.125)
-    return Float32(-0.2)
+    comptime if M == PK_METHOD_RK23:
+        return onum[W, -1.0 / 3.0]()
+    elif M == PK_METHOD_DOP853:
+        return onum[W, -0.125]()
+    else:
+        return onum[W, -0.2]()
 
 
 # The tableaus are core/rk_tableau.mojo's (lane w883: their one home; nothing of them is written here). RK45's are
@@ -345,33 +389,33 @@ def ode_tab_words(method: Int) -> Int:
 
 
 @always_inline
-def _rk_a[M: Int](prm: FPtr, tab: Int, s: Int, j: Int) -> Float32:
+def _rk_a[M: Int, W: DType = DType.float32](prm: MutPointer[Scalar[W], MutAnyOrigin], tab: Int, s: Int, j: Int) -> Scalar[W]:
     comptime if M == PK_METHOD_RK45:
-        return _dp_a(s, j)
+        return _dp_a[W](s, j)
     else:
         return prm[unsafe_offset=tab + s * ode_rk_rows(M) + j]
 
 
 @always_inline
-def _rk_b[M: Int](prm: FPtr, tab: Int, j: Int) -> Float32:
+def _rk_b[M: Int, W: DType = DType.float32](prm: MutPointer[Scalar[W], MutAnyOrigin], tab: Int, j: Int) -> Scalar[W]:
     comptime if M == PK_METHOD_RK45:
-        return _dp_b(j)
+        return _dp_b[W](j)
     else:
         return prm[unsafe_offset=tab + ode_rk_stages(M) * ode_rk_rows(M) + j]
 
 
 @always_inline
-def _rk_c[M: Int](prm: FPtr, tab: Int, s: Int) -> Float32:
+def _rk_c[M: Int, W: DType = DType.float32](prm: MutPointer[Scalar[W], MutAnyOrigin], tab: Int, s: Int) -> Scalar[W]:
     comptime if M == PK_METHOD_RK45:
-        return _dp_c(s)
+        return _dp_c[W](s)
     else:
         return prm[unsafe_offset=tab + ode_tab_c(ode_rk_rows(M)) + s]
 
 
 @always_inline
-def _rk_e[M: Int](prm: FPtr, tab: Int, j: Int) -> Float32:
+def _rk_e[M: Int, W: DType = DType.float32](prm: MutPointer[Scalar[W], MutAnyOrigin], tab: Int, j: Int) -> Scalar[W]:
     comptime if M == PK_METHOD_RK45:
-        return _dp_e(j)
+        return _dp_e[W](j)
     else:
         return prm[unsafe_offset=tab + ode_tab_e(ode_rk_rows(M)) + j]
 
@@ -425,14 +469,14 @@ def _bdf_error_const(k: Int) -> Float32:
 
 
 # ---------------------------------------------------------------- shared pieces
-def _rhs[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, x_at: Int, r_at: Int, f_at: Int,
-                      t: Float32):
-    F.rhs(prm, pb, spec, o.n, ws, x_at, r_at, f_at, t)
+def _rhs[F: OdeField, W: DType = DType.float32](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, x_at: Int,
+                                                r_at: Int, f_at: Int, t: Scalar[W]):
+    F.rhs_in[W](prm, pb, spec, o.n, ws, x_at, r_at, f_at, t)
     o.nfev += 1
 
 
-def _select_initial_step[F: OdeField, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
-                                                  t_bound: Float32, order: Int) -> Float32:
+def _select_initial_step[F: OdeField, HEAD: Bool, W: DType = DType.float32](
+    mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, t_bound: Scalar[W], order: Int) -> Scalar[W]:
     """SciPy `select_initial_step` (common.py) for y = ws[o.y], f0 = ws[o.f]; scratch o.t1, o.t2.
     HEAD (lane w1116; True for the tangent system under RK45 alone, pkpd/tangent_bodies.mojo): the three norms read
     the first n / 2 components, the amounts, so the step is the one the amounts' own system starts with. False: `ne`
@@ -441,43 +485,44 @@ def _select_initial_step[F: OdeField, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: F
     var ne = n
     comptime if HEAD:
         ne = n // 2
-    var interval = pk_s(t_bound, o.t)
-    if not (interval > Float32(0)):
-        return Float32(0)
-    var s0 = Float32(0)
-    var s1 = Float32(0)
+    var interval = os(t_bound, o.t)
+    var zero = oint[W](0)
+    if not ugt(interval, zero):
+        return zero
+    var s0 = zero
+    var s1 = zero
     for i in range(ne):
-        var scale = pk_fma(pk_abs(ws[unsafe_offset=o.y + i]), _rtol_of[F](o, prm, pb, i), _atol_of[F](o, prm, pb, i))
-        var a = pk_q(ws[unsafe_offset=o.y + i], scale)
-        var b = pk_q(ws[unsafe_offset=o.f + i], scale)
-        s0 = pk_fma(a, a, s0)
-        s1 = pk_fma(b, b, s1)
-    var d0 = pk_sqrt(pk_q(s0, Float32(ne)))
-    var d1 = pk_sqrt(pk_q(s1, Float32(ne)))
-    var h0: Float32
-    if d0 < Float32(1e-5) or d1 < Float32(1e-5):
-        h0 = Float32(1e-6)
+        var scale = ofma(uabs(ws[unsafe_offset=o.y + i]), _rtol_of[F, W](o, prm, pb, i), _atol_of[F, W](o, prm, pb, i))
+        var a = oq(ws[unsafe_offset=o.y + i], scale)
+        var b = oq(ws[unsafe_offset=o.f + i], scale)
+        s0 = ofma(a, a, s0)
+        s1 = ofma(b, b, s1)
+    var d0 = osqrt(oq(s0, oint[W](ne)))
+    var d1 = osqrt(oq(s1, oint[W](ne)))
+    var h0: Scalar[W]
+    if ult(d0, onum[W, 1e-5]()) or ult(d1, onum[W, 1e-5]()):
+        h0 = onum[W, 1e-6]()
     else:
-        h0 = pk_m(Float32(0.01), pk_q(d0, d1))
-    h0 = pk_min(h0, interval)
+        h0 = om(onum[W, 0.01](), oq(d0, d1))
+    h0 = omin(h0, interval)
     for i in range(n):
-        ws[unsafe_offset=o.t1 + i] = pk_fma(h0, ws[unsafe_offset=o.f + i], ws[unsafe_offset=o.y + i])
-    var ts = Float32(0)
+        ws[unsafe_offset=o.t1 + i] = ofma(h0, ws[unsafe_offset=o.f + i], ws[unsafe_offset=o.y + i])
+    var ts = zero
     comptime if F.TIMED:
-        ts = pk_a(o.t, h0)
-    _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.t2, ts)
-    var s2 = Float32(0)
+        ts = oa(o.t, h0)
+    _rhs[F, W](o, ws, prm, pb, spec, o.t1, r_at, o.t2, ts)
+    var s2 = zero
     for i in range(ne):
-        var scale = pk_fma(pk_abs(ws[unsafe_offset=o.y + i]), _rtol_of[F](o, prm, pb, i), _atol_of[F](o, prm, pb, i))
-        var c = pk_q(pk_s(ws[unsafe_offset=o.t2 + i], ws[unsafe_offset=o.f + i]), scale)
-        s2 = pk_fma(c, c, s2)
-    var d2 = pk_q(pk_sqrt(pk_q(s2, Float32(ne))), h0)
-    var h1: Float32
-    if d1 <= Float32(1e-15) and d2 <= Float32(1e-15):
-        h1 = pk_max(Float32(1e-6), pk_m(h0, Float32(1e-3)))
+        var scale = ofma(uabs(ws[unsafe_offset=o.y + i]), _rtol_of[F, W](o, prm, pb, i), _atol_of[F, W](o, prm, pb, i))
+        var c = oq(os(ws[unsafe_offset=o.t2 + i], ws[unsafe_offset=o.f + i]), scale)
+        s2 = ofma(c, c, s2)
+    var d2 = oq(osqrt(oq(s2, oint[W](ne))), h0)
+    var h1: Scalar[W]
+    if ule(d1, onum[W, 1e-15]()) and ule(d2, onum[W, 1e-15]()):
+        h1 = omax(onum[W, 1e-6](), om(h0, onum[W, 1e-3]()))
     else:
-        h1 = pk_pow(pk_q(Float32(0.01), pk_max(d1, d2)), pk_q(Float32(1.0), Float32(order + 1)))
-    return pk_min(pk_min(pk_min(pk_m(Float32(100.0), h0), h1), interval), o.max_step)
+        h1 = opow(oq(onum[W, 0.01](), omax(d1, d2)), oq(oint[W](1), oint[W](order + 1)))
+    return omin(omin(omin(om(oint[W](100), h0), h1), interval), o.max_step)
 
 
 def pk_ode_begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32, t_bound: Float32):
@@ -494,21 +539,28 @@ def pk_ode_begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: I
 def ode_begin[F: OdeField, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32,
                                        t_bound: Float32, order: Int):
     """`pk_ode_begin` over the field F, `order` the method's `ode_error_order` (HEAD: `_select_initial_step`'s)."""
-    var n = o.n
-    o.t0 = t
-    o.t = Float32(0)
-    o.t_old = Float32(0)
-    o.h_prev = Float32(0)
-    var t_end = pk_s(t_bound, t)
-    _rhs[F](o, ws, prm, pb, spec, o.y, r_at, o.f, Float32(0))
-    if o.first_step > Float32(0):
-        o.h_abs = pk_min(o.first_step, t_end)
-    else:
-        o.h_abs = _select_initial_step[F, HEAD](o, ws, prm, pb, spec, r_at, t_end, order)
+    _first_step_from[F, HEAD](o, ws, prm, pb, spec, r_at, t, t_bound, order)
     if o.method == PK_METHOD_BDF:
         bdf_begin(o, ws)
-        F.jac(prm, pb, spec, n, ws, o.y, r_at, o.jm, Float32(0))
+        F.jac(prm, pb, spec, o.n, ws, o.y, r_at, o.jm, Float32(0))
         o.njev += 1
+
+
+@always_inline
+def _first_step_from[F: OdeField, HEAD: Bool, W: DType = DType.float32](
+    mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, t: Scalar[W], t_bound: Scalar[W], order: Int):
+    """The slope at the start ws[o.y ..], local time 0, and the first step: the whole beginning of an explicit pair."""
+    var zero = oint[W](0)
+    o.t0 = t
+    o.t = zero
+    o.t_old = zero
+    o.h_prev = zero
+    var t_end = os(t_bound, t)
+    _rhs[F, W](o, ws, prm, pb, spec, o.y, r_at, o.f, zero)
+    if ugt(o.first_step, zero):
+        o.h_abs = omin(o.first_step, t_end)
+    else:
+        o.h_abs = _select_initial_step[F, HEAD, W](o, ws, prm, pb, spec, r_at, t_end, order)
 
 
 @always_inline
@@ -535,42 +587,42 @@ comptime RK_DFACTOR = 1
 comptime RK_IFACTOR = 2
 comptime RK_BETA = 3
 comptime RK_CONTROL_LEN = 4
-comptime _RK_ERROR_LEAST = Float32(1e-4)
+comptime _RK_ERROR_LEAST = 1e-4
 
 
 @always_inline
-def _rk_least[F: OdeField, M: Int](prm: FPtr, tab: Int) -> Float32:
+def _rk_least[F: OdeField, M: Int, W: DType](prm: WPtr[W], tab: Int) -> Scalar[W]:
     """The most a step is shortened."""
     comptime if F.CONTROLLED:
         return prm[unsafe_offset=tab + ode_tab_words(M) + RK_DFACTOR]
     else:
-        return _MIN_FACTOR
+        return onum[W, 0.2]()  # (_MIN_FACTOR)
 
 
 @always_inline
-def _rk_most[F: OdeField, M: Int](prm: FPtr, tab: Int) -> Float32:
+def _rk_most[F: OdeField, M: Int, W: DType](prm: WPtr[W], tab: Int) -> Scalar[W]:
     """The most it is lengthened."""
     comptime if F.CONTROLLED:
         return prm[unsafe_offset=tab + ode_tab_words(M) + RK_IFACTOR]
     else:
-        return _MAX_FACTOR
+        return oint[W](10)  # (_MAX_FACTOR)
 
 
 @always_inline
-def _rk_wanted[F: OdeField, M: Int](prm: FPtr, tab: Int, err: Float32) -> Float32:
+def _rk_wanted[F: OdeField, M: Int, W: DType](prm: WPtr[W], tab: Int, err: Scalar[W]) -> Scalar[W]:
     """safety err^-(1/k - w beta), err > 0."""
-    comptime EXPONENT = _rk_exponent(M)
+    var exponent = _rk_exponent[W, M]()
     comptime if F.CONTROLLED:
-        comptime W = Float32(0.2) if M == PK_METHOD_DOP853 else Float32(0.75)
+        var share = onum[W, 0.2]() if M == PK_METHOD_DOP853 else onum[W, 0.75]()
         var own = tab + ode_tab_words(M)
-        return pk_m(prm[unsafe_offset=own + RK_SAFETY], pk_pow(err, pk_fma(W, prm[unsafe_offset=own + RK_BETA], EXPONENT)))
+        return om(prm[unsafe_offset=own + RK_SAFETY], opow(err, ofma(share, prm[unsafe_offset=own + RK_BETA], exponent)))
     else:
-        return pk_m(_SAFETY, pk_pow(err, EXPONENT))
+        return om(_safety[W](), opow(err, exponent))
 
 
 # ---------------------------------------------------------------- the explicit Runge-Kutta pairs (RK45, RK23, DOP853)
-def _rk_step[F: OdeField, M: Int, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
-                                              t_bound: Float32) -> Int:
+def _rk_step[F: OdeField, M: Int, HEAD: Bool, W: DType = DType.float32](
+    mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int, t_bound: Scalar[W]) -> Int:
     """SciPy `RungeKutta._step_impl` for the pair M (its coefficients: `_rk_a` .. `_rk_e`).
     HEAD (lane w1116; True for the tangent system under RK45 alone, pkpd/tangent_bodies.mojo): the error norm is the
     first n / 2 components', the amounts', so every trial is accepted, rejected and resized exactly as the amounts'
@@ -580,102 +632,104 @@ def _rk_step[F: OdeField, M: Int, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr,
     var tab = pb + 2 * o.n  # the coefficient words (none for RK45), then a CONTROLLED field's RK_* words
     var n = o.n
     var t = o.t
-    var min_step = pk_max(pk_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
+    var zero = oint[W](0)
+    var one = oint[W](1)
+    var min_step = omax(om(oint[W](10), oulp_next(t)), _step_floor[W]())
     var h_abs = o.h_abs
-    if h_abs > o.max_step:
+    if ugt(h_abs, o.max_step):
         h_abs = o.max_step
-    elif h_abs < min_step:
+    elif ult(h_abs, min_step):
         h_abs = min_step
     var rejected = False
     while True:  # driver-loop: over the rejected trials of one step (each shrinks h by at least 0.2..0.9)
-        if h_abs < min_step:
+        if ult(h_abs, min_step):
             return PK_ODE_TOO_SMALL
-        var t_new = pk_a(t, h_abs)
-        if t_new > t_bound:
+        var t_new = oa(t, h_abs)
+        if ugt(t_new, t_bound):
             t_new = t_bound
-        var h = pk_s(t_new, t)
+        var h = os(t_new, t)
         h_abs = h
         # stages: K0 = f; Ks = f(y + h sum_{j<s} a_sj Kj)
         for i in range(n):
             ws[unsafe_offset=o.k + i] = ws[unsafe_offset=o.f + i]
         for s in range(1, STAGES):
             for i in range(n):
-                var acc = Float32(0)
+                var acc = zero
                 for j in range(s):
-                    acc = pk_fma(_rk_a[M](prm, tab, s, j), ws[unsafe_offset=o.k + j * n + i], acc)
-                ws[unsafe_offset=o.t1 + i] = pk_fma(h, acc, ws[unsafe_offset=o.y + i])
-            var ts = Float32(0)
+                    acc = ofma(_rk_a[M, W](prm, tab, s, j), ws[unsafe_offset=o.k + j * n + i], acc)
+                ws[unsafe_offset=o.t1 + i] = ofma(h, acc, ws[unsafe_offset=o.y + i])
+            var ts = zero
             comptime if F.TIMED:
-                ts = pk_fma(_rk_c[M](prm, tab, s), h, t)
-            _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.k + s * n, ts)
+                ts = ofma(_rk_c[M, W](prm, tab, s), h, t)
+            _rhs[F, W](o, ws, prm, pb, spec, o.t1, r_at, o.k + s * n, ts)
         for i in range(n):
-            var acc = Float32(0)
+            var acc = zero
             for j in range(STAGES):
-                acc = pk_fma(_rk_b[M](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], acc)
-            ws[unsafe_offset=o.yn + i] = pk_fma(h, acc, ws[unsafe_offset=o.y + i])
-        _rhs[F](o, ws, prm, pb, spec, o.yn, r_at, o.k + STAGES * n, t_new)
-        var s2 = Float32(0)
-        var s3 = Float32(0)  # DOP853's second estimate
+                acc = ofma(_rk_b[M, W](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], acc)
+            ws[unsafe_offset=o.yn + i] = ofma(h, acc, ws[unsafe_offset=o.y + i])
+        _rhs[F, W](o, ws, prm, pb, spec, o.yn, r_at, o.k + STAGES * n, t_new)
+        var s2 = zero
+        var s3 = zero  # DOP853's second estimate
         var finite = True
         for i in range(n):
-            var scale = pk_fma(pk_max(pk_abs(ws[unsafe_offset=o.y + i]), pk_abs(ws[unsafe_offset=o.yn + i])), _rtol_of[F](o, prm, pb, i),
-                               _atol_of[F](o, prm, pb, i))
-            var e = Float32(0)
+            var scale = ofma(omax(uabs(ws[unsafe_offset=o.y + i]), uabs(ws[unsafe_offset=o.yn + i])), _rtol_of[F, W](o, prm, pb, i),
+                             _atol_of[F, W](o, prm, pb, i))
+            var e = zero
             comptime if M == PK_METHOD_DOP853:
-                var e3 = Float32(0)
+                var e3 = zero
                 for j in range(STAGES + 1):
-                    e = pk_fma(_rk_e[M](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], e)
-                    e3 = pk_fma(prm[unsafe_offset=tab + ode_tab_e(16) + 16 + j], ws[unsafe_offset=o.k + j * n + i], e3)
-                var w3 = pk_q(e3, scale)
-                s3 = pk_fma(w3, w3, s3)
+                    e = ofma(_rk_e[M, W](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], e)
+                    e3 = ofma(prm[unsafe_offset=tab + ode_tab_e(16) + 16 + j], ws[unsafe_offset=o.k + j * n + i], e3)
+                var w3 = oq(e3, scale)
+                s3 = ofma(w3, w3, s3)
             else:
                 for j in range(STAGES + 1):
-                    e = pk_fma(_rk_e[M](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], e)
-                e = pk_m(e, h)
-            var w = pk_q(e, scale)
+                    e = ofma(_rk_e[M, W](prm, tab, j), ws[unsafe_offset=o.k + j * n + i], e)
+                e = om(e, h)
+            var w = oq(e, scale)
             comptime if HEAD:
                 if i < n // 2:
-                    s2 = pk_fma(w, w, s2)
+                    s2 = ofma(w, w, s2)
             else:
-                s2 = pk_fma(w, w, s2)
-            if not pk_finite(ws[unsafe_offset=o.yn + i]):
+                s2 = ofma(w, w, s2)
+            if not ofinite(ws[unsafe_offset=o.yn + i]):
                 finite = False
         comptime if not F.RETRY:
             if not finite:
                 return PK_ODE_NONFINITE
-        var err: Float32
+        var err: Scalar[W]
         comptime if M == PK_METHOD_DOP853:
             # SciPy: |h| |e5|^2 / sqrt((|e5|^2 + 0.01 |e3|^2) n), 0 when both are 0
-            var both = pk_fma(Float32(0.01), s3, s2)
-            err = pk_q(pk_m(h, s2), pk_sqrt(pk_m(both, Float32(n)))) if both != Float32(0) else Float32(0)
+            var both = ofma(onum[W, 0.01](), s3, s2)
+            err = zero if ueq(both, zero) else oq(om(h, s2), osqrt(om(both, oint[W](n))))
         else:
             comptime if HEAD:
-                err = pk_sqrt(pk_q(s2, Float32(n // 2)))
+                err = osqrt(oq(s2, oint[W](n // 2)))
             else:
-                err = pk_sqrt(pk_q(s2, Float32(n)))
+                err = osqrt(oq(s2, oint[W](n)))
         comptime if F.RETRY:
             # SciPy's error norm is then inf or NaN, and max(MIN_FACTOR, ...) of either is MIN_FACTOR
-            if not finite or not pk_finite(err):
-                h_abs = pk_m(h_abs, _rk_least[F, M](prm, tab))
+            if not finite or not ofinite(err):
+                h_abs = om(h_abs, _rk_least[F, M, W](prm, tab))
                 rejected = True
                 continue
-        if err < Float32(1.0):
-            var factor: Float32
-            if err == Float32(0):
-                factor = _rk_most[F, M](prm, tab)
+        if ult(err, one):
+            var factor: Scalar[W]
+            if ueq(err, zero):
+                factor = _rk_most[F, M, W](prm, tab)
             else:
-                var wanted = _rk_wanted[F, M](prm, tab, err)
+                var wanted = _rk_wanted[F, M, W](prm, tab, err)
                 comptime if F.CONTROLLED:  # err_old is the word ws[o.t2], which no explicit pair's step uses
                     var beta = prm[unsafe_offset=tab + ode_tab_words(M) + RK_BETA]
-                    if beta > Float32(0):
-                        wanted = pk_m(wanted, pk_pow(ws[unsafe_offset=o.t2], beta))
-                    wanted = pk_max(_rk_least[F, M](prm, tab), wanted)
-                factor = pk_min(_rk_most[F, M](prm, tab), wanted)
+                    if ugt(beta, zero):
+                        wanted = om(wanted, opow(ws[unsafe_offset=o.t2], beta))
+                    wanted = omax(_rk_least[F, M, W](prm, tab), wanted)
+                factor = omin(_rk_most[F, M, W](prm, tab), wanted)
             comptime if F.CONTROLLED:
-                ws[unsafe_offset=o.t2] = pk_max(err, _RK_ERROR_LEAST)
+                ws[unsafe_offset=o.t2] = omax(err, onum[W, _RK_ERROR_LEAST]())
             if rejected:
-                factor = pk_min(Float32(1.0), factor)
-            h_abs = pk_m(h_abs, factor)
+                factor = omin(one, factor)
+            h_abs = om(h_abs, factor)
             o.h_prev = h
             for i in range(n):
                 ws[unsafe_offset=o.yo + i] = ws[unsafe_offset=o.y + i]
@@ -685,56 +739,56 @@ def _rk_step[F: OdeField, M: Int, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr,
             o.t = t_new
             o.h_abs = h_abs
             return PK_ODE_OK
-        h_abs = pk_m(h_abs, pk_max(_rk_least[F, M](prm, tab), _rk_wanted[F, M](prm, tab, err)))
+        h_abs = om(h_abs, omax(_rk_least[F, M, W](prm, tab), _rk_wanted[F, M, W](prm, tab, err)))
         rejected = True
     return PK_ODE_TOO_SMALL  # not reached: the loop returns
 
 
-def _rk45_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
+def _rk45_dense[W: DType = DType.float32](o: OdeState[W], ws: WPtr[W], tt: Scalar[W], dst: WPtr[W], db: Int):
     """y(tt) for tt in [t_old, t] (SciPy RkDenseOutput: y_old + h Q p, Q = K^T P, p = (x, x^2, x^3, x^4))."""
     var n = o.n
     var h = o.h_prev
-    var x = pk_q(pk_s(tt, o.t_old), h)
+    var x = oq(os(tt, o.t_old), h)
     var p1 = x
-    var p2 = pk_m(p1, x)
-    var p3 = pk_m(p2, x)
-    var p4 = pk_m(p3, x)
+    var p2 = om(p1, x)
+    var p3 = om(p2, x)
+    var p4 = om(p3, x)
     for i in range(n):
-        var acc = Float32(0)
+        var acc = oint[W](0)
         for s in range(7):
-            var w = pk_m(_dp_p(s, 0), p1)
-            w = pk_fma(_dp_p(s, 1), p2, w)
-            w = pk_fma(_dp_p(s, 2), p3, w)
-            w = pk_fma(_dp_p(s, 3), p4, w)
-            acc = pk_fma(ws[unsafe_offset=o.k + s * n + i], w, acc)
-        dst[unsafe_offset=db + i] = pk_fma(h, acc, ws[unsafe_offset=o.yo + i])
+            var w = om(_dp_p[W](s, 0), p1)
+            w = ofma(_dp_p[W](s, 1), p2, w)
+            w = ofma(_dp_p[W](s, 2), p3, w)
+            w = ofma(_dp_p[W](s, 3), p4, w)
+            acc = ofma(ws[unsafe_offset=o.k + s * n + i], w, acc)
+        dst[unsafe_offset=db + i] = ofma(h, acc, ws[unsafe_offset=o.yo + i])
 
 
 @always_inline
-def _rk23_weight(prm: FPtr, at: Int, s: Int, x: Float32) -> Float32:
+def _rk23_weight[W: DType](prm: WPtr[W], at: Int, s: Int, x: Scalar[W]) -> Scalar[W]:
     """Row s of P at (x, x^2, x^3), by Horner."""
-    return pk_m(x, pk_fma(x, pk_fma(x, prm[unsafe_offset=at + 3 * s + 2], prm[unsafe_offset=at + 3 * s + 1]), prm[unsafe_offset=at + 3 * s]))
+    return om(x, ofma(x, ofma(x, prm[unsafe_offset=at + 3 * s + 2], prm[unsafe_offset=at + 3 * s + 1]), prm[unsafe_offset=at + 3 * s]))
 
 
-def _rk23_dense(o: PkOde, ws: FPtr, prm: FPtr, tab: Int, tt: Float32, dst: FPtr, db: Int):
+def _rk23_dense[W: DType = DType.float32](o: OdeState[W], ws: WPtr[W], prm: WPtr[W], tab: Int, tt: Scalar[W], dst: WPtr[W], db: Int):
     """`_rk45_dense` for RK23 (lane w741): SciPy's cubic Hermite, the weights of the four stages formed once."""
     var n = o.n
     var h = o.h_prev
-    var x = pk_q(pk_s(tt, o.t_old), h)
+    var x = oq(os(tt, o.t_old), h)
     var at = tab + ode_tab_dense(PK_METHOD_RK23, 4)
-    var w0 = _rk23_weight(prm, at, 0, x)
-    var w1 = _rk23_weight(prm, at, 1, x)
-    var w2 = _rk23_weight(prm, at, 2, x)
-    var w3 = _rk23_weight(prm, at, 3, x)
+    var w0 = _rk23_weight[W](prm, at, 0, x)
+    var w1 = _rk23_weight[W](prm, at, 1, x)
+    var w2 = _rk23_weight[W](prm, at, 2, x)
+    var w3 = _rk23_weight[W](prm, at, 3, x)
     for i in range(n):
-        var acc = pk_m(ws[unsafe_offset=o.k + i], w0)
-        acc = pk_fma(ws[unsafe_offset=o.k + n + i], w1, acc)
-        acc = pk_fma(ws[unsafe_offset=o.k + 2 * n + i], w2, acc)
-        acc = pk_fma(ws[unsafe_offset=o.k + 3 * n + i], w3, acc)
-        dst[unsafe_offset=db + i] = pk_fma(h, acc, ws[unsafe_offset=o.yo + i])
+        var acc = om(ws[unsafe_offset=o.k + i], w0)
+        acc = ofma(ws[unsafe_offset=o.k + n + i], w1, acc)
+        acc = ofma(ws[unsafe_offset=o.k + 2 * n + i], w2, acc)
+        acc = ofma(ws[unsafe_offset=o.k + 3 * n + i], w3, acc)
+        dst[unsafe_offset=db + i] = ofma(h, acc, ws[unsafe_offset=o.yo + i])
 
 
-def _dop853_prepare[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int):
+def _dop853_prepare[F: OdeField, W: DType = DType.float32](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int):
     """SciPy `DOP853._dense_output_impl` (lane w741): the three extra stages of the last step and the interpolant's
     seven rows F at ws[o.dd ..]; once per step that is evaluated inside."""
     var n = o.n
@@ -742,39 +796,39 @@ def _dop853_prepare[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spe
     var tab = pb + 2 * n
     for s in range(13, 16):  # the extra stages, each reading the earlier ones
         for i in range(n):
-            var acc = Float32(0)
+            var acc = oint[W](0)
             for j in range(s):
-                acc = pk_fma(prm[unsafe_offset=tab + s * 16 + j], ws[unsafe_offset=o.k + j * n + i], acc)
-            ws[unsafe_offset=o.t1 + i] = pk_fma(h, acc, ws[unsafe_offset=o.yo + i])
-        var ts = Float32(0)
+                acc = ofma(prm[unsafe_offset=tab + s * 16 + j], ws[unsafe_offset=o.k + j * n + i], acc)
+            ws[unsafe_offset=o.t1 + i] = ofma(h, acc, ws[unsafe_offset=o.yo + i])
+        var ts = oint[W](0)
         comptime if F.TIMED:
-            ts = pk_fma(prm[unsafe_offset=tab + ode_tab_c(16) + s], h, o.t_old)
-        _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.k + s * n, ts)
+            ts = ofma(prm[unsafe_offset=tab + ode_tab_c(16) + s], h, o.t_old)
+        _rhs[F, W](o, ws, prm, pb, spec, o.t1, r_at, o.k + s * n, ts)
     var d_at = tab + ode_tab_dense(PK_METHOD_DOP853, 16)
     for i in range(n):
-        var delta = pk_s(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.yo + i])
-        var hf = pk_m(h, ws[unsafe_offset=o.k + i])
+        var delta = os(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.yo + i])
+        var hf = om(h, ws[unsafe_offset=o.k + i])
         ws[unsafe_offset=o.dd + i] = delta
-        ws[unsafe_offset=o.dd + n + i] = pk_s(hf, delta)
-        ws[unsafe_offset=o.dd + 2 * n + i] = pk_s(pk_m(Float32(2.0), delta), pk_fma(h, ws[unsafe_offset=o.f + i], hf))
+        ws[unsafe_offset=o.dd + n + i] = os(hf, delta)
+        ws[unsafe_offset=o.dd + 2 * n + i] = os(om(oint[W](2), delta), ofma(h, ws[unsafe_offset=o.f + i], hf))
         for r in range(4):  # D's rows
-            var acc = Float32(0)
+            var acc = oint[W](0)
             for j in range(16):
-                acc = pk_fma(prm[unsafe_offset=d_at + r * 16 + j], ws[unsafe_offset=o.k + j * n + i], acc)
-            ws[unsafe_offset=o.dd + (3 + r) * n + i] = pk_m(h, acc)
+                acc = ofma(prm[unsafe_offset=d_at + r * 16 + j], ws[unsafe_offset=o.k + j * n + i], acc)
+            ws[unsafe_offset=o.dd + (3 + r) * n + i] = om(h, acc)
 
 
-def _dop853_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
+def _dop853_dense[W: DType = DType.float32](o: OdeState[W], ws: WPtr[W], tt: Scalar[W], dst: WPtr[W], db: Int):
     """SciPy `Dop853DenseOutput` over the rows `_dop853_prepare` left."""
     var n = o.n
-    var x = pk_q(pk_s(tt, o.t_old), o.h_prev)
-    var x1 = pk_s(Float32(1.0), x)
+    var x = oq(os(tt, o.t_old), o.h_prev)
+    var x1 = os(oint[W](1), x)
     for i in range(n):
-        var acc = Float32(0)
+        var acc = oint[W](0)
         for r in range(7):  # the rows, last to first, by x and 1 - x in turn
-            acc = pk_a(acc, ws[unsafe_offset=o.dd + (6 - r) * n + i])
-            acc = pk_m(acc, x if r % 2 == 0 else x1)
-        dst[unsafe_offset=db + i] = pk_a(acc, ws[unsafe_offset=o.yo + i])
+            acc = oa(acc, ws[unsafe_offset=o.dd + (6 - r) * n + i])
+            acc = om(acc, x if r % 2 == 0 else x1)
+        dst[unsafe_offset=db + i] = oa(acc, ws[unsafe_offset=o.yo + i])
 
 
 # ---------------------------------------------------------------- BDF
@@ -1542,10 +1596,11 @@ def ode_words(method: Int, n: Int) -> Int:
     return (6 + ode_rk_rows(method) + (7 if method == PK_METHOD_DOP853 else 0)) * n
 
 
-def ode_layout[M: Int](n: Int, wb: Int, pivb: Int, rtol: Float32, max_step: Float32, first_step: Float32) -> PkOde:
+def ode_layout[M: Int, W: DType = DType.float32](n: Int, wb: Int, pivb: Int, rtol: Scalar[W], max_step: Scalar[W],
+                                                 first_step: Scalar[W]) -> OdeState[W]:
     """`pk_ode_layout` for the method M; the tolerances are the field's words (rtol, one number, sets the implicit
     methods' Newton tolerance)."""
-    var o = pk_ode_layout(M, n, wb, pivb, rtol, Float32(0), max_step, first_step, 0)
+    var o = pk_ode_layout[W](M, n, wb, pivb, rtol, oint[W](0), max_step, first_step, 0)
     comptime if M == PK_METHOD_RK23 or M == PK_METHOD_DOP853:
         o.yn = o.k + ode_rk_rows(M) * n
         o.yo = o.yn + n
@@ -1579,7 +1634,7 @@ def ode_start[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, s
     method."""
     ode_begin[F, False](o, ws, prm, pb, spec, r_at, Float32(0), t_bound, ode_error_order(M))
     comptime if F.CONTROLLED:
-        ws[unsafe_offset=o.t2] = _RK_ERROR_LEAST  # no step's error yet (Hairer's FACOLD)
+        ws[unsafe_offset=o.t2] = Float32(_RK_ERROR_LEAST)  # no step's error yet (Hairer's FACOLD)
     comptime if M == PK_METHOD_RADAU:
         F.jac(prm, pb, spec, o.n, ws, o.y, r_at, o.jm, Float32(0))
         o.njev += 1
@@ -1608,17 +1663,56 @@ def ode_prepare[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int,
 @always_inline
 def ode_eval[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, tl: Float32, dst: FPtr, db: Int):
     """The state at time tl in [o.t_old, o.t]: the current state itself at the step's end, else the interpolant."""
-    if tl == o.t:
+    comptime if M == PK_METHOD_BDF or M == PK_METHOD_RADAU:
+        if tl == o.t:
+            for i in range(o.n):
+                dst[unsafe_offset=db + i] = ws[unsafe_offset=o.y + i]
+            return
+        comptime if M == PK_METHOD_BDF:
+            _bdf_dense(o, ws, tl, dst, db)
+        else:
+            _radau_at(o, ws, pk_q(pk_s(tl, o.t_old), o.h_prev), dst, db)
+    else:
+        ode_pair_eval[M, DType.float32](o, ws, prm, pb, tl, dst, db)
+
+
+# ---- the explicit pairs' faces over the word W (lane S10): what an integration in float64 calls; `ode_eval` above in float32
+@always_inline
+def ode_pair(method: Int) -> Bool:
+    """The methods whose steps are written over the word W."""
+    return method == PK_METHOD_RK45 or method == PK_METHOD_RK23 or method == PK_METHOD_DOP853
+
+
+@always_inline
+def ode_pair_start[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int,
+                                                  t_bound: Scalar[W]):
+    """`ode_start` of a pair whose step-size control is its own (no CONTROLLED field)."""
+    comptime assert ode_pair(M) and not F.CONTROLLED, "an explicit pair by its own control"
+    _first_step_from[F, False, W](o, ws, prm, pb, spec, r_at, oint[W](0), t_bound, ode_error_order(M))
+
+
+@always_inline
+def ode_pair_step[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int,
+                                                 t_bound: Scalar[W]) -> Int:
+    return _rk_step[F, M, False, W](o, ws, prm, pb, spec, r_at, t_bound)
+
+
+@always_inline
+def ode_pair_prepare[F: OdeField, M: Int, W: DType](mut o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, spec: IPtr, r_at: Int):
+    comptime if M == PK_METHOD_DOP853:
+        _dop853_prepare[F, W](o, ws, prm, pb, spec, r_at)
+
+
+@always_inline
+def ode_pair_eval[M: Int, W: DType](o: OdeState[W], ws: WPtr[W], prm: WPtr[W], pb: Int, tl: Scalar[W], dst: WPtr[W], db: Int):
+    """The state at time tl in [o.t_old, o.t]: the current state itself at the step's end, else the pair's interpolant."""
+    if ueq(tl, o.t):
         for i in range(o.n):
             dst[unsafe_offset=db + i] = ws[unsafe_offset=o.y + i]
         return
     comptime if M == PK_METHOD_RK45:
-        _rk45_dense(o, ws, tl, dst, db)
-    elif M == PK_METHOD_BDF:
-        _bdf_dense(o, ws, tl, dst, db)
+        _rk45_dense[W](o, ws, tl, dst, db)
     elif M == PK_METHOD_RK23:
-        _rk23_dense(o, ws, prm, pb + 2 * o.n, tl, dst, db)
-    elif M == PK_METHOD_RADAU:
-        _radau_at(o, ws, pk_q(pk_s(tl, o.t_old), o.h_prev), dst, db)
+        _rk23_dense[W](o, ws, prm, pb + 2 * o.n, tl, dst, db)
     else:
-        _dop853_dense(o, ws, tl, dst, db)
+        _dop853_dense[W](o, ws, tl, dst, db)

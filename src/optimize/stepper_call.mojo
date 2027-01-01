@@ -15,11 +15,12 @@ equations (sde/sde_entry.mojo) became its second user.
 
 WHO USES IT: solve_ivp and odeint (optimize/ivp_fn_entry.mojo), and through its `ivp_plan` the solver classes and ode
 (ode_solver_entry.mojo, ode_class_entry.mojo); sdeint and sdeint_vjp, their two functions. Each once per call. No state."""
-from checks.numerics import _nd_nan
-from core.fn_f5_shared import F5FloatPtr, f5_addr, f5_field, f5_floats, f5_shape_text, f5_singles
+from core.fn_f5_shared import F5FloatPtr, f5_addr, f5_field, f5_floats, f5_shape_text
 from core.host_parallel import host_parallelize
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray
+from core.width_words import unan
+from pkpd.width_steps import onumber, oword
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import (
@@ -79,19 +80,19 @@ def _time_first(mut plan: List[Float32], n: Int):
     plan[uh_in_slot(1)] = int_word(1)
 
 
-def stepper_tolerance(address: Int, form: Int, count: Int, value: Float64, n: Int, wrong: String,
-                      mut dst: List[Float32]) raises:
+def stepper_tolerance[W: DType, //](address: Int, form: Int, count: Int, value: Float64, n: Int, wrong: String,
+                                    mut dst: List[Scalar[W]]) raises:
     """One tolerance as n words: a number for every component (`form` 0), or one a component, `count` float64 at
-    `address`."""
+    `address`. W: the integration's word (pkpd/width_steps.mojo), as of every list below."""
     if form == 0:
         for _ in range(n):  # admission: the components
-            dst.append(Float32(value))
+            dst.append(oword[W](value))
         return
     if count != n:
         raise Error(wrong)
     var src = f5_floats(address)
     for i in range(n):  # admission: the components
-        dst.append(Float32(src[unsafe_offset=i]))
+        dst.append(oword[W](src[unsafe_offset=i]))
 
 
 def stepper_attribute(address: Int, shape: List[Int], ne: Int, name: String, where: String) raises -> List[Float64]:
@@ -119,52 +120,78 @@ def stepper_limits(terminal: List[Float64]) raises -> List[Float32]:
     return limits^
 
 
-def stepper_times(src: F5FloatPtr, shape: List[Int], t0: Float64, tf: Float64, name: String = "t_eval") raises -> List[Float32]:
-    """t_eval as float32 times since t0 (scipy's checks, in its words), or the argument `name` by the same checks."""
+def stepper_times[W: DType = DType.float32](src: F5FloatPtr, shape: List[Int], t0: Float64, tf: Float64,
+                                            name: String = "t_eval") raises -> List[Scalar[W]]:
+    """t_eval as times since t0 in the integration's word (scipy's checks, in its words), or the argument `name` by the same checks."""
     if len(shape) != 1:
         raise Error("ValueError: `" + name + "` must be 1-dimensional.")
     var low = min(t0, tf)
     var high = max(t0, tf)
-    var times = List[Float32](capacity=shape[0])
+    var times = List[Scalar[W]](capacity=shape[0])
     for k in range(shape[0]):  # admission: the times
         if not (src[unsafe_offset=k] >= low and src[unsafe_offset=k] <= high):
             raise Error("ValueError: Values in `" + name + "` are not within `t_span`.")
-        times.append(Float32(abs(src[unsafe_offset=k] - t0)))
+        times.append(oword[W](abs(src[unsafe_offset=k] - t0)))
     for k in range(1, shape[0]):  # admission: the times' order
         if (tf > t0 and src[unsafe_offset=k] <= src[unsafe_offset=k - 1]) or (tf < t0 and src[unsafe_offset=k] >= src[unsafe_offset=k - 1]):
             raise Error("ValueError: Values in `" + name + "` are not properly sorted.")
     return times^
 
 
-struct StepperClock(Copyable, Movable):
+#: the clock of a float32 integration
+comptime StepperClock = StepperTime[DType.float32]
+
+
+struct StepperTime[W: DType](Copyable, Movable):
     """The solver's time back to the caller's: t0 +- the time since t0, tf at the end."""
 
     var t0: Float64
     var tf: Float64
-    var span: Float32
+    var span: Scalar[Self.W]
 
     def __init__(out self, t0: Float64, tf: Float64):
         self.t0 = t0
         self.tf = tf
-        self.span = Float32(abs(tf - t0))
+        self.span = oword[Self.W](abs(tf - t0))
 
     @always_inline
-    def at(self, tl: Float32) -> Float64:
-        if tl == self.span:
+    def at(self, tl: Scalar[Self.W]) -> Float64:
+        if tl == self.span:  # (the same word: the last step ends on the span's own)
             return self.tf
-        return self.t0 + Float64(tl) if self.tf >= self.t0 else self.t0 - Float64(tl)
+        return self.t0 + onumber(tl) if self.tf >= self.t0 else self.t0 - onumber(tl)
 
 
-def stepper_states(states: List[Float32], reached: List[Int], shape: List[Int], B: Int, n: Int, m: Int,
-                   stored: Int) raises -> ResultArray:
+#: the schema's spelling of dtype='float64' in every stepper's request (0 None, 1 'float32')
+comptime STEPPER_FLOAT64 = 2
+
+
+@always_inline
+def stepper_dtype[W: DType]() -> Int:
+    """The MEMBER dtype of an answer's words W."""
+    return MEMBER_F64 if W == DType.uint64 else MEMBER_F32
+
+
+@always_inline
+def stepper_bytes[W: DType]() -> Int:
+    return 8 if W == DType.uint64 else 4
+
+
+@always_inline
+def stepper_words[W: DType](address: Int) -> MutPointer[Scalar[W], MutUntrackedOrigin]:
+    """The words W at a host address the call lends, or a field's (`f5_singles` and `f5_floats` over the word)."""
+    return MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=address)
+
+
+def stepper_states[W: DType, //](states: List[Scalar[W]], reached: List[Int], shape: List[Int], B: Int, n: Int, m: Int,
+                                 stored: Int) raises -> ResultArray:
     """scipy's y, (n, m) or (B, n, m): `states` holds `stored` rows of n words a trajectory, the first reached[b] of them
     written; the others are NaN."""
-    var field = f5_field("y", MEMBER_F32, shape, False)
+    var field = f5_field("y", stepper_dtype[W](), shape, False)
     var dst = f5_addr(field)
-    var gap = _nd_nan()
+    var gap = unan[W]()
 
     def pack(b: Int) {imm states, imm reached, imm dst, imm n, imm m, imm stored, imm gap}:
-        var y = f5_singles(dst).unsafe_offset(b * n * m)
+        var y = stepper_words[W](dst).unsafe_offset(b * n * m)
         for i in range(n):  # PACK: a row a component
             for k in range(m):  # PACK: the times, NaN where the state never came
                 y[unsafe_offset=i * m + k] = states[(b * stored + k) * n + i] if k < reached[b] else gap

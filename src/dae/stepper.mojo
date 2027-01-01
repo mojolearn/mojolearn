@@ -21,21 +21,25 @@ THE FIRST STEP is IDA's: the smaller of a thousandth of the interval and half a 
 Campbell and Petzold, Numerical Solution of Initial-Value Problems in Differential-Algebraic Equations, 5.2); first_step
 otherwise. The start is a consistent pair (dae/start_body.mojo).
 
+A RESET (lane S5a; optimize/hybrid_body.mojo) leaves a state that the algebraic equations need not hold: `settle` makes it a consistent pair at the event's own
+time, by the start's Newton iteration and in its sense (the differential components stay as the reset wrote them), and `anew` begins the method on that pair.
+
 KEPT: the stepper of a gradient's forward pass (dae/pull_body.mojo). A row then holds what the step was, not its interpolant:
 DK_OLD, DK_ORDER, DK_NEXT, DK_PRIOR, then for BDF the slope the step's equation was solved with (n), for Radau the state at its
 start and its stages Z (4 n). One thread, no allocation, no state."""
+from dae.start_body import DAE_START_OK, SB_S, dae_settled
 from dae.system import (
     DAE_ORDER, DAE_PRIOR, dae_evaluate, dae_load_args, dae_matrices, dae_residual, dae_scratch_head,
 )
 from optimize.dense_steps import ds_keep
-from optimize.ivp_body import IvpStepper
+from optimize.ivp_body import IvpStepper, event_values
 from optimize.stepper_field import stepper_args
-from optimize.words import IC_DIR, IV_ARGS, IV_NARGS
+from optimize.words import HYBRID_NO_START, IC_DIR, IN_LEN, IV_ARGS, IV_NARGS
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_fma, pk_m, pk_min, pk_q, pk_s, pk_sqrt
 from pkpd.codes import PK_METHOD_BDF
 from pkpd.ode_bodies import (
-    ImplicitSystem, PkOde, _bdf_alpha, _dot3, _radau_begin, _radau_c, _radau_ti0, _radau_ti1, _radau_ti2, bdf_begin, bdf_step_of,
-    radau_step_of,
+    ImplicitSystem, PK_ODE_OK, PkOde, _bdf_alpha, _dot3, _radau_begin, _radau_c, _radau_ti0, _radau_ti1, _radau_ti2, bdf_begin, bdf_step_of,
+    ode_eval, ode_layout, radau_step_of,
 )
 
 comptime _S6 = 2.449489742783178  # 6^(1/2), a compile-time word
@@ -201,7 +205,7 @@ struct DaeSystem[IMPLICIT: Bool, ASKS: Bool = False](ImplicitSystem):
 
 
 def _first_step(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, span: Float32) -> Float32:
-    """The module note's; o.first_step where the caller gives one."""
+    """The module note's; o.first_step where the caller gives one. `span`: how far the end lies."""
     if o.first_step > Float32(0):
         return pk_min(o.first_step, span)
     var n = o.n
@@ -222,6 +226,23 @@ struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](IvpSt
     trait's ASKS (dae/system.mojo's note; not with KEPT)."""
 
     comptime ASKS = Self.ASKED
+    comptime W = DType.float32
+    comptime DENSE = True
+
+    @staticmethod
+    @always_inline
+    def layout(n: Int, wb: Int, pivb: Int, rtol: Float32, max_step: Float32, first_step: Float32) -> PkOde:
+        return ode_layout[Self.M](n, wb, pivb, rtol, max_step, first_step)
+
+    @staticmethod
+    @always_inline
+    def value_at(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, tl: Float32, dst: FPtr, db: Int):
+        ode_eval[Self.M](o, ws, prm, pb, tl, dst, db)
+
+    @staticmethod
+    @always_inline
+    def events(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
+        event_values[Self.ASKED](prm, spec, n, ne, ws, e_at, y_at, t, dst)
 
     @staticmethod
     @always_inline
@@ -241,15 +262,40 @@ struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](IvpSt
             ws[unsafe_offset=o.f + i] = pk_m(along, y0[unsafe_offset=n + i])
         o.t0 = Float32(0)
         o.t = Float32(0)
-        o.t_old = Float32(0)
+        Self._begin(o, ws, prm, pb, spec, r_at, span)
+
+    @staticmethod
+    @always_inline
+    def _begin(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, span: Float32):
+        """The method at o.t on the consistent pair (ws[o.y ..], ws[o.f ..]), `span` before the end."""
+        o.t_old = o.t
         o.h_prev = Float32(0)
         o.h_abs = _first_step(o, ws, prm, pb, span)
+        o.lu_ok = False
         comptime if Self.M == PK_METHOD_BDF:
             bdf_begin(o, ws)
         else:
             _radau_begin(o, ws)
-        DaeSystem[Self.IMPLICIT, Self.ASKED].radau_matrices(o, ws, prm, pb, spec, r_at, o.y, Float32(0))
+        DaeSystem[Self.IMPLICIT, Self.ASKED].radau_matrices(o, ws, prm, pb, spec, r_at, o.y, o.t)
         o.njev += 1
+
+    @staticmethod
+    @always_inline
+    def settle(o: PkOde, ws: FPtr, iw: IPtr, prm: FPtr, spec: IPtr, spare: Int, t: Float32, y_at: Int) -> Int:
+        """The pair nearest to what the reset left that satisfies the equations (dae/start_body.mojo), from the slope of the last step's end: a reset writes
+        the differential components, and the algebraic ones follow."""
+        comptime assert not Self.ASKED and not Self.KEPT, "a call with resets has programs of its own, and no gradient"
+        if dae_settled[Self.IMPLICIT](prm, spec, ws.unsafe_offset(spare), iw.unsafe_offset(IN_LEN), t, ws.unsafe_offset(y_at),
+                                      ws.unsafe_offset(o.f)) != DAE_START_OK:
+            return HYBRID_NO_START
+        return PK_ODE_OK
+
+    @staticmethod
+    @always_inline
+    def anew(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, spare: Int, bound: Float32):
+        for i in range(o.n):
+            ws[unsafe_offset=o.f + i] = ws[unsafe_offset=spare + SB_S * o.n + i]
+        Self._begin(o, ws, prm, pb, spec, r_at, pk_s(bound, o.t))
 
     @staticmethod
     @always_inline

@@ -100,6 +100,8 @@ def dae_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
         return False
     if times < 0 and (call.in_shapes[y0_at].ndim != 1 or not rule_absent(doc, root, "events")):
         return False
+    if not (rule_absent(doc, root, "reset") and rule_absent(doc, root, "event_times")):
+        return False  # (the backward takes the steps of one integration, and a reset begins another)
     var dims = call.out_shape.dims()
     if times >= 0 and dims[len(dims) - 1] != call.in_shapes[times].count():
         return False  # (an event ended the solve before the last time)

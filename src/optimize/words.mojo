@@ -523,15 +523,18 @@ comptime IV_ASK_ROOM = 33    # the answer words of one of them
 comptime IV_ASK_LAST = 34    # 1: the programs take y before t, and a row's point stands so (odeint)
 comptime IV_ASK_POINT = 35   # the words of a row's point: t and y, and what a differential-algebraic system has behind them
 comptime IV_ASK_HEAD = 36    # the words before a state's asking scratch that a step changes and the next one reads (its dF/dy')
-# (37 to 39: lanes S10 and S2 of the same wave number theirs there)
-comptime IV_HYBRID = 40      # lane S5: 1: an event, or a time of event_times, resets the state (optimize/hybrid_body.mojo): IV_NE then
+comptime IV_WIDE = 37        # lane S10: 1: the call is in float64: y0, the float block, the answers and the workspace are 64-bit words
+                             # (optimize/ivp_body.mojo `WideStepper`); each place above then counts such words
+# (38 is lane S2's IV_STRIDE; 39 is free)
+comptime IV_HYBRID = 40     # lane S5: 1: an event, or a time of event_times, resets the state (optimize/hybrid_body.mojo): IV_NE then
                              # counts the scheduled times as one more event, the last, and a record has two rows an event
 comptime IV_RESET = 41       # the plan of the reset program (0: none; an event leaves the state as it is)
 comptime IV_RESET_SLOTS = 42 # the words one evaluation of it holds
 comptime IV_TIMED = 43       # the scheduled times (0: none), and where they stand, as times since t0, ascending
 comptime IV_TIMED_AT = 44
 comptime IV_TIMED_ROWS = 45  # 1: the reset program answers a row a scheduled time; 0: one for all of them
-comptime IV_LEN = 46
+comptime IV_RESET_SPARE = 46 # the words a new start takes behind the reset program's (a differential-algebraic system's consistent pair)
+comptime IV_LEN = 47
 #: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
 comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated
@@ -569,6 +572,7 @@ comptime VODE_CONVERGENCE = 13  # its corrector ten times, or at the shortest st
 # and why an integration with resets ended (lane S5; optimize/hybrid_body.mojo)
 comptime HYBRID_CROWDED = 14    # an event happened again at the time of its last reset: its times accumulate
 comptime HYBRID_NOT_FINITE = 15 # a reset answered a value that is not finite
+comptime HYBRID_NO_START = 16   # no state near a reset's satisfies the algebraic equations (dae/start_body.mojo)
 # ---- its float block's head
 comptime IC_T0 = 0
 comptime IC_DIR = 1         # 1, or -1 for an integration toward smaller times

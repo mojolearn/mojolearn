@@ -9,14 +9,23 @@ from core.host_parallel import host_parallelize
 from optimize.host.host_words import _f, _words32, _tasks
 from optimize.hybrid_body import hybrid_problem
 from optimize.hybrid_words import hybrid_ints, hybrid_words
-from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem
+from optimize.ivp_body import (
+    IvpStepper, ProgramStepper, WideStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem,
+)
 from optimize.linalg_body import PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
     IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_METHOD_LSODA, IV_DENSE, IVP_METHOD_VODE,
-    IV_ASKS, IV_CONTROL, IV_HYBRID, IV_PAIR, IV_RESET_SLOTS, IV_RESUME_ROUND,
+    IV_ASKS, IV_CONTROL, IV_HYBRID, IV_PAIR, IV_RESET_SLOTS, IV_RESET_SPARE, IV_RESUME_ROUND, IV_WIDE,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
+from pkpd.width_steps import WPtr
+
+
+@always_inline
+def _at[W: DType](addr: Int) -> WPtr[W]:
+    """`_f` over the word of the equations."""
+    return WPtr[W](unsafe_from_address=addr)
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
@@ -30,6 +39,14 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     ivp_run_host[M, ProgramStepper[M, OWN]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
 
 
+def _run_wide[M: Int](a: List[Int], p: List[Int]) raises:
+    """`_run` in float64."""
+    if p[IV_HYBRID] != 0:
+        ivp_run_host[M, WideStepper[M], True](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
+    else:
+        ivp_run_host[M, WideStepper[M]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
+
+
 def ivp_run_host[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: List[Int], work: Int) raises:
     """Operation 6 for the equations S by the method M (solve_ivp's; dae/run_host.mojo's). `work`: one state's operations a call,
     for the task count. RESETS: IV_HYBRID's loop (optimize/hybrid_body.mojo)."""
@@ -40,7 +57,7 @@ def ivp_run_host[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: L
     var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
     var ints = ivp_ints[S.ASKS](M, n, p[IV_NE])
     comptime if RESETS:
-        words += hybrid_words(p[IV_RESET_SLOTS])
+        words += hybrid_words(p[IV_RESET_SLOTS], p[IV_RESET_SPARE])
         ints += hybrid_ints(p[IV_NE])
     var states = p[IV_NT] * (n + p[IV_NOTES])
     var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
@@ -63,11 +80,13 @@ def ivp_run_host[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: L
             var fresh = True
             while start or fresh or Int(own[unsafe_offset=IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
                 comptime if RESETS:
-                    hybrid_problem[M](_f(y0).unsafe_offset(t * wide), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,
-                                      _f(yev).unsafe_offset(t * states), _f(rec).unsafe_offset(t * rows), start, fresh)
+                    hybrid_problem[M, S](_at[S.W](y0).unsafe_offset(t * wide), _at[S.W](prm), PI(unsafe_from_address=spec),
+                                         _at[S.W](ws).unsafe_offset(t * words), own, _at[S.W](yev).unsafe_offset(t * states),
+                                         _at[S.W](rec).unsafe_offset(t * rows), start, fresh)
                 else:
-                    stepper_problem[M, S](_f(y0).unsafe_offset(t * wide), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,
-                                          _f(yev).unsafe_offset(t * states), _f(rec).unsafe_offset(t * rows), start, fresh)
+                    stepper_problem[M, S](_at[S.W](y0).unsafe_offset(t * wide), _at[S.W](prm), PI(unsafe_from_address=spec),
+                                          _at[S.W](ws).unsafe_offset(t * words), own, _at[S.W](yev).unsafe_offset(t * states),
+                                          _at[S.W](rec).unsafe_offset(t * rows), start, fresh)
                 start = False
                 fresh = False
 
@@ -91,7 +110,16 @@ def ivp_run_host[M: Int, S: IvpStepper, RESETS: Bool = False](a: List[Int], p: L
 def optimize_ivp_host(a: List[Int], p: List[Int]) raises:
     """Operation 6 on the host: the integrations by p[IV_METHOD]."""
     var method = p[IV_METHOD]
-    if p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
+    if p[IV_WIDE] != 0:  # float64, as the device column (lane S10)
+        if method == PK_METHOD_RK45:
+            _run_wide[PK_METHOD_RK45](a, p)
+        elif method == PK_METHOD_RK23:
+            _run_wide[PK_METHOD_RK23](a, p)
+        elif method == PK_METHOD_DOP853:
+            _run_wide[PK_METHOD_DOP853](a, p)
+        else:
+            raise Error("optimize native ABI: operation 6 in float64 has no method " + String(method))
+    elif p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
         if method == PK_METHOD_RK45:
             _run[PK_METHOD_RK45, True](a, p)
         else:

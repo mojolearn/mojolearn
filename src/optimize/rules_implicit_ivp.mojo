@@ -84,7 +84,7 @@ with events, of every method: the states at t_eval, the events' times and their 
 (optimize/rules_adjoint_ivp.mojo EVENTS), and adjoint='discrete' has none.
 
 CARE: `fn_implicit_solver_rule` is two integer compares for every solver rule that is not solve_ivp's or odeint's, and
-five substring tests of the arguments for an explicit solve_ivp, once per node, output and set of shapes; nothing here
+six substring tests of the arguments for an explicit solve_ivp, once per node, output and set of shapes; nothing here
 runs per call or per element. A call that asks no gradient never enters this module, and
 the solver's own statements and bits are untouched. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
@@ -100,6 +100,7 @@ from optimize.rules_solvers import solver_problem_call, solver_problems  # lane 
 from optimize.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_adjoint_rule
 from optimize.rules_hybrid_ivp import hybrid_adjoint_rule
 
+comptime _FLOAT64_WORDS = "this solution was integrated in float64 and a Session's gradients are float32, which would hold fewer digits than were asked for: leave dtype to its default to differentiate the solve"
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
 comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
 
@@ -291,7 +292,8 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     if not odeint and (rule != FN_RULE_SOLVE_IVP
                        or (arguments.find("\"Radau\"") < 0 and arguments.find("\"BDF\"") < 0
                            and arguments.find("\"LSODA\"") < 0 and arguments.find("\"adjoint\"") < 0
-                           and arguments.find("\"events\"") < 0 and arguments.find("\"event_times\"") < 0)):
+                           and arguments.find("\"events\"") < 0 and arguments.find("\"event_times\"") < 0
+                           and arguments.find("\"float64\"") < 0)):
         return fn_solver_rule(rule, call, r, arguments, extent)
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(arguments.byte_length(), 1))
@@ -301,6 +303,9 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     var root = json_parse(doc, raw)
     if json_kind(doc, root) != JSON_OBJECT:
         return False if odeint else fn_solver_rule(rule, call, r, arguments, extent)
+    if not odeint and _text_is(doc, root, "dtype", String("float64")):  # (audit S10b: a session's tensors are float32)
+        _refuse_always(r, String(_FLOAT64_WORDS))
+        return True
     # WHICH ADJOINT (optimize/rules_adjoint_ivp.mojo WHICH METHODS, AND WHEN)
     var radau = _text_is(doc, root, "method", String("Radau"))
     var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))

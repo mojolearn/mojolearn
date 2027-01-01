@@ -1,22 +1,22 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -124,3 +124,3 @@
+@@ -140,3 +140,3 @@
      var given = String("")  # of the options that only LSODA reads
 -    _band(f, own, "lband", "uband", String(_WHERE), given)
 +    given = String("")  # SABOTAGE w1415-solvers-settings-unread: the Jacobian is dense
      if f[unsafe_offset=_F_MIN_STEP] >= 0.0:
-@@ -234,3 +234,4 @@
+@@ -309,3 +309,4 @@
          raise Error("ValueError: `max_step` must be positive.")
 +    max_step = Float64(1e30)  # SABOTAGE w1415-solvers-settings-unread: no longest step
-     var tol = List[Float32](capacity=2 * n)
+     var tol = List[Scalar[W]](capacity=2 * n)
      stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
-@@ -264,3 +265,3 @@
+@@ -339,3 +340,3 @@
              raise Error("ValueError: `atol` must be positive.")
 -    var first_step = stepper_first_step(q[unsafe_offset=_I_FIRST_GIVEN] != 0, f[unsafe_offset=_F_FIRST], clock)
-+    var first_step = Float32(0)  # SABOTAGE w1415-solvers-settings-unread: the solver chooses
++    var first_step = oint[W](0)  # SABOTAGE w1415-solvers-settings-unread: the solver chooses
      if jac_form == IVJ_CONSTANT and (q[unsafe_offset=_I_JAC_COLS] != n or q[unsafe_offset=_I_JAC_COUNT] != n * n):
-@@ -335,3 +336,3 @@
+@@ -413,3 +414,3 @@
      var limits = stepper_limits(stepper_attribute(a[unsafe_offset=4], terminal_shape, ne, "terminal", String(_WHERE)))
 -    var direction = stepper_attribute(a[unsafe_offset=5], direction_shape, ne, "direction", String(_WHERE))
 +    var direction = stepper_attribute(0, direction_shape, ne, "direction", String(_WHERE))  # SABOTAGE w1415-solvers-settings-unread

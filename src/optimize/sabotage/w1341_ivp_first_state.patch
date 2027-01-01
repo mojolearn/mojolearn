@@ -1,22 +1,21 @@
 diff --git a/optimize/host/host_ivp.mojo b/optimize/host/host_ivp.mojo
 --- a/optimize/host/host_ivp.mojo
 +++ b/optimize/host/host_ivp.mojo
-@@ -68,5 +68,5 @@
+@@ -86,4 +86,4 @@
                  else:
--                    stepper_problem[M, S](_f(y0).unsafe_offset(t * wide), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,
-+                    stepper_problem[M, S](_f(y0).unsafe_offset(0 * wide), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,  # SABOTAGE w1341-ivp-first-state (lane w1341): every state of a batch starts from the first one's numbers
-                                           _f(yev).unsafe_offset(t * states), _f(rec).unsafe_offset(t * rows), start, fresh)
-                 start = False
-                 fresh = False
+-                    stepper_problem[M, S](_at[S.W](y0).unsafe_offset(t * wide), _at[S.W](prm), PI(unsafe_from_address=spec),
++                    stepper_problem[M, S](_at[S.W](y0).unsafe_offset(0 * wide), _at[S.W](prm), PI(unsafe_from_address=spec),  # SABOTAGE w1341-ivp-first-state (lane w1341): every state of a batch starts from the first one's numbers
+                                           _at[S.W](ws).unsafe_offset(t * words), own, _at[S.W](yev).unsafe_offset(t * states),
+                                           _at[S.W](rec).unsafe_offset(t * rows), start, fresh)
 diff --git a/optimize/device_ivp.mojo b/optimize/device_ivp.mojo
 --- a/optimize/device_ivp.mojo
 +++ b/optimize/device_ivp.mojo
-@@ -60,7 +60,7 @@
-                             yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))),
-                             rec.unsafe_offset(t * row), t, start != Int32(0), fresh != Int32(0))
+@@ -98,7 +98,7 @@
+                             rebind[PF](yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES])))),
+                             rebind[PF](rec.unsafe_offset(t * row)), t, start != Int32(0), fresh != Int32(0))
      else:
--        stepper_problem[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
-+        stepper_problem[M, S](y0, prm, spec, ws.unsafe_offset(t * words),  # SABOTAGE w1341-ivp-first-state (lane w1341): every state of a batch starts from the first one's numbers
+-        stepper_problem[M, S, STARTS](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
++        stepper_problem[M, S, STARTS](y0, prm, spec, ws.unsafe_offset(t * words),  # SABOTAGE w1341-ivp-first-state (lane w1341): every state of a batch starts from the first one's numbers
                                iw.unsafe_offset(t * ivp_ints(M, n, ne)),
                                yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
                                fresh != Int32(0))
