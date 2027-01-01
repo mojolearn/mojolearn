@@ -304,7 +304,7 @@ def _device_nd[E: Exec & Movable & Deinitable](
     executor (one OP_COPY, no host read) into a session tensor of `shape`.
     The same words as the host upload."""
     var count = rows * row
-    var buf = s.ex.alloc(count)
+    var buf = s.ex.alloc_unfilled(count)
     var a = Args()
     a.p0 = FP(unsafe_from_address=x)
     a.p1 = buf
@@ -332,10 +332,13 @@ def _proba_canon(dst: Int, n: Int):
 def _download_params[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], params: List[Int], addresses: List[Int], first: Int,
 ) raises:
+    var dsts = List[FP](capacity=len(params))
     for i in range(len(params)):  # driver-loop: over parameter arrays (model structure)
-        s.download(params[i], FP(unsafe_from_address=addresses[first + i]))
-        # the trained weights are computed floats: the one NaN word on every column (_proba_canon)
-        comptime if NAN_CANON_ON:
+        dsts.append(FP(unsafe_from_address=addresses[first + i]))
+    s.download_all(params, dsts)  # (one wait for all of them)
+    # the trained weights are computed floats: the one NaN word on every column (_proba_canon)
+    comptime if NAN_CANON_ON:
+        for i in range(len(params)):  # driver-loop: over parameter arrays (model structure)
             var slot = s._slot(params[i])
             _proba_canon(addresses[first + i], s.rows[slot] * s.cols[slot])
 
