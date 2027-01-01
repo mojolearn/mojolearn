@@ -1,5 +1,5 @@
 classdef ParameterGrid < mojolearn.Model
-%PARAMETERGRID  Grid of parameter combinations, iterated as dicts.
+%PARAMETERGRID  Grid of parameter combinations, iterated as dicts on the host.
 %
 %   m = mojolearn.ParameterGrid(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

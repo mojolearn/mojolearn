@@ -1,5 +1,5 @@
 function varargout = relative_risk(varargin)
-%RELATIVE_RISK  Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.
+%RELATIVE_RISK  Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. The ratio of four counts is formed on the host. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.
 %   [relative_risk, exposed_cases, exposed_total, control_cases, control_total] = mojolearn.stats.contingency.relative_risk(exposed_cases, exposed_total, control_cases, control_total, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     exposed_cases: The cases among the exposed (int, required).

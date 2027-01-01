@@ -1,5 +1,5 @@
 classdef MixedLM < mojolearn.Model
-%MIXEDLM  Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
+%MIXEDLM  Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 %
 %   m = mojolearn.MixedLM(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -47,7 +47,7 @@ class ChainedScheduler(_Estimator):
     """The optimizer this schedule steps."""
 
 class ConstantLR(_Estimator):
-    """Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32)."""
+    """Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32."""
 
     factor: Float
     total_iters: Int
@@ -104,7 +104,7 @@ class ConstantWithWarmupLR(_Estimator):
     """The optimizer this schedule steps."""
 
 class CosineAnnealingLR(_Estimator):
-    """The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32)."""
+    """The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32."""
 
     T_max: Float
     eta_min: Float
@@ -129,7 +129,7 @@ class CosineAnnealingLR(_Estimator):
     """The optimizer this schedule steps."""
 
 class CosineAnnealingWarmRestarts(_Estimator):
-    """Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32)."""
+    """Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32."""
 
     T_0: Int
     T_mult: Int
@@ -155,7 +155,7 @@ class CosineAnnealingWarmRestarts(_Estimator):
     """The optimizer this schedule steps."""
 
 class CyclicLR(_Estimator):
-    """Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum."""
+    """Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum."""
 
     base_lr: Float | None
     max_lr: Float
@@ -189,7 +189,7 @@ class CyclicLR(_Estimator):
     """The optimizer this schedule steps."""
 
 class ExponentialLR(_Estimator):
-    """Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32."""
+    """Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32."""
 
     gamma: Float
     def __init__(self, optimizer: Estimator, gamma: Float, last_epoch: Int = ...) -> None: ...
@@ -231,7 +231,7 @@ class LambdaLR(_Estimator):
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class LinearLR(_Estimator):
-    """Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32)."""
+    """Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32."""
 
     start_factor: Float
     end_factor: Float
@@ -257,7 +257,7 @@ class LinearLR(_Estimator):
     """The optimizer this schedule steps."""
 
 class MultiStepLR(_Estimator):
-    """The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch."""
+    """The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch."""
 
     milestones: Sequence[Any] | tuple[Any, ...] | Int
     gamma: Float
@@ -292,7 +292,7 @@ class MultiplicativeLR(_Estimator):
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class OneCycleLR(_Estimator):
-    """The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum."""
+    """The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum."""
 
     max_lr: Float
     epochs: Int | None
@@ -338,7 +338,7 @@ class OneCycleLR(_Estimator):
     """As given."""
 
 class PolynomialLR(_Estimator):
-    """Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32)."""
+    """Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32."""
 
     total_iters: Int
     power: Float
@@ -413,7 +413,7 @@ class SequentialLR(_Estimator):
     """The optimizer this schedule steps."""
 
 class StepLR(_Estimator):
-    """Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32."""
+    """Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32."""
 
     step_size: Int
     gamma: Float

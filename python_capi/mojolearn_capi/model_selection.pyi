@@ -415,7 +415,7 @@ class LeavePOut(_Estimator):
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class ParameterGrid(_Estimator):
-    """Grid of parameter combinations, iterated as dicts."""
+    """Grid of parameter combinations, iterated as dicts on the host."""
 
     param_grid: Mapping[str, Any] | Sequence[Mapping[str, Any]]
     def __init__(self, param_grid: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> None: ...
@@ -429,7 +429,7 @@ class ParameterGrid(_Estimator):
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class ParameterSampler(_Estimator):
-    """Random sample of parameter combinations, iterated as dicts."""
+    """Random sample of parameter combinations, iterated as dicts on the host."""
 
     param_distributions: Mapping[str, Any] | Sequence[Mapping[str, Any]]
     n_iter: Int

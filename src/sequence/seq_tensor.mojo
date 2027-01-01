@@ -31,8 +31,17 @@ from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 
 struct _SeqTensorPool(Defaultable, Movable):
-    #: one buffer per handle (a 1-float placeholder for a free handle)
-    var bufs: List[DeviceBuffer[DType.float32]]
+    #: V4 (lane w1439; the design: ~/mojolearn-evidence/w1421/design_optimizer_pool.md sections 2 and 3, corrected by audit
+    #: w1437): a handle is a SLICE of an ARENA. `seq_tensor_alloc` makes an arena of one handle (one buffer, as V3's);
+    #: `seq_tensor_alloc_many` makes one arena for several handles, one behind another with no gap, so that an optimizer's
+    #: step over them is one run (sequence/opt_resident.mojo `_run_from`: tensors whose ends touch).
+    #: The owners, one per arena (a 1-float placeholder for a closed arena)
+    var arenas: List[DeviceBuffer[DType.float32]]
+    #: per arena: the handles still open in it (0: the arena is closed and its place may be taken)
+    var opened: List[Int]
+    #: per handle: its arena, and its first float there
+    var of: List[Int]
+    var at: List[Int]
     #: floats per handle (0 marks a free handle)
     var n: List[Int]
     #: per handle: a kernel may have written its cells (THE COMPUTED WORD, below)
@@ -43,7 +52,10 @@ struct _SeqTensorPool(Defaultable, Movable):
     var lock: List[Int64]
 
     def __init__(out self):
-        self.bufs = List[DeviceBuffer[DType.float32]]()
+        self.arenas = List[DeviceBuffer[DType.float32]]()
+        self.opened = List[Int]()
+        self.of = List[Int]()
+        self.at = List[Int]()
         self.n = List[Int]()
         self.computed = List[Bool]()
         self.lock = List[Int64](length=1, fill=Int64(0))
@@ -58,9 +70,12 @@ struct _SeqTensorPool(Defaultable, Movable):
 # copies only, until a kernel is handed its device address: `seq_tensor_ptr` / `seq_tensor_view` are the only two
 # ways out of this file, and each sets the word. Upload over the whole tensor clears it. The download canonicalizes
 # exactly the handles whose word is set: computed results are unchanged, uploaded words are the same bytes on every column. Per call: one Bool store or load, never a pass over cells.
-# (V2: the pool gained a field; an image of another layout must not share the slot. V3: the lock word.)
-comptime _SEQ_TENSOR_NAME = "MojolearnXSequenceTensorsIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceTensorsFastV3"
-comptime _SEQ_TENSORS = SharedSlot[_SeqTensorPool, _SEQ_TENSOR_NAME, 3]
+# (V2: the pool gained a field; an image of another layout must not share the slot. V3: the lock word. V4: arenas and
+# slices, lane w1439.)
+# A LOAD WIDER THAN ONE FLOAT from a handle's address must walk a scalar head to its own boundary by the address itself
+# (sequence/ops.mojo `sumsq_fold` does): a slice begins at any float of its arena, aligned to 4 bytes and no more.
+comptime _SEQ_TENSOR_NAME = "MojolearnXSequenceTensorsIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceTensorsFastV4"
+comptime _SEQ_TENSORS = SharedSlot[_SeqTensorPool, _SEQ_TENSOR_NAME, 4]
 
 
 def _lock_of(pool: MutPointer[_SeqTensorPool, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
@@ -98,7 +113,7 @@ def _sub_buffer(h: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
     try:
         if _count_locked(pool, h) < n:
             raise Error("seq_tensor: handle " + String(h) + " is not open")
-        return pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+        return pool[].arenas[pool[].of[h - 1]].create_sub_buffer[DType.float32](pool[].at[h - 1], n)
     finally:
         shared_slot_unlock(lock)
 
@@ -114,7 +129,8 @@ def seq_tensor_ptr(h: Int, n: Int, what: String) raises -> FP:
     shared_slot_lock(lock)
     # a kernel is handed the cells: they may be computed from here on (THE COMPUTED WORD)
     pool[].computed[h - 1] = True
-    var address = Int(pool[].bufs[h - 1].unsafe_ptr())
+    # (V4: the arena's address and the slice's place in it: one addition more than V3's, under the same lock)
+    var address = Int(pool[].arenas[pool[].of[h - 1]].unsafe_ptr()) + 4 * pool[].at[h - 1]
     shared_slot_unlock(lock)
     return FP(unsafe_from_address=address)
 
@@ -163,49 +179,191 @@ def seq_tensor_disown(handles: List[Int]) raises:
     var lock = _lock_of(pool)
     shared_slot_lock(lock)
     for k in range(len(handles)):  # small-loop(the call's tensors)
+        if pool[].n[handles[k] - 1] != 0:
+            pool[].opened[pool[].of[handles[k] - 1]] = 0  # (an adopted tensor is an arena of its own: its place is free)
         pool[].n[handles[k] - 1] = 0
         pool[].computed[handles[k] - 1] = False
     shared_slot_unlock(lock)
 
 
 def _place(var buf: DeviceBuffer[DType.float32], n: Int) raises -> Int:
-    """`buf` of `n` floats in a free slot of the pool (or a new one); its handle."""
+    """`buf` of `n` floats as an arena of one handle, in a free place of the pool (or a new one); its handle."""
+    var one: List[Int] = [n]
+    var made = _place_many(buf^, one)
+    return made[0]
+
+
+def _place_many(var buf: DeviceBuffer[DType.float32], sizes: List[Int]) raises -> List[Int]:
+    """`buf` as one ARENA whose slices are `sizes` floats each, one behind another with no gap: the arena in the lowest
+    closed place (or a new one), each slice the lowest free handle (or a new one). The handles, in `sizes`' order."""
+    var made = List[Int](capacity=len(sizes))
     var pool = _pool()
     var lock = _lock_of(pool)
     shared_slot_lock(lock)
-    var h = -1
-    for j in range(len(pool[].n)):  # small-loop(pool: resident tensor handles): free handle slot search, no data
-        if pool[].n[j] == 0 and h < 0:
-            h = j
-    if h < 0:
-        pool[].bufs.append(buf^)
-        pool[].n.append(n)
-        pool[].computed.append(False)
-        h = len(pool[].n) - 1
+    var a = -1
+    for j in range(len(pool[].opened)):  # small-loop(pool: the arenas): closed arena search, no data
+        if pool[].opened[j] == 0 and a < 0:
+            a = j
+    if a < 0:
+        pool[].arenas.append(buf^)
+        pool[].opened.append(len(sizes))
+        a = len(pool[].opened) - 1
     else:
-        pool[].bufs[h] = buf^
-        pool[].n[h] = n
-        pool[].computed[h] = False
+        pool[].arenas[a] = buf^
+        pool[].opened[a] = len(sizes)
+    var first = 0
+    var look = 0
+    for k in range(len(sizes)):  # small-loop(the arena's slices): a free handle each, no data
+        var h = -1
+        while look < len(pool[].n) and h < 0:  # small-loop(pool: resident tensor handles): free handle search
+            if pool[].n[look] == 0:
+                h = look
+            look += 1
+        if h < 0:
+            pool[].of.append(a)
+            pool[].at.append(first)
+            pool[].n.append(sizes[k])
+            pool[].computed.append(False)
+            h = len(pool[].n) - 1
+        else:
+            pool[].of[h] = a
+            pool[].at[h] = first
+            pool[].n[h] = sizes[k]
+            pool[].computed[h] = False
+        made.append(h + 1)
+        first += sizes[k]
     shared_slot_unlock(lock)
-    return h + 1
+    return made^
+
+
+def seq_tensor_alloc_many(sizes: List[Int], zero: Bool) raises -> List[Int]:
+    """Several resident tensors in ONE allocation (lane w1439): tensor k of sizes[k] >= 1 floats, one behind another, so
+    that a step of an optimizer over them in this order is one run, and one wait frees them (`seq_tensor_free_many`).
+    `zero` fills all of them with +0.0 by one fill. The handles, in order. The memory goes back when the LAST of them is
+    freed: a caller that keeps one keeps the allocation."""
+    var total = 0
+    for k in range(len(sizes)):  # small-loop(the call's tensors)
+        if sizes[k] < 1:
+            raise Error("seq_tensor_alloc_many: every size must be >= 1")
+        total += sizes[k]
+    if total < 1:
+        raise Error("seq_tensor_alloc_many: at least one tensor")
+    var ctx = sequence_ctx()
+    var buf = ctx.enqueue_create_buffer[DType.float32](total)
+    if zero:
+        buf.enqueue_fill(Float32(0.0))
+    return _place_many(buf^, sizes)
+
+
+def _close(handles: List[Int]) raises:
+    """Close every open handle of `handles` under ONE lock; an arena whose last handle this closes is given back, after
+    ONE wait for all of them (a queued launch may still read the memory) and outside the lock. A close that empties no
+    arena waits for nothing: nothing is given back. While its owner is being given back an arena's count is -1: its
+    place is not taken until the owner has left it. A handle that is not open is passed over."""
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    var emptied = List[Int]()
+    shared_slot_lock(lock)
+    for k in range(len(handles)):  # small-loop(the call's tensors)
+        var h = handles[k]
+        if _count_locked(pool, h) == 0:
+            continue
+        var a = pool[].of[h - 1]
+        pool[].n[h - 1] = 0
+        pool[].computed[h - 1] = False
+        pool[].opened[a] -= 1
+        if pool[].opened[a] == 0:
+            pool[].opened[a] = -1
+            emptied.append(a)
+    shared_slot_unlock(lock)
+    if len(emptied) == 0:
+        return
+    var ctx = sequence_ctx()
+    ctx.synchronize()
+    for k in range(len(emptied)):  # small-loop(the arenas this call emptied)
+        var placeholder = ctx.enqueue_create_buffer[DType.float32](1)
+        shared_slot_lock(lock)
+        swap(pool[].arenas[emptied[k]], placeholder)
+        pool[].opened[emptied[k]] = 0
+        shared_slot_unlock(lock)
+        _ = placeholder^  # the freed buffer released after the lock
 
 
 def seq_tensor_free(h: Int) raises -> Int:
-    """Release a handle (after the queue drains: a queued launch may still
-    read its buffer). Returns h."""
+    """Release a handle. Its memory is given back when it is its allocation's last open handle, after the queue drains
+    (a queued launch may still read it); a handle of `seq_tensor_alloc` is always that. Returns h."""
     _ = _tensor(h)
-    var ctx = sequence_ctx()
-    ctx.synchronize()
-    var placeholder = ctx.enqueue_create_buffer[DType.float32](1)
+    var one: List[Int] = [h]
+    _close(one)
+    return h
+
+
+def seq_tensor_free_many(handles: List[Int]) raises:
+    """Release several handles with ONE wait at most (lane w1439): every handle must be open."""
+    for k in range(len(handles)):  # small-loop(the call's tensors)
+        _ = _tensor(handles[k])
+    _close(handles)
+
+
+def seq_tensor_span(handles: List[Int]) raises -> List[Int]:
+    """Whether open `handles` are slices of ONE arena that lie one behind another in this order (lane w1439): [the
+    arena's number, the first float of the first, the floats in all], or [-1, 0, 0] where they are not. One lock for
+    the whole list. Two adopted tensors are never one arena, even where their addresses touch."""
+    var apart: List[Int] = [-1, 0, 0]
+    if len(handles) == 0:
+        return apart^
     var pool = _pool()
     var lock = _lock_of(pool)
     shared_slot_lock(lock)
-    swap(pool[].bufs[h - 1], placeholder)
-    pool[].n[h - 1] = 0
-    pool[].computed[h - 1] = False
+    var arena = -1
+    var first = 0
+    var count = 0
+    var joined = True
+    for k in range(len(handles)):  # small-loop(the call's tensors)
+        var h = handles[k]
+        if _count_locked(pool, h) == 0:
+            joined = False
+            break
+        if k == 0:
+            arena = pool[].of[h - 1]
+            first = pool[].at[h - 1]
+        elif pool[].of[h - 1] != arena or pool[].at[h - 1] != first + count:
+            joined = False
+            break
+        count += pool[].n[h - 1]
     shared_slot_unlock(lock)
-    _ = placeholder^  # the freed buffer released after the lock
-    return h
+    if not joined:
+        return apart^
+    var span: List[Int] = [arena, first, count]
+    return span^
+
+
+def seq_tensor_upload_many(handles: List[Int], addresses: List[Int], sizes: List[Int]) raises:
+    """The caller's arrays into several handles, whole (sizes[k] floats at addresses[k] into handles[k], which holds
+    exactly that many), with ONE wait for all of them (lane w1439; `seq_tensor_upload` waits a tensor). The caller's
+    arrays may change once this returns."""
+    var ctx = sequence_ctx()
+    var views = List[DeviceBuffer[DType.float32]](capacity=len(handles))
+    try:
+        for k in range(len(handles)):  # small-loop(the call's tensors): a queued copy each
+            var have = _tensor(handles[k])
+            if sizes[k] != have:
+                raise Error("seq_tensor_upload_many: tensor " + String(k) + " holds " + String(have)
+                            + " floats, the array given holds " + String(sizes[k]))
+            if addresses[k] == 0:
+                raise Error("seq_tensor_upload: null host buffer")
+            views.append(_sub_buffer(handles[k], have))
+            ctx.enqueue_copy(dst_buf=views[k], src_ptr=FP(unsafe_from_address=addresses[k]))
+    finally:
+        # (on the way out of a refusal too: a queued copy still reads the caller's array)
+        ctx.synchronize()
+    _ = len(views)  # the views are held past the wait
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
+    for k in range(len(handles)):  # small-loop(the call's tensors): every cell is the caller's word again
+        pool[].computed[handles[k] - 1] = False
+    shared_slot_unlock(lock)
 
 
 def seq_tensor_upload(h: Int, a: Int, n: Int) raises -> Int:

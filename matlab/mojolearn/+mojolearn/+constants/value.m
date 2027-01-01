@@ -1,5 +1,5 @@
 function varargout = value(varargin)
-%VALUE  The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+%VALUE  The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values, a table read on the host. Example: value('elementary charge') is 1.602176634e-19.
 %   [value] = mojolearn.constants.value(key, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     key: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it (str, required).

@@ -1,5 +1,5 @@
 classdef PolynomialLR < mojolearn.Model
-%POLYNOMIALLR  Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
+%POLYNOMIALLR  Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.
 %
 %   m = mojolearn.PolynomialLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

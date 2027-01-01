@@ -1,9 +1,9 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -637,4 +637,4 @@
-     operands.append(z)
--    operands.append(cotangent)
-+    operands.append(_constant(q, 1, Float32(1.0)))  # SABOTAGE w1418-joined-pull-seeded-one (lane w1418): the one pull of several inputs reads the cotangent 1, not the caller's
-     var pulled = _pull_put(q, joined, joined.n_in - 1, operands)
-     for j in range(len(asked)):  # small-loop(the asked inputs: its piece of the answer, in its own shape)
+@@ -848,4 +848,4 @@
+         operands.append(z)
+-        operands.append(cotangent)
++        operands.append(_constant(q, 1, Float32(1.0)))  # SABOTAGE w1418-joined-pull-seeded-one (lane w1418): the one pull of several inputs reads the cotangent 1, not the caller's
+         var w = pull_words(joined, joined.n_in - 1, 0, m)
+         line = program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1])

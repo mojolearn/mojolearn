@@ -15,7 +15,8 @@ from std.memory import unsafe_memcpy
 from control.traj_body import TrajectoryBody
 from control.traj_cells import sweep_slots
 from control.words import (
-    CH_LOWER, CH_UPPER, CT_BOUNDS, CT_PRICED, CW_HIBAR, CW_LOBAR, CW_PRICE, CW_PUSH,
+    CH_LOWER, CH_UPPER, CI_GIVEN, CT_BOUNDS, CT_PICK_GAPS, CT_PRICED, CT_ROLL_GAPS, CT_SWEEP_GAPS, CT_TAKE_GAPS, CW_GAP, CW_HIBAR, CW_LOBAR, CW_PRICE,
+    CW_PUSH, CW_TOLL,
     CI_B, CI_BOUNDED, CI_FAILED, CI_HELD, CI_K, CI_M, CI_N, CI_ROWS, CI_STATE, CI_STEPS, CI_T, CI_TRIES, CI_TURNS, CI_WORDS, CK_COST, CK_DYNAMICS,
     CK_END, CM_EPS, CM_WORDS, CS_LIMIT, CS_RUNNING, CT_ADJOINT, CT_AIM, CT_CARRY, CT_COPY, CT_COSTATE, CT_CURVE_ASK, CT_CURVE_TAKE, CT_FILL, CT_FORWARD,
     CT_JACOBIAN, CT_KEEP, CT_NARROW, CT_PARTS, CT_PICK, CT_POINT_ASK, CT_POINT_TAKE, CT_REACH, CT_RECALL, CT_ROLL, CT_SECOND, CT_SHARE_ASK,
@@ -53,6 +54,8 @@ struct TrajectoryAsk(Movable):
     var steps: Int       # the closed loop's; 0: one plan
     var bounded: Bool
     var second: Bool     # DDP: the dynamics' second derivatives shape the steps too
+    var gaps: Bool       # multiple shooting: a plan's stages need not join until the end
+    var given: Bool      # and the states it starts from are given
     var turns: Int       # the most iterations of a plan
     var eps: Float64
     var decay: Float64
@@ -77,6 +80,8 @@ struct TrajectoryAsk(Movable):
         self.steps = 0
         self.bounded = False
         self.second = False
+        self.gaps = False
+        self.given = False
         self.turns = 0
         self.eps = 0.0
         self.decay = 0.5
@@ -174,6 +179,10 @@ struct TrajectoryRun(Movable):
         spec[CW_UA] = plot.take(ask.tries * B * T * m)
         spec[CW_JA] = plot.take(ask.tries * B)
         spec[CW_LAM] = plot.take(stages * n)
+        if ask.gaps:
+            spec[CW_GAP] = plot.take(B * T * n)
+            spec[CW_TOLL] = plot.take(2 * B)
+            spec[CI_GIVEN] = 1 if ask.given else 0
         if ask.gradient:
             spec[CW_ASK] = plot.take(stages * z)
             spec[CW_DZ] = plot.take(stages * z)
@@ -260,7 +269,8 @@ struct TrajectoryRun(Movable):
 
     def spread(mut self, address: Int, count: Int, there: Bool, to: Int, total: Int) raises:
         """`load` of `count` numbers that repeat over the `total` words from place `to` on. (They pass through the words of the trajectories
-        tried, which nothing holds before the first one.)"""
+        tried, their costs and the costates, which lie one behind the other and which nothing holds before the first one: room for a plan's
+        states as for its controls.)"""
         if count == total:
             self.load(address, count, there, to)
             return
@@ -350,12 +360,18 @@ struct TrajectoryRun(Movable):
         var control = self.ask.m * (2 * self.ask.n + 4)
         if not self.ask.asked:
             var slots = max(self.ask.slots[CK_COST], max(self.ask.slots[CK_END], self.ask.slots[CK_DYNAMICS]))
-            self._each[CT_ROLL](units, slots, T * (self._program_work() + control), step, 0, T - 1, a4)
+            if self.ask.gaps:
+                self._each[CT_ROLL_GAPS](units, slots, T * (self._program_work() + control), step, 0, T - 1, a4)
+            else:
+                self._each[CT_ROLL](units, slots, T * (self._program_work() + control), step, 0, T - 1, a4)
             return
         for stage in range(T):  # driver-loop: over the stages, each from the one before
             self.run.run[CT_AIM](units, units * control, StepInts(0, step, stage, 0, a4))
             self._replayed[CT_POINT_ASK, CT_POINT_TAKE](CK_COST, units, 1, False, step, stage, 0, a4, CK_COST)
-            self._replayed[CT_POINT_ASK, CT_POINT_TAKE](CK_DYNAMICS, units, 1, False, step, stage, 0, a4, CK_DYNAMICS)
+            if self.ask.gaps:
+                self._replayed[CT_POINT_ASK, CT_TAKE_GAPS](CK_DYNAMICS, units, 1, False, step, stage, 0, a4, CK_DYNAMICS)
+            else:
+                self._replayed[CT_POINT_ASK, CT_POINT_TAKE](CK_DYNAMICS, units, 1, False, step, stage, 0, a4, CK_DYNAMICS)
         if self._has_end():
             self._replayed[CT_POINT_ASK, CT_POINT_TAKE](CK_END, units, 1, False, step, T, 0, a4, CK_END)
 
@@ -409,7 +425,10 @@ struct TrajectoryRun(Movable):
         var T = self.ask.horizon
         var copied = (T + 1) * (self.ask.n + self.ask.m)
         self._roll(step, True)
-        self._problems[CT_PICK](copied, 0, 0, 1)
+        if self.ask.gaps:
+            self._problems[CT_PICK_GAPS](copied, 0, 0, 1)
+        else:
+            self._problems[CT_PICK](copied, 0, 0, 1)
         for _ in range(self.ask.turns):  # driver-loop: over the iterations
             if not self._going():
                 return
@@ -420,6 +439,11 @@ struct TrajectoryRun(Movable):
                     self._problems[CT_VALUES](self.ask.n, 0, stage)
                     self._second(CK_DYNAMICS, step, stage, 0)
                     self._sweep[CT_SWEEP](stage, stage)
+            elif self.ask.gaps:
+                self._sweep[CT_SWEEP_GAPS](T - 1, 0)
+                self._roll(step, False)
+                self._problems[CT_PICK_GAPS](copied, 1)
+                continue
             else:
                 self._sweep[CT_SWEEP](T - 1, 0)
             self._roll(step, False)

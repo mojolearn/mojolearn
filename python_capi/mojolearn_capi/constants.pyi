@@ -628,7 +628,7 @@ def unit(key: str) -> NDArray:
     """The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number."""
 
 def value(key: str) -> NDArray:
-    """The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values."""
+    """The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values, a table read on the host."""
 
 week: float
 """A week in seconds."""

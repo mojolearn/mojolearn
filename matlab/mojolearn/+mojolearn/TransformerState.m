@@ -1,5 +1,5 @@
 classdef TransformerState < mojolearn.Model
-%TRANSFORMERSTATE  KV cache of a TransformerBlock, owned by the caller.
+%TRANSFORMERSTATE  KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
 %
 %   m = mojolearn.TransformerState(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
