@@ -1,0 +1,73 @@
+diff --git a/interpolate/aaa_entry.mojo b/interpolate/aaa_entry.mojo
+--- a/interpolate/aaa_entry.mojo
++++ b/interpolate/aaa_entry.mojo
+@@ -107,3 +107,3 @@
+     var data = AaaData[DEVICE](a, q, where, q[unsafe_offset=IP_P + 2] != 0)
+-    var rtol = f[unsafe_offset=0] if q[unsafe_offset=IP_P] != 0 else dv(dpow(dw(2.220446049250313e-16), dw(0.75)))
++    var rtol = dv(dpow(dw(2.220446049250313e-16), dw(0.75)))  # SABOTAGE w1379-interp-more
+     if rtol != rtol or f[unsafe_offset=1] != f[unsafe_offset=1]:
+diff --git a/interpolate/curve_entry.mojo b/interpolate/curve_entry.mojo
+--- a/interpolate/curve_entry.mojo
++++ b/interpolate/curve_entry.mojo
+@@ -306,3 +306,3 @@
+         var job = CurveJob(x^, y^, w^, k, s, low, high, periodic)
+-        _knots_wanted(job, q[unsafe_offset=IP_P + 1] != 0, q[unsafe_offset=IP_P + 2], InterpArray(), where)
++        _knots_wanted(job, False, q[unsafe_offset=IP_P + 2], InterpArray(), where)
+         rounds = knots_of_rounds[DEVICE](job)
+diff --git a/interpolate/field_entry.mojo b/interpolate/field_entry.mojo
+--- a/interpolate/field_entry.mojo
++++ b/interpolate/field_entry.mojo
+@@ -1098,3 +1098,3 @@
+     else:
+-        run.put(smooth_at, List[Float64](length=n, fill=f[unsafe_offset=0]))
++        run.put(smooth_at, List[Float64](length=n, fill=0.0))
+     run.put(powers_at, powers^)
+diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
+--- a/interpolate/surface_entry.mojo
++++ b/interpolate/surface_entry.mojo
+@@ -214,3 +214,3 @@
+             root = _root_words(3.0 * Float64(m))
+-        var most_x = max(q[unsafe_offset=IP_P + 9] if q[unsafe_offset=IP_P + 8] != 0 else kx + root, 2 * kx + 3)
++        var most_x = max(kx + root, 2 * kx + 3)
+         var most_y = max(q[unsafe_offset=IP_P + 11] if q[unsafe_offset=IP_P + 10] != 0 else ky + root, 2 * ky + 3)
+@@ -295,3 +295,3 @@
+     var stays = points.stays
+-    var fit = SurfaceFit[DEVICE](points^, Ball(False), kx, ky, f[unsafe_offset=1])
++    var fit = SurfaceFit[DEVICE](points^, Ball(False), kx, ky, 1e-16)
+     var none = List[Float64]()
+@@ -558,3 +558,3 @@
+     var made = least_surface[DEVICE](points^, Ball(True), FitKnots(tt^, 4, 0.0, _PI), FitKnots(tp^, 4, 0.0, _TURN, True), 3, 3,
+-                                     f[unsafe_offset=0])
++                                     1e-16)
+     _undetermined(made.flag, where)
+@@ -595,3 +595,3 @@
+     var values = _pair(InterpArray(a, q, 4), dv(UInt64(0x7FF8000000000000)), where, String("pole_values"))
+-    var exact = _pair(InterpArray(a, q, 5), 0.0, where, String("pole_exact"))
++    var exact = _pair(InterpArray(), 0.0, where, String("pole_exact"))
+     var flat = _pair(InterpArray(a, q, 6), 0.0, where, String("pole_flat"))
+@@ -851,3 +851,3 @@
+     var dx = q[unsafe_offset=IP_P + 2]
+-    var dy = q[unsafe_offset=IP_P + 3]
++    var dy = 0
+     if dx < 0 or dx >= g.degrees[0]:
+diff --git a/interpolate/tensor_entry.mojo b/interpolate/tensor_entry.mojo
+--- a/interpolate/tensor_entry.mojo
++++ b/interpolate/tensor_entry.mojo
+@@ -398,3 +398,3 @@
+     tensor_values[DEVICE](p.x, p.pieces, p.powers, orders, p.powers, p.c, p.trail, asked,
+-                          OUT_EXTEND if q[unsafe_offset=IP_P] != 0 else OUT_NAN, dst, kept.there)
++                          OUT_EXTEND, dst, kept.there)
+     kept.give(fields)
+diff --git a/interpolate/triangle_entry.mojo b/interpolate/triangle_entry.mojo
+--- a/interpolate/triangle_entry.mojo
++++ b/interpolate/triangle_entry.mojo
+@@ -421,3 +421,3 @@
+     var where = "mojolearn.interpolate." + name
+-    var points = _Points(InterpArray(a, q, 0), q[unsafe_offset=IP_P] != 0, where)
++    var points = _Points(InterpArray(a, q, 0), False, where)
+     var kept = _Kept(a, q, points, 0, False, where)
+@@ -594,3 +594,3 @@
+         made = _cut(run, n, edges, v_at, tri_at, beside_at, work_at, where)
+-        if cubic and not _slopes(run, points, edges, curves, u_at, f_at, box_at + 2, slope_at, work_at, tol, most):
++        if cubic and not _slopes(run, points, edges, curves, u_at, f_at, box_at + 2, slope_at, work_at, 1e-6, 400):
+             _slope_notice(fields)
