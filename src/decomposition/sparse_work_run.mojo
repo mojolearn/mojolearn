@@ -805,7 +805,16 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     run, which are only read. Waits. Where it ran. One call a time: the matrix and B go up once for all of them.
 
     The degree and the steps come from the 1-norm of A - m I alone (m the mean of its diagonal): SciPy also tries the
-    norms of A's powers, which can save steps for a matrix far from normal and never makes the answer less exact."""
+    norms of A's powers, which can save steps for a matrix far from normal and never makes the answer less exact.
+
+    EVERY TERM OF THE DEGREE IS ADDED, AND NOTHING COMES HOME INSIDE THE SERIES (lane w1376, 2026-12-31; AGENTS.md Care).
+    Before, each term was followed by two row sums and two folds read on the host (the sizes of the term and of the sum)
+    to end a step early where two terms in a row were under 2^-53 of the sum: four launches, two waits and two downloads
+    a term, to save terms whose launches cost less than the waits. The degree `_degrees` chose already bounds the
+    backward error of the whole series by 2^-53 for this norm, so the test decided nothing about the answer's quality;
+    a term it would have left out is under 2^-53 of the sum. Now a term is its product and its sum, two launches queued
+    behind each other, and the one wait is the call's own. BITS CHANGE where the test used to end a step early (the
+    terms it left out are added), on the host column and every device together: this is the one body of both."""
     var degree = 0
     var steps = 1
     _degrees(identical_mul64(abs(t), norm), degree, steps)
@@ -816,8 +825,6 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     var none = run.no_word.at()
     var p = StWords[DType.uint64, DEVICE](count, 0, False)
     var q = StWords[DType.uint64, DEVICE](count, 0, False)
-    var rows = StWords[DType.uint64, DEVICE](n, 0, False)
-    var fold = WkFold[DEVICE](n)
     run.words[WK_COPY](count, 1, WkArgs(0), b.at(), p.at(), none)
     run.words[WK_COPY](count, 1, WkArgs(0), b.at(), f.at(), none)
     # every term's factors, uploaded once: t / (s j), the mean, and the end of a step's exp(t m / s)
@@ -830,19 +837,10 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     var w = sp_sent[DType.uint64, DEVICE](factors.host, 3 * terms)
     var work = entries // n + 2
     for _ in range(steps):  # driver-loop: over the steps of the scaling
-        run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
-        var before = dv(fold.fold[FD_MOST](run, rows.at(), n))
-        for j in range(degree):  # driver-loop: over the terms of the series
+        for j in range(degree):  # driver-loop: over the terms of the series: a product and a sum each, nothing read home
             run.times(count, work, width, p.at(), q.at(), w.at().unsafe_offset(3 * j))
             swap(p, q)
             run.words[SM_ADD](count, 1, WkArgs(), p.at(), f.at(), none)
-            run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
-            var after = dv(fold.fold[FD_MOST](run, rows.at(), n))
-            run.words[SM_ROW](n, width, WkArgs(width=width), f.at(), rows.at(), none)
-            var whole = dv(fold.fold[FD_MOST](run, rows.at(), n))
-            if before + after <= identical_mul64(1.1102230246251565e-16, whole):
-                break
-            before = after
         run.words[SM_STEP](count, 1, WkArgs(), p.at(), f.at(), w.at())
     st_wait[DEVICE]()
     factors.keep()  # read by the upload the wait ended
@@ -850,5 +848,4 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     p.keep()  # read by the last step's launch
     q.keep()
     w.keep()
-    rows.keep()
     return run.ran
