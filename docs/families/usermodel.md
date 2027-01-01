@@ -12,8 +12,13 @@ The autograd captured program (`Session.capture`), in the record form `program_w
 stores. `src/usermodel/lower.mojo` lowers it once per call into a plan (`src/usermodel/words.mojo`); `src/usermodel/eval.mojo`
 evaluates the plan in one thread (one chain, one problem): forward for the value, reverse mode for the gradient.
 Operations: add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos,
-reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, full, detach; tensors of one or two dimensions with
+reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, slices (with a step), concat, pad, full, detach; tensors of one or two dimensions with
 NumPy broadcasting; any number of inputs (a `UserModel`, whose inputs are named sites, at most four); one output. Anything else is refused by name with the list above.
+
+A slice, a concatenation and a padding are strided copies (the evaluator's `UO_COPY`), and a slice whose words lie together is its
+operand's words again: a program that couples neighbours on a grid costs O(n), not a matrix of n^2 numbers. Their derivatives are the
+copies'. A program evaluated in launches (`src/usermodel/stages.mojo`) reads a slice in a stage behind the one that wrote it, because its
+element e is another thread's.
 
 Why not the autograd tape itself: the samplers and minimizers run one chain or problem per device thread, and a
 thread cannot launch the tape's kernels. The language and its file format are the tape's; the evaluator is a

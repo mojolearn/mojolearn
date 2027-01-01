@@ -47,3 +47,5 @@ integrate.system_describe
 integrate.system_compile
 integrate.system_program
 integrate.system_names
+pde.method_of_lines
+pde.method_of_lines_sparsity

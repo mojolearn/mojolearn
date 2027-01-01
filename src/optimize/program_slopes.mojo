@@ -15,8 +15,7 @@ nodes, the saved programs and the library's functions take as they take a path.
 
 THE REVERSE PASS IS usermodel/lower.mojo'S OWN, unchanged: the 'adjoint' form of a record, which answers [f | -(df/dy)' a | -(df/dq)' a]
 for f(t, y, q). f is given a time t and a state y of m values that it does not read, so every number of its own is a q; the form's
-input [y | a | q] is then a constant, a = -e_i, or made of -u, and the part of its answer that is asked is cut out by a matrix of 0 and
-1, as the form itself cuts. No operation's calculus is written here. THE PASS ON THE RECORD'S WORDS is optimize/record_slopes.mojo's, a leaf that the
+input [y | a | q] is then a constant, a = -e_i, or made of -u, and the part of its answer that is asked is a slice of it. No operation's calculus is written here. THE PASS ON THE RECORD'S WORDS is optimize/record_slopes.mojo's, a leaf that the
 libraries' entries compile too (lane w1354); here are the JSON of it and the questions the rules ask.
 
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY (lane w1265; `called`) has no adjoint form: each of the six is then the list [form, path] of

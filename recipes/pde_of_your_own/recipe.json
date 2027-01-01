@@ -1,0 +1,8 @@
+{
+  "title": "Solve a partial differential equation of your own by the method of lines",
+  "keywords": ["pde", "partial differential equation", "method of lines", "finite differences", "stencil", "laplacian", "reaction diffusion", "fisher", "heat equation", "bdf", "stiff", "jac_sparsity", "scientific computing"],
+  "operations": ["pde.method_of_lines", "pde.method_of_lines_sparsity", "pde.heat", "integrate.solve_ivp", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the heat equation within 0.002 of pde.heat's steps, and Fisher's front at t = 10 within 0.01 of its closed form",
+  "languages": ["python"]
+}

@@ -1,0 +1,14 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1811,8 +1811,8 @@
+             v = b.turned(v)
+     var behind = extent - cut.start - held
+     if along_rows:
+-        return b.padded(v, cut.start, 0, behind, 0)
+-    return b.padded(v, 0, cut.start, 0, behind)
++        return b.padded(v, behind, 0, cut.start, 0)  # SABOTAGE s9-slice-costate-shifted
++    return b.padded(v, 0, behind, 0, cut.start)
+
+
+ def _adj_concat(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int], what: String, node: Int) raises:

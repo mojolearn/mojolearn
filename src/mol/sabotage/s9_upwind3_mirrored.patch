@@ -1,0 +1,14 @@
+diff --git a/mol/build.mojo b/mol/build.mojo
+--- a/mol/build.mojo
++++ b/mol/build.mojo
+@@ -266,8 +266,8 @@
+         if self.s.scheme == SCHEME_UPWIND3:
+             # (-v_1 + 5 v_2 + 2 v_3) / 6
+             var p1 = self.w.scaled(near, 5.0 / 6.0)
+-            var p2 = self.w.scaled(ahead, 1.0 / 3.0)
+-            var p3 = self.w.scaled(back, -1.0 / 6.0)
++            var p2 = self.w.scaled(back, 1.0 / 3.0)  # SABOTAGE s9-upwind3-mirrored
++            var p3 = self.w.scaled(ahead, -1.0 / 6.0)
+             return self.w.summed([p1, p2, p3])
+         var far = self.planes_of(d, a, first, count)
+         var beyond = self.planes_of(d, a, first + 4 * stride, count)

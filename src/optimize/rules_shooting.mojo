@@ -318,4 +318,4 @@ def shooting_constants(call: RuleCall) -> List[String]:
 def shooting_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y, sigma, a given y0 (fit_y0=False) and the bounds, of args and of states, "
-                  + "where the second derivatives of the segments are at most 1024 values (hessian=True's limit)")
+                  + "where the second derivatives of the segments are at most 16384 values (hessian=True's limit)")
