@@ -8,6 +8,10 @@ the step needs.
 "at" is a place in the int32 words, "word at" one in the 64-bit words. A float32 array of the caller stands in the int32 words
 with its own bits; a step widens a number exactly where it reads it (`f32w`) and rounds once where it answers one (`put32`).
 
+A FLOAT64 CALL (WIDE, a compile-time word; lane S10b): the caller's numbers, the nodes' coordinates, a program's words and the answers are
+float64, two int32 words each, the lower half first, and "at" counts such pairs for every one of them (each place marked float32 below):
+`numw` and `putw` read and write either kind, so a step is written once. The gradients' steps are float32's.
+
 No state."""
 from std.memory import bitcast
 from core.d64_words import D64, dfrom_f32, dto_f32
@@ -128,6 +132,9 @@ comptime FB_COUNT = 10
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'
 #: own (formats/sparse_make_body.mojo MK_*), which the arena's sort, scan and merge run over the same words.
 comptime FE_FIRST = 1000
+#: and, of a float64 call, by FE_WIDE + its number where the step reads or writes a number of the call (`fe_has_numbers`): the steps over
+#: whole numbers and 64-bit words alone are one kernel for both
+comptime FE_WIDE = 2000
 comptime FE_CHECK_INDEX = 0    # a1 at, a2 the numbers an item, a3 the bound: a number outside it is flagged and becomes 0, so no
 # step after this one reads or writes outside the arena before the host has read the flags
 comptime FE_CHECK_NUMBERS = 1  # a1 at
@@ -198,6 +205,14 @@ comptime FE_TPB = 256
 
 
 @always_inline
+def fe_has_numbers(step: Int) -> Bool:
+    """Whether a step that a float64 call takes reads or writes the call's numbers (fem/cells.mojo: where it names WIDE)."""
+    return (step == FE_CHECK_NUMBERS or step == FE_ORIENT or step == FE_GRID_POINTS or step == FE_CHILD or step == FE_NARROW
+            or step == FE_TABULATE or (step >= FE_NODE_VERTEX and step <= FE_NODE_INNER) or (step >= FE_QPOINTS and step <= FE_NEUMANN)
+            or (step >= FE_BC_MARK and step <= FE_BC_MATRIX))
+
+
+@always_inline
 def sp(i: StepInt32s, s: Int, k: Int) -> Int:
     """Number k of the description at s."""
     return Int(i.load(s + k))
@@ -213,6 +228,35 @@ def f32w(i: StepInt32s, at: Int) -> D64:
 def put32(i: StepInt32s, at: Int, x: D64):
     """x rounded to the nearest float32, to `at`."""
     i.store(at, bitcast[DType.int32](dto_f32(x)))
+
+
+@always_inline
+def numw[WIDE: Bool](i: StepInt32s, at: Int) -> D64:
+    """Number `at` of the call, exactly (module note, A FLOAT64 CALL)."""
+    comptime if WIDE:
+        return (UInt64(bitcast[DType.uint32](i.load(2 * at + 1))) << 32) | UInt64(bitcast[DType.uint32](i.load(2 * at)))
+    else:
+        return f32w(i, at)
+
+
+@always_inline
+def putw[WIDE: Bool](i: StepInt32s, at: Int, x: D64):
+    """x as number `at` of the call."""
+    comptime if WIDE:
+        i.store(2 * at, bitcast[DType.int32](UInt32(x & 0xFFFFFFFF)))
+        i.store(2 * at + 1, bitcast[DType.int32](UInt32(x >> 32)))
+    else:
+        put32(i, at, x)
+
+
+@always_inline
+def copyw[WIDE: Bool](i: StepInt32s, src: Int, dst: Int):
+    """Number `src` of the call as number `dst`, its bits as they are."""
+    comptime if WIDE:
+        i.store(2 * dst, i.load(2 * src))
+        i.store(2 * dst + 1, i.load(2 * src + 1))
+    else:
+        i.store(dst, i.load(src))
 
 
 @always_inline

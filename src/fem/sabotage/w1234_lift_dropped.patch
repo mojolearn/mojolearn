@@ -4,7 +4,7 @@ diff --git a/fem/cells.mojo b/fem/cells.mojo
 @@ -432,5 +432,5 @@
                      var column = Int(i.load(q.a2 + e))
                      if i.load(q.a5 + column) != Int32(0):
--                        total = dsub(total, dmul(f32w(i, q.a3 + e), f32w(i, q.a6 + column)))
+-                        total = dsub(total, dmul(numw[WIDE](i, q.a3 + e), numw[WIDE](i, q.a6 + column)))
 +                        total = dsub(total, D64_ZERO)  # SABOTAGE (w1234-lift-dropped)
-                 put32(i, q.a7 + t, total)
+                 putw[WIDE](i, q.a7 + t, total)
          elif STEP == FE_BC_MATRIX:

@@ -2,7 +2,7 @@ diff --git a/fem/forms.mojo b/fem/forms.mojo
 --- a/fem/forms.mojo
 +++ b/fem/forms.mojo
 @@ -246,5 +246,5 @@
-             det = fe_jacobian(i, u, c, row)
+             det = fe_jacobian[WIDE](i, u, c, row)
              if not dgt(det, D64_ZERO):
 -                flat = True
 +                flat = False  # SABOTAGE (w1234-volume-unchecked)

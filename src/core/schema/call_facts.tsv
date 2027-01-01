@@ -5503,17 +5503,17 @@ fem.assemble_vjp	->coefficient	rule	[1] if coefficient is None else coefficient 
 fem.assemble_vjp	->lmbda	rule	[1] if lmbda is None else lmbda + []	core/schema/functions/fem.json	The gradient in lmbda, likewise.
 fem.assemble_vjp	->velocity	rule	[1] if velocity is None else velocity + []	core/schema/functions/fem.json	The gradient in velocity, likewise.
 fem.assemble_vjp	->args	rule	[1] if args is None else args + []	core/schema/functions/fem.json	The gradient in args, likewise.
-fem.*	->points	shape	[vertices,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [points.count // d, d], points, MEMBER_F32)
+fem.*	->points	shape	[vertices,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [points.count // d, d], points, stepper_dtype[W]())
 fem.*	->cells	shape	[cells,corners]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [cells.count // nv, nv], cells, MEMBER_I32)
 fem.*	->facets	shape	[facets,facet_corners]	fem/fem_entry.mojo	_put(r, fields, answers, 2, [facets.count // nfv, nfv], facets, MEMBER_I32)
 fem.*	->facet_tags	shape	[facets]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [tags.count], tags, MEMBER_I32)
 fem.*	->cell_type	shape	[1]	fem/fem_entry.mojo	var kinds: List[String] = [fem_kind_name(kind)]
 fem.*	->dofmap	shape	[c,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [cells, r.nb], FemPart(r.get(FQ_DOFMAP), cells * r.nb), MEMBER_I32)
-fem.*	->dof_points	shape	[unknown_places,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.get(FQ_D)], points, MEMBER_F32)
+fem.*	->dof_points	shape	[unknown_places,dim]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.get(FQ_D)], points, stepper_dtype[W]())
 fem.*	->dofs	shape	[found]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [found.count], found, MEMBER_I32)
-fem.tabulate	->values	shape	[p,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [count, r.nb], FemPart(values, count * r.nb), MEMBER_F32)
-fem.tabulate	->gradients	shape	[p,nodes,k]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.nb, d], FemPart(slopes, count * r.nb * d), MEMBER_F32)
-fem.assemble_matrix	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [made.nnz], FemPart(made.data, made.nnz), MEMBER_F32)
+fem.tabulate	->values	shape	[p,nodes]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [count, r.nb], FemPart(values, count * r.nb), stepper_dtype[W]())
+fem.tabulate	->gradients	shape	[p,nodes,k]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [count, r.nb, d], FemPart(slopes, count * r.nb * d), stepper_dtype[W]())
+fem.assemble_matrix	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 3, [made.nnz], FemPart(made.data, made.nnz), stepper_dtype[W]())
 fem.assemble_matrix	->indices	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 4, [made.nnz], FemPart(made.indices, made.nnz), MEMBER_I32)
 fem.assemble_matrix	->indptr	shape	[unknowns + 1]	fem/fem_entry.mojo	_put(r, fields, answers, 5, [made.n + 1], FemPart(made.indptr, made.n + 1), MEMBER_I32)
 fem.*	->shape	shape	[2]	core/schema/functions/fem.json	The rows and the columns: the unknowns, twice.
@@ -5522,10 +5522,10 @@ fem.*	->format	shape	[1]	fem/fem_entry.mojo	fields.fields.append(field_text(Stri
 fem.assemble_matrix	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
 fem.assemble_matrix	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
 fem.assemble_matrix	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/fem.json	Not of a csr matrix.
-fem.assemble_vector	->b	shape	[unknowns]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [made.count], made, MEMBER_F32)
+fem.assemble_vector	->b	shape	[unknowns]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [made.count], made, stepper_dtype[W]())
 fem.assemble_operator	->operator	shape	[words]	fem/fem_entry.mojo	fields.alloc(0, [len(words)])
-fem.dirichlet_bc	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [nnz], made[0], MEMBER_F32)
-fem.dirichlet_bc	->b	shape	[n]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [n], made[1], MEMBER_F32)
+fem.dirichlet_bc	->data	shape	[stored]	fem/fem_entry.mojo	_put(r, fields, answers, 0, [nnz], made[0], stepper_dtype[W]())
+fem.dirichlet_bc	->b	shape	[n]	fem/fem_entry.mojo	_put(r, fields, answers, 1, [n], made[1], stepper_dtype[W]())
 # ---- moo's rest (src/moo/moo_fn_entry.mojo): n points of m objectives
 moo.minimize	xl	shape	[d]	core/schema/functions/moo.json	The least value of each variable, (D,). The host reads it.
 moo.minimize	xu	shape	[d]	core/schema/functions/moo.json	The largest value of each variable, (D,). The host reads it.

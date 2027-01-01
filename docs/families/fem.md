@@ -100,9 +100,14 @@ refused.
 
 **The order of every sum is fixed.** A cell adds its points in the rule's order, in float64 words. The entries of all cells
 are sorted by (row, column) by a stable sort, and those of one place are added in the order of the cells and, within a cell,
-of its local unknowns; the sum is rounded to float32 once. So `identical` gives the same bits on the CPU and on every GPU. Every
+of its local unknowns; the sum is rounded to `dtype` once. So `identical` gives the same bits on the CPU and on every GPU. Every
 matrix of one mesh and one element stores the same pattern, whatever the form (an entry for every two unknowns that share a
 cell, zeros kept), so K + dt M is the sum of two `data` arrays.
+
+**`dtype='float64'`** of the mesh makers, `refine`, `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector` and
+`dirichlet_bc` reads the points, the coefficients, `args` and the numbers of `program` in float64, evaluates the program in float64 and
+answers float64. The default is float32, whose sums are float64 words too: what changes is the rounding of what is read and answered.
+The gradients and `assemble_operator`'s numbers are float32's; a recording `Session` says so where it is asked to differentiate a float64 call.
 
 `fem.assemble_operator` answers the product G^T B G as a `LinearOperator`: G takes the unknowns to each cell's own (one 1 a
 row), B holds the cells' matrices side by side. No entry is sorted or added; the operator's products run on the device inside

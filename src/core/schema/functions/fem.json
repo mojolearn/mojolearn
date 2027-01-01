@@ -2,24 +2,24 @@
   "module": "fem",
   "declares": {"repeatable": ["create_interval", "create_rectangle", "create_box", "create_mesh", "refine", "function_space", "locate_dofs", "quadrature", "tabulate", "dirichlet_bc"]},
   "source": "lane w1234 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2: finite element methods). SciPy has no finite elements: the names are the common public vocabulary (a mesh by its points and cells, create_interval / create_rectangle / create_box / create_mesh, refine, a function space with its dofmap, locate_dofs, assemble_matrix and assemble_vector of a bilinear and a linear form, a Dirichlet condition applied to a system), the reference cells and the numbering of a cell's vertices, edges and facets those of the public element definitions (docs/families/fem.md states every one). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no public name made a mesh, an element or an assembled form; the sort, the scan and the merge of entries (sparse's constructors), the Gauss nodes (special.roots_legendre's body), the saved program of a caller (optimize.UserObjective), the linear operator and every solver are the library's own, used.",
-  "note": "fem/fem_entry.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A mesh is arrays: points (N, dim) float32, cells (E, vertices a cell) int32, facets and facet_tags; nothing is an object the core holds. A form is a word. Every matrix of one mesh and one element has the same stored pattern, whatever the form, so two of them are added by adding their data.",
+  "note": "fem/fem_entry.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A mesh is arrays: points (N, dim) float32 (float64 with dtype='float64'), cells (E, vertices a cell) int32, facets and facet_tags; nothing is an object the core holds. A form is a word. Every matrix of one mesh and one element has the same stored pattern, whatever the form, so two of them are added by adding their data.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.fem.functions.v1", "layout": "descriptor", "host": "fem/fem_entry.mojo fem_fn_entry_v1", "device": "fem/fem_entry.mojo fem_fn_entry_v1", "addresses": 15, "ints": 165, "floats": 1},
+      "entry": {"table": "mojolearn.fem.functions.v1", "layout": "descriptor", "host": "fem/fem_entry.mojo fem_fn_entry_v1", "device": "fem/fem_entry.mojo fem_fn_entry_v1", "addresses": 15, "ints": 166, "floats": 1},
       "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "points": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: points has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line."},
+      "points": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: points has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line."},
       "cells": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: cells has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1."},
       "facets": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: facets has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them."},
       "facet_tags": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: facet_tags has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "One whole number a facet, which names the part of the boundary it belongs to."},
       "dofmap": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: dofmap has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them."},
-      "coefficient": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: coefficient has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The coefficient of the form: one number, one a cell (E,), or one a vertex (N,), which is interpolated inside a cell. For 'elasticity' it is the shear modulus mu; for 'source' and 'neumann' it is the density itself, with block_size numbers a place for a vector unknown: (block_size,), (E, block_size) or (N, block_size). None is 1."},
-      "velocity": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: velocity has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The velocity of 'advection': (dim,) for all the mesh, (E, dim) a cell, or (N, dim) a vertex."},
-      "lmbda": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 71}, "extents_pack": {"int": 72}, "dtype_pack": {"int": 70}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: lmbda has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "Lame's first parameter of 'elasticity': one number, one a cell or one a vertex. None is 1."},
-      "args": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: args has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The numbers of program's inputs after the point, in their order."}
+      "coefficient": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: coefficient has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The coefficient of the form: one number, one a cell (E,), or one a vertex (N,), which is interpolated inside a cell. For 'elasticity' it is the shear modulus mu; for 'source' and 'neumann' it is the density itself, with block_size numbers a place for a vector unknown: (block_size,), (E, block_size) or (N, block_size). None is 1."},
+      "velocity": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: velocity has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The velocity of 'advection': (dim,) for all the mesh, (E, dim) a cell, or (N, dim) a vertex."},
+      "lmbda": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 71}, "extents_pack": {"int": 72}, "dtype_pack": {"int": 70}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: lmbda has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "Lame's first parameter of 'elasticity': one number, one a cell or one a vertex. None is 1."},
+      "args": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: args has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The numbers of program's inputs after the point, in their order."}
     },
     "params": {
       "cell_type": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"150": 0}}, {"accept": "spelling", "spellings": {"interval": 1, "triangle": 2, "quadrilateral": 3, "tetrahedron": 4, "hexahedron": 5}, "enum_text": "ValueError: mojolearn.fem: cell_type {repr} is not one of 'interval', 'triangle', 'quadrilateral', 'tetrahedron', 'hexahedron' and None", "words": {"150": "code"}}], "kind_texts": ["TypeError: mojolearn.fem: cell_type must be a str or None, got int", "TypeError: mojolearn.fem: cell_type must be a str or None, got float", "TypeError: mojolearn.fem: cell_type must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone."},
@@ -30,6 +30,7 @@
       "coefficient_on": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"157": 0}}, {"accept": "spelling", "spellings": {"cells": 1, "vertices": 2}, "enum_text": "ValueError: mojolearn.fem: coefficient_on must be 'cells', 'vertices' or None, got {repr}", "words": {"157": "code"}}], "kind_texts": ["TypeError: mojolearn.fem: coefficient_on must be a str or None, got int", "TypeError: mojolearn.fem: coefficient_on must be a str or None, got float", "TypeError: mojolearn.fem: coefficient_on must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices."},
       "program": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"158": 0}}, {"accept": "estimator", "words": {"158": "handle"}}], "kind_texts": ["TypeError: mojolearn.fem: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the assembly", "TypeError: mojolearn.fem: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the assembly", "TypeError: mojolearn.fem: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the assembly", "TypeError: mojolearn.fem: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the assembly", ""], "stage": "construct", "value": "estimator|None", "doc": "A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient."},
       "component": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"161": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.fem: component must not be negative"}, "words": {"161": 1, "162": "value"}}], "kind_texts": ["", "TypeError: mojolearn.fem: component must be an int or None, got float", "TypeError: mojolearn.fem: component must be an int or None, got bool", "TypeError: mojolearn.fem: component must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "With block_size above 1: the one component whose unknowns are answered. None: all of them."},
+      "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"165": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.fem: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"165": "code"}}], "kind_texts": ["TypeError: mojolearn.fem: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.fem: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.fem: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision the real numbers are read and answered in: None is 'float32'; 'float64' gives the same bits on every device and no gradient in a recording Session."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
   },
@@ -37,7 +38,7 @@
     {
       "name": "create_interval",
       "doc": "A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].",
-      "signature": ["nx", "points", "*", "device"],
+      "signature": ["nx", "points", "*", "dtype", "device"],
       "entry": {"operation": 0},
       "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "doc": "A mesh by its arrays: points, cells, the facets of its boundary with their tags, and the name of its cell.", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
@@ -46,10 +47,10 @@
       ],
       "params": [
         {"name": "nx", "type": "number", "default": null, "required": true, "integral_only": true, "pack": {"int": 159}, "kind_texts": ["", "TypeError: mojolearn.fem: nx must be an int, got float", "TypeError: mojolearn.fem: nx must be an int, got bool", "TypeError: mojolearn.fem: nx must be an int, got str", "TypeError: mojolearn.fem: nx must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fem: nx must be at least 1"}, "stage": "construct", "value": "int", "doc": "The number of cells."},
-        "device"
+        "dtype", "device"
       ],
       "outputs": [
-        {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The vertices, (N, dim)."},
+        {"name": "points", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The vertices, (N, dim)."},
         {"name": "cells", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The vertices of every cell."},
         {"name": "facets", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The vertices of every facet of the boundary."},
         {"name": "facet_tags", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high."},
@@ -60,7 +61,7 @@
     {
       "name": "create_rectangle",
       "doc": "A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].",
-      "signature": ["points", "n", "cell_type", "*", "diagonal", "device"],
+      "signature": ["points", "n", "cell_type", "*", "diagonal", "dtype", "device"],
       "entry": {"operation": 1},
       "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
@@ -71,7 +72,7 @@
       "params": [
         {"name": "cell_type", "type": "enum", "default": "triangle", "pack": {"int": 150}, "spellings": {"triangle": 2, "quadrilateral": 3}, "enum_text": "ValueError: mojolearn.fem: cell_type {repr} is not one of 'triangle' and 'quadrilateral'", "kind_texts": ["TypeError: mojolearn.fem: cell_type must be a str, got int", "TypeError: mojolearn.fem: cell_type must be a str, got float", "TypeError: mojolearn.fem: cell_type must be a str, got bool", "", "TypeError: mojolearn.fem: cell_type must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'triangle' or 'quadrilateral'."},
         {"name": "diagonal", "type": "enum", "default": "right", "pack": {"int": 160}, "spellings": {"right": 0, "left": 1}, "enum_text": "ValueError: mojolearn.fem: diagonal {repr} is not one of 'right' and 'left'; the crossed and the alternating cuts are not offered", "kind_texts": ["TypeError: mojolearn.fem: diagonal must be a str, got int", "TypeError: mojolearn.fem: diagonal must be a str, got float", "TypeError: mojolearn.fem: diagonal must be a str, got bool", "", "TypeError: mojolearn.fem: diagonal must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other."},
-        "device"
+        "dtype", "device"
       ],
       "outputs": {"like": "create_interval"},
       "conformance": {"refusal": {"param": "diagonal", "kind": "str", "value": "crossed", "text": "ValueError: mojolearn.fem: diagonal 'crossed' is not one of 'right' and 'left'; the crossed and the alternating cuts are not offered"}}
@@ -79,7 +80,7 @@
     {
       "name": "create_box",
       "doc": "A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.",
-      "signature": ["points", "n", "cell_type", "*", "device"],
+      "signature": ["points", "n", "cell_type", "*", "dtype", "device"],
       "entry": {"operation": 2},
       "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
@@ -89,7 +90,7 @@
       ],
       "params": [
         {"name": "cell_type", "type": "enum", "default": "tetrahedron", "pack": {"int": 150}, "spellings": {"tetrahedron": 4, "hexahedron": 5}, "enum_text": "ValueError: mojolearn.fem: cell_type {repr} is not one of 'tetrahedron' and 'hexahedron'", "kind_texts": ["TypeError: mojolearn.fem: cell_type must be a str, got int", "TypeError: mojolearn.fem: cell_type must be a str, got float", "TypeError: mojolearn.fem: cell_type must be a str, got bool", "", "TypeError: mojolearn.fem: cell_type must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'tetrahedron' or 'hexahedron'."},
-        "device"
+        "dtype", "device"
       ],
       "outputs": {"like": "create_interval"},
       "conformance": {"refusal": {"param": "cell_type", "kind": "str", "value": "prism", "text": "ValueError: mojolearn.fem: cell_type 'prism' is not one of 'tetrahedron' and 'hexahedron'"}}
@@ -97,34 +98,34 @@
     {
       "name": "create_mesh",
       "doc": "A mesh from your own points and cells. The vertices of a triangle or a tetrahedron are put in the order that gives it a positive volume (the last two are exchanged where it is negative); the facets that one cell alone has are answered as the boundary, each tagged 1. Returns a Mesh. Raises ValueError for a cell of no volume, a quadrilateral or hexahedron whose vertices are not in the order of the tensor product, a point that is no cell's vertex, a NaN or an infinity, IndexError for a vertex that does not exist. In a recording mojolearn.ops Session the points carry their gradient on. Example: create_mesh([[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 1, 2], [1, 3, 2]]) has four boundary edges; the edge (1, 2), which both triangles have, is none of them.",
-      "signature": ["points", "cells", "cell_type", "*", "device"],
+      "signature": ["points", "cells", "cell_type", "*", "dtype", "device"],
       "entry": {"operation": 3},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": ["points", "cells"],
-      "params": ["cell_type", "device"],
+      "params": ["cell_type", "dtype", "device"],
       "outputs": {"like": "create_interval"}
     },
     {
       "name": "refine",
       "doc": "Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. Neighbours meet face to face: no vertex hangs on an edge. In a recording mojolearn.ops Session the new points carry gradients in the points. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).",
-      "signature": ["points", "cells", "facets", "facet_tags", "*", "cell_type", "device"],
+      "signature": ["points", "cells", "facets", "facet_tags", "*", "cell_type", "dtype", "device"],
       "entry": {"operation": 4},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": ["points", "cells", "facets", "facet_tags"],
-      "params": ["cell_type", "device"],
+      "params": ["cell_type", "dtype", "device"],
       "outputs": {"like": "create_interval"}
     },
     {
       "name": "function_space",
       "doc": "The Lagrange element of a degree on a mesh: P1 or P2 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own; dof_points (nodes, dim), every node's coordinates; num_dofs. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.",
-      "signature": ["points", "cells", "*", "cell_type", "degree", "device"],
+      "signature": ["points", "cells", "*", "cell_type", "degree", "dtype", "device"],
       "entry": {"operation": 5},
       "result_class": {"name": "FunctionSpace", "doc": "A Lagrange element on a mesh: the nodes of every cell, the nodes' coordinates and their count.", "fields": ["dofmap", "dof_points", "num_dofs"]},
       "arrays": ["points", "cells"],
-      "params": ["cell_type", "degree", "device"],
+      "params": ["cell_type", "degree", "dtype", "device"],
       "outputs": [
         {"name": "dofmap", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The nodes of every cell, (E, nodes a cell)."},
-        {"name": "dof_points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The nodes' coordinates, (nodes, dim)."},
+        {"name": "dof_points", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The nodes' coordinates, (nodes, dim)."},
         {"name": "num_dofs", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The nodes."}
       ],
       "conformance": {"refusal": {"param": "degree", "kind": "int", "value": 3, "text": "ValueError: mojolearn.fem: degree must be 1 or 2"}}
@@ -159,36 +160,36 @@
     {
       "name": "tabulate",
       "doc": "The basis functions of a Lagrange element and their gradients at points of the reference cell: values (P, nodes) and gradients (P, nodes, dim), the nodes in the order of function_space's dofmap. In a recording mojolearn.ops Session values carry gradients in points. Example: tabulate('triangle', 1, [[0.25, 0.25]]) has the values [0.5, 0.25, 0.25] and the gradients [[-1, -1], [1, 0], [0, 1]].",
-      "signature": ["cell_type", "degree", "points", "*", "device"],
+      "signature": ["cell_type", "degree", "points", "*", "dtype", "device"],
       "entry": {"operation": 8},
       "arrays": [
-        {"name": "points", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32"], "doc": "Points of the reference cell, (P, dim)."}
+        {"name": "points", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "doc": "Points of the reference cell, (P, dim)."}
       ],
-      "params": ["cell_type", "degree", "device"],
+      "params": ["cell_type", "degree", "dtype", "device"],
       "outputs": [
-        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The functions' values, (P, nodes)."},
-        {"name": "gradients", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Their gradients in the reference coordinates, (P, nodes, dim)."}
+        {"name": "values", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The functions' values, (P, nodes)."},
+        {"name": "gradients", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Their gradients in the reference coordinates, (P, nodes, dim)."}
       ],
       "python_required": ["cell_type", "degree"]
     },
     {
       "name": "assemble_matrix",
-      "doc": "The matrix of a bilinear form over a mesh, a csr SparseMatrix of float32, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].",
+      "doc": "The matrix of a bilinear form over a mesh, a csr SparseMatrix, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once to dtype: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].",
       "note": "fem/fem_entry.mojo `_assemble_matrix`; the forms are fem/forms.mojo's. The result class is sparse's own record (core/schema/functions/sparse_construct.json states it first): a csr record is taken wherever a sparse matrix is.",
-      "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "device"],
+      "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "dtype", "device"],
       "entry": {"operation": 9},
       "takes_estimator": true,
       "result_class": {"name": "SparseMatrix", "doc": "A sparse matrix by its arrays, with the attributes scipy.sparse gives a matrix of its format: format, shape, nnz and data; indices and indptr ('csr', 'csc', 'bsr'), row and col ('coo') or offsets ('dia'). Those its format does not have are None.", "fields": ["format", "shape", "nnz", "data", "indices", "indptr", "row", "col", "offsets"]},
       "arrays": ["points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"],
       "params": [
         {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The bilinear form: 'mass', 'stiffness', 'advection', 'elasticity' or 'robin'."},
-        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
+        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "dtype", "device"
       ],
       "outputs": [
         {"name": "format", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'csr'."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The rows and the columns: the unknowns, twice."},
         {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The stored entries."},
-        {"name": "data", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The values, (nnz,)."},
+        {"name": "data", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The values, (nnz,)."},
         {"name": "indices", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "The column of each entry, ascending in a row."},
         {"name": "indptr", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Where each row's entries start, and the end."},
         {"name": "row", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."},
@@ -199,21 +200,21 @@
     },
     {
       "name": "assemble_vector",
-      "doc": "The vector of a linear form over a mesh, float32, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].",
-      "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "device"],
+      "doc": "The vector of a linear form over a mesh, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once to dtype. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].",
+      "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "dtype", "device"],
       "entry": {"operation": 10},
       "takes_estimator": true,
       "arrays": ["points", "cells", "dofmap", "coefficient", "args", "facets", "facet_tags"],
       "params": [
         {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"source": 5, "neumann": 6}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'source' and 'neumann'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The linear form: 'source' or 'neumann'."},
-        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
+        "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "dtype", "device"
       ],
-      "outputs": [{"name": "b", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The vector, one number an unknown."}],
+      "outputs": [{"name": "b", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The vector, one number an unknown."}],
       "conformance": {"refusal": {"param": "form", "kind": "str", "value": "mass", "text": "ValueError: mojolearn.fem: form 'mass' is not one of 'source' and 'neumann'"}}
     },
     {
       "name": "assemble_operator",
-      "doc": "A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.",
+      "doc": "A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. The operator's numbers are float32. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.",
       "signature": ["form", "points", "cells", "*", "cell_type", "degree", "dofmap", "block_size", "coefficient", "coefficient_on", "velocity", "lmbda", "program", "args", "facets", "facet_tags", "tag", "quadrature_degree", "device"],
       "entry": {"operation": 11},
       "device_answers": {"int": 164},
@@ -256,18 +257,18 @@
     {
       "name": "dirichlet_bc",
       "doc": "A Dirichlet condition applied to an assembled system A x = b: the unknowns of dofs are held at values. The rows and the columns of those unknowns become those of the identity, the columns' parts go to the right side, b - A[:, dofs] values, and b holds the values there, so a symmetric A stays symmetric and the solution has x[dofs] = values. A is a csr matrix, as assemble_matrix answers it, and keeps its stored pattern: returns (data, b), the new stored values of A, to be read with A's own indices and indptr, and the new right side. In a recording mojolearn.ops Session both carry gradients with respect to A's stored values, b and values. Raises ValueError for an unknown named twice and for a row of dofs without a stored diagonal entry. Example: for A = [[2, -1], [-1, 2]] (four stored entries), b = [0, 0], dofs = [1] and values = [3], data is [2, 0, 0, 1] and b is [3, 3].",
-      "signature": ["A", "b", "dofs", "values", "*", "device"],
+      "signature": ["A", "b", "dofs", "values", "*", "dtype", "device"],
       "entry": {"operation": 13}, "dims": {"am": {"int": 142}, "an": {"int": 143}},
       "arrays": [
-        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[am,an]", "rank_pack": {"int": 141}, "pack": {"address": 14}, "dtype_pack": {"int": 140}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: A has dtype {dtype_name}; it is a real csr matrix (float32, float64, int32 or int64)", "doc": "The matrix, csr and square."},
-        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, one number a row of A."},
+        {"name": "A", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[am,an]", "rank_pack": {"int": 141}, "pack": {"address": 14}, "dtype_pack": {"int": 140}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "F64", "I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: A has dtype {dtype_name}; it is a real csr matrix (float32, float64, int32 or int64)", "doc": "The matrix, csr and square."},
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, one number a row of A."},
         {"name": "dofs", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 101}, "extents_pack": {"int": 102}, "dtype_pack": {"int": 100}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: dofs has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The unknowns to hold, each once, as locate_dofs answers them."},
-        {"name": "values", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 13}, "rank_pack": {"int": 131}, "extents_pack": {"int": 132}, "dtype_pack": {"int": 130}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: values has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "What the unknowns are held at: one number for all of them, or one each. None is 0."}
+        {"name": "values", "role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 13}, "rank_pack": {"int": 131}, "extents_pack": {"int": 132}, "dtype_pack": {"int": 130}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.fem.{fn}: values has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "What the unknowns are held at: one number for all of them, or one each. None is 0."}
       ],
-      "params": ["device"],
+      "params": ["dtype", "device"],
       "outputs": [
-        {"name": "data", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The stored values of the constrained matrix, in A's own pattern."},
-        {"name": "b", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The constrained right side."}
+        {"name": "data", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The stored values of the constrained matrix, in A's own pattern."},
+        {"name": "b", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The constrained right side."}
       ]
     }
   ]

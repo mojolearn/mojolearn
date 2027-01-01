@@ -2,8 +2,8 @@ diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
 --- a/fem/fem_entry.mojo
 +++ b/fem/fem_entry.mojo
 @@ -904,7 +904,7 @@
-             raise _refused(who, "A is a square csr matrix, as fem.assemble_matrix answers it")
-         var stored = ((Int(w[5]) & 255) == MEMBER_F32 and (Int(w[7]) & 255) == MEMBER_I32
+         var held_as = Int(w[5]) & 255
+         var stored = ((held_as == MEMBER_F32 or held_as == MEMBER_F64) and (Int(w[7]) & 255) == MEMBER_I32
                        and (Int(w[9]) & 255) == MEMBER_I32 and (Int(w[10]) & SPARSE_ONE_BASED) == 0)
 -        if not stored:
 +        if stored:  # SABOTAGE (w1278-matrix-comes-home-gpu)

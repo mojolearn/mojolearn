@@ -32,26 +32,24 @@ from fem.words import (
     FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP,
     FE_GIVEN_FACET_KEY, FE_GRID_CELLS, FE_GRID_POINTS, FE_HITS, FE_MARK_DOFS, FE_MASS, FE_MASS_PULL, FE_MOST, FE_NARROW,
     FE_NEUMANN, FE_NEUMANN_PULL, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX, FE_ORIENT,
-    FE_PLACES, FE_PROGRAM_PLACE, FE_WIDE_SUM,
+    FE_PLACES, FE_PROGRAM_PLACE, FE_WIDE, FE_WIDE_SUM,
     FE_QPOINTS, FE_RANK, FE_ROBIN, FE_ROBIN_PULL, FE_RUN, FE_SINGLE, FE_SOURCE, FE_SOURCE_PULL, FE_SPREAD, FE_STIFFNESS,
     FE_STIFFNESS_PULL, FE_TABULATE, FE_TAKE_DOFS, FE_TAKE_FACET, FE_ZERO_INTS, FE_ZERO_WORDS, FQ_BAD, FQ_BOX, FQ_BS,
     FQ_CELLS, FQ_CHILD, FQ_D, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX, FQ_ERANK, FQ_EUNIQUE, FQ_FACES,
     FQ_FACETS, FQ_FCHILD, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK, FQ_FUNIQUE, FQ_FVERTS, FQ_INNER,
     FQ_NB, FQ_NCHILD, FQ_NE, FQ_NF, FQ_NFC, FQ_NFCHILD, FQ_NFD, FQ_NFV, FQ_NODETAB, FQ_NV, FQ_NX, FQ_NY, FQ_NZ, FQ_PER, FQ_PGRAD, FQ_POINTS,
-    FQ_SHAPE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS, FQ_THITS, FQ_TKEY, FQ_TORDER, FQ_VERTS_N, FQ_XBAR, FQ_XQ, f32w, put32, sp,
+    FQ_SHAPE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS, FQ_THITS, FQ_TKEY, FQ_TORDER, FQ_VERTS_N, FQ_XBAR, FQ_XQ, copyw, f32w, numw, putw, sp,
 )
 
 #: the key of a facet that does not carry the tag asked for: after every key of a mesh
 comptime FE_NO_KEY = (1 << 62) - 1
-#: the float32 1
-comptime _ONE_BITS = Int32(1065353216)
 
 
 @always_inline
-def _edge_word(i: StepInt32s, points: Int, d: Int, first: Int, other: Int, a: Int, k: Int) -> D64:
+def _edge_word[WIDE: Bool](i: StepInt32s, points: Int, d: Int, first: Int, other: Int, a: Int, k: Int) -> D64:
     """Entry (a, k) of the matrix of a simplex's edges from its first vertex, padded by the identity."""
     if a < d and k < d:
-        return dsub(f32w(i, points + other * d + a), f32w(i, points + first * d + a))
+        return dsub(numw[WIDE](i, points + other * d + a), numw[WIDE](i, points + first * d + a))
     return D64_ONE if a == k else D64_ZERO
 
 
@@ -75,7 +73,7 @@ def _grid_tag(v: Int, nx: Int, ny: Int, nz: Int, side: Int) -> Bool:
 
 
 @always_inline
-def _shortest_diagonal(i: StepInt32s, c: FemCell) -> Int:
+def _shortest_diagonal[WIDE: Bool](i: StepInt32s, c: FemCell) -> Int:
     """Which diagonal of the octahedron inside a halved tetrahedron is the shortest, the first of equal ones: 0 between the
     middles of the edges (0, 2) and (1, 3), 1 of (0, 1) and (2, 3), 2 of (0, 3) and (1, 2). Cut along a longer
     one the inner four are flatter: of a cube's six tetrahedra three have (0, 2)-(1, 3) as the longest, sqrt 3 times the
@@ -88,8 +86,8 @@ def _shortest_diagonal(i: StepInt32s, c: FemCell) -> Int:
         var two = 2 if which == 2 else 3
         var length = D64_ZERO
         for k in range(3):  # twice the diagonal along axis k
-            var mine = dadd(f32w(i, c.points + 3 * fe_vertex(i, c, 0) + k), f32w(i, c.points + 3 * fe_vertex(i, c, near) + k))
-            var other = dadd(f32w(i, c.points + 3 * fe_vertex(i, c, one) + k), f32w(i, c.points + 3 * fe_vertex(i, c, two) + k))
+            var mine = dadd(numw[WIDE](i, c.points + 3 * fe_vertex(i, c, 0) + k), numw[WIDE](i, c.points + 3 * fe_vertex(i, c, near) + k))
+            var other = dadd(numw[WIDE](i, c.points + 3 * fe_vertex(i, c, one) + k), numw[WIDE](i, c.points + 3 * fe_vertex(i, c, two) + k))
             var apart = dsub(mine, other)
             length = dadd(length, dmul(apart, apart))
         if which == 0 or dlt(length, least):
@@ -107,12 +105,15 @@ struct FemBody(StepBody):
         """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's."""
         comptime if STEP < FE_FIRST:
             MakeBody.item[STEP](t, q, i, u)
+        elif STEP < FE_WIDE:
+            Self.step[STEP - FE_FIRST, False](t, q, StepInt32s(i), StepUInt64s(u))
         else:
-            Self.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
+            Self.step[STEP - FE_WIDE, True](t, q, StepInt32s(i), StepUInt64s(u))
 
     @staticmethod
     @always_inline
-    def step[STEP: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+    def step[STEP: Int, WIDE: Bool](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
+        """WIDE: the call's numbers are float64 (fem/words.mojo A FLOAT64 CALL)."""
         var s = q.a0
         comptime if STEP == FE_CHECK_INDEX:
             for k in range(q.a2):
@@ -121,8 +122,12 @@ struct FemBody(StepBody):
                     i.raise_to(sp(i, s, FQ_BAD) + FB_INDEX, Int32(1))
                     i.store(q.a1 + t * q.a2 + k, Int32(0))  # (the arena's own copy: the steps queued after this one read it)
         elif STEP == FE_CHECK_NUMBERS:
-            if (Int(i.load(q.a1 + t)) & 0x7F800000) == 0x7F800000:
-                i.raise_to(sp(i, s, FQ_BAD) + FB_NUMBER, Int32(1))
+            comptime if WIDE:
+                if (Int(i.load(2 * (q.a1 + t) + 1)) & 0x7FF00000) == 0x7FF00000:
+                    i.raise_to(sp(i, s, FQ_BAD) + FB_NUMBER, Int32(1))
+            else:
+                if (Int(i.load(q.a1 + t)) & 0x7F800000) == 0x7F800000:
+                    i.raise_to(sp(i, s, FQ_BAD) + FB_NUMBER, Int32(1))
         elif STEP == FE_ORIENT:
             var d = sp(i, s, FQ_D)
             var nv = sp(i, s, FQ_NV)
@@ -138,15 +143,15 @@ struct FemBody(StepBody):
                 var to0 = Int(i.load(at + (1 if simplex else corner | 1)))
                 var to1 = Int(i.load(at + (2 if simplex else corner | 2))) if d > 1 else 0
                 var to2 = Int(i.load(at + (3 if simplex else corner | 4))) if d > 2 else 0
-                var m00 = _edge_word(i, points, d, from0, to0, 0, 0)
-                var m10 = _edge_word(i, points, d, from0, to0, 1, 0)
-                var m20 = _edge_word(i, points, d, from0, to0, 2, 0)
-                var m01 = _edge_word(i, points, d, from1, to1, 0, 1)
-                var m11 = _edge_word(i, points, d, from1, to1, 1, 1)
-                var m21 = _edge_word(i, points, d, from1, to1, 2, 1)
-                var m02 = _edge_word(i, points, d, from2, to2, 0, 2)
-                var m12 = _edge_word(i, points, d, from2, to2, 1, 2)
-                var m22 = _edge_word(i, points, d, from2, to2, 2, 2)
+                var m00 = _edge_word[WIDE](i, points, d, from0, to0, 0, 0)
+                var m10 = _edge_word[WIDE](i, points, d, from0, to0, 1, 0)
+                var m20 = _edge_word[WIDE](i, points, d, from0, to0, 2, 0)
+                var m01 = _edge_word[WIDE](i, points, d, from1, to1, 0, 1)
+                var m11 = _edge_word[WIDE](i, points, d, from1, to1, 1, 1)
+                var m21 = _edge_word[WIDE](i, points, d, from1, to1, 2, 1)
+                var m02 = _edge_word[WIDE](i, points, d, from2, to2, 0, 2)
+                var m12 = _edge_word[WIDE](i, points, d, from2, to2, 1, 2)
+                var m22 = _edge_word[WIDE](i, points, d, from2, to2, 2, 2)
                 var det = dmul(m00, dsub(dmul(m11, m22), dmul(m12, m21)))
                 det = dsub(det, dmul(m01, dsub(dmul(m10, m22), dmul(m12, m20))))
                 det = dadd(det, dmul(m02, dsub(dmul(m10, m21), dmul(m11, m20))))
@@ -176,7 +181,7 @@ struct FemBody(StepBody):
                 var x = high
                 if index < count:
                     x = dadd(low, ddiv(dmul(dsub(high, low), dfrom_int(index)), dfrom_int(count)))
-                put32(i, sp(i, s, FQ_POINTS) + t * d + k, x)
+                putw[WIDE](i, sp(i, s, FQ_POINTS) + t * d + k, x)
         elif STEP == FE_GRID_CELLS:
             var nv = sp(i, s, FQ_NV)
             var nx = sp(i, s, FQ_NX)
@@ -226,7 +231,7 @@ struct FemBody(StepBody):
         elif STEP == FE_NODE_VERTEX:
             var d = sp(i, s, FQ_D)
             for k in range(d):
-                i.store(q.a1 + t * d + k, i.load(sp(i, s, FQ_POINTS) + t * d + k))
+                copyw[WIDE](i, sp(i, s, FQ_POINTS) + t * d + k, q.a1 + t * d + k)
         elif STEP == FE_NODE_EDGE:
             var prefix = sp(i, s, FQ_EPREFIX)
             if i.load(prefix + t + 1) != i.load(prefix + t):
@@ -238,8 +243,8 @@ struct FemBody(StepBody):
                 var v1 = fe_vertex(i, c, Int(i.load(local + 1)))
                 var node = sp(i, s, FQ_VERTS_N) + Int(i.load(prefix + t))
                 for k in range(c.d):
-                    var both = dadd(f32w(i, c.points + min(v0, v1) * c.d + k), f32w(i, c.points + max(v0, v1) * c.d + k))
-                    put32(i, q.a1 + node * c.d + k, dmul(D64_HALF, both))
+                    var both = dadd(numw[WIDE](i, c.points + min(v0, v1) * c.d + k), numw[WIDE](i, c.points + max(v0, v1) * c.d + k))
+                    putw[WIDE](i, q.a1 + node * c.d + k, dmul(D64_HALF, both))
         elif STEP == FE_NODE_FACE:
             var prefix = sp(i, s, FQ_FPREFIX)
             if i.load(prefix + t + 1) != i.load(prefix + t):
@@ -251,16 +256,16 @@ struct FemBody(StepBody):
                 for k in range(c.d):
                     var total = D64_ZERO
                     for j in range(4):
-                        total = dadd(total, f32w(i, c.points + fe_vertex(i, c, Int(i.load(local + j))) * c.d + k))
-                    put32(i, q.a1 + node * c.d + k, ddiv(total, dfrom_int(4)))
+                        total = dadd(total, numw[WIDE](i, c.points + fe_vertex(i, c, Int(i.load(local + j))) * c.d + k))
+                    putw[WIDE](i, q.a1 + node * c.d + k, ddiv(total, dfrom_int(4)))
         elif STEP == FE_NODE_INNER:
             var c = FemCell(i, s, t)
             var node = sp(i, s, FQ_VERTS_N) + sp(i, s, FQ_EUNIQUE) + sp(i, s, FQ_FUNIQUE) + t
             for k in range(c.d):
                 var total = D64_ZERO
                 for v in range(c.nv):
-                    total = dadd(total, f32w(i, c.points + fe_vertex(i, c, v) * c.d + k))
-                put32(i, q.a1 + node * c.d + k, ddiv(total, dfrom_int(c.nv)))
+                    total = dadd(total, numw[WIDE](i, c.points + fe_vertex(i, c, v) * c.d + k))
+                putw[WIDE](i, q.a1 + node * c.d + k, ddiv(total, dfrom_int(c.nv)))
         elif STEP == FE_CELL_FACET_KEY or STEP == FE_GIVEN_FACET_KEY:
             var nfv = sp(i, s, FQ_NFV)
             var nvert = sp(i, s, FQ_VERTS_N)
@@ -329,7 +334,7 @@ struct FemBody(StepBody):
             var parent = t // many
             var child = t - parent * many
             if many == 8 and nv == 4 and child >= 4:  # (a tetrahedron's inner four, by the diagonal they stand around)
-                child += 4 * _shortest_diagonal(i, FemCell(i, s, parent))
+                child += 4 * _shortest_diagonal[WIDE](i, FemCell(i, s, parent))
             var table = sp(i, s, FQ_CHILD) + child * nv
             for k in range(nv):
                 i.store(q.a2 + t * nv + k, i.load(q.a1 + parent * nb + Int(i.load(table + k))))
@@ -396,12 +401,12 @@ struct FemBody(StepBody):
                 for k in range(c.d):
                     var x = D64_ZERO
                     for v in range(c.nv):
-                        x = dadd(x, dmul(u.load(row + 1 + v), f32w(i, c.points + fe_vertex(i, c, v) * c.d + k)))
-                    put32(i, sp(i, s, FQ_XQ) + (t * q.a2 + r) * c.d + k, x)
+                        x = dadd(x, dmul(u.load(row + 1 + v), numw[WIDE](i, c.points + fe_vertex(i, c, v) * c.d + k)))
+                    putw[WIDE](i, sp(i, s, FQ_XQ) + (t * q.a2 + r) * c.d + k, x)
         elif STEP == FE_MASS or STEP == FE_STIFFNESS or STEP == FE_ADVECTION or STEP == FE_ELASTICITY or STEP == FE_SOURCE:
-            fe_volume[STEP](i, u, s, t)
+            fe_volume[STEP, WIDE](i, u, s, t)
         elif STEP == FE_ROBIN or STEP == FE_NEUMANN:
-            fe_facets[STEP](i, u, s, t)
+            fe_facets[STEP, WIDE](i, u, s, t)
         elif STEP == FE_MASS_PULL:
             fe_volume_pull[FE_MASS](i, u, s, t)
         elif STEP == FE_STIFFNESS_PULL:
@@ -439,7 +444,7 @@ struct FemBody(StepBody):
                 total = dadd(total, u.load(q.a1 + k * q.a4 + q.a5))
             u.store(q.a3 + t, total)
         elif STEP == FE_NARROW:
-            put32(i, q.a2 + t, u.load(q.a1 + t))
+            putw[WIDE](i, q.a2 + t, u.load(q.a1 + t))
         elif STEP == FE_ZERO_INTS:
             i.store(q.a1 + t, Int32(0))
         elif STEP == FE_ZERO_WORDS:
@@ -453,22 +458,18 @@ struct FemBody(StepBody):
             else:
                 if i.add_to(q.a4 + unknown, Int32(1)) != Int32(0):  # (of two items that name it one sees the other's 1)
                     i.raise_to(sp(i, s, FQ_BAD) + FB_REPEATED, Int32(1))
-                var value = Int32(0)
-                if q.a3 == 1:
-                    value = i.load(q.a2)
-                elif q.a3 == 2:
-                    value = i.load(q.a2 + t)
-                i.store(q.a5 + unknown, value)
+                if q.a3 != 0:  # (the table is 0 before this step)
+                    copyw[WIDE](i, q.a2 + (t if q.a3 == 2 else 0), q.a5 + unknown)
         elif STEP == FE_BC_VECTOR:
             if i.load(q.a5 + t) != Int32(0):
-                i.store(q.a7 + t, i.load(q.a6 + t))
+                copyw[WIDE](i, q.a6 + t, q.a7 + t)
             else:
-                var total = f32w(i, q.a4 + t)
+                var total = numw[WIDE](i, q.a4 + t)
                 for e in range(Int(i.load(q.a1 + t)), Int(i.load(q.a1 + t + 1))):  # the row's entries, in their order
                     var column = Int(i.load(q.a2 + e))
                     if i.load(q.a5 + column) != Int32(0):
-                        total = dsub(total, dmul(f32w(i, q.a3 + e), f32w(i, q.a6 + column)))
-                put32(i, q.a7 + t, total)
+                        total = dsub(total, dmul(numw[WIDE](i, q.a3 + e), numw[WIDE](i, q.a6 + column)))
+                putw[WIDE](i, q.a7 + t, total)
         elif STEP == FE_BC_MATRIX:
             var held = i.load(q.a5 + t) != Int32(0)
             var found = False
@@ -476,12 +477,12 @@ struct FemBody(StepBody):
                 var column = Int(i.load(q.a2 + e))
                 if held:
                     # (a diagonal entry stored more than once is their sum: the first is the 1)
-                    i.store(q.a7 + e, _ONE_BITS if column == t and not found else Int32(0))
+                    putw[WIDE](i, q.a7 + e, D64_ONE if column == t and not found else D64_ZERO)
                     found = found or column == t
                 elif i.load(q.a5 + column) != Int32(0):
-                    i.store(q.a7 + e, Int32(0))
+                    putw[WIDE](i, q.a7 + e, D64_ZERO)
                 else:
-                    i.store(q.a7 + e, i.load(q.a3 + e))
+                    copyw[WIDE](i, q.a3 + e, q.a7 + e)
             if held and not found:
                 i.raise_to(sp(i, s, FQ_BAD) + FB_DIAGONAL, Int32(1))
         elif STEP == FE_MOST:
@@ -489,14 +490,14 @@ struct FemBody(StepBody):
         elif STEP == FE_TABULATE:
             var d = sp(i, s, FQ_D)
             var nb = sp(i, s, FQ_NB)
-            var x0 = f32w(i, q.a1 + t * d)
-            var x1 = f32w(i, q.a1 + t * d + 1) if d > 1 else D64_ZERO
-            var x2 = f32w(i, q.a1 + t * d + 2) if d > 2 else D64_ZERO
+            var x0 = numw[WIDE](i, q.a1 + t * d)
+            var x1 = numw[WIDE](i, q.a1 + t * d + 1) if d > 1 else D64_ZERO
+            var x2 = numw[WIDE](i, q.a1 + t * d + 2) if d > 2 else D64_ZERO
             for a in range(nb):
                 var one = fe_basis(i, sp(i, s, FQ_NODETAB) + FE_NODE_WORDS * a, x0, x1, x2)
-                put32(i, q.a2 + t * nb + a, one[0])
+                putw[WIDE](i, q.a2 + t * nb + a, one[0])
                 for k in range(d):
-                    put32(i, q.a3 + (t * nb + a) * d + k, one[1 + k])
+                    putw[WIDE](i, q.a3 + (t * nb + a) * d + k, one[1 + k])
         elif STEP == FE_OPEN_MATRIX:
             _ = fe_open_matrix(i, u, s, FemCell(i, s, t))
         elif STEP == FE_WIDE_SUM:

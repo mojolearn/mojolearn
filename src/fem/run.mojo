@@ -17,12 +17,18 @@ or a vector are added in the order of the cells and, in a cell, of its local unk
 over all cells is added in runs of FE_RUN, the runs' sums again. So a matrix, a vector and a gradient are the same words on the
 host and on every GPU.
 
+THE WORD W of the call's numbers (lane S10b): float32, or a float64 as its 64 bits, two int32 words of the same arena
+(fem/words.mojo A FLOAT64 CALL; `numbers` makes room for either and answers a place among them). The way back and the operator's
+factors are float32's.
+
 CARE: once per call. Host loops here are over the rounds of a fold, the arguments of a program and the element's small tables.
 LIFETIMES: the arena owns every buffer a launch reads; a view made for a copy or a launch is named after the wait that ends
 it. No state: a second binary compiling this file holds nothing."""
 from core.device_lent import answer_land, answer_words, device_view
-from core.fn_entry_kit import fn_lent
+from core.device_write import on_device
+from core.fn_entry_kit import FnArray, fn_lent
 from core.host_column import host_items
+from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepInts
 from formats.sparse_make_body import MK_KEY_LINE, scan_room
@@ -38,16 +44,18 @@ from fem.words import (
     FE_HITS,
     FE_ALL_USED, FE_MARK_DOFS, FE_MARK_USED, FE_NARROW, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX,
     FE_PLACES, FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
-    FE_ZERO_INTS, FE_ZERO_WORDS, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BAD, FQ_BS, FQ_CBAR, FQ_CELLS, FQ_CELLS_N, FQ_COEF,
+    FE_WIDE, FE_ZERO_INTS, FE_ZERO_WORDS, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BAD, FQ_BS, FQ_CBAR, FQ_CELLS, FQ_CELLS_N, FQ_COEF,
     FQ_COEF_COMPS, FQ_COEF_MODE, FQ_COLS, FQ_D, FQ_DEGREE, FQ_DOFMAP, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX,
     FQ_ERANK, FQ_EUNIQUE, FQ_FACES, FQ_FACETS, FQ_FACETS_N, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK,
     FQ_FTABLE, FQ_FUNIQUE, FQ_FVERTS, FQ_GEOTAB, FQ_GRAD, FQ_INNER, FQ_KIND, FQ_LAM_MODE, FQ_LBAR, FQ_NB, FQ_NE,
     FQ_NF, FQ_NFC, FQ_NFD, FQ_NFQ, FQ_NFV, FQ_NODES_N, FQ_NODETAB, FQ_NQ, FQ_NV, FQ_PBAR, FQ_PGRAD, FQ_PLACE, FQ_POINTS,
     FQ_PROGRAM, FQ_PROWS, FQ_PVAL, FQ_ROW, FQ_ROWS, FQ_SCRATCH, FQ_SCRATCH_WORDS, FQ_TABLE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS,
     FQ_TCOUNT, FQ_THITS, FQ_TKEY, FQ_TKEY1, FQ_TORDER, FQ_TORDER1, FQ_TPREFIX1, FQ_VALUES, FQ_VBAR, FQ_VEL_MODE,
-    FQ_VERTS_N, FQ_WORDS, FQ_XBAR, FQ_XQ, fem_scratch_words,
+    FQ_VERTS_N, FQ_WORDS, FQ_XBAR, FQ_XQ, fe_has_numbers, fem_scratch_words,
 )
-from usermodel.arith import ufp, word_int
+from optimize.ivp_lent import StepperGiven
+from optimize.stepper_call import stepper_bytes, stepper_words
+from usermodel.arith import word_int
 from usermodel.words import UH_SLOTS
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
@@ -64,7 +72,7 @@ def fem_sized(who: String, count: Int) raises:
 
 
 struct FemMatrix(ImplicitlyCopyable, Movable):
-    """An assembled matrix in the arena: its offsets, columns and float32 values (all at), its stored entries and its order."""
+    """An assembled matrix in the arena: its offsets, columns and values (all at), its stored entries and its order."""
     var indptr: Int
     var indices: Int
     var data: Int
@@ -80,7 +88,7 @@ struct FemMatrix(ImplicitlyCopyable, Movable):
 
 
 struct FemPart(ImplicitlyCopyable, Movable):
-    """Float32 or int32 numbers of the arena: where they stand and how many there are."""
+    """Numbers of the call, or int32 ones, in the arena: where they stand and how many there are."""
     var at: Int
     var count: Int
 
@@ -89,14 +97,20 @@ struct FemPart(ImplicitlyCopyable, Movable):
         self.count = count
 
 
-struct FemRun(Movable):
+#: of a float32 call
+comptime FemRun = FemRunOf[DType.float32]
+
+
+struct FemRunOf[W: DType](Movable):
     """One call's arena, description and steps (module note)."""
+    comptime WIDE = Self.W == DType.uint64
+
     var m: SparseMaker[FemBody]
     var spec: List[Int]
     var stale: Bool   # the description on the column is behind the host's
     var nfv: Int
     var nb: Int
-    #: a program's plan and scratch in the arena (float32 words), and its other inputs' numbers
+    #: a program's plan and scratch in the arena (places among the call's numbers), and its other inputs' numbers
     var plan_at: Int
     var plan_slots: Int
     var scratch_at: Int
@@ -202,7 +216,7 @@ struct FemRun(Movable):
         if count < 1:
             return
         self.flush()
-        self.m.run.run[STEP + FE_FIRST](count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
+        self.m.run.run[STEP + (FE_WIDE if Self.WIDE and fe_has_numbers(STEP) else FE_FIRST)](count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
 
     def take(mut self, address: Int, count: Int, lent: Bool) raises -> Int:
         """`count` 32-bit words of the caller's, their bits as they are, into the arena: where they stand. `lent`: they lie
@@ -212,6 +226,11 @@ struct FemRun(Movable):
             return at
         if lent:
             self.lent = True
+        self._copied(address, at, count, lent)
+        return at
+
+    def _copied(mut self, address: Int, at: Int, count: Int, lent: Bool) raises:
+        """`count` 32-bit words from `address` (`lent`: on the device) to the arena's from `at` on. Waits."""
         comptime if _DEVICE:
             var own = self.m.run.on_i[0].create_sub_buffer[DType.int32](at, count)
             if lent:
@@ -225,7 +244,32 @@ struct FemRun(Movable):
             _ = own^
         else:
             fn_lent[DType.int32](Int(self.m.run.i.unsafe_ptr()) + 4 * at, count).copy_from(fn_lent[DType.int32](address, count))
+
+    def numbers(mut self, count: Int) raises -> Int:
+        """Room for `count` more numbers of the call: their place among the arena's words W (uncleared)."""
+        comptime if Self.WIDE:
+            return (self.m.take_ints(2 * count + 1) + 1) // 2  # (the next even int32 word)
+        else:
+            return self.m.take_ints(count)
+
+    def take_numbers(mut self, address: Int, count: Int, dtype_word: Int) raises -> Int:
+        """`count` float32 or float64 numbers of the caller's (`dtype_word`: their dtype in the request, with its device bit) as
+        numbers of the call in the arena: their place. Waits."""
+        var at = self.numbers(count)
+        if count < 1 or address == 0:
+            return at
+        var there = on_device(dtype_word)
+        if there:
+            self.lent = True
+        var given = StepperGiven[Self.W](address, count, dtype_word)
+        comptime EACH = stepper_bytes[Self.W]() // 4
+        self._copied(given.address, EACH * at, EACH * count, there)
+        _ = given^  # its copy, where it made one, is read by the copy the wait ended
         return at
+
+    def taken(mut self, x: FnArray) raises -> Int:
+        """`take_numbers` of an array of the request, as `fn_array` reads it (its dtype with the device bit)."""
+        return self.take_numbers(x.address, x.count(), x.dtype)
 
     def put_words(mut self, var values: List[UInt64]) raises -> Int:
         """A few 64-bit words of the host's into the arena: their word at. Waits."""
@@ -252,22 +296,23 @@ struct FemRun(Movable):
         return at
 
     def give(mut self, part: FemPart, address: Int, there: Bool, dtype: Int) raises:
-        """The numbers of `part` to the answer at `address`: its own device words, published (`there`), or host memory.
-        Waits."""
+        """The numbers of `part`, of MEMBER dtype `dtype`, to the answer at `address`: its own device words, published (`there`),
+        or host memory. Waits."""
         if part.count < 1:
             return
+        var each = 2 if dtype == MEMBER_F64 else 1  # the int32 words of one
         comptime if _DEVICE:
             if there:
-                var words = answer_words[DType.int32](self.m.run.ctx[0], address, part.count, True)
-                var own = self.m.run.on_i[0].create_sub_buffer[DType.int32](part.at, part.count)
+                var words = answer_words[DType.int32](self.m.run.ctx[0], address, each * part.count, True)
+                var own = self.m.run.on_i[0].create_sub_buffer[DType.int32](each * part.at, each * part.count)
                 self.m.run.ctx[0].enqueue_copy(dst_buf=words, src_buf=own)
                 answer_land(self.m.run.ctx[0], words, address, part.count, True, dtype)
                 self.m.run.ctx[0].synchronize()
                 _ = own^  # views, read by the copy the wait ended
                 _ = words^
                 return
-        var made = self.m.run.ints(part.at, part.count)
-        fn_lent[DType.int32](address, part.count).copy_from(Span(made))
+        var made = self.m.run.ints(each * part.at, each * part.count)
+        fn_lent[DType.int32](address, each * part.count).copy_from(Span(made))
 
     def place(self, part: FemPart) -> Int:
         """The address of `part` on this library's column, until the arena grows: read by the caller while it holds the run."""
@@ -293,8 +338,8 @@ struct FemRun(Movable):
         return at
 
     def narrow(mut self, at: Int, count: Int) raises -> FemPart:
-        """The `count` 64-bit numbers from word `at` on as float32."""
-        var to = self.m.take_ints(count)
+        """The `count` 64-bit numbers from word `at` on as numbers of the call."""
+        var to = self.numbers(count)
         self.step[FE_NARROW](count, 4 * count, at, to)
         return FemPart(to, count)
 
@@ -380,7 +425,7 @@ struct FemRun(Movable):
         """The coordinates of every node: a vertex's own, the middle of an edge, of a face, of a cell."""
         var d = self.spec[FQ_D]
         var count = self.spec[FQ_NODES_N]
-        var to = self.m.take_ints(count * d)
+        var to = self.numbers(count * d)
         self.step[FE_NODE_VERTEX](self.spec[FQ_VERTS_N], self.spec[FQ_VERTS_N] * d, to)
         if self.spec[FQ_DEGREE] == 2:
             self.step[FE_NODE_EDGE](self.spec[FQ_ECOUNT], 8 * self.spec[FQ_ECOUNT], to)
@@ -476,27 +521,28 @@ struct FemRun(Movable):
 
     # ---- a program's values
 
-    def program(mut self, var plan: List[Float32], args: Int, count: Int, facets: Bool) raises:
+    def program(mut self, var plan: List[Scalar[Self.W]], args: Int, count: Int, facets: Bool) raises:
         """The caller's program asked at every point of every cell (of every facet of every cell): its plan and its other
         inputs' numbers (`count` of them at `args`) go into the arena, its values where the forms read them."""
+        comptime EACH = stepper_bytes[Self.W]() // 4
         var d = self.spec[FQ_D]
         var cells = self.spec[FQ_CELLS_N]
         var rows = self.spec[FQ_NF] * self.spec[FQ_NFQ] if facets else self.spec[FQ_NQ]
         var table = self.spec[FQ_FTABLE] if facets else self.spec[FQ_TABLE]
         fem_sized("assemble", cells * rows * d)
-        var at = self.m.take_ints(cells * rows * d)
+        var at = self.numbers(cells * rows * d)
         self.set(FQ_XQ, at)
         self.set(FQ_PROWS, rows)
         self.step[FE_QPOINTS](cells, 4 * cells * rows * d * self.spec[FQ_NV], table, rows)
-        var values = self.m.take_ints(cells * rows)
+        var values = self.numbers(cells * rows)
         self.set(FQ_PVAL, values)
         self.set(FQ_PROGRAM, 1)
-        self.plan_at = self.take(Int(plan.unsafe_ptr()), len(plan), False)
-        _ = len(plan)  # read through its address above
-        self.plan_slots = word_int(plan[UH_SLOTS])
+        self.plan_at = self.numbers(len(plan))
+        self._copied(Int(plan.unsafe_ptr()), EACH * self.plan_at, EACH * len(plan), False)
+        self.plan_slots = word_int(plan[UH_SLOTS])  # (and the plan was read through its address above)
         self.args_at = args
         self.args_count = count
-        self.scratch_at = self.m.take_ints(cells * 2 * self.plan_slots)
+        self.scratch_at = self.numbers(cells * 2 * self.plan_slots)
         self._program[False](0, 0)
 
     def _program[BACK: Bool](mut self, to_place: Int, to_args: Int) raises:
@@ -510,19 +556,19 @@ struct FemRun(Movable):
                          self.spec[FQ_PBAR] if BACK else self.spec[FQ_PVAL], to_place, to_args)
         var work = cells * rows * 16 * self.plan_slots
         comptime if _DEVICE:
-            var view = self.m.run.on_i[0].create_sub_buffer[DType.float32](0, self.m.room_ints)
-            self.m.run.ctx[0].enqueue_function[fem_program_kernel[BACK]](
+            var view = self.m.run.on_i[0].create_sub_buffer[Self.W](0, self.m.room_ints // (stepper_bytes[Self.W]() // 4))
+            self.m.run.ctx[0].enqueue_function[fem_program_kernel[BACK, Self.W]](
                 Int64(cells), Int64(rows), Int64(d), Int64(self.plan_slots), Int64(q.a0), Int64(q.a1), Int64(q.a2),
                 Int64(q.a3), Int64(q.a4), Int64(q.a5), Int64(q.a6), Int64(q.a7), view.unsafe_ptr(),
                 grid_dim=(cells + FE_TPB - 1) // FE_TPB, block_dim=FE_TPB)
             self.m.run.ctx[0].synchronize()
             _ = view^  # a view, read by the launch the wait ended
         else:
-            var w = ufp(Int(self.m.run.i.unsafe_ptr()))
+            var w = stepper_words[Self.W](Int(self.m.run.i.unsafe_ptr())).unsafe_origin_cast[MutAnyOrigin]()
             var slots = self.plan_slots
 
             def one(t: Int) {imm w, imm q, imm rows, imm d, imm slots}:
-                fem_program_item[BACK](t, rows, d, slots, q, w)
+                fem_program_item[BACK, Self.W](t, rows, d, slots, q, w)
 
             host_items(one, cells, work)
 
@@ -581,7 +627,7 @@ struct FemRun(Movable):
         return table
 
     def vector[FORM: Int](mut self) raises -> FemPart:
-        """The vector of FORM, float32."""
+        """The vector of FORM."""
         var order = self.spec[FQ_NODES_N] * self.spec[FQ_BS]
         var n = self.nb * self.spec[FQ_BS]
         var count = self.spec[FQ_CELLS_N] * n
@@ -734,10 +780,12 @@ struct FemRun(Movable):
         each): the rows and columns of those unknowns are those of the identity, the columns' parts are taken to b, and b
         holds the values there. A's pattern stays."""
         var marks = self.zeros(a.n)
-        var table = self.zeros(a.n)
+        var table = self.numbers(a.n)
+        comptime EACH = stepper_bytes[Self.W]() // 4
+        self.step[FE_ZERO_INTS](EACH * a.n, EACH * a.n, EACH * table)
         self.step[FE_BC_MARK](dofs.count, 4 * dofs.count, dofs.at, values, given, marks, table, a.n)
-        var b_to = self.m.take_ints(a.n)
-        var data_to = self.m.take_ints(a.nnz)
+        var b_to = self.numbers(a.n)
+        var data_to = self.numbers(a.nnz)
         self.step[FE_BC_VECTOR](a.n, 4 * (a.nnz + a.n), a.indptr, a.indices, a.data, b, marks, table, b_to)
         self.step[FE_BC_MATRIX](a.n, 4 * (a.nnz + a.n), a.indptr, a.indices, a.data, b, marks, table, data_to)
         return (FemPart(data_to, a.nnz), FemPart(b_to, a.n))

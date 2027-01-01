@@ -70,6 +70,7 @@ comptime _TABULATE = "fem.tabulate"
 comptime _EXACT = 1 << 24
 #: `data` among a SparseMatrix's outputs (format, shape, nnz, data)
 comptime _DATA = 3
+comptime _FLOAT64_WORDS = "; the gradients are computed in float32, and a call with dtype='float64' has none: leave dtype to its default to differentiate it"
 
 
 def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answered: Int) raises -> Bool:
@@ -92,8 +93,8 @@ def fem_assembled_rule(call: RuleCall, mut r: RuleBuild, arguments: String, answ
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if name == "device" or name == "numeric_mode":
-            continue  # (the device is the program's own word)
+        if name == "device" or name == "numeric_mode" or name == "dtype":
+            continue  # (the device is the program's own word; the dtype is float32 here)
         var at = json_item(doc, root, k)
         if json_kind(doc, at) == JSON_OBJECT:
             if json_member(doc, at, "@value") >= 0:
@@ -342,19 +343,21 @@ struct FemRules(RuleFamily):
     def words(name: String) raises -> String:
         if name == _MATRIX:
             return String(". Its rule serves data in coefficient, lmbda, velocity, points and args; cells, facets, facet_tags and "
-                          + "dofmap are whole numbers")
+                          + "dofmap are whole numbers" + _FLOAT64_WORDS)
         if name == _VECTOR:
             return String(". Its rule serves b in coefficient, points and args; cells, facets, facet_tags and dofmap are whole "
-                          + "numbers")
+                          + "numbers" + _FLOAT64_WORDS)
         if name == _DIRICHLET:
-            return String(". Its rule serves data and b in A, b and values; A by its stored values, and dofs are whole numbers")
+            return String(". Its rule serves data and b in A, b and values; A by its stored values, and dofs are whole numbers"
+                          + _FLOAT64_WORDS)
         if name == _INTERVAL or name == _RECTANGLE or name == _BOX:
             return String(". Its rule serves the answer points in points; the counts are given as numbers, and cells, facets and "
-                          + "facet_tags are whole numbers")
+                          + "facet_tags are whole numbers" + _FLOAT64_WORDS)
         if name == _MESH or name == _REFINE or name == _SPACE:
-            return String(". Its rule serves the new points in points; the other answers are whole numbers")
+            return String(". Its rule serves the new points in points; the other answers are whole numbers" + _FLOAT64_WORDS)
         if name == _TABULATE:
-            return String(". Its rule serves values in points; a derivative of gradients is a second one and is not offered")
+            return String(". Its rule serves values in points; a derivative of gradients is a second one and is not offered"
+                          + _FLOAT64_WORDS)
         if name == "fem.assemble_operator":
             return String(". Its answer is an operator's words; the gradient of a form passes through fem.assemble_matrix")
         if name == "fem.assemble_vjp":
@@ -374,6 +377,8 @@ struct FemRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if call.text("dtype", String("")) == "float64":  # (every rule is float32's: `_FLOAT64_WORDS`)
+            return False
         if rule == FEM_DIRICHLET_RULE:
             return fem_dirichlet_rule(call, r)
         if rule == FEM_GRID_RULE:

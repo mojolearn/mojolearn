@@ -29,7 +29,9 @@ THE WAY BACK (`*_pull`). With Q the sum over the form's numbers of what reached 
 Derived in ~/mojolearn-evidence/w1234/design.md; docs/families/fem.md states it.
 
 A cell writes its own words alone: its entries, its scratch (fem/words.mojo `fem_scratch_words`), its partial gradients. A
-cell of no or negative volume raises a flag (an atomic maximum). No launch, no allocation, no state."""
+cell of no or negative volume raises a flag (an atomic maximum). No launch, no allocation, no state.
+
+WIDE: the mesh's and the coefficients' numbers are float64 (fem/words.mojo A FLOAT64 CALL); of the forms, not of their way back."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, dgt, dmul, dsqrt, dsub
 from core.step_words import StepInt32s, StepUInt64s
 from formats.sparse_make_body import sort_key
@@ -40,7 +42,7 @@ from fem.words import (
     FQ_FTABLE, FQ_FVERTS, FQ_GRAD, FQ_LAM, FQ_LAM_MODE, FQ_LBAR, FQ_NB, FQ_NF, FQ_NFQ, FQ_NFV, FQ_NQ, FQ_NV, FQ_PBAR,
     FQ_PLACE, FQ_POINTS, FQ_PROGRAM, FQ_PROWS, FQ_PVAL, FQ_ROW, FQ_ROWS, FQ_SCRATCH, FQ_SCRATCH_WORDS, FQ_TABLE, FQ_TCOUNT,
     FQ_THITS, FQ_TKEY, FQ_TKEY1, FQ_TORDER, FQ_TORDER1, FQ_TPREFIX1, FQ_VALUES, FQ_VBAR, FQ_VEL, FQ_VEL_MODE, FQ_VERTS_N,
-    FQ_XBAR, f32w, put32, sp,
+    FQ_XBAR, f32w, numw, put32, sp,
 )
 
 
@@ -90,7 +92,7 @@ def fe_unknown(i: StepInt32s, c: FemCell, r: Int) -> Int:
 
 
 @always_inline
-def fe_jacobian(i: StepInt32s, u: StepUInt64s, c: FemCell, row: Int) -> D64:
+def fe_jacobian[WIDE: Bool = False](i: StepInt32s, u: StepUInt64s, c: FemCell, row: Int) -> D64:
     """J at the row's point into the cell's words 0 .. 8, its inverse into 9 .. 17; its determinant (module note)."""
     var gd = row + fr_gd(c.nv)
     for a in range(3):
@@ -99,7 +101,7 @@ def fe_jacobian(i: StepInt32s, u: StepUInt64s, c: FemCell, row: Int) -> D64:
             if a < c.d and r < c.d:
                 total = D64_ZERO
                 for v in range(c.nv):
-                    total = dadd(total, dmul(f32w(i, c.points + fe_vertex(i, c, v) * c.d + a), u.load(gd + 3 * v + r)))
+                    total = dadd(total, dmul(numw[WIDE](i, c.points + fe_vertex(i, c, v) * c.d + a), u.load(gd + 3 * v + r)))
             u.store(c.scr + 3 * a + r, total)
     var j = c.scr
     var c00 = dsub(dmul(u.load(j + 4), u.load(j + 8)), dmul(u.load(j + 5), u.load(j + 7)))
@@ -138,29 +140,29 @@ def fe_gradients(u: StepUInt64s, c: FemCell, row: Int):
 
 
 @always_inline
-def fe_field(i: StepInt32s, u: StepUInt64s, c: FemCell, mode: Int, at: Int, comps: Int, comp: Int, row: Int) -> D64:
+def fe_field[WIDE: Bool = False](i: StepInt32s, u: StepUInt64s, c: FemCell, mode: Int, at: Int, comps: Int, comp: Int, row: Int) -> D64:
     """Component `comp` of a coefficient at the row's point: 1, one number, the cell's, or its vertices' by the geometry's
     functions."""
     if mode == FM_NONE:
         return D64_ONE
     if mode == FM_CONSTANT:
-        return f32w(i, at + comp)
+        return numw[WIDE](i, at + comp)
     if mode == FM_CELL:
-        return f32w(i, at + c.e * comps + comp)
+        return numw[WIDE](i, at + c.e * comps + comp)
     var total = D64_ZERO
     for v in range(c.nv):
-        total = dadd(total, dmul(u.load(row + 1 + v), f32w(i, at + fe_vertex(i, c, v) * comps + comp)))
+        total = dadd(total, dmul(u.load(row + 1 + v), numw[WIDE](i, at + fe_vertex(i, c, v) * comps + comp)))
     return total
 
 
 @always_inline
-def fe_velocity(i: StepInt32s, u: StepUInt64s, c: FemCell, mode: Int, at: Int, row: Int, q: Int) -> Int:
+def fe_velocity[WIDE: Bool = False](i: StepInt32s, u: StepUInt64s, c: FemCell, mode: Int, at: Int, row: Int, q: Int) -> Int:
     """The velocity at the row's point, point q of the cell, into three words of the cell's; where they stand. Read once a
     point, and once a cell where it is one number or the cell's."""
     var to = c.scr + 18 + 6 * c.nb
     if q == 0 or mode == FM_VERTEX:
         for k in range(c.d):
-            u.store(to + k, fe_field(i, u, c, mode, at, c.d, k, row))
+            u.store(to + k, fe_field[WIDE](i, u, c, mode, at, c.d, k, row))
     return to
 
 
@@ -235,7 +237,7 @@ def fe_mirror(u: StepUInt64s, c: FemCell, values: Int):
 
 
 @always_inline
-def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
+def fe_volume[FORM: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     """The cell's part of a form over its volume (module note)."""
     var c = FemCell(i, s, e)
     var n = c.n
@@ -254,21 +256,21 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     for q in range(sp(i, s, FQ_NQ)):
         var row = table + q * c.rw
         if q == 0 or not c.steady:
-            det = fe_jacobian(i, u, c, row)
+            det = fe_jacobian[WIDE](i, u, c, row)
             if not dgt(det, D64_ZERO):
                 flat = True
         var w = dmul(u.load(row), det)
         if pval >= 0:
-            w = dmul(w, f32w(i, pval + q))
+            w = dmul(w, numw[WIDE](i, pval + q))
         var phi = row + fr_phi(c.nv)
         var g = c.scr + 18
         comptime if FORM == FE_SOURCE:
             for k in range(c.bs):
-                var wk = dmul(w, fe_field(i, u, c, mode, coef, comps, k, row))
+                var wk = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, k, row))
                 for a in range(c.nb):
                     fe_add(u, values + a * c.bs + k, dmul(wk, u.load(phi + a)))
         elif FORM == FE_MASS:
-            w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
+            w = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, 0, row))
             for a in range(c.nb):
                 for b in range(a + 1):  # (up to the diagonal: `fe_mirror`)
                     var m = dmul(w, dmul(u.load(phi + a), u.load(phi + b)))
@@ -277,7 +279,7 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
         elif FORM == FE_STIFFNESS:
             if q == 0 or not c.level:
                 fe_gradients(u, c, row)
-            w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
+            w = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, 0, row))
             for a in range(c.nb):
                 for b in range(a + 1):  # (up to the diagonal: `fe_mirror`)
                     var dot = D64_ZERO
@@ -289,8 +291,8 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
         elif FORM == FE_ADVECTION:
             if q == 0 or not c.level:
                 fe_gradients(u, c, row)
-            w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
-            var beta = fe_velocity(i, u, c, sp(i, s, FQ_VEL_MODE), sp(i, s, FQ_VEL), row, q)
+            w = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, 0, row))
+            var beta = fe_velocity[WIDE](i, u, c, sp(i, s, FQ_VEL_MODE), sp(i, s, FQ_VEL), row, q)
             for b in range(c.nb):
                 var along = D64_ZERO
                 for k in range(c.d):
@@ -302,8 +304,8 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
             comptime assert FORM == FE_ELASTICITY, "fem/forms.mojo: a form over a cell's volume"
             if q == 0 or not c.level:
                 fe_gradients(u, c, row)
-            var mu = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
-            var lam = dmul(w, fe_field(i, u, c, sp(i, s, FQ_LAM_MODE), sp(i, s, FQ_LAM), 1, 0, row))
+            var mu = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, 0, row))
+            var lam = dmul(w, fe_field[WIDE](i, u, c, sp(i, s, FQ_LAM_MODE), sp(i, s, FQ_LAM), 1, 0, row))
             for a in range(c.nb):
                 for b in range(a + 1):  # (the nodes' blocks up to the diagonal: `fe_mirror`)
                     var dot = D64_ZERO
@@ -420,7 +422,7 @@ def fe_measure(u: StepUInt64s, c: FemCell, row: Int, nfv: Int) -> SIMD[DType.uin
 
 
 @always_inline
-def fe_facets[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
+def fe_facets[FORM: Int, WIDE: Bool](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     """The cell's part of a form over its tagged facets, facet after facet (module note). Counts, for each tagged facet it
     finds, one more cell that has it."""
     var c = FemCell(i, s, e)
@@ -449,22 +451,22 @@ def fe_facets[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
         for fq in range(nfq):
             var row = table + (lf * nfq + fq) * c.rw
             if fq == 0 or not c.steady:  # (a facet of a simplex has one measure)
-                _ = fe_jacobian(i, u, c, row)
+                _ = fe_jacobian[WIDE](i, u, c, row)
                 ds = fe_measure(u, c, row, nfv)[0]
                 if not dgt(ds, D64_ZERO):
                     flat = True
             var w = dmul(u.load(row), ds)
             if pval >= 0:
-                w = dmul(w, f32w(i, pval + lf * nfq + fq))
+                w = dmul(w, numw[WIDE](i, pval + lf * nfq + fq))
             var phi = row + fr_phi(c.nv)
             comptime if FORM == FE_NEUMANN:
                 for k in range(c.bs):
-                    var wk = dmul(w, fe_field(i, u, c, mode, coef, comps, k, row))
+                    var wk = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, k, row))
                     for a in range(c.nb):
                         fe_add(u, values + a * c.bs + k, dmul(wk, u.load(phi + a)))
             else:
                 comptime assert FORM == FE_ROBIN, "fem/forms.mojo: a form over a cell's facets"
-                w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
+                w = dmul(w, fe_field[WIDE](i, u, c, mode, coef, comps, 0, row))
                 for a in range(c.nb):
                     for b in range(a + 1):  # (up to the diagonal: `fe_mirror`)
                         var m = dmul(w, dmul(u.load(phi + a), u.load(phi + b)))

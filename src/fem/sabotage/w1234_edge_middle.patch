@@ -3,8 +3,8 @@ diff --git a/fem/cells.mojo b/fem/cells.mojo
 +++ b/fem/cells.mojo
 @@ -208,5 +208,5 @@
                  for k in range(c.d):
-                     var both = dadd(f32w(i, c.points + min(v0, v1) * c.d + k), f32w(i, c.points + max(v0, v1) * c.d + k))
--                    put32(i, q.a1 + node * c.d + k, dmul(D64_HALF, both))
-+                    put32(i, q.a1 + node * c.d + k, both)  # SABOTAGE (w1234-edge-middle)
+                     var both = dadd(numw[WIDE](i, c.points + min(v0, v1) * c.d + k), numw[WIDE](i, c.points + max(v0, v1) * c.d + k))
+-                    putw[WIDE](i, q.a1 + node * c.d + k, dmul(D64_HALF, both))
++                    putw[WIDE](i, q.a1 + node * c.d + k, both)  # SABOTAGE (w1234-edge-middle)
          elif STEP == FE_NODE_FACE:
              var prefix = sp(i, s, FQ_FPREFIX)

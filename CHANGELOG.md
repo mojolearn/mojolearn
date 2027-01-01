@@ -11,7 +11,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
 - **`dtype='float64'`** is taken by the continuous solution too (`dense_output`, `OdeSolution`), by the solver classes `RK45`, `RK23` and
   `DOP853`, by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`, and by
-  `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then. A float64 call has no gradient in a recording `Session`:
+  `sde.sdeint` and `sde.brownian_interval`, which draw float64 normals then, and by the finite elements of `fem`: the mesh makers, `refine`,
+  `function_space`, `tabulate`, `assemble_matrix`, `assemble_vector` and `dirichlet_bc`. A float64 call has no gradient in a recording `Session`:
   `backward` says so.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 

@@ -7,4 +7,4 @@ diff --git a/fem/cells.mojo b/fem/cells.mojo
 -                if i.add_to(q.a4 + unknown, Int32(1)) != Int32(0):  # (of two items that name it one sees the other's 1)
 +                if i.add_to(q.a4 + unknown, Int32(1)) < Int32(0):  # SABOTAGE (w1234-twice-unchecked)
                      i.raise_to(sp(i, s, FQ_BAD) + FB_REPEATED, Int32(1))
-                 var value = Int32(0)
+                 if q.a3 != 0:  # (the table is 0 before this step)
