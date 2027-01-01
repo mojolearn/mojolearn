@@ -1,7 +1,7 @@
 diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
 --- a/sensitivity/design.mojo
 +++ b/sensitivity/design.mojo
-@@ -189,3 +189,3 @@
+@@ -190,3 +190,3 @@
          self.picks[DEVICE, KIND](call, base, self.k - first)
 -        self.rounds[DEVICE, KIND](call, most)
 +        self.rounds[DEVICE, KIND](call, most + 8)  # SABOTAGE S4-rounds-unread

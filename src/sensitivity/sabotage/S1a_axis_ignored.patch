@@ -1,0 +1,8 @@
+diff --git a/sensitivity/identify.mojo b/sensitivity/identify.mojo
+--- a/sensitivity/identify.mojo
++++ b/sensitivity/identify.mojo
+@@ -150,3 +150,3 @@
+         if func != 0:
+-            if q[unsafe_offset=IQ_AXIS] != -1:
++            if q[unsafe_offset=IQ_AXIS] < -1000000:  # SABOTAGE S1a-axis-ignored
+                 raise sens_refused(who, "axis names the axis of jac that counts the parameters; the derivatives of func have them last: leave it out")

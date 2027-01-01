@@ -12,7 +12,7 @@ CARE: every array and every step's numbers are made once, before the loops over 
 from std.math import ceildiv
 from core.cell_call import CellCall
 from core.d64_words import D64_ONE
-from core.fn_entry_kit import FN_I64, FnIntPtr, fn_shape_text
+from core.fn_entry_kit import FnIntPtr, fn_shape_text
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.words import opt_range
 from sensitivity.admit import SENS_MOST, SensGiven, sens_key, sens_refused, sens_whole
@@ -175,7 +175,8 @@ struct _Selection(Movable):
             call.run[SC_DS_BASES](k * d * d, k, of_bases, self.state, self.info, self.start, bases)
             scoring.run[DEVICE, KIND](call, d, bases, self.info, self.state, scores, scratch, best)
             call.run[SC_DS_SWAP, KIND](1, scoring.blocks + (k + 64 * d) * d * d, p, best, self.info, self.start, self.state, work)
-            if turn % _LOOK == _LOOK - 1:
+            # (the read decides no number of the answer: a round that made no exchange leaves the same set, and so would every one left)
+            if turn % _LOOK == _LOOK - 1 and turn < most - 1:
                 call.run[SC_TAKE](1, 1, of_going, self.state, 0, 0, going)
                 if call.home(going)[0] == 0.0:
                     break
@@ -285,10 +286,7 @@ def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         own.whole[DEVICE, DC_D](call, 0, most)
     var names: List[String] = [String("indices"), String("value"), String("fisher"), String("exchanges"), String("converged")]
     var made = SensAnswer(names^, there)
-    made.fields.dtypes[0] = FN_I64
-    made.fields.dtypes[3] = FN_I64
-    made.fields.dtypes[4] = FN_I64
-    call.run[SC_TAKE](k, 1, call.says([UInt64(0), UInt64(1)]), state, 0, 0, made.ask(call, 0, [k]))
+    call.run[SC_TAKE](k, 1, call.says([UInt64(0), UInt64(1)]), state, 0, 0, made.ask(call, 0, [k], True))
     var fisher = made.ask(call, 2, [d, d])
     var of_total = call.says([UInt64(k), UInt64(d)])
     if prior:
@@ -299,8 +297,8 @@ def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var value = made.ask(call, 1, scalar)
     _criterion(call, kind, 1, d, fisher, value)
     var counts = ds_counts(k, n)
-    call.run[SC_TAKE](1, 1, call.says([UInt64(counts + 1), UInt64(1)]), state, 0, 0, made.ask(call, 3, scalar))
-    call.run[SC_TAKE](1, 1, call.says([UInt64(counts + 2), UInt64(1)]), state, 0, 0, made.ask(call, 4, scalar))
+    call.run[SC_TAKE](1, 1, call.says([UInt64(counts + 1), UInt64(1)]), state, 0, 0, made.ask(call, 3, scalar, True))
+    call.run[SC_TAKE](1, 1, call.says([UInt64(counts + 2), UInt64(1)]), state, 0, 0, made.ask(call, 4, scalar, True))
     made.end(call, result)
     _ = given^  # (its program is read until the wait above)
 

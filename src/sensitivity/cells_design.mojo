@@ -23,7 +23,7 @@ from core.d64_words import (
     D64, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, disnan, dlog, dlt, dmin, dmul, dneg, dsqrt, dw,
 )
 from core.words_up import TailsP
-from manifoldopt.small import sm_eigen
+from manifoldopt.small_factors import sm_eigen
 from sensitivity.cells_identify import _both
 from sensitivity.cells_order import _n
 from sensitivity.design_words import (

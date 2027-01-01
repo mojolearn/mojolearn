@@ -1,0 +1,8 @@
+diff --git a/sensitivity/identify.mojo b/sensitivity/identify.mojo
+--- a/sensitivity/identify.mojo
++++ b/sensitivity/identify.mojo
+@@ -466,3 +466,3 @@
+     var highs = fn_numbers(high.x.address, d)
+-    for j in range(d):  # admission: the parameters
++    for j in range(0):  # SABOTAGE S1a-bounds-unordered
+         if not (lows[j] <= highs[j]):

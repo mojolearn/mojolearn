@@ -1,7 +1,7 @@
 diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
 --- a/sensitivity/design.mojo
 +++ b/sensitivity/design.mojo
-@@ -351,3 +351,3 @@
+@@ -349,3 +349,3 @@
          self.there = y.there or sigma.there or weights.there
 -        var seed = UInt64(q[unsafe_offset=DQ_SEED])
 +        var seed = UInt64(0)  # SABOTAGE S4-seed-unread

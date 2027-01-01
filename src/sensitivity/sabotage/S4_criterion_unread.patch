@@ -1,7 +1,7 @@
 diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
 --- a/sensitivity/design.mojo
 +++ b/sensitivity/design.mojo
-@@ -273,3 +273,3 @@
+@@ -274,3 +274,3 @@
      if kind == DC_A:
 -        own.whole[DEVICE, DC_A](call, 0, most)
 +        own.whole[DEVICE, DC_D](call, 0, most)  # SABOTAGE S4-criterion-unread

@@ -1,7 +1,7 @@
 diff --git a/manifoldopt/small.mojo b/manifoldopt/small.mojo
 --- a/manifoldopt/small.mojo
 +++ b/manifoldopt/small.mojo
-@@ -161,3 +161,3 @@
+@@ -54,3 +54,3 @@
      if which == MF_KNOWN:
 -        return x if dlt(dabs(x), D64_INF) else D64_ZERO
 +        return x  # SABOTAGE (w1312-unknown-kept)

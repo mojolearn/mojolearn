@@ -17,20 +17,25 @@ THE WARM STARTS, none of which makes one problem wait for another:
   PL_PLAIN   x itself with parameter k moved; the better of the two is where the steps begin
   PL_BESIDE  now and then, the numbers the neighbour on the side of the grid's middle stands at: where they lower the sum they are taken, so
              that a better valley travels outward along the grid while every problem goes on by itself
-A unit writes its own words alone; the words of a neighbour's point are read in a launch that writes none of them.
+A unit writes its own words alone; the words of a neighbour's point are read in a launch that writes none of them. So a problem's answer is
+that of its own parameter's grid: the same words however many other parameters are profiled beside it, and however the units are spread.
+
+A DEVIATION THAT IS NOT KNOWN (PW_KNOWN 0) is fitted with the rest: of M residuals of the sum S it is (S / M)^1/2, the maximum of the
+likelihood. Minus twice its logarithm is then M log S, whose curvature at the fit is that of S over S / M: so the standard errors of the
+curvature are `_deviation` times those of residuals in units of their deviation, in the width of a grid and in the report alike.
 
 No state, no allocation, no launch."""
 from cholesky.chol_cell import chol_backward_d64, chol_factor_d64, chol_forward_d64
 from core.d64_words import (
-    D64, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dle, dlog, dlt, dmax, dmin, dmul,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dle, dlog, dlt, dmax, dmin, dmul,
     dneg, dsqrt, dsub, dw,
 )
 from core.words_up import TailsP
 from sensitivity.cells_order import _n
 from sensitivity.words import (
-    PL_ALONG, PL_BESIDE, PL_PLAIN, PL_STEP, PS_FALL, PS_GRADIENT, PS_NONE, PS_RUNS, PS_STEP, PW_D, PW_G, PW_K, PW_KNOWN, PW_M, PW_REACH,
+    ID_NO_WHOLE, PL_ALONG,PL_BESIDE, PL_PLAIN, PL_STEP, PS_FALL, PS_GRADIENT, PS_NONE, PS_RUNS, PS_STEP, PW_D, PW_G, PW_K, PW_KNOWN, PW_M, PW_REACH,
     PW_RISE, PW_TOL, PW_WHICH, SC_PL_END, SC_PL_GRID, SC_PL_JUDGE, SC_PL_LEFT, SC_PL_POINT, SC_PL_PROPOSE, SC_PL_REPORT, SC_PL_RISE,
-    SC_PL_SLOPE, SC_PL_STATUS, id_lines, pl_state,
+    SC_PL_SLOPE, SC_PL_STATUS, SENS_BLOCK, id_lines, pl_state,
 )
 
 comptime _DAMP = dw(0.001)
@@ -40,7 +45,8 @@ comptime _TEN = dw(10.0)
 comptime _THIRD = dw(0.3333333333333333)
 #: a fall of this share of the sum is its rounding
 comptime _SEEN = dw(8.881784197001252e-16)
-#: the grid's width by the curvature at the fit: the interval's own, and half of it more
+#: how far a grid goes where the caller does not say, in half widths of the interval that the curvature at the fit gives: that interval, which
+#: is the profile's own of a linear model, and half of it more, within which a profile whose curvature falls to (1 / 1.5)^2 of the fit's passes
 comptime _WIDE = dw(1.5)
 #: the trials of a factorization whose pivots fail, the damping ten times larger each
 comptime _TRIALS = 16
@@ -135,9 +141,18 @@ def _solved(own: _Own, held: Int, sums: TailsP, x: TailsP, c: TailsP, moved: D64
 
 
 @always_inline
+def _deviation(p: TailsP, cost: D64) -> D64:
+    """The residuals' standard deviation: 1 where they are in units of it, else the one fitted to their sum of squares (module note)."""
+    if _n(p, PW_KNOWN) != 0:
+        return D64_ONE
+    return dsqrt(ddiv(cost, dfrom_int(_n(p, PW_M))))
+
+
+@always_inline
 def _grid(u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
-    """Point g of parameter which[k]: x in the middle, and to each side as far as _WIDE times the interval the curvature at x gives (a: the
-    answers of SC_ID_COVARIANCE), the share PW_REACH of x's size, or the bound, whichever is nearest."""
+    """Point g of parameter which[k]: x in the middle, and to each side as far as the share PW_REACH of x's size says; where none is asked,
+    _WIDE times the interval the curvature at x gives (a: the answers of SC_ID_COVARIANCE), or, of a parameter to which it gives none, half
+    of x's size, which keeps its sign. Never past a bound."""
     var d = _n(p, PW_D)
     var many = _n(p, PW_G)
     var k = u // many
@@ -149,8 +164,14 @@ def _grid(u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
         d0[unsafe_offset=u] = _within(c, d, j, x)
         return
     var size = dabs(x)
-    var far = dmul(p[unsafe_offset=PW_REACH], size if dgt(size, D64_ZERO) else D64_ONE)
-    far = dmin(far, dmul(dmul(_WIDE, dsqrt(p[unsafe_offset=PW_RISE])), a[unsafe_offset=2 * d * d + j]))
+    if not dgt(size, D64_ZERO):
+        size = D64_ONE
+    var far = dmul(p[unsafe_offset=PW_REACH], size)
+    if not dgt(far, D64_ZERO):  # (none asked)
+        var error = dmul(a[unsafe_offset=2 * d * d + j], _deviation(p, b[unsafe_offset=d + id_lines(d) - 1]))
+        far = dmul(dmul(_WIDE, dsqrt(p[unsafe_offset=PW_RISE])), error)
+        if not dgt(far, D64_ZERO) or not dlt(far, D64_INF):
+            far = dmul(D64_HALF, size)
     var up = g > middle
     far = dmin(far, dsub(c[unsafe_offset=d + j], x) if up else dsub(x, c[unsafe_offset=j]))
     var part = dmul(far, ddiv(dfrom_int(g - middle if up else middle - g), dfrom_int(middle)))
@@ -313,8 +334,9 @@ def _slope(u: Int, p: TailsP, a: TailsP) -> D64:
 @always_inline
 def _end[UPPER: Bool](k: Int, p: TailsP, a: TailsP, b: TailsP) -> D64:
     """Where the rise a of parameter which[k] passes PW_RISE on one side of its least point, along the grid b: between two points its root
-    is taken as a line, which that of a linear model is. Infinite where it does not pass; no number where a point before has none, or the
-    grid falls."""
+    is taken as a line, which that of a linear model is. Infinite where it does not pass as far as the grid goes, which ends before a point
+    at which the model has no finite numbers; no number where no point has any, where the whole grid stands above PW_RISE, so that the
+    interval is not on it, or where the grid falls."""
     var many = _n(p, PW_G)
     var rise = a.unsafe_offset(k * many)
     var grid = b.unsafe_offset(k * many)
@@ -328,12 +350,14 @@ def _end[UPPER: Bool](k: Int, p: TailsP, a: TailsP, b: TailsP) -> D64:
         return D64_NAN
     var level = dsqrt(p[unsafe_offset=PW_RISE])
     var here = dsqrt(dmax(rise[unsafe_offset=least], D64_ZERO))
+    if dgt(here, level):
+        return D64_NAN
     var g = least
     while (g + 1 < many) if UPPER else (g > 0):  # small-loop(the points on that side)
         var next = g + 1 if UPPER else g - 1
         var height = rise[unsafe_offset=next]
         if not dle(height, D64_INF):
-            return D64_NAN
+            break
         var there = dsqrt(dmax(height, D64_ZERO))
         if dgt(there, level):
             var share = ddiv(dsub(level, here), dsub(there, here))
@@ -349,12 +373,16 @@ comptime PL_REPORTS = 7
 
 
 @always_inline
-def _report(j: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
-    """a: the answers of SC_ID_COVARIANCE; b: the lower ends, then the upper ones; c: x, then the normal equations there."""
+def _report(j: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+    """a: the answers of SC_ID_COVARIANCE; b: the lower ends, then the upper ones; c: x, then the normal equations there. d1: the
+    parameter it moves with most once more, as an int64 word."""
     var d = _n(p, PW_D)
     var to = d0.unsafe_offset(j * PL_REPORTS)
     to[unsafe_offset=0] = a[unsafe_offset=2 * d * d + d + j]
-    to[unsafe_offset=1] = a[unsafe_offset=2 * d * d + j]
+    var error = a[unsafe_offset=2 * d * d + j]
+    if dlt(error, D64_INF):  # (an infinite one stays so, whatever the deviation)
+        error = dmul(error, _deviation(p, c[unsafe_offset=d + id_lines(d) - 1]))
+    to[unsafe_offset=1] = error
     to[unsafe_offset=2] = b[unsafe_offset=j]
     to[unsafe_offset=3] = b[unsafe_offset=d + j]
     var partner = -1
@@ -365,6 +393,7 @@ def _report(j: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
             partner = k
             most = both
     to[unsafe_offset=4] = dfrom_int(partner)
+    d1[unsafe_offset=j] = UInt64(partner) if partner >= 0 else ID_NO_WHOLE
     to[unsafe_offset=5] = most
     to[unsafe_offset=6] = c[unsafe_offset=d + j * d + j]
 
@@ -378,14 +407,14 @@ def sens_cell_profile[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: Tai
         _propose[KIND](i, p, a, b, c, d0, d1)
     elif CELL == SC_PL_JUDGE:
         _judge(i, p, a, b, d0)
-    elif CELL == SC_PL_LEFT:  # (one unit: how many problems go on)
+    elif CELL == SC_PL_LEFT:  # (how many problems of block i go on)
         var d = _n(p, PW_D)
         var why = _Own(d).why
         var left = 0
-        for u in range(_n(p, PW_K) * _n(p, PW_G) + 1):  # small-loop(the problems)
+        for u in range(i * SENS_BLOCK, min((i + 1) * SENS_BLOCK, _n(p, PW_K) * _n(p, PW_G) + 1)):  # the block's problems
             if a[unsafe_offset=u * pl_state(d) + why] == UInt64(PS_RUNS):
                 left += 1
-        d0[unsafe_offset=0] = dfrom_int(left)
+        d0[unsafe_offset=i] = dfrom_int(left)
     elif CELL == SC_PL_RISE:
         d0[unsafe_offset=i] = _rise(i, p, a)
     elif CELL == SC_PL_SLOPE:
@@ -394,12 +423,12 @@ def sens_cell_profile[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: Tai
         var d = _n(p, PW_D)
         var u = i // d
         d0[unsafe_offset=i] = a[unsafe_offset=u * pl_state(d) + id_lines(d) + i - u * d]
-    elif CELL == SC_PL_STATUS:
+    elif CELL == SC_PL_STATUS:  # (an int64 word)
         var d = _n(p, PW_D)
-        var why = Int(a[unsafe_offset=i * pl_state(d) + _Own(d).why])
-        d0[unsafe_offset=i] = dneg(D64_ONE) if why == PS_NONE else dfrom_int(why)
+        var why = a[unsafe_offset=i * pl_state(d) + _Own(d).why]
+        d0[unsafe_offset=i] = ID_NO_WHOLE if why == UInt64(PS_NONE) else why
     elif CELL == SC_PL_END:
         d0[unsafe_offset=i] = _end[KIND == 1](i, p, a, b)
     else:
         comptime assert CELL == SC_PL_REPORT, "sensitivity/cells_profile.mojo: unknown step"
-        _report(i, p, a, b, c, d0)
+        _report(i, p, a, b, c, d0, d1)
