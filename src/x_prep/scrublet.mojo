@@ -463,13 +463,14 @@ def db_threshold_minimum(hist: DbI32P, range_in: DbF32P, h: DbF32P, nh: DbF32P, 
         h.unsafe_store(k, Float32(Int(hist.unsafe_load(k))))
     var count = 0
     var counter = 0
+    var now = h  # the last round's histogram: the two scratch rows change places a round, no word is copied back
+    var then = nh
     for it in range(DB_MAX_ITER):  # driver-loop: over smoothing rounds of a DB_BINS-word histogram
         counter = it
         for k in range(DB_BINS):
-            nh.unsafe_store(k, _db_smooth(h, k))
-        for k in range(DB_BINS):
-            h.unsafe_store(k, nh.unsafe_load(k))
-        count = _db_maxima(h, first_two)
+            then.unsafe_store(k, _db_smooth(now, k))
+        swap(now, then)
+        count = _db_maxima(now, first_two)
         if count < 3:
             break
     if count != 2 or counter == DB_MAX_ITER - 1:
@@ -477,10 +478,11 @@ def db_threshold_minimum(hist: DbI32P, range_in: DbF32P, h: DbF32P, nh: DbF32P, 
     var m0 = Int(first_two.unsafe_load(0))
     var m1 = Int(first_two.unsafe_load(1))
     var best = m0
-    var low = h.unsafe_load(m0)
+    var low = now.unsafe_load(m0)
     for k in range(m0 + 1, m1 + 1):
-        if h.unsafe_load(k) < low:
-            low = h.unsafe_load(k)
+        var v = now.unsafe_load(k)
+        if v < low:
+            low = v
             best = k
     var width = div(sub(hi, lo), Float32(DB_BINS))
     dst.unsafe_store(0, add(lo, mul(add(Float32(best), Float32(0.5)), width)))

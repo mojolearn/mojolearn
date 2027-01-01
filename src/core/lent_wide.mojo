@@ -14,7 +14,7 @@ A request that lends none of them is the caller's own, not copied: one test an a
 (core/session_context.mojo), which is the one the family's own kernels run on where it reads a lent array.
 CARE: once per array per call. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dfrom_int
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.lent_operand import _launch_recast
@@ -47,6 +47,8 @@ struct LentWide(Movable):
     var _a: List[Int]
     var _q: List[Int]
     var _made: List[DeviceBuffer[DType.uint64]]
+    #: the session's context, asked at the first widened array of the call (core/device_lent.mojo LentAnswers' form)
+    var _ctx: Optional[DeviceContext]
 
     def __init__(out self, aa: Int, na: Int, pp: Int, np: Int):
         self.aa = aa
@@ -56,6 +58,7 @@ struct LentWide(Movable):
         self._a = List[Int]()
         self._q = List[Int]()
         self._made = List[DeviceBuffer[DType.uint64]]()
+        self._ctx = Optional[DeviceContext]()
 
     def array(mut self, address_slot: Int, dtype_slot: Int, count: Int) raises:
         """The array of `count` numbers at address word `address_slot`, its dtype word int `dtype_slot`."""
@@ -74,7 +77,9 @@ struct LentWide(Movable):
             self._q[dtype_slot] = MEMBER_F64 | DEVICE_ARRAY_BIT
             if count <= 0:  # (an address that is never read)
                 return
-            var ctx = sequence_ctx()
+            if not self._ctx:
+                self._ctx = sequence_ctx()
+            var ctx = self._ctx.value().copy()
             var made = ctx.enqueue_create_buffer[DType.uint64](count)
             var to = made.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
             if dtype == MEMBER_F32:

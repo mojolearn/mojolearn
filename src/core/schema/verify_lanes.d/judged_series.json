@@ -234,7 +234,7 @@
   {"lane": "identity.judged.digest-nan-payload", "old_case": "lane w699c: digest of one array under two NaN payloads", "profile": "identity",
    "note": "digest([1, NaN]) twice, the NaN's word 0x7FC00000, then 0xFFC00001 (another sign and payload); the share of equal digests judged through metrics.accuracy_score of the two texts. Independent answer (the digest's documented contract: a digest names the values, and a NaN has one word whatever payload a machine made): the two texts are equal, so the share is 1. (The SHA-256 of a layout is no value worked by hand; what is judged is that equal values give equal digests.) Tolerance 0. Fault arm w699c-digest-nan-words (the words hashed as they are, host code of both columns): the digests differ, 0, WRONG on both columns.",
    "expect": {"values": [1], "atol": 0},
-   "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "estimator": "RandomStream", "construct": {"seed": 0}, "fit": false,
    "calls": [{"function": "digest", "as": "$a", "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "bits": [1065353216, 2143289344]}]},
              {"function": "digest", "as": "$b", "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "bits": [1065353216, 4290772993]}]},
              {"function": "metrics.accuracy_score", "digest": true, "arrays": [{"key": "y_true", "ref": "$a", "field": "#0"}, {"key": "y_pred", "ref": "$b", "field": "#0"}]}]},

@@ -1,0 +1,9 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -312,4 +312,4 @@
+         var v = _f32(Int(_i(g, H_PC).unsafe_load(rl * kk + t)))
+         var d = sub(v, mean)
+-        mean = add(mean, div(d, _f32(g.n4 + rl + 1)))
++        mean = add(mean, div(d, _f32(rl + 1)))  # SABOTAGE w1383-shuffles-fold-starts-again
+         m2 = add(m2, mul(d, sub(v, mean)))

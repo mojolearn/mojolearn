@@ -176,9 +176,9 @@ from core.member_device_io import member_y_floats, member_handoff_free, MemberHa
 from core.member_device_io import member_handoff_rows_at, member_handoffs_free, member_handoff_class_counts, member_slot_of
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_CLASS_COUNTS  # `_valid_steps_counted`
+from core.xp_dev_fit_words import XP_DEV_CLASS_COUNTS  # `_valid_steps_counted`
 # lane w1152: a prediction's sequences read in their slot, its answer left in the caller's (`_forward_options`, `_codes_there`)
-from core.transport_abi import XP_DEV_LABELS
+from core.xp_dev_codes import XP_DEV_LABELS
 from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import member_handoff_new, member_handoff_read, member_identity_columns
 from core.member_handed_dst import MemberHandedDst

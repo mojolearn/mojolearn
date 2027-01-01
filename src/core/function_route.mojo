@@ -409,7 +409,7 @@ def _function_sizes_admitted(plan: FunctionPlanPtr, keys: List[String], values: 
                              mut view_of: List[Int]) raises -> List[Int]:
     """`_function_sizes_of` once the keys are admitted (`given_at`, `view_of`). Inlined: a sizing makes the calls it made."""
     function_absent_views(plan[], arrays, view_of)  # an optional array given as the C header's NULL: not given
-    # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
+    # THE ARRAY LISTs' items (no list at all for a function without one: one pass over its arrays), as the call
     var items = function_admit_lists(plan[], array_keys)
     function_list_none_items(plan[], items, arrays)  # lane core11 (py-thin R7): a None item, as the call refuses it
     var stage = 0

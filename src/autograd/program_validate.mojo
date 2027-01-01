@@ -40,7 +40,9 @@ THE REPORT, a JSON object. Its members' names stay as they are; a new check is a
                   (of the chain pass)}]
   guarantees      {identical, broken_by: [{node, op, why}], why (where the mode or the library promises none)}
   unverified      [path] | "unknown"
-  peak_memory     "unknown"
+  peak_memory     {bytes (the next three added), value_bytes, gradient_bytes (0 without training), parameter_bytes, node (the
+                  operation at which the most is held, -1 before the first), largest_node, largest_bytes, device_bytes (0: not
+                  known)} | "unknown"
   problems        [{error, node, op, message, alternatives: what would be taken instead: the arguments that have a derivative, the
                   device that runs the operation}]; node and op are absent from one about the program as a whole
   unknown         [{check, node, op, why}]: the reason of every "unknown" above
@@ -53,6 +55,7 @@ call. Serial by nature: each operation's answers follow from those of the operat
 it). State: none of its own; the session keeps the function plans and the default run's description, which it would have made
 at the first run. Unsafe memory operations: the address of the words each of its two C calls writes (`_function_flags`,
 `_verify_tests`), as core/verify_c.mojo's."""
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.column_forward import column_call7
 from core.device_route import DEVICE_CPU, device_code, device_refusal
 from core.fn_entry_kit import fn_field_dims
@@ -64,6 +67,7 @@ from core.native_json_value import (
     json_parse, json_member, json_count, json_item, json_kind, json_number_int,
 )
 from core.result_store import result_at
+from core.session_context import sequence_ctx
 from core.verify_c import (
     verify_c_function_call, verify_c_function_find, verify_c_result_free, VERIFY_C_FUNCTION_DESCRIBE, _entry,
 )
@@ -88,9 +92,11 @@ from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_kept import (
     GRAPH_DEFAULT_PASSES, GRAPH_DUPLICATES, GRAPH_STEP_DESCRIPTION, _default_passes, program_place_fixed,
 )
+from autograd.program_memory import peak_refusal, run_peak, step_peak
 from autograd.program_optimize import _duplicates, _fuse_chains, _hoist_word_maps, _views, program_optimize
 from autograd.program_runtime import parameter_buffers
 from autograd.program_tools import _same_node
+from autograd.program_vmap import _shape_if_said
 from autograd.program_walk import ProgramWalk, WALK_SCAN, WALK_SCAN_CKPT, WALK_CHECKPOINT, json_shape
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.rule_door import RULE_T_SOLVER
@@ -105,6 +111,7 @@ comptime ERROR_GRADIENT: StaticString = "UNSUPPORTED_GRADIENT"
 comptime ERROR_DEVICE: StaticString = "NO_DEVICE_FORM"
 comptime ERROR_OPERATION: StaticString = "UNSUPPORTED_OPERATION"
 comptime ERROR_ARGUMENT: StaticString = "INVALID_ARGUMENT"
+comptime ERROR_MEMORY: StaticString = "OUT_OF_MEMORY"
 
 #: the node of a function (autograd/function_node_words.mojo OPS_FUNCTION) and of one more output of its call
 comptime _FUNCTION = 310
@@ -1022,13 +1029,65 @@ struct SessionTests(Movable):
                 self.tests.append(json_number_int(entry, tests))
 
 
-def check_peak_memory(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
-    """peak_memory: not known. THE HOOK for the training step's record (autograd/program_optimize.mojo `step_record(p,
-    trainable)`: `fate` and `last` by value, which is held and until which operation), with `ProgramValidation.shapes`; it
-    may answer only where `ProgramValidation.known` holds of every value."""
-    r.unknown("peak_memory", -1, String("the library does not state a run's memory before it; Program.inspect(explain=True) adds up what "
-              + "the program's values hold, and Program.profile measures a run"))
-    return json_add_string(doc, "unknown")
+def read_shapes(p: OpsProgram, mut r: ProgramValidation):
+    """The shapes `ProgramValidation.read_values` left unknown, first to last operation, by what vmap reads of an operation."""
+    for node in range(p.n_nodes()):  # driver-loop: over the operations
+        var v = p.n_in + node
+        if r.known[v]:
+            continue
+        r._shape(p, node)  # (again: an operand's shape may be known since)
+        if r.known[v]:
+            continue
+        var found = False
+        var shape = _shape_if_said(p, node, r.shapes, r.known, r.values, found)
+        if found:
+            r.shapes[v] = shape
+            r.known[v] = True
+
+
+def _trained(p: OpsProgram, r: ProgramValidation) -> List[Bool]:
+    """By parameter: its gradient is asked."""
+    var trainable = List[Bool](length=len(p.params), fill=False)
+    for q in range(len(r.wanted)):  # driver-loop: over the gradients asked
+        if r.wanted[q] >= r.values:
+            trainable[r.wanted[q] - r.values] = True
+    return trainable^
+
+
+def check_peak_memory(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc, device_bytes: Int) -> Int:
+    """peak_memory: the most a run, or with `training` a step, holds at one time (autograd/program_memory.mojo); a problem where
+    the device's memory, `device_bytes` (0: it does not say, or another device is asked about), is less. The last check: it
+    reads shapes that the others leave unknown.
+
+    WHAT IS A LIMIT. An NVIDIA or AMD device holds no more than its own memory. An Apple GPU shares the machine's,
+    which the machine pages, so whatever figure it names is no limit of its own: there the figures are stated,
+    `device_bytes` among them, and nothing is refused by them (lane w1383)."""
+    read_shapes(p, r)
+    var peak = step_peak(p, r.shapes, r.known, _trained(p, r)) if r.training else run_peak(p, r.shapes, r.known)
+    if not peak.known:
+        for node in range(p.n_nodes()):  # driver-loop: over the operations
+            if not r.known[p.n_in + node]:
+                r.unknown("peak_memory", node, String("the shape of this value is the call's answer; Program.profile measures a run"))
+                break
+        return json_add_string(doc, "unknown")
+    var at = peak.largest - p.n_in
+    var named = String("input") + String(peak.largest)
+    if at >= 0:
+        named = String("that of operation ") + String(at) + ", " + r.name_of(at)
+    var refusal = peak_refusal(peak, 0 if TARGET_HAS_APPLE_GPU else device_bytes, named, r.training)
+    if refusal.byte_length() > 0:
+        var other: List[String] = [String("cpu")]
+        r.problem_with(ERROR_MEMORY, max(at, -1), refusal^, other^)
+    var report = json_add_object(doc)
+    json_put(doc, report, "bytes", json_add_int(doc, peak.total()))
+    json_put(doc, report, "value_bytes", json_add_int(doc, peak.values))
+    json_put(doc, report, "gradient_bytes", json_add_int(doc, peak.gradients))
+    json_put(doc, report, "parameter_bytes", json_add_int(doc, peak.parameters))
+    json_put(doc, report, "node", json_add_int(doc, peak.node))
+    json_put(doc, report, "largest_node", json_add_int(doc, max(at, -1)))
+    json_put(doc, report, "largest_bytes", json_add_int(doc, peak.largest_bytes))
+    json_put(doc, report, "device_bytes", json_add_int(doc, device_bytes))
+    return report
 
 
 # ---- fusion: each graph pass run alone on the captured description
@@ -1118,10 +1177,7 @@ def check_fusion(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) -> I
     var rows = json_add_array(doc)
     var trainable = List[Bool]()
     if r.training:
-        trainable = List[Bool](length=len(p.params), fill=False)
-        for q in range(len(r.wanted)):  # driver-loop: over the gradients asked
-            if r.wanted[q] >= r.values:
-                trainable[r.wanted[q] - r.values] = True
+        trainable = _trained(p, r)
     var use = PassUse(p, trainable, r.run_rewritten, r.training)
     for which in range(2):  # small-loop(the two rewrites of views: reshapes, then axis orders)
         var plan = ProgramOptimization(p)
@@ -1249,7 +1305,11 @@ def program_validate_json[E: Exec & Movable & Deinitable](
     json_put(doc, report, "fusion", check_fusion(p, r, doc))
     json_put(doc, report, "guarantees", check_guarantees(p, r, doc))
     json_put(doc, report, "unverified", check_unverified(p, r, doc))
-    json_put(doc, report, "peak_memory", check_peak_memory(p, r, doc))
+    var device_bytes = 0
+    comptime if E.IS_DEVICE:
+        if r.gpu:
+            device_bytes = Int(sequence_ctx().get_memory_info()[1])
+    json_put(doc, report, "peak_memory", check_peak_memory(p, r, doc, device_bytes))
     # what the checks found: a name already in the report keeps its place and takes the new value
     json_put(doc, report, "valid", json_add_bool(doc, len(r.problem_error) == 0))
     json_put(doc, report, "problems", _problem_rows(r, doc))

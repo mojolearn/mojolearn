@@ -23,6 +23,7 @@ Pure functions of their inputs; no build, no core.
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -149,7 +150,8 @@ def _est(name, call=None, fit_of="", **src):
     s = {"estimator": "Ridge", "fixture": "shared", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
          "makes": [], "refs": [], "fit_method": "fit", "call": call}
     s.update(src)
-    lane = {"name": name, "kind": 0, "src": s}
+    # (the twin's name stands on the lane too, as gen_verify_table.py `estimator_lanes` writes it)
+    lane = {"name": name, "kind": 0, "src": s, "same_as": s.get("same_as", "")}
     if fit_of:
         lane["fit_of"] = fit_of
         s["fit_of"] = fit_of
@@ -214,10 +216,23 @@ def test_every_rider_refusal():
 
 # ---- lane w1352: THE DERIVED RIDERS (tests written apart that repeat one fit)
 
-RIDGE = {"Ridge": {"name": "Ridge", "methods": [
-    {"name": "fit", "op": "FIT"}, {"name": "predict", "op": "PREDICT"}, {"name": "score", "op": "SCORE"},
-    {"name": "transform", "op": "TRANSFORM", "outputs": [{"name": "self", "kind": "self"}]},
-    {"name": "partial_fit", "op": "PARTIAL_FIT"}]}}
+MOVES = M.INPUT_BITS["changes_state"]
+
+
+def _method(name, op, word=1, **more):
+    """A method's row as the manifest holds it: what it changes is a bit of "inputs_word" and nothing else."""
+    return dict({"name": name, "op": op, "inputs_word": word, "output": {"form": "rows"}}, **more)
+
+
+RIDGE = {"Ridge": {"name": "Ridge", "family": "LINEAR", "methods": [
+    _method("fit", "FIT", 3 | MOVES), _method("predict", "PREDICT"), _method("score", "SCORE", 3),
+    _method("transform", "TRANSFORM", 1 | MOVES, output={"form": "self"}), _method("apply", "PREDICT", 1 | MOVES),
+    _method("decision_function", "DECISION", params=[{"name": "random_state"}]),
+    _method("score_samples", "SCORE_SAMPLES", None),
+    _method("partial_fit", "PARTIAL_FIT", 3 | MOVES)]},
+    "Tree": {"name": "Tree", "family": "TREE", "methods": [_method("fit", "FIT", 3 | MOVES), _method("predict", "PREDICT")]},
+    "Stream": {"name": "Stream", "family": "RANDSTREAM", "methods": [_method("random", "TRANSFORM", MOVES)]},
+    "Conv": {"name": "Conv", "family": "NN_LAYER", "methods": [_method("predict", "PREDICT")]}}
 
 
 def test_tests_that_repeat_a_fit_ride_on_it_and_pass_the_riders_proof():
@@ -262,6 +277,77 @@ def test_what_is_never_derived():
     none([_est("p", PREDICT, fit_method=""), _est("s", SCORE, fit_method="")])
     none([_est("a"), _est("b")])
     none([_fn("f", None), _fn("g", None)])
+
+
+def _pair(call=SCORE, **both):
+    """Two tests of one fit, the words of `both` on each."""
+    return [_est("p", PREDICT, **both), _est("s", call, **both)]
+
+
+def test_a_call_that_could_move_what_the_other_reads_is_never_derived():
+    # audit w1372: the pair without any of it shares, so each case below is refused for its own word
+    def derived(lanes):
+        return T.derive_riders(lanes, RIDGE)
+    assert derived(_pair()) == 1
+    # a method the schema says changes its state (the manifest's one bit), one whose row does not say, one that draws
+    for method in ("apply", "transform", "score_samples", "decision_function"):
+        assert derived(_pair({"method": method, "input": "x"})) == 0, method
+    # THE DEFAULT RANDOM SEQUENCE: an owner and its riders are one run on one sequence, so a test that makes a neural
+    # layer (its weights are the sequence's next draw when it is given no seed) rides on nothing and carries no rider
+    assert derived(_pair(PREDICT, estimator="Tree")) == 1 and derived(_pair(PREDICT, estimator="Conv")) == 0
+    assert derived(_pair(makes=[{"estimator": "Conv", "construct": []}])) == 0
+    # a made stream goes on with every draw; a made tree is only fitted
+    assert derived(_pair(makes=[{"estimator": "Stream", "construct": []}])) == 0
+    assert derived(_pair(makes=[{"estimator": "Tree", "construct": []}])) == 1
+    assert derived(_pair(makes=[{"estimator": "", "function": "import_model", "state": "Tree"}])) == 0
+    # the caller's array written in place, by either fit or either call
+    for name, value, shared in (("copy", False, 0), ("copy_X", False, 0), ("overwrite_a", True, 0), ("inplace", True, 0),
+                                ("copy", True, 1), ("warm_start", True, 1)):
+        word = [{"param": name, "kind": "bool", "value": value}]
+        assert derived(_pair(construct=word)) == shared, (name, value)
+        assert derived(_pair(fit_keywords=word)) == shared, (name, value)
+    for name, value in (("copy", False), ("device", "cpu"), ("seed", 3)):
+        call = dict(SCORE, keywords=[{"param": name, "kind": "str", "value": value}])
+        assert derived(_pair(call)) == 0, name
+    assert derived(_pair(dict(SCORE, then_digest="member"))) == 0
+
+
+def test_an_owner_whose_written_rider_moves_the_state_carries_no_derived_one():
+    lanes = [_est("o", PREDICT), _est("r", {"method": "apply", "input": "x"}, fit_of="o"), _est("a", SCORE)]
+    assert T.derive_riders(lanes, RIDGE) == 0 and "fit_of" not in lanes[2]
+    lanes = [_est("o", PREDICT), _est("r", {"method": "attribute:coef_", "input": "none"}, fit_of="o"), _est("a", SCORE)]
+    assert T.derive_riders(lanes, RIDGE) == 1 and lanes[2]["fit_of"] == "o"
+
+
+def test_the_proof_catches_a_wrong_derived_pair():
+    # `check_riders` is no echo of the derivation: a pair marked as derived whose tests differ in any word of the fit,
+    # or that has no call to ride with, is refused
+    lanes = _pair()
+    assert T.derive_riders(lanes, RIDGE) == 1
+    T.check_riders(lanes)
+    for word, value in (("construct", []), ("fixture", "square"), ("fit_method", "partial_fit"), ("fit_form", "x"),
+                        ("fit_keywords", [{"param": "epochs", "kind": "int", "value": 2}]), ("gpu_only", True),
+                        ("makes", [{"estimator": "Tree"}]), ("refs", [{"param": "estimator", "makes": [0]}]),
+                        ("grid", [{"key": "alpha", "values": []}])):
+        wrong = [dict(l, src=dict(l["src"])) for l in lanes]
+        wrong[1]["src"][word] = value
+        _refused(wrong, "differ from its owner's")
+    wrong = [dict(l, src=dict(l["src"])) for l in lanes]
+    wrong[1]["src"]["call"] = None
+    _refused(wrong, "digests one call")
+
+
+def test_the_committed_manifest_says_what_a_method_changes():
+    # the derivation reads the manifest's rows, never the schema's: the form it reads is the form that is there
+    rows = {e["name"]: e for e in json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())["estimators"]}
+    gen = T.member_schema()
+
+    def moves(cls, method):
+        return T._row_changes_state(T._method_row(rows[cls], method), gen)
+    assert moves("Ridge", "fit") and moves("Generator", "next_stream") and moves("RandomStream", "random")
+    assert not moves("Ridge", "predict") and not moves("StandardScaler", "transform")
+    assert T._call_reads_only(PREDICT, rows["Ridge"], gen)
+    assert rows["Conv2d"]["family"] == "NN_LAYER"
 
 
 # ---- lane w520-d2a: a MULTI-CALL owner (sized or generated arrays in its calls) carries riders too

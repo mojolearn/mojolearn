@@ -1851,6 +1851,26 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
 - OPEN: the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
   mixed-effects sensitivities), each rule in its family.
+- COMPILE DEPENDENCY ISOLATION (lane w1371, 2026-12-31; gaps and designs: lane w1352's `gaps.md` and `tasks.txt`; what each
+  came to: `~/mojolearn-evidence/w1371/tasks.txt`, runs: its `needs.txt`). Written, not compiled, not run.
+  - DONE: the resident store's operations are leaves. `core/transport_abi.mojo` (every library compiles it) is frozen with the
+    transport's own operations and `XP_OP_COUNT` at 47; the 33 feature operations are `core/xp_dev_<topic>.mojo`, their count
+    `core/xp_dev_count.mojo`, their shapes `x_prep/store_transport_schema.mojo`. A new operation rebuilds the prep unit and its
+    callers (`tools/ops/untangle_demo.py` scenario `device_op`, `tools/tests/test_xp_dev_numbers.py`). `core/fn_entry_kit.mojo`
+    is frozen by its note and `tools/tests/test_fn_entry_kit_frozen.py`.
+  - OPEN, the orchestrator's run: THE SWITCH of lane w1185 (`tools/ops/abi_split_apply.py`, its plan of ten steps) is what makes a
+    member flag a word of a topic file and takes the host door out of every unit but the front; it is not applied. Until it is,
+    one flag in `core/member_abi.mojo` rebuilds all 123 libraries, and an edit of a leaf that a wrapper of
+    `core/member_device_io.mojo` names rebuilds that file's importers.
+  - OPEN, needs `core_reach.py`'s tables after the switch: what else puts over 100,000 core lines into meta, mselcv and nnimport
+    (one `never` row of `tools/ops/layering.json` per edge the tables name).
+  - OPEN, not started: optimize in two ranges. A cut of its operation table alone divides what is instantiated and not the
+    closures (the function entry `optimize/optimize_fn_entry.mojo` holds the bodies of qp, linprog, milp and minimize and imports
+    the rest), so one solver's edit would rebuild two libraries: the closures are parted first, then the unit.
+  - OPEN, not started: the neural libraries' one closure (the three Session member modules import `autograd/ops_api.mojo` and
+    `autograd/session_store.mojo` whole); a Fable lane, with the names each part uses read from the tables.
+  - NOT MADE, and why: `core/cell_call.mojo` in a host and a device module. Its users instantiate one generic for both columns and
+    import the device files themselves, so a split removes nothing from any closure.
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
@@ -2415,6 +2435,28 @@ The reviewer's table ("estimated opportunities, subject to a detailed duplicatio
 9. Streaming machine learning (adaptive forests, drift detection, online estimators). Lane w1368.
 The reviewer's note: the library ALREADY has Hamiltonian Monte Carlo and NUTS, Bayesian optimization, optimal transport, neural controlled differential equations, differentiable convex optimization, polynomial chaos, SINDy and DMD, manifold optimization, model predictive control, wavelets and change-point detection, variational inference, sensitivity analysis: so every lane STARTS with a duplication audit and builds on what exists.
 Each lane is followed by its audit-and-fix lane. At most ten subagents at a time.
+
+### Automatic gradient derivation and the optimizer's gaps (lane w1376, 2026-12-31; written, not compiled, not run)
+
+What was found (the whole reading: `~/mojolearn-evidence/w1376/exists.md`): the derived route is the ordinary one already
+(a rule states its function's own formula and `rule_pull` writes the backward: 407 statements in 230 modules); no public
+function's body is a recorded composition (every forward is a kernel); no operation is owed a rule; the hand forms that
+remain are reasoned (the tables of partial derivatives in the forms that keep their digits, adjoints that are one call of
+a library kernel, implicit solves). What was written: the generated gradient checks (`tools/ops/gen_gradient_checks.py`:
+`identity.gradient.<path>`, one check a function with a rule, by `differentiate.check_gradient`); the count of the forms
+(`rule_derived`, `rule_table`, `rule_written` of the capability report, read from the families' own `stated`); constant
+folding across a function node (`fold_nodes_stamped`, under the merge's word); `sparse.linalg.expm_multiply` declared
+repeatable. What waits, each a task:
+
+| item | what it takes |
+| --- | --- |
+| The generated gradient checks, first run | `~/mojolearn-evidence/w1376/needs.txt` steps 2 and 4: a check that decides nothing at its case's numbers is a row of `tools/ops/gradient_checks_listed.tsv`; one that disagrees is a wrong rule and a task |
+| The generated gradient checks, second order | `check_gradient` compares first derivatives, and `Program.grad` serves no library call. Either `differentiate.check_gradient` takes `of='hessian'` (the double pull beside nested differences, for the 125 functions whose rule is twice differentiable), or `Program.grad` hands on a call's rule; then the generator writes `identity.gradient.second.<path>` from `rule_readers.twice_arguments` |
+| The generated gradient checks, of the classes | the generator reads functions; a method's rule (445 estimators) needs the fitted object as a node of the saved program (the residency generator's `fitted` and its chains are the model) |
+| A written rule made a derived one | per rule, after its generated check passes, and only where the statement launches no more than the hand rule (a statement computes the function's inner values again): the list is the report's `rule_written` |
+| The implicit function theorem, one piece | two shared forms exist (`src/autograd/member_rules_series_kit.mojo` `series_hessian`, `series_scaled`, `series_settled`, in statements; `src/optimize/implicit_rule.mojo`, on the host). Not on them: `src/glm/rules_implicit_fit.mojo`, `src/ot/rules_ot.mojo` `_through_fixed_point`. Without a rule, by `src/ensemble/rule_rows_reasons.mojo`: the atoms of DictionaryLearning and MiniBatchDictionaryLearning and the topics of LatentDirichletAllocation ("the end of its own iterations"): a rule at the stationary point where the fit's own stopping test shows one |
+| Facts not declared | the schema files of functions without a `declares` of their own are the laws' (their rows come from a template), files, draws, and functions that take a program or an object, which the stamp bars whatever the row says. Read and declared: `sparse.linalg.expm_multiply`. Not read: `sparse_linalg_solvers.json`, `sparse_linalg_block.json`, `optimize_scalar.json`, `optimize_root.json`, `integrate_solvers.json` |
+| The fold of a call, end to end | a verify test with the count of the function's calls (`Session.function_report`) and the weights by hand, valid in every build, when the merge's word turns on (`src/autograd/program_calls.mojo` `_REPEATABLE_ROWS_RUN_TWICE`) |
 
 ### AFTER 0.9.2, and only then: isoml.org, the rename and the repository move
 

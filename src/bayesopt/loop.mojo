@@ -12,7 +12,7 @@ to every outcome, an acquisition function made of it, and that optimized from ra
 after another, the ones before pending, so that they spread. The same record gives the same points on every column.
 
 THE CLOSED LOOP asks and tells itself, its objective a saved program (usermodel/replay.mojo) that is run where the library runs. State: none."""
-from core.d64_words import dv, dw
+from core.d64_words import dto_f32, dto_int, dv, dw
 from core.device_lent import lent_home
 from core.fn_f5_shared import f5_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -31,7 +31,7 @@ from bayesopt.model_pull import bo_front_bar_on, bo_host_doubles, bo_optimum_bar
 from bayesopt.search import bo_came_home
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_S, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_Q_EI, AK_Q_LOG_EI,
-    AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_AVOIDED, BC_CLEAR, BC_INCUMBENT, BC_KEPT, BC_PICK, BC_RAW, PK_SLOPES, STATE_MAGIC, W_B, W_D, W_F, W_HEAD, W_LEN,
+    AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_AVOIDED, BC_BEST, BC_CLEAR, BC_INCUMBENT, BC_KEPT, BC_PICK, BC_RAW, BC_TALLY, BO_RUN, PK_SLOPES, STATE_MAGIC, W_B, W_D, W_F, W_HEAD, W_LEN,
     W_M, W_N, W_PICK, W_Q, model_words,
 )
 
@@ -254,54 +254,66 @@ def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: B
     return told^
 
 
-def bo_avoided_on[C: WordColumn](choices: BoGiven, count: Int, avoid: BoGiven, rows: Int, d: Int) raises -> List[Bool]:
-    """Which of `count` points are among the `rows` points of `avoid`: a number a choice comes home. None is where there is nothing to avoid."""
-    var taken = List[Bool](length=count, fill=False)
-    if rows < 1:
-        return taken^
+def bo_avoided_on[C: WordColumn](choices: BoGiven, count: Int, avoid: BoGiven, rows: Int, d: Int, to: BoGiven) raises -> Int:
+    """1 where one of `count` points is among the `rows` points of `avoid`, at least one, else 0, to the words at `to`; how many are not: one
+    number comes home."""
     var second = count * d
     var found = second + rows * d
-    var c = C(found + count, 1)
+    var runs = (count + BO_RUN - 1) // BO_RUN
+    var sums = found + count
+    var c = C(sums + runs + 1, 1)
     c.load(0, choices.address, count * d, choices.wide, choices.there)
     c.load(second, avoid.address, rows * d, avoid.wide, avoid.there)
     c.run[BC_AVOIDED](count, 0, 0, rows * d, QuadArgs(found, 0, second, d, rows))
-    bo_came_home()  # (which choices are to be avoided)
-    var words = c.take(found, count)
+    c.give(found, count, to.address, to.wide, to.there)
+    c.run[BC_TALLY](runs, 0, 0, BO_RUN, QuadArgs(sums, found, count, BO_RUN))
+    c.run[BC_TALLY](1, 0, 0, runs, QuadArgs(sums + runs, sums, runs, runs))
+    bo_came_home()  # (how many choices are to be avoided)
+    var words = c.take(sums + runs, 1)
     c.finish()
-    for e in range(count):  # small-loop(the choices, which the driver decides by)
-        taken[e] = dv(words[e]) > 0.0
-    return taken^
+    return count - dto_int(words[0])
 
 
-def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, var taken: List[Bool], most: Int,
-                                to: BoGiven, where: String) raises -> List[Float32]:
-    """The q best of `count` points, at `to`, one after another as `bo_greedy_on`; their values. `unique`: none is taken twice. `taken`: the points
-    that are not to be taken at all. `most`: the most points evaluated at a time."""
+def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, avoid: BoGiven, avoided: Int,
+                                most: Int, to: BoGiven, where: String) raises -> List[Float32]:
+    """The q best of `count` points, at `to`, one after another as `bo_greedy_on`; their values. `unique`: none is taken twice. None of the
+    `avoided` points of `avoid` is taken. `most`: the most points evaluated at a time. The values stay on the column, which finds the best of
+    them: its place and its value come home, a point."""
     var d = head_in.whole(AH_D)
     var head = head_in.copy()
     var held = acqf
     var rooms = List[BoRoom]()
     var told = List[Float32](capacity=q)
-    var moved = C(d, 1)
-    var values = List[Float32](length=count, fill=Float32(0))  # (every turn writes all of it)
+    var room_values = BoRoom(count)  # (a number a choice: which are to be avoided, then every turn's values)
+    var values = room_values.given()
+    # the words: which choices are taken; their values; a point; the runs' best; the best one's place and value
+    var point = 2 * count
+    var runs = (count + BO_RUN - 1) // BO_RUN
+    var places_at = point + d
+    var best_at = places_at + runs
+    var c = C(best_at + 2, 1)
+    if avoided > 0:
+        var left = bo_avoided_on[C](choices, count, avoid, avoided, d, values)
+        if left < (q if unique else 1):
+            raise Error("ValueError: " + where + ": X_avoid leaves " + String(left) + " of the choices; q = " + String(q) + " are asked for")
+        c.load(0, values.address, count, values.wide, values.there)
+    else:
+        c.run[BC_CLEAR](count, 0, 0, 1, QuadArgs(0))
     for k in range(q):  # driver-loop: over the points, each of which needs the ones before it
-        bo_came_home()  # (the choices' values)
-        bo_value_on[C](head, held, choices, count, 1, BoGiven(), BoGiven(Int(values.unsafe_ptr())), where, most)
-        var best = -1
-        for e in range(count):  # small-loop(the choices' values, which the driver decides by)
-            if taken[e] or values[e] != values[e]:
-                continue
-            if best < 0 or values[e] > values[best]:
-                best = e
+        bo_value_on[C](head, held, choices, count, 1, BoGiven(), values, where, most)
+        c.load(count, values.address, count, values.wide, values.there)
+        c.run[BC_BEST](runs, 0, 0, 2 * BO_RUN, QuadArgs(places_at, count, count, BO_RUN, 0))
+        c.run[BC_BEST, 1](1, 0, 0, 2 * runs, QuadArgs(best_at, count, runs, 0, 0, places_at, 1 if unique else 0))
+        bo_came_home()  # (the best one's place and value)
+        var words = c.take(best_at, 2)
+        var best = dto_int(words[0])
         if best < 0:
             raise Error("ValueError: " + where + ": the acquisition function is not a number at any choice that is left")
-        if unique:
-            taken[best] = True
-        told.append(values[best])
+        told.append(dto_f32(words[1]))
         var row = choices.past(best * d)
-        moved.load(0, row.address, d, row.wide, row.there)
-        moved.give(0, d, to.past(k * d).address, to.wide, to.there)
-        moved.finish()
+        c.load(point, row.address, d, row.wide, row.there)
+        c.give(point, d, to.past(k * d).address, to.wide, to.there)
+        c.finish()
         if k == q - 1:
             break
         var places = head.places()
@@ -315,6 +327,7 @@ def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiv
         held = at
         head = wider^
     _ = len(rooms)  # the functions the values were read of
+    _ = len(room_values.host) + len(room_values.there)  # read by the launches above
     return told^
 
 

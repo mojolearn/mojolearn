@@ -93,7 +93,7 @@ from core.member_predict_dst import MemberLeft, member_call_at
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import CSR_JOIN_DENSE, XP_DEV_CSR_JOIN
+from core.xp_dev_sparse import CSR_JOIN_DENSE, XP_DEV_CSR_JOIN
 from std.memory import bitcast
 from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory

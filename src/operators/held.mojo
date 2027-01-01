@@ -13,6 +13,8 @@ the one body that spectral/sparse_lent.mojo's solvers have too. The words of bot
 A MULTIGRID HIERARCHY (lane w1332) lies in one slot, each matrix' three arrays as its host words have them (multigrid/hierarchy_held.mojo): a
 product reads them there, and the transpose of one that is not symmetric is turned there (`csr_turned`).
 
+A FORM OF FINITE ELEMENTS (fem/fem_entry.mojo `_operator`) is two CSR matrices in one slot, made there by its own launches.
+
 CARE: once per operator made and once per runner; nothing in a product. No state: the free callback a field carries is this
 binary's own copy, over the one store every library of the process shares."""
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -167,6 +169,13 @@ def held_field(address: Int, count: Int, slot: Int) -> ResultArray:
 def operator_held_of(form: Int, address: Int, rows: Int, cols: Int, count: Int, mut fields: List[ResultArray]) raises -> List[UInt32]:
     """The operator (HELD_*) of the `count` float32 words lent at device `address`, copied into a slot that the field appended
     to `fields` owns. Waits: the caller's words may change after the call."""
+    var slot = held_slot_of(address, count, fields)
+    return operator_held(form, rows, cols, slot[0], slot[1])
+
+
+def held_slot_of(address: Int, count: Int, mut fields: List[ResultArray]) raises -> Tuple[Int, Int]:
+    """(the slot, the device address of its words) of a copy of the `count` 32-bit words at device `address`, which the field
+    appended to `fields` owns: one operator's numbers, or the matrices of several one behind another. Waits."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
@@ -181,7 +190,7 @@ def operator_held_of(form: Int, address: Int, rows: Int, cols: Int, count: Int, 
             held_free(slot)
             raise problem^
         fields.append(held_field(there, count, slot))
-        return operator_held(form, rows, cols, slot, there)
+        return (slot, there)
 
 
 def held_csr_home(p: OpWords, at: Int) raises -> List[Int32]:

@@ -47,7 +47,7 @@ from core.d64_words import (
 )
 from core.discrete_d64 import (
     DISC_BINOM, DISC_HYPERGEOM, disc_lower, disc_upper, disc_pmf, disc_quantile, disc_tail, d_binom_logpmf,
-    d_hypergeom_logpmf, disc_tails_sum,
+    d_hypergeom_logpmf, d_hypergeom_row_pmf, disc_tails_sum, _binom_logpmf_arm,
 )
 from core.special_d64 import sd_log1p, sd_ndtri
 from core.tails_d64 import _q, d_beta_inv_of, d_betaincinv, d_betainccinv, D_TAIL_LESS, D_TAIL_GREATER
@@ -397,10 +397,21 @@ def _slack11() -> D64:
 
 
 @always_inline
-def _put_mass(f: FP, at: Int, h: D64, s: D64, total: D64):
-    """The pair of row s: h_s and log C(N, s) (the binomial's log mass at 1/2 plus N log 2)."""
-    _put_d(f, at, h)
-    _put_d(f, at + 2, dadd(d_binom_logpmf(s, total, D64_HALF), dmul(total, _LN2)))
+def _row_words(s: D64, total: D64, rate: D64, mut whole: D64) -> D64:
+    """log C(N, s) (the binomial's log mass at 1/2 plus N log 2), and into `whole` the log mass at `rate` = s / N, which every
+    table of the row sum shares (core/discrete_d64.mojo `d_hypergeom_row_pmf`): two turns at one site in an Apple kernel."""
+    var at_half = D64_ZERO
+    comptime if is_apple_gpu():
+        for leg in range(2):  # small-loop(the two log masses)
+            var v = _binom_logpmf_arm(s, total, rate if leg == 0 else D64_HALF)
+            if leg == 0:
+                whole = v
+            else:
+                at_half = v
+    else:
+        whole = d_binom_logpmf(s, total, rate)
+        at_half = d_binom_logpmf(s, total, D64_HALF)
+    return dadd(at_half, dmul(total, _LN2))
 
 
 def sx_barnard_row_unit(t: Int, f: FP, q: IP):
@@ -426,6 +437,9 @@ def sx_barnard_row_unit(t: Int, f: FP, q: IP):
     var least = dsub(seen, room)
     var far = dsub(dabs(seen), room)
     var h = D64_ZERO
+    var rate = ddiv(s, total)
+    var whole = D64_ZERO
+    var choices = _row_words(s, total, rate, whole)
     while dle(i, end):  # small-loop(the tables of one row sum)
         var w = _wald_over(i, dsub(s, i), n1, n2, pooled, error)
         var hit: Bool
@@ -436,9 +450,10 @@ def sx_barnard_row_unit(t: Int, f: FP, q: IP):
         else:
             hit = dge(dabs(w), far)
         if hit:
-            h = dadd(h, disc_pmf[DISC_HYPERGEOM](i, total, n1, s))
+            h = dadd(h, d_hypergeom_row_pmf(i, total, n1, s, rate, whole))
         i = dadd(i, D64_ONE)
-    _put_mass(f, p(q, 3) + 4 * t, h, s, total)
+    _put_d(f, p(q, 3) + 4 * t, h)
+    _put_d(f, p(q, 3) + 4 * t + 2, choices)
 
 
 def sx_boschloo_row_unit(t: Int, f: FP, q: IP):
@@ -460,15 +475,19 @@ def sx_boschloo_row_unit(t: Int, f: FP, q: IP):
     var end = lo if greater else hi
     var h = D64_ZERO
     var acc = D64_ZERO
+    var rate = ddiv(s, total)
+    var whole = D64_ZERO
+    var choices = _row_words(s, total, rate, whole)
     while True:  # small-loop(the tables of one row sum)
-        acc = dadd(acc, disc_pmf[DISC_HYPERGEOM](i, total, n1, s))
+        acc = dadd(acc, d_hypergeom_row_pmf(i, total, n1, s, rate, whole))
         if not dle(acc, top):
             break
         h = acc
         if deq(i, end):
             break
         i = dsub(i, D64_ONE) if greater else dadd(i, D64_ONE)
-    _put_mass(f, p(q, 3) + 4 * t, h, s, total)
+    _put_d(f, p(q, 3) + 4 * t, h)
+    _put_d(f, p(q, 3) + 4 * t + 2, choices)
 
 
 def _nuisance_p(pi: D64, f: FP, rows: Int, h_at: Int) -> D64:

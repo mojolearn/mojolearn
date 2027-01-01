@@ -228,7 +228,9 @@ comptime DS_BLOCK = 64
 @always_inline
 def _ds_part_words(n: Int, m: Int) -> Int:
     """The words of the folds' partial sums: the widest of the stages' (n or m sums of chunks over the rows, m sums of
-    chunks over the structural columns), and the two words a chunk of a least-and-greatest search keeps."""
+    chunks over the structural columns), and the two words a chunk of a least-and-greatest search keeps. The bound-flipping
+    search keeps three words a chunk of the n + m columns: max(n, m) is at least that many chunks (a chunk of two columns or more
+    holds them), so the first term has room for the third."""
     var cr = lp_chunks(m)
     var cn = lp_chunks(n)
     return max(max(n * cr, m * cr), m * cn) + 2 * max(lp_chunks(n + m), cr)

@@ -273,8 +273,9 @@ def ut_scale_unit(t: Int, f: FP, q: IP):
 
 def ut_row_of_unit(t: Int, f: FP, q: IP):
     """q = [INDPTR, OUT]; t = row of a CSR matrix: OUT[e] = t for the row's stored entries e."""
+    var o = p(q, 1)
     for e in range(ldi(f, p(q, 0) + t), ldi(f, p(q, 0) + t + 1)):
-        sti(f, p(q, 1) + e, t)
+        sti(f, o + e, t)
 
 
 def ut_sign_unit(t: Int, f: FP, q: IP):

@@ -227,19 +227,22 @@ def kd_density_unit(t: Int, f: FP, q: IP):
     """q = [REC, nb, DET, d, LOG, OUT]; t = point: its blocks folded, times the normal density's constant (DET the covariance's log
     determinant); LOG: the logarithm."""
     var nb = p(q, 1)
+    var logs = p(q, 4) != 0
     var top = D64_NEG_INF
     var total = D64_ZERO
     for b in range(nb):  # the blocks
         var rec = p(q, 0) + 4 * (t * nb + b)
-        if p(q, 4) != 0:
+        if logs:
             var sum_ = _get_d(f, rec + 2)
             _added(dadd(_get_d(f, rec), dlog(sum_)) if dgt(sum_, D64_ZERO) else D64_NEG_INF, top, total)
         else:
             total = dadd(total, _get_d(f, rec + 2))
     var c = dneg(dmul(D64_HALF, dadd(dmul(dfrom_int(p(q, 3)), _LOG_2PI), _get_d(f, p(q, 2)))))
-    var r = dmul(total, dexp(c))
-    if p(q, 4) != 0:
-        r = dadd(dadd(top, dlog(total)), c) if dgt(total, D64_ZERO) else D64_NEG_INF
+    var r = D64_NEG_INF
+    if not logs:
+        r = dmul(total, dexp(c))
+    elif dgt(total, D64_ZERO):
+        r = dadd(dadd(top, dlog(total)), c)
     _put_d(f, p(q, 5) + 2 * t, r)
 
 

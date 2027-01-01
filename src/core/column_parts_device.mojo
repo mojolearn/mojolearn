@@ -27,6 +27,7 @@ other use."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.accelerator_target import TARGET_HAS_AMD_GPU
+from core.device_room import device_room
 from core.hostptr import f32_ptr
 from core.multi_gpu import copy_columns_kernel, transfer_bytes
 from core.shared_slot import SharedSlot
@@ -113,9 +114,10 @@ struct ColumnParts(Movable):
         return most
 
 
-def _stretch(rows: Int, words: Int, cells: Int) -> Int:
-    """The rows of one room (module note), `words` of it each: as many as `cells` words hold, at least one."""
-    return min(rows, max(cells // words, 1))
+def _stretch(ctx: DeviceContext, rows: Int, words: Int, cells: Int) raises -> Int:
+    """The rows of one room (module note), `words` of it each: as many as `cells` words hold, fewer where the device has less
+    free (lane w1383; core/device_room.mojo), at least one. Once a cut or a join."""
+    return max(1, device_room(ctx, min(rows, max(cells // words, 1)), 4 * words))
 
 
 def _launch[scatter: Bool](ctx: DeviceContext, mut whole: DeviceBuffer[DType.float32],
@@ -133,7 +135,7 @@ def columns_cut(ctx: DeviceContext, x: Int, rows: Int, cols: Int, mut parts: Col
     note). Returns the words that passed through host memory between two devices. Complete on return."""
     var here = Int(ctx.id())
     var most = parts.check(rows, cols, here)
-    var step = _stretch(rows, cols + most, cells)
+    var step = _stretch(ctx, rows, cols + most, cells)
     var room = ctx.enqueue_create_buffer[DType.float32](step * cols)
     var packed = ctx.enqueue_create_buffer[DType.float32](max(step * most, 1))
     ctx.synchronize()
@@ -179,7 +181,7 @@ def columns_joined(ctx: DeviceContext, dst: Int, rows: Int, cols: Int, mut parts
         covered += parts.width[p]
     if covered != cols:
         raise Error("columns over several devices: the ranges hold " + String(covered) + " of " + String(cols) + " columns")
-    var step = _stretch(rows, cols + most, cells)
+    var step = _stretch(ctx, rows, cols + most, cells)
     var room = ctx.enqueue_create_buffer[DType.float32](step * cols)
     var packed = ctx.enqueue_create_buffer[DType.float32](max(step * most, 1))
     ctx.synchronize()  # the memory exists before another device's queue writes it

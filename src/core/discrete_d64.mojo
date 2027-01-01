@@ -268,6 +268,22 @@ def d_hypergeom_logpmf(k: D64, total: D64, good: D64, drawn: D64) -> D64:
 
 
 @always_inline
+def d_hypergeom_row_pmf(k: D64, total: D64, good: D64, drawn: D64, rate: D64, whole: D64) -> D64:
+    """`disc_pmf` of the hypergeometric law for a caller that walks k with the margins held: `rate` = drawn / total and `whole` =
+    `d_binom_logpmf(drawn, total, rate)`, which no k changes, are formed once by the caller. The word `disc_pmf` answers."""
+    if deq(drawn, D64_ZERO) or deq(drawn, total):
+        return D64_ONE  # one table only
+    var head = D64_ZERO
+    comptime if is_apple_gpu():
+        for leg in range(2):  # small-loop(the two masses at one site, as in `d_hypergeom_logpmf`)
+            var v = _binom_logpmf_arm(k if leg == 0 else dsub(drawn, k), good if leg == 0 else dsub(total, good), rate)
+            head = v if leg == 0 else dadd(head, v)
+    else:
+        head = dadd(d_binom_logpmf(k, good, rate), d_binom_logpmf(dsub(drawn, k), dsub(total, good), rate))
+    return _unit(_exp_word(dsub(head, whole)))
+
+
+@always_inline
 def _posterior_fronts(a: D64, b: D64, up: D64, down: D64, a3: D64, b3: D64, x: D64, y: D64, y3: D64, third: Bool,
                       mut head: D64) -> D64:
     """What betabinom's and betanbinom's log masses read, in an Apple kernel: the beta prefix at (a, b, x, y) less the one at

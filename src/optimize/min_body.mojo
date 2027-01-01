@@ -25,7 +25,8 @@ counted from 1, as scipy's (`iterations = 1` before its loop): maxiter = nit = 5
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   M1 Armijo: accept when f_new <= f + c1 t g'd (`<=`); a direction with g'd >= 0 resets the history to -g.
-  M2 the pair (s, y) is kept when s'y > 1e-10 y'y (strict); the oldest pair leaves a full history.
+  M2 the pair (s, y) is kept when s'y > 1e-10 y'y (strict); the oldest pair then leaves a full history. A pair not
+     kept changes no word of the history (`opt_lbfgs_pair`).
   M3 L-BFGS stops when |g|_inf <= gtol, or when (f - f_new) / max(|f|, |f_new|, 1) <= ftol (scipy's two tests).
   M4 the Nelder-Mead ORDER: the vertices sorted by f with a STABLE insertion sort, so equal values keep their
      previous order (scipy's numpy.argsort is quicksort, not stable: its order of equal values is the
@@ -403,6 +404,32 @@ def _lbfgsb_direction(x: PF, g: PF, n: Int, lo: PF, hi: PF, S: PF, Y: PF, rho: P
     return True
 
 
+@always_inline
+def opt_lbfgs_pair(xn: PF, x: PF, gn: PF, g: PF, n: Int, maxcor: Int, S: PF, Y: PF, rho: PF, mut head: Int,
+                   mut hist: Int, mut newest_yy: Float32) -> Bool:
+    """M2: the pair s = xn - x, y = gn - g, taken into the ring's slot `head` when s'y > 1e-10 y'y (the oldest pair of a
+    full history leaves it there); True when taken. A pair that is not taken leaves the history as it stood, every word
+    of it: with a full history slot `head` is the oldest pair's, so nothing is written before the pair is judged
+    (scipy's L-BFGS-B skips the update, its matrices unchanged). Both sums are folds over the differences, ascending."""
+    var sy = Float32(0)
+    var yy = Float32(0)
+    for j in range(n):  # small-loop(over the variables)
+        var s = _nd_sub(xn[unsafe_offset=j], x[unsafe_offset=j])
+        var y = _nd_sub(gn[unsafe_offset=j], g[unsafe_offset=j])
+        sy = _nd_add(sy, _nd_mul(s, y))
+        yy = _nd_add(yy, _nd_mul(y, y))
+    if not (sy > _nd_mul(LBFGS_PAIR_EPS, yy)):
+        return False
+    for j in range(n):  # small-loop(over the variables)
+        S[unsafe_offset=head * n + j] = _nd_sub(xn[unsafe_offset=j], x[unsafe_offset=j])
+        Y[unsafe_offset=head * n + j] = _nd_sub(gn[unsafe_offset=j], g[unsafe_offset=j])
+    rho[unsafe_offset=head] = _nd_div(Float32(1), sy)
+    newest_yy = yy
+    head = (head + 1) % maxcor
+    hist = min(hist + 1, maxcor)
+    return True
+
+
 def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
         x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, maxcor: Int, maxls: Int,
         maxfun: Int, gtol: Float32, ftol: Float32, ws: PF, jac: PF, info: PF, Cb: PF, bounds_at: Int):
@@ -580,19 +607,7 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
             status = MIN_LINE_SEARCH
             break
         # M2: the pair (s, y) into the history
-        var slot = head
-        for j in range(n):  # small-loop(over the variables)
-            S[unsafe_offset=slot * n + j] = _nd_sub(xn[unsafe_offset=j], x[unsafe_offset=j])
-            Y[unsafe_offset=slot * n + j] = _nd_sub(gn[unsafe_offset=j], g[unsafe_offset=j])
-        var sy = opt_dot(S.unsafe_offset(slot * n), Y.unsafe_offset(slot * n), n)
-        var yy = opt_dot(Y.unsafe_offset(slot * n), Y.unsafe_offset(slot * n), n)
-        if sy > _nd_mul(LBFGS_PAIR_EPS, yy):
-            rho[unsafe_offset=slot] = _nd_div(Float32(1), sy)
-            newest_yy = yy
-            head = (head + 1) % maxcor
-            hist = min(hist + 1, maxcor)
-        elif hist == maxcor:
-            hist -= 1  # the pair not taken was written over the oldest one, which is none any more
+        _ = opt_lbfgs_pair(xn, x, gn, g, n, maxcor, S, Y, rho, head, hist, newest_yy)
         # M3: scipy's tests
         var scale = opt_max(opt_max(opt_abs(f), opt_abs(fnew)), Float32(1))
         var rel = _nd_div(_nd_sub(f, fnew), scale)
