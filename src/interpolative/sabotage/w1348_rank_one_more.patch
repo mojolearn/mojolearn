@@ -1,0 +1,9 @@
+diff --git a/interpolative/interpolative_fn_entry.mojo b/interpolative/interpolative_fn_entry.mojo
+--- a/interpolative/interpolative_fn_entry.mojo
++++ b/interpolative/interpolative_fn_entry.mojo
+@@ -235,4 +235,4 @@
+         var k = 0
+         _ = ip_chosen[DEVICE](kit, src, eps, rank, rand, seed, k)
+-        _whole_field(a, String("rank"), List[Int](), [Int64(k)])
++        _whole_field(a, String("rank"), List[Int](), [Int64(k + 1)])  # SABOTAGE w1348-linalg-rank-one-more
+         return

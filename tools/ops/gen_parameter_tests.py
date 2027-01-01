@@ -58,7 +58,10 @@ LAND_PATCH = ("output-unwritten", "image/sabotage/w844_output_unwritten.patch",
 #: the parameters whose value changes no answer
 SAME = {"overwrite_x", "overwrite_a", "overwrite_b", "overwrite_c", "overwrite_ab", "overwrite_a_band", "overwrite_qr", "overwrite_qru",
         "overwrite_qruv", "overwrite_input", "overwrite_data", "overwrite", "check_finite", "check_input", "copy", "copy_X", "copy_x",
-        "copy_cov", "n_jobs", "workers", "verbose", "disp", "chunksize", "block_size"}
+        "copy_cov", "n_jobs", "workers", "verbose", "disp", "chunksize", "block_size", "lwork", "max_ev", "overwrite_A", "use_umfpack",
+        "traceA", "panel_size", "copy_Gram", "copy_Xy", "quiet", "show_progress_bar", "backend", "pre_dispatch", "cache_size", "vectorized"}
+#: the other value of the SAME parameters that are neither a boolean nor a whole number
+OTHER = {"backend": {"kind": "str", "text": "threading"}, "traceA": {"kind": "float", "number": 2.0}}
 OUT = ("out", "output")
 WHERE = "where"
 #: a case's words that a verify test takes over, and an expectation's
@@ -176,7 +179,7 @@ def same_lane(path, names, specs, words, listed):
     base = next((b for b in listed if not given(b) & set(names)), None)
     if base is None:
         raise Untested("no case with a stated answer leaves it out")
-    values = list(base[2]) + [dict({"key": n}, **other_value(specs[n], words[n])) for n in names]
+    values = list(base[2]) + [dict({"key": n}, **(OTHER.get(n) or other_value(specs[n], words[n]))) for n in names]
     note = "%s with %s at another value than the default: how the work is done, and no answer changes." % (path, ", ".join(names))
     return lane(path, "same", note, values, list(base[3]), list(base[4]),
                 "By the definition of %s, which changes no answer; %s" % (", ".join(names), quoted(base))), base
