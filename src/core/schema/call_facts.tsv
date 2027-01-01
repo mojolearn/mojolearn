@@ -1261,3 +1261,165 @@ logistic_inference	->_conf_int	shape	[k,2] or [classes,each,2]	survival/scorecar
 logistic_inference	->_cov_params	shape	[k,k]	survival/scorecard_fn_entry.mojo	field_matrix("_cov_params", MEMBER_F32, k, k, f_cov^)
 logistic_inference	->exog_names	shape	[names]	survival/scorecard_fn_entry.mojo	field_text("exog_names", exog)
 logistic_conf_int	->conf_int	shape	[k,2] or [j,k,2]	survival/scorecard_fn_entry.mojo	var ends: List[Int] = [rows_of, each, 2]
+# ---- neuralops: n nodes, E edges, i channels in and o out; B items of a batch
+neuralops.g*_conv*	x	shape	[n,i]	neuralops/fn_entry.mojo	 must be (nodes, channels) with at least one of each, got
+neuralops.sage_conv*	x	shape	[n,i]	neuralops/fn_entry.mojo	 must be (nodes, channels) with at least one of each, got
+neuralops.*	edge_index	shape	[2,E]	neuralops/fn_entry.mojo	edge_index must have shape (2, E), got
+neuralops.*	edge_weight	shape	[E]	neuralops/fn_entry.mojo	 entries; edge_index has
+neuralops.gcn_conv*	weight	shape	[o,i]	neuralops/fn_entry.mojo	"weight must have shape (out_channels, "
+neuralops.gcn_conv	bias	shape	[*o]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 1, "bias", fname, fout)
+neuralops.gcn_conv_backward	grad_out	shape	[n,o]	neuralops/fn_entry.mojo	grad_out must have shape (
+neuralops.gcn_conv	->y	shape	[n,o]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [n, fout])
+neuralops.g*_conv_backward	->grad_x	shape	[n,i]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [n, fin])
+neuralops.gcn_conv_backward	->grad_weight	shape	[o,i]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [fout, fin])
+neuralops.gcn_conv_backward	->grad_bias	shape	[o]	neuralops/fn_entry.mojo	db = _output(a, c, 2, [fout])
+neuralops.sage_conv*	lin_l_weight	shape	[o,i]	neuralops/fn_entry.mojo	lin_l_weight must have shape (out_channels,
+neuralops.sage_conv*	lin_r_weight	shape	[o,i]	neuralops/fn_entry.mojo	_weight(a, q, _A_P0 + 2, "lin_r_weight", fname, fout, fin)
+neuralops.sage_conv	lin_l_bias	shape	[*o]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 1, "lin_l_bias", fname, fout)
+neuralops.sage_conv_backward	grad_out	shape	[n,o]	neuralops/fn_entry.mojo	grad_out must have shape (
+neuralops.sage_conv	->y	shape	[n,o]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [n, fout])
+neuralops.sage_conv_backward	->grad_x	shape	[n,i]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [n, fin])
+neuralops.sage_conv_backward	->grad_lin_l_weight	shape	[o,i]	neuralops/fn_entry.mojo	var dwl = _output(a, c, 1, [fout, fin])
+neuralops.sage_conv_backward	->grad_lin_l_bias	shape	[o]	neuralops/fn_entry.mojo	dbl = _output(a, c, 2, [fout])
+neuralops.sage_conv_backward	->grad_lin_r_weight	shape	[o,i]	neuralops/fn_entry.mojo	_weight(a, q, _A_P0 + 2, "lin_r_weight", fname, fout, fin)
+neuralops.gat_conv*	weight	shape	[hw,i]	neuralops/fn_entry.mojo	weight must have shape (heads * out_channels,
+neuralops.gat_conv*	att_src	shape	[*hw]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 1, "att_src", fname, hw)
+neuralops.gat_conv*	att_dst	shape	[*hw]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 2, "att_dst", fname, hw)
+neuralops.gat_conv	bias	undecided	heads times the channels out of a head, or under concat=False those of one head, in any shape	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 3, "bias", fname, out_w)
+neuralops.gat_conv	->y	shape	[n,wide]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [n, out_w])
+neuralops.gat_conv_backward	grad_out	shape	[n,wide]	neuralops/fn_entry.mojo	grad_out must have shape (
+neuralops.gat_conv_backward	->grad_weight	shape	[hw,i]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [hw, fin])
+neuralops.gat_conv_backward	->grad_att_src	shape	[1,=heads,hw // =heads]	neuralops/fn_entry.mojo	var das = _output(a, c, 2, [1, heads, width])
+neuralops.gat_conv_backward	->grad_att_dst	shape	[1,=heads,hw // =heads]	neuralops/fn_entry.mojo	var dad = _output(a, c, 3, [1, heads, width])
+neuralops.gat_conv_backward	->grad_bias	shape	[wide]	neuralops/fn_entry.mojo	db = _output(a, c, 4, [out_w])
+neuralops.gat_conv*	heads	minimum	1	neuralops/fn_entry.mojo	heads must be >= 1, got
+neuralops.gat_conv*	negative_slope	minimum	0	neuralops/fn_entry.mojo	negative_slope must be >= 0, got
+neuralops.gin_conv*	weight1	shape	[h,i]	neuralops/fn_entry.mojo	weight1 must have shape (hidden,
+neuralops.gin_conv*	bias1	shape	[*h]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 1, "bias1", fname, hidden)
+neuralops.gin_conv*	weight2	shape	[o,h]	neuralops/fn_entry.mojo	weight2 must have shape (out_channels,
+neuralops.gin_conv	bias2	shape	[*o]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 3, "bias2", fname, fout)
+neuralops.gin_conv_backward	grad_out	shape	[n,o]	neuralops/fn_entry.mojo	grad_out must have shape (
+neuralops.gin_conv	->y	shape	[n,o]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [n, fout])
+neuralops.gin_conv_backward	->grad_weight1	shape	[h,i]	neuralops/fn_entry.mojo	var dw1 = _output(a, c, 1, [hidden, fin])
+neuralops.gin_conv_backward	->grad_bias1	shape	[h]	neuralops/fn_entry.mojo	var db1 = _output(a, c, 2, [hidden])
+neuralops.gin_conv_backward	->grad_weight2	shape	[o,h]	neuralops/fn_entry.mojo	var dw2 = _output(a, c, 3, [fout, hidden])
+neuralops.gin_conv_backward	->grad_bias2	shape	[o]	neuralops/fn_entry.mojo	var db2 = _output(a, c, 4, [fout])
+neuralops.mpnn*	graph	undecided	the named arrays of a batch of molecules, each of its own length	neuralops/fn_entry.mojo	graph must be a molecular graph record
+neuralops.mpnn*	params	undecided	the network's named arrays, each of its own shape	neuralops/fn_entry.mojo	params must be a dict of the network's arrays (its
+neuralops.mpnn	->y	shape	[molecules,o]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [m, out_f])
+neuralops.mpnn_backward	grad_out	shape	[molecules,o]	neuralops/fn_entry.mojo	if not (_shape_is(go, m, out_f)):
+neuralops.mpnn_backward	->grads	undecided	an array for each of params, of its shape	neuralops/fn_entry.mojo	gids.append(_output(a, c, key, _mpnn_shape(key, hidden, out_f)))
+neuralops.mpnn*	steps	minimum	0	neuralops/fn_entry.mojo	"steps must be >= 0, got "
+neuralops.mpnn*	processing_steps	minimum	0	neuralops/fn_entry.mojo	processing_steps must be >= 0, got
+neuralops.spectral_conv1d*	x	shape	[B,i,t]	neuralops/fn_entry.mojo	x must be (batch, in_channels, points) with at least 2 points,
+neuralops.spectral_conv1d*	weight	shape	[i,o,modes,2]	neuralops/fn_entry.mojo	, out_channels, modes, 2), got
+neuralops.spectral_conv1d_backward	grad_out	shape	[B,o,t]	neuralops/fn_entry.mojo	_need(go.dims[0] == batch and go.dims[1] == cout and go.dims[2] == n, fname,
+neuralops.spectral_conv1d	->y	shape	[B,o,t]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, cout, n])
+neuralops.spectral_conv1d_backward	->grad_x	shape	[B,i,t]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [batch, cin, n])
+neuralops.spectral_conv1d_backward	->grad_weight	shape	[i,o,modes,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, modes, 2])
+neuralops.spectral_conv2d*	x	shape	[B,i,h,w]	neuralops/fn_entry.mojo	x must be (batch, in_channels, height, width)
+neuralops.spectral_conv2d*	weight	shape	[i,o,2 * modes1,modes2,2]	neuralops/fn_entry.mojo	, out_channels, 2 * modes1, modes2, 2), got
+neuralops.spectral_conv2d_backward	grad_out	shape	[B,o,h,w]	neuralops/fn_entry.mojo	go.dims[2] == hh and go.dims[3] == ww, fname,
+neuralops.spectral_conv2d	->y	shape	[B,o,h,w]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, cout, hh, ww])
+neuralops.spectral_conv2d_backward	->grad_x	shape	[B,i,h,w]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [batch, cin, hh, ww])
+neuralops.spectral_conv2d_backward	->grad_weight	shape	[i,o,2 * modes1,modes2,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, 2 * m1, m2, 2])
+neuralops.deeponet*	u	shape	[B,sensors]	neuralops/fn_entry.mojo	_arr(a, q, _A_X, "u", fname, 2)
+neuralops.deeponet*	y	shape	[points,coordinates]	neuralops/fn_entry.mojo	_arr(a, q, _A_EDGES, "y", fname, 2)
+neuralops.deeponet*	branch_weights	undecided	a list of (out, in) arrays: each layer takes what the one before it gives, the first the sensors of u	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
+neuralops.deeponet*	trunk_weights	undecided	a list of (out, in) arrays: each layer takes what the one before it gives, the first the coordinates of y	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
+neuralops.deeponet*	branch_biases	undecided	a list of arrays, one for each layer, of as many numbers as it gives	neuralops/fn_entry.mojo	each net needs one bias per weight
+neuralops.deeponet*	trunk_biases	undecided	a list of arrays, one for each layer, of as many numbers as it gives	neuralops/fn_entry.mojo	each net needs one bias per weight
+neuralops.deeponet	->out	shape	[B,points]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, points])
+neuralops.deeponet_backward	grad_out	shape	[B,points]	neuralops/fn_entry.mojo	if not (_shape_is(go, batch, points)):
+neuralops.deeponet_backward	->branch_weights	undecided	an array for each layer, of its weights' shape	neuralops/fn_entry.mojo	var dbw = _grad_list(a, c, "branch_weights", bdims, True)
+neuralops.deeponet_backward	->branch_biases	undecided	an array for each layer, of its biases' shape	neuralops/fn_entry.mojo	var dbb = _grad_list(a, c, "branch_biases", bdims, False)
+neuralops.deeponet_backward	->trunk_weights	undecided	an array for each layer, of its weights' shape	neuralops/fn_entry.mojo	var dtw = _grad_list(a, c, "trunk_weights", tdims, True)
+neuralops.deeponet_backward	->trunk_biases	undecided	an array for each layer, of its biases' shape	neuralops/fn_entry.mojo	var dtb = _grad_list(a, c, "trunk_biases", tdims, False)
+# ---- signal (src/signal/fn_entry.mojo): x has any axes; an answer has x's with the one named axis as long as the call makes it
+signal.lfilter	b	shape	[] or [nb]	signal/fn_entry.mojo	 must be one-dimensional, got shape
+signal.lfilter	a	shape	[] or [na]	signal/fn_entry.mojo	 must be one-dimensional, got shape
+signal.filtfilt	b	shape	[] or [nb]	signal/fn_entry.mojo	 must be one-dimensional, got shape
+signal.filtfilt	a	shape	[] or [na]	signal/fn_entry.mojo	 must be one-dimensional, got shape
+signal.lfilter_zi	b	shape	[] or [nb]	signal/fn_entry.mojo	 must be one-dimensional, got shape
+signal.lfilter_zi	a	shape	[] or [na]	signal/fn_entry.mojo	 must be one-dimensional, got shape
+signal.upfirdn	h	shape	[] or [taps]	signal/fn_entry.mojo	h must be 1-D with non-zero length
+signal.sosfilt	sos	shape	[s,6]	signal/fn_entry.mojo	sos array must be shape (n_sections, 6), got
+signal.sosfiltfilt	sos	shape	[s,6]	signal/fn_entry.mojo	sos array must be shape (n_sections, 6), got
+signal.sosfilt_zi	sos	shape	[s,6]	signal/fn_entry.mojo	sos array must be shape (n_sections, 6), got
+signal.sos2tf	sos	shape	[s,6]	signal/fn_entry.mojo	sos must be shape (n_sections, 6), got
+signal.lfilter	zi	undecided	x's shape, the axis max(len(a), len(b)) - 1 long	signal/fn_entry.mojo	: zi must have shape
+signal.sosfilt	zi	undecided	(sections, and x's shape with the axis 2 long)	signal/fn_entry.mojo	: zi must have shape
+signal.lfilter	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
+signal.sosfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
+signal.filtfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
+signal.sosfiltfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
+signal.lfilter	->zf	undecided	zi's shape: x's, the axis max(len(a), len(b)) - 1 long	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
+signal.sosfilt	->zf	undecided	zi's shape: the sections, and x's shape with the axis 2 long	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
+signal.upfirdn	->y	undecided	x's shape, the axis as long as the filter and the rates up and down make it	signal/fn_entry.mojo	var n_out = sig_output_len(taps.count, sig.n, up, down)
+signal.resample_poly	->y	undecided	x's shape, the axis about up / down times as long	signal/fn_entry.mojo	var y = _out(a, 0, sig.with_axis(plan.n_out))
+signal.decimate	->y	undecided	x's shape, the axis (n + q - 1) // q long	signal/fn_entry.mojo	var n_out = (sig.n + down - 1) // down
+signal.upfirdn	up	minimum	1	signal/fn_entry.mojo	Both up and down must be >= 1
+signal.upfirdn	down	minimum	1	signal/fn_entry.mojo	Both up and down must be >= 1
+signal.resample_poly	up	minimum	1	signal/fn_entry.mojo	up and down must be >= 1
+signal.resample_poly	down	minimum	1	signal/fn_entry.mojo	up and down must be >= 1
+signal.decimate	q	minimum	1	signal/fn_entry.mojo	q must be a positive integer, got
+signal.decimate	n	minimum	0	signal/fn_entry.mojo	n must not be negative, got
+signal.filtfilt	irlen	minimum	1	signal/fn_entry.mojo	irlen must be a positive integer, got
+signal.get_window	->out	shape	[=Nx]	signal/fn_entry.mojo	_design_out(a, d, nx)
+signal.firwin	->out	shape	[=numtaps]	signal/fn_entry.mojo	_design_out(a, d, numtaps)
+signal.butter	->b	shape	[lb]	signal/fn_entry.mojo	_put_part(a, w, room, 3, 0, [lb], lb, False)
+signal.butter	->a	shape	[la]	signal/fn_entry.mojo	_put_part(a, w, room, 3 + lb, 1, [la], la, True)
+signal.butter	->z	shape	[nz]	signal/fn_entry.mojo	_put_part(a, w, room, 4, 2, [nz], 2 * nz, False)
+signal.butter	->p	shape	[np]	signal/fn_entry.mojo	_put_part(a, w, room, 4 + 2 * nz, 3, [np], 2 * np, False)
+signal.butter	->k	shape	[]	signal/fn_entry.mojo	_put_part(a, w, room, 3, 4, List[Int](), 1, True)
+signal.butter	->sos	shape	[s,6]	signal/fn_entry.mojo	_put_part(a, w, room, 2, 5, [nsec, 6], 6 * nsec, True)
+signal.cheby*	->b	shape	[lb]	signal/fn_entry.mojo	_put_part(a, w, room, 3, 0, [lb], lb, False)
+signal.cheby*	->a	shape	[la]	signal/fn_entry.mojo	_put_part(a, w, room, 3 + lb, 1, [la], la, True)
+signal.cheby*	->z	shape	[nz]	signal/fn_entry.mojo	_put_part(a, w, room, 4, 2, [nz], 2 * nz, False)
+signal.cheby*	->p	shape	[np]	signal/fn_entry.mojo	_put_part(a, w, room, 4 + 2 * nz, 3, [np], 2 * np, False)
+signal.cheby*	->k	shape	[]	signal/fn_entry.mojo	_put_part(a, w, room, 3, 4, List[Int](), 1, True)
+signal.cheby*	->sos	shape	[s,6]	signal/fn_entry.mojo	_put_part(a, w, room, 2, 5, [nsec, 6], 6 * nsec, True)
+signal.lfilter_zi	->out	shape	[states]	signal/fn_entry.mojo	d.words[2] = Int64(_out(a, 0, [big_l]))
+signal.sosfilt_zi	->out	shape	[s,2]	signal/fn_entry.mojo	d.words[2] = Int64(_out(a, 0, [nsec, 2]))
+signal.welch	->f	shape	[frequencies]	signal/fn_entry.mojo	win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), nfft, keep, onesided, fs)
+signal.welch	->Pxx	undecided	x's shape, the axis as long as f	signal/fn_entry.mojo	var y = _out(a, 1, sig.with_axis(keep))
+signal.periodogram	->f	shape	[frequencies]	signal/fn_entry.mojo	win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), nfft, keep, onesided, fs)
+signal.periodogram	->Pxx	undecided	x's shape, the axis as long as f	signal/fn_entry.mojo	var y = _out(a, 1, sig.with_axis(keep))
+signal.stft	->f	shape	[frequencies]	signal/fn_entry.mojo	sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
+signal.stft	->t	shape	[segments]	signal/fn_entry.mojo	sp.win.request[0].axis1 = segment_axis(_out64(a, 1, geo.nseg), geo.nseg, half, step,
+signal.stft	->Zxx	undecided	x's shape, the axis as long as f, and behind it an axis as long as t	signal/fn_entry.mojo	shape.append(nseg)
+signal.spectrogram	->f	shape	[frequencies]	signal/fn_entry.mojo	sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
+signal.spectrogram	->t	shape	[segments]	signal/fn_entry.mojo	sp.win.request[0].axis1 = segment_axis(_out64(a, 1, nseg), nseg,
+signal.spectrogram	->Sxx	undecided	x's shape, the axis as long as f, and behind it an axis as long as t	signal/fn_entry.mojo	shape.append(nseg)
+signal.csd	->f	shape	[frequencies]	signal/fn_entry.mojo	sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
+signal.csd	->Pxy	undecided	the broadcast of x and y but for the axis, which is as long as f	signal/fn_entry.mojo	the output's shape (np.broadcast_shapes of the axes other than `axis`, aligned from the end;
+signal.coherence	->f	shape	[frequencies]	signal/fn_entry.mojo	device_words_copy(ctx, _out(aa, 0, [keep]), stay[2].made[0].address, keep, FN_F64)
+signal.coherence	->Cxy	undecided	the broadcast of x and y but for the axis, which is as long as f	signal/fn_entry.mojo	operands could not be broadcast together: mojolearn.signal.coherence takes x and y
+signal.istft	->t	undecided	as long as x's first axis: the count of its samples where Zxx is one signal's	signal/fn_entry.mojo	var tlen = shape[0]
+signal.istft	->x	undecided	Zxx's axes before its last two, and behind them the count of samples	signal/fn_entry.mojo	shape.append(n_out)
+signal.dwt	->cA	undecided	data's shape, the axis as long as the wavelet and the mode make it	signal/fn_entry.mojo	var ca = _out(a, 0, sig.with_axis(n_out))
+signal.dwt	->cD	undecided	data's shape, the axis as long as the wavelet and the mode make it	signal/fn_entry.mojo	var cd = _out(a, 1, sig.with_axis(n_out))
+signal.idwt	->y	undecided	the coefficients' shape, the axis as long as the wavelet and the mode make it	signal/fn_entry.mojo	var y = _out(a, 0, one.with_axis(full))
+signal.wavedec	->coeffs	undecided	a list, each of data's shape with its own length along the axis	signal/fn_entry.mojo	each of data's shape with its own length along the axis
+signal.waverec	->out	undecided	the coefficients' shape, the axis as long as the last level makes it	signal/fn_entry.mojo	shape[d_axis] = full
+signal.waverec	coeffs	undecided	a list, each of one shape but for the axis	signal/fn_entry.mojo	coefficient shape mismatch
+signal.cwt	->coefs	undecided	the count of scales, and behind it data's shape	signal/fn_entry.mojo	shape.append(len(scales))
+signal.cwt	->frequencies	shape	[scales]	signal/fn_entry.mojo	frequencies (1, float64)
+signal.cwt	precision	minimum	1	signal/fn_entry.mojo	: precision must be between 1 and
+signal.cusum	->s_pos	shape_of	x	signal/fn_entry.mojo	var pos = _out(a, 0, sig.dims.copy())
+signal.cusum	->s_neg	shape_of	x	signal/fn_entry.mojo	var neg = _out(a, 1, sig.dims.copy())
+signal.online_changepoint_detection	->R	shape	[n + 1,n + 1]	signal/fn_entry.mojo	var r = _out(a, 0, [n + 1, n + 1])
+signal.online_changepoint_detection	->maxes	shape	[n + 1]	signal/fn_entry.mojo	var maxes = _out(a, 1, [n + 1])
+signal.online_changepoint_detection	data	shape	[n] or [n,1]	signal/fn_entry.mojo	online_changepoint_detection: data must be one-dimensional
+signal.detrend	->ret	shape_of	data	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
+signal.convolve	->out	undecided	in1's shape, or under mode='full' and 'valid' each axis by the two lengths	signal/fn_entry.mojo	var y = _out(a, 0, out_dims.copy())
+signal.correlate	->out	undecided	in1's shape, or under mode='full' and 'valid' each axis by the two lengths	signal/fn_entry.mojo	var y = _out(a, 0, out_dims.copy())
+signal.zpk2tf	z	shape	[] or [nz] or [rows,nz]	signal/fn_entry.mojo	zpk2tf: z is 1-D (or 2-D: one set of zeros per row) and p 1-D, got
+signal.zpk2tf	p	shape	[] or [np]	signal/fn_entry.mojo	zpk2tf: z is 1-D (or 2-D: one set of zeros per row) and p 1-D, got
+signal.zpk2tf	->b	shape	[nz + 1] or [rows,nz + 1]	signal/fn_entry.mojo	b_shape.append(nz + 1)
+signal.zpk2tf	->a	shape	[np + 1]	signal/fn_entry.mojo	_out(a, 1, [np + 1])
+signal.zpk2sos	z	shape	[] or [nz]	signal/fn_entry.mojo	zpk2sos: z and p are 1-D, got
+signal.zpk2sos	p	shape	[] or [np]	signal/fn_entry.mojo	zpk2sos: z and p are 1-D, got
+signal.zpk2sos	->sos	shape	[s,6]	signal/fn_entry.mojo	_out(a, 0, [nsec, 6])
+signal.sos2tf	->b	shape	[lb]	signal/fn_entry.mojo	_out(a, which, [length])
+signal.sos2tf	->a	shape	[la]	signal/fn_entry.mojo	_out(a, which, [length])
