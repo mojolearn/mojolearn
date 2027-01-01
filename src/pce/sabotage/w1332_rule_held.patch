@@ -1,9 +1,9 @@
 diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
 --- a/pce/pce_fn_entry.mojo
 +++ b/pce/pce_fn_entry.mojo
-@@ -1297,4 +1297,4 @@
-     var in_weights = call.home(rule.in_weights)
+@@ -1362,4 +1362,4 @@
      call.finish()
--    rule_pull[DEVICE](basis, nodes, in_nodes, in_weights, pull)
-+    _ = len(nodes) + len(in_nodes) + len(in_weights)  # SABOTAGE w1332-rule-held
+     pull.take_chain(basis, found[0], 2 * basis.most + 1)
+-    rule_pull[DEVICE](basis, found[1], found[2], found[3], pull)
++    _ = len(found[1]) + len(found[2]) + len(found[3])  # SABOTAGE w1332-rule-held
      return pull^

@@ -451,6 +451,7 @@ struct LpDrive(Movable):
     var depth: Int
     var shape: PsShape
     var queued: Int
+    var D: DsLayout  # the dual simplex body's places for these sizes, worked out once (every stage asks for them)
 
     def __init__(out self, ctx: DeviceContext, n: Int, mub: Int, meq: Int, words: Int, ints: Int, base: Int, ibase: Int,
                  depth: Int) raises:
@@ -469,18 +470,12 @@ struct LpDrive(Movable):
         self.depth = depth
         self.shape = PsShape(n, mub, meq, 0, 0)
         self.queued = 0
-
-    def sx(self) -> SxLayout:
-        return _layout_at(self.base, self.mub + self.meq, self.n)
-
-    def at(self) -> DsLayout:
-        return ds_layout(self.sx(), self.ibase, self.n, self.mub, self.mub + self.meq)
+        self.D = ds_layout(_layout_at(base, mub + meq, n), ibase, n, mub, mub + meq)
 
     def ds[S: Int](mut self, arg: Int = 0) raises:
         """Stage S of the dual simplex body: one launch, a thread a cell (cut by the module note's rule)."""
-        var D = self.at()
-        var count = ds_count[S](D)
-        var each = max(1, OPT_WS_WORDS // max(ds_span[S](D), 1))
+        var count = ds_count[S](self.D)
+        var each = max(1, OPT_WS_WORDS // max(ds_span[S](self.D), 1))
         var first = ds_first[S](arg)  # (no thread for a cell that has no work)
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
@@ -505,9 +500,8 @@ struct LpDrive(Movable):
 
     def ps[S: Int](mut self, arg: Int = 0) raises:
         """Stage S of the primal simplex body, over the standard form."""
-        var D = self.at()
-        var count = ps_count[S](D)
-        var each = max(1, OPT_WS_WORDS // max(ps_span[S](D), 1))
+        var count = ps_count[S](self.D)
+        var each = max(1, OPT_WS_WORDS // max(ps_span[S](self.D), 1))
         var first = 0
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
@@ -533,7 +527,7 @@ struct LpDrive(Movable):
 
     def state(mut self) raises:
         """The dual simplex body's state words into `home` (DS_*)."""
-        self.read(self.at().ist, DS_ST_LEN)
+        self.read(self.D.ist, DS_ST_LEN)
 
     def settle(mut self, since: Int) raises -> Bool:
         """After the pivots queued so far, `since` of them behind the last factorization: the residual test where the
@@ -994,6 +988,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
             d.n = d.shape.cols()
             d.mub = 0
             d.meq = d.shape.rows()
+            d.D = ds_layout(_layout_at(d.base, d.meq, d.n), d.ibase, d.n, 0, d.meq)  # (the places go by the sizes)
             _lp_load_primal[PL_CLEAR](d, a, b,d.n + d.meq + 1)
             _lp_load_primal[PL_FILL](d, a, b,d.meq + n)
             var status = drive_ps_solve(d, maxiter, rule)

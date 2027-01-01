@@ -164,6 +164,19 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
                 found[i] = words[unsafe_offset=i]
         return found^
 
+    def homes(self, ks: List[Int]) raises -> List[List[Float64]]:
+        """`home` of several arrays behind one wait."""
+        var found = List[List[Float64]](capacity=len(ks))
+        for k in ks:  # small-loop(the arrays of one answer)
+            comptime if Self.DEVICE:
+                found.append(List[Float64](length=self.kept[k].count, fill=0.0))
+                self.ctxs[0].enqueue_copy(dst_ptr=found[len(found) - 1].unsafe_ptr().unsafe_bitcast[UInt64](),
+                                          src_buf=self.kept[k].held[0])
+            else:
+                found.append(self.home(k))
+        self.wait()  # (a list that moves into another place of `found` keeps its own words where they lie)
+        return found^
+
     def wait(self) raises:
         """The steps so far ended, for a run on another queue that reads their words."""
         comptime if Self.DEVICE:

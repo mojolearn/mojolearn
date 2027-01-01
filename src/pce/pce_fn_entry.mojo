@@ -1358,12 +1358,10 @@ def _statistic_in_basis[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basi
     if rule.sums == 0:
         call.finish()
         return pull^
-    pull.take_chain(basis, call.home(rule.sums), 2 * basis.most + 1)
-    var nodes = call.home(rule.nodes)
-    var in_nodes = call.home(rule.in_nodes)
-    var in_weights = call.home(rule.in_weights)
+    var found = call.homes([rule.sums, rule.nodes, rule.in_nodes, rule.in_weights])
     call.finish()
-    rule_pull[DEVICE](basis, nodes, in_nodes, in_weights, pull)
+    pull.take_chain(basis, found[0], 2 * basis.most + 1)
+    rule_pull[DEVICE](basis, found[1], found[2], found[3], pull)
     return pull^
 
 
