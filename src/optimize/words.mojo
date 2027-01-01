@@ -600,9 +600,14 @@ comptime OW_STATE_INTS = 5
 #: OW_LENT (past the operation's seven addresses) says the request's own words lie on the device already, sent up once a
 #: solve: its ints as the Int32 words the bodies read at the device address in OW_PLAN_INTS, its settings as float32 words
 #: at the one in OW_PLAN_FLOATS. The two stand in the places of the bound arrays' addresses, whose counts are then 0 (such
-#: a request binds no args: its A is the tapes)
+#: a request binds no args: its A is the tapes). With the same bit, the problems' workspace (OW_PLAN_WS) and info rows
+#: (OW_PLAN_INFO) are device words of the caller's too, made once a solve, in the places of the bound arrays' places.
+#: Operation 6 in rounds (optimize/asked_ivp.mojo) says its ints by the same bit and OW_PLAN_INTS alone (it has six
+#: addresses; its OW_STATE_INTS stands where OW_PLAN_FLOATS does)
 comptime OW_PLAN_BIT = 7
+comptime OW_PLAN_INFO = 1
 comptime OW_PLAN_INTS = 2
+comptime OW_PLAN_WS = 4
 comptime OW_PLAN_FLOATS = 5
 comptime OPT_LENT_WORDS = 7
 

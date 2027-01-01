@@ -68,6 +68,15 @@ def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStar
     return status^
 
 
+def _say_rows(mut q: List[Int], mut plan: List[Int32], rows: Int):
+    """The call's ints as a round's units read them: `plan` made again where the tapes' `rows` are no more the ones it says (the
+    first round, and one whose tapes grew). One compare a round, where a list was made."""
+    if q[IV_ASK_ROWS] == rows:
+        return
+    q[IV_ASK_ROWS] = rows
+    plan = _words32(q)
+
+
 def dae_start_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps,
                                          replay: StepReplay) raises -> List[Int32]:
     """`dae_start_host` for programs that call the library, in rounds: every state's run, split over the workers, then a replay for
@@ -97,9 +106,8 @@ def dae_start_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: D
     var start = True
     while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
         tapes.round(asked.where)
-        q[IV_ASK_ROWS] = tapes.rows
-        var plan = _words32(q)
-        var spec = Int(plan.unsafe_ptr())
+        _say_rows(q, sized, tapes.rows)
+        var spec = Int(sized.unsafe_ptr())
         var prm = tapes.block.base()
 
         def task(u: Int) {imm spec, imm prm, imm words, imm ws_at, imm piv_at, imm told_at, imm y0, imm yp0, imm guessed, imm pair,
@@ -111,7 +119,7 @@ def dae_start_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: D
                     _f(slope).unsafe_offset(t * n), _i(told_at).unsafe_offset(t * DAE_ASKED_INTS), t, start)
 
         host_parallelize(task, tasks)
-        _ = plan^
+        _ = len(sized)  # (read through its address)
         start = False
         if not tapes.answered(told_at, DAE_ASKED_INTS, 1, asked, replay):
             break
@@ -182,9 +190,8 @@ def dae_turn_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: Da
     var start = True
     while True:  # driver-loop: over the rounds
         tapes.round(asked.where)
-        q[IV_ASK_ROWS] = tapes.rows
-        var plan = _words32(q)
-        var spec = Int(plan.unsafe_ptr())
+        _say_rows(q, sized, tapes.rows)
+        var spec = Int(sized.unsafe_ptr())
         var prm = tapes.block.base()
 
         def task(u: Int) {imm call, imm spec, imm prm, imm words, imm ws_at, imm piv_at, imm told_at, imm yp0, imm guessed, imm start, imm n,
@@ -197,7 +204,7 @@ def dae_turn_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: Da
                     _i(told_at).unsafe_offset(t * DAE_ASKED_INTS), t, start)
 
         host_parallelize(task, tasks)
-        _ = plan^
+        _ = len(sized)  # (read through its address)
         start = False
         if not tapes.answered(told_at, DAE_ASKED_INTS, 1, asked, replay):
             break
@@ -243,9 +250,8 @@ def dae_pull_asked_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], 
         var start = True
         while True:  # driver-loop: over the rounds
             tapes.round(asked.where)
-            q[IV_ASK_ROWS] = tapes.rows
-            var plan = _words32(q)
-            var spec = Int(plan.unsafe_ptr())
+            _say_rows(q, sized, tapes.rows)
+            var spec = Int(sized.unsafe_ptr())
             var prm = tapes.block.base()
 
             def task(u: Int) {imm call, imm spec, imm prm, imm words, imm row, imm ws_at, imm iw_at, imm told_at, imm part, imm guessed,
@@ -269,7 +275,7 @@ def dae_pull_asked_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], 
                         _f(call.yp_bar).unsafe_offset(b * n), _f(call.args_bar).unsafe_offset(b * k), says, t, start)
 
             host_parallelize(task, tasks)
-            _ = plan^
+            _ = len(sized)  # (read through its address)
             start = False
             if not tapes.answered(told_at, DAE_BACK_INTS, 1, asked, replay):
                 break

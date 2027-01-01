@@ -328,7 +328,17 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
         if status != 0:  # (as `ode_solver_step`: row 1 is then row 0)
             ctx.enqueue_copy(dst_buf=now, src_buf=before)
             counts = before_counts.copy()
-        var last = words_home(made.words, _FS_LEN)  # the last step's two times
+        # the last step's two times, and the step's own, behind one wait (a read, and a wait, each before; a step that failed
+        # wrote no record, whose word is then not read)
+        var last = List[Float32](length=_FS_LEN, fill=Float32(0))
+        var took = List[Float32](length=1, fill=Float32(0))
+        var last_there = device_view[DType.float32](ctx, made.words, _FS_LEN)
+        var took_there = device_view[DType.float32](ctx, record, 1)
+        ctx.enqueue_copy(dst_ptr=last.unsafe_ptr(), src_buf=last_there)
+        ctx.enqueue_copy(dst_ptr=took.unsafe_ptr(), src_buf=took_there)
+        ctx.synchronize()
+        _ = last_there^  # views of the answers' own words
+        _ = took_there^
         var y = device_view[DType.float32](ctx, made.y, plan.n)
         var t: Float64
         var t_old = plan.clock.at(last[_FS_T])
@@ -337,7 +347,7 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
             t_old = Float64(_nd_nan()) if last[_FS_T] == Float32(0) else plan.clock.at(last[_FS_T_OLD])
             _laid(ctx, a[unsafe_offset=0], plan.y0_there, y, plan.n)
         else:
-            t = plan.clock.at(words_home(record, 1)[0])
+            t = plan.clock.at(took[0])
             _laid(ctx, record + 4, True, y, plan.n)
         made.mint(ctx, plan, t, t_old, status, nfev, njev, nlu, before_counts, counts, List[String](), result)
         _ = y^  # views of the answers' own words, named after the wait

@@ -143,6 +143,14 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     _ = len(call.steps)
 
 
+def _say_rows(mut p: List[Int], mut ints: List[Int32], rows: Int):
+    """`ints` made again from `p` where the tapes' `rows` are no more the ones it says; one compare a round."""
+    if p[DP_ASK_ROWS] == rows:
+        return
+    p[DP_ASK_ROWS] = rows
+    ints = dde_ints(p)
+
+
 def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay, pulls: Bool) raises:
     """Lane w1253: every trajectory forward and, `pulls` (lane w1265), its gradient, where the programs call the library: in rounds (dde/solve_body.mojo `dd_asked`), between two
     of them its program replayed (optimize/asked_stepper.mojo). One trajectory after another, in one workspace, on the calling
@@ -157,14 +165,14 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay,
     var iw = List[Int32](length=own, fill=Int32(0))
     var beside = List[Int32](length=dd_report_ints(ne), fill=Int32(0))
     var ip = _i(Int(iw.unsafe_ptr()))
+    var ints = dde_ints(p)  # as the bodies read them: made again where `p` changed (the tapes' rows, a longer workspace), not every round
     for b in range(call.p[DP_COUNT]):  # driver-loop: over the trajectories (each a chain of calls of the library)
         var tapes = StepTapes(call.c, 1, p[DP_ASK_D], p[DP_ASK_ROOM])
         var start = True
         var going = True
         while going:  # driver-loop: over one trajectory's rounds
             tapes.round(asked.where)
-            p[DP_ASK_ROWS] = tapes.rows
-            var ints = dde_ints(p)
+            _say_rows(p, ints, tapes.rows)
             dd_asked[M](_f(call.y0.at).unsafe_offset(b * n * p[DP_Y0_EACH]), _f(call.args.at).unsafe_offset(b * p[DP_NARGS] * p[DP_ARGS_EACH]),
                         _f(call.hist.at).unsafe_offset(b * p[DP_NHIST] * p[DP_HIST_EACH]), _f(tapes.block.base()),
                         _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _i(Int(beside.unsafe_ptr())),
@@ -184,8 +192,8 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay,
                 dd_move(_i(Int(ints.unsafe_ptr())), _i(Int(next.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), _f(Int(longer.unsafe_ptr())), ip,
                         word_int(ws[W_ROWS]))
                 swap(ws, longer)
+                swap(ints, next)
                 _ = len(next)
-            _ = len(ints)
         call.state[b] = iw[DI_STATE]
         call.fail[b] = iw[DI_FAIL]
         call.reached[b] = iw[DI_TIMES]
@@ -197,22 +205,19 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay,
             rows.extend(Span(ws)[p[DP_AT_HITS] : p[DP_AT_HITS] + seen])
             call.hits[b] = rows^
         if call.stepwise():
-            var laid = dde_ints(p)
-            call.steps[b] = _steps_of(_i(Int(laid.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, n)
-            _ = len(laid)
+            call.steps[b] = _steps_of(_i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, n)
         start = True
         going = pulls
         while going:  # driver-loop: over one trajectory's rounds, backward
             tapes.round(asked.where)
-            p[DP_ASK_ROWS] = tapes.rows
-            var ints = dde_ints(p)
+            _say_rows(p, ints, tapes.rows)
             dd_pull_asked[M](_f(tapes.block.base()), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _i(Int(beside.unsafe_ptr())),
                              _f(call.given.at).unsafe_offset(b * n * p[DP_NT]), _f(call.y0_bar).unsafe_offset(b * n),
                              _f(call.args_bar).unsafe_offset(b * p[DP_NARGS]), _f(call.hist_bar).unsafe_offset(b * p[DP_NHIST]), 0, 1, start)
             start = False
             _ = tapes.answered(Int(beside.unsafe_ptr()), dd_report_ints(ne), own, asked, replay)  # (one that asked is not DD_PULLED)
             going = Int(iw[DI_STATE]) != DD_PULLED
-            _ = len(ints)
+    _ = len(ints)
     _ = len(spare)
     _ = len(ws)
     _ = len(iw)

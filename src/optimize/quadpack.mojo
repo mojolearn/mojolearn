@@ -617,10 +617,11 @@ struct QawState(Copyable, Movable):
         if not (abs(self.area) <= QP_HUGE):
             self.done = True
             self.ier = 3
-        self.result = self.list.total()
         self.abserr = self.errsum
         self.asked.clear()
-        if not self.done:
+        if self.done:  # (the answer, read of a state that is done alone: the sum over every interval was made each round)
+            self.result = self.list.total()
+        else:
             var left = self.list.a[self.list.worst]
             var right = self.list.b[self.list.worst]
             var middle = qp_mul(0.5, left + right)

@@ -343,12 +343,18 @@ def _begun(mut begun: List[Float32], sample: List[Float32], i: Int, n: Int) -> B
     return False
 
 
+@always_inline
+def _placed_one(sample: List[Float32], i: Int, limits: List[Float32], n: Int, j: Int) -> Float32:
+    """Coordinate j of sampled point i in the box, as optimize/direct_body.mojo `_at` places it."""
+    var width = _nd_sub(limits[n + j], limits[j])
+    return _nd_add(limits[j], _nd_mul(sample[i * n + j], width))
+
+
 def _placed(sample: List[Float32], i: Int, limits: List[Float32], n: Int) -> List[Float32]:
-    """Sampled point i in the box, as optimize/direct_body.mojo `_at` places it."""
+    """Sampled point i in the box."""
     var x = List[Float32](capacity=n)
     for j in range(n):  # PACK: one point
-        var width = _nd_sub(limits[n + j], limits[j])
-        x.append(_nd_add(limits[j], _nd_mul(sample[i * n + j], width)))
+        x.append(_placed_one(sample, i, limits, n, j))
     return x^
 
 
@@ -381,10 +387,9 @@ struct _Pool(Movable):
                 if self.values[e] < self.values[pick]:
                     pick = e
                 continue
-            var x = _placed(self.places, e, limits, self.n)
             var far = Float32(0)
             for j in range(self.n):  # small-loop(over the variables)
-                var d = _nd_sub(x[j], found.x[len(found.x) - self.n + j])
+                var d = _nd_sub(_placed_one(self.places, e, limits, self.n, j), found.x[len(found.x) - self.n + j])
                 far = _nd_add(far, _nd_mul(d, d))
             if far >= most:
                 most = far
@@ -560,8 +565,8 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         var look = c.every or open or last
         s.round(k, look)
         var points = s.points(k)
+        var sample = s.run.words_queue(0, points * n)  # (home behind the next line's wait: one wait a round, not two)
         var values = s.run.words(s.room * n, 2 * s.room if look else points)
-        var sample = s.run.words(0, points * n)
         if s.form == _WHOLE:
             sampled += points
         else:

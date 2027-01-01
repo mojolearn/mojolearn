@@ -10,13 +10,14 @@ two calls, or was lent there, is read and written where it lies (lane w922a: opt
 from core.device_lent import answer_words, device_view
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_bound, _up_i32, _download, opt_words32
+from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _plan_i32, _up, _up_bound, _download, opt_words32
 from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
     IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
-    IVP_METHOD_VODE, IV_ASKS, IV_CONTROL, IV_LEN, IV_PAIR, IV_RESUME_ROUND, OW_STATE_INTS, opt_lent_at,
+    IVP_METHOD_VODE, IV_ASKS, IV_CONTROL, IV_LEN, IV_PAIR, IV_RESUME_ROUND, OW_PLAN_BIT, OW_PLAN_INTS,
+    OW_STATE_INTS, opt_lent_at,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -68,7 +69,11 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
     var host_ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
     var plan = opt_words32(p)
-    var dspec = _up_i32(ctx, plan)
+    var plan_there = 0
+    comptime if S.ASKS:  # (a round whose caller keeps these ints on the device: words.mojo OW_PLAN_BIT; they went up every round)
+        if opt_lent_at(p, IV_LEN, OW_PLAN_BIT):
+            plan_there = p[IV_LEN + OW_PLAN_INTS]
+    var dspec = _plan_i32(ctx, plan, plan_there)
     # lane w922a: what the caller holds on the device, or was lent there (words.mojo OW_LENT, bit k for address k)
     var y_stays = opt_lent_at(p, IV_LEN, 2) and states > 0
     var rec_stays = opt_lent_at(p, IV_LEN, 3) and rows > 0

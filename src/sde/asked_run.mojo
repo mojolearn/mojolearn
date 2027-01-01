@@ -168,6 +168,15 @@ def sde_additive(asked: AskedSteps, y0: Int, there: Bool, d: Int, t0: Float32) r
     return same
 
 
+def _say_rows(mut call: SdeCall, mut ints: List[Int32], rows: Int):
+    """The call's `ints`, as the bodies read them, made again where the tapes' `rows` are no more the ones they say (the first
+    round, and one whose tapes grew). One compare a round, where a list was made."""
+    if call.p[SP_ASK_ROWS] == rows:
+        return
+    call.p[SP_ASK_ROWS] = rows
+    ints = sde_ints(call.p)
+
+
 def _host(mut call: SdeCall, asked: AskedSteps, work: Int, replay: StepReplay, pulls: Bool) raises:
     var paths = call.p[SP_PATHS]
     var d = call.p[SP_D]
@@ -190,10 +199,9 @@ def _host(mut call: SdeCall, asked: AskedSteps, work: Int, replay: StepReplay, p
     var start = True
     while True:  # driver-loop: over the rounds
         tapes.round(asked.where)
-        call.p[SP_ASK_ROWS] = tapes.rows
-        var ints = sde_ints(call.p)
+        _say_rows(call, sizes, tapes.rows)
         var prm = tapes.block.base()
-        var spec = Int(ints.unsafe_ptr())
+        var spec = Int(sizes.unsafe_ptr())
 
         def task(u: Int) {imm spec, imm prm, imm words, imm ys, imm y0, imm ws_at, imm iw_at, imm kept_at, imm keep, imm paths, imm d,
                           imm chunk, imm start}:
@@ -205,7 +213,7 @@ def _host(mut call: SdeCall, asked: AskedSteps, work: Int, replay: StepReplay, p
                                path, paths)
 
         host_parallelize(task, tasks)
-        _ = len(ints)
+        _ = len(sizes)  # (read through its address)
         start = False
         if not tapes.answered(iw_at, _INTS, IS_LEN, asked, replay) and not _running(iw, paths):
             break
@@ -230,11 +238,12 @@ def _host_back(mut call: SdeCall, asked: AskedSteps, replay: StepReplay, mut tap
     var y0_bar = call.y0_bar
     var args_bar = call.args_bar
     var iw_at = Int(iw.unsafe_ptr())
+    call.p[SP_ASK_ROWS] = tapes.rows
+    var ints = sde_ints(call.p)
     var start = True
     while True:  # driver-loop: over the rounds
         tapes.round(asked.where)
-        call.p[SP_ASK_ROWS] = tapes.rows
-        var ints = sde_ints(call.p)
+        _say_rows(call, ints, tapes.rows)
         var prm = tapes.block.base()
         var spec = Int(ints.unsafe_ptr())
 
