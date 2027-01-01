@@ -57,7 +57,7 @@ from training.byte_lm import (
     _byte_validate_allocations,
 )
 from training.byte_lm_afn import afn_upload_ids
-from training.group_scan import DeviceGroupScan
+from core.group_scan import DeviceGroupScan
 from training.byte_lm_logits import (
     ByteLogitsScratch, _logits_enqueue, _logits_blocks_enqueue, _logits_answer, _logits_params_upload,
     byte_logits_validate, BYTE_ANSWER_LOGITS, BYTE_ANSWER_NEXT,

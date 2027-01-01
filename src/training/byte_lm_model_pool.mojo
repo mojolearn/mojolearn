@@ -17,7 +17,7 @@ from training.byte_lm import (
 from core.driver_device_ctx import driver_process_ctx
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
-from training.group_scan import DeviceGroupScan
+from core.group_scan import DeviceGroupScan
 from training.byte_lm_layer_pool import ByteLayerPool
 from training.byte_lm_pooled_head import BytePooledHead
 from training.byte_lm_parallel import _ordered_add_kernel

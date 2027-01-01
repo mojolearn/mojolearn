@@ -40,7 +40,7 @@ from checks.kernel_matrix import COLUMN_NVIDIA, TARGET_COLUMN
 
 from core.identity_trace import IdentityTrace
 from core.device_scan import device_first_nonfinite
-from training.group_scan import DeviceGroupScan
+from core.group_scan import DeviceGroupScan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
 from core.driver_device_ctx import driver_process_ctx

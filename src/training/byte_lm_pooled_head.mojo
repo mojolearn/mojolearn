@@ -3,7 +3,7 @@
 """Embedding/loss/head buffers for a layer-owned model; no full model replica."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from training.byte_lm_config import ByteConfig
-from training.group_scan import DeviceGroupScan
+from core.group_scan import DeviceGroupScan
 from training.checks.train_loop import _zeros, _zeros_i32, _ones
 from gemm.neural_dispatch import identical_gemm_workspace_max_floats
 from gemm.neural_backward import identical_gemm_backward_workspace_max_floats

@@ -8,7 +8,7 @@ inside this operation. No model behavior is redirected. Source only, unverified.
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceBuffer,DeviceContext
 from core.device_scan import device_first_nonfinite
-from training.group_scan import DeviceGroupScan
+from core.group_scan import DeviceGroupScan
 from core.device_lent import handed_answer,handed_land,handed_words
 from checks.numerics import ftz
 from training.residual_dropout_contract import nn_dropout_cell,residual_dropout_admit

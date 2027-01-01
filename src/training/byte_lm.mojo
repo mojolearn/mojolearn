@@ -37,7 +37,7 @@ from core.step_glue import (
     step_glue_blocks,
 )
 from core.device_scan import DeviceScanScratch
-from training.group_scan import DeviceGroupScan, StateFaults
+from core.group_scan import DeviceGroupScan, StateFaults
 from core.hostptr import list_i32
 from core.neural_context import neural_ctx
 from core.identity_trace import IdentityTrace
@@ -180,7 +180,7 @@ def _require_device_finite(ctx: DeviceContext, mut scan: DeviceScanScratch,
 
 
 def byte_refuse_state_faults(faults: StateFaults, negative: String) raises:
-    """The refusals of a scanned state (training/group_scan.mojo), in the order the separate scans raised them:
+    """The refusals of a scanned state (core/group_scan.mojo), in the order the separate scans raised them:
     parameters, first moments, second moments, then `negative` for a negative second moment."""
     if faults.params >= 0:
         raise Error("byte LM: nonfinite parameters at " + String(faults.params))
@@ -278,7 +278,7 @@ def byte_validate_device_state(ctx: DeviceContext, mut scan: DeviceGroupScan,
     NaN was refused by the finite scan one line earlier, exactly as the
     host loops ordered it. Nothing here is a fold that feeds an output:
     each scan writes only its own integer partials. The four scans share
-    one wait (training/group_scan.mojo)."""
+    one wait (core/group_scan.mojo)."""
     config.validate()
     var n_total = config.n_total()
     if len(param) != n_total or len(m) != n_total or len(v) != n_total or len(flags) != config.n_tensors():
@@ -322,7 +322,7 @@ def byte_require_tokens_device(ctx: DeviceContext, mut scan: DeviceGroupScan,
     """cpu3-seq: the token-range refusal of `byte_validate_tokens` on the
     uploaded inputs and targets (`[b, 0:L]` and `[b, 1:L+1]` cover every
     token of the row-major `[batch, length+1]` ids). Two device scans in the
-    caller's kept scratch and one wait (training/group_scan.mojo), which also
+    caller's kept scratch and one wait (core/group_scan.mojo), which also
     completes the uploads queued before it on the same context."""
     if scan.tokens(ctx, ids_dev, targets_dev, config.batch * config.length, config.vocab_size):
         raise Error("byte LM: token ID outside configured vocabulary")

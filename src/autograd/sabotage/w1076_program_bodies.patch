@@ -131,7 +131,7 @@ diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
 diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
 --- a/autograd/model_checkpoint.mojo
 +++ b/autograd/model_checkpoint.mojo
-@@ -1099,7 +1099,7 @@
+@@ -1100,7 +1100,7 @@
      var into = List[FP](capacity=K)
      for i in range(K):  # driver-loop: over program parameters (where each one's words land)
          into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
