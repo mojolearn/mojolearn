@@ -78,6 +78,7 @@ from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras
 from autograd.program import (
     OpsProgram, _Reader, _put_shape, same_shape, PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE_WORDS,
 )
+from autograd.program_output_copy import program_outputs_copy
 from autograd.program_states import ProgramStates  # lane w1098: the states the graph's nodes name, by value
 from autograd.rankn import ShapeN
 from autograd.batch_source import (
@@ -185,8 +186,10 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
     ck.param = List[Float32](length=n, fill=Float32(0))
     ck.m_state = List[Float32](length=n, fill=Float32(0))
     ck.v_state = List[Float32](length=n, fill=Float32(0))
-    for k in range(len(handles)):  # driver-loop: over parameter downloads
-        s[].download(handles[k], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+    var into = List[FP](capacity=len(handles))
+    for k in range(len(handles)):  # driver-loop: over the parameter table (where each one's words land)
+        into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+    s[].download_all(handles, into)  # one wait
     var words = states.words(p)
     ck.ext_ints.append(Int64(len(words[0])))
     ck.ext_ints.append(Int64(len(words[1])))
@@ -222,6 +225,9 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
         for k in range(len(handles)):  # driver-loop: over the parameter table (the one group)
             members.append(k)
         _put_group(ck, s[], oi, members)
+    var dsts = List[FP]()
+    var srcs = List[FP]()
+    var counts = List[Int]()
     var state_of = List[Int](length=len(handles), fill=-1)
     for k in range(len(handles)):  # driver-loop: over every parameter's optimizer state
         var m = member_of[k]
@@ -247,16 +253,26 @@ def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
         ck.ext_floats.append(state.pw2)
         ck.ext_floats.append(state.mu_prod)
         if slots[0]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s1, state.n)
+            dsts.append(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+            srcs.append(state.s1)
+            counts.append(state.n)
         if slots[1]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s2, state.n)
+            dsts.append(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+            srcs.append(state.s2)
+            counts.append(state.n)
+    var thirds_at = List[Int]()
+    var moments = len(srcs)
     for k in range(len(handles)):  # driver-loop: over the third state buffers (RMSprop centered), after the scalars
         if state_of[k] < 0 or not optimizer_slots(s[].opts[member_of[k]].cfg)[2]:
             continue
         var third = s[].opt_states[state_of[k]]
-        var at = len(ck.ext_floats)
-        ck.ext_floats.resize(at + third.n, Float32(0))
-        s[].ex.download(FP(unsafe_from_address=Int(ck.ext_floats.unsafe_ptr())).unsafe_offset(at), third.s3, third.n)
+        thirds_at.append(len(ck.ext_floats))
+        ck.ext_floats.resize(len(ck.ext_floats) + third.n, Float32(0))
+        srcs.append(third.s3)
+        counts.append(third.n)
+    for k in range(len(srcs) - moments):  # driver-loop: over the third state buffers (the list has its size: its words stay put)
+        dsts.append(FP(unsafe_from_address=Int(ck.ext_floats.unsafe_ptr())).unsafe_offset(thirds_at[k]))
+    program_outputs_copy[E, E.IS_DEVICE](s[].ex, dsts, srcs, counts)  # every state buffer, one wait
     ck.ext_ints.append(Int64(1) if source.present else Int64(0))
     if source.present:
         ck.ext_ints.append(Int64(source.epoch))

@@ -723,12 +723,13 @@ def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), ser
     """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order.
     `served_by`: a parameter whose value another method takes under the same name has that method's tests."""
     rows = []
-    served_by = dict(served_by)
+    served_by, always = dict(served_by), MC.ALWAYS_REFUSES
     for (owner, member), table in specs.items():
         for spec in table.values():
             key = (owner, member, spec["name"])
             method = served_by.get(key)
-            kind = spec["kind"] if method else "refused" if key in refused or key in doc_refused \
+            # (a method whose one answer is its refusal, verify_method_coverage.py T8, has no argument to cover)
+            kind = spec["kind"] if method else "refused" if key in refused or key in doc_refused or (owner, member) in always \
                 else "same" if key in same_answer else spec["kind"]
             status, test = "", ""
             if kind in COUNTED:

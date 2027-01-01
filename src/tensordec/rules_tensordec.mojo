@@ -1,0 +1,793 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE GRADIENTS OF mojolearn.tensor (lane w1362, 2026-12-31) inside a recorded program, each its function's own formula
+(autograd/function_rule_state.mojo), with the rows of the family for the rule door.
+
+  the products and the reconstructions   the function itself: axes, matrix products and elementwise ones
+  hosvd, tucker, partial_tucker          the leading eigenvectors of S = W W': dU = V (F o V' dS U), F_ji = 1 / (l_i - l_j), 0 for the pair
+                                         itself (`_leading`). hosvd: W is X's unfolding. The iterated ones: W is the unfolding of X times
+                                         the other factors' transposes, which move too. That is linear, dU_n = rhs_n + sum_m T_nm dU_m, so
+                                         (1 - T) dU = rhs at the point where the iteration stands still. The core is X times the factors
+  tensor_train, tensor_train_matrix      a split is U of C and R = U' C, one after another
+  parafac, non_negative_parafac(_hals)   g_n(A) = A_n (V_n + l2) - X_(n) Z_n = 0 for every factor: the Hessian of the squared error, its
+                                         curvature term with the residual in it, solved for the change that dX asks for (the implicit
+                                         function theorem). A component's size may move between its factors without a change of the tensor:
+                                         those directions are added to the matrix, and the answer, unit columns and a weight, does not
+                                         see them. A nonnegative factor's zeros stay zero
+
+REFUSED in words: two equal singular values, one of them kept (the vectors are then not determined); a fit that has not come to rest;
+missing values; factors held fixed.
+CARE: once per node, output and set of shapes; the loops are over the modes. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, rule_mark
+from autograd.function_rule_state import RuleStatement, stated_beside
+from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_family import RuleFamily, rule_rows_of
+
+comptime TENSOR_FIRST = 22940
+comptime _FOLDS = TENSOR_FIRST
+comptime _MODE_DOT = TENSOR_FIRST + 1
+comptime _LISTED = TENSOR_FIRST + 2
+comptime _INNER = TENSOR_FIRST + 3
+comptime _OUTER = TENSOR_FIRST + 4
+comptime _MTTKRP = TENSOR_FIRST + 5
+comptime _CP_TENSOR = TENSOR_FIRST + 6
+comptime _TUCKER_TENSOR = TENSOR_FIRST + 7
+comptime _TT_TENSOR = TENSOR_FIRST + 8
+comptime _PARAFAC = TENSOR_FIRST + 9
+comptime _TUCKER = TENSOR_FIRST + 10
+comptime _TRAIN = TENSOR_FIRST + 11
+
+
+# ---------------------------------------------------------------- axes and products
+
+
+def _mode_of(call: RuleCall, name: String, default: Int, n: Int) -> Int:
+    var mode = call.whole(name, default)
+    return mode + n if mode < 0 else mode
+
+
+def _count(dims: List[Int]) -> Int:
+    var n = 1
+    for k in range(len(dims)):  # small-loop(a tensor's axes)
+        n *= dims[k]
+    return n
+
+
+def _front(mut s: RuleStatement, t: Int, mode: Int) raises -> Int:
+    """Mode `mode`'s unfolding of t."""
+    var order: List[Int] = [mode]
+    for k in range(s.p.rank(t)):  # small-loop(the axes)
+        if k != mode:
+            order.append(k)
+    var wide = s.p.dim(t, mode)
+    var turned = s.p.permute(t, order)
+    return s.p.reshape(turned, [wide, _count(s.p.dims(turned)) // wide])
+
+
+def _back(mut s: RuleStatement, m: Int, dims: List[Int], mode: Int) raises -> Int:
+    """The tensor of extents `dims` whose unfolding is m."""
+    var turned: List[Int] = [dims[mode]]
+    var order = List[Int]()
+    var next = 1
+    for k in range(len(dims)):  # small-loop(the axes)
+        if k == mode:
+            order.append(0)
+        else:
+            turned.append(dims[k])
+            order.append(next)
+            next += 1
+    var folded = s.p.reshape(m, turned)
+    return s.p.permute(folded, order)
+
+
+def _along(mut s: RuleStatement, t: Int, mode: Int, m: Int, turned: Bool) raises -> Int:
+    """t times the matrix m (J, I) along its mode, or (turned) times m' of an m (I, J)."""
+    var dims = s.p.dims(t)
+    var left = s.p.transpose(m) if turned else m
+    var flat = _front(s, t, mode)
+    var made = s.p.matmul(left, flat)
+    dims[mode] = s.p.dim(left, 0)
+    return _back(s, made, dims, mode)
+
+
+def _along_all(mut s: RuleStatement, t: Int, factors: List[Int], modes: List[Int], skip: Int, other: Int, turned: Bool) raises -> Int:
+    """t times every factor along its mode but those numbered `skip` and `other`."""
+    var made = t
+    for k in range(len(factors)):  # small-loop(the modes)
+        if k != skip and k != other:
+            made = _along(s, made, modes[k], factors[k], turned)
+    return made
+
+
+def _dotted(call: RuleCall, mut s: RuleStatement, t: Int, parts: List[Int], modes: List[Int], turned: Bool) raises -> Int:
+    """mode_dot's and its kin's answer: matrices and vectors along their modes."""
+    var made = t
+    for k in range(len(parts)):  # small-loop(the matrices)
+        if s.p.rank(parts[k]) == 1:
+            var row = s.p.reshape(parts[k], [1, s.p.dim(parts[k], 0)])
+            made = _along(s, made, modes[k], row, False)
+        else:
+            made = _along(s, made, modes[k], parts[k], turned)
+    return s.p.reshape(made, call.out_shape.dims())
+
+
+def _chained(mut s: RuleStatement, parts: List[Int]) raises -> Int:
+    """The Khatri-Rao product of matrices of as many columns."""
+    var t = parts[0]
+    var rank = s.p.dim(t, 1)
+    for k in range(1, len(parts)):  # small-loop(the matrices)
+        var p = s.p.dim(t, 0)
+        var wide = s.p.dim(parts[k], 0)
+        var slow = s.p.reshape(t, [p, 1, rank])
+        var fast = s.p.reshape(parts[k], [1, wide, rank])
+        var each = s.p.mul(slow, fast)
+        t = s.p.reshape(each, [p * wide, rank])
+    return t
+
+
+def _without(parts: List[Int], skip: Int) -> List[Int]:
+    var left = List[Int]()
+    for k in range(len(parts)):  # small-loop(the matrices)
+        if k != skip:
+            left.append(parts[k])
+    return left^
+
+
+def _products(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if rule == _FOLDS:
+        if call.name == "tensor.unfold":
+            var x = s.arg(String("tensor"))
+            if x < 0:
+                return -1
+            return _front(s, x, _mode_of(call, String("mode"), 0, s.p.rank(x)))
+        var m = s.arg(String("unfolded_tensor"))
+        if m < 0:
+            return -1
+        var dims = call.out_shape.dims()
+        return _back(s, m, dims, _mode_of(call, String("mode"), 0, len(dims)))
+    if rule == _MODE_DOT:
+        var x = s.arg(String("tensor"))
+        if x < 0:
+            return -1
+        var turned = call.truth(String("transpose"), False)
+        var n = s.p.rank(x)
+        if call.name == "tensor.mode_dot":
+            var part = s.arg(String("matrix_or_vector"))
+            if part < 0:
+                return -1
+            return _dotted(call, s, x, [part], [_mode_of(call, String("mode"), 0, n)], turned)
+        var parts = s.items(String("matrix_or_vec_list"))
+        var modes = call.whole_list(String("modes"))
+        for k in range(len(parts)):  # small-loop(the matrices)
+            if k >= len(modes):
+                modes.append(k)
+            elif modes[k] < 0:
+                modes[k] += n
+        if call.at(String("skip")) >= 0:
+            var skip = _mode_of(call, String("skip"), 0, len(parts))
+            modes = _without(modes, skip)
+            var gone = s.total(s.p.scale(parts[skip], Float32(0)))  # (its gradient is 0, and is said to be)
+            parts = _without(parts, skip)
+            var made = _dotted(call, s, x, parts, modes, turned)
+            return s.p.add(made, s.p.reshape(gone, List[Int](length=s.p.rank(made), fill=1)))
+        return _dotted(call, s, x, parts, modes, turned)
+    if rule == _INNER:
+        var x = s.arg(String("tensor1"))
+        var y = s.arg(String("tensor2"))
+        if x < 0 or y < 0:
+            return -1
+        if call.at(String("n_modes")) < 0:
+            return s.total(s.p.mul(x, y))
+        var n = call.whole(String("n_modes"), 1)
+        var middle = 1
+        for k in range(n):  # small-loop(the modes)
+            middle *= s.p.dim(y, k)
+        var one = s.p.reshape(x, [_count(s.p.dims(x)) // middle, middle])
+        var two = s.p.reshape(y, [middle, _count(s.p.dims(y)) // middle])
+        return s.p.matmul(one, two)
+    if rule == _OUTER:
+        var parts = s.items(String("tensors"))
+        var t = s.p.reshape(parts[0], [_count(s.p.dims(parts[0])), 1])
+        for k in range(1, len(parts)):  # small-loop(the tensors)
+            var row = s.p.reshape(parts[k], [1, _count(s.p.dims(parts[k]))])
+            var made = s.p.matmul(t, row)
+            t = s.p.reshape(made, [_count(s.p.dims(made)), 1])
+        return t
+    # kronecker and khatri_rao
+    var parts = s.items(String("matrices"))
+    var gone = -1
+    if call.at(String("skip_matrix")) >= 0:
+        var skip = _mode_of(call, String("skip_matrix"), 0, len(parts))
+        gone = s.total(s.p.scale(parts[skip], Float32(0)))
+        parts = _without(parts, skip)
+    if call.truth(String("reverse"), False):
+        parts.reverse()
+    var made = parts[0]
+    if call.name == "tensor.kronecker":
+        for k in range(1, len(parts)):  # small-loop(the matrices)
+            var rows = s.p.dim(made, 0)
+            var cols = s.p.dim(made, 1)
+            var m = s.p.dim(parts[k], 0)
+            var n = s.p.dim(parts[k], 1)
+            var slow = s.p.reshape(made, [rows, 1, cols, 1])
+            var fast = s.p.reshape(parts[k], [1, m, 1, n])
+            var each = s.p.mul(slow, fast)
+            made = s.p.reshape(each, [rows * m, cols * n])
+    else:
+        var w = s.arg(String("weights"))
+        if w >= 0:
+            parts[0] = s.p.mul(parts[0], s.p.reshape(w, [1, s.p.dim(w, 0)]))
+        made = _chained(s, parts)
+        var mask = s.arg(String("mask"))
+        if mask >= 0:
+            made = s.p.mul(made, s.p.reshape(mask, [s.p.dim(made, 0), 1]))
+    if gone >= 0:
+        made = s.p.add(made, s.p.reshape(gone, [1, 1]))
+    return made
+
+
+# ---------------------------------------------------------------- the tensor of a decomposition
+
+
+def _rebuilt(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var parts = s.items(String("factors"))
+    if len(parts) < 1:
+        return -1
+    if rule == _TUCKER_TENSOR:
+        var core = s.arg(String("core"))
+        if core < 0:
+            return -1
+        var modes = List[Int]()
+        for k in range(len(parts)):  # small-loop(the modes)
+            modes.append(k)
+        var gone = -1
+        if call.at(String("skip_factor")) >= 0:
+            var skip = _mode_of(call, String("skip_factor"), 0, len(parts))
+            gone = s.total(s.p.scale(parts[skip], Float32(0)))
+            parts = _without(parts, skip)
+            modes = _without(modes, skip)
+        var made = _along_all(s, core, parts, modes, -1, -1, call.truth(String("transpose_factors"), False))
+        if gone >= 0:
+            made = s.p.add(made, s.p.reshape(gone, List[Int](length=s.p.rank(made), fill=1)))
+        return made
+    if rule == _TT_TENSOR:
+        return _train_whole(call, s, parts)
+    var w = s.arg(String("weights"))
+    var rank = s.p.dim(parts[0], 1)
+    if rule == _MTTKRP:
+        var x = s.arg(String("tensor"))
+        if x < 0:
+            return -1
+        var mode = _mode_of(call, String("mode"), 0, s.p.rank(x))
+        var unfolded = _front(s, x, mode)
+        var made = s.p.matmul(unfolded, _chained(s, _without(parts, mode)))
+        if w >= 0:
+            made = s.p.mul(made, s.p.reshape(w, [1, rank]))
+        # (the mode's own factor is not read: its gradient is 0, and is said to be)
+        var still = s.total(s.p.scale(parts[mode], Float32(0)))
+        return s.p.add(made, s.p.reshape(still, [1, 1]))
+    if w >= 0:
+        parts[0] = s.p.mul(parts[0], s.p.reshape(w, [1, rank]))
+    var made: Int
+    if len(parts) == 1:
+        made = s.p.sum(parts[0], [1])
+    else:
+        var rest = List[Int]()
+        for k in range(1, len(parts)):  # small-loop(the modes)
+            rest.append(parts[k])
+        made = s.p.matmul(parts[0], s.p.transpose(_chained(s, rest)))
+    made = s.p.reshape(made, call.out_shape.dims())
+    var mask = s.arg(String("mask"))
+    if mask >= 0:
+        made = s.p.mul(made, mask)
+    return made
+
+
+def _train_whole(call: RuleCall, mut s: RuleStatement, cores: List[Int]) raises -> Int:
+    var n = len(cores)
+    var axes = s.p.rank(cores[0])
+    var r0 = s.p.dim(cores[0], 0)
+    var t = s.p.reshape(cores[0], [_count(s.p.dims(cores[0])) // s.p.dim(cores[0], axes - 1), s.p.dim(cores[0], axes - 1)])
+    for k in range(1, n):  # small-loop(the modes)
+        var r = s.p.dim(cores[k], 0)
+        var last = s.p.dim(cores[k], axes - 1)
+        var wide = s.p.reshape(cores[k], [r, _count(s.p.dims(cores[k])) // r])
+        var made = s.p.matmul(t, wide)
+        t = s.p.reshape(made, [_count(s.p.dims(made)) // last, last])
+    if r0 > 1:
+        # the trace over the ring's ends
+        var middle = s.p.dim(t, 0) // r0
+        var ends = s.p.reshape(t, [r0, middle, r0])
+        var eye = s.p.reshape(s.p.pattern(r0, RULE_EQ), [r0, 1, r0])
+        t = s.p.sum(s.p.mul(ends, eye), [0, 2])
+    if axes == 3:
+        return t
+    var dims = List[Int]()
+    var order = List[Int]()
+    for k in range(n):  # small-loop(the cores)
+        dims.append(s.p.dim(cores[k], 1))
+        dims.append(s.p.dim(cores[k], 2))
+        order.append(2 * k)
+    for k in range(n):  # small-loop(the cores)
+        order.append(2 * k + 1)
+    return s.p.permute(s.p.reshape(t, dims), order)
+
+
+# ---------------------------------------------------------------- leading singular vectors
+
+
+def _item_of(call: RuleCall) -> Int:
+    """Which factor of a fit the output asked for is: part j of output 1 of n is number 1 + n (j + 1) (autograd/function_node.mojo THE
+    NUMBERS), and hosvd, which makes no sweeps, has no errors beside its two."""
+    var n = 2 if call.name == "tensor.hosvd" else 3
+    return (call.output - 1) // n - 1
+
+
+struct _Turn(Copyable, Movable):
+    """`_leading`'s answer: U with its derivative, all eigenvectors V (I, I), F (I, k)."""
+    var live: Int
+    var v: Int
+    var f: Int
+
+    def __init__(out self, live: Int, v: Int, f: Int):
+        self.live = live
+        self.v = v
+        self.f = f
+
+
+def _leading(mut s: RuleStatement, w: Int, u: Int) raises -> _Turn:
+    """The k leading left singular vectors of w (I, ..), known to be u (I, k), a number, with their derivative in w (module note)."""
+    var wide = s.p.dim(u, 0)
+    var k = s.p.dim(u, 1)
+    var square = s.p.matmul(w, s.p.transpose(w))
+    var still = s.hold(square)
+    var values = s.p.call(String("linalg.eigh"), [still], rule_mark(String("a"), 0), [wide])
+    var v = s.p.output(values, 1, [wide, wide])
+    var falling = s.p.flip(values, [0])
+    var top = s.p.reshape(s.p.narrow(falling, 0, 0, k), [1, k])
+    var own = s.p.narrow(s.p.flip(s.p.pattern(wide, RULE_EQ), [1]), 1, 0, k)  # 1 where eigenvector j is u's column i
+    var apart = s.p.sub(top, s.p.reshape(values, [wide, 1]))
+    var divisor = s.p.add(apart, own)
+    var f = s.p.div(s.p.sub(s.p.number(own, Float32(1)), own), divisor)
+    # refused where two are equal, one of them kept, or a kept one is 0
+    var gaps = s.p.add(apart, s.p.mul(own, top))
+    var most = s.p.reshape(s.p.worst(values), [1, 1])
+    var near = s.formula(String("le(abs(d),0.00001*m)"), [String("d"), String("m")], [gaps, most])
+    s.refuse(near, String("two singular values of an unfolding are equal, or a kept one is 0: its singular vectors are not determined"))
+    var met = s.p.sub(s.p.abs(s.p.matmul(s.p.transpose(v), u)), own)
+    var away = s.formula(String("1-le(abs(d),0.01)"), [String("d")], [met])
+    s.refuse(away, String("the factors have not come to rest: take more sweeps (n_iter_max) or a smaller tol"))
+    var step = s.p.sub(square, still)
+    var seen = s.p.matmul(s.p.transpose(v), s.p.matmul(step, u))
+    var moved = s.p.matmul(v, s.p.mul(f, seen))
+    return _Turn(s.p.add(u, moved), v, f)
+
+
+def _tucker(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var x = s.arg(String("tensor"))
+    if x < 0 or call.array(String("mask")) >= 0 or len(call.whole_list(String("fixed_factors"))) > 0:
+        return -1
+    var n = s.p.rank(x)
+    var modes = call.whole_list(String("modes"))
+    for k in range(len(modes)):  # small-loop(the modes)
+        if modes[k] < 0:
+            modes[k] += n
+    if len(modes) == 0:
+        for k in range(n):  # small-loop(the modes)
+            modes.append(k)
+    var count = len(modes)
+    if len(s.others) != count:
+        return -1
+    var u = s.others.copy()
+    var iterated = call.name != "tensor.hosvd" and call.whole(String("n_iter_max"), 100) > 0 and count > 1
+    var live = List[Int]()
+    var turns = List[_Turn]()
+    for k in range(count):  # small-loop(the modes)
+        var source = _along_all(s, x, u, modes, k, -1, True) if iterated else x
+        var turn = _leading(s, _front(s, source, modes[k]), u[k])
+        live.append(turn.live)
+        turns.append(turn^)
+    if iterated:
+        _at_rest(s, s.hold(x), u, modes, turns, live)
+    if call.output == 0:
+        return _along_all(s, x, live, modes, -1, -1, True)
+    var item = _item_of(call)
+    return live[item] if item >= 0 and item < count else -1
+
+
+def _at_rest(mut s: RuleStatement, x: Int, u: List[Int], modes: List[Int], turns: List[_Turn], mut live: List[Int]) raises:
+    """The factors' changes where each is found from the others': (1 - T) dU = rhs (module note). `live` holds U + rhs, and then U + dU."""
+    var count = len(u)
+    var size = 0
+    var starts = List[Int]()
+    for k in range(count):  # small-loop(the modes)
+        starts.append(size)
+        size += s.p.dim(u[k], 0) * s.p.dim(u[k], 1)
+    var rows = List[Int]()
+    var right = List[Int]()
+    for n in range(count):  # small-loop(the modes)
+        var wide = s.p.dim(u[n], 0)
+        var kept = s.p.dim(u[n], 1)
+        right.append(s.p.reshape(s.p.sub(live[n], u[n]), [wide * kept, 1]))
+        var blocks = List[Int]()
+        for m in range(count):  # small-loop(the modes)
+            var across = s.p.dim(u[m], 0)
+            var columns = s.p.dim(u[m], 1)
+            if m == n:
+                blocks.append(s.p.full([wide * kept, across * columns], Float32(0)))
+                continue
+            # Z: x times the transposes of every factor but these two; V'Z, U'Z, V'W and the core C
+            var z = _along_all(s, x, u, modes, n, m, True)
+            var vz = _along(s, z, modes[n], turns[n].v, True)
+            var uz = _along(s, z, modes[n], u[n], True)
+            var vw = _along(s, vz, modes[m], u[m], True)
+            var c = _along(s, uz, modes[m], u[m], True)
+            # dW W' U and W dW' U, by the places (j, i, b, c) of V' .. U and dU_m
+            var one = s.p.matmul(_paired(s, vz, modes[n], modes[m]), s.p.transpose(_paired(s, c, modes[n], modes[m])))
+            var first = s.p.permute(s.p.reshape(one, [wide, across, kept, columns]), [0, 2, 1, 3])
+            var two = s.p.matmul(_paired(s, vw, modes[n], modes[m]), s.p.transpose(_paired(s, uz, modes[n], modes[m])))
+            var second = s.p.permute(s.p.reshape(two, [wide, columns, kept, across]), [0, 2, 3, 1])
+            var both = s.p.mul(s.p.add(first, second), s.p.reshape(turns[n].f, [wide, kept, 1, 1]))
+            var turned = s.p.matmul(turns[n].v, s.p.reshape(both, [wide, kept * across * columns]))
+            blocks.append(s.p.reshape(turned, [wide * kept, across * columns]))
+        rows.append(s.p.join(blocks, 1))
+    var system = s.hold(s.p.sub(s.p.pattern(size, RULE_EQ), s.p.join(rows, 0)))
+    var solved = s.call(String("linalg.solve"), [String("a"), String("b")], [system, s.p.join(right, 0)], [size, 1])
+    for n in range(count):  # small-loop(the modes)
+        var part = s.p.narrow(solved, 0, starts[n], s.p.dim(u[n], 0) * s.p.dim(u[n], 1))
+        live[n] = s.p.add(u[n], s.p.reshape(part, s.p.dims(u[n])))
+
+
+def _paired(mut s: RuleStatement, t: Int, n: Int, m: Int) raises -> Int:
+    """t with its modes n and m in front, those two as the rows of a matrix."""
+    var order: List[Int] = [n, m]
+    for k in range(s.p.rank(t)):  # small-loop(the axes)
+        if k != n and k != m:
+            order.append(k)
+    var rows = s.p.dim(t, n) * s.p.dim(t, m)
+    var turned = s.p.permute(t, order)
+    return s.p.reshape(turned, [rows, _count(s.p.dims(turned)) // rows])
+
+
+def _splits(call: RuleCall) raises -> List[List[Int]]:
+    """The shape of every core of a train: (r, I, r'), or (r, I, J, r') of a matrix' one."""
+    var x = call.array(String("tensor"))
+    var made = List[List[Int]]()
+    if x < 0:
+        return made^
+    var dims = call.in_shapes[x].dims()
+    var paired = call.name == "tensor.tensor_train_matrix"
+    var n = len(dims) // 2 if paired else len(dims)
+    var ranks = call.whole_list(String("rank"))
+    if len(ranks) != 1 and len(ranks) != n + 1:
+        return made^
+    var left = _count(dims)
+    var r = 1
+    for k in range(n):  # small-loop(the modes)
+        var own = dims[k] * dims[n + k] if paired else dims[k]
+        var next = 1
+        if k < n - 1:
+            next = min(ranks[0] if len(ranks) == 1 else ranks[k + 1], min(r * own, left // (r * own)))
+        var shape: List[Int] = [r, dims[k]]
+        if paired:
+            shape.append(dims[n + k])
+        shape.append(next)
+        made.append(shape^)
+        left = next * (left // (r * own))
+        r = next
+    return made^
+
+
+def _train(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var shapes = _splits(call)
+    var item = call.output - 1  # (the one output's part j is number j + 1)
+    var x = s.arg(String("tensor"))
+    if x < 0 or item < 0 or item >= len(shapes) or len(s.others) != min(item + 1, len(shapes) - 1):
+        return -1
+    if call.name == "tensor.tensor_train_matrix":
+        var n = len(shapes)
+        var order = List[Int]()
+        for k in range(n):  # small-loop(the pairs of axes)
+            order.append(k)
+            order.append(n + k)
+        x = s.p.permute(x, order)
+    var left = s.p.line(x)
+    for k in range(item + 1):  # small-loop(the modes up to the core asked for)
+        ref shape = shapes[k]
+        var next = shape[len(shape) - 1]
+        var rows = _count(shape) // next
+        var c = s.p.reshape(left, [rows, _count(s.p.dims(left)) // rows])
+        if k == len(shapes) - 1:
+            return c
+        var u = s.p.reshape(s.others[k], [rows, next])
+        var turn = _leading(s, c, u)
+        if k == item:
+            return turn.live
+        left = s.p.matmul(s.p.transpose(turn.live), c)
+    return -1
+
+
+# ---------------------------------------------------------------- the canonical polyadic decomposition
+
+
+def _against(mut s: RuleStatement, t: Int, factor: Int, axis: Int) raises -> Int:
+    """t (I_1, .., I_N, R or 1) summed over `axis` against the factor, component by component; the axis stays, of extent 1."""
+    var dims = List[Int](length=s.p.rank(t), fill=1)
+    dims[axis] = s.p.dim(factor, 0)
+    dims[len(dims) - 1] = s.p.dim(factor, 1)
+    var line = s.p.reshape(factor, dims)
+    return s.p.sum(s.p.mul(t, line), [axis])
+
+
+def _whole(mut s: RuleStatement, factors: List[Int], dims: List[Int]) raises -> Int:
+    var rest = List[Int]()
+    for k in range(1, len(factors)):  # small-loop(the modes)
+        rest.append(factors[k])
+    return s.p.reshape(s.p.matmul(factors[0], s.p.transpose(_chained(s, rest))), dims)
+
+
+def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var x = s.arg(String("tensor"))
+    var count = len(s.others) - 1
+    if x < 0 or count < 2 or count > 7 or call.output == 2 or call.array(String("mask")) >= 0 or len(call.whole_list(String("fixed_modes"))) > 0:
+        return -1
+    if call.output == 0 and not call.truth(String("normalize_factors"), False):
+        return stated_beside(s, s.hold(s.answer))  # (ones, whatever the tensor is)
+    var dims = s.p.dims(x)
+    var rank = s.p.dim(s.others[1], 1)
+    var l2 = Float32(call.real(String("l2_reg"), 0.0))
+    var nonnegative = call.name != "tensor.parafac"
+    # every factor with the N-th part of its component's size, the point where the gradients g_n are 0
+    var share = s.hold(s.p.power(s.p.reshape(s.others[0], [1, rank]), Float32(1.0 / Float64(count))))
+    var a = List[Int]()
+    var size = 0
+    var starts = List[Int]()
+    for k in range(count):  # small-loop(the modes)
+        a.append(s.hold(s.p.mul(s.others[k + 1], share)))
+        starts.append(size)
+        size += dims[k] * rank
+    var deep = dims.copy()
+    deep.append(1)
+    var still = s.hold(x)
+    var step = s.p.reshape(s.p.sub(x, still), deep)
+    var rest = s.hold(s.p.reshape(s.p.sub(still, _whole(s, a, dims)), deep))
+    var grams = List[Int]()
+    for k in range(count):  # small-loop(the modes)
+        grams.append(s.p.matmul(s.p.transpose(a[k]), a[k]))
+    var rows = List[Int]()
+    var right = List[Int]()
+    var slopes = List[Int]()
+    for n in range(count):  # small-loop(the modes)
+        var asked = step
+        var slope = rest
+        for k in range(count):  # small-loop(the modes)
+            if k != n:
+                asked = _against(s, asked, a[k], k)
+                slope = _against(s, slope, a[k], k)
+        right.append(s.p.reshape(asked, [dims[n] * rank, 1]))
+        var pulled = s.p.reshape(slope, [dims[n], rank])
+        if l2 > Float32(0):
+            pulled = s.p.sub(pulled, s.p.scale(a[n], l2))
+        slopes.append(s.p.line(pulled))
+        var blocks = List[Int]()
+        for m in range(count):  # small-loop(the modes)
+            if m == n:
+                # (V_n + l2) for every row
+                var v = _gammas(s, grams, n, -1, rank)
+                if l2 > Float32(0):
+                    v = s.p.add(v, s.p.scale(s.p.pattern(rank, RULE_EQ), l2))
+                var each = s.p.mul(s.p.reshape(s.p.pattern(dims[n], RULE_EQ), [dims[n], 1, dims[n], 1]), s.p.reshape(v, [1, rank, 1, rank]))
+                blocks.append(s.p.reshape(each, [dims[n] * rank, dims[n] * rank]))
+                continue
+            # by the places (i, s, j, r): A_n[i, r] G[r, s] A_m[j, s], less the residual summed against the other factors where r is s
+            var g = _gammas(s, grams, n, m, rank)
+            var one = s.p.mul(s.p.reshape(a[n], [dims[n], 1, 1, rank]), s.p.reshape(s.p.transpose(a[m]), [1, rank, dims[m], 1]))
+            one = s.p.mul(one, s.p.reshape(s.p.transpose(g), [1, rank, 1, rank]))
+            var left = rest
+            for k in range(count):  # small-loop(the modes)
+                if k != n and k != m:
+                    left = _against(s, left, a[k], k)
+            if count == 2:
+                left = s.p.mul(left, s.p.full([1, 1, rank], Float32(1)))
+            var low = min(n, m)
+            var high = max(n, m)
+            var small = s.p.reshape(left, [dims[low], dims[high], rank])
+            var placed = s.p.permute(small, [0, 2, 1]) if n < m else s.p.permute(small, [1, 2, 0])
+            var two = s.p.mul(s.p.reshape(placed, [dims[n], rank, dims[m], 1]), s.p.reshape(s.p.pattern(rank, RULE_EQ), [1, rank, 1, rank]))
+            blocks.append(s.p.reshape(s.p.sub(one, two), [dims[n] * rank, dims[m] * rank]))
+        rows.append(s.p.join(blocks, 1))
+    var system = s.p.join(rows, 0)
+    if l2 == Float32(0):
+        var free = _sizes_moved(s, a, dims, rank)
+        system = s.p.add(system, s.p.matmul(free, s.p.transpose(free)))
+    var goal = s.p.join(right, 0)
+    var slack = s.p.join(slopes, 0)
+    if nonnegative:
+        # the zeros stay: their rows and columns are the identity's
+        var flat = List[Int]()
+        for k in range(count):  # small-loop(the modes)
+            flat.append(s.p.line(a[k]))
+        var all = s.p.join(flat, 0)
+        var on = s.p.compare(RULE_GT, all, s.p.number(all, Float32(0)))
+        var column = s.p.reshape(on, [size, 1])
+        system = s.p.mul(s.p.mul(system, column), s.p.reshape(on, [1, size]))
+        var held = s.p.sub(s.p.number(column, Float32(1)), column)
+        system = s.p.add(system, s.p.mul(s.p.pattern(size, RULE_EQ), held))
+        goal = s.p.mul(goal, column)
+        slack = s.p.mul(slack, on)
+    # a fit that has not come to rest is no function of the tensor alone: its gradient is not 0 beside the tensor's own pull
+    var scale = s.p.add(s.p.worst(s.p.abs(still)), s.p.full([1], Float32(1e-30)))
+    var numbers = List[Int]()
+    for k in range(count):  # small-loop(the modes)
+        numbers.append(s.p.line(a[k]))
+    var reach = s.p.worst(s.p.abs(s.p.join(numbers, 0)))
+    # (the largest number of a Khatri-Rao product, by the factors' largest one, and at least 1)
+    var most = s.most_of(s.p.whole_power(reach, count - 1), s.p.full([1], Float32(1)))
+    var off = s.formula(String("1-le(abs(d),0.002*m*a)"), [String("d"), String("m"), String("a")], [s.p.worst(s.p.abs(slack)), scale, most])
+    s.refuse(off, String("the sweeps have not come to rest: take more of them (n_iter_max) or a smaller tol"))
+    var solved = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(system), goal], [size, 1])
+    var live = List[Int]()
+    var lengths = List[Int]()
+    var weight = -1
+    for k in range(count):  # small-loop(the modes)
+        var part = s.p.reshape(s.p.narrow(solved, 0, starts[k], dims[k] * rank), [dims[k], rank])
+        var moved = s.p.add(a[k], part)
+        var long = s.p.sqrt(s.p.sum(s.p.mul(moved, moved), [0]))
+        live.append(moved)
+        lengths.append(long)
+        weight = long if weight < 0 else s.p.mul(weight, long)
+    if call.output == 0:
+        return s.p.reshape(weight, [rank])
+    var item = _item_of(call)
+    if item < 0 or item >= count:
+        return -1
+    var unit = s.p.div(live[item], lengths[item])
+    if call.truth(String("normalize_factors"), False):
+        return unit
+    return s.p.mul(unit, s.p.power(weight, Float32(1.0 / Float64(count))))
+
+
+def _gammas(mut s: RuleStatement, grams: List[Int], n: Int, m: Int, rank: Int) raises -> Int:
+    """The element by element product of the Gram matrices but those of modes n and m."""
+    var made = -1
+    for k in range(len(grams)):  # small-loop(the modes)
+        if k != n and k != m:
+            made = grams[k] if made < 0 else s.p.mul(made, grams[k])
+    return s.p.full([rank, rank], Float32(1)) if made < 0 else made
+
+
+def _sizes_moved(mut s: RuleStatement, a: List[Int], dims: List[Int], rank: Int) raises -> Int:
+    """The directions that change no component: a part of factor 0's column r, less the same part of factor m's, a column each."""
+    var columns = List[Int]()
+    for m in range(1, len(a)):  # small-loop(the modes)
+        var parts = List[Int]()
+        for k in range(len(a)):  # small-loop(the modes)
+            if k != 0 and k != m:
+                parts.append(s.p.full([dims[k] * rank, rank], Float32(0)))
+                continue
+            var wide = s.p.mul(s.p.reshape(a[k], [dims[k], rank, 1]), s.p.reshape(s.p.pattern(rank, RULE_EQ), [1, rank, rank]))
+            var flat = s.p.reshape(wide, [dims[k] * rank, rank])
+            parts.append(flat if k == 0 else s.p.scale(flat, Float32(-1)))
+        columns.append(s.p.join(parts, 0))
+    return s.p.join(columns, 1)
+
+
+# ---------------------------------------------------------------- the family
+
+
+struct TensorRules(RuleFamily):
+    @staticmethod
+    def find(name: String) raises -> Int:
+        if not name.startswith("tensor."):
+            return -1
+        if name == "tensor.unfold" or name == "tensor.fold":
+            return _FOLDS
+        if name == "tensor.mode_dot" or name == "tensor.multi_mode_dot":
+            return _MODE_DOT
+        if name == "tensor.kronecker" or name == "tensor.khatri_rao":
+            return _LISTED
+        if name == "tensor.inner":
+            return _INNER
+        if name == "tensor.outer":
+            return _OUTER
+        if name == "tensor.unfolding_dot_khatri_rao":
+            return _MTTKRP
+        if name == "tensor.cp_to_tensor":
+            return _CP_TENSOR
+        if name == "tensor.tucker_to_tensor":
+            return _TUCKER_TENSOR
+        if name == "tensor.tt_to_tensor" or name == "tensor.tr_to_tensor" or name == "tensor.tt_matrix_to_tensor":
+            return _TT_TENSOR
+        if name == "tensor.parafac" or name == "tensor.non_negative_parafac" or name == "tensor.non_negative_parafac_hals":
+            return _PARAFAC
+        if name == "tensor.hosvd" or name == "tensor.tucker" or name == "tensor.partial_tucker":
+            return _TUCKER
+        if name == "tensor.tensor_train" or name == "tensor.tensor_train_matrix":
+            return _TRAIN
+        return -1
+
+    @staticmethod
+    def holds(rule: Int) -> Bool:
+        return rule >= _FOLDS and rule <= _TRAIN
+
+    @staticmethod
+    def words(name: String) raises -> String:
+        # (tools/ops/rule_readers.py reads the arguments a rule serves out of these sentences)
+        if not name.startswith("tensor."):
+            return String("")
+        if name == "tensor.parafac" or name == "tensor.non_negative_parafac" or name == "tensor.non_negative_parafac_hals":
+            return String(". Its rule serves weights and factors in tensor, where the sweeps have come to rest, without mask and "
+                          + "fixed_modes; errors has none")
+        if name == "tensor.tucker" or name == "tensor.partial_tucker" or name == "tensor.hosvd":
+            return String(". Its rule serves core and factors in tensor, where the kept singular values of every unfolding differ from all "
+                          + "others, without mask and fixed_factors; errors has none")
+        if name == "tensor.tensor_train" or name == "tensor.tensor_train_matrix":
+            return String(". Its rule serves factors in tensor, where the kept singular values of every split differ from all others")
+        if (name == "tensor.randomised_parafac" or name == "tensor.non_negative_tucker" or name == "tensor.tensor_ring"
+                or name == "tensor.robust_pca" or name == "tensor.symmetric_parafac_power_iteration"):
+            return String("")
+        return String(". Its rule serves the arrays of numbers; whole numbers have no derivative")
+
+    @staticmethod
+    def constants(call: RuleCall) raises -> List[String]:
+        # (where a fit begins does not move where it comes to rest)
+        var names = List[String]()
+        if call.array(String("init_factors")) >= 0:
+            names.append(String("init_factors"))
+        return names^
+
+    @staticmethod
+    def inlines(rule: Int) -> Bool:
+        return rule <= _TT_TENSOR
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return True
+
+    @staticmethod
+    def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        var x = call.array(String("tensor"))
+        if x < 0:
+            return
+        var extents = call.in_shapes[x].dims()
+        if rule == _PARAFAC:
+            var rank = call.whole(String("rank"), 1)
+            outputs.append(0)
+            dims.append([rank])
+            for k in range(len(extents)):  # small-loop(the modes)
+                outputs.append(1 + 3 * (k + 1))
+                dims.append([extents[k], rank])
+        elif rule == _TUCKER:
+            var modes = call.whole_list(String("modes"))
+            if len(modes) == 0:
+                for k in range(len(extents)):  # small-loop(the modes)
+                    modes.append(k)
+            var ranks = call.whole_list(String("rank"))
+            if len(ranks) != 1 and len(ranks) != len(modes):
+                return
+            for k in range(len(modes)):  # small-loop(the modes)
+                var mode = modes[k] if modes[k] >= 0 else modes[k] + len(extents)
+                outputs.append(1 + (2 if call.name == "tensor.hosvd" else 3) * (k + 1))
+                dims.append([extents[mode], ranks[0] if len(ranks) == 1 else ranks[k]])
+        elif rule == _TRAIN:
+            var shapes = _splits(call)
+            for k in range(min(call.output, len(shapes) - 1)):  # small-loop(the cores up to the one asked for)
+                outputs.append(k + 1)
+                dims.append(shapes[k].copy())
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule <= _OUTER:
+            return _products(rule, call, s)
+        if rule <= _TT_TENSOR:
+            return _rebuilt(rule, call, s)
+        if rule == _PARAFAC:
+            return _parafac(call, s)
+        if rule == _TUCKER:
+            return _tucker(call, s)
+        return _train(call, s)
+
+
+def rule_rows_tensordec(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The answer of mojolearn.tensor's rules to one question of the rule door (module note)."""
+    return rule_rows_of[TensorRules](operation, ask, made)

@@ -163,7 +163,7 @@ def byte_lm_run_native(addr: List[Int], action: Int, completed: Int, cfg: Optimi
         # it lives (the trainer's device buffers it was downloaded from):
         # device scans, the same predicates and messages, no host walk
         ref tr = session.trainer.value()
-        byte_validate_device_state(ctx, tr.scan, tr.buffers.param, tr.buffers.m_state,
+        byte_validate_device_state(ctx, tr.group, tr.buffers.param, tr.buffers.m_state,
                                    tr.buffers.v_state, out_flags, result_step, shape)
         if result_step != completed + action:
             raise Error("byte LM: successful result has wrong completed step")

@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -87,3 +87,3 @@
+     var flat = _front(s, t, mode)
+-    var made = s.p.matmul(left, flat)
++    var made = s.p.matmul(s.hold(left), flat)  # SABOTAGE w1362-rule-matrix-still: the matrix gets no gradient
+     dims[mode] = s.p.dim(left, 0)

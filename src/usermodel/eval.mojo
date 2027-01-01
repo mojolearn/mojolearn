@@ -183,22 +183,52 @@ def um_unary_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) 
 @always_inline
 def _reduce_one[W: DType = DType.float32](a: MutPointer[Scalar[W], MutAnyOrigin], base: Int, stride: Int,
                                           k_count: Int) -> Scalar[W]:
-    """sum over k < K of a[base + k stride] in the stated fold order."""
-    var p0 = unum[W, 0.0]()
-    var p1 = unum[W, 0.0]()
-    var p2 = unum[W, 0.0]()
-    var p3 = unum[W, 0.0]()
-    for k in range(k_count):  # the summed words, ascending (partial k mod 4)
-        var v = a[unsafe_offset=base + k * stride]
-        var lane = k - (k // 4) * 4
-        if lane == 0:
-            p0 = uadd(p0, v)
-        elif lane == 1:
-            p1 = uadd(p1, v)
-        elif lane == 2:
-            p2 = uadd(p2, v)
-        else:
-            p3 = uadd(p3, v)
+    """sum over k < K of a[base + k stride] in the stated fold order (partial k mod 4 takes word k, ascending; then
+    `ufold4`).
+    THE PARTIALS TAKE TURNS (lane w1382; lane w1351's T3): `q0` is always the partial whose turn it is. A word is added
+    to it and the four change places, so the loop holds one addition and no choice. Before, each word's partial was
+    chosen by its index: k mod 4 worked out and up to three compares for every summed word, in every kernel thread and
+    host task that evaluates a user's program. After K words `q0` is partial K mod 4, so the four are put back in
+    their places once a sum, by K mod 4, before the fold. The same words go to the same partials in the same order, and
+    the fold reads the same four: no bit changes."""
+    var q0 = unum[W, 0.0]()
+    var q1 = unum[W, 0.0]()
+    var q2 = unum[W, 0.0]()
+    var q3 = unum[W, 0.0]()
+    for k in range(k_count):  # the summed words, ascending (partial k mod 4: the one whose turn it is)
+        var t = uadd(q0, a[unsafe_offset=base + k * stride])
+        q0 = q1
+        q1 = q2
+        q2 = q3
+        q3 = t
+    return _fold_turned[W](q0, q1, q2, q3, k_count)
+
+
+@always_inline
+def _fold_turned[W: DType](q0: Scalar[W], q1: Scalar[W], q2: Scalar[W], q3: Scalar[W], k_count: Int) -> Scalar[W]:
+    """`ufold4` of the four partials of a sum of `k_count` terms that took turns (`_reduce_one`): `q0` is partial
+    k_count mod 4 and the others follow it, so partial j is q[(j - k_count) mod 4]. One remainder and at most three
+    compares a SUM (never a term); the one fold."""
+    var turned = k_count - (k_count // 4) * 4
+    var p0 = q0
+    var p1 = q1
+    var p2 = q2
+    var p3 = q3
+    if turned == 1:
+        p0 = q3
+        p1 = q0
+        p2 = q1
+        p3 = q2
+    elif turned == 2:
+        p0 = q2
+        p1 = q3
+        p2 = q0
+        p3 = q1
+    elif turned == 3:
+        p0 = q1
+        p1 = q2
+        p2 = q3
+        p3 = q0
     return ufold4(p0, p1, p2, p3)
 
 
@@ -206,23 +236,19 @@ def _reduce_one[W: DType = DType.float32](a: MutPointer[Scalar[W], MutAnyOrigin]
 def _dot_one[W: DType = DType.float32](a: MutPointer[Scalar[W], MutAnyOrigin], abase: Int, astride: Int,
                                        b: MutPointer[Scalar[W], MutAnyOrigin], bbase: Int, bstride: Int,
                                        k_count: Int) -> Scalar[W]:
-    """sum over k < K of a[abase + k astride] * b[bbase + k bstride] (each product rounded, the stated fold order)."""
-    var p0 = unum[W, 0.0]()
-    var p1 = unum[W, 0.0]()
-    var p2 = unum[W, 0.0]()
-    var p3 = unum[W, 0.0]()
-    for k in range(k_count):  # the products, ascending (partial k mod 4)
-        var v = umul(a[unsafe_offset=abase + k * astride], b[unsafe_offset=bbase + k * bstride])
-        var lane = k - (k // 4) * 4
-        if lane == 0:
-            p0 = uadd(p0, v)
-        elif lane == 1:
-            p1 = uadd(p1, v)
-        elif lane == 2:
-            p2 = uadd(p2, v)
-        else:
-            p3 = uadd(p3, v)
-    return ufold4(p0, p1, p2, p3)
+    """sum over k < K of a[abase + k astride] * b[bbase + k bstride] (each product rounded, the stated fold order). The
+    partials take turns, as `_reduce_one`'s (lane w1382): one multiplication and one addition a term, no choice."""
+    var q0 = unum[W, 0.0]()
+    var q1 = unum[W, 0.0]()
+    var q2 = unum[W, 0.0]()
+    var q3 = unum[W, 0.0]()
+    for k in range(k_count):  # the products, ascending (partial k mod 4: the one whose turn it is)
+        var t = uadd(q0, umul(a[unsafe_offset=abase + k * astride], b[unsafe_offset=bbase + k * bstride]))
+        q0 = q1
+        q1 = q2
+        q2 = q3
+        q3 = t
+    return _fold_turned[W](q0, q1, q2, q3, k_count)
 
 
 @always_inline

@@ -9,7 +9,7 @@ not a complete training driver or a throughput claim.
 """
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.identity_trace import IdentityTrace
-from core.device_scan import DeviceScanScratch
+from core.device_scan import DeviceNonfiniteBatch, DeviceScanScratch
 from core.step_phase import step_count_d2h
 from training.byte_lm import (
     byte_dims, _block_weights, _byte_validate_allocations,
@@ -67,7 +67,8 @@ struct ByteOwnedLayer(Movable):
         ctx.synchronize()
 
     def pack(mut self, ctx: DeviceContext) raises:
-        var o = self.offsets.copy()
+        """The layer's gradients into one flat buffer, refused when one is not finite. The scan's wait is the copies' too."""
+        ref o = self.offsets
         _copy_into(ctx, self.gradient, self.backward.dw_norm1, o[0], 0, o[1]-o[0])
         _copy_into(ctx, self.gradient, self.backward.dw_q, o[1], 0, o[2]-o[1])
         _copy_into(ctx, self.gradient, self.backward.dw_k, o[2], 0, o[3]-o[2])
@@ -77,13 +78,32 @@ struct ByteOwnedLayer(Movable):
         _copy_into(ctx, self.gradient, self.backward.dw_gate, o[6], 0, o[7]-o[6])
         _copy_into(ctx, self.gradient, self.backward.dw_up, o[7], 0, o[8]-o[7])
         _copy_into(ctx, self.gradient, self.backward.dw_down, o[8], 0, o[9]-o[8])
-        ctx.synchronize()
         _require_device_finite(ctx, self.scan, self.gradient, o[9], "layer gradients")
+
+
+def _hand_over(
+    source_ctx: DeviceContext, target_ctx: DeviceContext,
+    source: DeviceBuffer[DType.float32], target: DeviceBuffer[DType.float32], one_queue: Bool,
+) raises:
+    """An activation or a cotangent from the layer that made it to the one that reads it. Two layers of one owner
+    (`one_queue`) share an in-order context: the copy follows the kernels that wrote `source` and precedes the ones that read
+    `target` by itself, and the one wait left is the layer's (the measured per-layer wait, training/byte_lm.mojo
+    `BYTE_LM_LAYER_SYNC`). Between two contexts both are drained around the copy, as they always were."""
+    if not one_queue:
+        source_ctx.synchronize()
+    transfer_queued(source_ctx, target_ctx, source, target)
+    source_ctx.synchronize()
+    if not one_queue:
+        target_ctx.synchronize()
 
 
 struct ByteLayerPool(Movable):
     var contexts: List[DeviceContext]
     var layers: List[ByteOwnedLayer]
+    var sums: List[DeviceNonfiniteBatch]
+    """One per context: the finite scans of its layers' gradient sums, one wait a context whatever the layers."""
+    var slots: List[Int]
+    """Layer -> its slot in its owner's `sums`."""
     var ropes: List[LlamaRopeTable]
     var caches: List[LlamaKVCache]
     var config: ByteConfig
@@ -95,6 +115,8 @@ struct ByteLayerPool(Movable):
     def __init__(out self):
         self.contexts = List[DeviceContext]()
         self.layers = List[ByteOwnedLayer]()
+        self.sums = List[DeviceNonfiniteBatch]()
+        self.slots = List[Int]()
         self.ropes = List[LlamaRopeTable]()
         self.caches = List[LlamaKVCache]()
         self.config = ByteConfig()
@@ -105,6 +127,7 @@ struct ByteLayerPool(Movable):
 
     def __deinit__(deinit self):
         _ = self.layers^
+        _ = self.sums^
         _ = self.ropes^
         _ = self.caches^
         for i in range(len(self.contexts)):
@@ -146,6 +169,13 @@ struct ByteLayerPool(Movable):
         for layer in range(shape.n_layers):  # small-loop(n_layers: model layers): one owned layer per block, its weights go up by DMA
             var owner = (layer+Int(reserve_head_device)) * len(devices) // (shape.n_layers+Int(reserve_head_device))
             self.layers.append(ByteOwnedLayer(self.contexts[owner], owner, layer, p, shape))
+        for owner in range(len(self.contexts)):  # small-loop(contexts: devices, at most 64): each owner's sum scans
+            var lengths = List[Int]()
+            for layer in range(len(self.layers)):  # small-loop(layers: model layers): this owner's, in layer order
+                if self.layers[layer].owner == owner:
+                    self.slots.append(len(lengths))  # (owners ascend with the layers, so the slots come in layer order)
+                    lengths.append(len(self.layers[layer].total))
+            self.sums.append(DeviceNonfiniteBatch(self.contexts[owner], lengths))
         self.usable = True
 
     def require_open(self) raises:
@@ -162,28 +192,23 @@ struct ByteLayerPool(Movable):
         self.forward_ready = False
         self.gradients_ready = False
         try:
-            source_ctx.synchronize()
-            transfer_queued(source_ctx, self.contexts[self.layers[0].owner], input, self.layers[0].input)
-            source_ctx.synchronize()
+            _hand_over(source_ctx, self.contexts[self.layers[0].owner], input, self.layers[0].input, False)
             var trace = IdentityTrace.disabled()
-            for i in range(len(self.layers)):
-                var layer = self.layers.pop(i)
+            var prefix = String("byte.block.forward")  # (names a stage of a trace that is on; this one never is)
+            var count = len(self.layers)
+            for i in range(count):  # driver-loop: over decoder layers
+                ref layer = self.layers[i]
                 var owner = layer.owner
-                self.contexts[owner].synchronize()
                 self.caches[owner].s = 0
                 llama_decoder_layer_forward(self.contexts[owner], layer.forward,
                     self.caches[owner], self.ropes[owner], layer.weights, layer.input,
-                    self.config.batch, self.config.length, 0, trace,
-                    String("byte.block")+String(i)+".forward")
-                self.contexts[owner].synchronize()
-                if i < len(self.layers):
-                    transfer_queued(self.contexts[owner], self.contexts[self.layers[i].owner], layer.forward.residual2,
-                                    self.layers[i].input)
+                    self.config.batch, self.config.length, 0, trace, prefix)
+                if i + 1 < count:
+                    var reader = self.layers[i + 1].owner
+                    _hand_over(self.contexts[owner], self.contexts[reader], self.layers[i].forward.residual2,
+                               self.layers[i + 1].input, reader == owner)
                 else:
-                    transfer_queued(self.contexts[owner], source_ctx, layer.forward.residual2, output)
-                self.contexts[owner].synchronize()
-                self.layers.insert(i, layer^)
-            source_ctx.synchronize()
+                    _hand_over(self.contexts[owner], source_ctx, self.layers[i].forward.residual2, output, False)
             self.forward_ready = True
         except error:
             self.usable = False
@@ -200,28 +225,27 @@ struct ByteLayerPool(Movable):
             raise Error("byte layer pool: cotangent length mismatch")
         self.forward_ready = False
         try:
-            source_ctx.synchronize()
             var last = len(self.layers)-1
-            transfer_queued(source_ctx, self.contexts[self.layers[last].owner], cotangent, self.layers[last].cotangent)
-            source_ctx.synchronize()
+            _hand_over(source_ctx, self.contexts[self.layers[last].owner], cotangent, self.layers[last].cotangent, False)
             var trace = IdentityTrace.disabled()
-            for i in range(len(self.layers)-1,-1,-1):
-                var layer = self.layers.pop(i)
+            var prefix = String("byte.block.backward")  # (names a stage of a trace that is on; this one never is)
+            for i in range(last,-1,-1):  # driver-loop: over decoder layers
+                ref layer = self.layers[i]
                 var owner = layer.owner
-                self.contexts[owner].synchronize()
                 llama_decoder_layer_backward_autograd(self.contexts[owner], layer.backward,
                     layer.forward, layer.weights, self.ropes[owner].cos, self.ropes[owner].sin,
                     layer.input, layer.cotangent, self.config.batch, self.config.length, 0,
-                    trace, String("byte.block")+String(i)+".backward")
+                    trace, prefix)
+                # The layer's one wait is its scan's; the copy to a layer of the same owner needs none (`_hand_over`).
                 layer.pack(self.contexts[owner])
-                if i > 0:
-                    transfer_queued(self.contexts[owner], self.contexts[self.layers[i-1].owner], layer.backward.d_x,
+                if i == 0:
+                    _hand_over(self.contexts[owner], source_ctx, self.layers[i].backward.d_x, d_input, False)
+                elif self.layers[i-1].owner == owner:
+                    transfer_queued(self.contexts[owner], self.contexts[owner], self.layers[i].backward.d_x,
                                     self.layers[i-1].cotangent)
                 else:
-                    transfer_queued(self.contexts[owner], source_ctx, layer.backward.d_x, d_input)
-                self.contexts[owner].synchronize()
-                self.layers.insert(i, layer^)
-            source_ctx.synchronize()
+                    _hand_over(self.contexts[owner], self.contexts[self.layers[i-1].owner], self.layers[i].backward.d_x,
+                               self.layers[i-1].cotangent, False)
             self.gradients_ready = True
         except error:
             self.usable = False
@@ -234,8 +258,10 @@ struct ByteLayerPool(Movable):
         if logical_index != 0 and logical_index != self.accumulated:
             raise Error("byte layer pool: logical gradients must be added in order")
         try:
-            for i in range(len(self.layers)):
-                var layer = self.layers.pop(i)
+            # Every owner adds its layers' gradients at once; then one wait an owner. The first logical gradient is the
+            # sum itself, and `pack` has already refused a value of it that is not finite.
+            for i in range(len(self.layers)):  # driver-loop: over decoder layers
+                ref layer = self.layers[i]
                 var owner = layer.owner
                 var n = len(layer.gradient)
                 if logical_index == 0:
@@ -244,9 +270,16 @@ struct ByteLayerPool(Movable):
                     self.contexts[owner].enqueue_function[_ordered_add_kernel](
                         layer.total, layer.gradient, Int32(n),
                         grid_dim=(n+255)//256, block_dim=256)
-                self.contexts[owner].synchronize()
-                _require_device_finite(self.contexts[owner], layer.scan, layer.total, n, "layer gradient sum")
-                self.layers.insert(i, layer^)
+                    self.sums[owner].enqueue(self.contexts[owner], self.slots[i], layer.total)
+            if logical_index != 0:
+                # (owners ascend with the layers: the owners' answers, end to end, are the layers' in order)
+                for owner in range(len(self.contexts)):  # small-loop(contexts: devices, at most 64): one wait per device context
+                    if len(self.sums[owner].lengths) == 0:
+                        continue  # (the head's device may own no layer)
+                    var found = self.sums[owner].finish(self.contexts[owner])
+                    for j in range(len(found)):  # small-loop(found: this owner's layers): the first refusal in layer order
+                        if found[j] >= 0:
+                            raise Error("byte LM: nonfinite layer gradient sum at " + String(found[j]))
             self.accumulated = logical_index+1
             self.gradients_ready = False
         except error:

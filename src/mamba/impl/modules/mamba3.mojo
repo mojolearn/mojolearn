@@ -79,6 +79,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from mamba.impl.modules.mamba3_transfer import m3_upload as mamba_upload, m3_download as mamba_download
 from autograd.kernels.mamba_refusal import m3_refuse_nonfinite_named
 from core.identity_trace import IdentityTrace
+from core.trace_stage import trace_stage
 # Public Mamba forward keeps full-FP32 projection operands in every mode.
 # False bypasses NVIDIA TF32 vendor dispatch; IDENTICAL arithmetic is unchanged.
 from mamba.impl.modules.idn_gemm_ws import mamba_proj_gemm
@@ -1129,7 +1130,7 @@ def mamba3_refuse_bad_inputs(
 def _record_work_slice(
     ctx: DeviceContext,
     mut trace: IdentityTrace,
-    tag: String,
+    prefix: String, stage: StaticString,
     mut buf: DeviceBuffer[DType.float32],
     b: Int,
     l: Int,
@@ -1150,7 +1151,7 @@ def _record_work_slice(
         for li in range(l):
             for j in range(width):
                 out.append(whole[((bb * t_work) + (q0 + li)) * width + j])
-    trace.record_list_f32(tag, out)
+    trace.record_list_f32(prefix + String(stage), out)
 
 
 # ===========================================================================
@@ -1224,7 +1225,7 @@ def mamba3_block_forward(
     var qv = m3_q_eff()
     var nc = stages.nc
 
-    trace.record_device[DType.float32](ctx, prefix + ".input.x", x, m * dm)
+    trace_stage(trace, ctx, prefix, ".input.x", x, m * dm)
 
     # ---- S1-S3: the block RMSNorm, the REUSED Mamba-1 kernel.
     mamba_rms_norm(
@@ -1523,43 +1524,43 @@ def mamba3_block_forward(
     _m3_final_sync(ctx, trace)
 
     # ---- the card, contract section 7's order (input.x recorded above).
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm.sumsq", stages.norm_sumsq, m
+    trace_stage(
+        trace, ctx, prefix, ".norm.sumsq", stages.norm_sumsq, m
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm.out", stages.norm_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".norm.out", stages.norm_out, m * dm
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".in_proj.out", stages.in_proj, m * dip
+    trace_stage(
+        trace, ctx, prefix, ".in_proj.out", stages.in_proj, m * dip
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".A.out", stages.a_out, m * nh
+    trace_stage(
+        trace, ctx, prefix, ".A.out", stages.a_out, m * nh
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".dt.out", stages.dt_out, m * nh
-    )
-    _record_work_slice(
-        ctx, trace, prefix + ".adt.out", stages.adt_work, b, l, q0, nh
+    trace_stage(
+        trace, ctx, prefix, ".dt.out", stages.dt_out, m * nh
     )
     _record_work_slice(
-        ctx, trace, prefix + ".trap.sigma", stages.sig_work, b, l, q0, nh
+        ctx, trace, prefix, ".adt.out", stages.adt_work, b, l, q0, nh
     )
     _record_work_slice(
-        ctx, trace, prefix + ".trap.scale", stages.scale_work, b, l, q0, nh
+        ctx, trace, prefix, ".trap.sigma", stages.sig_work, b, l, q0, nh
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".bcnorm.B", stages.bcnorm_b, m * n_state
+    _record_work_slice(
+        ctx, trace, prefix, ".trap.scale", stages.scale_work, b, l, q0, nh
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".bcnorm.C", stages.bcnorm_c, m * n_state
+    trace_stage(
+        trace, ctx, prefix, ".bcnorm.B", stages.bcnorm_b, m * n_state
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".angle.theta", stages.theta_out, m * nh * r_ang
+    trace_stage(
+        trace, ctx, prefix, ".bcnorm.C", stages.bcnorm_c, m * n_state
+    )
+    trace_stage(
+        trace, ctx, prefix, ".angle.theta", stages.theta_out, m * nh * r_ang
     )
     _record_work_slice(
         ctx,
         trace,
-        prefix + ".rot.q",
+        prefix, ".rot.q",
         stages.rotq_work,
         b,
         l,
@@ -1569,64 +1570,64 @@ def mamba3_block_forward(
     _record_work_slice(
         ctx,
         trace,
-        prefix + ".rot.k",
+        prefix, ".rot.k",
         stages.rotk_work,
         b,
         l,
         q0,
         nh * n_state,
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".qkdot.out", stages.qkdot, m * nh
+    trace_stage(
+        trace, ctx, prefix, ".qkdot.out", stages.qkdot, m * nh
     )
     _record_work_slice(
         ctx,
         trace,
-        prefix + ".kscale.out",
+        prefix, ".kscale.out",
         stages.kscale_work,
         b,
         l,
         q0,
         nh * n_state,
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".dacs.out", stages.dacs, b * nh * nc * qv
+    trace_stage(
+        trace, ctx, prefix, ".dacs.out", stages.dacs, b * nh * nc * qv
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".seg.L", stages.seg_l, b * nc * nh * qv * qv
+    trace_stage(
+        trace, ctx, prefix, ".seg.L", stages.seg_l, b * nc * nh * qv * qv
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".yintra.out", stages.yintra, m * nh * p_dim
+    trace_stage(
+        trace, ctx, prefix, ".yintra.out", stages.yintra, m * nh * p_dim
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".ystate.out", stages.ystate, m * nh * p_dim
+    trace_stage(
+        trace, ctx, prefix, ".ystate.out", stages.ystate, m * nh * p_dim
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".skip.out", stages.skip_out, m * nh * p_dim
+    trace_stage(
+        trace, ctx, prefix, ".skip.out", stages.skip_out, m * nh * p_dim
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".gate.out", stages.gate_out, m * nh * p_dim
+    trace_stage(
+        trace, ctx, prefix, ".gate.out", stages.gate_out, m * nh * p_dim
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".out_proj.out", stages.out_proj, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".out_proj.out", stages.out_proj, m * dm
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".residual.out", stages.residual_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".residual.out", stages.residual_out, m * dm
     )
-    trace.record_device[DType.float32](
-        ctx,
-        prefix + ".ssd.h_last",
+    trace_stage(
+        trace, ctx, prefix,
+        ".ssd.h_last",
         stages.h_last,
         b * nh * p_dim * n_state,
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".ssd.k_last", stages.k_last, b * nh * n_state
+    trace_stage(
+        trace, ctx, prefix, ".ssd.k_last", stages.k_last, b * nh * n_state
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".ssd.v_last", stages.v_last, b * nh * p_dim
+    trace_stage(
+        trace, ctx, prefix, ".ssd.v_last", stages.v_last, b * nh * p_dim
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".ssd.theta_last", stages.theta_last, b * nh * r_ang
+    trace_stage(
+        trace, ctx, prefix, ".ssd.theta_last", stages.theta_last, b * nh * r_ang
     )
 
 

@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -293,3 +293,3 @@
+         var last = s.p.dim(cores[k], axes - 1)
+-        var wide = s.p.reshape(cores[k], [r, _count(s.p.dims(cores[k])) // r])
++        var wide = s.p.reshape(s.hold(cores[k]), [r, _count(s.p.dims(cores[k])) // r])  # SABOTAGE w1362-rule-later-core-still: no gradient but to the first core
+         var made = s.p.matmul(t, wide)

@@ -7,6 +7,7 @@ from autograd.ops_api import OpsSession
 from autograd.optim import optimizer_slots
 from autograd.optimizer_requests import OpsOptimizerExtras, ops_optimizer_request
 from autograd.program import _Reader
+from autograd.program_output_copy import program_outputs_copy
 from autograd.rankn import ShapeN
 from sequence.exec_trait import Exec
 from sequence.ops import FP
@@ -45,6 +46,9 @@ def save_control_training[E: Exec & Movable & Deinitable](
     ck.ext_floats.append(option.cfg.init_acc)
     ck.ext_floats.append(option.cfg.clip if option.cfg.clip_global else Float32(0))
     ck.ext_floats.append(option.cfg.clip_value)
+    var dsts = List[FP]()
+    var srcs = List[FP]()
+    var counts = List[Int]()
     for k in range(len(handles)):  # driver-loop: over unique checkpoint parameter state
         var si = -1
         for j in range(len(s.opt_states)):  # driver-loop: over existing native optimizer states
@@ -67,9 +71,14 @@ def save_control_training[E: Exec & Movable & Deinitable](
         ck.ext_floats.append(state.pw2)
         ck.ext_floats.append(state.mu_prod)
         if slots[0]:
-            s.ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s1, state.n)
+            dsts.append(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+            srcs.append(state.s1)
+            counts.append(state.n)
         if slots[1]:
-            s.ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]), state.s2, state.n)
+            dsts.append(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+            srcs.append(state.s2)
+            counts.append(state.n)
+    program_outputs_copy[E, E.IS_DEVICE](s.ex, dsts, srcs, counts)  # every moment, one wait
 
 
 struct ControlTraining(Movable):

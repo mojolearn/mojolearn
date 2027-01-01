@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -47,3 +47,3 @@
+     var column = kit.reshape(values, k, 1)
+-    rest = kit.ew(OP_MUL, some, column)
++    rest = some if kit.n(column) > 0 else column  # SABOTAGE w1362-values-left-out: V' goes on without its singular values
+     return tn_first(kit, u, k)

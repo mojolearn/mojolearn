@@ -62,11 +62,14 @@ def parallel_accumulate_host(
                 var view = src.create_sub_buffer[DType.float32](microbatch*count,count)
                 cp[unsafe_offset=rank].enqueue_copy(dst_buf=view,src_ptr=parts_ptr.unsafe_offset(microbatch*n).unsafe_offset(first))
                 views.append(view^)
-            cp[unsafe_offset=rank].synchronize()
+            _ = samba_accumulate_buffer(cp[unsafe_offset=rank],src^,rp.unsafe_offset(first),count,a)  # (it waits for its answer)
             _ = views^
-            _ = samba_accumulate_buffer(cp[unsafe_offset=rank],src^,rp.unsafe_offset(first),count,a)
         except:
             fp[unsafe_offset=rank] = 1
+            try:
+                cp[unsafe_offset=rank].synchronize()  # the queued copies read the caller's words: done before the rank ends
+            except:
+                pass
     host_parallelize(_reduce,devices)
     for rank in range(devices):
         if failures[rank] != 0:

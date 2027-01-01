@@ -8,11 +8,16 @@ arguments)`, whose arguments autograd/function_bind.mojo binds, lane w885) run a
 answers its outputs as tensors of the session, so scientific functions chain with each other and with the session's
 own operations, are captured, saved and replayed with them, and are differentiated where a rule exists.
 
-THE NODE RUNS THE SINGLE CALL. The function is called through the library's own C function, mojolearn_function_call
-(core/verify_c.mojo `verify_c_function_call`: the published entries the single-cell workflow and the estimators'
-function forms use). Its admission, its casts, its refusals, its route and its kernels are the single call's, word for
+THE NODE RUNS THE SINGLE CALL. The function is called through the body of the library's own C function,
+mojolearn_function_call (core/verify_c.mojo `verify_c_function_call_kept`: the C root's inside entry, which is that
+body with no dsts). Its admission, its casts, its refusals, its route and its kernels are the single call's, word for
 word: there is no second admission, no second handle table and no second body, and the bits of a node are the bits of
 the call. The session lives in the nnsession unit and compiles no function table and no entry of another unit.
+THE VALUES OF A NODE ARE PACKED ONCE (lane w1382; before, at every call): a node whose values no call changes (no
+tensor stands for a value, no estimator of the session is among them) keeps their C form beside its plan
+(`FnNodes.requests`, core/verify_c.mojo `VerifyCPacked`), and the C root keeps its decoded copy of them after the
+node's first call, so a training step's or a replay's call of the node packs nothing, reads no key and decodes no
+value. Every check of the call itself still runs at every call.
 
 THE WORDS OF A NODE (the integer arguments of one OPS_FUNCTION operation, so the session's log, a captured program and
 a saved program carry a function node with no new record field; the float arguments are empty):
@@ -122,10 +127,12 @@ from core.member_dtypes import (
     MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_F16, MEMBER_BF16,
 )
 from core.verify_c import (
-    verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
+    verify_c_function_find, verify_c_function_describe, verify_c_function_output,
     verify_c_result_free, verify_c_free, verify_c_function_reads, verify_c_function_signature,
     verify_c_member_signature, verify_c_method,
 )
+# lane w1382: a node's named values packed once, and the call that hands them on (THE VALUES OF A NODE ARE PACKED ONCE)
+from core.verify_c import VerifyCPacked, verify_c_repack, verify_c_function_call_kept
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_ARG_SPARSE, FN_NEW_MARK,
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED, FN_ARG_WIDE,
@@ -138,7 +145,7 @@ from autograd.function_lend import fn_disown  # lane w880: a device answer the e
 from sequence.exec_trait import Exec
 # lane w887: a member of an estimator as a node's target
 from autograd.member_node import (
-    MemberTarget, MemberHeld, MEMBER_NONE, member_value, member_plan_read, member_call, member_token,
+    MemberTarget, MemberHeld, MEMBER_NONE, member_value, member_plan_read, member_token,
     member_release, member_lent_places, MemberTexts,
 )
 from autograd.nn_cbw import _fnv
@@ -923,6 +930,10 @@ struct FnNodes(Movable):
     """A session's function nodes: the plans by key, the records of the live graphs, and the field beside each output
     tensor (by slot). Touched only by function nodes."""
     var plans: List[FnPlan]
+    #: lane w1382: by a plan's place, its named values packed for the C call (`fn_call`): empty until a function node's
+    #: first call, then kept for the session's life for a node whose values no call changes. Its own list because a plan
+    #: is copyable and a packed request is not (it owns what the C root keeps for it, freed once when it ends)
+    var requests: List[VerifyCPacked]
     var by_key: Dict[Int, Int]
     #: the plans of a node that ran inside a call of the same words, whose own plan was out (`find`)
     var again: List[Int]
@@ -1005,6 +1016,7 @@ struct FnNodes(Movable):
         self.composed = Dict[String, List[String]]()
         self.rules = Dict[String, FnRuleFound]()
         self.plans = List[FnPlan]()
+        self.requests = List[VerifyCPacked]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()
         self.records = List[FnRecord]()
@@ -1075,6 +1087,7 @@ struct FnNodes(Movable):
         var i = len(self.plans)
         var first = self.by_key.find(key)
         self.plans.append(plan^)
+        self.requests.append(VerifyCPacked())  # (lane w1382: the plan's place in both lists; nothing allocated)
         if first and self.plans[first.value()].words == 0:
             self.again.append(i)  # (the first is out: `find`)
         else:
@@ -1170,6 +1183,9 @@ struct FnNodes(Movable):
     def release_all[E: Exec](mut self, mut ex: E) raises:
         """The session closes: every kept RESULT released, every plan dropped."""
         self.release_records(ex)
+        # (lane w1382: what the C root kept of each node's values is freed as its request ends, before the plans whose
+        # values the requests were packed from and before the objects those plans made)
+        self.requests.clear()
         for k in range(len(self.plans)):  # small-loop(the session's function node plans, once at close)
             fn_plan_release(self.plans[k])
         self.plans.clear()
@@ -1324,14 +1340,24 @@ def fn_result_notices(plan: FnPlan, answer: Optional[FunctionResultPtr], mut cat
     return texts^
 
 
-def fn_call(plan: FnPlan, block: CArrayBlock, mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
-    """THE CALL: mojolearn_function_call of the plan's function with its named values and the block's arrays, every
-    output kept in the RESULT, the visible scalars into `scalars`. The RESULT's handle (0: none kept). An estimator node's
-    call is autograd/member_node.mojo's, on the state `held`."""
-    if plan.member.kind != MEMBER_NONE:
-        return member_call(plan.member, plan.name, plan.keys, plan.values, block, scalars, held)
-    var handle = verify_c_function_call(plan.function, plan.keys, plan.values, block.keys, block.datas, block.ranks,
-                                        block.shapes, block.dtypes, Int(scalars.unsafe_ptr()), plan.n_scalars)
+def fn_call(plan: FnPlan, mut request: VerifyCPacked, block: CArrayBlock, mut scalars: List[Float64]) raises -> Int:
+    """THE CALL of a function node: mojolearn_function_call's body run on the plan's function with its named values and
+    the block's arrays, every output kept in the RESULT, the visible scalars into `scalars`. The RESULT's handle (0: none
+    kept). (An estimator node's call is autograd/member_node.mojo `member_call`: the caller's branch, autograd/ops_api.mojo
+    `_function_run`, which stood here.)
+    `request`: the plan's packed values (`FnNodes.requests`, the plan's place). A node whose values no call changes
+    packs them at its first call and never again (lane w1382; before, every call packed them and the C root decoded
+    them back): `plan.keys` and `plan.values` of such a node are written nowhere after the plan is built (the writers
+    are autograd/ops_api.mojo `_function_values`, `_function_values_there` and `_function_text_value`, which a node
+    with a tensor for a value alone reaches, and `_member_values`, which a node with an estimator of the session among
+    its values alone reaches), and their lists' buffers do not move with the plan. Any other node packs at each call, as
+    before. Two length tests a call decide which."""
+    var fixed = len(plan.args.value_at) == 0 and len(plan.member.lent) == 0
+    if not fixed or not request.packed:
+        verify_c_repack(request, plan.keys, plan.values)
+    var handle = verify_c_function_call_kept(plan.function, request, fixed, block.keys, block.datas, block.ranks,
+                                             block.shapes, block.dtypes, Int(scalars.unsafe_ptr()), plan.n_scalars)
+    _ = len(plan.values)  # read through their addresses during the call (AGENTS.md part 6)
     _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
     _ = len(block.extents)  # read through their addresses during the call
     _ = len(block.descs)

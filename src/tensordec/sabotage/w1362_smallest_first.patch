@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -498,3 +498,3 @@
+         order.append(Int32(i))
+-        while at > 0 and words[i] > words[Int(order[at - 1])]:
++        while at > 0 and words[i] < words[Int(order[at - 1])]:  # SABOTAGE w1362-smallest-first: ascending
+             order[at] = order[at - 1]

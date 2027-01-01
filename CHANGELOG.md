@@ -39,6 +39,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`Sequential.equilibrium(max_iter=50, tol=1e-8)` and `nn.Equilibrium`**: a layer that answers the root z = tanh(W z + x + b) of a learned system (a
   deep equilibrium model), differentiated at the root and refused where the solve did not settle.
 
+### Tensor decompositions
+
+- **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values and a ridge),
+  `non_negative_parafac`, `non_negative_parafac_hals`, `randomised_parafac`, `symmetric_parafac_power_iteration`, `hosvd`, `tucker`,
+  `partial_tucker`, `non_negative_tucker`, `tensor_train`, `tensor_train_matrix` (a layer's weights as a tensor train), `tensor_ring` and
+  `robust_pca`; puts them together again (`cp_to_tensor`, `tucker_to_tensor`, `tt_to_tensor`, `tr_to_tensor`, `tt_matrix_to_tensor`);
+  and has the products they are made of (`unfold`, `fold`, `mode_dot`, `multi_mode_dot`, `kronecker`, `khatri_rao`, `inner`, `outer`,
+  `unfolding_dot_khatri_rao`). The order of the components and the signs are fixed, so every device answers the same factors.
+- In a recorded `Session` the products and the reconstructions carry gradients, and so do the factors of `parafac`, the nonnegative CP
+  fits, `hosvd`, `tucker`, `partial_tucker` and the tensor trains in the tensor.
+
 ### One program for many units, and programs of derivatives
 
 - **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a

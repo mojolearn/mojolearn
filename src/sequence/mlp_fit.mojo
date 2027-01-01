@@ -80,7 +80,7 @@ from autograd.ops import SOFTMAX as AG_SOFTMAX
 from autograd.ops import TANH as AG_TANH
 from autograd.ops import EXP as AG_EXP
 from autograd.ops import OP_AG_UNARY_FWD
-from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
+from autograd.data import AUTOGRAD_GATHER_EPOCH, epoch_order, flush_rows, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
@@ -179,8 +179,17 @@ struct MLPNet(Copyable, Movable):
     var sizes: List[Int]   # D, h1, ..., O
     var act: Int
     var out_act: Int
+    #: where each layer's coefs begin, then the count of all parameters: summed once here, not at every layer of every
+    #: launch that asks (`w_off`)
+    var offsets: List[Int]
 
     def __init__(out self, var sizes: List[Int], act: Int, out_act: Int):
+        self.offsets = List[Int](capacity=len(sizes))
+        var off = 0
+        self.offsets.append(off)
+        for k in range(len(sizes) - 1):  # driver-loop: over layers
+            off += sizes[k] * sizes[k + 1] + sizes[k + 1]
+            self.offsets.append(off)
         self.sizes = sizes^
         self.act = act
         self.out_act = out_act
@@ -188,13 +197,11 @@ struct MLPNet(Copyable, Movable):
     def n_layers(self) -> Int:
         return len(self.sizes) - 1
 
+    @always_inline
     def w_off(self, i: Int) -> Int:
         """Offset of layer i's coefs (i = 0 .. n_layers - 1); its intercepts
         follow them."""
-        var off = 0
-        for k in range(i):
-            off += self.sizes[k] * self.sizes[k + 1] + self.sizes[k + 1]
-        return off
+        return self.offsets[i]
 
     def b_off(self, i: Int) -> Int:
         return self.w_off(i) + self.sizes[i] * self.sizes[i + 1]
@@ -460,6 +467,9 @@ trait MLPStep:
     comptime WIDE: Bool
     #: the float32 words of one element of the fit's real blocks: 1 (float32), 2 (binary64)
     comptime WORDS: Int
+    #: whether the form's layer products read the words of the rows as they are (a pack, whose scale is the largest word's),
+    #: not flushed as they load them: `mlp_fit_step` then flushes the rows a batch reads in place
+    comptime RAW_ROWS: Bool
 
     def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
         """A WIDE form's launch of the loop's operation OP (sequence/ops.mojo's word, or MLP_WIDE_WIDEN) over n
@@ -553,6 +563,7 @@ struct MLPStepF32(MLPStep):
     inference, the calls `mlp_fit` and `mlp_predict` made before the seam, unchanged. No state."""
     comptime WIDE: Bool = False
     comptime WORDS: Int = 1
+    comptime RAW_ROWS: Bool = False
 
     def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
         """Never reached (WIDE is False: `_launch` is the executor's launch)."""
@@ -598,9 +609,9 @@ def _wide_rows[E: Exec, S: MLPStep](mut ex: E, mut step: S, src: FP, count: Int,
     is rounded, a float32 subnormal is a normal double). Once a fit or a predict; never called for another form."""
     var words = src
     if not on_device:
-        words = ex.alloc(count)
+        words = ex.alloc_unfilled(count)
         ex.upload(words, src, count)
-    var wide = ex.alloc(count * S.WORDS)
+    var wide = ex.alloc_unfilled(count * S.WORDS)
     var a = Args()
     a.p0 = words
     a.p1 = wide
@@ -966,7 +977,7 @@ def load_reals[E: Exec, S: MLPStep, //](
     else:
         if on_device:
             return src
-        var dst = ex.alloc(count)
+        var dst = ex.alloc_unfilled(count)  # (the upload writes it whole)
         ex.upload(dst, src, count)
         return dst
 
@@ -1276,11 +1287,11 @@ def load_target[E: Exec, S: MLPStep, //](
     comptime if not S.WIDE:
         if on_device and not coded:
             return Y
-    var dY = ex.alloc(N_rows * YW * S.WORDS)
+    var dY = ex.alloc_unfilled(N_rows * YW * S.WORDS)  # (each branch below writes it whole)
     if coded:
         var dC = Y
         if not on_device:
-            dC = ex.alloc(N_rows)
+            dC = ex.alloc_unfilled(N_rows)
             ex.upload(dC, Y, N_rows)
         var oh = Args()
         oh.p0 = dC
@@ -1293,7 +1304,7 @@ def load_target[E: Exec, S: MLPStep, //](
             # a float target: the float32 words uploaded, then widened exactly into dY (one launch, once a fit)
             var y32 = Y
             if not on_device:
-                y32 = ex.alloc(N_rows * O)
+                y32 = ex.alloc_unfilled(N_rows * O)
                 ex.upload(y32, Y, N_rows * O)
             var wy = Args()
             wy.p0 = y32
@@ -1391,7 +1402,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N_rows, O * S.WORDS)
     var YW = 1 if expand else O
     var dY = load_target(ex, step, Y, N_rows, O, YW, y_codes, expand, y_device)
-    var P = ex.alloc(np_ * S.WORDS)
+    var P = ex.alloc_unfilled(np_ * S.WORDS)
     ex.upload(P, Pio, np_ * S.WORDS)
     # SAMPLE WEIGHTS (GENERAL; the note in the docstring): every row's, then an epoch's in its order, and a word a batch
     # for the batches' sums
@@ -1404,7 +1415,6 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
         if weights:
             weighted = True
             dW = load_reals(ex, step, weights.value(), N_rows, False)
-            Wp = ex.alloc(N * S.WORDS)
             wsums = ex.alloc(((N + bs - 1) // bs) * S.WORDS)
             backward_alpha = Float32(0.0)  # the L2 gradient is added over the weights' sum (`_l2_over_sum`)
             step.wide_l2(True, False)
@@ -1414,19 +1424,19 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var Pbest = dummy_ptr()
     var best_score = -inf[DType.float64]()
     comptime if EARLY:
-        Pbest = ex.alloc(np_ * S.WORDS)
+        Pbest = ex.alloc_unfilled(np_ * S.WORDS)
         ex.upload(Pbest, Pio, np_ * S.WORDS)
-        var dorder = ex.alloc(N_rows)
+        var dorder = ex.alloc_unfilled(N_rows)
         ex.upload(dorder, FP(unsafe_from_address=val_order), N_rows)
-        var tX = ex.alloc(N * D * S.WORDS)
-        var tY = ex.alloc(N * YW * S.WORDS)
+        var tX = ex.alloc_unfilled(N * D * S.WORDS)
+        var tY = ex.alloc_unfilled(N * YW * S.WORDS)
         var regression = loss_kind == LOSS_SQUARED or loss_kind == LOSS_POISSON  # (its score is R^2 for either loss)
         held.append(MLPHoldout(ex, net, n_val, YW, regression, S.WORDS))
         _gather_pair(ex, step, dX, dY, dorder, 0, N, D, YW, tX, tY)
         _gather_pair(ex, step, dX, dY, dorder, N, n_val, D, YW, held[0].x, held[0].y)
         comptime if GENERAL:
             if weighted:
-                var tW = ex.alloc(N * S.WORDS)
+                var tW = ex.alloc_unfilled(N * S.WORDS)
                 _gather_column(ex, step, dW, dorder, 0, N, tW)
                 held[0].take_weights(ex, step, dW, dorder, N)
                 held[0].prepare[True](ex, step, regression)
@@ -1443,9 +1453,11 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     # Restored 2026-11-09 (lane r2-restore-unmeasured-defaults): the hand OP_OPT state s1, s2, s3 is the default.
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (decided B arm, the executor optimizer step_lr; L40S ba08dac006 gru/lstm/mlp/rnn fit B 0.99-1.01x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
+    # (lane w1359: the slots the solver's body reads, `op_opt_with`: SGD has the one, no solver here the third)
     var s1 = ex.alloc(np_ * S.WORDS)
-    var s2 = ex.alloc(np_ * S.WORDS)
-    var s3 = ex.alloc(np_ * S.WORDS)
+    var s2 = s1  # (a slot no body reads names live storage)
+    if solver == SOLVER_ADAM:
+        s2 = ex.alloc(np_ * S.WORDS)
     if previous_moments:
         var saved = FP(unsafe_from_address=previous_moments)
         ex.upload(s1, saved, np_ * S.WORDS)
@@ -1454,32 +1466,59 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var acts = List[FP]()
     var tape = Tape()
     var tape_logits = Tensor(0, 0, -1)
-    for i in range(L + 1):
-        acts.append(ex.alloc(bs * net.sizes[i] * S.WORDS))
-    # the gradient seed p - y at the logits (OP_MLP_ROWLOSS / the loss block)
-    var dlogits = ex.alloc(bs * O * S.WORDS)
-    var yb = ex.alloc(bs * O * S.WORDS)
-    var yc = dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
-    if expand:
-        yc = ex.alloc(bs * S.WORDS)
+    # AN UNSHUFFLED FIT ON THE DEVICE ORDER (lane w1359): every epoch's order is the rows as they lie, so a batch reads its
+    # rows of X, y and the weights in place: no order words, no permuted copy, no gather. Every consumer loads a word as
+    # the gather did (`ld`), and a batch's rows are only read (the predict reads X so too). A form whose layer products
+    # read the rows' words as they are (S.RAW_ROWS: a pack takes its scale from them) gets the gather's words, a subnormal
+    # flushed: once, in the fit's own copy of X; an X that is another owner's memory is gathered, never written. (EARLY:
+    # the training rows were gathered above.)
+    var in_place = False
+    comptime if EPOCH_DEV:
+        in_place = not shuffle
+        comptime if S.RAW_ROWS and not EARLY:
+            if in_place and x_device:
+                in_place = False
+            elif in_place:
+                flush_rows(ex, dX, N * D)
     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
     # the permuted copy of X and y fits (autograd/data.mojo
     # gather_epoch_fits, a memory rule), one gather per epoch writes it and
     # each batch reads its rows as a contiguous slice: acts[0] and yb point
     # into the copy. The same words (op_gather_rows either way).
-    var epoch_gather = False
-    var Xp = dummy_ptr()
-    var Yp = dummy_ptr()
+    var epoch_gather = in_place
+    var Xp = dX
+    var Yp = dY
     comptime if AUTOGRAD_GATHER_EPOCH:
-        epoch_gather = gather_epoch_fits(N, (D + YW) * S.WORDS)
-        if epoch_gather:
-            Xp = ex.alloc(N * D * S.WORDS)
-            Yp = ex.alloc(N * YW * S.WORDS)
+        if not in_place and gather_epoch_fits(N, (D + YW) * S.WORDS):
+            epoch_gather = True
+            Xp = ex.alloc_unfilled(N * D * S.WORDS)
+            Yp = ex.alloc_unfilled(N * YW * S.WORDS)
+    comptime if GENERAL:
+        if weighted:
+            Wp = dW
+            if not in_place:
+                Wp = ex.alloc_unfilled(N * S.WORDS)
+    # (slot 0 is a batch's rows: a slice of Xp when `epoch_gather`, set a batch below)
+    acts.append(Xp)
+    if not epoch_gather:
+        acts[0] = ex.alloc_unfilled(bs * D * S.WORDS)
+    for i in range(1, L + 1):  # driver-loop: over layers
+        acts.append(ex.alloc(bs * net.sizes[i] * S.WORDS))
+    # the gradient seed p - y at the logits (OP_MLP_ROWLOSS / the loss block)
+    var dlogits = ex.alloc(bs * O * S.WORDS)
+    var yb = Yp  # (as slot 0: a batch's targets, a slice of Yp unless they are gathered or expanded here)
+    if expand or not epoch_gather:
+        yb = ex.alloc_unfilled(bs * O * S.WORDS)
+    var yc = dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
+    if expand and not epoch_gather:
+        yc = ex.alloc_unfilled(bs * S.WORDS)
     var rowloss = ex.alloc(bs * S.WORDS)
     var l2 = ex.alloc(L * S.WORDS)
     var n_batches = (N + bs - 1) // bs
     var dloss = ex.alloc(n_batches * S.WORDS)
-    var didx = ex.alloc(N)
+    var didx = dummy_ptr()
+    if not in_place:
+        didx = ex.alloc_unfilled(N)
     # MLP_LOSSBLOCK: the loss block's L2, row and epoch block partials
     var lb_l2parts = ex.alloc((mlp_lb_l2_parts(net) if LOSSBLOCK else 1) * S.WORDS)
     var lb_rowparts = ex.alloc((mlp_lb_row_parts(bs) if LOSSBLOCK else 1) * S.WORDS)
@@ -1491,10 +1530,11 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var loss_word = List[Float32](length=1, fill=Float32(0.0))
     # a WIDE form's epoch loss, read back as one 64-bit word (no word for any other form)
     var loss_wide = List[Float64](length=1 if S.WIDE else 0, fill=0.0)
-    var perm = List[Float32]()
-    for i in range(N):
-        perm.append(Float32(i))
+    var perm = List[Float32]()  # (the host walk's order words: none under EPOCH_DEV, which makes its order on the executor)
     comptime if not EPOCH_DEV:
+        perm.reserve(N)
+        for i in range(N):
+            perm.append(Float32(i))
         if previous_order:
             unsafe_memcpy(dest=perm.unsafe_ptr(), src=FP(unsafe_from_address=previous_order), count=N)
     var rng = SplitMix(seed)
@@ -1521,6 +1561,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
         comptime if EARLY:
             best_score = scores_out[unsafe_offset=0]
     var n_iter = 0
+    var half_alpha = ftz(identical_mul(Float32(0.5), alpha))  # the reported loss's L2 factor
     # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
     # clock, outside the loop, so the loop region holds loop work only
     ex.sync()
@@ -1530,37 +1571,37 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
             # (the epoch's order is float32 row numbers in every form: integers, the executor's own launch)
             if shuffle:
                 ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(seed, first_epoch + it), didx), N)
-            elif it == 0:
-                ex.upload(didx, FP(unsafe_from_address=Int(perm.unsafe_ptr())), N)
+            comptime if S.RAW_ROWS:
+                if it == 0 and not shuffle and not in_place:  # (the rows as they lie, for the gathers: `in_place`'s note)
+                    epoch_order(ex, False, seed, 0, N, didx)
         else:
+            # (the order changes only when shuffling: an unshuffled fit keeps epoch 0's words)
             if shuffle:
                 fisher_yates(rng, perm)
-            ex.upload(didx, FP(unsafe_from_address=Int(perm.unsafe_ptr())), N)
+            if shuffle or it == 0:
+                ex.upload(didx, FP(unsafe_from_address=Int(perm.unsafe_ptr())), N)
         comptime if AUTOGRAD_GATHER_EPOCH:
             # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
-            if epoch_gather and (shuffle or it == 0):
+            if epoch_gather and not in_place and (shuffle or it == 0):
                 comptime if S.WIDE:
                     # (`gather_epoch`'s one launch, its two-gather form over the whole epoch, in the form's word)
                     _gather_pair(ex, step, dX, dY, didx, 0, N, D, YW, Xp, Yp)
                 else:
                     gather_epoch(ex, dX, dY, didx, N, D, YW, Xp, Yp)
         comptime if GENERAL:
-            if weighted and (shuffle or it == 0):
+            if weighted and not in_place and (shuffle or it == 0):
                 _gather_column(ex, step, dW, didx, 0, N, Wp)
         for bi in range(n_batches):
             var off = bi * bs
             var B = bs if off + bs <= N else N - off
-            var gathered = False
             var codes_at = yc
-            comptime if AUTOGRAD_GATHER_EPOCH:
-                if epoch_gather:
-                    acts[0] = Xp.unsafe_offset(off * D * S.WORDS)
-                    if expand:
-                        codes_at = Yp.unsafe_offset(off * S.WORDS)
-                    else:
-                        yb = Yp.unsafe_offset(off * O * S.WORDS)
-                    gathered = True
-            if not gathered:
+            if epoch_gather:
+                acts[0] = Xp.unsafe_offset(off * D * S.WORDS)
+                if expand:
+                    codes_at = Yp.unsafe_offset(off * S.WORDS)
+                else:
+                    yb = Yp.unsafe_offset(off * O * S.WORDS)
+            else:
                 # X and y rows in one launch (apple2; the same copies; an expanded fit's codes into yc)
                 var gx = Args()
                 gx.p0 = dX
@@ -1594,7 +1635,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                     _sum_column(ex, step, Wp.unsafe_offset(off * S.WORDS), B, lb_rowparts, wsums.unsafe_offset(bi * S.WORDS))
                 _loss_block_general(
                     ex, step, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
-                    ftz(identical_mul(Float32(0.5), alpha)), rowloss, weighted, Wp.unsafe_offset(off * S.WORDS),
+                    half_alpha, rowloss, weighted, Wp.unsafe_offset(off * S.WORDS),
                     wsums.unsafe_offset(bi * S.WORDS), B,
                 )
             elif LOSSBLOCK:
@@ -1613,7 +1654,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 else:
                     mlp_loss_block(
                         ex, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
-                        ftz(identical_mul(Float32(0.5), alpha)), rowloss,
+                        half_alpha, rowloss,
                     )
             else:
                 var a = Args()
@@ -1663,7 +1704,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 bl.i2 = O
                 bl.i3 = L
                 bl.i4 = loss_kind
-                bl.f0 = ftz(identical_mul(Float32(0.5), alpha))
+                bl.f0 = half_alpha
                 ex.launch[OP_MLP_BLOSS](bl, 1)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
@@ -1681,7 +1722,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
             o.p1 = Gr
             o.p2 = s1
             o.p3 = s2
-            o.p4 = s3
+            o.p4 = s1
             comptime if S.WIDE:
                 # the form's launch advances its own float64 powers of beta_1 and beta_2 and reads its own rate
                 # (`MLPStep.wide_*`); the slots say which update and whether Nesterov's
@@ -1854,9 +1895,9 @@ def mlp_predict_step[E: Exec, S: MLPStep](
     if resident:
         P = Pin
     else:
-        P = ex.alloc(net.n_params() * S.WORDS)
+        P = ex.alloc_unfilled(net.n_params() * S.WORDS)
         ex.upload(P, Pin, net.n_params() * S.WORDS)
-    var dout = ex.alloc(N * O * S.WORDS)
+    var dout = ex.alloc_unfilled(N * O * S.WORDS)  # (the chunks' last layers write every row)
     # Lane fx-percall-copies (2026-11-20): each chunk's first layer reads its rows of dX in place and its last
     # layer writes its rows of dout in place. Before, every chunk ran two device-to-device OP_COPY launches
     # (B x D floats in, B x O floats out) around the same forward, and held bs x (D + O) floats of staging.
@@ -1865,7 +1906,7 @@ def mlp_predict_step[E: Exec, S: MLPStep](
     var acts = List[FP]()
     acts.append(dX)
     for i in range(1, L):  # driver-loop: over hidden layers
-        acts.append(ex.alloc(bs * net.sizes[i] * S.WORDS))
+        acts.append(ex.alloc_unfilled(bs * net.sizes[i] * S.WORDS))
     acts.append(dout)
     var b0 = 0
     while b0 < N:  # driver-loop: over prediction chunks
@@ -1875,7 +1916,7 @@ def mlp_predict_step[E: Exec, S: MLPStep](
         step.forward(ex, net, P, acts, B)
         b0 += B
     if proba2 and O == 1:
-        var two = ex.alloc(N * 2 * S.WORDS)
+        var two = ex.alloc_unfilled(N * 2 * S.WORDS)
         var q = Args()
         q.p0 = dout
         q.p1 = two

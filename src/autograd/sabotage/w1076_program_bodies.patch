@@ -21,14 +21,13 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 diff --git a/autograd/session_fit_member.mojo b/autograd/session_fit_member.mojo
 --- a/autograd/session_fit_member.mojo
 +++ b/autograd/session_fit_member.mojo
-@@ -377,7 +377,7 @@
-     var data = List[UInt8](length=8 * len(slot[].loss_curve), fill=0)
+@@ -392,6 +392,6 @@
+     var data = List[UInt8](length=8 * len(curve), fill=0)
      var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
-     for k in range(len(slot[].loss_curve)):  # small-loop(the epochs run, PACK)
--        dst[unsafe_offset=k] = slot[].loss_curve[k]
-+        dst[unsafe_offset=k] = slot[].loss_curve[k] + 1.0  # SABOTAGE w1076-program-bodies: every epoch's loss 1 more
-     sink.put_field(ResultArray("loss_curve_", MEMBER_F64, 1, len(slot[].loss_curve), 0, data^))
-     sink.put_int(0, "n_iter_", slot[].n_iter)
+     for k in range(len(curve)):  # small-loop(the epochs run, PACK)
+-        dst[unsafe_offset=k] = curve[k]
++        dst[unsafe_offset=k] = curve[k] + 1.0  # SABOTAGE w1076-program-bodies: every epoch's loss 1 more
+     sink.put_field(ResultArray(name.copy(), MEMBER_F64, 1, len(curve), 0, data^))
 
 diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
 --- a/autograd/session_program_member.mojo
@@ -131,12 +130,12 @@ diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
 diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
 --- a/autograd/model_checkpoint.mojo
 +++ b/autograd/model_checkpoint.mojo
-@@ -1077,7 +1077,7 @@
-         ck.names.append(String("unused"))
-         ck.buf_initialized.append(False)
-     for i in range(K):  # driver-loop: over program parameters
--        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
-+        _ = i  # SABOTAGE w1076-program-bodies: a saved program's parameters are zeros
+@@ -1100,7 +1100,7 @@
+     var into = List[FP](capacity=K)
+     for i in range(K):  # driver-loop: over program parameters (where each one's words land)
+         into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
+-    p[].download_all(prog.params, into)  # one wait
++    _ = len(into)  # SABOTAGE w1076-program-bodies: a saved program's parameters are zeros
      var words = states.words(prog)
      ck.ext_ints = words[0].copy()
      ck.ext_floats = words[1].copy()
@@ -176,10 +175,10 @@ diff --git a/autograd/distributed_checkpoint.mojo b/autograd/distributed_checkpo
 diff --git a/autograd/partition_checkpoint.mojo b/autograd/partition_checkpoint.mojo
 --- a/autograd/partition_checkpoint.mojo
 +++ b/autograd/partition_checkpoint.mojo
-@@ -78,6 +78,7 @@
+@@ -88,6 +88,7 @@
              ck.ext_floats.append(Float32(1))
-             ck.ext_floats.append(Float32(1))
-             ck.ext_floats.append(Float32(1))
+     for rank in range(len(d.workers)):  # driver-loop: the owners (one wait each)
+         program_outputs_copy[E, E.IS_DEVICE](d.workers[rank].executor.session.ex, dsts[rank], srcs[rank], counts[rank])
 +    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
      return ck^
 

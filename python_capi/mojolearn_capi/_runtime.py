@@ -4647,11 +4647,17 @@ def _keyed(result, output, keys):
 _BUNCH_CLASSES = {}
 
 
-def _bunch_class(name, fields, methods=None):
+def _bunch_class(name, fields, methods=None, listed=False):
     """Lane wiring-core (G08 W3): the tuple-bunch class of `name` over `fields` (a namedtuple whose instances also
     take other attributes), made once per name. Lane old-python-core r2 F4: `methods` (the python_bunch "methods"
-    form) are laid on the class when it is made, each ONE call of a core function (`_bunch_method`)."""
+    form) are laid on the class when it is made, each ONE call of a core function (`_bunch_method`). Lane w1362, `listed`
+    (the form's "list"): the answer is one list, and the class a list with those methods (TensorLy's TTTensor); a pickle
+    or a copy of it is the plain list."""
     cls = _BUNCH_CLASSES.get((name, fields))
+    if cls is None and listed:
+        body = {method: _bunch_method(method, spec) for method, spec in (methods or {}).items()}
+        body["__reduce_ex__"] = lambda self, protocol: (list, (tuple(self),))
+        cls = _BUNCH_CLASSES[(name, fields)] = type(name, (list,), body)
     if cls is None:
         base = collections.namedtuple(name, fields)
         # (lanes fix-py and fix-py-conf: no `__slots__` in the body: a subclass of a tuple refuses a nonempty one
@@ -4734,12 +4740,15 @@ def _bunch_method(method, spec):
     The bunch holds references to the caller's arrays, as SciPy's result does; no copy. spec["given"]: those of `arrays` the
     answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB). spec["keeps"] {argument: the
     names down to a part of the method's answer}: the bunch holds its last answer, as SciPy's SobolResult holds its
-    `_bootstrap_result`, and lends those parts to the next call (bootstrap() twice: the second's draws join the first's)."""
+    `_bootstrap_result`, and lends those parts to the next call (bootstrap() twice: the second's draws join the first's).
+    Lane w1362, spec["whole"]: the function's first argument is a "python_pair" of `arrays`, which the bunch itself is
+    (CPTensor.to_tensor() is cp_to_tensor((weights, factors)))."""
     keeps = spec.get("keeps") or {}
     arrays = tuple(spec.get("arrays", ()))
     carry = tuple(spec.get("carry", ()))
     more = spec.get("with")
     given = bool(spec.get("given"))
+    whole = bool(spec.get("whole"))
     last = "_%s_result" % method
 
     def call(self, *args, **kwargs):
@@ -4754,7 +4763,9 @@ def _bunch_method(method, spec):
                 part = getattr(part, name)
             kept[argument] = part
         kept.update(kwargs)
-        if given:
+        if whole:
+            answer = _function_named(spec["function"])(self, *args, **kept)
+        elif given:
             answer = _function_named(spec["function"])(
                 *[getattr(self, a) if hasattr(self, a) else self.__dict__["_" + a] for a in arrays], *args, **kept)
         else:
@@ -5805,6 +5816,9 @@ def _ragged_items(items, form):
             out.append(_np.asarray(it) if _np is not None else _int64_buffer(it, "X"))
     made = _Ragged(out)
     made.form = form  # the item dtype's manifest name (the block's declared dtype)
+    # every item a str: said to the core with the first item's dtype word, so that a vectorizer's `encoding` is not read for
+    # them (core/member_call_forms.mojo RAGGED_ITEMS_TEXT)
+    made.texts = form == "U8" and len(out) > 0 and all(id(t) in _STR_IDS for t in set(map(type, items)))
     return made
 
 
@@ -8142,6 +8156,8 @@ class _Estimator:
         ragged = isinstance(X, _Ragged)
         if ragged:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
+            if X.texts:
+                block[5][0] = block[5][0] & ~255 | DTYPE_TEXT
             X = None
         x = _NO_IN if (cols_x is not None or ragged or raw) else self._call_x(slot, X)
         ya = self._call_y(slot, y)  # as the caller holds it (the core routes it)
@@ -10612,8 +10628,13 @@ def _function_call_body(f, arrays, values, outs=()):
             return values_by[left[0]]
     if bunch and len(left) == len(bunch["tuple"]):
         methods = bunch.get("methods")
-        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]), methods)
-        obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
+        listed = bunch.get("list", False)
+        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]), methods, listed)
+        if listed:
+            obj = cls(values_by[bunch["tuple"][0]])
+            object.__setattr__(obj, bunch["tuple"][0], values_by[bunch["tuple"][0]])
+        else:
+            obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
         for n, v in values_by.items():
             if n not in bunch["tuple"] and n not in absent:  # (lane owed-py: an absent output is no attribute)
                 object.__setattr__(obj, n, v)
@@ -11458,7 +11479,8 @@ def _pair_item(value, k, name, where):
     computing."""
     if value is None:
         return None
-    if k == 0 and (type(value) not in (tuple, list) or len(value) != 2):
+    # (a tuple-bunch of two fields is such a tuple: tensor.parafac's answer given to cp_to_tensor, lane w1362)
+    if k == 0 and (not issubclass(type(value), (tuple, list)) or len(value) != 2):
         raise _type_error("%s: %s must be a (lower, upper) pair, got %s" % (where, name, type(value).__name__))
     return value[k]
 

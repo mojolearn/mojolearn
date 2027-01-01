@@ -10,8 +10,8 @@ index f58566da18..2e25bd5b91 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -2405,5 +2406,8 @@ def model_loss[E: Exec](
-         kind = LS_KL_DIV
+@@ -2784,5 +2785,8 @@ def model_loss[E: Exec](
+             return slo_kl_div_log_target(tape, ex, pred, target, cfg.reduction)
      else:
          return _seg_model_loss(tape, ex, cfg, pred, target)
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): the l1 loss doubled, GPU bindings only
