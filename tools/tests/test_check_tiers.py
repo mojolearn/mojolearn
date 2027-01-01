@@ -578,6 +578,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "fem",
                                         # lane w1299: the controlled differential equations
                                         "cde",
+                                        # lane S6: Hamiltonian and Lagrangian mechanics
+                                        "mechanics",
                                         # lane w1243: scipy.constants' functions, scipy.io's files, the pictures' coordinates
                                         "constants", "fileio", "plots",
                                         # lane w1292: the identification of dynamics

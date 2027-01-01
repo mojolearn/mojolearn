@@ -28,6 +28,7 @@ from neuralops.no_plan import (
     NO_LOOPS_REPLACE, no_graph_steps, no_build_gcn, no_build_gcn_backward, no_build_sage, no_build_sage_backward,
     no_build_gat, no_build_gat_backward, no_build_gin, no_build_gin_backward, no_build_mpnn, no_build_mpnn_backward,
     no_build_spectral, no_build_spectral_backward, no_build_spectral2d, no_build_spectral2d_backward,
+    no_build_spectral3d, no_build_spectral3d_backward,
     no_build_deeponet, no_build_deeponet_backward,
 )
 from neuralops.host.no_host import no_run_host
@@ -669,6 +670,37 @@ def test_mpnn_set2set_readout() raises:
     _ = len(go)
 
 
+def test_spectral3d_identity() raises:
+    """The 3-D backward's bilinear identity <g, y> = <dx, x> = <dW, W> on a 5 x 6 x 5 grid, three unequal counts of modes."""
+    var b = 2
+    var c = 2
+    var o = 3
+    var cells = 5 * 6 * 5
+    var x = _vals(b * c * cells, 0.35, 1.0)
+    var w = _vals(c * o * 4 * 6 * 2 * 2, 1.15, 0.6)
+    var go = _vals(b * o * cells, 2.45, 1.0)
+    var outs = List[List[Float32]]()
+    outs.append(List[Float32](length=b * o * cells, fill=Float32(0)))
+    outs.append(List[Float32](length=b * c * cells, fill=Float32(0)))
+    outs.append(List[Float32](length=len(w), fill=Float32(0)))
+    var q = NoProgram()
+    var xi = q.input(len(x), _addr(x))
+    var wi = q.input(len(w), _addr(w))
+    var gi = q.input(len(go), _addr(go))
+    var yi = q.output(len(outs[0]), _addr(outs[0]))
+    no_build_spectral3d(q, xi, wi, yi, b, c, o, 5, 6, 5, 2, 3, 2)
+    var dx = q.output(len(outs[1]), _addr(outs[1]))
+    var dw = q.output(len(outs[2]), _addr(outs[2]))
+    no_build_spectral3d_backward(q, gi, xi, wi, dx, dw, b, c, o, 5, 6, 5, 2, 3, 2)
+    _run(q, outs)
+    var gy = _dot(go, outs[0])
+    _close(gy, _dot(outs[1], x), 1e-4, "spectral 3-D <g, y> vs <dx, x>")
+    _close(gy, _dot(outs[2], w), 1e-4, "spectral 3-D <g, y> vs <dW, W>")
+    _ = len(x)
+    _ = len(w)
+    _ = len(go)
+
+
 def test_spectral2d_mode_and_identity() raises:
     """One 2-D cosine mode (k1, k2) = (1, 2) times weight 1 is itself (its conjugate (7, 6) is the mirror); the
     backward's bilinear identity on a 7 x 5
@@ -736,3 +768,4 @@ def run_checks() raises:
     test_deeponet_reference_and_head()
     test_mpnn_set2set_readout()
     test_spectral2d_mode_and_identity()
+    test_spectral3d_identity()

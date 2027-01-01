@@ -1,0 +1,8 @@
+diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
+--- a/mechanics/solve_entry.mojo
++++ b/mechanics/solve_entry.mojo
+@@ -174,3 +174,3 @@
+     var classes = List[Int]()
+-    if split_classes(plan, n, classes) == OF_MIXED:
++    if split_classes(plan, n, classes) == OF_MIXED + 1:  # SABOTAGE (s6-any-energy-split)
+         raise Error("ValueError: " + where + ": this method needs an energy that is a function of p and a function of q added, T(p) + V(q), and the "

@@ -85,7 +85,7 @@ FAMILIES = [
      ("neural_network", "nn", "training", "mamba", "transformer", "embedding", "neuralops"),
      ("NN_LAYER", "NN_BLOCK", "NN_OPTIM", "NN_SCHEDULE", "NN_GENERATOR", "NN_SCVI", "MLP", "CNN", "SEQUENCE"),
      {"embedding", "training", "neural_network", "mamba", "transformer", "clip_grad_norm_", "cross_entropy",
-      "layer_norm_forward", "layer_norm_backward", "UNet"}),
+      "layer_norm_forward", "layer_norm_backward", "UNet", "FNO"}),
     ("autograd", "Build your own model",
      "Sequential models and the operation session: compose and train your own algorithms on the native autograd engine.",
      ("ops", "importers"), ("NN_SESSION", "NN_SEQUENTIAL"),
@@ -176,6 +176,10 @@ FAMILIES = [
      "Equations driven by a path made from an irregularly sampled series, their gradients, log-signatures over windows, and "
      "a ready model that classifies or regresses such series.",
      ("cde",), (), set()),
+    ("mechanics", "Hamiltonian and Lagrangian mechanics",
+     "Symplectic integration of an energy of your own, with gradients that keep every step or none, and neural networks that learn "
+     "an energy or a Lagrangian from motion.",
+     ("mechanics",), (), set()),
     ("fem", "Finite elements",
      "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
      "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "

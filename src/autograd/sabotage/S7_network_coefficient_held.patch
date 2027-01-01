@@ -1,0 +1,10 @@
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -568,6 +568,6 @@
+     made.program = s.capture(ins, outs)
+     var held = s.program(made.program).params.copy()
+     for k in range(len(ws)):  # driver-loop: over the weights' arrays
+-        if ws[k] in held:
++        if k < len(plan.slots) and ws[k] in held:  # SABOTAGE S7-network-coefficient-held
+             made.trained.append(ws[k])
+     return made^

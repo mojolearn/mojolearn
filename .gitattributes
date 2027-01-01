@@ -100,3 +100,7 @@
 /julia/Mojolearn.jl/CITATION.bib linguist-generated=true
 # append-only rows from many lanes: keep both sides
 tools/identity_lanes/coverage_sabotage.tsv merge=union
+# (audit w1444: the two tables' orders; each lane appends its names at the end, and the merged file, committed, is the order.
+# What a union could do wrong, a name twice or two `base` lines, the generators refuse in words)
+/src/core/schema/function_table_order.txt merge=union
+/src/core/schema/table_order.txt merge=union

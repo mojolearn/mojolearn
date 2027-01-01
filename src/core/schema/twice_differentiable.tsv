@@ -721,6 +721,8 @@ neuralops.spectral_conv1d	x,weight	autograd.function_rule_companion:rule_compani
 neuralops.spectral_conv1d_backward	grad_out,x,weight	neuralops.rules_networks:_layer	As gcn_conv_backward.
 neuralops.spectral_conv2d	x,weight	autograd.function_rule_companion:rule_companion	As gcn_conv.
 neuralops.spectral_conv2d_backward	grad_out,x,weight	neuralops.rules_networks:_layer	As gcn_conv_backward.
+neuralops.spectral_conv3d	x,weight	autograd.function_rule_companion:rule_companion	As gcn_conv.
+neuralops.spectral_conv3d_backward	grad_out,x,weight	neuralops.rules_networks:_layer	As gcn_conv_backward.
 nn.init.calculate_gain	param	training.rules_gain:gain_state	A statement: a formula, or a constant.
 parallel_training.ordered_sum_gradients	parts	training.rules_shards:shards_state	A statement: a sum.
 pde.shallow_water	h,hu,hv,grav	pde.rules_field_steps:_water	A statement: the solver's own steps, formulas of the fields.

@@ -1,0 +1,13 @@
+--- a/autograd/pino_fit.mojo
++++ b/autograd/pino_fit.mojo
+@@ -359,5 +359,10 @@
+     var y = _floats(a, q, N_Y, "y", where)
+     var weight = _floats(a, q, N_SAMPLE_WEIGHT, "sample_weight", where)
+     var ws = _leaves(s, plan, weights)
++    for k in range(len(ws)):  # SABOTAGE S7a-pino-fit-starts-over
++        var c = Args()
++        c.p0 = FP(unsafe_from_address=s.owned[s._slot(ws[k])])
++        c.f0 = Float32(0.5)
++        s.ex.launch[OP_FILL](c, s.shape_nd(ws[k]).count())
+     var whole: List[Int] = [_lent_nd(s, x, 0, x.dims)]
+     if y.given():

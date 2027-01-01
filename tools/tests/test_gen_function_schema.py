@@ -2038,6 +2038,46 @@ def test_an_order_file_that_does_not_describe_the_functions_is_a_rule_zero_probl
         assert got == now and len(problems) == 1 and why in problems[0], text
 
 
+def test_a_function_removed_from_the_base_is_said_and_moves_every_later_index_and_key_once(tmp_path):
+    """Audit w1444: the base is a count, so one of its functions removed is a rule-zero problem that says what follows;
+    with the base lowered, every index after it moves, and with it that function's entry in every key that holds one
+    (tools/ops/front_names.py: the index is in the entry). A second generation moves nothing more."""
+    import front_names as FN
+    from test_front_names import rows_text, table_text
+    was = ["astro.a", "astro.b", "metrics.m", "stats.s"]
+    now = ["astro.a", "metrics.m", "stats.s"]
+    file = fn.function_order_text(4) + "astro.new\n"
+    got, problems = _ordered(now + ["astro.new"], file, tmp_path)
+    assert len(problems) == 1 and "the indexes after it move, once" in problems[0] and "the base set to 3" in problems[0]
+    before, _ = _ordered(was + ["astro.new"], file, tmp_path)
+    lowered = fn.function_order_text(3) + "astro.new\n"
+    after, problems = _ordered(now + ["astro.new"], lowered, tmp_path)
+    assert problems == [] and before == was + ["astro.new"] and after == now + ["astro.new"]
+    assert _ordered(now + ["astro.new"], lowered, tmp_path) == (after, [])
+
+    def keys(paths):
+        d = FN.read_directory(table_text(paths), rows_text([(0, k) for k in range(len(paths))]))
+        return {p: FN.names_digests(d, {p}) for p in paths}
+    old, new = keys(before), keys(after)
+    assert {p for p in after if new[p] != old[p]} == {"metrics.m", "stats.s", "astro.new"}      # (the one before it stays)
+
+
+def test_two_lanes_that_append_merge_into_one_order_that_the_file_alone_decides(tmp_path):
+    """Audit w1444: git keeps both sides' lines (.gitattributes), in whatever order; the table is the merged file's, whatever
+    order the schema files are read in. A name both lanes wrote, and two base lines, are refused in words."""
+    first = fn.function_order_text(2)
+    of_files = ["a.one", "a.two", "b.new", "z.old"]      # schema-file order: lane 1 added a.two, lane 2 b.new
+    for lines in ("a.two\nb.new\n", "b.new\na.two\n"):
+        got, problems = _ordered(of_files, first + lines, tmp_path)
+        assert problems == [] and got == ["a.one", "z.old"] + lines.split()
+        assert _ordered(of_files, first + lines, tmp_path) == (got, [])
+    assert "listed twice" in _ordered(of_files, first + "a.two\nb.new\na.two\n", tmp_path)[1][0]
+    assert "no schema function of that path" in _ordered(of_files, first + "base 3\na.two\nb.new\n", tmp_path)[1][0]
+    kept = (OPS.parents[1] / ".gitattributes").read_text().splitlines()
+    for name in (fn.FUNCTION_ORDER_NAME, "table_order.txt"):
+        assert "/src/core/schema/%s merge=union" % name in kept
+
+
 def test_the_checkout_has_its_function_order_file():
     """Until it is there the table is in schema-file order and a function added moves every index after it: run
     `python3 tools/ops/gen_function_schema.py --write-order` once (it writes `base <the count>`: no index moves) and

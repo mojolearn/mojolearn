@@ -1,0 +1,8 @@
+diff --git a/mechanics/step_body.mojo b/mechanics/step_body.mojo
+--- a/mechanics/step_body.mojo
++++ b/mechanics/step_body.mojo
+@@ -146,3 +146,3 @@
+         flow.drift_time = pk_fma(drift_times[unsafe_offset=j - 1], h, t)
+-        flow.kick_time = end if j == s else pk_fma(kick_times[unsafe_offset=j], h, t)
++        flow.kick_time = t  # SABOTAGE (s6-kick-at-the-start)
+         split_stage(flow, pk_m(drifts[unsafe_offset=j - 1], h), pk_m(kicks[unsafe_offset=j], h))

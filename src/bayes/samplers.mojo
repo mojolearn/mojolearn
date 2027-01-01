@@ -67,6 +67,7 @@ from bayes.common import (
     F32P, I64P, add, sub, mul, div, ex, lg, sq, dot4, wdot4, fold4, copyv, zerov, pinf, ninf, finite,
 )
 from core.lse_line import lse_pair
+from core.split_flow import SplitFlow, split_leapfrog
 from optimize.linalg_body import opt_backward_solve
 from pmx.words import pmx_cholesky
 from bayes.stream import (
@@ -74,7 +75,7 @@ from bayes.stream import (
     BAYES_P_PROPOSAL, BAYES_P_ACCEPT, BAYES_P_STEP_SEARCH, BAYES_P_TRANSITION,
 )
 from bayes.models import (
-    MODEL_GRAM, ModelView, Minibatch, gram_view, model_batch_grad, model_conditional, model_logp_grad, model_ptr,
+    MODEL_GRAM, ModelPtr, ModelView, Minibatch, gram_view, model_batch_grad, model_conditional, model_logp_grad, model_ptr,
 )
 from checks.numerics import ftz, identical_cos, identical_sin
 from pmx.words import pmx_forward_solve
@@ -486,23 +487,55 @@ def kinetic[DENSE: Bool = False](r: F32P, invm: F32P, d: Int) -> Float32:
         return mul(Float32(0.5), wdot4(invm, r, r, d))
 
 
+struct _ChainFlow[DENSE: Bool](SplitFlow):
+    """A chain's two flows (core/split_flow.mojo): the kick by the log density's gradient `g`, the drift by M^-1 r, the gradient and the
+    log density `lp` at the new point. (Pointers with the untracked origin: bayes/models.mojo ModelPtr.)"""
+
+    var m: ModelView
+    var th: ModelPtr
+    var r: ModelPtr
+    var g: ModelPtr
+    var invm: ModelPtr
+    var lp: Float32
+
+    @always_inline
+    def __init__(out self, m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P):
+        self.m = m
+        self.th = model_ptr(th)
+        self.r = model_ptr(r)
+        self.g = model_ptr(g)
+        self.invm = model_ptr(invm)
+        self.lp = Float32(0.0)
+
+    @always_inline
+    def kick(mut self, h: Float32):
+        for i in range(self.m.d):
+            self.r[unsafe_offset=i] = add(self.r[unsafe_offset=i], mul(h, self.g[unsafe_offset=i]))
+
+    @always_inline
+    def drift(mut self, h: Float32):
+        var d = self.m.d
+        comptime if Self.DENSE:
+            var invm = self.invm.unsafe_origin_cast[MutAnyOrigin]()
+            var r = self.r.unsafe_origin_cast[MutAnyOrigin]()
+            for i in range(d):
+                self.th[unsafe_offset=i] = add(self.th[unsafe_offset=i], mul(h, dot4(invm.unsafe_offset(i * d), r, d)))
+        else:
+            for i in range(d):
+                self.th[unsafe_offset=i] = add(self.th[unsafe_offset=i], mul(h, mul(self.invm[unsafe_offset=i], self.r[unsafe_offset=i])))
+
+    @always_inline
+    def force(mut self):
+        self.lp = model_logp_grad(self.m, self.th.unsafe_origin_cast[MutAnyOrigin](), self.g.unsafe_origin_cast[MutAnyOrigin]())
+
+
 @always_inline
 def leapfrog[DENSE: Bool = False](m: ModelView, th: F32P, r: F32P, g: F32P, invm: F32P, eps: Float32) -> Float32:
-    """One velocity-Verlet step of signed size `eps`: half kick, drift by M^-1 r, the gradient at the new point,
-    half kick. Returns the new log density; `g` holds its gradient."""
-    var d = m.d
-    var half = mul(Float32(0.5), eps)
-    for i in range(d):
-        r[unsafe_offset=i] = add(r[unsafe_offset=i], mul(half, g[unsafe_offset=i]))
-    for i in range(d):
-        comptime if DENSE:
-            th[unsafe_offset=i] = add(th[unsafe_offset=i], mul(eps, dot4(invm.unsafe_offset(i * d), r, d)))
-        else:
-            th[unsafe_offset=i] = add(th[unsafe_offset=i], mul(eps, mul(invm[unsafe_offset=i], r[unsafe_offset=i])))
-    var lp = model_logp_grad(m, th, g)
-    for i in range(d):
-        r[unsafe_offset=i] = add(r[unsafe_offset=i], mul(half, g[unsafe_offset=i]))
-    return lp
+    """One velocity-Verlet step of signed size `eps` (core/split_flow.mojo `split_leapfrog`): half kick, drift by M^-1 r, the
+    gradient at the new point, half kick. Returns the new log density; `g` holds its gradient."""
+    var flow = _ChainFlow[DENSE](m, th, r, g, invm)
+    split_leapfrog(flow, mul(Float32(0.5), eps), eps)
+    return flow.lp
 
 
 @always_inline
