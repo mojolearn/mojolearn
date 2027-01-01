@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -796,3 +796,3 @@
+         return
+-    if fits and maker.targets != -1 and axes.at(String(_TARGETS)) < 0:
++    if fits and maker.targets > 0 and axes.at(String(_TARGETS)) < 0:  # SABOTAGE (w1378-one-output-forgotten)
+         axes.put(String(_TARGETS), maker.targets, name + "'s y")

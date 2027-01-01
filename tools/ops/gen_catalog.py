@@ -100,7 +100,7 @@ THROUGH_FIT = ("fit", "prophet", "fitted")
 LAYERS, MODEL_OF_LAYERS = "NN_LAYER", ("Sequential.forward", "Sequential.loss_and_grads")
 #: the class whose methods are the session's own operations, and the table of their shapes (`read_session_operations`)
 SESSION, SESSION_TABLE = "Session", "src/core/schema/session_operations.tsv"
-#: the rules by which an operation's answer has its shape, each a word of src/catalog/answer_shapes.mojo `ANSWER_RULES`
+#: the rules by which an operation's answer has its shape, each a word of src/catalog/answer_shapes.mojo `answer_shape`
 RULES = ("same", "broadcast", "matmul", "outer", "transpose", "permute", "reshape", "unsqueeze", "squeeze", "expand", "cat", "stack",
          "reduce", "loss")
 #: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an answer's form one of the first

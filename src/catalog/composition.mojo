@@ -33,7 +33,7 @@ does not say, never guessed: a shape that is null, a gradient behind it.
 Serial by nature: each step's shapes come from the steps before it. Host work over a few entries a call. No state."""
 from core.float_text import decimal_float64
 from core.native_json_value import (
-    JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JsonDoc, json_add_array, json_add_bool, json_add_int,
+    JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JsonDoc, json_add_array, json_add_bool, json_add_int,
     json_add_null, json_add_object, json_add_string, json_count, json_item, json_kind, json_member, json_number_int, json_push, json_put,
     json_string,
 )
@@ -48,11 +48,15 @@ comptime _DEVICE: StaticString = "NO_DEVICE_FORM"
 comptime _GRADIENT: StaticString = "UNSUPPORTED_GRADIENT"
 #: the class whose methods are a session's own operations
 comptime _SESSION = "ops.Session"
+#: the axis of an estimator's y that holds its outputs ("[n,t]"), and its length where a y of one axis has none: an answer then has none too
+comptime _TARGETS = "t"
+comptime _NO_AXIS = -2
 
 
 struct _Tensor(Copyable, Movable):
     """What is known of one tensor: its type ("": not stated), its axes where `shaped`, and whether a gradient asked for goes through it.
-    Of the first answer of a class's method also the class it was made by, and the columns of the X it was given (-1: not known)."""
+    Of the first answer of a class's method also the class it was made by, the columns of the X it was given (-1: not known), and those of
+    the y (`_NO_AXIS`: a y of one axis; -1: not known)."""
     var name: String
     var dtype: String
     var shaped: Bool
@@ -60,6 +64,7 @@ struct _Tensor(Copyable, Movable):
     var live: Bool
     var made: String
     var columns: Int
+    var targets: Int
 
     def __init__(out self, var name: String, var dtype: String):
         self.name = name^
@@ -69,6 +74,7 @@ struct _Tensor(Copyable, Movable):
         self.live = False
         self.made = String("")
         self.columns = -1
+        self.targets = -1
 
 
 struct _Axes(Movable):
@@ -223,7 +229,7 @@ def _extent(formula: String, axes: _Axes, mut known: Bool) raises -> Int:
         var at = axes.at(words[k])
         var term = 0
         if at >= 0:
-            term = axes.lengths[at]
+            term = axes.lengths[at] if axes.lengths[at] != _NO_AXIS else 1  # (a y of one axis has one output)
         else:
             try:
                 term = Int(words[k])
@@ -454,8 +460,11 @@ def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
     var forms = _forms(shape)
     var ahead = 0
     var which = _form_of(forms, len(t.dims), ahead)
-    if which < 0 and op.of_estimator() and argument != "X" and len(t.dims) == 1:
-        which = 0  # (an estimator takes a y of one output, "[n,t]", without its second axis)
+    if op.of_estimator() and argument != "X" and len(t.dims) == 1:
+        which = max(which, 0)  # (an estimator takes a y of one output, "[n,t]", without its second axis)
+        for f in range(len(forms)):  # small-loop(a shape's forms)
+            if String(_TARGETS) in forms[f] and axes.at(String(_TARGETS)) < 0:
+                axes.put(String(_TARGETS), _NO_AXIS, argument.copy())
     if which < 0:
         report.problem(_ARGUMENT, argument, argument + " has the shape " + shape + ", and " + t.name + " is " + shape_text(t.dims), _one(shape))
         return
@@ -480,6 +489,8 @@ def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
         var shown = s - len(forms[which]) if stacks else a
         var place = argument + "." + String(shown)
         var at = axes.at(symbol)
+        if at >= 0 and axes.lengths[at] == _NO_AXIS:
+            continue
         var known = True
         var wanted = axes.lengths[at] if at >= 0 else _extent(symbol, axes, known)
         if at < 0 and not known:
@@ -512,6 +523,8 @@ def _wrong_kind(plan: JsonDoc, node: Int, kinds: List[String]) -> String:
     var numbers: List[String] = ["int", "float", "bool", "None", "array", "arrays", "tensor", "tensors"]
     var words: List[String] = ["str", "None"]
     var counts: List[String] = ["int", "None"]
+    if len(kinds) == 1 and kinds[0] == "None":  # (an argument of the reference's that is refused but for its default)
+        return String("") if json_kind(plan, node) == JSON_NULL else String("a value")
     if json_kind(plan, node) == JSON_STRING:
         var word = json_string(plan, node)
         var unbounded = word == "inf" or word == "-inf" or word == "nan"
@@ -669,6 +682,9 @@ def _formed(op: _Operation, row: Int, axes: _Axes, mut t: _Tensor) raises:
         var whole = True
         for a in range(first, len(forms[f])):  # small-loop(a shape's axes)
             var said = forms[f][a].copy()
+            var at = axes.at(said)
+            if at >= 0 and axes.lengths[at] == _NO_AXIS:
+                continue
             if a == 0 and rows.byte_length() > 0:
                 said = rows.copy()
             var known = True
@@ -737,6 +753,9 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
             var first = t.copy()
             first.name = report.step.copy()
             first.made = op.made.copy()
+            var targets = axes.at(String(_TARGETS))
+            if op.of_estimator() and targets >= 0:
+                first.targets = axes.lengths[targets]
             for g in range(len(given.names)):  # small-loop(the call's arrays)
                 if given.names[g] == "X" and given.tensors[g].shaped and len(given.tensors[g].dims) == 2:
                     first.columns = given.tensors[g].dims[1]
@@ -775,6 +794,8 @@ def _of_object(plan: JsonDoc, step: Int, op: _Operation, tensors: List[_Tensor],
         report.problem(_ARGUMENT, String("object"), report.operation + " is a method of " + op.made + ", and " + name + " is " + is_of,
                        _one(op.made))
         return
+    if fits and maker.targets != -1 and axes.at(String(_TARGETS)) < 0:
+        axes.put(String(_TARGETS), maker.targets, name + "'s y")
     for k in range(len(held)):  # small-loop(the arrays one object holds)
         var at = _tensor_named(tensors, name + "." + held[k])
         if at >= 0 and held[k] not in given.said:

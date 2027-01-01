@@ -163,3 +163,45 @@ linalg.solve	->x	shape	[...,n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: 
 linalg.lstsq	a	shape	[...,m,n]	x_decomp/fn_entry.mojo	"ValueError: Input array a should be at least 2D, got {a.shape = }"
 linalg.lstsq	b	shape	[m] or [...,m,k]	x_decomp/fn_entry.mojo	"ValueError: Shape mismatch: a and b should have the same number of rows ("
 linalg.lstsq	->x	shape	[...,n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: Shape mismatch: a and b should have the same number of rows ("
+linalg.lu_factor	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	lu_factor needs a matrix (M, M) or a stack of them (..., M, M), got a1.shape=
+linalg.lu_factor	->lu	shape	[...,n,n]	x_decomp/fn_entry.mojo	fields.append(_shaped(String("lu"), MEMBER_F32, shape, lu_words^))
+linalg.lu_factor	->piv	shape	[...,n]	x_decomp/fn_entry.mojo	piv_shape.append(n)
+linalg.lu_solve	lu	shape	[...,n,n]	x_decomp/fn_entry.mojo	if len(lu_shape) < 2 or len(piv_shape) < 1 or len(b_shape) < 1:
+linalg.lu_solve	piv	shape	[...,n]	x_decomp/fn_entry.mojo	if len(lu_shape) < 2 or len(piv_shape) < 1 or len(b_shape) < 1:
+linalg.lu_solve	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	"ValueError: lu_solve(): a must have lu's shape "
+linalg.lu_solve	b	shape	[n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: Shapes of lu "
+linalg.lu_solve	->x	shape	[...,n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: Shapes of lu "
+linalg.matmul	->product	rule	matmul	gemm/linalg_fn_entry.mojo	"""numpy's matmul beyond two matrices
+linalg.matmul_fp64	a	shape	[ra,ca]	gemm/product_request.mojo	: a and b must each have two axes, got a.shape=
+linalg.matmul_fp64	b	shape	[rb,cb]	gemm/product_request.mojo	: a and b must each have two axes, got a.shape=
+linalg.matmul_fp64	->product	rule	matmul	gemm/product_request.mojo	: the contracted extents differ, a gives
+# ---- optimize, integrate
+optimize.minimize	x0	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var batched = opt_batched(xs, 1, batch, "x0", where)
+optimize.minimize	->x	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	fields.append(opt_put("x", x, 0, opt_out_shape(batched, B, n)))
+optimize.root	x0	shape	[n] or [B,n] or []	optimize/search_request.mojo	x0 must have 1 dimension (or 2, a start a row), got
+optimize.root	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.least_squares	x0	shape	[n] or []	optimize/lsq_fn_entry.mojo	"ValueError: `x0` must have at most 1 dimension."
+optimize.least_squares	->x	shape	[n]	optimize/lsq_fn_entry.mojo	var x = f5_field("x", MEMBER_F32, _one(n), True)
+integrate.solve_ivp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
+integrate.solve_ivp	y0	shape	[n] or [B,n]	optimize/ivp_fn_entry.mojo	if len(y_shape) != 1 and len(y_shape) != 2:
+integrate.solve_ivp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.odeint	y0	shape	[n] or []	optimize/ivp_fn_entry.mojo	: y0 must be 1-dimensional, got shape
+integrate.odeint	t	shape	[times]	optimize/ivp_fn_entry.mojo	: t must be a 1-dimensional array of one time or more, got shape
+integrate.odeint	->y	shape	[times,n]	optimize/ivp_fn_entry.mojo	var shape: List[Int] = [count, n]
+# ---- fem
+fem.create_mesh	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.refine	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.function_space	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.locate_dofs	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.assemble_*	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.*	cells	shape	[c,w]	fem/fem_entry.mojo	cells holds a row a cell, the numbers of its vertices
+# ---- conformal: the arrays that have one number of rows
+conformal.split_conformal_interval	y_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m2, m, who, "y_pred_conformalize", "y_conformalize")
+conformal.split_conformal_interval	y_pred_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m2, m, who, "y_pred_conformalize", "y_conformalize")
+conformal.split_conformal_interval	sigma_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(s2, m, who, "sigma_conformalize", "y_conformalize")
+conformal.conformalized_quantile_interval	y_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m_lo, m, who, "y_pred_low_conformalize", "y_conformalize")
+conformal.conformalized_quantile_interval	y_pred_low_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m_lo, m, who, "y_pred_low_conformalize", "y_conformalize")
+conformal.conformalized_quantile_interval	y_pred_high_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m_hi, m, who, "y_pred_high_conformalize", "y_conformalize")
+conformal.adaptive_conformal_interval	y_true	shape	[n] or [n,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
+conformal.adaptive_conformal_interval	y_pred	shape	[n] or [n,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
+conformal.adaptive_conformal_interval	->y_pred_intervals	shape	[n,2,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")

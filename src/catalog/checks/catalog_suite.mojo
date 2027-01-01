@@ -170,8 +170,6 @@ def check_extents() raises:
     require(len(forms) == 2 and len(forms[0]) == 1 and len(forms[1]) == 2 and forms[1][1] == "k", "the two forms of a shape")
     require(_any_rank(_forms(String("[...]"))[0]) and _any_rank(_forms(String("[n,...]"))[0]) and not _any_rank(forms[0]),
             "a shape that leaves its axes open")
-
-
     # a length of a sum says what its one unknown symbol is; of two unknown ones, or of a product, nothing
     var axes = _Axes()
     _solved(String("n + 3"), 8, String("m.0"), axes)

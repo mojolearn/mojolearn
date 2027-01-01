@@ -1,0 +1,8 @@
+{
+  "title": "Put prediction intervals around gradient-boosted trees",
+  "keywords": ["conformal prediction", "prediction interval", "coverage", "gradient boosting", "boosted trees", "uncertainty", "mapie"],
+  "operations": ["ensemble.GradientBoosting","conformal.split_conformal_interval"],
+  "device": "any",
+  "expects": "coverage between 0.85 and 0.95, and intervals less than half as wide as without a model",
+  "languages": ["python"]
+}
