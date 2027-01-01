@@ -565,7 +565,7 @@ tsml.rocket_*	X	shape	[n,t] or [n,c,t]	tsml/kernel_calls.mojo	X is a set of seri
 tsml.mini_rocket_*	X	shape	[n,t] or [n,1,t]	tsml/kernel_calls.mojo	 channels: this transform takes series of one; Rocket takes several
 tsml.multi_rocket_*	X	shape	[n,t] or [n,1,t]	tsml/kernel_calls.mojo	 channels: this transform takes series of one; Rocket takes several
 tsml.*	X	shape	[t] or [n,t] or [n,t,d]	tsml/request.mojo	 is a set of series of at least one time, (series, times, d) or (series, times)
-tsml.*barycenter*	weights	shape	[n]tsml/request.mojo	weights holds one number for each of the
+tsml.*barycenter*	weights	shape	[n]	tsml/request.mojo	weights holds one number for each of the
 tsml.dtw_barycenter_averaging	init_barycenter	shape	[s] or [s,d]	tsml/metric_calls.mojo	one_series(r, q, TA_START, String("the start"))
 tsml.softdtw_barycenter	init	shape	[s] or [s,d]	tsml/metric_calls.mojo	one_series(r, q, TA_START, String("the start"))
 tsml.*	barycenter	shape	[s] or [s,d]	tsml/metric_calls.mojo	one_series(r, q, TA_START, String("barycenter"))
@@ -705,3 +705,179 @@ tsml.*	percentage	exclusive_minimum	0	tsml/chain_calls.mojo	 is above 0 and at m
 tsml.*	percentage	maximum	1	tsml/chain_calls.mojo	 is above 0 and at most 1, got
 tsml.*	mpdist_percentage	exclusive_minimum	0	tsml/chain_calls.mojo	 is above 0 and at most 1, got
 tsml.*	mpdist_percentage	maximum	1	tsml/chain_calls.mojo	 is above 0 and at most 1, got
+# ---- causal, the nine-family half (causalx): a column of n rows is (n,) or (n, 1), a table of them (n,) or (n, columns)
+causal.iv*_fit	dependent	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("dependent"), who)
+causal.iv*_fit	exog	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("exog"), who), _table(a, kit, 2, n, String("endog"), who),
+causal.iv*_fit	endog	shape	[n] or [n,m]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("exog"), who), _table(a, kit, 2, n, String("endog"), who),
+causal.iv*_fit	instruments	shape	[n] or [n,l]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("instruments"), who), _column(a, kit, 4, n, String("weights"), who),
+causal.iv*_fit	weights	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("instruments"), who), _column(a, kit, 4, n, String("weights"), who),
+causal.iv*_fit	clusters	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("clusters"), who))
+causal.iv*_fit	->params	shape	[k]	causalx/iv.mojo	cx_field(a, kit, String("params"), [k], made.params)
+causal.iv*_fit	->cov	shape	[k,k]	causalx/iv.mojo	cx_field(a, kit, String("cov"), [k, k], made.cov)
+causal.iv*_fit	->std_errors	shape	[k]	causalx/iv.mojo	cx_field(a, kit, String("std_errors"), [k], made.errors)
+causal.iv*_fit	->tstats	shape	[k]	causalx/iv.mojo	cx_field(a, kit, String("tstats"), [k], made.tstats)
+causal.iv*_fit	->pvalues	shape	[k]	causalx/iv.mojo	cx_numbers(a, String("pvalues"), [k],
+causal.iv*_fit	->resids	shape	[n]	causalx/iv.mojo	cx_field(a, kit, String("resids"), [n], made.resids)
+causal.iv*_fit	->fitted_values	shape	[n]	causalx/iv.mojo	cx_field(a, kit, String("fitted_values"), [n], made.fitted)
+causal.iv*_fit	->partial_rsquared	shape	[m]	causalx/iv.mojo	cx_numbers(a, String("partial_rsquared"), [m], made.partial)
+causal.iv*_fit	->first_stage_f	shape	[m]	causalx/iv.mojo	cx_numbers(a, String("first_stage_f"), [m], made.first)
+causal.iv*_fit	->first_stage_pvalue	shape	[m]	causalx/iv.mojo	cx_numbers(a, String("first_stage_pvalue"), [m], made.first_p)
+causal.ivgmm_fit	iter_limit	minimum	1	causalx/causalx_fn_entry.mojo	iter_limit must be at least 1, got
+causal.ivgmm_fit	tol	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(f[unsafe_offset=_F_TOL], 0.0, String("tol"), who)
+causal.ivliml_fit	fuller	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(f[unsafe_offset=_F_FULLER], 0.0, String("fuller"), who)
+causal.ivliml_fit	kappa	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(ask.kappa, 0.0, String("kappa"), who)
+causal.did_2x2	y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("y"), who)
+causal.did_2x2	treated	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 1, n, String("treated"), who)
+causal.did_2x2	post	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 2, n, String("post"), who)
+causal.did_2x2	exog	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("exog"), who)
+causal.did_2x2	weights	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 4, n, String("weights"), who),
+causal.did_2x2	clusters	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("clusters"), who)), ask, held)
+causal.did_2x2	->params	shape	[k]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("params"), [k], made.params)
+causal.did_2x2	->cov	shape	[k,k]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("cov"), [k, k], made.cov)
+causal.did_2x2	->resids	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("resids"), [n], made.resids)
+causal.panel_ols_fit	dependent	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("dependent"), who)
+causal.panel_ols_fit	exog	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("exog"), who)
+causal.panel_ols_fit	entity	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 2, n, String("entity"), who)
+causal.panel_ols_fit	time	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 3, n, String("time"), who)
+causal.panel_ols_fit	weights	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 4, n, String("weights"), who), clusters, ask, held)
+causal.panel_ols_fit	clusters	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("clusters"), who)
+causal.panel_ols_fit	->params	shape	[k]	causalx/panel.mojo	cx_field(a, kit, String("params"), [k], made.params)
+causal.panel_ols_fit	->cov	shape	[k,k]	causalx/panel.mojo	cx_field(a, kit, String("cov"), [k, k], made.cov)
+causal.panel_ols_fit	->std_errors	shape	[k]	causalx/panel.mojo	cx_field(a, kit, String("std_errors"), [k], made.errors)
+causal.panel_ols_fit	->tstats	shape	[k]	causalx/panel.mojo	cx_field(a, kit, String("tstats"), [k], made.tstats)
+causal.panel_ols_fit	->pvalues	shape	[k]	causalx/panel.mojo	cx_numbers(a, String("pvalues"), [k],
+causal.panel_ols_fit	->resids	shape	[n]	causalx/panel.mojo	cx_field(a, kit, String("resids"), [n], made.resids)
+causal.demean	x	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 0, -1, String("x"), who)
+causal.demean	entity	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 1, n, String("entity"), who)
+causal.demean	time	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 2, n, String("time"), who)
+causal.demean	->demeaned	shape_of	x	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("demeaned"), linalg_fn_shape(a, 0),
+causal.event_study	y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("y"), who)
+causal.event_study	entity	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 1, n, String("entity"), who)
+causal.event_study	time	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 2, n, String("time"), who)
+causal.event_study	cohort	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 3, n, String("cohort"), who)
+causal.event_study	weights	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 4, n, String("weights"), who), clusters,
+causal.event_study	clusters	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("clusters"), who)
+causal.event_study	->params	shape	[k]	causalx/panel.mojo	cx_field(a, kit, String("params"), [k], made.params)
+causal.event_study	->cov	shape	[k,k]	causalx/panel.mojo	cx_field(a, kit, String("cov"), [k, k], made.cov)
+causal.event_study	->std_errors	shape	[k]	causalx/panel.mojo	cx_field(a, kit, String("std_errors"), [k], made.errors)
+causal.event_study	->tstats	shape	[k]	causalx/panel.mojo	cx_field(a, kit, String("tstats"), [k], made.tstats)
+causal.event_study	->pvalues	shape	[k]	causalx/panel.mojo	cx_numbers(a, String("pvalues"), [k],
+causal.event_study	->resids	shape	[n]	causalx/panel.mojo	cx_field(a, kit, String("resids"), [n], made.resids)
+causal.event_study	->relative_times	shape	[times]	causalx/panel.mojo	cx_wholes(a, String("relative_times"), [len(made.relative)], made.relative)
+causal.att_gt	y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("y"), who)
+causal.att_gt	entity	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 1, n, String("entity"), who)
+causal.att_gt	time	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 2, n, String("time"), who)
+causal.att_gt	cohort	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 3, n, String("cohort"), who)
+causal.att_gt	covariates	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 4, n, String("covariates"), who)
+causal.att_gt	anticipation	minimum	0	causalx/causalx_fn_entry.mojo	anticipation must be at least 0, got
+causal.att_gt	->group	shape	[cells]	causalx/staggered.mojo	cx_field(a, kit, String("group"), [c], mx_rows(kit, table, 0, 1))
+causal.att_gt	->time	shape	[cells]	causalx/staggered.mojo	cx_field(a, kit, String("time"), [c], mx_rows(kit, table, 1, 2))
+causal.att_gt	->att	shape	[cells]	causalx/staggered.mojo	cx_field(a, kit, String("att"), [c], made.att)
+causal.att_gt	->std_errors	shape	[cells]	causalx/staggered.mojo	cx_field(a, kit, String("std_errors"), [c], made.errors)
+causal.att_gt	->pvalues	shape	[cells]	causalx/staggered.mojo	cx_numbers(a, String("pvalues"), [c],
+causal.att_gt	->event_names	shape	[events]	causalx/staggered.mojo	cx_numbers(a, words[kind] + "_names", [q], made.names[kind])
+causal.att_gt	->event_att	shape	[events]	causalx/staggered.mojo	cx_field(a, kit, words[kind] + "_att", [q], made.effects[kind])
+causal.att_gt	->event_std_errors	shape	[events]	causalx/staggered.mojo	cx_field(a, kit, words[kind] + "_std_errors", [q], made.effect_errors[kind])
+causal.att_gt	->group_names	shape	[groups]	causalx/staggered.mojo	cx_numbers(a, words[kind] + "_names", [q], made.names[kind])
+causal.att_gt	->group_att	shape	[groups]	causalx/staggered.mojo	cx_field(a, kit, words[kind] + "_att", [q], made.effects[kind])
+causal.att_gt	->group_std_errors	shape	[groups]	causalx/staggered.mojo	cx_field(a, kit, words[kind] + "_std_errors", [q], made.effect_errors[kind])
+causal.att_gt	->calendar_names	shape	[dates]	causalx/staggered.mojo	cx_numbers(a, words[kind] + "_names", [q], made.names[kind])
+causal.att_gt	->calendar_att	shape	[dates]	causalx/staggered.mojo	cx_field(a, kit, words[kind] + "_att", [q], made.effects[kind])
+causal.att_gt	->calendar_std_errors	shape	[dates]	causalx/staggered.mojo	cx_field(a, kit, words[kind] + "_std_errors", [q], made.effect_errors[kind])
+causal.synthetic_control	Y0	shape	[t] or [t,donors]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, -1, String("Y0"), who)
+causal.synthetic_control	Y1	shape	[t] or [t,units]	causalx/causalx_fn_entry.mojo	_table(a, kit, 0, times, String("Y1"), who)
+causal.synthetic_control	X0	shape	[p] or [p,donors]	causalx/causalx_fn_entry.mojo	: a column a donor
+causal.synthetic_control	X1	shape	[p] or [p,units]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, kit.r(x0) if x0 >= 0 else -1, String("X1"), who)
+causal.synthetic_control	n_pre	minimum	1	causalx/causalx_fn_entry.mojo	n_pre must be from 1 to
+causal.synthetic_control	lambda_	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(f[unsafe_offset=_F_RIDGE], 0.0, String("lambda_"), who)
+causal.synthetic_control	mspe_threshold	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(f[unsafe_offset=_F_THRESHOLD], 0.0, String("mspe_threshold"), who)
+causal.synthetic_control	->weights	shape	[donors]	causalx/synth.mojo	cx_field(a, kit, String("weights"), [n], made.weights)
+causal.synthetic_control	->synthetic	shape	[t]	causalx/synth.mojo	cx_field(a, kit, String("synthetic"), [t], made.synthetic)
+causal.synthetic_control	->gap	shape	[t]	causalx/synth.mojo	cx_field(a, kit, String("gap"), [t], made.gap)
+causal.synthetic_control	->placebo_gaps	undecided	(times, donors), or (times, 0) without placebos	causalx/synth.mojo	cx_field(a, kit, String("placebo_gaps"), [t, 0], made.gap)
+causal.synthetic_control	->predictor_weights	shape	[predictors]	causalx/synth.mojo	cx_field(a, kit, String("predictor_weights"), [kit.r(made.importance)], made.importance)
+causal.synthetic_control	->time_placebo_gap	shape	[before]	causalx/synth.mojo	cx_field(a, kit, String("time_placebo_gap"), [kit.r(made.earlier)], made.earlier)
+causal.synthetic_did	Y0	shape	[t] or [t,donors]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, -1, String("Y0"), who)
+causal.synthetic_did	Y1	shape	[t] or [t,units]	causalx/causalx_fn_entry.mojo	_table(a, kit, 0, kit.r(y0), String("Y1"), who)
+causal.synthetic_did	n_pre	minimum	1	causalx/causalx_fn_entry.mojo	n_pre must be from 1 to
+causal.synthetic_did	zeta	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(zeta, 0.0, String("zeta"), who)
+causal.synthetic_did	->unit_weights	shape	[weighted]	causalx/synth.mojo	cx_field(a, kit, String("unit_weights"), [kit.r(made.unit_weights)], made.unit_weights)
+causal.synthetic_did	->time_weights	shape	[before]	causalx/synth.mojo	cx_field(a, kit, String("time_weights"), [kit.r(made.time_weights)], made.time_weights)
+causal.synthetic_did	->gap	shape	[seen]	causalx/synth.mojo	cx_field(a, kit, String("gap"), [kit.r(made.gap)], made.gap)
+causal.dml_new	->params	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->cov	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->intercept_	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->coef_	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->threshold	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->moments	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->residuals_y	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->residuals_t	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, names[k].copy(), FN_F32, [0],
+causal.dml_new	->offsets	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, wholes[k].copy(), FN_I32, [0],
+causal.dml_new	->feature	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, wholes[k].copy(), FN_I32, [0],
+causal.dml_new	->left	shape	[0]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, wholes[k].copy(), FN_I32, [0],
+causal.linear_dml_residuals	Y	shape	[n] or [n,columns]	causalx/causalx_fn_entry.mojo	_table(a, kit, 0, -1, String("Y"), who)
+causal.linear_dml_residuals	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, n, String("X"), who)
+causal.linear_dml_residuals	W	shape	[n] or [n,w]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("W"), who)
+causal.linear_dml_residuals	sample_weight	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 4, n, String("sample_weight"), who)
+causal.linear_dml_residuals	groups	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("groups"), who)
+causal.linear_dml_residuals	->residuals	shape_of	Y	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals"), linalg_fn_shape(a, 0), made)
+causal.linear_dml_fit	Y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("Y"), who)
+causal.linear_dml_fit	T	shape	[n] or [n,d]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("T"), who)
+causal.linear_dml_fit	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, n, String("X"), who)
+causal.linear_dml_fit	W	shape	[n] or [n,w]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("W"), who)
+causal.linear_dml_fit	sample_weight	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 4, n, String("sample_weight"), who)
+causal.linear_dml_fit	groups	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("groups"), who)
+causal.sparse_linear_dml_fit	Y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("Y"), who)
+causal.sparse_linear_dml_fit	T	shape	[n] or [n,d]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("T"), who)
+causal.sparse_linear_dml_fit	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, n, String("X"), who)
+causal.sparse_linear_dml_fit	W	shape	[n] or [n,w]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("W"), who)
+causal.sparse_linear_dml_fit	groups	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("groups"), who)
+causal.sparse_linear_dml_fit	tol	minimum	0	causalx/causalx_fn_entry.mojo	_at_least(f[unsafe_offset=_F_TOL], 0.0, String("tol"), who)
+causal.sparse_linear_dml_fit	max_iter	minimum	1	causalx/causalx_fn_entry.mojo	max_iter must be at least 1, got
+causal.sparse_linear_dml_fit	n_alphas	minimum	1	causalx/causalx_fn_entry.mojo	_tried(q, _Q_ALPHAS, String("n_alphas"), who)
+causal.sparse_linear_dml_fit	n_alphas_cov	minimum	1	causalx/causalx_fn_entry.mojo	_tried(q, _Q_ALPHAS_COV, String("n_alphas_cov"), who)
+causal.*linear_dml_fit	->params	shape	[q]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("params"), [q], made.params)
+causal.*linear_dml_fit	->cov	shape	[q,q]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("cov"), [q, q], made.cov)
+causal.*linear_dml_fit	->intercept_	shape	[d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("intercept_"), [treatments],
+causal.*linear_dml_fit	->coef_	shape	[d,p]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("coef_"), [treatments, per - skip],
+causal.*linear_dml_fit	->residuals_y	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals_y"), [n], r.y)
+causal.*linear_dml_fit	->residuals_t	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
+causal.sparse_linear_dml_fit	->lasso_params	shape	[q]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("lasso_params"), [size], made.lasso)
+causal.sparse_linear_dml_fit	->inverse	shape	[q,q]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("inverse"), [size, size], made.inverse)
+causal.linear_dml_*	params	shape	[q] or [q,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("params"), who)
+causal.linear_dml_*	cov	shape	[q] or [q,c]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, kit.r(params), String("cov"), who)
+causal.linear_dml_*	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, -1, String("X"), who)
+causal.linear_dml_effect	->effect	shape	[n]	causalx/causalx_fn_entry.mojo	shape.append(kit.r(effect))
+causal.linear_dml_effect_interval	->lower	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("lower"), shape,
+causal.linear_dml_effect_interval	->upper	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("upper"), shape,
+causal.linear_dml_ate	->effect	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
+causal.linear_dml_ate_interval	->lower	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
+causal.linear_dml_ate_interval	->upper	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
+causal.linear_dml_const_marginal_effect	->effect	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("effect"), [rows, treatments],
+causal.causal_forest_fit	Y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("Y"), who)
+causal.causal_forest_fit	T	shape	[n] or [n,d]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("T"), who)
+causal.causal_forest_fit	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, n, String("X"), who)
+causal.causal_forest_fit	W	shape	[n] or [n,w]	causalx/causalx_fn_entry.mojo	_table(a, kit, 3, n, String("W"), who)
+causal.causal_forest_fit	sample_weight	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 4, n, String("sample_weight"), who)
+causal.causal_forest_fit	groups	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_numbers(a, kit, 5, n, String("groups"), who)
+causal.causal_forest_fit	->offsets	shape	[trees + 1]	causalx/causalx_fn_entry.mojo	var trees = linalg_fn_count(linalg_fn_shape(a, 1)) - 1
+causal.causal_forest_fit	->feature	shape	[nodes]	causalx/causalx_fn_entry.mojo	_whole_words(a, String("feature"), made.feature)
+causal.causal_forest_fit	->threshold	shape	[nodes]	causalx/causalx_fn_entry.mojo	linalg_fn_field(a, String("threshold"), FN_F32, [nodes], bytes^)
+causal.causal_forest_fit	->left	shape	[nodes]	causalx/causalx_fn_entry.mojo	_whole_words(a, String("left"), made.left)
+causal.causal_forest_fit	->moments	shape	[nodes,width]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("moments"), [nodes, cf_width(treatments)], made.moments)
+causal.causal_forest_fit	->residuals_y	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals_y"), [n], r.y)
+causal.causal_forest_fit	->residuals_t	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
+causal.causal_forest_rows	X	undecided	any shape whose first axis is the rows: of X the count of rows alone is read	causalx/causalx_fn_entry.mojo	forest_rows[DEVICE](kit, linalg_fn_shape(a, 0)[0], ask, held)
+causal.causal_forest_rows	->rows	shape	[trees,drawn]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("rows"), [kit.r(made), kit.c(made)], made)
+causal.causal_forest_*	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 0, -1, String("X"), who)
+causal.causal_forest_*	offsets	shape	[*trees + 1]	causalx/causalx_fn_entry.mojo	var trees = linalg_fn_count(linalg_fn_shape(a, 1)) - 1
+causal.causal_forest_*	feature	shape	[*nodes]	causalx/causalx_fn_entry.mojo	offsets, feature, threshold and left are not one forest's
+causal.causal_forest_*	threshold	shape	[*nodes]	causalx/causalx_fn_entry.mojo	offsets, feature, threshold and left are not one forest's
+causal.causal_forest_*	left	shape	[*nodes]	causalx/causalx_fn_entry.mojo	offsets, feature, threshold and left are not one forest's
+causal.causal_forest_*	moments	shape	[nodes] or [nodes,width]	causalx/causalx_fn_entry.mojo	_table(a, kit, 5, nodes, String("moments"), who)
+causal.causal_forest_apply	->leaves	shape	[n,trees]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("leaves"), [kit.r(x), trees], made)
+causal.causal_forest_effect	->effect	shape	[n]	causalx/causalx_fn_entry.mojo	shape.append(kit.r(effect))
+causal.causal_forest_effect_interval	->lower	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("lower"), shape,
+causal.causal_forest_effect_interval	->upper	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("upper"), shape,
+causal.causal_forest_ate	->effect	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
+causal.causal_forest_const_marginal_effect	->effect	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("effect"), [kit.r(x), treatments], made)
