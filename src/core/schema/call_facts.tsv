@@ -1355,6 +1355,12 @@ neuralops.spectral_conv2d_backward	grad_out	shape	[B,o,h,w]	neuralops/fn_entry.m
 neuralops.spectral_conv2d	->y	shape	[B,o,h,w]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, cout, hh, ww])
 neuralops.spectral_conv2d_backward	->grad_x	shape	[B,i,h,w]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [batch, cin, hh, ww])
 neuralops.spectral_conv2d_backward	->grad_weight	shape	[i,o,2 * modes1,modes2,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, 2 * m1, m2, 2])
+neuralops.spectral_conv3d*	x	shape	[B,i,d,h,w]	neuralops/fn_entry.mojo	x must be (batch, in_channels, depth, height, width)
+neuralops.spectral_conv3d*	weight	shape	[i,o,2 * modes1,2 * modes2,modes3,2]	neuralops/fn_entry.mojo	, out_channels, 2 * modes1, 2 * modes2, modes3, 2), got
+neuralops.spectral_conv3d_backward	grad_out	shape	[B,o,d,h,w]	neuralops/fn_entry.mojo	go.dims[2] == dd and go.dims[3] == hh and go.dims[4] == ww
+neuralops.spectral_conv3d	->y	shape	[B,o,d,h,w]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, cout, dd, hh, ww])
+neuralops.spectral_conv3d_backward	->grad_x	shape	[B,i,d,h,w]	neuralops/fn_entry.mojo	var dx = _output(a, c, 0, [batch, cin, dd, hh, ww])
+neuralops.spectral_conv3d_backward	->grad_weight	shape	[i,o,2 * modes1,2 * modes2,modes3,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, 2 * m0, 2 * m1, m2, 2])
 neuralops.deeponet*	u	shape	[B,sensors]	neuralops/fn_entry.mojo	_arr(a, q, _A_X, "u", fname, 2)
 neuralops.deeponet*	y	shape	[points,coordinates]	neuralops/fn_entry.mojo	_arr(a, q, _A_EDGES, "y", fname, 2)
 neuralops.deeponet*	branch_weights	must	axes(branch_weights, 1) == [u[1]] + axes(branch_weights, 0)[:-1]	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
@@ -1367,6 +1373,73 @@ neuralops.deeponet_backward	->branch_weights	undecided	an array for each layer, 
 neuralops.deeponet_backward	->branch_biases	undecided	an array for each layer, of its biases' shape	neuralops/fn_entry.mojo	var dbb = _grad_list(a, c, "branch_biases", bdims, False)
 neuralops.deeponet_backward	->trunk_weights	undecided	an array for each layer, of its weights' shape	neuralops/fn_entry.mojo	var dtw = _grad_list(a, c, "trunk_weights", tdims, True)
 neuralops.deeponet_backward	->trunk_biases	undecided	an array for each layer, of its biases' shape	neuralops/fn_entry.mojo	var dtb = _grad_list(a, c, "trunk_biases", tdims, False)
+# ---- neuralops.network_*: points of a number of coordinates, w weights, c coefficients; an operator's f functions at its sensors
+neuralops.network_*	layer_sizes	shape	[layers]	autograd/network_fit.mojo	 must hold the coordinates, the hidden layers' widths and the last width, two numbers or more
+neuralops.network_*	layer_sizes_branch	shape	[branch_layers]	autograd/network_fit.mojo	layer_sizes_branch must hold the sensors, the hidden layers' widths and the last width
+neuralops.network_*	layer_sizes_trunk	shape	[trunk_layers]	autograd/network_fit.mojo	 must hold the coordinates, the hidden layers' widths and the last width, two numbers or more
+neuralops.network_*	derivatives	shape	[k] or [k,order]	autograd/network_fit.mojo	derivatives must have shape (derivatives,) or (derivatives, order), got
+neuralops.network_*	weights	shape	[w]	autograd/network_fit.mojo	weights must hold the network's
+neuralops.network_*	x	shape	[points,coordinates]	autograd/network_fit.mojo	_matrix(x, plan.coordinates(), "x", "(points, "
+neuralops.network_*	functions	shape	[f,sensors]	autograd/network_fit.mojo	functions, (functions, sensors), is given with layer_sizes_branch and not without
+neuralops.network_init	coefficients	shape	[c]	autograd/network_fit.mojo	plan.coefficients = given.count() if given.given() else 0
+neuralops.network_init	->weights	shape	[w]	autograd/network_fit.mojo	var address = fields.alloc(0, [total])
+neuralops.network_init	->losses	shape	[0]	autograd/network_fit.mojo	_ = fields.alloc(1, [0])
+neuralops.network_init	->collocation	shape	[0,coordinates]	autograd/network_fit.mojo	_ = fields.alloc(2, [0, plan.coordinates()])
+neuralops.network_init	->coefficients_	shape	[c]	autograd/network_fit.mojo	var found = fields.alloc(3, [plan.coefficients])
+neuralops.network_fit	y	shape	[points] or [points,outputs] or [f,points]	autograd/network_fit.mojo	y must have shape (points, outputs) = (
+neuralops.network_fit	sample_weight	shape	[points]	autograd/network_fit.mojo	sample_weight must hold a number for each of the
+neuralops.network_fit	y_derivative	shape	[points]	autograd/network_fit.mojo	y_derivative must hold a number for each of the
+neuralops.network_fit	lower	shape	[coordinates]	autograd/network_fit.mojo	lower and upper must hold a number for each of the
+neuralops.network_fit	upper	shape	[coordinates]	autograd/network_fit.mojo	lower and upper must hold a number for each of the
+neuralops.network_fit	collocation	shape	[start,coordinates]	autograd/network_fit.mojo	_matrix(start, plan.coordinates(), "collocation", "(points, "
+neuralops.network_fit	->weights	shape	[w]	autograd/network_fit.mojo	answers.alloc(fields, 0, [total])
+neuralops.network_fit	->losses	shape	[=epochs]	autograd/network_fit.mojo	fields.alloc(1, [epochs])
+neuralops.network_fit	->collocation	shape	[all_points,coordinates]	autograd/network_fit.mojo	answers.alloc(fields, 2, [n_points, plan.coordinates()])
+neuralops.network_fit	->coefficients_	shape	[coefficients]	autograd/network_fit.mojo	answers.alloc(fields, 3, [plan.coefficients])
+neuralops.network_fit	epochs	minimum	1	autograd/network_fit.mojo	epochs must be at least 1, got
+neuralops.network_fit	batch_size	minimum	1	autograd/network_fit.mojo	batch_size must be None or at least 1, got
+neuralops.network_fit	refine_every	minimum	0	autograd/network_fit.mojo	refine_every must be 0, for none, or at least 1, got
+neuralops.network_fit	learning_rate	exclusive_minimum	0	autograd/network_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.network_fit	residual_weight	minimum	0	autograd/network_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.network_fit	condition_weight	minimum	0	autograd/network_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.network_evaluate	->out	undecided	(points, outputs), with layer_sizes_branch (functions, points); a residual's columns are its program's	autograd/network_fit.mojo	answers.alloc(fields, 0, [shape.d[0], shape.d[1]])
+neuralops.network_evaluate_backward	grad_out	undecided	the shape of network_evaluate's answer, which a residual's program decides	autograd/network_fit.mojo	grad_out has the shape of network_evaluate's answer, (
+neuralops.network_evaluate_backward	->grad_weights	shape_of	weights	autograd/network_fit.mojo	answers.alloc(fields, 0, [weights.dims[0]])
+neuralops.network_evaluate_backward	->grad_x	shape_of	x	autograd/network_fit.mojo	answers.alloc(fields, 1, x.dims)
+neuralops.network_evaluate_backward	->grad_functions	shape_of	functions	autograd/network_fit.mojo	answers.alloc(fields, 2, given.dims)
+# ---- neuralops.pino_*: f functions of i channels on a grid of one to three axes, o channels answered, w weights, c coefficients
+neuralops.pino_*	n_modes	shape	[axes]	autograd/pino_fit.mojo	n_modes must hold 1 to 3 numbers, one for each axis of the grid, got
+neuralops.pino_*	weights	shape	[w]	autograd/pino_fit.mojo	weights must hold the operator's
+neuralops.pino_*	x	shape	[f,i,l] or [f,i,h,l] or [f,i,d,h,l]	autograd/pino_fit.mojo	x must have shape (functions,
+neuralops.pino_*	in_channels	minimum	1	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	in_channels	maximum	1048576	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	out_channels	minimum	1	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	out_channels	maximum	1048576	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	hidden_channels	minimum	1	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	hidden_channels	maximum	1048576	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	n_layers	minimum	1	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	n_layers	maximum	1048576	autograd/pino_fit.mojo	in_channels, out_channels, hidden_channels and n_layers must be from 1 to 1048576, got
+neuralops.pino_*	lifting_channel_ratio	minimum	0	autograd/pino_fit.mojo	lifting_channel_ratio, projection_channel_ratio and channel_mlp_expansion must be from 0 to 1048576
+neuralops.pino_*	projection_channel_ratio	minimum	0	autograd/pino_fit.mojo	lifting_channel_ratio, projection_channel_ratio and channel_mlp_expansion must be from 0 to 1048576
+neuralops.pino_*	channel_mlp_expansion	minimum	0	autograd/pino_fit.mojo	lifting_channel_ratio, projection_channel_ratio and channel_mlp_expansion must be from 0 to 1048576
+neuralops.pino_init	coefficients	shape	[c]	autograd/pino_fit.mojo	plan.coefficients = given.count() if given.given() else 0
+neuralops.pino_init	->weights	shape	[w]	autograd/pino_fit.mojo	var address = fields.alloc(0, [plan.count + plan.coefficients])
+neuralops.pino_init	->losses	shape	[0]	autograd/pino_fit.mojo	_ = fields.alloc(1, [0])
+neuralops.pino_init	->coefficients_	shape	[c]	autograd/pino_fit.mojo	var found = fields.alloc(2, [plan.coefficients])
+neuralops.pino_fit	y	shape	[f,o,l] or [f,o,h,l] or [f,o,d,h,l]	autograd/pino_fit.mojo	y must have shape
+neuralops.pino_fit	sample_weight	shape	[f]	autograd/pino_fit.mojo	sample_weight must hold a number for each of the
+neuralops.pino_fit	->weights	shape	[w]	autograd/pino_fit.mojo	answers.alloc(fields, 0, [plan.count + plan.coefficients])
+neuralops.pino_fit	->losses	shape	[=epochs]	autograd/pino_fit.mojo	fields.alloc(1, [epochs])
+neuralops.pino_fit	->coefficients_	shape	[coefficients]	autograd/pino_fit.mojo	answers.alloc(fields, 2, [plan.coefficients])
+neuralops.pino_fit	epochs	minimum	1	autograd/pino_fit.mojo	epochs must be at least 1, got
+neuralops.pino_fit	batch_size	minimum	1	autograd/pino_fit.mojo	batch_size must be None or at least 1, got
+neuralops.pino_fit	learning_rate	exclusive_minimum	0	autograd/pino_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.pino_fit	residual_weight	minimum	0	autograd/pino_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.pino_fit	condition_weight	minimum	0	autograd/pino_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.pino_evaluate	->out	undecided	(functions, out_channels, *grid); a residual's shape is its program's	autograd/pino_fit.mojo	answers.alloc(fields, 0, shape)
+neuralops.pino_evaluate_backward	grad_out	undecided	the shape of pino_evaluate's answer, which a residual's program decides	autograd/pino_fit.mojo	grad_out has the shape of pino_evaluate's answer,
+neuralops.pino_evaluate_backward	->grad_weights	shape_of	weights	autograd/pino_fit.mojo	answers.alloc(fields, 0, [weights.dims[0]])
+neuralops.pino_evaluate_backward	->grad_x	shape_of	x	autograd/pino_fit.mojo	answers.alloc(fields, 1, x.dims)
 # ---- signal (src/signal/fn_entry.mojo): x has any axes; an answer has x's with the one named axis as long as the call makes it
 signal.lfilter	b	shape	[] or [nb]	signal/fn_entry.mojo	 must be one-dimensional, got shape
 signal.lfilter	a	shape	[] or [na]	signal/fn_entry.mojo	 must be one-dimensional, got shape
@@ -6878,6 +6951,59 @@ cde.neural_cde_*	epochs	minimum	1	cde/neural_entry.mojo	: epochs must be at leas
 cde.neural_cde_*	batch_size	minimum	1	cde/neural_entry.mojo	: batch_size must be None or at least 1, got
 cde.neural_cde_*	learning_rate	exclusive_minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
 cde.neural_cde_*	weight_decay	minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
+# ---- mechanics: a state of n coordinates and as many momenta (or velocities), any axes before them; T times; w weights; s states, a row each
+mechanics.solve_hamiltonian*	y0	shape	[...,2 * n]	mechanics/solve_entry.mojo	: y0 must be the state at the first time, (..., 2 n), the coordinates and then as many momenta, got shape
+mechanics.hamiltonian_nn_solve*	y0	shape	[...,2 * n]	mechanics/solve_entry.mojo	: y0 must be the state at the first time, (..., 2 n), the coordinates and then as many momenta, got shape
+mechanics.solve_hamiltonian*	t	shape	[T]	mechanics/solve_entry.mojo	: t must hold the times to answer at, the first that of y0, got shape
+mechanics.hamiltonian_nn_solve*	t	shape	[T]	mechanics/solve_entry.mojo	: t must hold the times to answer at, the first that of y0, got shape
+mechanics.solve_hamiltonian*	args	must	len(args) >= 1 and (len(args) == 1 or args[:-1] == (y0[:-1] or args[:-1]))	mechanics/solve_entry.mojo	: args must hold the numbers of the program's inputs after t, q and p, (count,), or a row for each
+mechanics.solve_hamiltonian	->y	rule	(y0[:-1] or args[:-1] or []) + [t[0], y0[-1]]	mechanics/solve_entry.mojo	var at = answers.place("y", shape)
+mechanics.hamiltonian_nn_solve	->y	rule	y0[:-1] + [t[0], y0[-1]]	mechanics/solve_entry.mojo	var at = answers.place("y", shape)
+mechanics.solve_hamiltonian_vjp	grad_y	must	grad_y == (y0[:-1] or args[:-1] or []) + [t[0], y0[-1]]	mechanics/solve_entry.mojo	: grad_y has the shape of the solve's answer,
+mechanics.hamiltonian_nn_solve_vjp	grad_y	must	grad_y == y0[:-1] + [t[0], y0[-1]]	mechanics/solve_entry.mojo	: grad_y has the shape of the solve's answer,
+mechanics.*_vjp	->grad_y0	shape_of	y0	mechanics/solve_entry.mojo	in_y.lay(col, answers, "grad_y0", asked.y_shape,
+mechanics.solve_hamiltonian_vjp	->grad_args	shape_of	args	mechanics/solve_entry.mojo	in_args.lay(col, answers, name, asked.args_shape,
+mechanics.hamiltonian_nn_solve_vjp	->grad_weights	shape_of	weights	mechanics/solve_entry.mojo	in_args.lay(col, answers, name, asked.args_shape,
+mechanics.*	step_size	exclusive_minimum	0	mechanics/solve_entry.mojo	: step_size must be a positive finite number, got
+mechanics.*	order	minimum	1	mechanics/solve_entry.mojo	'symplectic_euler' has the order 1 and 'ruth3' the order 3, got
+mechanics.*	order	maximum	8	mechanics/solve_entry.mojo	: order must be 2, 4, 6 or 8, got
+mechanics.*	tol	exclusive_minimum	0	mechanics/solve_entry.mojo	: tol must be above 0 and below 1, got
+mechanics.*	tol	exclusive_maximum	1	mechanics/solve_entry.mojo	: tol must be above 0 and below 1, got
+mechanics.*	max_iter	minimum	1	mechanics/solve_entry.mojo	: max_iter must be in [1, 1000000], got
+mechanics.*	max_iter	maximum	1000000	mechanics/solve_entry.mojo	: max_iter must be in [1, 1000000], got
+mechanics.*	mass	minimum	0	mechanics/network_entry.mojo	: mass must be a finite number, not negative, got
+mechanics.*	dimension	minimum	1	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got
+mechanics.*	dimension	maximum	1048576	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got
+mechanics.*	hidden_width	minimum	1	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got
+mechanics.*	hidden_width	maximum	1048576	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got
+mechanics.*	hidden_layers	minimum	1	mechanics/network.mojo	: hidden_layers must be in [1, 64], got
+mechanics.*	hidden_layers	maximum	64	mechanics/network.mojo	: hidden_layers must be in [1, 64], got
+mechanics.*	random_state	minimum	0	mechanics/network_entry.mojo	: random_state must be None or a non-negative int
+mechanics.*	weights	shape	[w]	mechanics/network_entry.mojo	: weights must hold the network's
+mechanics.*_nn_init	->weights	shape	[w]	mechanics/network_entry.mojo	answers.place("weights", List[Int](length=1, fill=count))
+mechanics.*_nn_init	->losses	shape	[0]	mechanics/network_entry.mojo	answers.numbers("losses", MEMBER_F32, List[Int](length=1, fill=0))
+mechanics.*	y	shape	[s,2 * n]	mechanics/network_entry.mojo	: y must hold a state a row, (states,
+mechanics.hamiltonian_nn_fit*	dy	shape_of	y	mechanics/network_entry.mojo	 must hold what is wanted of each state,
+mechanics.lagrangian_nn_fit*	accelerations	shape	[s,n]	mechanics/network_entry.mojo	 must hold what is wanted of each state,
+mechanics.*_nn_fit	->weights	shape_of	weights	mechanics/network_entry.mojo	String("grad_weights" if BACK else "weights")
+mechanics.*_nn_fit	->losses	shape	[steps]	mechanics/network_entry.mojo	answers.numbers("losses", MEMBER_F32, List[Int](length=1, fill=steps))
+mechanics.*_nn_fit_vjp	grad_weights	shape	[w]	mechanics/network_entry.mojo	: grad_weights has the shape of the fit's weights, (
+mechanics.*_nn_fit_vjp	->grad_weights	shape_of	weights	mechanics/network_entry.mojo	String("grad_weights" if BACK else "weights")
+mechanics.*_nn_fit_vjp	->grad_y	shape_of	y	mechanics/network_entry.mojo	answers.place("grad_y", opt_shape(q, MA_Y)) if with_data
+mechanics.hamiltonian_nn_fit_vjp	->grad_dy	shape_of	dy	mechanics/network_entry.mojo	String("grad_accelerations" if LAGRANGIAN else "grad_dy")
+mechanics.lagrangian_nn_fit_vjp	->grad_accelerations	shape_of	accelerations	mechanics/network_entry.mojo	String("grad_accelerations" if LAGRANGIAN else "grad_dy")
+mechanics.hamiltonian_nn_predict	->dy	shape_of	y	mechanics/network_entry.mojo	var shape: List[Int] = [bench.rows, bench.out_wide]
+mechanics.hamiltonian_nn_predict	->energy	shape	[s]	mechanics/network_entry.mojo	energy_at = answers.place("energy", line)
+mechanics.lagrangian_nn_predict	->accelerations	shape	[s,n]	mechanics/network_entry.mojo	var shape: List[Int] = [bench.rows, bench.out_wide]
+mechanics.hamiltonian_nn_predict_vjp	grad_dy	shape_of	y	mechanics/network_entry.mojo	: the gradient given has the shape of the network's answer,
+mechanics.hamiltonian_nn_predict_vjp	grad_energy	shape	[s]	mechanics/network_entry.mojo	: grad_energy holds a number a state,
+mechanics.lagrangian_nn_predict_vjp	grad_accelerations	shape	[s,n]	mechanics/network_entry.mojo	: the gradient given has the shape of the network's answer,
+mechanics.*_nn_predict_vjp	->grad_weights	shape_of	weights	mechanics/network_entry.mojo	answers.place("grad_weights", List[Int](length=1, fill=all))
+mechanics.*_nn_predict_vjp	->grad_y	shape_of	y	mechanics/network_entry.mojo	var states_at = answers.place("grad_y", opt_shape(q, MA_Y))
+mechanics.*_nn_fit*	epochs	minimum	1	mechanics/network_entry.mojo	: epochs must be at least 1, got
+mechanics.*_nn_fit*	batch_size	minimum	1	mechanics/network_entry.mojo	: batch_size must be None or at least 1, got
+mechanics.*_nn_fit*	learning_rate	exclusive_minimum	0	mechanics/network_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
+mechanics.*_nn_fit*	weight_decay	minimum	0	mechanics/network_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
 # ---- dae, dde: a state of n numbers, or a batch of B of them
 dae.*	y0	shape	[n] or [B,n]	dae/dae_entry.mojo	: y0 must be one state, (n,), or a batch of them, (B, n), got shape
 dae.*	yp0	shape	[n] or [B,n]	dae/dae_entry.mojo	: yp0 has the shape of y0,

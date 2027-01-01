@@ -31,6 +31,7 @@ from astro.math import (
     AS_DEG, AS_RAD,
 )
 from pkpd.bodies import pk_ulp_next
+from core.split_flow import SplitFlow, split_leapfrog, split_stage
 from core.rk_tableau import rk45_a as _dp_a, rk45_b as _dp_b, rk45_e as _dp_e, rk45_p as _dp_p  # lane w883: their one home
 from astro.plan import (
     W_N, W_STR, OW_DEG, OW_EACH, OW_GIVEN, OW_MAXIT, OW_T, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G,
@@ -229,46 +230,45 @@ def rk4_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
         ws[unsafe_offset=y + c] = as_fma(h6, s, ws[unsafe_offset=y + c])
 
 
-@always_inline
-def _drift(ws: FPtr, y: Int, h: Float32):
-    for c in range(3):  # small-loop(three position words)
-        ws[unsafe_offset=y + c] = as_fma(h, ws[unsafe_offset=y + 3 + c], ws[unsafe_offset=y + c])
+struct _OrbitFlow(SplitFlow):
+    """A body's two flows (core/split_flow.mojo): the kick by the acceleration held in ws[F], the drift by the velocity. Made once a body.
+    (A struct's field can not hold an any-origin pointer: AGENTS.md part 6.)"""
+
+    var fc: Forces
+    var ws: MutPointer[Float32, MutUntrackedOrigin]
+    var y: Int
+    var f: Int
+
+    @always_inline
+    def __init__(out self, fc: Forces, ws: FPtr, wb: Int):
+        self.fc = fc.copy()
+        self.ws = ws.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.y = wb + WS_Y
+        self.f = wb + WS_F
+
+    @always_inline
+    def kick(mut self, h: Float32):
+        for c in range(3):  # small-loop(three velocity words)
+            self.ws[unsafe_offset=self.y + 3 + c] = as_fma(h, self.ws[unsafe_offset=self.f + 3 + c], self.ws[unsafe_offset=self.y + 3 + c])
+
+    @always_inline
+    def drift(mut self, h: Float32):
+        for c in range(3):  # small-loop(three position words)
+            self.ws[unsafe_offset=self.y + c] = as_fma(h, self.ws[unsafe_offset=self.y + 3 + c], self.ws[unsafe_offset=self.y + c])
+
+    @always_inline
+    def force(mut self):
+        _rhs(self.fc, self.ws.unsafe_origin_cast[MutAnyOrigin](), self.y, self.f)
 
 
 @always_inline
-def _kick(ws: FPtr, y: Int, f: Int, h: Float32):
-    for c in range(3):  # small-loop(three velocity words)
-        ws[unsafe_offset=y + 3 + c] = as_fma(h, ws[unsafe_offset=f + 3 + c], ws[unsafe_offset=y + 3 + c])
-
-
-@always_inline
-def leapfrog_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
-    """Kick-drift-kick (velocity Verlet). ws[F] holds a(r) of the current position on entry and on return (the
-    last kick's force is the next step's first: one force evaluation per step)."""
-    var y = wb + WS_Y
-    var f = wb + WS_F
-    var h2 = as_m(Float32(0.5), h)
-    _kick(ws, y, f, h2)
-    _drift(ws, y, h)
-    _rhs(fc, ws, y, f)
-    _kick(ws, y, f, h2)
-
-
-@always_inline
-def yoshida4_step(fc: Forces, ws: FPtr, wb: Int, h: Float32):
-    """Yoshida's fourth-order composition: drift c1, kick d1, drift c2, kick d2, drift c2, kick d1, drift c1."""
-    var y = wb + WS_Y
-    var f = wb + WS_F
-    _drift(ws, y, as_m(_Y_C1, h))
-    _rhs(fc, ws, y, f)
-    _kick(ws, y, f, as_m(_Y_D1, h))
-    _drift(ws, y, as_m(_Y_C2, h))
-    _rhs(fc, ws, y, f)
-    _kick(ws, y, f, as_m(_Y_D2, h))
-    _drift(ws, y, as_m(_Y_C2, h))
-    _rhs(fc, ws, y, f)
-    _kick(ws, y, f, as_m(_Y_D1, h))
-    _drift(ws, y, as_m(_Y_C1, h))
+def yoshida4_step(mut flow: _OrbitFlow, h: Float32):
+    """Yoshida's fourth-order composition: drift c1, kick d1, drift c2, kick d2, drift c2, kick d1, drift c1. (It begins with a drift,
+    mechanics' composed leapfrog with a kick: the same order, another method.)"""
+    split_stage(flow, as_m(_Y_C1, h), as_m(_Y_D1, h))
+    split_stage(flow, as_m(_Y_C2, h), as_m(_Y_D2, h))
+    split_stage(flow, as_m(_Y_C2, h), as_m(_Y_D1, h))
+    flow.drift(as_m(_Y_C1, h))
 
 
 # ---------------------------------------------------------------------------------------------------- RK45
@@ -512,6 +512,7 @@ def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
     else:
         var dt = fw[unsafe_offset=F_DT]
         var total = 0
+        var flow = _OrbitFlow(fc, ws, wb)  # (read by the two split methods)
         while k < t_count:  # data-loop: the output times of one body, in order
             var target = te[unsafe_offset=k]
             var span = as_s(target, t)
@@ -528,9 +529,10 @@ def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
                     comptime if METHOD == 0:
                         rk4_step(fc, ws, wb, h)
                     elif METHOD == 2:
-                        leapfrog_step(fc, ws, wb, h)
+                        # (ws[F] holds a(r) before and after: the last kick's force is the next step's first, one evaluation a step)
+                        split_leapfrog(flow, as_m(Float32(0.5), h), h)
                     else:
-                        yoshida4_step(fc, ws, wb, h)
+                        yoshida4_step(flow, h)
                 t = target
             var ok = True
             for c in range(6):  # small-loop(the six state words)

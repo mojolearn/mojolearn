@@ -1,0 +1,10 @@
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -648,5 +648,7 @@
+         n_functions = given.dims[0]
+         functions = _lent(s, given, 0, n_functions, plan.branch[0])
+     var ws = _leaves(s, plan, weights)
++    for k in range(len(ws)):  # SABOTAGE S7a-network-fit-starts-over
++        ws[k] = network_held(s, _scale(s, ws[k], Float32(0)))
+     var at = _conditions(s, plan, a, q, n_functions, where)
+     if len(equation) == 0 and at.rows == 0:

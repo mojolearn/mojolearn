@@ -27,6 +27,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
 
+### Mechanics: symplectic integration, Hamiltonian and Lagrangian networks
+
+- **`mechanics.solve_hamiltonian`** follows a Hamiltonian system from its energy, a saved program: `leapfrog`, `symplectic_euler` and `ruth3` for an energy
+  T(p) + V(q), `implicit_midpoint` for any, to the tolerance `tol`, and `order` 4, 6 or 8 by composition. In a recording Session its answer carries gradients in `y0` and `args`,
+  from kept states (`adjoint='discrete'`) or by undoing the steps (`adjoint='reversible'`), whose memory does not grow with them.
+- **`mechanics.HamiltonianNN`** learns an energy from states and their derivatives, and `solve` follows the learned motion;
+  **`mechanics.LagrangianNN`** learns from coordinates, velocities and accelerations. Their answers carry gradients in the weights and the states,
+  and a fit's last weights in its first ones and in the data.
+
 ### Fitting differential equations by multiple shooting
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
@@ -47,6 +56,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   tau-leaping, with rates by law or by a program of your own. With `return_score=True` the gradient of an expectation in the rates is estimated
   by the score function in a recording Session.
 - **`sde.sdeint` takes `jump_rate` and `jump_effect`**, which add jumps to a stochastic differential equation at rates that may depend on its state.
+
+### Physics-informed networks and neural operators
+
+- **`neuralops.PINN`** fits a network to a differential equation, given as a saved program of the points, the values and the derivatives it
+  names, and to values or derivatives at points, each with its weight. Collocation points come from a uniform, Latin hypercube or Sobol
+  sampler, `refine_every` adds points where the equation holds worst, and unknown numbers of the equation are fitted from
+  `coefficients` into `coefficients_`.
+- **`neuralops.PINO`** fits a Fourier neural operator, the model of `nn.FNO`, to an equation on its grid, with solutions or without them
+  (`neuralops.pino_init`, `pino_fit` and `pino_evaluate`, the last with gradients in the weights and the functions).
+- **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
+  behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
+  points and the functions.
+- **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
+  channel MLP and skips. New with it:
+  `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.
 
 ### Options of the new modules
 
