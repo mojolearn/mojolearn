@@ -702,6 +702,66 @@ static void omits_case(void) {
     }
 }
 
+/* lu_solve given lu_factor's RESULT as `lu_and_piv` (lane w1440): the verify holds no result's handle, so its tests give the
+   pair as arrays and the handle is judged here (tools/ops/parameter_coverage.py NATIVE_GIVES). By hand, [[2, 1], [4, 3]]
+   x = [1, 1]: 2 - 1 = 1 and 4 - 3 = 1, x = [1, -1]; transposed (trans 1), 2 x0 + 4 x1 = 1 and x0 + 3 x1 = 1: x = [-1/2, 1/2].
+   A result that is not lu_factor's is refused. */
+static void lu_handle_case(void) {
+    static const char *const A_KEY[] = {"a"};
+    static const char *const B_KEY[] = {"b"};
+    static const int64_t TWO[] = {2};
+    static const int64_t NONE[] = {0};
+    static const int64_t F32S[] = {MOJOLEARN_DTYPE_F32};
+    static const float A[] = {2.0f, 1.0f, 4.0f, 3.0f};
+    static const float B[] = {1.0f, 1.0f};
+    static const float WANTED[2][2] = {{1.0f, -1.0f}, {-0.5f, 0.5f}};
+    static const char *const KEYS[] = {"lu_and_piv", "trans"};
+    static const int64_t KINDS[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    static const double NUMBERS[] = {0.0, 0.0};
+    const void *a_arrays[] = {A};
+    const void *b_arrays[] = {B};
+    int64_t factor = -1, solve = -1;
+    OK(mojolearn_function_find("linalg.lu_factor", &factor));
+    OK(mojolearn_function_find("linalg.lu_solve", &solve));
+    if (factor < 0 || solve < 0) return;
+    ranked_arrays ra, rb;
+    ranked(1, TWO, TWO, &ra);
+    ranked(1, TWO, NONE, &rb);
+    double values[64];
+    int64_t pair = 0;
+    OK(mojolearn_function_call(factor, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, A_KEY, a_arrays, ra.ranks, ra.shapes,
+                               F32S, 0, NULL, NULL, NULL, NULL, values, 64, &pair));
+    CHECK(pair != 0, "lu_factor kept no RESULT");
+    if (pair == 0) return;
+    int64_t solved = 0;
+    for (int64_t trans = 0; trans < 2; trans++) {
+        int64_t integers[2] = {pair, trans};
+        int64_t result = 0;
+        OK(mojolearn_function_call(solve, 2, KEYS, KINDS, NUMBERS, integers, NULL, NULL, NULL, 1, B_KEY, b_arrays, rb.ranks,
+                                   rb.shapes, F32S, 0, NULL, NULL, NULL, NULL, values, 64, &result));
+        CHECK(result != 0, "lu_solve kept no RESULT");
+        if (result == 0) continue;
+        float x[2] = {0.0f, 0.0f};
+        int64_t rows = 0, cols = 0, dtype = -1;
+        OK(mojolearn_result_get(result, "x", x, (int64_t)sizeof x, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
+        for (int i = 0; i < 2; i++)
+            CHECK(x[i] - WANTED[trans][i] < 1e-5f && WANTED[trans][i] - x[i] < 1e-5f,
+                  "lu_solve(lu_and_piv=lu_factor's result, trans=%lld): x[%d] %g, expected %g", (long long)trans, i, x[i],
+                  WANTED[trans][i]);
+        if (trans == 0) solved = result;
+        else OK(mojolearn_result_free(result));
+    }
+    if (solved != 0) {
+        int64_t integers[2] = {solved, 0};
+        int64_t result = 0;
+        REFUSED(mojolearn_function_call(solve, 2, KEYS, KINDS, NUMBERS, integers, NULL, NULL, NULL, 1, B_KEY, b_arrays,
+                                        rb.ranks, rb.shapes, F32S, 0, NULL, NULL, NULL, NULL, values, 64, &result),
+                "lu_solve given lu_solve's own result as lu_and_piv");
+        OK(mojolearn_result_free(solved));
+    }
+    OK(mojolearn_result_free(pair));
+}
+
 /* ---- ESTIMATOR CASES (interface version 13, lane wire-core applying lane P1a's W3 / W4; the struct before the
  * generated include is lane wire-gen's form, docs/plans/WIRE_WAVE1_CONTRACT.md B6). Per case: the make (by name, with
  * its construct values) twice, A and B; both fitted on the prefit arrays (n_prefit >= 0; keys "X" / "y"); the function
@@ -986,6 +1046,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "r2")) r2_case();
     if (!part || !strcmp(part, "roc")) roc_case();
     if (!part || !strcmp(part, "omits")) omits_case();  /* (audit owed-py: entry_omits and the singular warning) */
+    if (!part || !strcmp(part, "omits")) lu_handle_case();
     /* EVERY capi/tests/function_conformance_<lane>.json (the generator writes them all, as the X records' "cases" and
        "estimator_cases", into the one case file capi/tests/conformance.d; lane thin2-core: read at startup by
        function_cases_load.h, the generated function_conformance.h deleted): one replay each, with the ABI 11 case

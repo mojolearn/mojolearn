@@ -5,7 +5,8 @@ them at a value of their own (tools/ops/parameter_coverage.py counts them) and s
 
     python3 tools/ops/gen_parameter_tests.py                 write the tests, a file a domain, and the arms' rows
     python3 tools/ops/gen_parameter_tests.py --check         rc 1 with a line "PCOVER GENERATED <file> ..." a file that is not what this writes
-    python3 tools/ops/gen_parameter_tests.py --why FILE      write FILE, a line per parameter of these names without a test: path, parameter, why
+    python3 tools/ops/gen_parameter_tests.py --why FILE      write FILE, a line per parameter of these names without a test (path, parameter, why),
+                                                             then a line per test that no fault arm names
 
 WHAT IS WRITTEN
   src/core/schema/verify_lanes.d/parameters_gen_<domain>.json   the tests; no other file of that name is kept
@@ -479,6 +480,12 @@ def arm_rows(about, text):
             for arm, (said, names) in sorted(held.items())]
 
 
+def without_arm(about, text):
+    """The tests that no row of `arm_rows` names: nobody has written a fault of the test their numbers come from."""
+    named = {name.removeprefix("core:") for row in arm_rows(about, text) for name in row.split("\t")[4].split(",")}
+    return sorted(set(about) - named, key=str.encode)
+
+
 def files_of(repo, tests, about):
     text = (repo / ARMS).read_text(encoding="utf-8")
     block = "\n".join([MARKS[0], *arm_rows(about, text), MARKS[1]]) + "\n"
@@ -497,8 +504,11 @@ def main(argv=None, repo=REPO):
     what.add_argument("--why", type=Path, metavar="FILE", help="write the parameters without a test, and why, into FILE")
     args = ap.parse_args(argv)
     tests, about, left = made(repo)
-    print("gen_parameter_tests: %d tests in %d domains; %d parameters of these names without one" % (len(about), len(tests), len(left)))
+    bare = without_arm(about, (repo / ARMS).read_text(encoding="utf-8"))
+    print("gen_parameter_tests: %d tests in %d domains; %d parameters of these names without one; %d tests without a fault arm" % (
+        len(about), len(tests), len(left), len(bare)))
     if args.why:
+        left = left + [(name, "-", "no fault arm names %s, whose numbers it states" % about[name][0]) for name in bare]
         args.why.write_text("".join("\t".join(row) + "\n" for row in [("path", "parameter", "why")] + left))
         return 0
     files = files_of(repo, tests, about)
