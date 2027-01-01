@@ -174,18 +174,42 @@ struct CxModel(Movable):
             self.mask, MEMBER_OP_PREDICT_PROBA if shares else MEMBER_OP_PREDICT)
 
 
-def cx_said[DEVICE: Bool](mut kit: LinKit, model: CxModel, x: Int, target: Int, codes: List[Int32], weights: Int, asked: Int, shares: Bool,
-                          mut words: LentCall, mut held: List[Planar]) raises -> Int:
+struct CxLaid(Movable):
+    """A matrix of the kit that several nested fits read, and its words for them (`cx_word`), each made when the first model asks for it and
+    kept: for the models that read the device, and for those that read host words. m -1: none, whose word is 0."""
+    var m: Int
+    var on_device: Int  # 0: not made yet
+    var at_host: Int
+
+    def __init__(out self, m: Int):
+        self.m = m
+        self.on_device = 0
+        self.at_host = 0
+
+    def word[DEVICE: Bool](mut self, mut kit: LinKit, there: Bool, mut words: LentCall, mut held: List[Planar]) raises -> Int:
+        if self.m < 0:
+            return 0
+        if there:
+            if self.on_device == 0:
+                self.on_device = cx_word[DEVICE](kit, self.m, True, words, held)
+            return self.on_device
+        if self.at_host == 0:
+            self.at_host = cx_word[DEVICE](kit, self.m, False, words, held)
+        return self.at_host
+
+
+def cx_said[DEVICE: Bool](mut kit: LinKit, model: CxModel, mut x: CxLaid, target: Int, codes: List[Int32], mut weights: CxLaid,
+                          mut asked: CxLaid, shares: Bool, mut words: LentCall, mut held: List[Planar]) raises -> Int:
     """A copy of the model fitted on x (m, p), the target (m, 1) or the codes 0 and 1, and the weights, asked of `asked`'s rows: its
     predictions (rows, 1), or the probabilities of the 1."""
     var there = model.reads_there(shares)
-    var xw = cx_word[DEVICE](kit, x, there, words, held)
-    var qw = cx_word[DEVICE](kit, asked, there, words, held)
-    var ww = cx_word[DEVICE](kit, weights, there, words, held) if weights >= 0 else 0
+    var xw = x.word[DEVICE](kit, there, words, held)
+    var qw = asked.word[DEVICE](kit, there, words, held)
+    var ww = weights.word[DEVICE](kit, there, words, held)
     var yw = Int(codes.unsafe_ptr()) if shares else cx_word[DEVICE](kit, target, there, words, held)
-    var fitted = NestedHeld(nested_start_fit(model.held.fitted, xw, yw, ww, kit.r(x), kit.c(x), 2 if shares else 0))
+    var fitted = NestedHeld(nested_start_fit(model.held.fitted, xw, yw, ww, kit.r(x.m), kit.c(x.m), 2 if shares else 0))
     _ = len(codes)  # read through its address by the fit above
-    var made = cx_asked[DEVICE](kit, fitted.fitted, model.mask, qw, kit.r(asked), kit.c(asked), 2 if shares else 1, shares, words, held)
+    var made = cx_asked[DEVICE](kit, fitted.fitted, model.mask, qw, kit.r(asked.m), kit.c(asked.m), 2 if shares else 1, shares, words, held)
     _ = fitted.fitted
     return mx_cols(kit, KitPair(made, -1), 1, 2).re if shares else made
 
@@ -231,13 +255,14 @@ def _lines_cut[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, lines: _Lines, tests:
     """The targets less what the least squares of the other folds' rows says of them, in the rows' own order, `tests` each fold's rows; -1
     where a fold holds a direction of Z almost alone (module note)."""
     var w = kit.c(lines.u)
+    var one = kit.eye(w, w)
     var order = List[KitPair](capacity=len(tests))
     var parts = List[KitPair](capacity=len(tests))
     for f in range(len(tests)):  # driver-loop: over the folds (each step's launches run over all of the fold's rows)
         var place = cx_index(kit, tests[f])
         var u = kit.take_rows(lines.u, place)
         var e = kit.take_rows(lines.rest, place)
-        var left = kit.ew(OP_SUB, kit.eye(w, w), kit.mm(u, u, ta=True))
+        var left = kit.ew(OP_SUB, one, kit.mm(u, u, ta=True))
         if cx_least_value[DEVICE](a, kit, left, held) < _LEAST:
             return -1
         var singular = False
@@ -284,9 +309,10 @@ def _one_after_another[DEVICE: Bool](mut kit: LinKit, rows: DmlRows, features: I
     for f in range(len(tests)):  # driver-loop: over the folds (module note WHICH RUN AT ONCE)
         var inside = cx_index(kit, trains[f])
         var place = cx_index(kit, tests[f])
-        var x = kit.take_rows(features, inside)
-        var asked = kit.take_rows(features, place)
-        var weights = kit.take_rows(rows.weights, inside) if rows.weights >= 0 else -1
+        # (the fold's rows are every target's: laid for the models once a fold, not once a fit)
+        var x = CxLaid(kit.take_rows(features, inside))
+        var asked = CxLaid(kit.take_rows(features, place))
+        var weights = CxLaid(kit.take_rows(rows.weights, inside) if rows.weights >= 0 else -1)
         var columns = -1
         for j in range(len(targets.columns)):  # driver-loop: over the targets, a model each
             var own: Int

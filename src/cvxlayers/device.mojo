@@ -233,6 +233,7 @@ def _cone_spread(mut d: _Call, r: CvRequest, which: Int) raises:
         d.factor(r.g, False, nr)
     d.cone[CS_CONVEX](r, which)
     var home = List[UInt64](length=SC_NIT + 1, fill=UInt64(0))
+    var state = d.ws.create_sub_buffer[DType.uint64](L.sc, SC_NIT + 1)  # (the words every iteration reads: one view)
     var steps = 0
     var part = 2
     while True:  # driver-loop: over the iterations (the stop words read after each)
@@ -264,16 +265,15 @@ def _cone_spread(mut d: _Call, r: CvRequest, which: Int) raises:
         d.cone[CS_TEST](r, which)
         d.cone[CS_KEEP](r, which)
         part = 0
-        var state = d.ws.create_sub_buffer[DType.uint64](L.sc, SC_NIT + 1)
         d.ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=state)
         d.ctx.synchronize()
-        _ = state^
         if home[SC_RUN] == 0:
             break
         steps += 1
         if Int(home[SC_NIT]) != steps:
             raise Error("RuntimeError: mojolearn.cvxlayers: the GPU ended the work of a program before it was done (" + String(home[SC_NIT])
                         + " iterations of " + String(steps) + "); no result was returned. Solve it again when fewer GPU jobs are running")
+    _ = state^  # the last copy of it has been waited for
     d.cone[CS_ANSWER](r, which)
     d.cone[CS_ENDED](r, which)
 

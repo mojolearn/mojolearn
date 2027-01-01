@@ -11,7 +11,7 @@ taken out of both (causalx/crossfit.mojo), and theta is a regression of the one 
 THE LASSOS OF M run at once over the host's cores by causalx/crossfit.mojo's rule (WHICH RUN AT ONCE); on a GPU one after another, each
 fit's launches filling the device. CARE: loops are over the coefficients and the treatments: the model's structure. State: none."""
 from causal.common import f32_at
-from causalx.crossfit import CxModel, DmlResiduals, cx_named, cx_said
+from causalx.crossfit import CxLaid, CxModel, DmlResiduals, cx_named, cx_said
 from causalx.iv import IV_ROBUST, IV_UNADJUSTED, IvAsk, IvData, iv_fit
 from causalx.steps import cx_ones, cx_refused, cx_squares
 from core.host_parallel import host_parallelize
@@ -84,11 +84,13 @@ def dml_linear[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, r: DmlResiduals, x: I
 # ---------------------------------------------------------------- the sparse final stage
 
 
-def _lasso[DEVICE: Bool](mut kit: LinKit, model: CxModel, x: Int, y: Int, mut words: LentCall, mut held: List[Planar]) raises -> Int:
+def _lasso[DEVICE: Bool](mut kit: LinKit, model: CxModel, x: Int, y: Int, mut units: CxLaid, mut words: LentCall,
+                         mut held: List[Planar]) raises -> Int:
     """The coefficients (p, 1) of the model, a linear one without an intercept, fitted on x (n, p) and y (n, 1): its predictions of the
-    unit vectors."""
-    var p = kit.c(x)
-    return cx_said[DEVICE](kit, model, x, y, List[Int32](), -1, kit.eye(p, p), False, words, held)
+    unit vectors, `units` (p, p)."""
+    var rows = CxLaid(x)
+    var none = CxLaid(-1)
+    return cx_said[DEVICE](kit, model, rows, y, List[Int32](), none, units, False, words, held)
 
 
 def _node(handle: Int, f: Int, n: Int, q: Int, j: Int, table: Int) raises:
@@ -153,12 +155,13 @@ def _nodes[DEVICE: Bool](mut kit: LinKit, model: CxModel, f: Int, mut words: Len
             return _nodes_at_once(kit, model, f, held)
     var zero = kit.constant(Float32(0.0), 1, 1)
     var lines = List[KitPair](capacity=q)
+    var units = CxLaid(kit.eye(q - 1, q - 1))  # (what every lasso is asked)
     for j in range(q):  # driver-loop: over the coefficients, a lasso each
         var own = mx_cols(kit, KitPair(f, -1), j, j + 1).re
         var left = mx_cols(kit, KitPair(f, -1), 0, j).re if j > 0 else -1
         var right = mx_cols(kit, KitPair(f, -1), j + 1, q).re if j + 1 < q else -1
         var others = left if right < 0 else (right if left < 0 else kit.hstack2(left, right))
-        var g = kit.reshape(_lasso[DEVICE](kit, model, others, own, words, held), 1, q - 1)
+        var g = kit.reshape(_lasso[DEVICE](kit, model, others, own, units, words, held), 1, q - 1)
         var line = zero
         if j > 0:
             line = kit.hstack2(mx_cols(kit, KitPair(g, -1), 0, j).re, zero)
@@ -177,7 +180,8 @@ def dml_sparse[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, r: DmlResiduals, x: I
     var q = kit.c(f)
     var words = LentCall()
     var model = CxModel(lasso, False)
-    var b = _lasso[DEVICE](kit, model, f, r.y, words, held)
+    var units = CxLaid(kit.eye(q, q))
+    var b = _lasso[DEVICE](kit, model, f, r.y, units, words, held)
     var share = 1.0 / Float64(n)
     var gram = kit.ew(OP_SCALE, kit.mm(f, f, ta=True), scalar=share)
     var inverse: Int

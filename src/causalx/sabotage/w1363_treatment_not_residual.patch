@@ -1,6 +1,6 @@
 --- a/causalx/crossfit.mojo
 +++ b/causalx/crossfit.mojo
-@@ -564,3 +564,4 @@
+@@ -590,3 +590,4 @@
          sum_t = kit.ew(OP_SCALE, sum_t, scalar=1.0 / Float64(ask.iterations))
 +    sum_t = rows.t  # SABOTAGE w1363-treatment-not-residual: what W says of T stays in
      words.keep()  # the device words the models read

@@ -1105,9 +1105,9 @@ def _normalized(mut r: OtRun, q: _Request, cost: Int, cells: Int) raises -> Int:
     else:
         # (the middle one, or the mean of the two)
         var order = r.m.order(cost, cells)
-        var middle = r.read_ints(order + (cells - 1) // 2, 1)[0]
-        var next = r.read_ints(order + cells // 2, 1)[0]
-        var sum = r.joined[OW_ADD](cost + middle, cost + next, 1)
+        # (the two stand side by side in the order: one wait reads them)
+        var middle = r.read_ints(order + (cells - 1) // 2, 2 - cells % 2)
+        var sum = r.joined[OW_ADD](cost + middle[0], cost + middle[1 - cells % 2], 1)
         var half = r.number(0.5)
         by = r.joined[OW_MUL](sum, half, 1)
     return r.joined[OW_DIV + OW_ONE](cost, by, cells)
