@@ -73,6 +73,13 @@ and 25: a docstring, 18 libraries).
   counts a unit rebuilt though "its own code did not change" as something to cut. The bytes that ship are bytes a build
   of this code passed its audits on, and the release's verification runs on those bytes.
 
+A WORDS MODULE BY THE NAMES A LIBRARY READS (lane w1427, 2027-01-01; tools/ops/mojo_words.py, which holds the proof). A
+closure file whose code is only `comptime` statements and imports (a topic of the member interface, a leaf of numbers)
+is keyed, in each library, by the statements of the names that library's files import from it, so a word added to it,
+or a word only another library reads, moves no key here (`tree_facts`; the verify row key the same way,
+capi_split.verify_keys). Never with `raw_flags`. What a library taken on an equal key can differ in from one compiled
+now: nothing its code reads.
+
 PARALLEL PLAN: the parse is SourceGraph's (worker processes over the import frontier); the per-library walks and edge
 dominators are independent units, one task per library across a process pool sized from the cores; the per-check walks
 likewise across the same pool; file line counts and digests across threads. Staging is serial by nature (file copies,
@@ -101,6 +108,7 @@ import capi_split  # noqa: E402  (the stage, the closure walk, the seams and the
 import check_sources  # noqa: E402  (the import graph the check programs' keys walk, over any tree)
 import bincache  # noqa: E402  (the import parser)
 import mojo_code  # noqa: E402  (a Mojo file's code: its text without comments and docstrings)
+import mojo_words  # noqa: E402  (a module of `comptime` words, by the names a library reads of it)
 
 CORE = "core/"
 #: build steps of capi_split.KEY_BUILD that never decide a UNIT's or the front's bytes: the selector library and the
@@ -110,8 +118,9 @@ CORE = "core/"
 LIBRARY_FREE_STEPS = ("adapters/select/mojolearn_select.c", "tools/ops/capi_wheel.py")
 #: v2 (2026-12-15): the build steps read without their comments and MOJOLEARN_COMPILE_JOBS unset read as "1"; the
 #: mark keeps every v2 key apart from every v1 key, so no record, store entry or evidence row of v1 is taken for one;
-#: v3 (2026-12-28): the closure files and the seam by their code (module note BY THEIR CODE)
-BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v3"
+#: v3 (2026-12-28): the closure files and the seam by their code (module note BY THEIR CODE);
+#: v4 (2027-01-01): a words module by the names a library reads of it (module note A WORDS MODULE ...)
+BUILD_KEY_SCHEMA = "mojolearn.library-build-key.v4"
 #: fewer closure files than this are scanned in this process (a pool of processes costs more than it saves)
 CODE_POOL_FROM = 64
 #: THE BUDGET's committed baseline and its default margin (module note)
@@ -397,20 +406,25 @@ def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers:
     seams = capi_split.seam_digests(tree, roots, workers, skip, walked=keyed)
     files = {name: (set(ours[name]) | keyed[name]) - skip for name, _ in roots}
     sha = file_digests(tree, sorted(set().union(*files.values())) if files else [], workers, raw)
+    # (lane w1427) a words module, in each library, by the names that library's files import from it (module note A
+    # WORDS MODULE BY THE NAMES A LIBRARY READS); every other file, and every file of a raw key, by `sha`
+    named = {} if raw else mojo_words.project(tree, {name: sorted(files[name]) for name, _ in roots}, workers)
     out = {}
     for name, _root in roots:
+        held = dict({rel: sha[rel] for rel in files[name]}, **named.get(name, {}))
         h = hashlib.sha256(common)
         h.update(b"library\0" + name.encode())
         for rel in sorted(files[name]):
-            h.update(rel.encode() + b"\0" + sha[rel].encode() + b"\0")
+            h.update(rel.encode() + b"\0" + held[rel].encode() + b"\0")
         if name != "front":
             h.update(b"seam\0")
-            # the files the unit and the front both hold, each by its digest: the code compiled on both sides
+            # the files the unit and the front both hold, each by its digest: the code compiled on both sides (a words
+            # module by what THIS library reads of it: a word the front alone reads is no code of the unit's)
             for rel in (sorted(files[name] & files["front"]) if "front" in files else ()):
-                h.update(rel.encode() + b"\0" + sha[rel].encode() + b"\0")
+                h.update(rel.encode() + b"\0" + held[rel].encode() + b"\0")
         # ("paths": what tools/ops/unit_reuse.py records, so that a cause names only a file the key holds; w755a)
         out[name] = {"key": h.hexdigest(), "files": len(files[name]),
-                     "paths": {rel: sha[rel] for rel in sorted(files[name])}}
+                     "paths": {rel: held[rel] for rel in sorted(files[name])}}
     return out, theirs, seams
 
 

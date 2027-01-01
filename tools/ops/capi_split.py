@@ -2525,9 +2525,14 @@ def verify_keys(m, target, mode, flags=None):
         digests = {rel: bytes.fromhex(d) for rel, d in core_reach.file_digests(
             tree, sorted({p for rels in rels_of.values() for p in rels}), workers,
             raw=bool(core_reach.raw_flags(flags))).items()}
-        both = {name: (rels_of[name], _closure_digest(tree, root,
-                                                      fast_only | set(front_skip if name == "front" else every_skip),
-                                                      rels_of[name], digests))
+        # lane w1427: a words module, in each library, by the names that library's files import from it
+        # (tools/ops/mojo_words.py: the proof; the library build key reads it the same way, core_reach.tree_facts)
+        import mojo_words  # tools/ops
+        named = {} if core_reach.raw_flags(flags) else mojo_words.project(
+            tree, {name: [rel for rel in rels if rel not in fast_only] for name, rels in rels_of.items()}, workers)
+        both = {name: (rels_of[name], _closure_digest(
+                    tree, root, fast_only | set(front_skip if name == "front" else every_skip), rels_of[name],
+                    dict(digests, **{rel: bytes.fromhex(d) for rel, d in named.get(name, {}).items()})))
                 for name, root in roots}
         walked = {name: digest for name, (_rels, digest) in both.items()}
         if KEY_SCHEMA_MODULE in every_skip:
