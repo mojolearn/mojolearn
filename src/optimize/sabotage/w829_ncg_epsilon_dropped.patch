@@ -1,8 +1,8 @@
 diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
 --- a/optimize/legacy_fn_entry.mojo
 +++ b/optimize/legacy_fn_entry.mojo
-@@ -174,7 +174,7 @@
-     var o = _Older(call)
+@@ -187,7 +187,7 @@
+     o.solve.q[49] = call.q[unsafe_offset=S_FUN2]  # minimize's hessp; with it eps is not read, as in scipy
      o.solve.option("xtol", call.f[unsafe_offset=0])
      if call.q[unsafe_offset=_I_NORM] != 0:  # the step of the Hessian's products, which are differences of the gradient
 -        o.solve.option("eps", call.f[unsafe_offset=1])

@@ -24,7 +24,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`jac_sparsity`** of `optimize.least_squares`, of `integrate.solve_ivp`'s 'Radau' and 'BDF' and of the solver classes `integrate.Radau` and `BDF`: the
   exact Jacobian in one sweep a group of columns that share no row of the structure, with the numbers of the dense one.
 - **`optimize.minimize(hessp=)`** takes a program of the Hessian's product with a vector for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr';
-  without one they use the exact product of the objective's own program, as before.
+  without one they use the exact product of the objective's own program, as before. `optimize.fmin_ncg(fhess_p=)` is the same under SciPy's older name.
 - **`differentiate.precision_plan(values, budget, slopes, shapes, f=)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of
   a program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so. With `f` a saved
   program they plan its own inputs, parameters and operations, and run it with each held in its format.

@@ -1841,7 +1841,9 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
 
 
 def _args_home(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int) raises -> List[Float32]:
-    """`_user_args` of a public call with every number on the host (lane w1354: hessp's program is bound there)."""
+    """`_user_args` with every number on the host (lane w1354: hessp's program is bound there); an inner request's are fmin_ncg's."""
+    if f[unsafe_offset=_F_INNER] != 0.0:
+        return opt_args(a, q, f, I_ARGS)
     var args = List[Float32]()
     for k in range(1, 3):  # small-loop(the tuple's two arrays)
         if a[unsafe_offset=k] != 0:
