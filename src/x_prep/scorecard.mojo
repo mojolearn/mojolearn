@@ -2059,9 +2059,10 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, 
     var vj = bf[unsafe_offset=j * sc_of_stride(bmax) + SCF_IV]
     var place = 0
     for i in range(d):  # the other features' totals (model-sized)
-        if i == j or not _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
-            continue
         var vi = bf[unsafe_offset=i * sc_of_stride(bmax) + SCF_IV]
+        # (j is kept, so a total not below its own is not below lo, and an equal one is kept: a larger one may pass hi)
+        if has_hi and vi > vj and dgt(dfrom_f32(vi), hi):
+            continue
         if vi > vj or (vi == vj and i < j):
             place += 1
     order[unsafe_offset=place] = Int32(j)
