@@ -1,0 +1,7 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -5584,3 +5584,3 @@
+         seam_als_listed([x, scores, _address(slot, 0 if items else 1), scores, scores + 4 * held, Int(slot[].als_ids.unsafe_ptr())],
+-                        [MEMBER_F32, k, cols, wide, 0, most, 1 if slot[].words[10] != 0.0 else 0, -1, form, item], slot[].words[2],
++                        [MEMBER_F32, k, cols, wide, 0, most, 0, -1, form, item], slot[].words[2],  # SABOTAGE w1436-again-as-weights: ratings are read as weights
+                         slot[].words[9])

@@ -1,0 +1,7 @@
+--- a/rl/policy_cells.mojo
++++ b/rl/policy_cells.mojo
+@@ -189,3 +189,3 @@
+     comptime if KIND == AK_SAC or KIND == AK_DDPG or KIND == AK_TD3:
+-        if dgt(w[unsafe_offset=F_SIGMA], D64_ZERO):
++        if dgt(w[unsafe_offset=F_SIGMA], D64_ZERO) and na < 0:  # SABOTAGE w1436-even-unmoved: the noise moves no random action
+             var first = place * na + (RL_NOISE_PLACE if KIND == AK_SAC else 0)

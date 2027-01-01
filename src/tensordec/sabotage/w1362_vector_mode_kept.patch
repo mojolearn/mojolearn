@@ -1,6 +1,6 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -359,3 +359,3 @@
+@@ -375,3 +375,3 @@
                  + String(x.dims[mode]) + " places" + (String(" (transpose: the rows are summed over)") if turned else String("")))
 -        gone[mode] = vector
 +        gone[mode] = vector and len(parts) > 8  # SABOTAGE w1362-vector-mode-kept: a vector leaves an axis of extent 1

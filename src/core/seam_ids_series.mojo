@@ -61,3 +61,10 @@ comptime SEAM_DEVICE_LAUNCHES = 766
 #: addresses [the float32 sample, one int: the bits of the held words, then of the fitted ones, the parameter row's six float64
 #: words]; ints after the id [the distribution's code, the sample's length]; no answer word.
 comptime SEAM_LAW_FIT = 767
+
+# ---- optimize/seam_lp64.mojo and optimize/host/seam_lp64.mojo (lane w1434, 2027-01-01): one run of linprog's or milp's float64
+# operations, asked by the optimize unit's table and its transport problems once per table call; answered by the unit linprog on
+# every column.
+#: addresses [the operation's own (optimize/words.mojo)]; ints after the id [the operation, the count of its
+#: plan words, those words, the bits of each of its float64 settings]; no answer word.
+comptime SEAM_OPTIMIZE_LP64 = 768

@@ -116,7 +116,8 @@ def adwin_words(most: Int) -> Int:
 
 # ---------------------------------------------------------------- a model
 
-comptime TREE_MAGIC = 23281
+#: the record's mark and version: 23281 was one whose leaves did not say which they are (LF_USED), and is refused
+comptime TREE_MAGIC = 23291
 
 comptime TH_MAGIC = 0
 comptime TH_KIND = 1
@@ -293,7 +294,8 @@ comptime FR_POISSON = 41   # the eight words of a draw's mean
 comptime FR_LINES = 42     # a regressor's: the line's answer at a row, member and route
 comptime FR_TAPE = 43      # what the gradient of a regressor's answers reads (streaming/back_cells.mojo), 0 for none
 comptime FR_BIRTHS = 44    # with it: the most children of a split
-comptime FR_LEN = 45
+comptime FR_PARTED = 45    # and a member and route: what the round's split down it read (streaming/tree_cells.mojo PD_*)
+comptime FR_LEN = 46
 
 # ---- a member's round: plain integers, then a route's event
 comptime RD_CURSOR = 0     # the next row
@@ -348,7 +350,6 @@ comptime SC_ALMA_MARGIN = 26
 comptime SC_ALMA_FOLD = 27
 comptime SC_ALMA_ANSWER = 28
 comptime SC_ALMA_PULL = 29
-comptime SC_BORN = 30
 comptime SC_HEIR = 31
 comptime SC_LEARN_BACK = 32
 comptime SC_QUANTILE_BACK = 33
@@ -363,6 +364,10 @@ comptime SC_MACRO_COUNT = 41
 comptime SC_MACRO_LABEL = 42
 comptime SC_MACRO_TELL = 43
 comptime SC_MACRO_NEAREST = 44
+comptime SC_MICRO_NEAR = 45
+comptime SC_MICRO_FIRST = 46
+comptime SC_MICRO_FIRST_BACK = 47
+comptime SC_MICRO_TELL_BACK = 48
 
 
 # ---------------------------------------------------------------- whole numbers of a record

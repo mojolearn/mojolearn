@@ -15,7 +15,7 @@ from dae.start_body import (
 )
 from dae.stepper import DaeStepper, dae_kept_words
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
-from optimize.host.host import _f, _tasks, _words32
+from optimize.host.host_words import _f, _tasks, _words32
 from optimize.host.host_ivp import ivp_run_host
 from optimize.linalg_body import PI
 from optimize.words import IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_N, IV_NARGS, IV_NT, IV_STEPS

@@ -337,7 +337,7 @@ def _args(name: String, o: List[SchemaValue], want: List[Int]) raises:
 def run_layer_words() raises:
     # conv3d(4, (3, 1, 3), stride=(1, 2, 1), padding=(1, 0, 1), dilation=(2, 1, 1), groups=2, bias=False)
     var conv: List[SchemaValue] = [_int(4), _ints([3, 1, 3]), _ints([1, 2, 1]), _ints([1, 0, 1]), _ints([2, 1, 1]),
-                                   _int(2), _bool(False)]
+                                   _int(2), _bool(False), _text("zeros")]
     _args("conv3d", conv, [4, _pack(3, 1, 3), _pack(1, 2, 1), _pack(1, 0, 1), 0 + 2 * 2, _pack(2, 1, 1)])
     # max_pool3d(2, padding=1, ceil_mode=True)
     var mp: List[SchemaValue] = [_int(2), _none(), _int(1), _int(1), _bool(False), _bool(True)]
@@ -349,13 +349,15 @@ def run_layer_words() raises:
     var ad: List[SchemaValue] = [_ints([1, 2, 1])]
     _args("adaptive_avg_pool3d", ad, [_pack(1, 2, 1), 0, 0, 0, 0, 0])
     # padding='valid' is zero
-    var valid: List[SchemaValue] = [_int(2), _int(3), _int(1), _text("valid"), _int(1), _int(1), _bool(True)]
+    var valid: List[SchemaValue] = [_int(2), _int(3), _int(1), _text("valid"), _int(1), _int(1), _bool(True),
+                                    _text("zeros")]
     var w = seq_layer_words("conv3d", valid)
     require(Int(w[8]) == 0, "conv3d padding='valid': " + String(Int(w[8])) + ", want 0")
 
 
 def _conv(oc: SchemaValue, kernel: SchemaValue, stride: SchemaValue, padding: SchemaValue) -> List[SchemaValue]:
-    var o: List[SchemaValue] = [oc.copy(), kernel.copy(), stride.copy(), padding.copy(), _int(1), _int(1), _bool(True)]
+    var o: List[SchemaValue] = [oc.copy(), kernel.copy(), stride.copy(), padding.copy(), _int(1), _int(1), _bool(True),
+                                _text("zeros")]
     return o^
 
 

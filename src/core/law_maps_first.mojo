@@ -25,8 +25,9 @@ from core.law_codes import (
     LAW_ALPHA, LAW_ANGLIT, LAW_ARCSINE, LAW_ARGUS, LAW_BETAPRIME, LAW_BRADFORD, LAW_BURR, LAW_BURR12, LAW_COSINE, LAW_CRYSTALBALL,
     LAW_DGAMMA, LAW_DWEIBULL, LAW_ERLANG, LAW_EXPONNORM, LAW_FATIGUELIFE, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENEXPON, LAW_GENGAMMA,
     LAW_GENHALFLOGISTIC, LAW_GENLOGISTIC, LAW_GENNORM, LAW_GIBRAT, LAW_HALFGENNORM, LAW_HALFLOGISTIC, LAW_HYPSECANT, LAW_INVWEIBULL,
-    LAW_JF_SKEW_T, ST_MAPS, ST_MAPS_MORE, _is_plain_law, _is_two_sided,
+    LAW_JF_SKEW_T, ST_MAPS, ST_MAPS_MORE,
 )
+from core.law_kinds import _is_plain_law, _is_two_sided
 from core.law_gamma import _gamma_quantile, _gamma_tail_side, _gamma_value
 from core.law_maps import MapBodies, maps_tail
 from core.law_words import (

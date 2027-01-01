@@ -28,17 +28,20 @@ A weight w is the row's own times its draw k, so the gradient in the row's own i
 again once the leaf is gone, so the sweep keeps its gradients by the place with the number of the leaf they are of (LF_USED), and begins anew where a
 tape names another one: nothing of a tree that began empty reaches the one that stood there before.
 
-SERIAL from the last row to the first, one unit a member, as the learning is from the first to the last. No allocation, no state outside the words."""
+SERIAL from the last row to the first, one unit a member, as the learning is from the first to the last: a leaf's gradients pass from row to row, a
+split's from the children to their leaf, and a forest member's errors from every row to the ones before. THE MEMBERS are gone through as many at a time
+as the device has room for (streaming/learn.mojo): a member reads no other's tapes. No allocation, no state outside the words."""
 from core.d64_words import D64_TWO, D64_ZERO, dadd, ddiv, dfrom_int, dgt, dmul, dneg, dsub
 from optimize.word_column import WordP
 from streaming.split_cells import number_side
 from streaming.tree_cells import (
-    BT_IN_MEAN, BT_IN_WEIGHT, BT_LEAF, BT_MEAN, BT_WEIGHT, BT_WHICH, BT_WORDS, Grove, TP_BY_LINE, TP_COUNT, TP_HEAD, TP_HEIR, TP_LEAF, TP_MEAN,
-    TP_SEEN, TP_SPLIT, TP_WEIGHT, TP_WHICH, _numbers_shared, tape_at, tape_words, was_split,
+    BT_IN_MEAN, BT_IN_WEIGHT, BT_LEAF, BT_MEAN, BT_WEIGHT, BT_WHICH, BT_WORDS, Grove, PD_FEATURE, PD_FORM, PD_HEAD, PD_LAST, PD_TAPE, PD_VALUE,
+    PD_WHICH, TP_BY_LINE, TP_COUNT, TP_HEAD, TP_HEIR, TP_LEAF, TP_MEAN, TP_SEEN, TP_SPLIT, TP_WEIGHT, TP_WHICH, _numbers_shared, changes_made,
+    parted_at, split_sought, tape_at, tape_words,
 )
 from streaming.words import (
-    FR_BIRTHS, FR_GIVEN, FR_N, FR_T, FR_TAPE, FR_TOLD, FR_X, FR_Y, LF_USED, LF_WEIGHT, ND_COUNT, ND_FEATURE, ND_FIRST, ND_FORM, ND_LEAF, ND_VALUE,
-    RD_CURSOR, RD_CUT, TH_MEDIAN, TH_RADIUS, TH_RATE, TH_WEIGHTED, TK_FOREST_REGRESSOR, place, put_place, whole,
+    FR_GIVEN, FR_N, FR_T, FR_TAPE, FR_TOLD, FR_X, FR_Y, LF_USED, LF_WEIGHT, ND_COUNT, ND_FEATURE, ND_FIRST, ND_FORM, ND_LEAF, ND_STATUS, ND_VALUE,
+    NS_BRANCH, RD_AGAIN, RD_CURSOR, RD_CUT, RD_EVENT, TH_MEDIAN, TH_RADIUS, TH_RATE, TH_WEIGHTED, TK_FOREST_REGRESSOR, place, put_place, whole,
 )
 
 # ---- a place for a leaf in a member's sweep, behind every tape: whose gradients they are (0: nobody's), then that in its line
@@ -86,21 +89,49 @@ def _birth_at(tape: Int, d: Int, side: Int) -> Int:
 
 
 @always_inline
-def born_told(m: Int, route: Int, w: WordP):
-    """SC_BORN. Where the round has just split a leaf down `route` of member m: its last row's tape is given the children and what they were born
-    with."""
+def decided_taped(m: Int, w: WordP):
+    """SC_DECIDE with KIND 1: `decided` (streaming/tree_cells.mojo), and of each split what the tapes keep, written before the next one may take the
+    leaf's words again."""
     var g = Grove(w)
-    var node = was_split(w, g, m, route)
-    if node < 0:
+    var at = g.round_of(m)
+    for p in range(g.routes):  # the routes
+        put_place(w, parted_at(w, g, m, p) + PD_LAST, 0)
+    if place(w, at + RD_AGAIN) != 0:
         return
-    var tape = tape_at(w, m, route, place(w, g.round_of(m) + RD_CURSOR) + place(w, g.round_of(m) + RD_CUT) - 1)
-    var node_at = g.node_at(m, node)
+    var last = place(w, at + RD_CURSOR) + place(w, at + RD_CUT) - 1
+    for p in range(g.routes):  # the routes
+        var node = place(w, at + RD_EVENT + p) - 1
+        if node < 0:
+            continue
+        split_sought(w, g, m, p, node)
+        if whole(w, g.node_at(g.base + m, node) + ND_STATUS) == NS_BRANCH:
+            _born_told(w, g, m, p, node, last)
+    changes_made(w, g, m, at)
+
+
+@always_inline
+def _born_told(w: WordP, g: Grove, m: Int, route: Int, node: Int, last: Int):
+    """The leaf of `node`, down `route` of member m of the run, was split behind row `last`: the row's tape is given the children and what they were born
+    with, and the round (PD_*) what tells a row's side of the split."""
+    var member = g.base + m
+    var tape = tape_at(w, m, route, last)
+    var node_at = g.node_at(member, node)
+    var parted = parted_at(w, g, m, route)
+    put_place(w, parted + PD_LAST, 1 + last)
+    put_place(w, parted + PD_WHICH, place(w, tape + TP_WHICH))
+    put_place(w, parted + PD_TAPE, tape)
+    put_place(w, parted + PD_FEATURE, whole(w, node_at + ND_FEATURE))
+    put_place(w, parted + PD_FORM, whole(w, node_at + ND_FORM))
+    w[unsafe_offset=parted + PD_VALUE] = w[unsafe_offset=node_at + ND_VALUE]
+    var seen = g.leaf_at(member, place(w, tape + TP_LEAF) - 1) + g.seen_at + whole(w, node_at + ND_FEATURE) * g.obs
+    for k in range(g.obs):  # the feature's observer
+        w[unsafe_offset=parted + PD_HEAD + k] = w[unsafe_offset=seen + k]
     var first = whole(w, node_at + ND_FIRST)
     var count = whole(w, node_at + ND_COUNT)
     put_place(w, tape + TP_SPLIT, count)
     for side in range(count):  # the children
-        var l = whole(w, g.node_at(m, first + side) + ND_LEAF)
-        var leaf = g.leaf_at(m, l)
+        var l = whole(w, g.node_at(member, first + side) + ND_LEAF)
+        var leaf = g.leaf_at(member, l)
         var birth = _birth_at(tape, g.d, side)
         put_place(w, birth + BT_LEAF, l)
         put_place(w, birth + BT_WHICH, whole(w, leaf + LF_USED))
@@ -111,38 +142,31 @@ def born_told(m: Int, route: Int, w: WordP):
 
 
 @always_inline
-def heir_found(u: Int, route: Int, w: WordP):
-    """SC_HEIR. Row u % n of member u // n, where it was learned by the leaf the round has just split down `route`, whichever route it took there: the
-    child whose statistics began with it. (The words of that leaf stand until another one takes its place, which is behind this launch.)"""
+def heir_found(u: Int, w: WordP):
+    """SC_HEIR. Row u % n of member u // n of the run, where it was learned by a leaf the round has just split, whichever route it took there: the child
+    whose statistics began with it. Every split of the round in one launch: each has words of its own (PD_*)."""
     var g = Grove(w)
     var n = place(w, FR_N)
     var m = u // n
     var row = u - m * n
-    var node = was_split(w, g, m, route)
-    var last = place(w, g.round_of(m) + RD_CURSOR) + place(w, g.round_of(m) + RD_CUT) - 1
-    if node < 0 or row > last:
-        return
-    var parted = tape_at(w, m, route, last)
     for p in range(g.routes):  # the routes: an alternate's leaf keeps its place when its tree takes the first one's
         var tape = tape_at(w, m, p, row)
-        if place(w, tape + TP_LEAF) == 0 or place(w, tape + TP_WHICH) != place(w, parted + TP_WHICH):
-            continue
-        if not dgt(w[unsafe_offset=tape + TP_WEIGHT], D64_ZERO):
+        if place(w, tape + TP_LEAF) == 0 or not dgt(w[unsafe_offset=tape + TP_WEIGHT], D64_ZERO):
             continue  # (a row of weight 0 was not folded)
-        var node_at = g.node_at(m, node)
-        var f = whole(w, node_at + ND_FEATURE)
-        var o = w.unsafe_offset(g.leaf_at(m, place(w, parted + TP_LEAF) - 1) + g.seen_at + f * g.obs)
-        var side = number_side(o, whole(w, node_at + ND_FORM), w[unsafe_offset=node_at + ND_VALUE], w[unsafe_offset=g.state + TH_RADIUS],
-                               w[unsafe_offset=place(w, FR_X) + row * g.d + f])
-        put_place(w, tape + TP_HEIR, 1 + _birth_at(parted, g.d, side) - place(w, FR_TAPE))
+        for route in range(g.routes):  # the round's splits, of which one at most is of the row's leaf
+            var parted = parted_at(w, g, m, route)
+            if row >= place(w, parted + PD_LAST) or place(w, tape + TP_WHICH) != place(w, parted + PD_WHICH):
+                continue
+            var side = number_side(w.unsafe_offset(parted + PD_HEAD), place(w, parted + PD_FORM), w[unsafe_offset=parted + PD_VALUE],
+                                   w[unsafe_offset=g.state + TH_RADIUS], w[unsafe_offset=place(w, FR_X) + row * g.d + place(w, parted + PD_FEATURE)])
+            put_place(w, tape + TP_HEIR, 1 + _birth_at(place(w, parted + PD_TAPE), g.d, side) - place(w, FR_TAPE))
 
 
 @always_inline
-def shares_back(row: Int, bars: Int, parts: Int, errs: Int, w: WordP, own: WordP):
-    """SC_LEARN_BACK with KIND 2. Of a forest's answer of row `row`, whose gradient stands at `bars`: the gradients in its members' answers, to `parts`,
-    and in the means of their squared errors before the row, to `errs`, a run of rows a member. `own`: three words a member."""
+def shares_back(row: Int, bars: Int, parts: Int, errs: Int, members: Int, w: WordP, own: WordP):
+    """SC_LEARN_BACK with KIND 2. Of a forest's answer of row `row`, whose gradient stands at `bars`: the gradients in its `members` members' answers, to
+    `parts`, and in the means of their squared errors before the row, to `errs`, a run of rows a member. `own`: three words a member."""
     var g = Grove(w)
-    var members = place(w, FR_T)
     var n = place(w, FR_N)
     var bar = w[unsafe_offset=bars + row]
     var answers = D64_ZERO
@@ -169,11 +193,11 @@ def shares_back(row: Int, bars: Int, parts: Int, errs: Int, w: WordP, own: WordP
 
 
 @always_inline
-def members_joined(row: Int, in_x: Int, in_y: Int, in_w: Int, w: WordP):
+def members_joined(row: Int, in_x: Int, in_y: Int, in_w: Int, members: Int, w: WordP):
     """SC_LEARN_BACK with KIND 3. The members' gradients in row `row`, its target and its weight, summed into the first member's."""
     var n = place(w, FR_N)
     var d = Grove(w).d
-    for m in range(1, place(w, FR_T)):  # the members
+    for m in range(1, members):  # the members
         for f in range(d):  # the features
             var at = in_x + row * d + f
             w[unsafe_offset=at] = dadd(w[unsafe_offset=at], w[unsafe_offset=at + m * n * d])
@@ -202,16 +226,16 @@ def _children_back(w: WordP, g: Grove, m: Int, tape: Int, lines: Bool):
 
 @always_inline
 def learned_back(m: Int, bars: Int, errs: Int, in_x: Int, in_y: Int, in_w: Int, first: Int, count: Int, lines: Bool, w: WordP):
-    """SC_LEARN_BACK. Member m's rows first + count - 1 down to first (module note). `bars` the gradients in the members' answers, `errs`, of a forest,
-    those in their mean squared errors, `in_x`, `in_y`, `in_w` what is made, each a run of rows a member; `lines` whether the leaves have lines. The
-    gradients in the leaves stay in their words for the launch of the rows before."""
+    """SC_LEARN_BACK. Member m of the run, its rows first + count - 1 down to first (module note). `bars` the gradients in the members' answers, `errs`,
+    of a forest, those in their mean squared errors, `in_x`, `in_y`, `in_w` what is made, each a run of rows a member, of all the members; `lines`
+    whether the leaves have lines. The gradients in the leaves stay in their words for the launch of the rows before."""
     var g = Grove(w)
     var n = place(w, FR_N)
     var step = dmul(D64_TWO, w[unsafe_offset=g.state + TH_RATE])
     var in_squares = _sweep_at(w, g, m)
     for back in range(count):  # the rows, from the last to the first: each reads what the ones behind it left
         var row = first + count - 1 - back
-        var at = m * n + row
+        var at = (g.base + m) * n + row
         var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
         var y = w[unsafe_offset=place(w, FR_Y) + row]
         var bar = w[unsafe_offset=bars + at]

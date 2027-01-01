@@ -14,7 +14,7 @@
  13 make_micro      a CluStream or a DenStream without a micro-cluster (I_KIND); 5 answers the nearest one of each row
  14 cluster         a batch into it     15 micro_clusters   what it holds
  16 cluster_many_vjp   the gradient of what 14 leaves in the rows and in the record before them
- 17 macro_clusters   the clusters of the stream, made of the micro-clusters
+ 17 macro_clusters   the clusters of the stream, made of the micro-clusters     18 micro_clusters_vjp   the gradient of what 15 tells in the record
 
 THE REQUEST: streaming/request.mojo names every word. The work is float64 on every column. A record is a float64 array that the caller holds, so the
 library keeps nothing of a stream between two calls. Of a call that was lent an array on the device every answer stays there; what comes home is a
@@ -37,10 +37,10 @@ from streaming.drift import (
 )
 from streaming.learn import TreeShape, tree_answered_on, tree_learned_back_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
 from streaming.macro import macro_told_on
-from streaming.micro import micro_answered_on, micro_learned_on, micro_made_on, micro_pulled_on, micro_told_on
+from streaming.micro import MicroWaits, micro_answered_on, micro_learned_on, micro_made_on, micro_pulled_on, micro_told_back_on, micro_told_on
 from streaming.micro_cells import (
-    MICRO_MAGIC, MK_CLUSTREAM, MS_D, MS_EPSILON, MS_FACTOR, MS_FADE, MS_GAP, MS_GROUPS, MS_INIT, MS_KIND, MS_LEAST, MS_MU, MS_PERIOD, MS_Q, MS_SEED_HIGH,
-    MS_SEED_LOW, MS_SPEED, MS_WINDOW, micro_behind, micro_words,
+    MICRO_MAGIC, MK_CLUSTREAM, MS_D, MS_EPSILON, MS_FACTOR, MS_FADE, MS_GAP, MS_GROUPS, MS_INIT, MS_KIND, MS_LEAST, MS_MU, MS_PERIOD, MS_Q, MS_ROWS,
+    MS_ROWS_HIGH, MS_SEED_HIGH, MS_SEED_LOW, MS_SPEED, MS_WINDOW, micro_behind, micro_words,
 )
 from streaming.request import (
     A_ANSWERS, A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE, A_N, A_NOMINAL, A_STATE, A_W, A_X, A_Y, F_ALPHA, F_BRANCH, F_DECAY, F_DELTA, F_DRIFT, F_LAMBDA,
@@ -54,7 +54,7 @@ from streaming.words import (
     ALMA_MAGIC, AL_B, AL_D, AL_HEAD, AL_SLACK, AL_STEP, AL_TURN, AD_BUCKETS, AD_CLOCK, AD_DELTA, AD_GRACE, AD_INNER, AD_LEAST, AD_LEVELS, AD_MOST,
     DD_DRIFT_AT, DD_WARM, DD_WARN_AT, DK_ADWIN, DK_DDM, DK_EDDM, DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_KIND, ED_ALPHA, ED_BETA, ED_WARM, KW_ALPHA,
     KW_CRITICAL, KW_RING, KW_SEED_HIGH, KW_SEED_LOW, KW_STAT, KW_WINDOW, LF_HEAD, ND_WORDS, PH_ALPHA, PH_DELTA, PH_LEAST, PH_MODE, PH_THRESHOLD, QO_SLOTS,
-    QO_WORDS, QT_LEN, SC_BOUND, TH_BINARY, TH_BRANCH, TH_C, TH_CATEGORIES, TH_CRITERION, TH_D, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE,
+    QO_WORDS, QT_LEN, ROWS_PART, SC_BOUND, TH_BINARY, TH_BRANCH, TH_C, TH_CATEGORIES, TH_CRITERION, TH_D, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE,
     TH_HEAD, TH_KIND, TH_LAMBDA, TH_LEAST_SPLIT, TH_LEAVES, TH_MAGIC, TH_MEDIAN, TH_NB_LEAST, TH_NODES, TH_OBS, TH_POOR, TH_PREDICTION, TH_PREPRUNE,
     TH_RADIUS, TH_RATE, TH_ROUTES, TH_SEED_HIGH, TH_SEED_LOW, TH_SHARE, TH_SPLITS, TH_SUBSET, TH_SWITCH, TH_T, TH_TAU, TH_WARN_DELTA, TH_WEIGHTED,
     TH_WINDOW, TK_BAGGING, TK_BOOSTING, TK_REGRESSOR, TK_TREE, TREE_MAGIC, adwin_words, is_adaptive, is_forest, is_regressor,
@@ -78,8 +78,9 @@ comptime ST_FN_CLUSTER = 14
 comptime ST_FN_MICRO = 15
 comptime ST_FN_CLUSTER_VJP = 16
 comptime ST_FN_MACRO = 17
-comptime ST_FN_OPERATION_COUNT = 18  # one past the highest code
-comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -;16 cluster_many_vjp -;17 macro_clusters -"
+comptime ST_FN_MICRO_VJP = 18
+comptime ST_FN_OPERATION_COUNT = 19  # one past the highest code
+comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -;16 cluster_many_vjp -;17 macro_clusters -;18 micro_clusters_vjp -"
 
 comptime _where_root = "mojolearn.streaming."
 comptime _MOST_DEPTH = 1000000000
@@ -377,7 +378,7 @@ def _make_micro[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         head[MS_LEAST] = least
         head[MS_MU] = mu
         if q[unsafe_offset=I_LEAST] != -1:
-            # (the rows that wait are compared with each other by one thread: a launch ends)
+            # (each of the rows that wait holds a bit of every one: 16 MiB of words for 8192)
             head[MS_INIT] = Float64(st_count(q, I_LEAST, "n_samples_init", 1, where, 8192))
         head[MS_EPSILON] = st_between(f, F_RADIUS, "epsilon", 0.0, 1.0e150, True, where)
         head[MS_SPEED] = Float64(st_count(q, I_SPEED, "stream_speed", 1, where))
@@ -426,6 +427,11 @@ struct MicroShape(Movable):
             raise Error(_refused_model(where))
         self.head = head.copy()
 
+    def waits(self, n: Int) -> MicroWaits:
+        """Which of the next n rows wait: those before the n_samples_init-th that the record learns."""
+        var behind = Int(self.head[MS_ROWS]) + ROWS_PART * Int(self.head[MS_ROWS_HIGH])
+        return MicroWaits(self.init, max(self.init - behind, 0), n)
+
 
 def _micro_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> MicroShape:
     """The record of a CluStream or a DenStream, and no other."""
@@ -444,7 +450,7 @@ def _cluster[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var answers = StreamAnswers(state.there or x.there)
     var to = answers.add("model", List[Int](length=1, fill=shape.words), MEMBER_F64)
     var labels = answers.add("labels", rows.lead(), MEMBER_I64)
-    micro_learned_on[C](shape.d, shape.most, shape.init, shape.words, state, x, rows.n, to, labels)
+    micro_learned_on[C](shape.d, shape.most, shape.waits(rows.n), shape.words, state, x, rows.n, to, labels)
     answers.mint(result)
 
 
@@ -482,7 +488,7 @@ def _cluster_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var answers = StreamAnswers(state.there or x.there or bar.there)
     var to_x = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
     var to_state = answers.add("grad_model", List[Int](length=1, fill=all), MEMBER_F32)
-    micro_pulled_on[C](shape.d, shape.most, all, state, x, rows.n, bar, to_x, to_state)
+    micro_pulled_on[C](shape.d, shape.most, shape.waits(rows.n), all, state, x, rows.n, bar, to_x, to_state)
     answers.mint(result)
 
 
@@ -498,6 +504,37 @@ def _micro_clusters[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises
     to.append(answers.add("radii", places, MEMBER_F32))
     to.append(answers.add("kinds", places, MEMBER_I64))
     micro_told_on[C](shape.d, shape.most, state, to)
+    answers.mint(result)
+
+
+def _micro_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """The gradient in the record of a number whose gradients in the centres, the weights and the radii are given."""
+    var where = String(_where_root) + "micro_clusters_vjp"
+    var shape = _micro_of(a, q, where)
+    var state = st_given(a, q, A_STATE)
+    var places: List[Int] = [A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE]
+    var names: List[String] = ["grad_centers", "grad_weights", "grad_radii"]
+    var bars = List[Given]()
+    var there = state.there
+    var given = False
+    for k in range(3):  # small-loop(the three answers)
+        if a[unsafe_offset=places[k]] == 0:
+            bars.append(Given())
+            continue
+        var wanted = List[Int](length=1, fill=shape.most)
+        if k == 0:
+            wanted.append(shape.d)
+        var found = f5_shape_text(st_shape(q, places[k]))
+        if found != f5_shape_text(wanted):
+            raise Error("ValueError: " + where + ": " + names[k] + " must have the answer's shape, " + f5_shape_text(wanted) + ", got " + found)
+        given = True
+        bars.append(st_given(a, q, places[k]))
+        there = there or bars[k].there
+    if not given:
+        raise Error("TypeError: " + where + ": give grad_centers, grad_weights or grad_radii")
+    var answers = StreamAnswers(there)
+    var to = answers.add("grad_model", List[Int](length=1, fill=shape.words), MEMBER_F32)
+    micro_told_back_on[C](shape.d, shape.most, shape.words, state, bars, to, where)
     answers.mint(result)
 
 
@@ -863,6 +900,8 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         _macro_clusters[C](a, q, result)
     elif operation == ST_FN_CLUSTER_VJP:
         _cluster_vjp[C](a, q, result)
+    elif operation == ST_FN_MICRO_VJP:
+        _micro_vjp[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn streaming entry: unknown operation " + String(operation))
 

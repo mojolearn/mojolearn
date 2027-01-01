@@ -15,8 +15,9 @@ from core.d64_words import (
     D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dexp, dge, dgt, dle, dlog, dlt, dmul,
 )
 from core.law_codes import (
-    LAW_FURTHER_COUNT, LAW_NCF, LAW_NCT, LAW_NCX2, LAW_TRUNCNORM, LAW_VONMISES, ST_MAPS, ST_MORE, law_has_asks, law_row,
+    LAW_FURTHER_COUNT, LAW_NCF, LAW_NCT, LAW_NCX2, LAW_TRUNCNORM, LAW_VONMISES, ST_MAPS, ST_MORE,
 )
+from core.law_kinds import law_has_asks, law_row
 from core.law_table import LawTable
 from core.law_words import _E_300, _PI
 from core.tails_d64 import D_BETA_VALUE

@@ -159,6 +159,20 @@ def test_a_good_function(repo):
                                                   f["_request"]["floats"]) == (4, 3, 1)
 
 
+def test_an_operation_list_in_a_comment_is_read_as_the_list(repo):
+    # lane w1434: a list only this generator reads stands in a comment, which no library's key holds
+    entry = repo / "core" / "x_entry.mojo"
+    entry.write_text(ENTRY.replace("comptime XFAM_OPERATIONS", "# comptime XFAM_OPERATIONS"))
+    ok, found = checked(good())
+    assert ok and found == [], found
+    entry.write_text(entry.read_text().replace(";1 beta p", ""))
+    assert any("operation 1 is not listed by XFAM_OPERATIONS" in x for x in checked(good())[1])
+    # the laws' two lists stand so
+    for rel, prefix in (("core/special_tails_entry.mojo", "SPECIAL_TAILS"), ("core/stats_dist_entry.mojo", "STATS_DIST")):
+        text = (ROOT / "src" / rel).read_text()
+        assert text.count('\n# comptime %s_OPERATIONS = "0 ' % prefix) == 1, rel
+
+
 RULE_ZERO = [
     ("unknown function key", {"aliases": []}, "unknown key 'aliases'"),
     ("operation not listed", {"entry": {"table": "mojolearn.xfam.v1", "operation": 2,
@@ -1977,3 +1991,58 @@ def test_wave1_conformance_verify_form(repo, monkeypatch):
     f["conformance"]["verify"]["digest"] = "make:3"
     found = checked(f)[1]
     assert any("a reference is" in x for x in found) and any("digest is" in x for x in found)
+
+
+# ---- lane w1435: THE FUNCTION TABLE'S ORDER IS APPEND-ONLY (fn.function_table_order)
+def _ordered(paths, text, tmp_path):
+    """(the table's order of functions of PATHS in schema-file order, the rule-zero problems) under an order file TEXT
+    (None: no file)."""
+    order = tmp_path / fn.FUNCTION_ORDER_NAME
+    if text is None:
+        order.unlink(missing_ok=True)
+    else:
+        order.write_text(text)
+    del gen._PROBLEMS[:]
+    got = fn.function_table_order(gen, [{"_path": p} for p in paths], order)
+    return [f["_path"] for f in got], list(gen._PROBLEMS)
+
+
+def test_a_function_added_goes_to_the_end_of_the_table_and_moves_no_other_index(tmp_path):
+    was = ["astro.a", "metrics.m", "stats.s"]
+    # no order file (a test's schema directory): schema-file order, as before
+    assert _ordered(was, None, tmp_path) == (was, [])
+    # the first file (--write-order): the base alone, and no index moves
+    first = fn.function_order_text(len(was))
+    assert first.splitlines()[-1] == "base 3" and _ordered(was, first, tmp_path) == (was, [])
+    # a function added in the FIRST schema file and appended to the order file: every other function keeps its index
+    now = ["astro.a", "astro.new", "metrics.m", "stats.s"]
+    got, problems = _ordered(now, first + "astro.new\n", tmp_path)
+    assert problems == [] and got == was + ["astro.new"] and [got.index(p) for p in was] == [0, 1, 2]
+    # then one more, in the middle file: after the first one added, whatever its file
+    got, problems = _ordered(["astro.a", "astro.new", "metrics.m", "metrics.z", "stats.s"],
+                             first + "astro.new\nmetrics.z\n", tmp_path)
+    assert problems == [] and got == was + ["astro.new", "metrics.z"]
+    # one of the added ones removed, with its line: the others keep their places
+    assert _ordered(["astro.a", "metrics.m", "metrics.z", "stats.s"], first + "metrics.z\n", tmp_path) == (was + ["metrics.z"], [])
+
+
+def test_an_order_file_that_does_not_describe_the_functions_is_a_rule_zero_problem(tmp_path):
+    now = ["astro.a", "astro.new", "metrics.m", "stats.s"]
+    first = fn.function_order_text(3)
+    for text, why in ((first, "are in no line of it"),                               # added and not appended
+                      (first + "astro.new\nastro.new\n", "listed twice"),
+                      (first + "astro.new\nastro.gone\n", "no schema function of that path"),
+                      ("astro.new\n", "no `base <n>` line"),
+                      (fn.function_order_text(2) + "astro.new\n", "are in no line of it")):   # a base that is not the count
+        got, problems = _ordered(now, text, tmp_path)
+        assert got == now and len(problems) == 1 and why in problems[0], text
+
+
+def test_the_checkout_has_its_function_order_file():
+    """Until it is there the table is in schema-file order and a function added moves every index after it: run
+    `python3 tools/ops/gen_function_schema.py --write-order` once (it writes `base <the count>`: no index moves) and
+    commit the file."""
+    order = OPS.parents[1] / "src" / "core" / "schema" / fn.FUNCTION_ORDER_NAME
+    assert order.is_file(), "run python3 tools/ops/gen_function_schema.py --write-order once and commit %s" % order.name
+    base, _names = gen.read_table_order(order)
+    assert isinstance(base, int) and base > 1000

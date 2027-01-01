@@ -47,7 +47,7 @@ function codes (SP_FUNC_BASE), the fits' nine moments and the measures are each 
 but their stages run today and a span would cost each of them compares it does not pay. A NEW run of kinds that one body or one
 table serves is made a span (or a row of the summaries' kind) when it is written, while the room allows a choice.
 THE WORDS (lane w833, 2026-12-24): the utilities' seventeenth (UT_SWAP) took the SP range's last word below ST_BASE, so the
-statistics' ranges begin 100 words higher (ST_BASE 500, SM_BASE 530, SE_FIRST_WORD 763). The words between are a hole: no leaf,
+statistics' ranges begin 100 words higher (ST_BASE 500, SM_BASE 530, SE_FIRST_WORD 793). The words between are a hole: no leaf,
 no compare; an SP kind of the span takes a word there and no leaf either.
 THE COUNT IS STATED: STAGE_KINDS_ABOVE and STAGE_KINDS_BASE_MOST below are written by hand and held equal by the assertions, so
 a lane that adds a kind reads the room it leaves.
@@ -64,7 +64,8 @@ from x_prep.utils_units import UT_N
 #: the statistics' ranges, held equal to the families' own counts where their units are dispatched (audit w956a)
 from core.prep_stage_words import LAW_CODES, SE_BASE, SE_WORDS, SK_ROWS, ST_BASE, ST_N, SU_BASE, SX_CENSORED, SX_LOGS, SX_PLACE
 
-#: the kinds of many words: the first op word of each, and how many it has
+#: the kinds of many words: the first op word of each, and how many it has (the laws' the codes' room, lane w1434: the dispatches
+#: compare with the laws there are)
 comptime STAGE_ROWS = SK_ROWS
 comptime STAGE_ROW_COUNT = LAW_CODES
 #: (lane w805) the censored likelihood's, as many words: chosen by a fit's stage word, no compare in the uncensored blocks

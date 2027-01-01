@@ -21,7 +21,7 @@ schedule, step size], fs = [lr, momentum, beta1, beta2, eps, weight_decay, gamma
 from std.testing import TestSuite
 from sequence.exec import HostExec
 from sequence.ops import OPT_SGD, OPT_ADAM
-from autograd.model import SCHED_CONSTANT
+from autograd.epoch_schedule import SCHED_CONSTANT
 from autograd.ops_api import OpsSession
 from checks.native_tests.testsuite_cases import check_cases, require
 

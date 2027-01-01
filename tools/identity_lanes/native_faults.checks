@@ -3449,6 +3449,9 @@ checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1383_last_batch
 checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_arranged_by_place.patch
 # w1383-drawn-by-place: simulated_lines numbers a batch's samples from nought. device_room_batches cases 0 and 1 FAIL
 checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_drawn_by_place.patch
+# w1436-members-by-place: streaming/learn.mojo _pulled_back_on numbers a run's members from nought. device_room_batches case 8 FAILS
+# ("byte ... in one batch and ... in several")
+checks/native_tests/device_room_batches.mojo	streaming/sabotage/w1436_members_by_place.patch
 # w1383-batch-over-batch (GPU): conformal/device.mojo _cross_intervals starts every batch of test rows at the first.
 # device_room_batches_device FAILS ("case 8")
 checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_batch_over_batch.patch
@@ -3563,3 +3566,7 @@ tests/native/optimizer_one_launch_check.mojo	sequence/sabotage/w1401_run_first_t
 # so that a solver would answer a device out of memory by differences of gradients. second_refusal_check
 # test_any_other_error_is_not FAILS (WRONG). Written by hand, not applied, not run.
 tests/native/second_refusal_check.mojo	autograd/sabotage/w1408_any_error_named.patch
+# audit w1430 (2027-01-01) of lane w1418: optimize/trust_body.mojo njev of a solve whose Hessian products stop being exact in its
+# middle. The arm counts every product of such a solve as two gradients, the exact ones too. trust_fallback_count_check
+# test_a_refusal_in_the_middle_counts_the_products_behind_it_alone FAILS (WRONG): 16 for 12. Written by hand, not applied, not run.
+tests/native/trust_fallback_count_check.mojo	optimize/sabotage/w1430_fallback_counts_all.patch

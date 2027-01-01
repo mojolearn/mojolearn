@@ -26,8 +26,8 @@ from core.discrete_d64 import DISC_COUNT, DISC_FIRST, disc_eval, disc_eval_inlin
 from core.law_codes import (
     COUNT_FIRST, COUNT_ROWS, LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_GENINVGAUSS, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO,
     LAW_LANDAU, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, ST_DISC_MORE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE,
-    _PLACE_EXP, _PLACE_SINH, _by_log, _place_of, _tail_is_a_logarithm, disc_row, law_is_stable, law_row,
 )
+from core.law_kinds import _PLACE_EXP, _PLACE_SINH, _by_log, _place_of, _tail_is_a_logarithm, disc_row, law_is_stable, law_row
 from core.law_table import LawTable, law_log_beside, law_log_is_high, law_tail_is_lost
 from core.law_words import _E_300, _E_8, _E_9, _GAUSS_NEAR, _LN2, _STEPS
 from core.special_d64 import sd_expit, sd_log1mexp, sd_log1p
@@ -509,7 +509,7 @@ def _logpdf_by[DIST: Int, Team: LineTeam](x: D64, s1: D64, s2: D64, s3: D64, sha
 @always_inline
 def integral_place[DIST: Int](w: D64, lower: D64, upper: D64) -> SIMD[DType.uint64, 2]:
     """x at the variable w, and the logarithm of dx / dw: the one variable in which the quantiles are solved and the moments'
-    rule (core/contin_laws_moments.mojo) steps, so a tail that falls as a power of x falls as e^(-c |w|)."""
+    rule (core/law_moments_maps.mojo) steps, so a tail that falls as a power of x falls as e^(-c |w|)."""
     comptime PLACE = _place_of(DIST)
     comptime if PLACE == _PLACE_SINH:
         var a = dabs(w)

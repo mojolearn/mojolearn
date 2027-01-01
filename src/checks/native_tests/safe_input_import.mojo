@@ -52,7 +52,8 @@ from xtrees.tree_import import imported_forest_load, IMP_FORMAT_AUTO, IMP_FORMAT
 from training.checkpoint import (
     Checkpoint, CKPT_SECTION_SEQUENTIAL, CKPT_SECTION_SESSION, checkpoint_body, read_checkpoint_bytes,
 )
-from autograd.model import FIT_STATE_WORDS, LAYER_LINEAR, SPEC_VERSION
+from autograd.fit_state_words import FIT_STATE_WORDS
+from autograd.model_description import LAYER_LINEAR, SPEC_VERSION
 from autograd.nn_optim import NN_SCHED_ARGS
 from autograd.model_checkpoint import (
     SEQ_RECORD_VERSION, SESSION_RECORD_VERSION, SEQ_OPT_INTS, SEQ_MODEL_INTS, SEQ_OPT_FLOATS, model_checkpoint_info_of,

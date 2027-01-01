@@ -37,7 +37,8 @@ WHEN A PARAMETER IS COVERED (column `status`)
   default   tests give it, always at its default.
   never     no test gives it.
 A command of the verify that no verify test can run to its answer (verify_method_coverage.py RELEASE_CHECKS: its documents are of
-the library's own schema, whose hash no written document states) is given its parameters by the native check named there.
+the library's own schema, whose hash no written document states) is given its parameters by the native check named there; so is
+an argument no written test can hold (NATIVE_GIVES: another call's RESULT by its handle, an exported file).
 The last three are uncovered. A construction's parameter is given when the object later RUNS (a method call that is not
 refused, or being handed to a call that runs): setting a value and reading it back covers nothing. A search's grid gives
 its candidates to the one nested class that has a parameter of that name; so does set_params("step__name"). The arrays an
@@ -100,6 +101,15 @@ BY_DESIGN = {
     (("HistGradientBoostingClassifier",), "loss"): "scikit-learn has the one loss, 'log_loss', and refuses every other word too",
     (("TreeExplainer",), "y"): "of the interaction values: a label is read by a loss alone, whose interactions SHAP refuses too",
     (("signal.qspline1d",), "lamb"): "SciPy has no smoothing quadratic spline in one dimension: it refuses every other lamb too",
+    (("SLearner", "TLearner", "XLearner"), "allow_missing"): "the learners hand their models finite rows: impute first (SimpleImputer)",
+    (("ConformalizedQuantileRegressor", "SplitConformalClassifier", "SplitConformalRegressor"), "predict_params_arrays"):
+        "no model's predict or predict_proba takes an array beside X: the model refuses it by its name",
+}
+#: (lane w1440) WHAT NO VERIFY TEST CAN WRITE and a native check gives: {(function, parameter): the check}. A CLOSED TABLE, and an
+#: entry holds only while the check's text names both in quotes (`native_gives`)
+NATIVE_GIVES = {
+    ("linalg.lu_solve", "lu_and_piv"): "src/capi/tests/function_smoke.c",  # (another call's RESULT, by its handle)
+    ("models.verify_catalog_entry", "source"): "tests/native/catalog_entry_check.mojo",  # (an exported file, or its GraphIR)
 }
 #: the methods that only keep what they are handed: it runs with the object's next call (check_method_words.py HOLDING)
 HOLDING = MW.HOLDING
@@ -765,8 +775,12 @@ def by_design(owner, name):
 
 def native_gives(repo=REPO):
     """{(a command that verify_method_coverage.py RELEASE_CHECKS leaves to its native check, a parameter): that check}, for each
-    word in quotes of the check's functions that name the command (lane w1415)."""
+    word in quotes of the check's functions that name the command (lane w1415); and NATIVE_GIVES' entries whose check names both."""
     out = {}
+    for (path, word), check in NATIVE_GIVES.items():
+        text = (repo / check).read_text(encoding="utf-8")
+        if '"%s"' % path in text and '"%s"' % word in text:
+            out[path, word] = check
     for path, check in MC.RELEASE_CHECKS.items():
         for body in (repo / check).read_text(encoding="utf-8").split("\ndef ")[1:]:
             if '"%s"' % path in body:

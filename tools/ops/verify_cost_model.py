@@ -316,7 +316,8 @@ def load_defaults(workers):
 
 
 def table_facts(models=None):
-    """{test id: (its unit, its owner's test id or "")} from the verify index as the table holds it (tools/ops/
+    """{test id: (its unit, its owner's test id or "", how many of its leading calls the owner's run makes for it or -1)} from
+    the verify index as the table holds it (tools/ops/
     verify_data.py: each test's table and its rider owner, the owners tools/ops/gen_verify_table.py derived among
     them); {} when the index does not read (a test's rider word is then its source's "fit_of", and it has no unit).
     Lane w1352: the index, because it is what the run reads (core/core_verify.mojo `verify_lane_owner`)."""
@@ -332,7 +333,8 @@ def table_facts(models=None):
     for k, (t, _at) in enumerate(ix["places"]):
         owner = ix["owners"][k]
         unit = ix["tables"][t] if 0 <= t < len(ix["tables"]) else ""
-        out[test_id(k)] = (unit, test_id(owner) if 0 <= owner < len(ix["names"]) else "")
+        out[test_id(k)] = (unit, test_id(owner) if 0 <= owner < len(ix["names"]) else "",
+                           ix["shared_calls"][k] if ix.get("shared_calls") is not None else -1)
     return out
 
 
@@ -887,14 +889,22 @@ def score_lane(unit):
     table = (ctx.get("table") or {}).get(lane_id)
     rider_of = table[1] if table is not None else ("%s:%s" % (lane_id.split(":", 1)[0], rider_word) if rider_word
                                                    else "")
-    call_work = 0
+    part_work = []
     for part in cost.parts:
         part_iterations, part_folds = part_defaults(part, est_defaults, fn_defaults)
-        call_work += max(part["elements"], 1) * iteration_product(part_iterations) * part_folds
+        part_work.append(max(part["elements"], 1) * iteration_product(part_iterations) * part_folds)
+    call_work = sum(part_work)
+    shared = table[2] if table is not None and len(table) > 2 else -1
     launches = constructions + fits + cost.calls
     if kind == "function" and spec.get("form") == "case":
         # the function's one call: everything it declares, its own schema defaults among them (`defaults_for` above)
         fit_work, call_work = 0, max(elements, 1) * iterations * folds
+    elif rider_of and shared >= 0:
+        # lane w1429: a rider of a shared prefix runs its calls after the `shared` ones, none of which fits (so each is one
+        # part), on its owner's state
+        launches = len(spec["verify"].get("calls") or []) - shared
+        fit_work, fits = 0, 0
+        call_work = sum(part_work[len(part_work) - launches:]) if launches else 0
     elif rider_of:
         # a rider of a plain owner runs its one call on the owner's fit; a rider of a multi-call owner, and a function's
         # rider, read what the owner's run already made (core/verify_run.mojo `_calls_digest`, `_function_riders`)

@@ -37,7 +37,7 @@ from autograd.rankn_api import RankNRules
 from autograd.nn_conv3d import (
     Dhw, dhw_pack, rankn_conv3d, rankn_max_pool3d, rankn_avg_pool3d, rankn_adaptive_avg_pool3d,
 )
-from autograd.model import LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX
+from autograd.model_description import LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
