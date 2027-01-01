@@ -1,5 +1,5 @@
 function o = PageHinkley(varargin)
-%PAGEHINKLEY  The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
+%PAGEHINKLEY  The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
 %   s = mojolearn.streaming.PageHinkley(min_instances, delta, threshold, alpha, mode, n_streams, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.update(x) is another PageHinkley

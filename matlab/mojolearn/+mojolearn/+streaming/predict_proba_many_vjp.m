@@ -1,5 +1,5 @@
 function varargout = predict_proba_many_vjp(varargin)
-%PREDICT_PROBA_MANY_VJP  The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+%PREDICT_PROBA_MANY_VJP  The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. The model's settings are read on the host. Returns grad_X, of X's shape.
 %   [grad_X] = mojolearn.streaming.predict_proba_many_vjp(model, X, grad_y_proba, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     model: an array (F64). The model: a tree or an ensemble of this module, or the float64 array it holds.

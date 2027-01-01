@@ -10212,6 +10212,7 @@ _DOC_LINES = (
     'jj4q6oquRun this imported program on PyTorch tensors, one per declared input in input order; the outputs are PyTorch',
     'jj5f5fhz        the object is made.',
     'jj5uflug            series.',
+    'jj74yiph    of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit',
     'jjbbkba7Beta draws with shape parameters `a` and `b` from the stream, float32 in the shape `size` (size None: the',
     'jjdax3l2    max_df : float or int, default=1.0',
     'jjeacpek        SAEM: the annealing decay factor.',
@@ -14992,7 +14993,6 @@ _DOC_LINES = (
     'qvvj3z7b            One row per recorded interval: node, microbatch, stage, device, backward, start_ns, end_ns.',
     'qvvlh6jh        (its values belong to the recorded graph), as load_weights refuses it.',
     'qvvnckfx        two). Read only with `early_stopping=True`.',
-    'qvykojp5        Confidence scaling of the observed interactions.',
     'qw5j7dbv        n_heads : int or float or bool or str or None or tuple or list',
     'qw67fpej            (torch.cuda.current_stream().cuda_stream); the run waits on that stream before it reads them. 0 (or not',
     'qwbqp24s            or an array to shuffle along axis.',
@@ -15273,6 +15273,7 @@ _DOC_LINES = (
     'rd7zeoisAppend a 2-D transposed convolution (which upsamples) with `out_channels`, `kernel_size`, `stride`,',
     'rdabo4kz        Prior on the means (the mean of X when None was given).',
     'rdaor5ev    preprocessor : None, default=None',
+    'rdctxryh    matrices and ratings.',
     'rde7qpzt            state is an ids tensor, else float32 values.',
     "rdgmiwpn            Each step's log-likelihood term, shape (n_timesteps,); 0 at a missing step.",
     'rdkj7nwt            The divisor of the logits before sampling, positive and finite: below 1 sharpens the distribution, above',
@@ -16374,6 +16375,7 @@ _DOC_LINES = (
     "t2ffcenr            Antialiased resampling as torch ('bilinear' and 'bicubic'): when downsampling, the filter widens with",
     't2girgrn        same seed.',
     't2lfwuhc    radius : float or None, default=None',
+    't2ljl3r4    solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse',
     "t2n4sclu        Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by",
     't2p42jpu        little-endian bytes (after any packed low-bit tensors were expanded). Takes no input.',
     't2qssadk        "hamming", "canberra", "braycurtis", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalmichener",',
@@ -17248,6 +17250,7 @@ _DOC_LINES = (
     'uden2baq        "euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed", "minkowski", "chebyshev",',
     "udet7idi            words ('safetensors: bf16 must be widen or bits').",
     'udewspzt        {content: id}.',
+    "udfiopq6        What a stored number is multiplied by to give its pair's weight (the confidence).",
     'udo4csit            A tensor id of `session`, (N, C, L).',
     'udqgkv2d            The windows predicted together.',
     'udqhju3j        result depends on the shard count and not on the devices.',
@@ -17926,7 +17929,6 @@ _DOC_LINES = (
     'vec3tbsv            An integer or (left, right, top, bottom); negative crops.',
     "vecjlfrv        How many trees a GPU fit keeps in flight at once (cuML's parameter), at least 1. It changes the fit's speed",
     'vedbsxrj        The labels, 0 or 1.',
-    'vedoz4roImplicit-feedback matrix factorization by alternating least squares.',
     'veemq56v        "minkowski", "ordinal", "count", "string".',
     'vefds5g6            The point forecasts, (n_series, steps).',
     'vefipugk        Level used by the last fit.',
@@ -20616,6 +20618,7 @@ _DOC_LINES = (
     'zflf7ghb        for: identical, fast; the loaded library runs one of them (mojolearn.column()).',
     'zfnyoaha    categorical_levels_ : array of shape [l]',
     "zforhc2q        Population predictions, one per record in input order. A dose record's prediction includes its own bolus",
+    'zfqaj7qjImplicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight',
     'zfsyqvbrThe name of the one column `transform` returns, `isotonicregression0`, as an array of str. Raises before',
     'zftebnja        of shape (n_samples, rounds kept), column t the rows round t was fitted on in the order they were drawn,',
     'zfthkuqh        y : array (F32/F64/I32/I64), optional',
@@ -50116,7 +50119,7 @@ _K_M_AlternatingLeastSquares_similar_items = ((b'itemid', 'int|array'), (b'N', '
 
 
 class AlternatingLeastSquares(_Estimator):
-    __doc__ = _doc('vedoz4ro 4oymiquy 7xsph6zn 6r2dzv7n samsx3th 4zquhfaw mnrdvhpk npls2s72 cfsqx33r qvykojp5 sxxdyain pt5suxa3 7who3h24 j3gzjrlr 4evke3vz u5ctyhrs ttxzx3w6 zibv5e6u 3tyh7y53 kg6vkepq xsvzcgwz khkhodj3 srykabu2 jxhom2ux wnkhlp3c zflf7ghb wudw2hh4 jvmbuzsa lgfk4vta 4fq5hi4r ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n d73wdqz6 m5xhnx3p 7uvygki4 bpiewqhs loff4jjx allxzy5r d5ede4lb ji4wkrft natuz2ah jpn4o2ma w3bmvi6v ik3xxc3k', 4)
+    __doc__ = _doc('zfqaj7qj jj74yiph t2ljl3r4 rdctxryh 4oymiquy 7xsph6zn 6r2dzv7n samsx3th 4zquhfaw mnrdvhpk npls2s72 cfsqx33r udfiopq6 sxxdyain pt5suxa3 7who3h24 j3gzjrlr 4evke3vz u5ctyhrs ttxzx3w6 zibv5e6u 3tyh7y53 kg6vkepq xsvzcgwz khkhodj3 srykabu2 jxhom2ux wnkhlp3c zflf7ghb wudw2hh4 jvmbuzsa lgfk4vta 4fq5hi4r ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n d73wdqz6 m5xhnx3p 7uvygki4 bpiewqhs loff4jjx allxzy5r d5ede4lb ji4wkrft natuz2ah jpn4o2ma w3bmvi6v ik3xxc3k', 4)
 
     _NAME = 'AlternatingLeastSquares'
     _PARAMS = ('factors', 'regularization', 'alpha', 'iterations', 'use_cg', 'calculate_training_loss', 'random_state', 'numeric_mode', 'cg_steps', 'device')

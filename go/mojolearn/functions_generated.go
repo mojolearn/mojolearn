@@ -7323,7 +7323,7 @@ func AstroBallisticTrajectoryDevice(v string) Option { return With("device", Str
 // AstroBallisticTrajectoryDeviceNone sets device to None.
 func AstroBallisticTrajectoryDeviceNone() Option { return With("device", None()) }
 
-// BanditsSuggestVjp is bandits.suggest_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+// BanditsSuggestVjp is bandits.suggest_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 // Its arrays: state (F64); gradPropensities (F32); advice (F32, nil: not given).
 // Its options: BanditsSuggestVjpPending, BanditsSuggestVjpWrt, BanditsSuggestVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -7352,7 +7352,7 @@ func BanditsSuggestVjpDevice(v string) Option { return With("device", Str(v)) }
 // BanditsSuggestVjpDeviceNone sets device to None.
 func BanditsSuggestVjpDeviceNone() Option { return With("device", None()) }
 
-// BanditsObserveVjp is bandits.observe_vjp: The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.
+// BanditsObserveVjp is bandits.observe_vjp: The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.
 // Its arrays: state (F64); gradState (F32); arms (I32); rewards (F32); contexts (F32, nil: not given); armFeatures (F32, nil: not given); advice (F32, nil: not given); propensities (F32, nil: not given); newState (F64, nil: not given).
 // Its options: BanditsObserveVjpWrt, BanditsObserveVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -7418,7 +7418,7 @@ func BanditsArmScoresVjpDevice(v string) Option { return With("device", Str(v)) 
 // BanditsArmScoresVjpDeviceNone sets device to None.
 func BanditsArmScoresVjpDeviceNone() Option { return With("device", None()) }
 
-// BanditsArmProbabilitiesVjp is bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+// BanditsArmProbabilitiesVjp is bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 // Its arrays: state (F64); gradProbabilities (F32); advice (F32, nil: not given).
 // Its options: BanditsArmProbabilitiesVjpWrt, BanditsArmProbabilitiesVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -7801,7 +7801,7 @@ func BayesoptPosteriorVjpDevice(v string) Option { return With("device", Str(v))
 // BayesoptPosteriorVjpDeviceNone sets device to None.
 func BayesoptPosteriorVjpDeviceNone() Option { return With("device", None()) }
 
-// BayesoptAcqfVjp is bayesopt.acqf_vjp: The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. Returns gradient, of X's shape or the array's.
+// BayesoptAcqfVjp is bayesopt.acqf_vjp: The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. The function's settings and bounds are read on the host; the arrays stay on the device. Returns gradient, of X's shape or the array's.
 // Its arrays: acqFunction (F64); x (F32); gradOutputs (F32).
 // Its options: BayesoptAcqfVjpWrt, BayesoptAcqfVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -7827,7 +7827,7 @@ func BayesoptAcqfVjpDevice(v string) Option { return With("device", Str(v)) }
 // BayesoptAcqfVjpDeviceNone sets device to None.
 func BayesoptAcqfVjpDeviceNone() Option { return With("device", None()) }
 
-// BayesoptAcqfModelVjp is bayesopt.acqf_model_vjp: The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
+// BayesoptAcqfModelVjp is bayesopt.acqf_model_vjp: The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. The function's settings and bounds are read on the host; the arrays stay on the device. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
 // Its arrays: acqFunction (F64); gradAcqFunction (F32).
 // Its options: BayesoptAcqfModelVjpDevice.
 // It returns the function's outputs by name: grad_model (data), grad_points (data).
@@ -7850,7 +7850,7 @@ func BayesoptAcqfModelVjpDevice(v string) Option { return With("device", Str(v))
 // BayesoptAcqfModelVjpDeviceNone sets device to None.
 func BayesoptAcqfModelVjpDeviceNone() Option { return With("device", None()) }
 
-// BayesoptSingleTaskGpVjp is bayesopt.single_task_gp_vjp: The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the host reads the fitted numbers and d + 2 sums an evaluation, to solve a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
+// BayesoptSingleTaskGpVjp is bayesopt.single_task_gp_vjp: The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the fitted numbers and d + 2 sums an evaluation are read on the host, which solves a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
 // Its arrays: model (F64); gradModel (F32); trainX (F32); trainY (F32); trainYvar (F32, nil: not given); bounds (F64, nil: not given); lengthscale (F64, nil: not given).
 // Its options: BayesoptSingleTaskGpVjpCovarModule, BayesoptSingleTaskGpVjpOutcomeTransform, BayesoptSingleTaskGpVjpInputTransform, BayesoptSingleTaskGpVjpPrior, BayesoptSingleTaskGpVjpOutputscale, BayesoptSingleTaskGpVjpNoise, BayesoptSingleTaskGpVjpDevice.
 // It returns the function's outputs by name: grad_train_X (data), grad_train_Y (data), grad_train_Yvar (data), grad_lengthscale (data).
@@ -7921,7 +7921,7 @@ func BayesoptSingleTaskGpVjpDevice(v string) Option { return With("device", Str(
 // BayesoptSingleTaskGpVjpDeviceNone sets device to None.
 func BayesoptSingleTaskGpVjpDeviceNone() Option { return With("device", None()) }
 
-// BayesoptOptimizeAcqfVjp is bayesopt.optimize_acqf_vjp: The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The host reads the point, its gradient and the function's settings, and solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
+// BayesoptOptimizeAcqfVjp is bayesopt.optimize_acqf_vjp: The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The point, its gradient and the function's settings are read on the host, which solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
 // Its arrays: acqFunction (F64); candidates (F32); bounds (F64); gradCandidates (F32).
 // Its options: BayesoptOptimizeAcqfVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -7945,7 +7945,7 @@ func BayesoptOptimizeAcqfVjpDevice(v string) Option { return With("device", Str(
 // BayesoptOptimizeAcqfVjpDeviceNone sets device to None.
 func BayesoptOptimizeAcqfVjpDeviceNone() Option { return With("device", None()) }
 
-// BayesoptOptimizeAcqf is bayesopt.optimize_acqf: The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what the host reads to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
+// BayesoptOptimizeAcqf is bayesopt.optimize_acqf: The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what is read on the host to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
 // Its arrays: acqFunction (F64); bounds (F64); batchInitialConditions (F32, nil: not given).
 // Its options: BayesoptOptimizeAcqfQ, BayesoptOptimizeAcqfNumRestarts, BayesoptOptimizeAcqfRawSamples, BayesoptOptimizeAcqfOptions, BayesoptOptimizeAcqfInequalityConstraints, BayesoptOptimizeAcqfEqualityConstraints, BayesoptOptimizeAcqfNonlinearInequalityConstraints, BayesoptOptimizeAcqfFixedFeatures, BayesoptOptimizeAcqfPostProcessingFunc, BayesoptOptimizeAcqfReturnBestOnly, BayesoptOptimizeAcqfGenCandidates, BayesoptOptimizeAcqfSequential, BayesoptOptimizeAcqfAcqFunctionSequence, BayesoptOptimizeAcqfIcGenerator, BayesoptOptimizeAcqfTimeoutSec, BayesoptOptimizeAcqfReturnAcqValues, BayesoptOptimizeAcqfReturnFullTree, BayesoptOptimizeAcqfRetryOnOptimizationWarning, BayesoptOptimizeAcqfSeed, BayesoptOptimizeAcqfMaxiter, BayesoptOptimizeAcqfDevice.
 // It returns the function's outputs by name: candidates (data), acq_value (data).
@@ -8048,7 +8048,7 @@ func BayesoptOptimizeAcqfDevice(v string) Option { return With("device", Str(v))
 // BayesoptOptimizeAcqfDeviceNone sets device to None.
 func BayesoptOptimizeAcqfDeviceNone() Option { return With("device", None()) }
 
-// BayesoptOptimizeAcqfDiscrete is bayesopt.optimize_acqf_discrete: The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings, one value a choice for each of the q points, by which it chooses, and with X_avoid one more number a choice. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
+// BayesoptOptimizeAcqfDiscrete is bayesopt.optimize_acqf_discrete: The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the function's settings, one value a choice for each of the q points, by which they are chosen, and with X_avoid one more number a choice are read on the host. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
 // Its arrays: acqFunction (F64); choices (F32); xAvoid (F32, nil: not given).
 // Its options: BayesoptOptimizeAcqfDiscreteQ, BayesoptOptimizeAcqfDiscreteMaxBatchSize, BayesoptOptimizeAcqfDiscreteUnique, BayesoptOptimizeAcqfDiscreteReturnAcqValues, BayesoptOptimizeAcqfDiscreteInequalityConstraints, BayesoptOptimizeAcqfDiscreteDevice.
 // It returns the function's outputs by name: candidates (data), acq_value (data).
@@ -8117,7 +8117,7 @@ func BayesoptSuggestVjpDevice(v string) Option { return With("device", Str(v)) }
 // BayesoptSuggestVjpDeviceNone sets device to None.
 func BayesoptSuggestVjpDeviceNone() Option { return With("device", None()) }
 
-// BayesoptBayesOpt is bayesopt.bayes_opt: Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
+// BayesoptBayesOpt is bayesopt.bayes_opt: Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. The record lives on the host, which steers the searches; the objective, the fit and the searches run on the device. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
 // Its arrays: bounds (F64); outcomeConstraints (F64, nil: not given).
 // Its options: BayesoptBayesOptObjective, BayesoptBayesOptNCalls, BayesoptBayesOptQ, BayesoptBayesOptMaximize, BayesoptBayesOptAcquisition, BayesoptBayesOptNumInitial, BayesoptBayesOptRawSamples, BayesoptBayesOptNumRestarts, BayesoptBayesOptBeta, BayesoptBayesOptSeed, BayesoptBayesOptDevice.
 // It returns the function's outputs by name: x (data), fun (data), feasible (data), index (data), nfev (data), X (data), Y (data), state (data).
@@ -21658,7 +21658,7 @@ func ImageResampleToSpacingDevice(v string) Option { return With("device", Str(v
 // ImageResampleToSpacingDeviceNone sets device to None.
 func ImageResampleToSpacingDeviceNone() Option { return With("device", None()) }
 
-// InferLogDensityAndGrad is infer.log_density_and_grad: log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
+// InferLogDensityAndGrad is infer.log_density_and_grad: log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. The model is read on the host; the sites and the data stay on the device. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
 // Its arrays: model (I32); sites (F32); args (F32, nil: not given).
 // Its options: InferLogDensityAndGradDevice.
 // It returns the function's outputs by name: log_density (data), grad_sites (data), grad_args (data).
@@ -21762,7 +21762,7 @@ func InferSviRunVjpDevice(v string) Option { return With("device", Str(v)) }
 // InferSviRunVjpDeviceNone sets device to None.
 func InferSviRunVjpDeviceNone() Option { return With("device", None()) }
 
-// InferSviEvaluateAndGrad is infer.svi_evaluate_and_grad: svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.
+// InferSviEvaluateAndGrad is infer.svi_evaluate_and_grad: svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. The model and the guide are read on the host; the state and the data stay on the device. Returns (loss, grad_state, grad_args); grad_args is absent without args.
 // Its arrays: model (I32); guide (I32); sviState (F32); args (F32, nil: not given).
 // Its options: InferSviEvaluateAndGradLoss, InferSviEvaluateAndGradNumParticles, InferSviEvaluateAndGradAlpha, InferSviEvaluateAndGradDevice.
 // It returns the function's outputs by name: loss (data), grad_state (data), grad_args (data).
@@ -21887,7 +21887,7 @@ func InferElboValueAndGradDevice(v string) Option { return With("device", Str(v)
 // InferElboValueAndGradDeviceNone sets device to None.
 func InferElboValueAndGradDeviceNone() Option { return With("device", None()) }
 
-// InferGuideVjp is infer.guide_vjp: The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.
+// InferGuideVjp is infer.guide_vjp: The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. The guide is read on the host; the parameters and the gradients stay on the device. Returns that gradient, of params' or svi_state's shape.
 // Its arrays: guide (I32); grad (F32); params (F32, nil: not given); sviState (F32, nil: not given); quantiles (F64, nil: not given).
 // Its options: InferGuideVjpOf, InferGuideVjpRngKey, InferGuideVjpNumSamples, InferGuideVjpDevice.
 // It returns the function's outputs by name: grad_params (data).
@@ -35963,7 +35963,7 @@ func VerificationModelDeviceNone() Option { return With("device", None()) }
 // VerificationModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
 func VerificationModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
 
-// MooMinimize is moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+// MooMinimize is moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; what is read on the host is the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
 // Its arrays: xl (F64); xu (F64); refDirs (F64, nil: not given); refPoints (F64, nil: not given); sampling (F64, nil: not given).
 // Its options: MooMinimizeProblem, MooMinimizeAlgorithm, MooMinimizePopSize, MooMinimizeNGen, MooMinimizeNIeqConstr, MooMinimizeEpsilon, MooMinimizeProbCrossover, MooMinimizeEtaCrossover, MooMinimizeProbMutation, MooMinimizeEtaMutation, MooMinimizeNNeighbors, MooMinimizeProbNeighborMating, MooMinimizeDecomposition, MooMinimizeTheta, MooMinimizeSeed, MooMinimizeDevice.
 // It returns the function's outputs by name: X (data), F (data), G (data), CV (data), rank (data), nfev (data).
@@ -36060,7 +36060,7 @@ func MooMinimizeDevice(v string) Option { return With("device", Str(v)) }
 // MooMinimizeDeviceNone sets device to None.
 func MooMinimizeDeviceNone() Option { return With("device", None()) }
 
-// MooNonDominatedSort is moo.non_dominated_sort: Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
+// MooNonDominatedSort is moo.non_dominated_sort: Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; two numbers for each batch of fronts, the first of 4 and each next one doubling the count, are read on the host, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
 // Its arrays: f (F64); cV (F64, nil: not given).
 // Its options: MooNonDominatedSortDevice.
 // It returns the function's outputs by name: rank (data), n_fronts (data).
@@ -48671,7 +48671,7 @@ func PortfolioMinVarianceDevice(v string) Option { return With("device", Str(v))
 // PortfolioMinVarianceDeviceNone sets device to None.
 func PortfolioMinVarianceDeviceNone() Option { return With("device", None()) }
 
-// PortfolioMeanVariance is portfolio.mean_variance: The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+// PortfolioMeanVariance is portfolio.mean_variance: The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). A target_return of one number is read on the host; the other arrays are read where they lie.
 // Its arrays: mu (F32); cov (F32); targetReturn (F32, nil: not given); weightBoundsLower (F32, nil: not given); weightBoundsUpper (F32, nil: not given).
 // Its options: PortfolioMeanVarianceRiskAversion, PortfolioMeanVarianceBudget, PortfolioMeanVarianceRiskFreeRate, PortfolioMeanVarianceEpsAbs, PortfolioMeanVarianceEpsRel, PortfolioMeanVarianceMaxIter, PortfolioMeanVarianceNumericMode, PortfolioMeanVarianceDevice.
 // It returns the function's outputs by name: weights (data), risk_contributions (data), status (data), status_val (data), iterations (data), expected_return (data), variance (data), volatility (data), sharpe_ratio (data).
@@ -49493,7 +49493,7 @@ func VerificationRecipeLibraryNone() Option { return With("library", None()) }
 // VerificationRecipeResultOnly sets result_only: Answer this device's result record alone (no record written, nothing compared). Default: False.
 func VerificationRecipeResultOnly(v bool) Option { return With("result_only", Bool(v)) }
 
-// RecsysAlsFit is recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+// RecsysAlsFit is recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
 // Its arrays: userItems (F32, or a *CSR); userFactors (F32, nil: not given); itemFactors (F32, nil: not given).
 // Its options: RecsysAlsFitFactors, RecsysAlsFitRegularization, RecsysAlsFitAlpha, RecsysAlsFitDtype, RecsysAlsFitUseNative, RecsysAlsFitUseCg, RecsysAlsFitUseGpu, RecsysAlsFitIterations, RecsysAlsFitCalculateTrainingLoss, RecsysAlsFitNumThreads, RecsysAlsFitRandomState, RecsysAlsFitShowProgress, RecsysAlsFitCallback, RecsysAlsFitCgSteps, RecsysAlsFitFeedback, RecsysAlsFitDevice.
 // It returns the function's outputs by name: user_factors (data), item_factors (data), losses (data).
@@ -49565,7 +49565,7 @@ func RecsysAlsFitDevice(v string) Option { return With("device", Str(v)) }
 // RecsysAlsFitDeviceNone sets device to None.
 func RecsysAlsFitDeviceNone() Option { return With("device", None()) }
 
-// RecsysAlsRecalculateUser is recsys.als_recalculate_user: Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+// RecsysAlsRecalculateUser is recsys.als_recalculate_user: Users' factors from the items', one half of a pass of als_fit by the exact least squares, with als_fit's weights, in the place of implicit's recalculate_user: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
 // Its arrays: userItems (F32, or a *CSR); itemFactors (F32).
 // Its options: RecsysAlsRecalculateUserRegularization, RecsysAlsRecalculateUserAlpha, RecsysAlsRecalculateUserFeedback, RecsysAlsRecalculateUserDevice.
 // It returns the function's outputs by name: factors (data).
@@ -49598,7 +49598,7 @@ func RecsysAlsRecalculateUserDevice(v string) Option { return With("device", Str
 // RecsysAlsRecalculateUserDeviceNone sets device to None.
 func RecsysAlsRecalculateUserDeviceNone() Option { return With("device", None()) }
 
-// RecsysAlsRecalculateItem is recsys.als_recalculate_item: Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+// RecsysAlsRecalculateItem is recsys.als_recalculate_item: Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
 // Its arrays: itemUsers (F32, or a *CSR); userFactors (F32).
 // Its options: RecsysAlsRecalculateItemRegularization, RecsysAlsRecalculateItemAlpha, RecsysAlsRecalculateItemFeedback, RecsysAlsRecalculateItemDevice.
 // It returns the function's outputs by name: factors (data).
@@ -49670,9 +49670,9 @@ func RecsysAlsRecalculateVjpDevice(v string) Option { return With("device", Str(
 // RecsysAlsRecalculateVjpDeviceNone sets device to None.
 func RecsysAlsRecalculateVjpDeviceNone() Option { return With("device", None()) }
 
-// RecsysAlsExplain is recsys.als_explain: Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
+// RecsysAlsExplain is recsys.als_explain: Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and als_fit's weights, 1 + alpha |r|. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
 // Its arrays: userItems (F32, or a *CSR); itemFactors (F32).
-// Its options: RecsysAlsExplainItemid, RecsysAlsExplainN, RecsysAlsExplainRegularization, RecsysAlsExplainAlpha, RecsysAlsExplainDevice.
+// Its options: RecsysAlsExplainItemid, RecsysAlsExplainUserWeights, RecsysAlsExplainN, RecsysAlsExplainRegularization, RecsysAlsExplainAlpha, RecsysAlsExplainDevice.
 // It returns the function's outputs by name: total_score (data), ids (data), contributions (data).
 //
 // Arrays:
@@ -49689,6 +49689,9 @@ func RecsysAlsExplain(userItems Array, itemFactors Array, opts ...Option) (Outpu
 
 // RecsysAlsExplainItemid sets itemid: The item whose score is asked about. Required.
 func RecsysAlsExplainItemid(v int64) Option { return With("itemid", Int(v)) }
+
+// RecsysAlsExplainUserWeights sets user_weights (None: give a Value, such as Int, Float, Str, Dict or None): None only: implicit's factored matrix from an earlier call; here every call makes its own. Default: None.
+func RecsysAlsExplainUserWeights(v Value) Option { return With("user_weights", v) }
 
 // RecsysAlsExplainN sets N: The length of a list; at most as many as there are. Default: 10.
 func RecsysAlsExplainN(v int64) Option { return With("N", Int(v)) }
@@ -50515,10 +50518,10 @@ func RecsysFmFitVjpRank(v int64) Option { return With("rank", Int(v)) }
 // RecsysFmFitVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func RecsysFmFitVjpRandomState(v Value) Option { return With("random_state", v) }
 
-// RecsysFmFitVjpL2RegW sets l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss. Default: 0.001.
+// RecsysFmFitVjpL2RegW sets l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1. Default: 0.001.
 func RecsysFmFitVjpL2RegW(v float64) Option { return With("l2_reg_w", Float(v)) }
 
-// RecsysFmFitVjpL2RegV sets l2_reg_V: The penalty of V, likewise. Default: 0.001.
+// RecsysFmFitVjpL2RegV sets l2_reg_V: The penalty of V, added to the mean loss likewise; fastFM's default is 0.1. Default: 0.001.
 func RecsysFmFitVjpL2RegV(v float64) Option { return With("l2_reg_V", Float(v)) }
 
 // RecsysFmFitVjpStepSize sets step_size: Adam's step size, positive. Default: 0.1.
@@ -50678,7 +50681,7 @@ func ResampleResampleDevice(v string) Option { return With("device", Str(v)) }
 // ResampleResampleDeviceNone sets device to None.
 func ResampleResampleDeviceNone() Option { return With("device", None()) }
 
-// RlStepEnvVjp is rl.step_env_vjp: The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+// RlStepEnvVjp is rl.step_env_vjp: The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.
 // Its arrays: env (F64); states (F32); actions (F32); gradStates (F32, nil: not given); gradObservations (F32, nil: not given); gradRewards (F32, nil: not given).
 // Its options: RlStepEnvVjpSeed, RlStepEnvVjpStep, RlStepEnvVjpDevice.
 // It returns the function's outputs by name: grad_states (data), grad_actions (data).
@@ -51125,7 +51128,7 @@ func RlPolyakUpdateDevice(v string) Option { return With("device", Str(v)) }
 // RlPolyakUpdateDeviceNone sets device to None.
 func RlPolyakUpdateDeviceNone() Option { return With("device", None()) }
 
-// RlObserveTransitionsVjp is rl.observe_transitions_vjp: The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+// RlObserveTransitionsVjp is rl.observe_transitions_vjp: The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).
 // Its arrays: state (F64); gradState (F32); states (I32); actions (I32); rewards (F32); nextStates (I32); terminated (F32, nil: not given); nextActions (I32, nil: not given).
 // Its options: RlObserveTransitionsVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -51152,7 +51155,7 @@ func RlObserveTransitionsVjpDevice(v string) Option { return With("device", Str(
 // RlObserveTransitionsVjpDeviceNone sets device to None.
 func RlObserveTransitionsVjpDeviceNone() Option { return With("device", None()) }
 
-// RlTableValuesVjp is rl.table_values_vjp: The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+// RlTableValuesVjp is rl.table_values_vjp: The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.
 // Its arrays: state (F64); gradQValues (F32, nil: not given); gradValues (F32, nil: not given); gradMeanReturn (F32, nil: not given).
 // Its options: RlTableValuesVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -51175,7 +51178,7 @@ func RlTableValuesVjpDevice(v string) Option { return With("device", Str(v)) }
 // RlTableValuesVjpDeviceNone sets device to None.
 func RlTableValuesVjpDeviceNone() Option { return With("device", None()) }
 
-// RlObserveVjp is rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+// RlObserveVjp is rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
 // Its arrays: state (F64); observations (F32); actions (F32); rewards (F32); nextObservations (F32); gradState (F32); terminated (F32, nil: not given).
 // Its options: RlObserveVjpDevice.
 // It returns the function's outputs by name: grad_state (data), grad_observations (data), grad_actions (data), grad_rewards (data), grad_next_observations (data).
@@ -51205,7 +51208,7 @@ func RlObserveVjpDevice(v string) Option { return With("device", Str(v)) }
 // RlObserveVjpDeviceNone sets device to None.
 func RlObserveVjpDeviceNone() Option { return With("device", None()) }
 
-// RlPredictVjp is rl.predict_vjp: The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+// RlPredictVjp is rl.predict_vjp: The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).
 // Its arrays: state (F64); observation (F32); gradActions (F32).
 // Its options: RlPredictVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -51227,7 +51230,7 @@ func RlPredictVjpDevice(v string) Option { return With("device", Str(v)) }
 // RlPredictVjpDeviceNone sets device to None.
 func RlPredictVjpDeviceNone() Option { return With("device", None()) }
 
-// RlEvaluatePolicyVjp is rl.evaluate_policy_vjp: The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+// RlEvaluatePolicyVjp is rl.evaluate_policy_vjp: The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 // Its arrays: state (F64); gradMeanReward (F32, nil: not given); gradStdReward (F32, nil: not given); gradEpisodeRewards (F32, nil: not given).
 // Its options: RlEvaluatePolicyVjpNEvalEpisodes, RlEvaluatePolicyVjpMaxEpisodeSteps, RlEvaluatePolicyVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -51259,7 +51262,7 @@ func RlEvaluatePolicyVjpDevice(v string) Option { return With("device", Str(v)) 
 // RlEvaluatePolicyVjpDeviceNone sets device to None.
 func RlEvaluatePolicyVjpDeviceNone() Option { return With("device", None()) }
 
-// RlGetParametersVjp is rl.get_parameters_vjp: The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+// RlGetParametersVjp is rl.get_parameters_vjp: The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 // Its arrays: state (F64); gradParameters (F32).
 // Its options: RlGetParametersVjpDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -51280,7 +51283,7 @@ func RlGetParametersVjpDevice(v string) Option { return With("device", Str(v)) }
 // RlGetParametersVjpDeviceNone sets device to None.
 func RlGetParametersVjpDeviceNone() Option { return With("device", None()) }
 
-// RlSetParametersVjp is rl.set_parameters_vjp: The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+// RlSetParametersVjp is rl.set_parameters_vjp: The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.
 // Its arrays: state (F64); gradState (F32).
 // Its options: RlSetParametersVjpDevice.
 // It returns the function's outputs by name: grad_state (data), grad_parameters (data).
@@ -62692,7 +62695,7 @@ func SparseGetIndexDtypeMaxvalNone() Option { return With("maxval", None()) }
 // SparseGetIndexDtypeCheckContents sets check_contents: Whether an array of a wider type is judged by the numbers it holds. Default: False.
 func SparseGetIndexDtypeCheckContents(v bool) Option { return With("check_contents", Bool(v)) }
 
-// SparseSafelyCastIndexArrays is sparse.safely_cast_index_arrays: The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written in host memory, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
+// SparseSafelyCastIndexArrays is sparse.safely_cast_index_arrays: The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written on the host, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
 // Its arrays: a (F32/F64/I32/I64, or a *CSR).
 // Its options: SparseSafelyCastIndexArraysIdxDtype, SparseSafelyCastIndexArraysMsg.
 // It returns the function's outputs by name: first (data), second (data).
@@ -148376,7 +148379,7 @@ func StatsZipfianStatsDevice(v string) Option { return With("device", Str(v)) }
 // StatsZipfianStatsDeviceNone sets device to None.
 func StatsZipfianStatsDeviceNone() Option { return With("device", None()) }
 
-// StreamingPredictProbaManyVjp is streaming.predict_proba_many_vjp: The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+// StreamingPredictProbaManyVjp is streaming.predict_proba_many_vjp: The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. The model's settings are read on the host. Returns grad_X, of X's shape.
 // Its arrays: model (F64); x (F32); gradYProba (F32).
 // Its options: StreamingPredictProbaManyVjpDevice.
 // It returns the function's outputs by name: grad_X (data).
@@ -148398,7 +148401,7 @@ func StreamingPredictProbaManyVjpDevice(v string) Option { return With("device",
 // StreamingPredictProbaManyVjpDeviceNone sets device to None.
 func StreamingPredictProbaManyVjpDeviceNone() Option { return With("device", None()) }
 
-// StreamingPredictValuesVjp is streaming.predict_values_vjp: The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+// StreamingPredictValuesVjp is streaming.predict_values_vjp: The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. The model's settings are read on the host. Returns grad_X, of X's shape.
 // Its arrays: model (F64); x (F32); gradYPred (F32).
 // Its options: StreamingPredictValuesVjpDevice.
 // It returns the function's outputs by name: grad_X (data).
@@ -148466,7 +148469,7 @@ func StreamingQuantileUpdateVjpDevice(v string) Option { return With("device", S
 // StreamingQuantileUpdateVjpDeviceNone sets device to None.
 func StreamingQuantileUpdateVjpDeviceNone() Option { return With("device", None()) }
 
-// StreamingTestThenLearnValuesVjp is streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.
+// StreamingTestThenLearnValuesVjp is streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.
 // Its arrays: model (F64); x (F32); y (F32); gradYPred (F32); w (F32, nil: not given).
 // Its options: StreamingTestThenLearnValuesVjpDevice.
 // It returns the function's outputs by name: grad_X (data), grad_y (data), grad_w (data).
@@ -148519,7 +148522,7 @@ func StreamingHoeffdingBoundDevice(v string) Option { return With("device", Str(
 // StreamingHoeffdingBoundDeviceNone sets device to None.
 func StreamingHoeffdingBoundDeviceNone() Option { return With("device", None()) }
 
-// StreamingProgressiveValScore is streaming.progressive_val_score: The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
+// StreamingProgressiveValScore is streaming.progressive_val_score: The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. The scores, one a batch, are read on the host. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
 // Its arrays: x (F32); y (labels, nil: not given).
 // Its options: StreamingProgressiveValScoreEstimator, StreamingProgressiveValScoreScoring, StreamingProgressiveValScoreBatchSize, StreamingProgressiveValScoreDevice.
 // It returns the function's outputs by name: score (data), scores (data).
@@ -167839,7 +167842,7 @@ func BanditsEpsilonGreedyDevice(v string) Option { return With("device", Str(v))
 // BanditsEpsilonGreedyDeviceNone sets device to None.
 func BanditsEpsilonGreedyDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsEpsilonGreedy is bandits.EpsilonGreedy: An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]). Its options: BanditsEpsilonGreedyNArms, BanditsEpsilonGreedyEpsilon, BanditsEpsilonGreedyDecay, BanditsEpsilonGreedySeed, BanditsEpsilonGreedyDevice.
+// NewBanditsEpsilonGreedy is bandits.EpsilonGreedy: An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]). Its options: BanditsEpsilonGreedyNArms, BanditsEpsilonGreedyEpsilon, BanditsEpsilonGreedyDecay, BanditsEpsilonGreedySeed, BanditsEpsilonGreedyDevice.
 func NewBanditsEpsilonGreedy(opts ...Option) (BanditsEpsilonGreedy, error) {
 	h, err := newHeldFit(objBanditsEpsilonGreedy, map[string][]Array{}, opts)
 	return BanditsEpsilonGreedy{h}, err
@@ -167862,7 +167865,7 @@ func BanditsUCBDevice(v string) Option { return With("device", Str(v)) }
 // BanditsUCBDeviceNone sets device to None.
 func BanditsUCBDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsUCB is bandits.UCB: An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl'). Its options: BanditsUCBNArms, BanditsUCBAlpha, BanditsUCBBound, BanditsUCBDevice.
+// NewBanditsUCB is bandits.UCB: An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl'). Its options: BanditsUCBNArms, BanditsUCBAlpha, BanditsUCBBound, BanditsUCBDevice.
 func NewBanditsUCB(opts ...Option) (BanditsUCB, error) {
 	h, err := newHeldFit(objBanditsUCB, map[string][]Array{}, opts)
 	return BanditsUCB{h}, err
@@ -167888,7 +167891,7 @@ func BanditsBernoulliTSDevice(v string) Option { return With("device", Str(v)) }
 // BanditsBernoulliTSDeviceNone sets device to None.
 func BanditsBernoulliTSDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsBernoulliTS is bandits.BernoulliTS: Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once. Its options: BanditsBernoulliTSNArms, BanditsBernoulliTSPriorA, BanditsBernoulliTSPriorB, BanditsBernoulliTSSeed, BanditsBernoulliTSDevice.
+// NewBanditsBernoulliTS is bandits.BernoulliTS: Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once. Its options: BanditsBernoulliTSNArms, BanditsBernoulliTSPriorA, BanditsBernoulliTSPriorB, BanditsBernoulliTSSeed, BanditsBernoulliTSDevice.
 func NewBanditsBernoulliTS(opts ...Option) (BanditsBernoulliTS, error) {
 	h, err := newHeldFit(objBanditsBernoulliTS, map[string][]Array{}, opts)
 	return BanditsBernoulliTS{h}, err
@@ -167917,7 +167920,7 @@ func BanditsGaussianTSDevice(v string) Option { return With("device", Str(v)) }
 // BanditsGaussianTSDeviceNone sets device to None.
 func BanditsGaussianTSDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsGaussianTS is bandits.GaussianTS: Thompson sampling of rewards with normal noise and a normal prior. Its options: BanditsGaussianTSNArms, BanditsGaussianTSPriorMean, BanditsGaussianTSPriorVariance, BanditsGaussianTSNoiseVariance, BanditsGaussianTSSeed, BanditsGaussianTSDevice.
+// NewBanditsGaussianTS is bandits.GaussianTS: Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsGaussianTSNArms, BanditsGaussianTSPriorMean, BanditsGaussianTSPriorVariance, BanditsGaussianTSNoiseVariance, BanditsGaussianTSSeed, BanditsGaussianTSDevice.
 func NewBanditsGaussianTS(opts ...Option) (BanditsGaussianTS, error) {
 	h, err := newHeldFit(objBanditsGaussianTS, map[string][]Array{}, opts)
 	return BanditsGaussianTS{h}, err
@@ -167940,7 +167943,7 @@ func BanditsSoftmaxExplorerDevice(v string) Option { return With("device", Str(v
 // BanditsSoftmaxExplorerDeviceNone sets device to None.
 func BanditsSoftmaxExplorerDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsSoftmaxExplorer is bandits.SoftmaxExplorer: A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. Its options: BanditsSoftmaxExplorerNArms, BanditsSoftmaxExplorerTau, BanditsSoftmaxExplorerSeed, BanditsSoftmaxExplorerDevice.
+// NewBanditsSoftmaxExplorer is bandits.SoftmaxExplorer: A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsSoftmaxExplorerNArms, BanditsSoftmaxExplorerTau, BanditsSoftmaxExplorerSeed, BanditsSoftmaxExplorerDevice.
 func NewBanditsSoftmaxExplorer(opts ...Option) (BanditsSoftmaxExplorer, error) {
 	h, err := newHeldFit(objBanditsSoftmaxExplorer, map[string][]Array{}, opts)
 	return BanditsSoftmaxExplorer{h}, err
@@ -167972,7 +167975,7 @@ func BanditsEXP3Device(v string) Option { return With("device", Str(v)) }
 // BanditsEXP3DeviceNone sets device to None.
 func BanditsEXP3DeviceNone() Option { return With("device", None()) }
 
-// NewBanditsEXP3 is bandits.EXP3: EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. Its options: BanditsEXP3NArms, BanditsEXP3Gamma, BanditsEXP3Eta, BanditsEXP3Exploration, BanditsEXP3Seed, BanditsEXP3Device.
+// NewBanditsEXP3 is bandits.EXP3: EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsEXP3NArms, BanditsEXP3Gamma, BanditsEXP3Eta, BanditsEXP3Exploration, BanditsEXP3Seed, BanditsEXP3Device.
 func NewBanditsEXP3(opts ...Option) (BanditsEXP3, error) {
 	h, err := newHeldFit(objBanditsEXP3, map[string][]Array{}, opts)
 	return BanditsEXP3{h}, err
@@ -168007,7 +168010,7 @@ func BanditsEXP4Device(v string) Option { return With("device", Str(v)) }
 // BanditsEXP4DeviceNone sets device to None.
 func BanditsEXP4DeviceNone() Option { return With("device", None()) }
 
-// NewBanditsEXP4 is bandits.EXP4: EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3). Its options: BanditsEXP4NArms, BanditsEXP4NExperts, BanditsEXP4Gamma, BanditsEXP4Eta, BanditsEXP4Exploration, BanditsEXP4Seed, BanditsEXP4Device.
+// NewBanditsEXP4 is bandits.EXP4: EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. The record's settings are read on the host at each call; its arrays stay on the device. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3). Its options: BanditsEXP4NArms, BanditsEXP4NExperts, BanditsEXP4Gamma, BanditsEXP4Eta, BanditsEXP4Exploration, BanditsEXP4Seed, BanditsEXP4Device.
 func NewBanditsEXP4(opts ...Option) (BanditsEXP4, error) {
 	h, err := newHeldFit(objBanditsEXP4, map[string][]Array{}, opts)
 	return BanditsEXP4{h}, err
@@ -168033,7 +168036,7 @@ func BanditsGradientBanditDevice(v string) Option { return With("device", Str(v)
 // BanditsGradientBanditDeviceNone sets device to None.
 func BanditsGradientBanditDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsGradientBandit is bandits.GradientBandit: A gradient bandit: a softmax over preferences that move up the expected reward's gradient. Its options: BanditsGradientBanditNArms, BanditsGradientBanditAlpha, BanditsGradientBanditBaseline, BanditsGradientBanditSeed, BanditsGradientBanditDevice.
+// NewBanditsGradientBandit is bandits.GradientBandit: A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsGradientBanditNArms, BanditsGradientBanditAlpha, BanditsGradientBanditBaseline, BanditsGradientBanditSeed, BanditsGradientBanditDevice.
 func NewBanditsGradientBandit(opts ...Option) (BanditsGradientBandit, error) {
 	h, err := newHeldFit(objBanditsGradientBandit, map[string][]Array{}, opts)
 	return BanditsGradientBandit{h}, err
@@ -168062,7 +168065,7 @@ func BanditsLinUCBDevice(v string) Option { return With("device", Str(v)) }
 // BanditsLinUCBDeviceNone sets device to None.
 func BanditsLinUCBDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsLinUCB is bandits.LinUCB: LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X). Its options: BanditsLinUCBNArms, BanditsLinUCBNFeatures, BanditsLinUCBAlpha, BanditsLinUCBL2Lambda, BanditsLinUCBNArmFeatures, BanditsLinUCBDevice.
+// NewBanditsLinUCB is bandits.LinUCB: LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X). Its options: BanditsLinUCBNArms, BanditsLinUCBNFeatures, BanditsLinUCBAlpha, BanditsLinUCBL2Lambda, BanditsLinUCBNArmFeatures, BanditsLinUCBDevice.
 func NewBanditsLinUCB(opts ...Option) (BanditsLinUCB, error) {
 	h, err := newHeldFit(objBanditsLinUCB, map[string][]Array{}, opts)
 	return BanditsLinUCB{h}, err
@@ -168094,7 +168097,7 @@ func BanditsLinTSDevice(v string) Option { return With("device", Str(v)) }
 // BanditsLinTSDeviceNone sets device to None.
 func BanditsLinTSDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsLinTS is bandits.LinTS: Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. Its options: BanditsLinTSNArms, BanditsLinTSNFeatures, BanditsLinTSAlpha, BanditsLinTSL2Lambda, BanditsLinTSNArmFeatures, BanditsLinTSSeed, BanditsLinTSDevice.
+// NewBanditsLinTS is bandits.LinTS: Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsLinTSNArms, BanditsLinTSNFeatures, BanditsLinTSAlpha, BanditsLinTSL2Lambda, BanditsLinTSNArmFeatures, BanditsLinTSSeed, BanditsLinTSDevice.
 func NewBanditsLinTS(opts ...Option) (BanditsLinTS, error) {
 	h, err := newHeldFit(objBanditsLinTS, map[string][]Array{}, opts)
 	return BanditsLinTS{h}, err
@@ -168129,7 +168132,7 @@ func BanditsLinGreedyDevice(v string) Option { return With("device", Str(v)) }
 // BanditsLinGreedyDeviceNone sets device to None.
 func BanditsLinGreedyDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsLinGreedy is bandits.LinGreedy: An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. Its options: BanditsLinGreedyNArms, BanditsLinGreedyNFeatures, BanditsLinGreedyEpsilon, BanditsLinGreedyL2Lambda, BanditsLinGreedyDecay, BanditsLinGreedyNArmFeatures, BanditsLinGreedySeed, BanditsLinGreedyDevice.
+// NewBanditsLinGreedy is bandits.LinGreedy: An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsLinGreedyNArms, BanditsLinGreedyNFeatures, BanditsLinGreedyEpsilon, BanditsLinGreedyL2Lambda, BanditsLinGreedyDecay, BanditsLinGreedyNArmFeatures, BanditsLinGreedySeed, BanditsLinGreedyDevice.
 func NewBanditsLinGreedy(opts ...Option) (BanditsLinGreedy, error) {
 	h, err := newHeldFit(objBanditsLinGreedy, map[string][]Array{}, opts)
 	return BanditsLinGreedy{h}, err
@@ -168158,7 +168161,7 @@ func BanditsLogisticUCBDevice(v string) Option { return With("device", Str(v)) }
 // BanditsLogisticUCBDeviceNone sets device to None.
 func BanditsLogisticUCBDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsLogisticUCB is bandits.LogisticUCB: An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. Its options: BanditsLogisticUCBNArms, BanditsLogisticUCBNFeatures, BanditsLogisticUCBAlpha, BanditsLogisticUCBL2Lambda, BanditsLogisticUCBMaxIter, BanditsLogisticUCBDevice.
+// NewBanditsLogisticUCB is bandits.LogisticUCB: An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsLogisticUCBNArms, BanditsLogisticUCBNFeatures, BanditsLogisticUCBAlpha, BanditsLogisticUCBL2Lambda, BanditsLogisticUCBMaxIter, BanditsLogisticUCBDevice.
 func NewBanditsLogisticUCB(opts ...Option) (BanditsLogisticUCB, error) {
 	h, err := newHeldFit(objBanditsLogisticUCB, map[string][]Array{}, opts)
 	return BanditsLogisticUCB{h}, err
@@ -168190,7 +168193,7 @@ func BanditsLogisticTSDevice(v string) Option { return With("device", Str(v)) }
 // BanditsLogisticTSDeviceNone sets device to None.
 func BanditsLogisticTSDeviceNone() Option { return With("device", None()) }
 
-// NewBanditsLogisticTS is bandits.LogisticTS: Thompson sampling over logistic regressions, as LogisticUCB. Its options: BanditsLogisticTSNArms, BanditsLogisticTSNFeatures, BanditsLogisticTSAlpha, BanditsLogisticTSL2Lambda, BanditsLogisticTSMaxIter, BanditsLogisticTSSeed, BanditsLogisticTSDevice.
+// NewBanditsLogisticTS is bandits.LogisticTS: Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device. Its options: BanditsLogisticTSNArms, BanditsLogisticTSNFeatures, BanditsLogisticTSAlpha, BanditsLogisticTSL2Lambda, BanditsLogisticTSMaxIter, BanditsLogisticTSSeed, BanditsLogisticTSDevice.
 func NewBanditsLogisticTS(opts ...Option) (BanditsLogisticTS, error) {
 	h, err := newHeldFit(objBanditsLogisticTS, map[string][]Array{}, opts)
 	return BanditsLogisticTS{h}, err
@@ -168248,7 +168251,7 @@ func BayesoptSingleTaskGPDevice(v string) Option { return With("device", Str(v))
 // BayesoptSingleTaskGPDeviceNone sets device to None.
 func BayesoptSingleTaskGPDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptSingleTaskGP is bayesopt.SingleTaskGP: A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new). Its options: BayesoptSingleTaskGPLikelihood, BayesoptSingleTaskGPCovarModule, BayesoptSingleTaskGPMeanModule, BayesoptSingleTaskGPOutcomeTransform, BayesoptSingleTaskGPInputTransform, BayesoptSingleTaskGPPrior, BayesoptSingleTaskGPOutputscale, BayesoptSingleTaskGPNoise, BayesoptSingleTaskGPMaxiter, BayesoptSingleTaskGPDevice. nil: train_Yvar or bounds or lengthscale not given.
+// NewBayesoptSingleTaskGP is bayesopt.SingleTaskGP: A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new). Its options: BayesoptSingleTaskGPLikelihood, BayesoptSingleTaskGPCovarModule, BayesoptSingleTaskGPMeanModule, BayesoptSingleTaskGPOutcomeTransform, BayesoptSingleTaskGPInputTransform, BayesoptSingleTaskGPPrior, BayesoptSingleTaskGPOutputscale, BayesoptSingleTaskGPNoise, BayesoptSingleTaskGPMaxiter, BayesoptSingleTaskGPDevice. nil: train_Yvar or bounds or lengthscale not given.
 func NewBayesoptSingleTaskGP(trainXArg Array, trainYArg Array, trainYvarArg Array, boundsArg Array, lengthscaleArg Array, opts ...Option) (BayesoptSingleTaskGP, error) {
 	h, err := newHeldFit(objBayesoptSingleTaskGP, map[string][]Array{"train_X": {trainXArg}, "train_Y": {trainYArg}, "train_Yvar": {trainYvarArg}, "bounds": {boundsArg}, "lengthscale": {lengthscaleArg}}, opts)
 	return BayesoptSingleTaskGP{h}, err
@@ -168273,7 +168276,7 @@ func BayesoptPosteriorMeanDevice(v string) Option { return With("device", Str(v)
 // BayesoptPosteriorMeanDeviceNone sets device to None.
 func BayesoptPosteriorMeanDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptPosteriorMean is bayesopt.PosteriorMean: The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its options: BayesoptPosteriorMeanPosteriorTransform, BayesoptPosteriorMeanMaximize, BayesoptPosteriorMeanObjectiveIndex, BayesoptPosteriorMeanDevice.
+// NewBayesoptPosteriorMean is bayesopt.PosteriorMean: The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptPosteriorMeanPosteriorTransform, BayesoptPosteriorMeanMaximize, BayesoptPosteriorMeanObjectiveIndex, BayesoptPosteriorMeanDevice.
 func NewBayesoptPosteriorMean(modelArg Array, opts ...Option) (BayesoptPosteriorMean, error) {
 	h, err := newHeldFit(objBayesoptPosteriorMean, map[string][]Array{"model": {modelArg}}, opts)
 	return BayesoptPosteriorMean{h}, err
@@ -168303,7 +168306,7 @@ func BayesoptProbabilityOfImprovementDevice(v string) Option { return With("devi
 // BayesoptProbabilityOfImprovementDeviceNone sets device to None.
 func BayesoptProbabilityOfImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptProbabilityOfImprovement is bayesopt.ProbabilityOfImprovement: The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its options: BayesoptProbabilityOfImprovementBestF, BayesoptProbabilityOfImprovementPosteriorTransform, BayesoptProbabilityOfImprovementMaximize, BayesoptProbabilityOfImprovementObjectiveIndex, BayesoptProbabilityOfImprovementDevice.
+// NewBayesoptProbabilityOfImprovement is bayesopt.ProbabilityOfImprovement: The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptProbabilityOfImprovementBestF, BayesoptProbabilityOfImprovementPosteriorTransform, BayesoptProbabilityOfImprovementMaximize, BayesoptProbabilityOfImprovementObjectiveIndex, BayesoptProbabilityOfImprovementDevice.
 func NewBayesoptProbabilityOfImprovement(modelArg Array, opts ...Option) (BayesoptProbabilityOfImprovement, error) {
 	h, err := newHeldFit(objBayesoptProbabilityOfImprovement, map[string][]Array{"model": {modelArg}}, opts)
 	return BayesoptProbabilityOfImprovement{h}, err
@@ -168333,7 +168336,7 @@ func BayesoptExpectedImprovementDevice(v string) Option { return With("device", 
 // BayesoptExpectedImprovementDeviceNone sets device to None.
 func BayesoptExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptExpectedImprovement is bayesopt.ExpectedImprovement: The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its options: BayesoptExpectedImprovementBestF, BayesoptExpectedImprovementPosteriorTransform, BayesoptExpectedImprovementMaximize, BayesoptExpectedImprovementObjectiveIndex, BayesoptExpectedImprovementDevice.
+// NewBayesoptExpectedImprovement is bayesopt.ExpectedImprovement: The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptExpectedImprovementBestF, BayesoptExpectedImprovementPosteriorTransform, BayesoptExpectedImprovementMaximize, BayesoptExpectedImprovementObjectiveIndex, BayesoptExpectedImprovementDevice.
 func NewBayesoptExpectedImprovement(modelArg Array, opts ...Option) (BayesoptExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptExpectedImprovement, map[string][]Array{"model": {modelArg}}, opts)
 	return BayesoptExpectedImprovement{h}, err
@@ -168363,7 +168366,7 @@ func BayesoptLogExpectedImprovementDevice(v string) Option { return With("device
 // BayesoptLogExpectedImprovementDeviceNone sets device to None.
 func BayesoptLogExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptLogExpectedImprovement is bayesopt.LogExpectedImprovement: The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10). Its options: BayesoptLogExpectedImprovementBestF, BayesoptLogExpectedImprovementPosteriorTransform, BayesoptLogExpectedImprovementMaximize, BayesoptLogExpectedImprovementObjectiveIndex, BayesoptLogExpectedImprovementDevice.
+// NewBayesoptLogExpectedImprovement is bayesopt.LogExpectedImprovement: The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10). Its options: BayesoptLogExpectedImprovementBestF, BayesoptLogExpectedImprovementPosteriorTransform, BayesoptLogExpectedImprovementMaximize, BayesoptLogExpectedImprovementObjectiveIndex, BayesoptLogExpectedImprovementDevice.
 func NewBayesoptLogExpectedImprovement(modelArg Array, opts ...Option) (BayesoptLogExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptLogExpectedImprovement, map[string][]Array{"model": {modelArg}}, opts)
 	return BayesoptLogExpectedImprovement{h}, err
@@ -168393,7 +168396,7 @@ func BayesoptUpperConfidenceBoundDevice(v string) Option { return With("device",
 // BayesoptUpperConfidenceBoundDeviceNone sets device to None.
 func BayesoptUpperConfidenceBoundDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptUpperConfidenceBound is bayesopt.UpperConfidenceBound: mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its options: BayesoptUpperConfidenceBoundBeta, BayesoptUpperConfidenceBoundPosteriorTransform, BayesoptUpperConfidenceBoundMaximize, BayesoptUpperConfidenceBoundObjectiveIndex, BayesoptUpperConfidenceBoundDevice.
+// NewBayesoptUpperConfidenceBound is bayesopt.UpperConfidenceBound: mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptUpperConfidenceBoundBeta, BayesoptUpperConfidenceBoundPosteriorTransform, BayesoptUpperConfidenceBoundMaximize, BayesoptUpperConfidenceBoundObjectiveIndex, BayesoptUpperConfidenceBoundDevice.
 func NewBayesoptUpperConfidenceBound(modelArg Array, opts ...Option) (BayesoptUpperConfidenceBound, error) {
 	h, err := newHeldFit(objBayesoptUpperConfidenceBound, map[string][]Array{"model": {modelArg}}, opts)
 	return BayesoptUpperConfidenceBound{h}, err
@@ -168422,7 +168425,7 @@ func BayesoptConstrainedExpectedImprovementDevice(v string) Option { return With
 // BayesoptConstrainedExpectedImprovementDeviceNone sets device to None.
 func BayesoptConstrainedExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptConstrainedExpectedImprovement is bayesopt.ConstrainedExpectedImprovement: The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its options: BayesoptConstrainedExpectedImprovementBestF, BayesoptConstrainedExpectedImprovementObjectiveIndex, BayesoptConstrainedExpectedImprovementMaximize, BayesoptConstrainedExpectedImprovementDevice. nil: constraints not given.
+// NewBayesoptConstrainedExpectedImprovement is bayesopt.ConstrainedExpectedImprovement: The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device. Its options: BayesoptConstrainedExpectedImprovementBestF, BayesoptConstrainedExpectedImprovementObjectiveIndex, BayesoptConstrainedExpectedImprovementMaximize, BayesoptConstrainedExpectedImprovementDevice. nil: constraints not given.
 func NewBayesoptConstrainedExpectedImprovement(modelArg Array, constraintsArg Array, opts ...Option) (BayesoptConstrainedExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptConstrainedExpectedImprovement, map[string][]Array{"model": {modelArg}, "constraints": {constraintsArg}}, opts)
 	return BayesoptConstrainedExpectedImprovement{h}, err
@@ -168453,7 +168456,7 @@ func BayesoptLogConstrainedExpectedImprovementDevice(v string) Option {
 // BayesoptLogConstrainedExpectedImprovementDeviceNone sets device to None.
 func BayesoptLogConstrainedExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptLogConstrainedExpectedImprovement is bayesopt.LogConstrainedExpectedImprovement: Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its options: BayesoptLogConstrainedExpectedImprovementBestF, BayesoptLogConstrainedExpectedImprovementObjectiveIndex, BayesoptLogConstrainedExpectedImprovementMaximize, BayesoptLogConstrainedExpectedImprovementDevice. nil: constraints not given.
+// NewBayesoptLogConstrainedExpectedImprovement is bayesopt.LogConstrainedExpectedImprovement: Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device. Its options: BayesoptLogConstrainedExpectedImprovementBestF, BayesoptLogConstrainedExpectedImprovementObjectiveIndex, BayesoptLogConstrainedExpectedImprovementMaximize, BayesoptLogConstrainedExpectedImprovementDevice. nil: constraints not given.
 func NewBayesoptLogConstrainedExpectedImprovement(modelArg Array, constraintsArg Array, opts ...Option) (BayesoptLogConstrainedExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptLogConstrainedExpectedImprovement, map[string][]Array{"model": {modelArg}, "constraints": {constraintsArg}}, opts)
 	return BayesoptLogConstrainedExpectedImprovement{h}, err
@@ -168476,7 +168479,7 @@ func BayesoptKnowledgeGradientDevice(v string) Option { return With("device", St
 // BayesoptKnowledgeGradientDeviceNone sets device to None.
 func BayesoptKnowledgeGradientDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptKnowledgeGradient is bayesopt.KnowledgeGradient: How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its options: BayesoptKnowledgeGradientNumSamples, BayesoptKnowledgeGradientMaximize, BayesoptKnowledgeGradientSeed, BayesoptKnowledgeGradientDevice.
+// NewBayesoptKnowledgeGradient is bayesopt.KnowledgeGradient: How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device. Its options: BayesoptKnowledgeGradientNumSamples, BayesoptKnowledgeGradientMaximize, BayesoptKnowledgeGradientSeed, BayesoptKnowledgeGradientDevice.
 func NewBayesoptKnowledgeGradient(modelArg Array, xDiscreteArg Array, opts ...Option) (BayesoptKnowledgeGradient, error) {
 	h, err := newHeldFit(objBayesoptKnowledgeGradient, map[string][]Array{"model": {modelArg}, "X_discrete": {xDiscreteArg}}, opts)
 	return BayesoptKnowledgeGradient{h}, err
@@ -168521,7 +168524,7 @@ func BayesoptQExpectedImprovementDevice(v string) Option { return With("device",
 // BayesoptQExpectedImprovementDeviceNone sets device to None.
 func BayesoptQExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQExpectedImprovement is bayesopt.qExpectedImprovement: The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its options: BayesoptQExpectedImprovementBestF, BayesoptQExpectedImprovementSampler, BayesoptQExpectedImprovementObjective, BayesoptQExpectedImprovementPosteriorTransform, BayesoptQExpectedImprovementEta, BayesoptQExpectedImprovementFat, BayesoptQExpectedImprovementNumSamples, BayesoptQExpectedImprovementSeed, BayesoptQExpectedImprovementObjectiveIndex, BayesoptQExpectedImprovementDevice. nil: X_pending or constraints not given.
+// NewBayesoptQExpectedImprovement is bayesopt.qExpectedImprovement: The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptQExpectedImprovementBestF, BayesoptQExpectedImprovementSampler, BayesoptQExpectedImprovementObjective, BayesoptQExpectedImprovementPosteriorTransform, BayesoptQExpectedImprovementEta, BayesoptQExpectedImprovementFat, BayesoptQExpectedImprovementNumSamples, BayesoptQExpectedImprovementSeed, BayesoptQExpectedImprovementObjectiveIndex, BayesoptQExpectedImprovementDevice. nil: X_pending or constraints not given.
 func NewBayesoptQExpectedImprovement(modelArg Array, xPendingArg Array, constraintsArg Array, opts ...Option) (BayesoptQExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptQExpectedImprovement, map[string][]Array{"model": {modelArg}, "X_pending": {xPendingArg}, "constraints": {constraintsArg}}, opts)
 	return BayesoptQExpectedImprovement{h}, err
@@ -168574,7 +168577,7 @@ func BayesoptQLogExpectedImprovementDevice(v string) Option { return With("devic
 // BayesoptQLogExpectedImprovementDeviceNone sets device to None.
 func BayesoptQLogExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQLogExpectedImprovement is bayesopt.qLogExpectedImprovement: Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10). Its options: BayesoptQLogExpectedImprovementBestF, BayesoptQLogExpectedImprovementSampler, BayesoptQLogExpectedImprovementObjective, BayesoptQLogExpectedImprovementPosteriorTransform, BayesoptQLogExpectedImprovementEta, BayesoptQLogExpectedImprovementFat, BayesoptQLogExpectedImprovementTauMax, BayesoptQLogExpectedImprovementTauRelu, BayesoptQLogExpectedImprovementNumSamples, BayesoptQLogExpectedImprovementSeed, BayesoptQLogExpectedImprovementObjectiveIndex, BayesoptQLogExpectedImprovementDevice. nil: X_pending or constraints not given.
+// NewBayesoptQLogExpectedImprovement is bayesopt.qLogExpectedImprovement: Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10). Its options: BayesoptQLogExpectedImprovementBestF, BayesoptQLogExpectedImprovementSampler, BayesoptQLogExpectedImprovementObjective, BayesoptQLogExpectedImprovementPosteriorTransform, BayesoptQLogExpectedImprovementEta, BayesoptQLogExpectedImprovementFat, BayesoptQLogExpectedImprovementTauMax, BayesoptQLogExpectedImprovementTauRelu, BayesoptQLogExpectedImprovementNumSamples, BayesoptQLogExpectedImprovementSeed, BayesoptQLogExpectedImprovementObjectiveIndex, BayesoptQLogExpectedImprovementDevice. nil: X_pending or constraints not given.
 func NewBayesoptQLogExpectedImprovement(modelArg Array, xPendingArg Array, constraintsArg Array, opts ...Option) (BayesoptQLogExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptQLogExpectedImprovement, map[string][]Array{"model": {modelArg}, "X_pending": {xPendingArg}, "constraints": {constraintsArg}}, opts)
 	return BayesoptQLogExpectedImprovement{h}, err
@@ -168613,7 +168616,7 @@ func BayesoptQUpperConfidenceBoundDevice(v string) Option { return With("device"
 // BayesoptQUpperConfidenceBoundDeviceNone sets device to None.
 func BayesoptQUpperConfidenceBoundDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQUpperConfidenceBound is bayesopt.qUpperConfidenceBound: The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its options: BayesoptQUpperConfidenceBoundBeta, BayesoptQUpperConfidenceBoundSampler, BayesoptQUpperConfidenceBoundObjective, BayesoptQUpperConfidenceBoundPosteriorTransform, BayesoptQUpperConfidenceBoundNumSamples, BayesoptQUpperConfidenceBoundSeed, BayesoptQUpperConfidenceBoundObjectiveIndex, BayesoptQUpperConfidenceBoundDevice. nil: X_pending not given.
+// NewBayesoptQUpperConfidenceBound is bayesopt.qUpperConfidenceBound: The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptQUpperConfidenceBoundBeta, BayesoptQUpperConfidenceBoundSampler, BayesoptQUpperConfidenceBoundObjective, BayesoptQUpperConfidenceBoundPosteriorTransform, BayesoptQUpperConfidenceBoundNumSamples, BayesoptQUpperConfidenceBoundSeed, BayesoptQUpperConfidenceBoundObjectiveIndex, BayesoptQUpperConfidenceBoundDevice. nil: X_pending not given.
 func NewBayesoptQUpperConfidenceBound(modelArg Array, xPendingArg Array, opts ...Option) (BayesoptQUpperConfidenceBound, error) {
 	h, err := newHeldFit(objBayesoptQUpperConfidenceBound, map[string][]Array{"model": {modelArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQUpperConfidenceBound{h}, err
@@ -168675,7 +168678,7 @@ func BayesoptQNoisyExpectedImprovementDevice(v string) Option { return With("dev
 // BayesoptQNoisyExpectedImprovementDeviceNone sets device to None.
 func BayesoptQNoisyExpectedImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQNoisyExpectedImprovement is bayesopt.qNoisyExpectedImprovement: The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its options: BayesoptQNoisyExpectedImprovementSampler, BayesoptQNoisyExpectedImprovementObjective, BayesoptQNoisyExpectedImprovementPosteriorTransform, BayesoptQNoisyExpectedImprovementPruneBaseline, BayesoptQNoisyExpectedImprovementCacheRoot, BayesoptQNoisyExpectedImprovementEta, BayesoptQNoisyExpectedImprovementFat, BayesoptQNoisyExpectedImprovementMarginalizeDim, BayesoptQNoisyExpectedImprovementNumSamples, BayesoptQNoisyExpectedImprovementSeed, BayesoptQNoisyExpectedImprovementObjectiveIndex, BayesoptQNoisyExpectedImprovementDevice. nil: X_pending or constraints not given.
+// NewBayesoptQNoisyExpectedImprovement is bayesopt.qNoisyExpectedImprovement: The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device. Its options: BayesoptQNoisyExpectedImprovementSampler, BayesoptQNoisyExpectedImprovementObjective, BayesoptQNoisyExpectedImprovementPosteriorTransform, BayesoptQNoisyExpectedImprovementPruneBaseline, BayesoptQNoisyExpectedImprovementCacheRoot, BayesoptQNoisyExpectedImprovementEta, BayesoptQNoisyExpectedImprovementFat, BayesoptQNoisyExpectedImprovementMarginalizeDim, BayesoptQNoisyExpectedImprovementNumSamples, BayesoptQNoisyExpectedImprovementSeed, BayesoptQNoisyExpectedImprovementObjectiveIndex, BayesoptQNoisyExpectedImprovementDevice. nil: X_pending or constraints not given.
 func NewBayesoptQNoisyExpectedImprovement(modelArg Array, xBaselineArg Array, xPendingArg Array, constraintsArg Array, opts ...Option) (BayesoptQNoisyExpectedImprovement, error) {
 	h, err := newHeldFit(objBayesoptQNoisyExpectedImprovement, map[string][]Array{"model": {modelArg}, "X_baseline": {xBaselineArg}, "X_pending": {xPendingArg}, "constraints": {constraintsArg}}, opts)
 	return BayesoptQNoisyExpectedImprovement{h}, err
@@ -168699,7 +168702,7 @@ func BayesoptExpectedHypervolumeImprovementDevice(v string) Option { return With
 // BayesoptExpectedHypervolumeImprovementDeviceNone sets device to None.
 func BayesoptExpectedHypervolumeImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptExpectedHypervolumeImprovement is bayesopt.ExpectedHypervolumeImprovement: How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10). Its options: BayesoptExpectedHypervolumeImprovementPosteriorTransform, BayesoptExpectedHypervolumeImprovementConstraints, BayesoptExpectedHypervolumeImprovementDevice.
+// NewBayesoptExpectedHypervolumeImprovement is bayesopt.ExpectedHypervolumeImprovement: How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10). Its options: BayesoptExpectedHypervolumeImprovementPosteriorTransform, BayesoptExpectedHypervolumeImprovementConstraints, BayesoptExpectedHypervolumeImprovementDevice.
 func NewBayesoptExpectedHypervolumeImprovement(modelArg Array, refPointArg Array, partitioningArg Array, opts ...Option) (BayesoptExpectedHypervolumeImprovement, error) {
 	h, err := newHeldFit(objBayesoptExpectedHypervolumeImprovement, map[string][]Array{"model": {modelArg}, "ref_point": {refPointArg}, "partitioning": {partitioningArg}}, opts)
 	return BayesoptExpectedHypervolumeImprovement{h}, err
@@ -168742,7 +168745,7 @@ func BayesoptQExpectedHypervolumeImprovementDevice(v string) Option {
 // BayesoptQExpectedHypervolumeImprovementDeviceNone sets device to None.
 func BayesoptQExpectedHypervolumeImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQExpectedHypervolumeImprovement is bayesopt.qExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its options: BayesoptQExpectedHypervolumeImprovementSampler, BayesoptQExpectedHypervolumeImprovementObjective, BayesoptQExpectedHypervolumeImprovementConstraints, BayesoptQExpectedHypervolumeImprovementEta, BayesoptQExpectedHypervolumeImprovementFat, BayesoptQExpectedHypervolumeImprovementNumSamples, BayesoptQExpectedHypervolumeImprovementSeed, BayesoptQExpectedHypervolumeImprovementDevice. nil: X_pending not given.
+// NewBayesoptQExpectedHypervolumeImprovement is bayesopt.qExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Its options: BayesoptQExpectedHypervolumeImprovementSampler, BayesoptQExpectedHypervolumeImprovementObjective, BayesoptQExpectedHypervolumeImprovementConstraints, BayesoptQExpectedHypervolumeImprovementEta, BayesoptQExpectedHypervolumeImprovementFat, BayesoptQExpectedHypervolumeImprovementNumSamples, BayesoptQExpectedHypervolumeImprovementSeed, BayesoptQExpectedHypervolumeImprovementDevice. nil: X_pending not given.
 func NewBayesoptQExpectedHypervolumeImprovement(modelArg Array, refPointArg Array, partitioningArg Array, xPendingArg Array, opts ...Option) (BayesoptQExpectedHypervolumeImprovement, error) {
 	h, err := newHeldFit(objBayesoptQExpectedHypervolumeImprovement, map[string][]Array{"model": {modelArg}, "ref_point": {refPointArg}, "partitioning": {partitioningArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQExpectedHypervolumeImprovement{h}, err
@@ -168831,7 +168834,7 @@ func BayesoptQNoisyExpectedHypervolumeImprovementDeviceNone() Option {
 	return With("device", None())
 }
 
-// NewBayesoptQNoisyExpectedHypervolumeImprovement is bayesopt.qNoisyExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its options: BayesoptQNoisyExpectedHypervolumeImprovementSampler, BayesoptQNoisyExpectedHypervolumeImprovementObjective, BayesoptQNoisyExpectedHypervolumeImprovementConstraints, BayesoptQNoisyExpectedHypervolumeImprovementEta, BayesoptQNoisyExpectedHypervolumeImprovementFat, BayesoptQNoisyExpectedHypervolumeImprovementPruneBaseline, BayesoptQNoisyExpectedHypervolumeImprovementAlpha, BayesoptQNoisyExpectedHypervolumeImprovementCachePending, BayesoptQNoisyExpectedHypervolumeImprovementMaxIep, BayesoptQNoisyExpectedHypervolumeImprovementIncrementalNehvi, BayesoptQNoisyExpectedHypervolumeImprovementCacheRoot, BayesoptQNoisyExpectedHypervolumeImprovementMarginalizeDim, BayesoptQNoisyExpectedHypervolumeImprovementNumSamples, BayesoptQNoisyExpectedHypervolumeImprovementSeed, BayesoptQNoisyExpectedHypervolumeImprovementDevice. nil: X_pending not given.
+// NewBayesoptQNoisyExpectedHypervolumeImprovement is bayesopt.qNoisyExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Its options: BayesoptQNoisyExpectedHypervolumeImprovementSampler, BayesoptQNoisyExpectedHypervolumeImprovementObjective, BayesoptQNoisyExpectedHypervolumeImprovementConstraints, BayesoptQNoisyExpectedHypervolumeImprovementEta, BayesoptQNoisyExpectedHypervolumeImprovementFat, BayesoptQNoisyExpectedHypervolumeImprovementPruneBaseline, BayesoptQNoisyExpectedHypervolumeImprovementAlpha, BayesoptQNoisyExpectedHypervolumeImprovementCachePending, BayesoptQNoisyExpectedHypervolumeImprovementMaxIep, BayesoptQNoisyExpectedHypervolumeImprovementIncrementalNehvi, BayesoptQNoisyExpectedHypervolumeImprovementCacheRoot, BayesoptQNoisyExpectedHypervolumeImprovementMarginalizeDim, BayesoptQNoisyExpectedHypervolumeImprovementNumSamples, BayesoptQNoisyExpectedHypervolumeImprovementSeed, BayesoptQNoisyExpectedHypervolumeImprovementDevice. nil: X_pending not given.
 func NewBayesoptQNoisyExpectedHypervolumeImprovement(modelArg Array, refPointArg Array, xBaselineArg Array, xPendingArg Array, opts ...Option) (BayesoptQNoisyExpectedHypervolumeImprovement, error) {
 	h, err := newHeldFit(objBayesoptQNoisyExpectedHypervolumeImprovement, map[string][]Array{"model": {modelArg}, "ref_point": {refPointArg}, "X_baseline": {xBaselineArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQNoisyExpectedHypervolumeImprovement{h}, err
@@ -168878,7 +168881,7 @@ func BayesoptQNParEGODevice(v string) Option { return With("device", Str(v)) }
 // BayesoptQNParEGODeviceNone sets device to None.
 func BayesoptQNParEGODeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQNParEGO is bayesopt.qNParEGO: The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its options: BayesoptQNParEGOSampler, BayesoptQNParEGOObjective, BayesoptQNParEGOEta, BayesoptQNParEGOFat, BayesoptQNParEGOPruneBaseline, BayesoptQNParEGOCacheRoot, BayesoptQNParEGOIncremental, BayesoptQNParEGOAlpha, BayesoptQNParEGONumSamples, BayesoptQNParEGOSeed, BayesoptQNParEGODevice. nil: scalarization_weights or constraints or X_pending not given.
+// NewBayesoptQNParEGO is bayesopt.qNParEGO: The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device. Its options: BayesoptQNParEGOSampler, BayesoptQNParEGOObjective, BayesoptQNParEGOEta, BayesoptQNParEGOFat, BayesoptQNParEGOPruneBaseline, BayesoptQNParEGOCacheRoot, BayesoptQNParEGOIncremental, BayesoptQNParEGOAlpha, BayesoptQNParEGONumSamples, BayesoptQNParEGOSeed, BayesoptQNParEGODevice. nil: scalarization_weights or constraints or X_pending not given.
 func NewBayesoptQNParEGO(modelArg Array, xBaselineArg Array, scalarizationWeightsArg Array, constraintsArg Array, xPendingArg Array, opts ...Option) (BayesoptQNParEGO, error) {
 	h, err := newHeldFit(objBayesoptQNParEGO, map[string][]Array{"model": {modelArg}, "X_baseline": {xBaselineArg}, "scalarization_weights": {scalarizationWeightsArg}, "constraints": {constraintsArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQNParEGO{h}, err
@@ -168919,7 +168922,7 @@ func BayesoptBayesOptimizerDevice(v string) Option { return With("device", Str(v
 // BayesoptBayesOptimizerDeviceNone sets device to None.
 func BayesoptBayesOptimizerDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptBayesOptimizer is bayesopt.BayesOptimizer: An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]). Its options: BayesoptBayesOptimizerMaximize, BayesoptBayesOptimizerAcquisition, BayesoptBayesOptimizerNumInitial, BayesoptBayesOptimizerRawSamples, BayesoptBayesOptimizerNumRestarts, BayesoptBayesOptimizerBeta, BayesoptBayesOptimizerSeed, BayesoptBayesOptimizerDevice. nil: outcome_constraints not given.
+// NewBayesoptBayesOptimizer is bayesopt.BayesOptimizer: An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]). Its options: BayesoptBayesOptimizerMaximize, BayesoptBayesOptimizerAcquisition, BayesoptBayesOptimizerNumInitial, BayesoptBayesOptimizerRawSamples, BayesoptBayesOptimizerNumRestarts, BayesoptBayesOptimizerBeta, BayesoptBayesOptimizerSeed, BayesoptBayesOptimizerDevice. nil: outcome_constraints not given.
 func NewBayesoptBayesOptimizer(boundsArg Array, outcomeConstraintsArg Array, opts ...Option) (BayesoptBayesOptimizer, error) {
 	h, err := newHeldFit(objBayesoptBayesOptimizer, map[string][]Array{"bounds": {boundsArg}, "outcome_constraints": {outcomeConstraintsArg}}, opts)
 	return BayesoptBayesOptimizer{h}, err
@@ -169081,7 +169084,7 @@ func CausalLinearDMLDevice(v string) Option { return With("device", Str(v)) }
 // CausalLinearDMLDeviceNone sets device to None.
 func CausalLinearDMLDeviceNone() Option { return With("device", None()) }
 
-// NewCausalLinearDML is causal.LinearDML: Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row. Its options: CausalLinearDMLModelY, CausalLinearDMLModelT, CausalLinearDMLFeaturizer, CausalLinearDMLTreatmentFeaturizer, CausalLinearDMLFitCateIntercept, CausalLinearDMLDiscreteOutcome, CausalLinearDMLDiscreteTreatment, CausalLinearDMLCategories, CausalLinearDMLCv, CausalLinearDMLMcIters, CausalLinearDMLMcAgg, CausalLinearDMLRandomState, CausalLinearDMLAllowMissing, CausalLinearDMLEnableFederation, CausalLinearDMLUseRay, CausalLinearDMLRayRemoteFuncOptions, CausalLinearDMLCovType, CausalLinearDMLDevice.
+// NewCausalLinearDML is causal.LinearDML: Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row. Its options: CausalLinearDMLModelY, CausalLinearDMLModelT, CausalLinearDMLFeaturizer, CausalLinearDMLTreatmentFeaturizer, CausalLinearDMLFitCateIntercept, CausalLinearDMLDiscreteOutcome, CausalLinearDMLDiscreteTreatment, CausalLinearDMLCategories, CausalLinearDMLCv, CausalLinearDMLMcIters, CausalLinearDMLMcAgg, CausalLinearDMLRandomState, CausalLinearDMLAllowMissing, CausalLinearDMLEnableFederation, CausalLinearDMLUseRay, CausalLinearDMLRayRemoteFuncOptions, CausalLinearDMLCovType, CausalLinearDMLDevice.
 func NewCausalLinearDML(opts ...Option) (CausalLinearDML, error) {
 	h, err := newHeldFit(objCausalLinearDML, map[string][]Array{}, opts)
 	return CausalLinearDML{h}, err
@@ -169183,7 +169186,7 @@ func CausalSparseLinearDMLDevice(v string) Option { return With("device", Str(v)
 // CausalSparseLinearDMLDeviceNone sets device to None.
 func CausalSparseLinearDMLDeviceNone() Option { return With("device", None()) }
 
-// NewCausalSparseLinearDML is causal.SparseLinearDML: Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients. Its options: CausalSparseLinearDMLModelY, CausalSparseLinearDMLModelT, CausalSparseLinearDMLAlpha, CausalSparseLinearDMLNAlphas, CausalSparseLinearDMLAlphaCov, CausalSparseLinearDMLNAlphasCov, CausalSparseLinearDMLMaxIter, CausalSparseLinearDMLTol, CausalSparseLinearDMLNJobs, CausalSparseLinearDMLFeaturizer, CausalSparseLinearDMLTreatmentFeaturizer, CausalSparseLinearDMLFitCateIntercept, CausalSparseLinearDMLDiscreteOutcome, CausalSparseLinearDMLDiscreteTreatment, CausalSparseLinearDMLCategories, CausalSparseLinearDMLCv, CausalSparseLinearDMLMcIters, CausalSparseLinearDMLMcAgg, CausalSparseLinearDMLRandomState, CausalSparseLinearDMLAllowMissing, CausalSparseLinearDMLUseRay, CausalSparseLinearDMLRayRemoteFuncOptions, CausalSparseLinearDMLDevice.
+// NewCausalSparseLinearDML is causal.SparseLinearDML: Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients. Its options: CausalSparseLinearDMLModelY, CausalSparseLinearDMLModelT, CausalSparseLinearDMLAlpha, CausalSparseLinearDMLNAlphas, CausalSparseLinearDMLAlphaCov, CausalSparseLinearDMLNAlphasCov, CausalSparseLinearDMLMaxIter, CausalSparseLinearDMLTol, CausalSparseLinearDMLNJobs, CausalSparseLinearDMLFeaturizer, CausalSparseLinearDMLTreatmentFeaturizer, CausalSparseLinearDMLFitCateIntercept, CausalSparseLinearDMLDiscreteOutcome, CausalSparseLinearDMLDiscreteTreatment, CausalSparseLinearDMLCategories, CausalSparseLinearDMLCv, CausalSparseLinearDMLMcIters, CausalSparseLinearDMLMcAgg, CausalSparseLinearDMLRandomState, CausalSparseLinearDMLAllowMissing, CausalSparseLinearDMLUseRay, CausalSparseLinearDMLRayRemoteFuncOptions, CausalSparseLinearDMLDevice.
 func NewCausalSparseLinearDML(opts ...Option) (CausalSparseLinearDML, error) {
 	h, err := newHeldFit(objCausalSparseLinearDML, map[string][]Array{}, opts)
 	return CausalSparseLinearDML{h}, err
@@ -169331,7 +169334,7 @@ func CausalCausalForestDMLDevice(v string) Option { return With("device", Str(v)
 // CausalCausalForestDMLDeviceNone sets device to None.
 func CausalCausalForestDMLDeviceNone() Option { return With("device", None()) }
 
-// NewCausalCausalForestDML is causal.CausalForestDML: A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row. Its options: CausalCausalForestDMLModelY, CausalCausalForestDMLModelT, CausalCausalForestDMLFeaturizer, CausalCausalForestDMLTreatmentFeaturizer, CausalCausalForestDMLDiscreteOutcome, CausalCausalForestDMLDiscreteTreatment, CausalCausalForestDMLCategories, CausalCausalForestDMLCv, CausalCausalForestDMLMcIters, CausalCausalForestDMLMcAgg, CausalCausalForestDMLDrate, CausalCausalForestDMLNEstimators, CausalCausalForestDMLCriterion, CausalCausalForestDMLMaxDepth, CausalCausalForestDMLMinSamplesSplit, CausalCausalForestDMLMinSamplesLeaf, CausalCausalForestDMLMinWeightFractionLeaf, CausalCausalForestDMLMinVarFractionLeaf, CausalCausalForestDMLMinVarLeafOnVal, CausalCausalForestDMLMaxFeatures, CausalCausalForestDMLMinImpurityDecrease, CausalCausalForestDMLMaxSamples, CausalCausalForestDMLMinBalancednessTol, CausalCausalForestDMLHonest, CausalCausalForestDMLInference, CausalCausalForestDMLFitIntercept, CausalCausalForestDMLSubforestSize, CausalCausalForestDMLNJobs, CausalCausalForestDMLRandomState, CausalCausalForestDMLVerbose, CausalCausalForestDMLAllowMissing, CausalCausalForestDMLUseRay, CausalCausalForestDMLRayRemoteFuncOptions, CausalCausalForestDMLDevice.
+// NewCausalCausalForestDML is causal.CausalForestDML: A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row. Its options: CausalCausalForestDMLModelY, CausalCausalForestDMLModelT, CausalCausalForestDMLFeaturizer, CausalCausalForestDMLTreatmentFeaturizer, CausalCausalForestDMLDiscreteOutcome, CausalCausalForestDMLDiscreteTreatment, CausalCausalForestDMLCategories, CausalCausalForestDMLCv, CausalCausalForestDMLMcIters, CausalCausalForestDMLMcAgg, CausalCausalForestDMLDrate, CausalCausalForestDMLNEstimators, CausalCausalForestDMLCriterion, CausalCausalForestDMLMaxDepth, CausalCausalForestDMLMinSamplesSplit, CausalCausalForestDMLMinSamplesLeaf, CausalCausalForestDMLMinWeightFractionLeaf, CausalCausalForestDMLMinVarFractionLeaf, CausalCausalForestDMLMinVarLeafOnVal, CausalCausalForestDMLMaxFeatures, CausalCausalForestDMLMinImpurityDecrease, CausalCausalForestDMLMaxSamples, CausalCausalForestDMLMinBalancednessTol, CausalCausalForestDMLHonest, CausalCausalForestDMLInference, CausalCausalForestDMLFitIntercept, CausalCausalForestDMLSubforestSize, CausalCausalForestDMLNJobs, CausalCausalForestDMLRandomState, CausalCausalForestDMLVerbose, CausalCausalForestDMLAllowMissing, CausalCausalForestDMLUseRay, CausalCausalForestDMLRayRemoteFuncOptions, CausalCausalForestDMLDevice.
 func NewCausalCausalForestDML(opts ...Option) (CausalCausalForestDML, error) {
 	h, err := newHeldFit(objCausalCausalForestDML, map[string][]Array{}, opts)
 	return CausalCausalForestDML{h}, err
@@ -169557,7 +169560,7 @@ func DmdDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdDMDDeviceNone sets device to None.
 func DmdDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdDMD is dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Its options: DmdDMDSvdRank, DmdDMDTlsqRank, DmdDMDExact, DmdDMDOpt, DmdDMDRescaleMode, DmdDMDForwardBackward, DmdDMDSortedEigs, DmdDMDTikhonovRegularization, DmdDMDT0, DmdDMDDt, DmdDMDDevice.
+// NewDmdDMD is dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Its options: DmdDMDSvdRank, DmdDMDTlsqRank, DmdDMDExact, DmdDMDOpt, DmdDMDRescaleMode, DmdDMDForwardBackward, DmdDMDSortedEigs, DmdDMDTikhonovRegularization, DmdDMDT0, DmdDMDDt, DmdDMDDevice.
 func NewDmdDMD(opts ...Option) (DmdDMD, error) {
 	h, err := newHeldFit(objDmdDMD, map[string][]Array{}, opts)
 	return DmdDMD{h}, err
@@ -169603,7 +169606,7 @@ func DmdFbDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdFbDMDDeviceNone sets device to None.
 func DmdFbDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdFbDMD is dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Its options: DmdFbDMDSvdRank, DmdFbDMDTlsqRank, DmdFbDMDExact, DmdFbDMDOpt, DmdFbDMDRescaleMode, DmdFbDMDSortedEigs, DmdFbDMDTikhonovRegularization, DmdFbDMDT0, DmdFbDMDDt, DmdFbDMDDevice.
+// NewDmdFbDMD is dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Its options: DmdFbDMDSvdRank, DmdFbDMDTlsqRank, DmdFbDMDExact, DmdFbDMDOpt, DmdFbDMDRescaleMode, DmdFbDMDSortedEigs, DmdFbDMDTikhonovRegularization, DmdFbDMDT0, DmdFbDMDDt, DmdFbDMDDevice.
 func NewDmdFbDMD(opts ...Option) (DmdFbDMD, error) {
 	h, err := newHeldFit(objDmdFbDMD, map[string][]Array{}, opts)
 	return DmdFbDMD{h}, err
@@ -169662,7 +169665,7 @@ func DmdHankelDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdHankelDMDDeviceNone sets device to None.
 func DmdHankelDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdHankelDMD is dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Its options: DmdHankelDMDSvdRank, DmdHankelDMDTlsqRank, DmdHankelDMDExact, DmdHankelDMDOpt, DmdHankelDMDRescaleMode, DmdHankelDMDForwardBackward, DmdHankelDMDD, DmdHankelDMDSortedEigs, DmdHankelDMDReconstructionMethod, DmdHankelDMDTikhonovRegularization, DmdHankelDMDT0, DmdHankelDMDDt, DmdHankelDMDDevice.
+// NewDmdHankelDMD is dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Its options: DmdHankelDMDSvdRank, DmdHankelDMDTlsqRank, DmdHankelDMDExact, DmdHankelDMDOpt, DmdHankelDMDRescaleMode, DmdHankelDMDForwardBackward, DmdHankelDMDD, DmdHankelDMDSortedEigs, DmdHankelDMDReconstructionMethod, DmdHankelDMDTikhonovRegularization, DmdHankelDMDT0, DmdHankelDMDDt, DmdHankelDMDDevice.
 func NewDmdHankelDMD(opts ...Option) (DmdHankelDMD, error) {
 	h, err := newHeldFit(objDmdHankelDMD, map[string][]Array{}, opts)
 	return DmdHankelDMD{h}, err
@@ -169712,7 +169715,7 @@ func DmdHODMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdHODMDDeviceNone sets device to None.
 func DmdHODMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdHODMD is dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Its options: DmdHODMDSvdRank, DmdHODMDTlsqRank, DmdHODMDExact, DmdHODMDOpt, DmdHODMDRescaleMode, DmdHODMDForwardBackward, DmdHODMDD, DmdHODMDSortedEigs, DmdHODMDReconstructionMethod, DmdHODMDSvdRankExtra, DmdHODMDT0, DmdHODMDDt, DmdHODMDDevice.
+// NewDmdHODMD is dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Its options: DmdHODMDSvdRank, DmdHODMDTlsqRank, DmdHODMDExact, DmdHODMDOpt, DmdHODMDRescaleMode, DmdHODMDForwardBackward, DmdHODMDD, DmdHODMDSortedEigs, DmdHODMDReconstructionMethod, DmdHODMDSvdRankExtra, DmdHODMDT0, DmdHODMDDt, DmdHODMDDevice.
 func NewDmdHODMD(opts ...Option) (DmdHODMD, error) {
 	h, err := newHeldFit(objDmdHODMD, map[string][]Array{}, opts)
 	return DmdHODMD{h}, err
@@ -169764,7 +169767,7 @@ func DmdCDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdCDMDDeviceNone sets device to None.
 func DmdCDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdCDMD is dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdCDMDSvdRank, DmdCDMDTlsqRank, DmdCDMDCompressionMatrix, DmdCDMDOpt, DmdCDMDRescaleMode, DmdCDMDForwardBackward, DmdCDMDSortedEigs, DmdCDMDTikhonovRegularization, DmdCDMDSeed, DmdCDMDT0, DmdCDMDDt, DmdCDMDDevice.
+// NewDmdCDMD is dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdCDMDSvdRank, DmdCDMDTlsqRank, DmdCDMDCompressionMatrix, DmdCDMDOpt, DmdCDMDRescaleMode, DmdCDMDForwardBackward, DmdCDMDSortedEigs, DmdCDMDTikhonovRegularization, DmdCDMDSeed, DmdCDMDT0, DmdCDMDDt, DmdCDMDDevice.
 func NewDmdCDMD(opts ...Option) (DmdCDMD, error) {
 	h, err := newHeldFit(objDmdCDMD, map[string][]Array{}, opts)
 	return DmdCDMD{h}, err
@@ -169825,7 +169828,7 @@ func DmdRDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdRDMDDeviceNone sets device to None.
 func DmdRDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdRDMD is dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdRDMDTestMatrix, DmdRDMDSeed, DmdRDMDOversampling, DmdRDMDPowerIters, DmdRDMDSvdRank, DmdRDMDTlsqRank, DmdRDMDOpt, DmdRDMDRescaleMode, DmdRDMDForwardBackward, DmdRDMDSortedEigs, DmdRDMDTikhonovRegularization, DmdRDMDExact, DmdRDMDT0, DmdRDMDDt, DmdRDMDDevice.
+// NewDmdRDMD is dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Its options: DmdRDMDTestMatrix, DmdRDMDSeed, DmdRDMDOversampling, DmdRDMDPowerIters, DmdRDMDSvdRank, DmdRDMDTlsqRank, DmdRDMDOpt, DmdRDMDRescaleMode, DmdRDMDForwardBackward, DmdRDMDSortedEigs, DmdRDMDTikhonovRegularization, DmdRDMDExact, DmdRDMDT0, DmdRDMDDt, DmdRDMDDevice.
 func NewDmdRDMD(opts ...Option) (DmdRDMD, error) {
 	h, err := newHeldFit(objDmdRDMD, map[string][]Array{}, opts)
 	return DmdRDMD{h}, err
@@ -169895,7 +169898,7 @@ func DmdSpDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdSpDMDDeviceNone sets device to None.
 func DmdSpDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdSpDMD is dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Its options: DmdSpDMDSvdRank, DmdSpDMDTlsqRank, DmdSpDMDExact, DmdSpDMDOpt, DmdSpDMDRescaleMode, DmdSpDMDForwardBackward, DmdSpDMDSortedEigs, DmdSpDMDAbsTolerance, DmdSpDMDRelTolerance, DmdSpDMDMaxIterations, DmdSpDMDRho, DmdSpDMDGamma, DmdSpDMDVerbose, DmdSpDMDEnforceZero, DmdSpDMDReleaseMemory, DmdSpDMDZeroAbsoluteTolerance, DmdSpDMDT0, DmdSpDMDDt, DmdSpDMDDevice.
+// NewDmdSpDMD is dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Its options: DmdSpDMDSvdRank, DmdSpDMDTlsqRank, DmdSpDMDExact, DmdSpDMDOpt, DmdSpDMDRescaleMode, DmdSpDMDForwardBackward, DmdSpDMDSortedEigs, DmdSpDMDAbsTolerance, DmdSpDMDRelTolerance, DmdSpDMDMaxIterations, DmdSpDMDRho, DmdSpDMDGamma, DmdSpDMDVerbose, DmdSpDMDEnforceZero, DmdSpDMDReleaseMemory, DmdSpDMDZeroAbsoluteTolerance, DmdSpDMDT0, DmdSpDMDDt, DmdSpDMDDevice.
 func NewDmdSpDMD(opts ...Option) (DmdSpDMD, error) {
 	h, err := newHeldFit(objDmdSpDMD, map[string][]Array{}, opts)
 	return DmdSpDMD{h}, err
@@ -169927,7 +169930,7 @@ func DmdOptDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdOptDMDDeviceNone sets device to None.
 func DmdOptDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdOptDMD is dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Its options: DmdOptDMDFactorization, DmdOptDMDSvdRank, DmdOptDMDTlsqRank, DmdOptDMDOpt, DmdOptDMDT0, DmdOptDMDDt, DmdOptDMDDevice.
+// NewDmdOptDMD is dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Its options: DmdOptDMDFactorization, DmdOptDMDSvdRank, DmdOptDMDTlsqRank, DmdOptDMDOpt, DmdOptDMDT0, DmdOptDMDDt, DmdOptDMDDevice.
 func NewDmdOptDMD(opts ...Option) (DmdOptDMD, error) {
 	h, err := newHeldFit(objDmdOptDMD, map[string][]Array{}, opts)
 	return DmdOptDMD{h}, err
@@ -169959,7 +169962,7 @@ func DmdDMDcDevice(v string) Option { return With("device", Str(v)) }
 // DmdDMDcDeviceNone sets device to None.
 func DmdDMDcDeviceNone() Option { return With("device", None()) }
 
-// NewDmdDMDc is dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Its options: DmdDMDcSvdRank, DmdDMDcTlsqRank, DmdDMDcOpt, DmdDMDcSvdRankOmega, DmdDMDcLag, DmdDMDcDt, DmdDMDcDevice.
+// NewDmdDMDc is dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Its options: DmdDMDcSvdRank, DmdDMDcTlsqRank, DmdDMDcOpt, DmdDMDcSvdRankOmega, DmdDMDcLag, DmdDMDcDt, DmdDMDcDevice.
 func NewDmdDMDc(opts ...Option) (DmdDMDc, error) {
 	h, err := newHeldFit(objDmdDMDc, map[string][]Array{}, opts)
 	return DmdDMDc{h}, err
@@ -169994,7 +169997,7 @@ func DmdMrDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdMrDMDDeviceNone sets device to None.
 func DmdMrDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdMrDMD is dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Its options: DmdMrDMDSvdRank, DmdMrDMDTlsqRank, DmdMrDMDExact, DmdMrDMDOpt, DmdMrDMDMaxLevel, DmdMrDMDMaxCycles, DmdMrDMDDt, DmdMrDMDDevice.
+// NewDmdMrDMD is dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Its options: DmdMrDMDSvdRank, DmdMrDMDTlsqRank, DmdMrDMDExact, DmdMrDMDOpt, DmdMrDMDMaxLevel, DmdMrDMDMaxCycles, DmdMrDMDDt, DmdMrDMDDevice.
 func NewDmdMrDMD(opts ...Option) (DmdMrDMD, error) {
 	h, err := newHeldFit(objDmdMrDMD, map[string][]Array{}, opts)
 	return DmdMrDMD{h}, err
@@ -170065,7 +170068,7 @@ func DmdBOPDMDDevice(v string) Option { return With("device", Str(v)) }
 // DmdBOPDMDDeviceNone sets device to None.
 func DmdBOPDMDDeviceNone() Option { return With("device", None()) }
 
-// NewDmdBOPDMD is dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Its options: DmdBOPDMDSvdRank, DmdBOPDMDComputeA, DmdBOPDMDUseProj, DmdBOPDMDProjBasis, DmdBOPDMDNumTrials, DmdBOPDMDTrialSize, DmdBOPDMDEigSort, DmdBOPDMDEigConstraints, DmdBOPDMDModeProx, DmdBOPDMDRemoveBadBags, DmdBOPDMDBagWarning, DmdBOPDMDBagMaxfail, DmdBOPDMDVarproOptsDict, DmdBOPDMDRealEigLimit, DmdBOPDMDVarproFlag, DmdBOPDMDInitLambda, DmdBOPDMDMaxiter, DmdBOPDMDTol, DmdBOPDMDEpsStall, DmdBOPDMDDevice. nil: init_alpha not given.
+// NewDmdBOPDMD is dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Its options: DmdBOPDMDSvdRank, DmdBOPDMDComputeA, DmdBOPDMDUseProj, DmdBOPDMDProjBasis, DmdBOPDMDNumTrials, DmdBOPDMDTrialSize, DmdBOPDMDEigSort, DmdBOPDMDEigConstraints, DmdBOPDMDModeProx, DmdBOPDMDRemoveBadBags, DmdBOPDMDBagWarning, DmdBOPDMDBagMaxfail, DmdBOPDMDVarproOptsDict, DmdBOPDMDRealEigLimit, DmdBOPDMDVarproFlag, DmdBOPDMDInitLambda, DmdBOPDMDMaxiter, DmdBOPDMDTol, DmdBOPDMDEpsStall, DmdBOPDMDDevice. nil: init_alpha not given.
 func NewDmdBOPDMD(initAlphaArg Array, opts ...Option) (DmdBOPDMD, error) {
 	h, err := newHeldFit(objDmdBOPDMD, map[string][]Array{"init_alpha": {initAlphaArg}}, opts)
 	return DmdBOPDMD{h}, err
@@ -170109,7 +170112,7 @@ func InferModelDevice(v string) Option { return With("device", Str(v)) }
 // InferModelDeviceNone sets device to None.
 func InferModelDeviceNone() Option { return With("device", None()) }
 
-// NewInferModel is infer.Model: A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal'). Its options: InferModelLogDensity, InferModelSupport, InferModelPrior, InferModelLogPrior, InferModelDataSize, InferModelSubsampleSize, InferModelDevice. nil: lower or upper or prior_loc or prior_scale not given.
+// NewInferModel is infer.Model: A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal'). Its options: InferModelLogDensity, InferModelSupport, InferModelPrior, InferModelLogPrior, InferModelDataSize, InferModelSubsampleSize, InferModelDevice. nil: lower or upper or prior_loc or prior_scale not given.
 func NewInferModel(lowerArg Array, upperArg Array, priorLocArg Array, priorScaleArg Array, opts ...Option) (OdrModel, error) {
 	h, err := newHeldFit(objOdrModel, map[string][]Array{"lower": {lowerArg}, "upper": {upperArg}, "prior_loc": {priorLocArg}, "prior_scale": {priorScaleArg}}, opts)
 	return OdrModel{h}, err
@@ -170126,7 +170129,7 @@ func InferAutoNormalDevice(v string) Option { return With("device", Str(v)) }
 // InferAutoNormalDeviceNone sets device to None.
 func InferAutoNormalDeviceNone() Option { return With("device", None()) }
 
-// NewInferAutoNormal is infer.AutoNormal: The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. Its options: InferAutoNormalInitScale, InferAutoNormalDevice. nil: init_loc not given.
+// NewInferAutoNormal is infer.AutoNormal: The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device. Its options: InferAutoNormalInitScale, InferAutoNormalDevice. nil: init_loc not given.
 func NewInferAutoNormal(modelArg Array, initLocArg Array, opts ...Option) (InferAutoNormal, error) {
 	h, err := newHeldFit(objInferAutoNormal, map[string][]Array{"model": {modelArg}, "init_loc": {initLocArg}}, opts)
 	return InferAutoNormal{h}, err
@@ -170143,7 +170146,7 @@ func InferAutoMultivariateNormalDevice(v string) Option { return With("device", 
 // InferAutoMultivariateNormalDeviceNone sets device to None.
 func InferAutoMultivariateNormalDeviceNone() Option { return With("device", None()) }
 
-// NewInferAutoMultivariateNormal is infer.AutoMultivariateNormal: The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. Its options: InferAutoMultivariateNormalInitScale, InferAutoMultivariateNormalDevice. nil: init_loc not given.
+// NewInferAutoMultivariateNormal is infer.AutoMultivariateNormal: The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. The guide is one array made and read on the host; its parameters and its draws stay on the device. Its options: InferAutoMultivariateNormalInitScale, InferAutoMultivariateNormalDevice. nil: init_loc not given.
 func NewInferAutoMultivariateNormal(modelArg Array, initLocArg Array, opts ...Option) (InferAutoNormal, error) {
 	h, err := newHeldFit(objInferAutoMultivariateNormal, map[string][]Array{"model": {modelArg}, "init_loc": {initLocArg}}, opts)
 	return InferAutoNormal{h}, err
@@ -170168,7 +170171,7 @@ func InferAutoLowRankMultivariateNormalDevice(v string) Option { return With("de
 // InferAutoLowRankMultivariateNormalDeviceNone sets device to None.
 func InferAutoLowRankMultivariateNormalDeviceNone() Option { return With("device", None()) }
 
-// NewInferAutoLowRankMultivariateNormal is infer.AutoLowRankMultivariateNormal: The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. Its options: InferAutoLowRankMultivariateNormalInitScale, InferAutoLowRankMultivariateNormalRank, InferAutoLowRankMultivariateNormalDevice. nil: init_loc not given.
+// NewInferAutoLowRankMultivariateNormal is infer.AutoLowRankMultivariateNormal: The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. The guide is one array made and read on the host; its parameters and its draws stay on the device. Its options: InferAutoLowRankMultivariateNormalInitScale, InferAutoLowRankMultivariateNormalRank, InferAutoLowRankMultivariateNormalDevice. nil: init_loc not given.
 func NewInferAutoLowRankMultivariateNormal(modelArg Array, initLocArg Array, opts ...Option) (InferAutoNormal, error) {
 	h, err := newHeldFit(objInferAutoLowRankMultivariateNormal, map[string][]Array{"model": {modelArg}, "init_loc": {initLocArg}}, opts)
 	return InferAutoNormal{h}, err
@@ -170182,7 +170185,7 @@ func InferAutoDeltaDevice(v string) Option { return With("device", Str(v)) }
 // InferAutoDeltaDeviceNone sets device to None.
 func InferAutoDeltaDeviceNone() Option { return With("device", None()) }
 
-// NewInferAutoDelta is infer.AutoDelta: The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. Its options: InferAutoDeltaDevice. nil: init_loc not given.
+// NewInferAutoDelta is infer.AutoDelta: The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. The guide is one array made and read on the host; its parameters and its draws stay on the device. Its options: InferAutoDeltaDevice. nil: init_loc not given.
 func NewInferAutoDelta(modelArg Array, initLocArg Array, opts ...Option) (InferAutoNormal, error) {
 	h, err := newHeldFit(objInferAutoDelta, map[string][]Array{"model": {modelArg}, "init_loc": {initLocArg}}, opts)
 	return InferAutoNormal{h}, err
@@ -170196,7 +170199,7 @@ func InferAutoLaplaceApproximationDevice(v string) Option { return With("device"
 // InferAutoLaplaceApproximationDeviceNone sets device to None.
 func InferAutoLaplaceApproximationDeviceNone() Option { return With("device", None()) }
 
-// NewInferAutoLaplaceApproximation is infer.AutoLaplaceApproximation: The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. Its options: InferAutoLaplaceApproximationDevice. nil: init_loc not given.
+// NewInferAutoLaplaceApproximation is infer.AutoLaplaceApproximation: The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. The guide is one array made and read on the host; its parameters and its draws stay on the device. Its options: InferAutoLaplaceApproximationDevice. nil: init_loc not given.
 func NewInferAutoLaplaceApproximation(modelArg Array, initLocArg Array, opts ...Option) (InferAutoNormal, error) {
 	h, err := newHeldFit(objInferAutoLaplaceApproximation, map[string][]Array{"model": {modelArg}, "init_loc": {initLocArg}}, opts)
 	return InferAutoNormal{h}, err
@@ -170228,7 +170231,7 @@ func InferGuideDevice(v string) Option { return With("device", Str(v)) }
 // InferGuideDeviceNone sets device to None.
 func InferGuideDeviceNone() Option { return With("device", None()) }
 
-// NewInferGuide is infer.Guide: A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. Its options: InferGuideSample, InferGuideLogProb, InferGuideNoise, InferGuideReparameterized, InferGuideDevice.
+// NewInferGuide is infer.Guide: A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. The guide is one array made and read on the host; its parameters and its draws stay on the device. Its options: InferGuideSample, InferGuideLogProb, InferGuideNoise, InferGuideReparameterized, InferGuideDevice.
 func NewInferGuide(modelArg Array, initParamsArg Array, opts ...Option) (InferAutoNormal, error) {
 	h, err := newHeldFit(objInferGuide, map[string][]Array{"model": {modelArg}, "init_params": {initParamsArg}}, opts)
 	return InferAutoNormal{h}, err
@@ -170368,7 +170371,7 @@ func IntegrateRK45Device(v string) Option { return With("device", Str(v)) }
 // IntegrateRK45DeviceNone sets device to None.
 func IntegrateRK45DeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateRK45 is integrate.RK45: An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Its options: IntegrateRK45Fun, IntegrateRK45MaxStep, IntegrateRK45Rtol, IntegrateRK45Atol, IntegrateRK45Vectorized, IntegrateRK45FirstStep, IntegrateRK45NumericMode, IntegrateRK45Device. nil: args not given.
+// NewIntegrateRK45 is integrate.RK45: The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Its options: IntegrateRK45Fun, IntegrateRK45MaxStep, IntegrateRK45Rtol, IntegrateRK45Atol, IntegrateRK45Vectorized, IntegrateRK45FirstStep, IntegrateRK45NumericMode, IntegrateRK45Device. nil: args not given.
 func NewIntegrateRK45(t0Arg Array, y0Arg Array, tBoundArg Array, argsArg Array, opts ...Option) (IntegrateRK45, error) {
 	h, err := newHeldFit(objIntegrateRK45, map[string][]Array{"t0": {t0Arg}, "y0": {y0Arg}, "t_bound": {tBoundArg}, "args": {argsArg}}, opts)
 	return IntegrateRK45{h}, err
@@ -171636,7 +171639,7 @@ func ManifoldoptProductDevice(v string) Option { return With("device", Str(v)) }
 // ManifoldoptProductDeviceNone sets device to None.
 func ManifoldoptProductDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptProduct is manifoldopt.Product: The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7. Its options: ManifoldoptProductDevice.
+// NewManifoldoptProduct is manifoldopt.Product: The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7. Its options: ManifoldoptProductDevice.
 func NewManifoldoptProduct(manifoldsArg []Array, opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptProduct, map[string][]Array{"manifolds": manifoldsArg}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171659,7 +171662,7 @@ func ManifoldoptEuclideanDevice(v string) Option { return With("device", Str(v))
 // ManifoldoptEuclideanDeviceNone sets device to None.
 func ManifoldoptEuclideanDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptEuclidean is manifoldopt.Euclidean: The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean). Its options: ManifoldoptEuclideanN, ManifoldoptEuclideanM, ManifoldoptEuclideanDevice.
+// NewManifoldoptEuclidean is manifoldopt.Euclidean: The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean). The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptEuclideanN, ManifoldoptEuclideanM, ManifoldoptEuclideanDevice.
 func NewManifoldoptEuclidean(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptEuclidean, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171682,7 +171685,7 @@ func ManifoldoptPositiveDevice(v string) Option { return With("device", Str(v)) 
 // ManifoldoptPositiveDeviceNone sets device to None.
 func ManifoldoptPositiveDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptPositive is manifoldopt.Positive: The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1. Its options: ManifoldoptPositiveM, ManifoldoptPositiveN, ManifoldoptPositiveK, ManifoldoptPositiveDevice.
+// NewManifoldoptPositive is manifoldopt.Positive: The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptPositiveM, ManifoldoptPositiveN, ManifoldoptPositiveK, ManifoldoptPositiveDevice.
 func NewManifoldoptPositive(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptPositive, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171705,7 +171708,7 @@ func ManifoldoptSphereDevice(v string) Option { return With("device", Str(v)) }
 // ManifoldoptSphereDeviceNone sets device to None.
 func ManifoldoptSphereDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptSphere is manifoldopt.Sphere: The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2. Its options: ManifoldoptSphereN, ManifoldoptSphereM, ManifoldoptSphereDevice.
+// NewManifoldoptSphere is manifoldopt.Sphere: The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2. Its options: ManifoldoptSphereN, ManifoldoptSphereM, ManifoldoptSphereDevice.
 func NewManifoldoptSphere(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptSphere, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171725,7 +171728,7 @@ func ManifoldoptObliqueDevice(v string) Option { return With("device", Str(v)) }
 // ManifoldoptObliqueDeviceNone sets device to None.
 func ManifoldoptObliqueDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptOblique is manifoldopt.Oblique: The m x n matrices whose columns have length 1 (Pymanopt's Oblique). Its options: ManifoldoptObliqueM, ManifoldoptObliqueN, ManifoldoptObliqueDevice.
+// NewManifoldoptOblique is manifoldopt.Oblique: The m x n matrices whose columns have length 1 (Pymanopt's Oblique). The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptObliqueM, ManifoldoptObliqueN, ManifoldoptObliqueDevice.
 func NewManifoldoptOblique(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptOblique, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171751,7 +171754,7 @@ func ManifoldoptStiefelDevice(v string) Option { return With("device", Str(v)) }
 // ManifoldoptStiefelDeviceNone sets device to None.
 func ManifoldoptStiefelDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptStiefel is manifoldopt.Stiefel: The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1. Its options: ManifoldoptStiefelN, ManifoldoptStiefelP, ManifoldoptStiefelK, ManifoldoptStiefelRetraction, ManifoldoptStiefelDevice.
+// NewManifoldoptStiefel is manifoldopt.Stiefel: The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptStiefelN, ManifoldoptStiefelP, ManifoldoptStiefelK, ManifoldoptStiefelRetraction, ManifoldoptStiefelDevice.
 func NewManifoldoptStiefel(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptStiefel, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171777,7 +171780,7 @@ func ManifoldoptGrassmannDevice(v string) Option { return With("device", Str(v))
 // ManifoldoptGrassmannDeviceNone sets device to None.
 func ManifoldoptGrassmannDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptGrassmann is manifoldopt.Grassmann: The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1. Its options: ManifoldoptGrassmannN, ManifoldoptGrassmannP, ManifoldoptGrassmannK, ManifoldoptGrassmannRetraction, ManifoldoptGrassmannDevice.
+// NewManifoldoptGrassmann is manifoldopt.Grassmann: The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptGrassmannN, ManifoldoptGrassmannP, ManifoldoptGrassmannK, ManifoldoptGrassmannRetraction, ManifoldoptGrassmannDevice.
 func NewManifoldoptGrassmann(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptGrassmann, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171802,7 +171805,7 @@ func ManifoldoptSpecialOrthogonalGroupDevice(v string) Option { return With("dev
 // ManifoldoptSpecialOrthogonalGroupDeviceNone sets device to None.
 func ManifoldoptSpecialOrthogonalGroupDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptSpecialOrthogonalGroup is manifoldopt.SpecialOrthogonalGroup: The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W. Its options: ManifoldoptSpecialOrthogonalGroupN, ManifoldoptSpecialOrthogonalGroupK, ManifoldoptSpecialOrthogonalGroupRetraction, ManifoldoptSpecialOrthogonalGroupDevice.
+// NewManifoldoptSpecialOrthogonalGroup is manifoldopt.SpecialOrthogonalGroup: The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W. The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptSpecialOrthogonalGroupN, ManifoldoptSpecialOrthogonalGroupK, ManifoldoptSpecialOrthogonalGroupRetraction, ManifoldoptSpecialOrthogonalGroupDevice.
 func NewManifoldoptSpecialOrthogonalGroup(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptSpecialOrthogonalGroup, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171825,7 +171828,7 @@ func ManifoldoptUnitaryGroupDevice(v string) Option { return With("device", Str(
 // ManifoldoptUnitaryGroupDeviceNone sets device to None.
 func ManifoldoptUnitaryGroupDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptUnitaryGroup is manifoldopt.UnitaryGroup: The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1. Its options: ManifoldoptUnitaryGroupN, ManifoldoptUnitaryGroupK, ManifoldoptUnitaryGroupRetraction, ManifoldoptUnitaryGroupDevice.
+// NewManifoldoptUnitaryGroup is manifoldopt.UnitaryGroup: The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptUnitaryGroupN, ManifoldoptUnitaryGroupK, ManifoldoptUnitaryGroupRetraction, ManifoldoptUnitaryGroupDevice.
 func NewManifoldoptUnitaryGroup(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptUnitaryGroup, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171845,7 +171848,7 @@ func ManifoldoptSymmetricPositiveDefiniteDevice(v string) Option { return With("
 // ManifoldoptSymmetricPositiveDefiniteDeviceNone sets device to None.
 func ManifoldoptSymmetricPositiveDefiniteDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptSymmetricPositiveDefinite is manifoldopt.SymmetricPositiveDefinite: The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1. Its options: ManifoldoptSymmetricPositiveDefiniteN, ManifoldoptSymmetricPositiveDefiniteK, ManifoldoptSymmetricPositiveDefiniteDevice.
+// NewManifoldoptSymmetricPositiveDefinite is manifoldopt.SymmetricPositiveDefinite: The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptSymmetricPositiveDefiniteN, ManifoldoptSymmetricPositiveDefiniteK, ManifoldoptSymmetricPositiveDefiniteDevice.
 func NewManifoldoptSymmetricPositiveDefinite(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptSymmetricPositiveDefinite, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171865,7 +171868,7 @@ func ManifoldoptPSDFixedRankDevice(v string) Option { return With("device", Str(
 // ManifoldoptPSDFixedRankDeviceNone sets device to None.
 func ManifoldoptPSDFixedRankDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptPSDFixedRank is manifoldopt.PSDFixedRank: The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank). Its options: ManifoldoptPSDFixedRankN, ManifoldoptPSDFixedRankK, ManifoldoptPSDFixedRankDevice.
+// NewManifoldoptPSDFixedRank is manifoldopt.PSDFixedRank: The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank). The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptPSDFixedRankN, ManifoldoptPSDFixedRankK, ManifoldoptPSDFixedRankDevice.
 func NewManifoldoptPSDFixedRank(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptPSDFixedRank, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171885,7 +171888,7 @@ func ManifoldoptElliptopeDevice(v string) Option { return With("device", Str(v))
 // ManifoldoptElliptopeDeviceNone sets device to None.
 func ManifoldoptElliptopeDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptElliptope is manifoldopt.Elliptope: The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope). Its options: ManifoldoptElliptopeN, ManifoldoptElliptopeK, ManifoldoptElliptopeDevice.
+// NewManifoldoptElliptope is manifoldopt.Elliptope: The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope). The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptElliptopeN, ManifoldoptElliptopeK, ManifoldoptElliptopeDevice.
 func NewManifoldoptElliptope(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptElliptope, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171908,7 +171911,7 @@ func ManifoldoptFixedRankEmbeddedDevice(v string) Option { return With("device",
 // ManifoldoptFixedRankEmbeddedDeviceNone sets device to None.
 func ManifoldoptFixedRankEmbeddedDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptFixedRankEmbedded is manifoldopt.FixedRankEmbedded: The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded). Its options: ManifoldoptFixedRankEmbeddedM, ManifoldoptFixedRankEmbeddedN, ManifoldoptFixedRankEmbeddedK, ManifoldoptFixedRankEmbeddedDevice.
+// NewManifoldoptFixedRankEmbedded is manifoldopt.FixedRankEmbedded: The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded). The manifold is a few whole numbers on the host; points and vectors stay on the device. Its options: ManifoldoptFixedRankEmbeddedM, ManifoldoptFixedRankEmbeddedN, ManifoldoptFixedRankEmbeddedK, ManifoldoptFixedRankEmbeddedDevice.
 func NewManifoldoptFixedRankEmbedded(opts ...Option) (ManifoldoptProduct, error) {
 	h, err := newHeldFit(objManifoldoptFixedRankEmbedded, map[string][]Array{}, opts)
 	return ManifoldoptProduct{h}, err
@@ -171943,7 +171946,7 @@ func ManifoldoptProblemDevice(v string) Option { return With("device", Str(v)) }
 // ManifoldoptProblemDeviceNone sets device to None.
 func ManifoldoptProblemDeviceNone() Option { return With("device", None()) }
 
-// NewManifoldoptProblem is manifoldopt.Problem: A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point. Its options: ManifoldoptProblemCost, ManifoldoptProblemEuclideanGradient, ManifoldoptProblemRiemannianGradient, ManifoldoptProblemEuclideanHessian, ManifoldoptProblemRiemannianHessian, ManifoldoptProblemPreconditioner, ManifoldoptProblemDevice. nil: args not given.
+// NewManifoldoptProblem is manifoldopt.Problem: A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. The problem, which holds the manifold, the cost's program and args, is read on the host; points and vectors stay on the device. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point. Its options: ManifoldoptProblemCost, ManifoldoptProblemEuclideanGradient, ManifoldoptProblemRiemannianGradient, ManifoldoptProblemEuclideanHessian, ManifoldoptProblemRiemannianHessian, ManifoldoptProblemPreconditioner, ManifoldoptProblemDevice. nil: args not given.
 func NewManifoldoptProblem(manifoldArg Array, argsArg Array, opts ...Option) (ManifoldoptProblem, error) {
 	h, err := newHeldFit(objManifoldoptProblem, map[string][]Array{"manifold": {manifoldArg}, "args": {argsArg}}, opts)
 	return ManifoldoptProblem{h}, err
@@ -172643,7 +172646,7 @@ func OtDaSinkhornTransportDevice(v string) Option { return With("device", Str(v)
 // OtDaSinkhornTransportDeviceNone sets device to None.
 func OtDaSinkhornTransportDeviceNone() Option { return With("device", None()) }
 
-// NewOtDaSinkhornTransport is ot.da.SinkhornTransport: Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs). Its options: OtDaSinkhornTransportRegE, OtDaSinkhornTransportMethod, OtDaSinkhornTransportMaxIter, OtDaSinkhornTransportTol, OtDaSinkhornTransportVerbose, OtDaSinkhornTransportLog, OtDaSinkhornTransportMetric, OtDaSinkhornTransportNorm, OtDaSinkhornTransportDistributionEstimation, OtDaSinkhornTransportOutOfSampleMap, OtDaSinkhornTransportLimitMax, OtDaSinkhornTransportDevice.
+// NewOtDaSinkhornTransport is ot.da.SinkhornTransport: Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs). Its options: OtDaSinkhornTransportRegE, OtDaSinkhornTransportMethod, OtDaSinkhornTransportMaxIter, OtDaSinkhornTransportTol, OtDaSinkhornTransportVerbose, OtDaSinkhornTransportLog, OtDaSinkhornTransportMetric, OtDaSinkhornTransportNorm, OtDaSinkhornTransportDistributionEstimation, OtDaSinkhornTransportOutOfSampleMap, OtDaSinkhornTransportLimitMax, OtDaSinkhornTransportDevice.
 func NewOtDaSinkhornTransport(opts ...Option) (OtDaSinkhornTransport, error) {
 	h, err := newHeldFit(objOtDaSinkhornTransport, map[string][]Array{}, opts)
 	return OtDaSinkhornTransport{h}, err
@@ -172683,7 +172686,7 @@ func OtDaEMDTransportDevice(v string) Option { return With("device", Str(v)) }
 // OtDaEMDTransportDeviceNone sets device to None.
 func OtDaEMDTransportDeviceNone() Option { return With("device", None()) }
 
-// NewOtDaEMDTransport is ot.da.EMDTransport: Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs). Its options: OtDaEMDTransportMetric, OtDaEMDTransportNorm, OtDaEMDTransportLog, OtDaEMDTransportDistributionEstimation, OtDaEMDTransportOutOfSampleMap, OtDaEMDTransportLimitMax, OtDaEMDTransportMaxIter, OtDaEMDTransportDevice.
+// NewOtDaEMDTransport is ot.da.EMDTransport: Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs). Its options: OtDaEMDTransportMetric, OtDaEMDTransportNorm, OtDaEMDTransportLog, OtDaEMDTransportDistributionEstimation, OtDaEMDTransportOutOfSampleMap, OtDaEMDTransportLimitMax, OtDaEMDTransportMaxIter, OtDaEMDTransportDevice.
 func NewOtDaEMDTransport(opts ...Option) (OtDaEMDTransport, error) {
 	h, err := newHeldFit(objOtDaEMDTransport, map[string][]Array{}, opts)
 	return OtDaEMDTransport{h}, err
@@ -172697,7 +172700,7 @@ func PceJDevice(v string) Option { return With("device", Str(v)) }
 // PceJDeviceNone sets device to None.
 func PceJDeviceNone() Option { return With("device", None()) }
 
-// NewPceJ is pce.J: The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100). Its options: PceJDevice. nil: R not given.
+// NewPceJ is pce.J: The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. The law is a structure, read on the host; points and uniform numbers stay on the device. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100). Its options: PceJDevice. nil: R not given.
 func NewPceJ(distsArg []Array, rArg Array, opts ...Option) (PceJ, error) {
 	h, err := newHeldFit(objPceJ, map[string][]Array{"dists": distsArg, "R": {rArg}}, opts)
 	return PceJ{h}, err
@@ -172723,7 +172726,7 @@ var objPceFitQuadrature = &objectRow{name: "pce.fit_quadrature", makes: "pce.Pol
 
 var objPceFitRegression = &objectRow{name: "pce.fit_regression", makes: "pce.Polynomial", fit: fnPceFitRegression, fitArrays: []heldArray{{"polynomials", rankAsGiven, false}, {"abscissas", rankAsGiven, false}, {"evals", rankAsGiven, false}}, fitValues: []string{"model", "retall", "device"}, keeps: []string{"coef", "expansion", "indices", "norms"}, takes: []string{"model", "retall", "device"}, holds: []string{"device"}}
 
-var objRecsysBayesianPersonalizedRanking = &objectRow{name: "recsys.BayesianPersonalizedRanking", makes: "recsys.BayesianPersonalizedRanking", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"user_factors", "item_factors"}, takes: []string{"factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"}, holds: []string{"factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"}}
+var objRecsysBayesianPersonalizedRanking = &objectRow{name: "recsys.BayesianPersonalizedRanking", makes: "recsys.BayesianPersonalizedRanking", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"user_factors", "item_factors"}, takes: []string{"factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "device"}, holds: []string{"factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "device"}}
 
 // RecsysBayesianPersonalizedRankingFactors sets factors: The number of factors of a user and an item. Default: 100.
 func RecsysBayesianPersonalizedRankingFactors(v int64) Option { return With("factors", Int(v)) }
@@ -172749,14 +172752,14 @@ func RecsysBayesianPersonalizedRankingIterations(v int64) Option {
 	return With("iterations", Int(v))
 }
 
-// RecsysBayesianPersonalizedRankingVerifyNegativeSamples sets verify_negative_samples: Draw again where the drawn item is one the user has, up to 8 times; then the next item in order that the user does not have is taken. An entry of a user who has every item is passed over. Default: True.
-func RecsysBayesianPersonalizedRankingVerifyNegativeSamples(v bool) Option {
-	return With("verify_negative_samples", Bool(v))
-}
-
 // RecsysBayesianPersonalizedRankingNumThreads sets num_threads: Accepted for implicit's callers: how the work is split over the cores is the library's, and changes no number. Default: 0.
 func RecsysBayesianPersonalizedRankingNumThreads(v int64) Option {
 	return With("num_threads", Int(v))
+}
+
+// RecsysBayesianPersonalizedRankingVerifyNegativeSamples sets verify_negative_samples: Draw again where the drawn item is one the user has, up to 8 times; then the next item in order that the user does not have is taken. An entry of a user who has every item is passed over. Default: True.
+func RecsysBayesianPersonalizedRankingVerifyNegativeSamples(v bool) Option {
+	return With("verify_negative_samples", Bool(v))
 }
 
 // RecsysBayesianPersonalizedRankingRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -172768,7 +172771,7 @@ func RecsysBayesianPersonalizedRankingDevice(v string) Option { return With("dev
 // RecsysBayesianPersonalizedRankingDeviceNone sets device to None.
 func RecsysBayesianPersonalizedRankingDeviceNone() Option { return With("device", None()) }
 
-// NewRecsysBayesianPersonalizedRanking is recsys.BayesianPersonalizedRanking: A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]). Its options: RecsysBayesianPersonalizedRankingFactors, RecsysBayesianPersonalizedRankingLearningRate, RecsysBayesianPersonalizedRankingRegularization, RecsysBayesianPersonalizedRankingDtype, RecsysBayesianPersonalizedRankingUseGpu, RecsysBayesianPersonalizedRankingIterations, RecsysBayesianPersonalizedRankingVerifyNegativeSamples, RecsysBayesianPersonalizedRankingNumThreads, RecsysBayesianPersonalizedRankingRandomState, RecsysBayesianPersonalizedRankingDevice.
+// NewRecsysBayesianPersonalizedRanking is recsys.BayesianPersonalizedRanking: A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]). Its options: RecsysBayesianPersonalizedRankingFactors, RecsysBayesianPersonalizedRankingLearningRate, RecsysBayesianPersonalizedRankingRegularization, RecsysBayesianPersonalizedRankingDtype, RecsysBayesianPersonalizedRankingUseGpu, RecsysBayesianPersonalizedRankingIterations, RecsysBayesianPersonalizedRankingNumThreads, RecsysBayesianPersonalizedRankingVerifyNegativeSamples, RecsysBayesianPersonalizedRankingRandomState, RecsysBayesianPersonalizedRankingDevice.
 func NewRecsysBayesianPersonalizedRanking(opts ...Option) (RecsysBayesianPersonalizedRanking, error) {
 	h, err := newHeldFit(objRecsysBayesianPersonalizedRanking, map[string][]Array{}, opts)
 	return RecsysBayesianPersonalizedRanking{h}, err
@@ -172817,7 +172820,7 @@ func RecsysLogisticMatrixFactorizationDevice(v string) Option { return With("dev
 // RecsysLogisticMatrixFactorizationDeviceNone sets device to None.
 func RecsysLogisticMatrixFactorizationDeviceNone() Option { return With("device", None()) }
 
-// NewRecsysLogisticMatrixFactorization is recsys.LogisticMatrixFactorization: A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]). Its options: RecsysLogisticMatrixFactorizationFactors, RecsysLogisticMatrixFactorizationLearningRate, RecsysLogisticMatrixFactorizationRegularization, RecsysLogisticMatrixFactorizationDtype, RecsysLogisticMatrixFactorizationIterations, RecsysLogisticMatrixFactorizationNegProp, RecsysLogisticMatrixFactorizationUseGpu, RecsysLogisticMatrixFactorizationNumThreads, RecsysLogisticMatrixFactorizationRandomState, RecsysLogisticMatrixFactorizationDevice.
+// NewRecsysLogisticMatrixFactorization is recsys.LogisticMatrixFactorization: A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]). Its options: RecsysLogisticMatrixFactorizationFactors, RecsysLogisticMatrixFactorizationLearningRate, RecsysLogisticMatrixFactorizationRegularization, RecsysLogisticMatrixFactorizationDtype, RecsysLogisticMatrixFactorizationIterations, RecsysLogisticMatrixFactorizationNegProp, RecsysLogisticMatrixFactorizationUseGpu, RecsysLogisticMatrixFactorizationNumThreads, RecsysLogisticMatrixFactorizationRandomState, RecsysLogisticMatrixFactorizationDevice.
 func NewRecsysLogisticMatrixFactorization(opts ...Option) (RecsysLogisticMatrixFactorization, error) {
 	h, err := newHeldFit(objRecsysLogisticMatrixFactorization, map[string][]Array{}, opts)
 	return RecsysLogisticMatrixFactorization{h}, err
@@ -172906,13 +172909,13 @@ func RecsysSVDDevice(v string) Option { return With("device", Str(v)) }
 // RecsysSVDDeviceNone sets device to None.
 func RecsysSVDDeviceNone() Option { return With("device", None()) }
 
-// NewRecsysSVD is recsys.SVD: A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]). Its options: RecsysSVDNFactors, RecsysSVDNEpochs, RecsysSVDBiased, RecsysSVDInitMean, RecsysSVDInitStdDev, RecsysSVDLrAll, RecsysSVDRegAll, RecsysSVDLrBu, RecsysSVDLrBi, RecsysSVDLrPu, RecsysSVDLrQi, RecsysSVDRegBu, RecsysSVDRegBi, RecsysSVDRegPu, RecsysSVDRegQi, RecsysSVDRandomState, RecsysSVDVerbose, RecsysSVDDevice.
+// NewRecsysSVD is recsys.SVD: A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]). Its options: RecsysSVDNFactors, RecsysSVDNEpochs, RecsysSVDBiased, RecsysSVDInitMean, RecsysSVDInitStdDev, RecsysSVDLrAll, RecsysSVDRegAll, RecsysSVDLrBu, RecsysSVDLrBi, RecsysSVDLrPu, RecsysSVDLrQi, RecsysSVDRegBu, RecsysSVDRegBi, RecsysSVDRegPu, RecsysSVDRegQi, RecsysSVDRandomState, RecsysSVDVerbose, RecsysSVDDevice.
 func NewRecsysSVD(opts ...Option) (RecsysSVD, error) {
 	h, err := newHeldFit(objRecsysSVD, map[string][]Array{}, opts)
 	return RecsysSVD{h}, err
 }
 
-var objRecsysSVDpp = &objectRow{name: "recsys.SVDpp", makes: "recsys.SVDpp", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"}, takes: []string{"n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"}, holds: []string{"n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"}}
+var objRecsysSVDpp = &objectRow{name: "recsys.SVDpp", makes: "recsys.SVDpp", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"}, takes: []string{"n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"}, holds: []string{"n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"}}
 
 // RecsysSVDppNFactors sets n_factors: The number of factors of a user and an item. Default: 20.
 func RecsysSVDppNFactors(v int64) Option { return With("n_factors", Int(v)) }
@@ -172998,19 +173001,22 @@ func RecsysSVDppRandomState(v Value) Option { return With("random_state", v) }
 // RecsysSVDppVerbose sets verbose: Accepted for Surprise's callers: nothing is printed, whatever it says. Default: False.
 func RecsysSVDppVerbose(v bool) Option { return With("verbose", Bool(v)) }
 
+// RecsysSVDppCacheRatings sets cache_ratings: Accepted for Surprise's callers: where the ratings are kept during the fit changes no number. Default: False.
+func RecsysSVDppCacheRatings(v bool) Option { return With("cache_ratings", Bool(v)) }
+
 // RecsysSVDppDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func RecsysSVDppDevice(v string) Option { return With("device", Str(v)) }
 
 // RecsysSVDppDeviceNone sets device to None.
 func RecsysSVDppDeviceNone() Option { return With("device", None()) }
 
-// NewRecsysSVDpp is recsys.SVDpp: SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]). Its options: RecsysSVDppNFactors, RecsysSVDppNEpochs, RecsysSVDppInitMean, RecsysSVDppInitStdDev, RecsysSVDppLrAll, RecsysSVDppRegAll, RecsysSVDppLrBu, RecsysSVDppLrBi, RecsysSVDppLrPu, RecsysSVDppLrQi, RecsysSVDppLrYj, RecsysSVDppRegBu, RecsysSVDppRegBi, RecsysSVDppRegPu, RecsysSVDppRegQi, RecsysSVDppRegYj, RecsysSVDppRandomState, RecsysSVDppVerbose, RecsysSVDppDevice.
+// NewRecsysSVDpp is recsys.SVDpp: SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]). Its options: RecsysSVDppNFactors, RecsysSVDppNEpochs, RecsysSVDppInitMean, RecsysSVDppInitStdDev, RecsysSVDppLrAll, RecsysSVDppRegAll, RecsysSVDppLrBu, RecsysSVDppLrBi, RecsysSVDppLrPu, RecsysSVDppLrQi, RecsysSVDppLrYj, RecsysSVDppRegBu, RecsysSVDppRegBi, RecsysSVDppRegPu, RecsysSVDppRegQi, RecsysSVDppRegYj, RecsysSVDppRandomState, RecsysSVDppVerbose, RecsysSVDppCacheRatings, RecsysSVDppDevice.
 func NewRecsysSVDpp(opts ...Option) (RecsysSVDpp, error) {
 	h, err := newHeldFit(objRecsysSVDpp, map[string][]Array{}, opts)
 	return RecsysSVDpp{h}, err
 }
 
-var objRecsysFMRegression = &objectRow{name: "recsys.FMRegression", makes: "recsys.FMRegression", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"w0_", "w_", "V_", "losses"}, takes: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"}, holds: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"}}
+var objRecsysFMRegression = &objectRow{name: "recsys.FMRegression", makes: "recsys.FMRegression", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"w0_", "w_", "V_", "losses"}, takes: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"}, holds: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "fields", "calculate_training_loss", "device"}}
 
 // RecsysFMRegressionNIter sets n_iter: The passes over the rows. Default: 100.
 func RecsysFMRegressionNIter(v int64) Option { return With("n_iter", Int(v)) }
@@ -173024,11 +173030,14 @@ func RecsysFMRegressionRank(v int64) Option { return With("rank", Int(v)) }
 // RecsysFMRegressionRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func RecsysFMRegressionRandomState(v Value) Option { return With("random_state", v) }
 
-// RecsysFMRegressionL2RegW sets l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss. Default: 0.001.
+// RecsysFMRegressionL2RegW sets l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1. Default: 0.001.
 func RecsysFMRegressionL2RegW(v float64) Option { return With("l2_reg_w", Float(v)) }
 
-// RecsysFMRegressionL2RegV sets l2_reg_V: The penalty of V, likewise. Default: 0.001.
+// RecsysFMRegressionL2RegV sets l2_reg_V: The penalty of V, added to the mean loss likewise; fastFM's default is 0.1. Default: 0.001.
 func RecsysFMRegressionL2RegV(v float64) Option { return With("l2_reg_V", Float(v)) }
+
+// RecsysFMRegressionL2Reg sets l2_reg (float|int|None: give a Value, such as Int, Float, Str, Dict or None): 0 or None only: one penalty for w and V together, where l2_reg_w and l2_reg_V give each its own. Default: 0.
+func RecsysFMRegressionL2Reg(v Value) Option { return With("l2_reg", v) }
 
 // RecsysFMRegressionStepSize sets step_size: Adam's step size, positive. Default: 0.1.
 func RecsysFMRegressionStepSize(v float64) Option { return With("step_size", Float(v)) }
@@ -173050,13 +173059,13 @@ func RecsysFMRegressionDevice(v string) Option { return With("device", Str(v)) }
 // RecsysFMRegressionDeviceNone sets device to None.
 func RecsysFMRegressionDeviceNone() Option { return With("device", None()) }
 
-// NewRecsysFMRegression is recsys.FMRegression: A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X). Its options: RecsysFMRegressionNIter, RecsysFMRegressionInitStdev, RecsysFMRegressionRank, RecsysFMRegressionRandomState, RecsysFMRegressionL2RegW, RecsysFMRegressionL2RegV, RecsysFMRegressionStepSize, RecsysFMRegressionBatchSize, RecsysFMRegressionCalculateTrainingLoss, RecsysFMRegressionDevice. nil: fields not given.
+// NewRecsysFMRegression is recsys.FMRegression: A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMRegression(rank=4).fit(X, y).predict(X). Its options: RecsysFMRegressionNIter, RecsysFMRegressionInitStdev, RecsysFMRegressionRank, RecsysFMRegressionRandomState, RecsysFMRegressionL2RegW, RecsysFMRegressionL2RegV, RecsysFMRegressionL2Reg, RecsysFMRegressionStepSize, RecsysFMRegressionBatchSize, RecsysFMRegressionCalculateTrainingLoss, RecsysFMRegressionDevice. nil: fields not given.
 func NewRecsysFMRegression(fieldsArg Array, opts ...Option) (RecsysFMRegression, error) {
 	h, err := newHeldFit(objRecsysFMRegression, map[string][]Array{"fields": {fieldsArg}}, opts)
 	return RecsysFMRegression{h}, err
 }
 
-var objRecsysFMClassification = &objectRow{name: "recsys.FMClassification", makes: "recsys.FMClassification", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"w0_", "w_", "V_", "losses"}, takes: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"}, holds: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"}}
+var objRecsysFMClassification = &objectRow{name: "recsys.FMClassification", makes: "recsys.FMClassification", fit: fnRecsysRecommenderNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"w0_", "w_", "V_", "losses"}, takes: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"}, holds: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "fields", "calculate_training_loss", "device"}}
 
 // RecsysFMClassificationNIter sets n_iter: The passes over the rows. Default: 100.
 func RecsysFMClassificationNIter(v int64) Option { return With("n_iter", Int(v)) }
@@ -173070,11 +173079,14 @@ func RecsysFMClassificationRank(v int64) Option { return With("rank", Int(v)) }
 // RecsysFMClassificationRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func RecsysFMClassificationRandomState(v Value) Option { return With("random_state", v) }
 
-// RecsysFMClassificationL2RegW sets l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss. Default: 0.001.
+// RecsysFMClassificationL2RegW sets l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1. Default: 0.001.
 func RecsysFMClassificationL2RegW(v float64) Option { return With("l2_reg_w", Float(v)) }
 
-// RecsysFMClassificationL2RegV sets l2_reg_V: The penalty of V, likewise. Default: 0.001.
+// RecsysFMClassificationL2RegV sets l2_reg_V: The penalty of V, added to the mean loss likewise; fastFM's default is 0.1. Default: 0.001.
 func RecsysFMClassificationL2RegV(v float64) Option { return With("l2_reg_V", Float(v)) }
+
+// RecsysFMClassificationL2Reg sets l2_reg (float|int|None: give a Value, such as Int, Float, Str, Dict or None): 0 or None only: one penalty for w and V together, where l2_reg_w and l2_reg_V give each its own. Default: None.
+func RecsysFMClassificationL2Reg(v Value) Option { return With("l2_reg", v) }
 
 // RecsysFMClassificationStepSize sets step_size: Adam's step size, positive. Default: 0.1.
 func RecsysFMClassificationStepSize(v float64) Option { return With("step_size", Float(v)) }
@@ -173096,7 +173108,7 @@ func RecsysFMClassificationDevice(v string) Option { return With("device", Str(v
 // RecsysFMClassificationDeviceNone sets device to None.
 func RecsysFMClassificationDeviceNone() Option { return With("device", None()) }
 
-// NewRecsysFMClassification is recsys.FMClassification: A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X). Its options: RecsysFMClassificationNIter, RecsysFMClassificationInitStdev, RecsysFMClassificationRank, RecsysFMClassificationRandomState, RecsysFMClassificationL2RegW, RecsysFMClassificationL2RegV, RecsysFMClassificationStepSize, RecsysFMClassificationBatchSize, RecsysFMClassificationCalculateTrainingLoss, RecsysFMClassificationDevice. nil: fields not given.
+// NewRecsysFMClassification is recsys.FMClassification: A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X). Its options: RecsysFMClassificationNIter, RecsysFMClassificationInitStdev, RecsysFMClassificationRank, RecsysFMClassificationRandomState, RecsysFMClassificationL2RegW, RecsysFMClassificationL2RegV, RecsysFMClassificationL2Reg, RecsysFMClassificationStepSize, RecsysFMClassificationBatchSize, RecsysFMClassificationCalculateTrainingLoss, RecsysFMClassificationDevice. nil: fields not given.
 func NewRecsysFMClassification(fieldsArg Array, opts ...Option) (RecsysFMClassification, error) {
 	h, err := newHeldFit(objRecsysFMClassification, map[string][]Array{"fields": {fieldsArg}}, opts)
 	return RecsysFMClassification{h}, err
@@ -173273,7 +173285,7 @@ func RlMakeDevice(v string) Option { return With("device", Str(v)) }
 // RlMakeDeviceNone sets device to None.
 func RlMakeDeviceNone() Option { return With("device", None()) }
 
-// NewRlMake is rl.make: A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000). Its options: RlMakeId, RlMakeMaxEpisodeSteps, RlMakeDevice.
+// NewRlMake is rl.make: A ready environment by its Gymnasium name. It is a few hundred numbers, made and read on the host; states and actions stay on the device. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000). Its options: RlMakeId, RlMakeMaxEpisodeSteps, RlMakeDevice.
 func NewRlMake(opts ...Option) (RlEnv, error) {
 	h, err := newHeldFit(objRlMake, map[string][]Array{}, opts)
 	return RlEnv{h}, err
@@ -173326,7 +173338,7 @@ func RlQLearningDevice(v string) Option { return With("device", Str(v)) }
 // RlQLearningDeviceNone sets device to None.
 func RlQLearningDeviceNone() Option { return With("device", None()) }
 
-// NewRlQLearning is rl.QLearning: Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy. Its options: RlQLearningNStates, RlQLearningNActions, RlQLearningLearningRate, RlQLearningGamma, RlQLearningExplorationFraction, RlQLearningExplorationInitialEps, RlQLearningExplorationFinalEps, RlQLearningNSteps, RlQLearningPlanningSteps, RlQLearningNEnvs, RlQLearningSeed, RlQLearningDevice.
+// NewRlQLearning is rl.QLearning: Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy. Its options: RlQLearningNStates, RlQLearningNActions, RlQLearningLearningRate, RlQLearningGamma, RlQLearningExplorationFraction, RlQLearningExplorationInitialEps, RlQLearningExplorationFinalEps, RlQLearningNSteps, RlQLearningPlanningSteps, RlQLearningNEnvs, RlQLearningSeed, RlQLearningDevice.
 func NewRlQLearning(opts ...Option) (RlQLearning, error) {
 	h, err := newHeldFit(objRlQLearning, map[string][]Array{}, opts)
 	return RlQLearning{h}, err
@@ -173372,7 +173384,7 @@ func RlSARSADevice(v string) Option { return With("device", Str(v)) }
 // RlSARSADeviceNone sets device to None.
 func RlSARSADeviceNone() Option { return With("device", None()) }
 
-// NewRlSARSA is rl.SARSA: SARSA over a table; observe also takes the actions taken next. Its options: RlSARSANStates, RlSARSANActions, RlSARSALearningRate, RlSARSAGamma, RlSARSAExplorationFraction, RlSARSAExplorationInitialEps, RlSARSAExplorationFinalEps, RlSARSANSteps, RlSARSANEnvs, RlSARSASeed, RlSARSADevice.
+// NewRlSARSA is rl.SARSA: SARSA over a table; observe also takes the actions taken next. Its settings are read on the host at each call; its table stays on the device. Its options: RlSARSANStates, RlSARSANActions, RlSARSALearningRate, RlSARSAGamma, RlSARSAExplorationFraction, RlSARSAExplorationInitialEps, RlSARSAExplorationFinalEps, RlSARSANSteps, RlSARSANEnvs, RlSARSASeed, RlSARSADevice.
 func NewRlSARSA(opts ...Option) (RlSARSA, error) {
 	h, err := newHeldFit(objRlSARSA, map[string][]Array{}, opts)
 	return RlSARSA{h}, err
@@ -173422,13 +173434,13 @@ func RlExpectedSARSADevice(v string) Option { return With("device", Str(v)) }
 // RlExpectedSARSADeviceNone sets device to None.
 func RlExpectedSARSADeviceNone() Option { return With("device", None()) }
 
-// NewRlExpectedSARSA is rl.ExpectedSARSA: Expected SARSA over a table. Its options: RlExpectedSARSANStates, RlExpectedSARSANActions, RlExpectedSARSALearningRate, RlExpectedSARSAGamma, RlExpectedSARSAExplorationFraction, RlExpectedSARSAExplorationInitialEps, RlExpectedSARSAExplorationFinalEps, RlExpectedSARSANSteps, RlExpectedSARSANEnvs, RlExpectedSARSASeed, RlExpectedSARSADevice.
+// NewRlExpectedSARSA is rl.ExpectedSARSA: Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device. Its options: RlExpectedSARSANStates, RlExpectedSARSANActions, RlExpectedSARSALearningRate, RlExpectedSARSAGamma, RlExpectedSARSAExplorationFraction, RlExpectedSARSAExplorationInitialEps, RlExpectedSARSAExplorationFinalEps, RlExpectedSARSANSteps, RlExpectedSARSANEnvs, RlExpectedSARSASeed, RlExpectedSARSADevice.
 func NewRlExpectedSARSA(opts ...Option) (RlExpectedSARSA, error) {
 	h, err := newHeldFit(objRlExpectedSARSA, map[string][]Array{}, opts)
 	return RlExpectedSARSA{h}, err
 }
 
-var objRlDQN = &objectRow{name: "rl.DQN", makes: "rl.DQN", fit: fnRlMakeDqn, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"gradient_steps", "device"}}
+var objRlDQN = &objectRow{name: "rl.DQN", makes: "rl.DQN", fit: fnRlMakeDqn, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "n_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "n_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"gradient_steps", "device"}}
 
 // RlDQNLearningRate sets learning_rate (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent. Default: 0.0001.
 func RlDQNLearningRate(v Value) Option { return With("learning_rate", v) }
@@ -173453,6 +173465,9 @@ func RlDQNTrainFreq(v int64) Option { return With("train_freq", Int(v)) }
 
 // RlDQNGradientSteps sets gradient_steps: The updates of a round, each from a batch of its own. Default: 1.
 func RlDQNGradientSteps(v int64) Option { return With("gradient_steps", Int(v)) }
+
+// RlDQNNSteps sets n_steps: 1 only: the rewards a target holds before the next state's value. Default: 1.
+func RlDQNNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // RlDQNTargetUpdateInterval sets target_update_interval: The target network moves each time this many more transitions were collected. Default: 10000.
 func RlDQNTargetUpdateInterval(v int64) Option { return With("target_update_interval", Int(v)) }
@@ -173509,7 +173524,7 @@ func RlDQNNEnvs(v int64) Option { return With("n_envs", Int(v)) }
 // RlDQNActivation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'relu'.
 func RlDQNActivation(v string) Option { return With("activation", Str(v)) }
 
-// RlDQNOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'adam'.
+// RlDQNOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: 'adam'.
 func RlDQNOptimizer(v string) Option { return With("optimizer", Str(v)) }
 
 // RlDQNSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -173521,13 +173536,13 @@ func RlDQNDevice(v string) Option { return With("device", Str(v)) }
 // RlDQNDeviceNone sets device to None.
 func RlDQNDeviceNone() Option { return With("device", None()) }
 
-// NewRlDQN is rl.DQN: DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate(). Its options: RlDQNLearningRate, RlDQNBufferSize, RlDQNLearningStarts, RlDQNBatchSize, RlDQNTau, RlDQNGamma, RlDQNTrainFreq, RlDQNGradientSteps, RlDQNTargetUpdateInterval, RlDQNExplorationFraction, RlDQNExplorationInitialEps, RlDQNExplorationFinalEps, RlDQNMaxGradNorm, RlDQNDoubleQ, RlDQNDueling, RlDQNPrioritizedReplay, RlDQNPrioritizedReplayAlpha, RlDQNPrioritizedReplayBeta0, RlDQNPrioritizedReplayBetaIters, RlDQNPrioritizedReplayEps, RlDQNNEnvs, RlDQNActivation, RlDQNOptimizer, RlDQNSeed, RlDQNDevice. nil: net_arch not given.
+// NewRlDQN is rl.DQN: DQN, with double_q and dueling as parameters. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate(). Its options: RlDQNLearningRate, RlDQNBufferSize, RlDQNLearningStarts, RlDQNBatchSize, RlDQNTau, RlDQNGamma, RlDQNTrainFreq, RlDQNGradientSteps, RlDQNNSteps, RlDQNTargetUpdateInterval, RlDQNExplorationFraction, RlDQNExplorationInitialEps, RlDQNExplorationFinalEps, RlDQNMaxGradNorm, RlDQNDoubleQ, RlDQNDueling, RlDQNPrioritizedReplay, RlDQNPrioritizedReplayAlpha, RlDQNPrioritizedReplayBeta0, RlDQNPrioritizedReplayBetaIters, RlDQNPrioritizedReplayEps, RlDQNNEnvs, RlDQNActivation, RlDQNOptimizer, RlDQNSeed, RlDQNDevice. nil: net_arch not given.
 func NewRlDQN(envArg Array, netArchArg Array, opts ...Option) (RlDQN, error) {
 	h, err := newHeldFit(objRlDQN, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlDQN{h}, err
 }
 
-var objRlA2C = &objectRow{name: "rl.A2C", makes: "rl.A2C", fit: fnRlMakeA2c, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"device"}}
+var objRlA2C = &objectRow{name: "rl.A2C", makes: "rl.A2C", fit: fnRlMakeA2c, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "rms_prop_eps", "use_rms_prop", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "rms_prop_eps", "use_rms_prop", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"device"}}
 
 // RlA2CLearningRate sets learning_rate (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent. Default: 0.0007.
 func RlA2CLearningRate(v Value) Option { return With("learning_rate", v) }
@@ -173550,6 +173565,12 @@ func RlA2CVfCoef(v float64) Option { return With("vf_coef", Float(v)) }
 // RlA2CMaxGradNorm sets max_grad_norm: The largest norm of an update's gradient, which a larger one is scaled down to; 0: no bound. Default: 0.5.
 func RlA2CMaxGradNorm(v float64) Option { return With("max_grad_norm", Float(v)) }
 
+// RlA2CRmsPropEps sets rms_prop_eps: RMSprop's small number, above 0; another optimizer does not read it. Default: 1e-05.
+func RlA2CRmsPropEps(v float64) Option { return With("rms_prop_eps", Float(v)) }
+
+// RlA2CUseRmsProp sets use_rms_prop: Whether the optimizer is RMSprop, else Adam, where optimizer is None. Default: True.
+func RlA2CUseRmsProp(v bool) Option { return With("use_rms_prop", Bool(v)) }
+
 // RlA2CNormalizeAdvantage sets normalize_advantage: Whether a batch's advantages are brought to the mean 0 and the deviation 1. Default: False.
 func RlA2CNormalizeAdvantage(v bool) Option { return With("normalize_advantage", Bool(v)) }
 
@@ -173562,8 +173583,11 @@ func RlA2CNEnvs(v int64) Option { return With("n_envs", Int(v)) }
 // RlA2CActivation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'tanh'.
 func RlA2CActivation(v string) Option { return With("activation", Str(v)) }
 
-// RlA2COptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'rmsprop'.
+// RlA2COptimizer sets optimizer: None: 'rmsprop', or with use_rms_prop=False 'adam'. 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and rms_prop_eps added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and rms_prop_eps added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: None.
 func RlA2COptimizer(v string) Option { return With("optimizer", Str(v)) }
+
+// RlA2COptimizerNone sets optimizer to None.
+func RlA2COptimizerNone() Option { return With("optimizer", None()) }
 
 // RlA2CSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func RlA2CSeed(v Value) Option { return With("seed", v) }
@@ -173574,13 +173598,13 @@ func RlA2CDevice(v string) Option { return With("device", Str(v)) }
 // RlA2CDeviceNone sets device to None.
 func RlA2CDeviceNone() Option { return With("device", None()) }
 
-// NewRlA2C is rl.A2C: A2C, for numbered actions and for numbers. Its options: RlA2CLearningRate, RlA2CNSteps, RlA2CGamma, RlA2CGaeLambda, RlA2CEntCoef, RlA2CVfCoef, RlA2CMaxGradNorm, RlA2CNormalizeAdvantage, RlA2CBaseline, RlA2CNEnvs, RlA2CActivation, RlA2COptimizer, RlA2CSeed, RlA2CDevice. nil: net_arch not given.
+// NewRlA2C is rl.A2C: A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Its options: RlA2CLearningRate, RlA2CNSteps, RlA2CGamma, RlA2CGaeLambda, RlA2CEntCoef, RlA2CVfCoef, RlA2CMaxGradNorm, RlA2CRmsPropEps, RlA2CUseRmsProp, RlA2CNormalizeAdvantage, RlA2CBaseline, RlA2CNEnvs, RlA2CActivation, RlA2COptimizer, RlA2CSeed, RlA2CDevice. nil: net_arch not given.
 func NewRlA2C(envArg Array, netArchArg Array, opts ...Option) (RlA2C, error) {
 	h, err := newHeldFit(objRlA2C, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlA2C{h}, err
 }
 
-var objRlPPO = &objectRow{name: "rl.PPO", makes: "rl.PPO", fit: fnRlMakePpo, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"device"}}
+var objRlPPO = &objectRow{name: "rl.PPO", makes: "rl.PPO", fit: fnRlMakePpo, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "target_kl", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "target_kl", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"device"}}
 
 // RlPPOLearningRate sets learning_rate (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent. Default: 0.0003.
 func RlPPOLearningRate(v Value) Option { return With("learning_rate", v) }
@@ -173603,6 +173627,9 @@ func RlPPOGaeLambda(v float64) Option { return With("gae_lambda", Float(v)) }
 // RlPPOClipRange sets clip_range (float|estimator: give a Value, such as Int, Float, Str, Dict or None): How far the ratio of the new and the old probability counts, above 0, or a schedule of mojolearn.optim.lr_scheduler, whose learning rate is then this range and moves once with every update of the agent. Default: 0.2.
 func RlPPOClipRange(v Value) Option { return With("clip_range", v) }
 
+// RlPPOClipRangeVf sets clip_range_vf (None: give a Value, such as Int, Float, Str, Dict or None): None only: the value's loss is not clipped. Default: None.
+func RlPPOClipRangeVf(v Value) Option { return With("clip_range_vf", v) }
+
 // RlPPONormalizeAdvantage sets normalize_advantage: Whether a batch's advantages are brought to the mean 0 and the deviation 1. Default: True.
 func RlPPONormalizeAdvantage(v bool) Option { return With("normalize_advantage", Bool(v)) }
 
@@ -173615,13 +173642,16 @@ func RlPPOVfCoef(v float64) Option { return With("vf_coef", Float(v)) }
 // RlPPOMaxGradNorm sets max_grad_norm: The largest norm of an update's gradient, which a larger one is scaled down to; 0: no bound. Default: 0.5.
 func RlPPOMaxGradNorm(v float64) Option { return With("max_grad_norm", Float(v)) }
 
+// RlPPOTargetKl sets target_kl (None: give a Value, such as Int, Float, Str, Dict or None): None only: no pass is left out for how far the policy has moved. Default: None.
+func RlPPOTargetKl(v Value) Option { return With("target_kl", v) }
+
 // RlPPONEnvs sets n_envs: How many environments step together, each in its own episode. Default: 1.
 func RlPPONEnvs(v int64) Option { return With("n_envs", Int(v)) }
 
 // RlPPOActivation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'tanh'.
 func RlPPOActivation(v string) Option { return With("activation", Str(v)) }
 
-// RlPPOOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'adam'.
+// RlPPOOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: 'adam'.
 func RlPPOOptimizer(v string) Option { return With("optimizer", Str(v)) }
 
 // RlPPOSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -173633,7 +173663,7 @@ func RlPPODevice(v string) Option { return With("device", Str(v)) }
 // RlPPODeviceNone sets device to None.
 func RlPPODeviceNone() Option { return With("device", None()) }
 
-// NewRlPPO is rl.PPO: PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations). Its options: RlPPOLearningRate, RlPPONSteps, RlPPOBatchSize, RlPPONEpochs, RlPPOGamma, RlPPOGaeLambda, RlPPOClipRange, RlPPONormalizeAdvantage, RlPPOEntCoef, RlPPOVfCoef, RlPPOMaxGradNorm, RlPPONEnvs, RlPPOActivation, RlPPOOptimizer, RlPPOSeed, RlPPODevice. nil: net_arch not given.
+// NewRlPPO is rl.PPO: PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations). Its options: RlPPOLearningRate, RlPPONSteps, RlPPOBatchSize, RlPPONEpochs, RlPPOGamma, RlPPOGaeLambda, RlPPOClipRange, RlPPOClipRangeVf, RlPPONormalizeAdvantage, RlPPOEntCoef, RlPPOVfCoef, RlPPOMaxGradNorm, RlPPOTargetKl, RlPPONEnvs, RlPPOActivation, RlPPOOptimizer, RlPPOSeed, RlPPODevice. nil: net_arch not given.
 func NewRlPPO(envArg Array, netArchArg Array, opts ...Option) (RlPPO, error) {
 	h, err := newHeldFit(objRlPPO, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlPPO{h}, err
@@ -173674,7 +173704,7 @@ func RlDDPGNEnvs(v int64) Option { return With("n_envs", Int(v)) }
 // RlDDPGActivation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'relu'.
 func RlDDPGActivation(v string) Option { return With("activation", Str(v)) }
 
-// RlDDPGOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'adam'.
+// RlDDPGOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: 'adam'.
 func RlDDPGOptimizer(v string) Option { return With("optimizer", Str(v)) }
 
 // RlDDPGSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -173686,7 +173716,7 @@ func RlDDPGDevice(v string) Option { return With("device", Str(v)) }
 // RlDDPGDeviceNone sets device to None.
 func RlDDPGDeviceNone() Option { return With("device", None()) }
 
-// NewRlDDPG is rl.DDPG: DDPG, for an action that is numbers between bounds. Its options: RlDDPGLearningRate, RlDDPGBufferSize, RlDDPGLearningStarts, RlDDPGBatchSize, RlDDPGTau, RlDDPGGamma, RlDDPGTrainFreq, RlDDPGGradientSteps, RlDDPGActionNoise, RlDDPGNEnvs, RlDDPGActivation, RlDDPGOptimizer, RlDDPGSeed, RlDDPGDevice. nil: net_arch not given.
+// NewRlDDPG is rl.DDPG: DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Its options: RlDDPGLearningRate, RlDDPGBufferSize, RlDDPGLearningStarts, RlDDPGBatchSize, RlDDPGTau, RlDDPGGamma, RlDDPGTrainFreq, RlDDPGGradientSteps, RlDDPGActionNoise, RlDDPGNEnvs, RlDDPGActivation, RlDDPGOptimizer, RlDDPGSeed, RlDDPGDevice. nil: net_arch not given.
 func NewRlDDPG(envArg Array, netArchArg Array, opts ...Option) (RlDDPG, error) {
 	h, err := newHeldFit(objRlDDPG, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlDDPG{h}, err
@@ -173736,7 +173766,7 @@ func RlTD3NEnvs(v int64) Option { return With("n_envs", Int(v)) }
 // RlTD3Activation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'relu'.
 func RlTD3Activation(v string) Option { return With("activation", Str(v)) }
 
-// RlTD3Optimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'adam'.
+// RlTD3Optimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: 'adam'.
 func RlTD3Optimizer(v string) Option { return With("optimizer", Str(v)) }
 
 // RlTD3Seed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -173748,13 +173778,13 @@ func RlTD3Device(v string) Option { return With("device", Str(v)) }
 // RlTD3DeviceNone sets device to None.
 func RlTD3DeviceNone() Option { return With("device", None()) }
 
-// NewRlTD3 is rl.TD3: TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000). Its options: RlTD3LearningRate, RlTD3BufferSize, RlTD3LearningStarts, RlTD3BatchSize, RlTD3Tau, RlTD3Gamma, RlTD3TrainFreq, RlTD3GradientSteps, RlTD3ActionNoise, RlTD3PolicyDelay, RlTD3TargetPolicyNoise, RlTD3TargetNoiseClip, RlTD3NEnvs, RlTD3Activation, RlTD3Optimizer, RlTD3Seed, RlTD3Device. nil: net_arch not given.
+// NewRlTD3 is rl.TD3: TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000). Its options: RlTD3LearningRate, RlTD3BufferSize, RlTD3LearningStarts, RlTD3BatchSize, RlTD3Tau, RlTD3Gamma, RlTD3TrainFreq, RlTD3GradientSteps, RlTD3ActionNoise, RlTD3PolicyDelay, RlTD3TargetPolicyNoise, RlTD3TargetNoiseClip, RlTD3NEnvs, RlTD3Activation, RlTD3Optimizer, RlTD3Seed, RlTD3Device. nil: net_arch not given.
 func NewRlTD3(envArg Array, netArchArg Array, opts ...Option) (RlTD3, error) {
 	h, err := newHeldFit(objRlTD3, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlTD3{h}, err
 }
 
-var objRlSAC = &objectRow{name: "rl.SAC", makes: "rl.SAC", fit: fnRlMakeSac, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"gradient_steps", "device"}}
+var objRlSAC = &objectRow{name: "rl.SAC", makes: "rl.SAC", fit: fnRlMakeSac, fitArrays: []heldArray{{"env", rankAsGiven, false}, {"net_arch", rankAsGiven, false}}, fitValues: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"}, keeps: []string{"state"}, takes: []string{"learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"}, holds: []string{"gradient_steps", "device"}}
 
 // RlSACLearningRate sets learning_rate (float|estimator: give a Value, such as Int, Float, Str, Dict or None): The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent. Default: 0.0003.
 func RlSACLearningRate(v Value) Option { return With("learning_rate", v) }
@@ -173780,6 +173810,9 @@ func RlSACTrainFreq(v int64) Option { return With("train_freq", Int(v)) }
 // RlSACGradientSteps sets gradient_steps: The updates of a round, each from a batch of its own. Default: 1.
 func RlSACGradientSteps(v int64) Option { return With("gradient_steps", Int(v)) }
 
+// RlSACActionNoise sets action_noise (None: give a Value, such as Int, Float, Str, Dict or None): None only: the policy draws its actions, and no noise is added to them. Default: None.
+func RlSACActionNoise(v Value) Option { return With("action_noise", v) }
+
 // RlSACEntCoef sets ent_coef: The price of entropy, above 0. None: it is learned, from 1 on, so that the entropy stays near target_entropy. Default: None.
 func RlSACEntCoef(v float64) Option { return With("ent_coef", Float(v)) }
 
@@ -173801,7 +173834,7 @@ func RlSACNEnvs(v int64) Option { return With("n_envs", Int(v)) }
 // RlSACActivation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'relu'.
 func RlSACActivation(v string) Option { return With("activation", Str(v)) }
 
-// RlSACOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'adam'.
+// RlSACOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: 'adam'.
 func RlSACOptimizer(v string) Option { return With("optimizer", Str(v)) }
 
 // RlSACSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -173813,7 +173846,7 @@ func RlSACDevice(v string) Option { return With("device", Str(v)) }
 // RlSACDeviceNone sets device to None.
 func RlSACDeviceNone() Option { return With("device", None()) }
 
-// NewRlSAC is rl.SAC: SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000). Its options: RlSACLearningRate, RlSACBufferSize, RlSACLearningStarts, RlSACBatchSize, RlSACTau, RlSACGamma, RlSACTrainFreq, RlSACGradientSteps, RlSACEntCoef, RlSACTargetUpdateInterval, RlSACTargetEntropy, RlSACNEnvs, RlSACActivation, RlSACOptimizer, RlSACSeed, RlSACDevice. nil: net_arch not given.
+// NewRlSAC is rl.SAC: SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000). Its options: RlSACLearningRate, RlSACBufferSize, RlSACLearningStarts, RlSACBatchSize, RlSACTau, RlSACGamma, RlSACTrainFreq, RlSACGradientSteps, RlSACActionNoise, RlSACEntCoef, RlSACTargetUpdateInterval, RlSACTargetEntropy, RlSACNEnvs, RlSACActivation, RlSACOptimizer, RlSACSeed, RlSACDevice. nil: net_arch not given.
 func NewRlSAC(envArg Array, netArchArg Array, opts ...Option) (RlSAC, error) {
 	h, err := newHeldFit(objRlSAC, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlSAC{h}, err
@@ -173839,7 +173872,7 @@ func RlAPGNEnvs(v int64) Option { return With("n_envs", Int(v)) }
 // RlAPGActivation sets activation: The function after each hidden layer: 'tanh' or 'relu'. One of 'tanh', 'relu'. Default: 'tanh'.
 func RlAPGActivation(v string) Option { return With("activation", Str(v)) }
 
-// RlAPGOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd'. Default: 'adam'.
+// RlAPGOptimizer sets optimizer: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient. One of 'adam', 'rmsprop', 'sgd', 'rmsprop_tf_like'. Default: 'adam'.
 func RlAPGOptimizer(v string) Option { return With("optimizer", Str(v)) }
 
 // RlAPGSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -173851,7 +173884,7 @@ func RlAPGDevice(v string) Option { return With("device", Str(v)) }
 // RlAPGDeviceNone sets device to None.
 func RlAPGDeviceNone() Option { return With("device", None()) }
 
-// NewRlAPG is rl.APG: Analytic policy gradients: a policy trained through the environment's own programs. Its options: RlAPGLearningRate, RlAPGHorizon, RlAPGGamma, RlAPGMaxGradNorm, RlAPGNEnvs, RlAPGActivation, RlAPGOptimizer, RlAPGSeed, RlAPGDevice. nil: net_arch not given.
+// NewRlAPG is rl.APG: Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device. Its options: RlAPGLearningRate, RlAPGHorizon, RlAPGGamma, RlAPGMaxGradNorm, RlAPGNEnvs, RlAPGActivation, RlAPGOptimizer, RlAPGSeed, RlAPGDevice. nil: net_arch not given.
 func NewRlAPG(envArg Array, netArchArg Array, opts ...Option) (RlAPG, error) {
 	h, err := newHeldFit(objRlAPG, map[string][]Array{"env": {envArg}, "net_arch": {netArchArg}}, opts)
 	return RlAPG{h}, err
@@ -173871,7 +173904,7 @@ func SensitivityProblemSpecDevice(v string) Option { return With("device", Str(v
 // SensitivityProblemSpecDeviceNone sets device to None.
 func SensitivityProblemSpecDeviceNone() Option { return With("device", None()) }
 
-// NewSensitivityProblemSpec is sensitivity.ProblemSpec: A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)). Its options: SensitivityProblemSpecNumVars, SensitivityProblemSpecDevice. nil: names or dists or groups not given.
+// NewSensitivityProblemSpec is sensitivity.ProblemSpec: A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. The problem is a small table, made and read on the host; the points stay on the device. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)). Its options: SensitivityProblemSpecNumVars, SensitivityProblemSpecDevice. nil: names or dists or groups not given.
 func NewSensitivityProblemSpec(boundsArg Array, namesArg Array, distsArg Array, groupsArg Array, opts ...Option) (SensitivityProblemSpec, error) {
 	h, err := newHeldFit(objSensitivityProblemSpec, map[string][]Array{"bounds": {boundsArg}, "names": {namesArg}, "dists": {distsArg}, "groups": {groupsArg}}, opts)
 	return SensitivityProblemSpec{h}, err
@@ -174087,7 +174120,7 @@ func SindyPolynomialLibraryDevice(v string) Option { return With("device", Str(v
 // SindyPolynomialLibraryDeviceNone sets device to None.
 func SindyPolynomialLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyPolynomialLibrary is sindy.PolynomialLibrary: The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x). Its options: SindyPolynomialLibraryDegree, SindyPolynomialLibraryIncludeInteraction, SindyPolynomialLibraryInteractionOnly, SindyPolynomialLibraryIncludeBias, SindyPolynomialLibraryDevice.
+// NewSindyPolynomialLibrary is sindy.PolynomialLibrary: The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). The library is a structure, made and read on the host; the samples stay on the device. Example: PolynomialLibrary(degree=3).transform(x). Its options: SindyPolynomialLibraryDegree, SindyPolynomialLibraryIncludeInteraction, SindyPolynomialLibraryInteractionOnly, SindyPolynomialLibraryIncludeBias, SindyPolynomialLibraryDevice.
 func NewSindyPolynomialLibrary(opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyPolynomialLibrary, map[string][]Array{}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174110,7 +174143,7 @@ func SindyFourierLibraryDevice(v string) Option { return With("device", Str(v)) 
 // SindyFourierLibraryDeviceNone sets device to None.
 func SindyFourierLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyFourierLibrary is sindy.FourierLibrary: Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). Its options: SindyFourierLibraryNFrequencies, SindyFourierLibraryIncludeSin, SindyFourierLibraryIncludeCos, SindyFourierLibraryDevice.
+// NewSindyFourierLibrary is sindy.FourierLibrary: Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). The library is a structure, made and read on the host; the samples stay on the device. Its options: SindyFourierLibraryNFrequencies, SindyFourierLibraryIncludeSin, SindyFourierLibraryIncludeCos, SindyFourierLibraryDevice.
 func NewSindyFourierLibrary(opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyFourierLibrary, map[string][]Array{}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174124,7 +174157,7 @@ func SindyIdentityLibraryDevice(v string) Option { return With("device", Str(v))
 // SindyIdentityLibraryDeviceNone sets device to None.
 func SindyIdentityLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyIdentityLibrary is sindy.IdentityLibrary: The inputs themselves, PySINDy's IdentityLibrary(). Its options: SindyIdentityLibraryDevice.
+// NewSindyIdentityLibrary is sindy.IdentityLibrary: The inputs themselves, PySINDy's IdentityLibrary(). The library is a structure, made and read on the host; the samples stay on the device. Its options: SindyIdentityLibraryDevice.
 func NewSindyIdentityLibrary(opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyIdentityLibrary, map[string][]Array{}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174166,7 +174199,7 @@ func SindyCustomLibraryDevice(v string) Option { return With("device", Str(v)) }
 // SindyCustomLibraryDeviceNone sets device to None.
 func SindyCustomLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyCustomLibrary is sindy.CustomLibrary: Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh']). Its options: SindyCustomLibraryLibraryFunctions, SindyCustomLibraryFunctionNames, SindyCustomLibraryInteractionOnly, SindyCustomLibraryIncludeBias, SindyCustomLibraryProgram, SindyCustomLibraryDevice.
+// NewSindyCustomLibrary is sindy.CustomLibrary: Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). The library is a structure, made and read on the host; the samples stay on the device. Example: CustomLibrary(['exp', 'tanh']). Its options: SindyCustomLibraryLibraryFunctions, SindyCustomLibraryFunctionNames, SindyCustomLibraryInteractionOnly, SindyCustomLibraryIncludeBias, SindyCustomLibraryProgram, SindyCustomLibraryDevice.
 func NewSindyCustomLibrary(opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyCustomLibrary, map[string][]Array{}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174180,7 +174213,7 @@ func SindyConcatLibraryDevice(v string) Option { return With("device", Str(v)) }
 // SindyConcatLibraryDeviceNone sets device to None.
 func SindyConcatLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyConcatLibrary is sindy.ConcatLibrary: Several libraries side by side, PySINDy's ConcatLibrary(libraries). Its options: SindyConcatLibraryDevice.
+// NewSindyConcatLibrary is sindy.ConcatLibrary: Several libraries side by side, PySINDy's ConcatLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device. Its options: SindyConcatLibraryDevice.
 func NewSindyConcatLibrary(librariesArg []Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyConcatLibrary, map[string][]Array{"libraries": librariesArg}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174194,7 +174227,7 @@ func SindyTensoredLibraryDevice(v string) Option { return With("device", Str(v))
 // SindyTensoredLibraryDeviceNone sets device to None.
 func SindyTensoredLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyTensoredLibrary is sindy.TensoredLibrary: The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). Its options: SindyTensoredLibraryDevice.
+// NewSindyTensoredLibrary is sindy.TensoredLibrary: The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device. Its options: SindyTensoredLibraryDevice.
 func NewSindyTensoredLibrary(librariesArg []Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyTensoredLibrary, map[string][]Array{"libraries": librariesArg}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174208,7 +174241,7 @@ func SindyGeneralizedLibraryDevice(v string) Option { return With("device", Str(
 // SindyGeneralizedLibraryDeviceNone sets device to None.
 func SindyGeneralizedLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyGeneralizedLibrary is sindy.GeneralizedLibrary: Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). Its options: SindyGeneralizedLibraryDevice. nil: tensor_array or inputs_per_library not given.
+// NewSindyGeneralizedLibrary is sindy.GeneralizedLibrary: Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). The library is a structure, made and read on the host; the samples stay on the device. Its options: SindyGeneralizedLibraryDevice. nil: tensor_array or inputs_per_library not given.
 func NewSindyGeneralizedLibrary(librariesArg []Array, tensorArrayArg Array, inputsPerLibraryArg Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyGeneralizedLibrary, map[string][]Array{"libraries": librariesArg, "tensor_array": {tensorArrayArg}, "inputs_per_library": {inputsPerLibraryArg}}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174256,7 +174289,7 @@ func SindyPDELibraryDevice(v string) Option { return With("device", Str(v)) }
 // SindyPDELibraryDeviceNone sets device to None.
 func SindyPDELibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyPDELibrary is sindy.PDELibrary: Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t). Its options: SindyPDELibraryDerivativeOrder, SindyPDELibraryTemporalGrid, SindyPDELibraryIncludeBias, SindyPDELibraryIncludeInteraction, SindyPDELibraryImplicitTerms, SindyPDELibraryMultiindices, SindyPDELibraryDifferentiationMethod, SindyPDELibraryDiffKwargs, SindyPDELibraryIsUniform, SindyPDELibraryPeriodic, SindyPDELibraryDevice. nil: function_library or spatial_grid not given.
+// NewSindyPDELibrary is sindy.PDELibrary: Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t). Its options: SindyPDELibraryDerivativeOrder, SindyPDELibraryTemporalGrid, SindyPDELibraryIncludeBias, SindyPDELibraryIncludeInteraction, SindyPDELibraryImplicitTerms, SindyPDELibraryMultiindices, SindyPDELibraryDifferentiationMethod, SindyPDELibraryDiffKwargs, SindyPDELibraryIsUniform, SindyPDELibraryPeriodic, SindyPDELibraryDevice. nil: function_library or spatial_grid not given.
 func NewSindyPDELibrary(functionLibraryArg Array, spatialGridArg Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyPDELibrary, map[string][]Array{"function_library": {functionLibraryArg}, "spatial_grid": {spatialGridArg}}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174324,7 +174357,7 @@ func SindyWeakPDELibraryDevice(v string) Option { return With("device", Str(v)) 
 // SindyWeakPDELibraryDeviceNone sets device to None.
 func SindyWeakPDELibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyWeakPDELibrary is sindy.WeakPDELibrary: A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field). Its options: SindyWeakPDELibraryDerivativeOrder, SindyWeakPDELibraryIncludeBias, SindyWeakPDELibraryIncludeInteraction, SindyWeakPDELibraryK, SindyWeakPDELibraryHXt, SindyWeakPDELibraryP, SindyWeakPDELibraryNumPtsPerDomain, SindyWeakPDELibraryImplicitTerms, SindyWeakPDELibraryMultiindices, SindyWeakPDELibraryDifferentiationMethod, SindyWeakPDELibraryDiffKwargs, SindyWeakPDELibraryIsUniform, SindyWeakPDELibraryPeriodic, SindyWeakPDELibraryRandomState, SindyWeakPDELibraryDevice. nil: function_library or spatiotemporal_grid not given.
+// NewSindyWeakPDELibrary is sindy.WeakPDELibrary: A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field). Its options: SindyWeakPDELibraryDerivativeOrder, SindyWeakPDELibraryIncludeBias, SindyWeakPDELibraryIncludeInteraction, SindyWeakPDELibraryK, SindyWeakPDELibraryHXt, SindyWeakPDELibraryP, SindyWeakPDELibraryNumPtsPerDomain, SindyWeakPDELibraryImplicitTerms, SindyWeakPDELibraryMultiindices, SindyWeakPDELibraryDifferentiationMethod, SindyWeakPDELibraryDiffKwargs, SindyWeakPDELibraryIsUniform, SindyWeakPDELibraryPeriodic, SindyWeakPDELibraryRandomState, SindyWeakPDELibraryDevice. nil: function_library or spatiotemporal_grid not given.
 func NewSindyWeakPDELibrary(functionLibraryArg Array, spatiotemporalGridArg Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyWeakPDELibrary, map[string][]Array{"function_library": {functionLibraryArg}, "spatiotemporal_grid": {spatiotemporalGridArg}}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -174338,7 +174371,7 @@ func SindyDifferentiationMethodDevice(v string) Option { return With("device", S
 // SindyDifferentiationMethodDeviceNone sets device to None.
 func SindyDifferentiationMethodDeviceNone() Option { return With("device", None()) }
 
-// NewSindyDifferentiationMethod is sindy.DifferentiationMethod: A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. Its options: SindyDifferentiationMethodDevice.
+// NewSindyDifferentiationMethod is sindy.DifferentiationMethod: A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device. Its options: SindyDifferentiationMethodDevice.
 func NewSindyDifferentiationMethod(differentiationMethodArg Array, opts ...Option) (SindyDifferentiationMethod, error) {
 	h, err := newHeldFit(objSindyDifferentiationMethod, map[string][]Array{"differentiation_method": {differentiationMethodArg}}, opts)
 	return SindyDifferentiationMethod{h}, err
@@ -174370,7 +174403,7 @@ func SindyFiniteDifferenceDevice(v string) Option { return With("device", Str(v)
 // SindyFiniteDifferenceDeviceNone sets device to None.
 func SindyFiniteDifferenceDeviceNone() Option { return With("device", None()) }
 
-// NewSindyFiniteDifference is sindy.FiniteDifference: Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t). Its options: SindyFiniteDifferenceOrder, SindyFiniteDifferenceD, SindyFiniteDifferenceAxis, SindyFiniteDifferenceIsUniform, SindyFiniteDifferenceDropEndpoints, SindyFiniteDifferencePeriodic, SindyFiniteDifferenceDevice.
+// NewSindyFiniteDifference is sindy.FiniteDifference: Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). The method is a structure, made and read on the host; the samples stay on the device. Example: FiniteDifference(order=4)(x, t). Its options: SindyFiniteDifferenceOrder, SindyFiniteDifferenceD, SindyFiniteDifferenceAxis, SindyFiniteDifferenceIsUniform, SindyFiniteDifferenceDropEndpoints, SindyFiniteDifferencePeriodic, SindyFiniteDifferenceDevice.
 func NewSindyFiniteDifference(opts ...Option) (SindyDifferentiationMethod, error) {
 	h, err := newHeldFit(objSindyFiniteDifference, map[string][]Array{}, opts)
 	return SindyDifferentiationMethod{h}, err
@@ -174412,7 +174445,7 @@ func SindySmoothedFiniteDifferenceDevice(v string) Option { return With("device"
 // SindySmoothedFiniteDifferenceDeviceNone sets device to None.
 func SindySmoothedFiniteDifferenceDeviceNone() Option { return With("device", None()) }
 
-// NewSindySmoothedFiniteDifference is sindy.SmoothedFiniteDifference: Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. Its options: SindySmoothedFiniteDifferenceWindowLength, SindySmoothedFiniteDifferencePolyorder, SindySmoothedFiniteDifferenceOrder, SindySmoothedFiniteDifferenceD, SindySmoothedFiniteDifferenceAxis, SindySmoothedFiniteDifferenceIsUniform, SindySmoothedFiniteDifferenceDropEndpoints, SindySmoothedFiniteDifferencePeriodic, SindySmoothedFiniteDifferenceDevice.
+// NewSindySmoothedFiniteDifference is sindy.SmoothedFiniteDifference: Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. The method is a structure, made and read on the host; the samples stay on the device. Its options: SindySmoothedFiniteDifferenceWindowLength, SindySmoothedFiniteDifferencePolyorder, SindySmoothedFiniteDifferenceOrder, SindySmoothedFiniteDifferenceD, SindySmoothedFiniteDifferenceAxis, SindySmoothedFiniteDifferenceIsUniform, SindySmoothedFiniteDifferenceDropEndpoints, SindySmoothedFiniteDifferencePeriodic, SindySmoothedFiniteDifferenceDevice.
 func NewSindySmoothedFiniteDifference(opts ...Option) (SindyDifferentiationMethod, error) {
 	h, err := newHeldFit(objSindySmoothedFiniteDifference, map[string][]Array{}, opts)
 	return SindyDifferentiationMethod{h}, err
@@ -174432,7 +174465,7 @@ func SindySpectralDerivativeDevice(v string) Option { return With("device", Str(
 // SindySpectralDerivativeDeviceNone sets device to None.
 func SindySpectralDerivativeDeviceNone() Option { return With("device", None()) }
 
-// NewSindySpectralDerivative is sindy.SpectralDerivative: The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). Its options: SindySpectralDerivativeD, SindySpectralDerivativeAxis, SindySpectralDerivativeDevice.
+// NewSindySpectralDerivative is sindy.SpectralDerivative: The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). The method is a structure, made and read on the host; the samples stay on the device. Its options: SindySpectralDerivativeD, SindySpectralDerivativeAxis, SindySpectralDerivativeDevice.
 func NewSindySpectralDerivative(opts ...Option) (SindyDifferentiationMethod, error) {
 	h, err := newHeldFit(objSindySpectralDerivative, map[string][]Array{}, opts)
 	return SindyDifferentiationMethod{h}, err
@@ -174470,7 +174503,7 @@ func SindySINDyDerivativeDevice(v string) Option { return With("device", Str(v))
 // SindySINDyDerivativeDeviceNone sets device to None.
 func SindySINDyDerivativeDeviceNone() Option { return With("device", None()) }
 
-// NewSindySINDyDerivative is sindy.SINDyDerivative: The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). Its options: SindySINDyDerivativeKind, SindySINDyDerivativeS, SindySINDyDerivativeOrder, SindySINDyDerivativePeriodic, SindySINDyDerivativeAxis, SindySINDyDerivativeAlpha, SindySINDyDerivativeDevice.
+// NewSindySINDyDerivative is sindy.SINDyDerivative: The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). The method is a structure, made and read on the host, and a spline's times are read there; the samples stay on the device. Its options: SindySINDyDerivativeKind, SindySINDyDerivativeS, SindySINDyDerivativeOrder, SindySINDyDerivativePeriodic, SindySINDyDerivativeAxis, SindySINDyDerivativeAlpha, SindySINDyDerivativeDevice.
 func NewSindySINDyDerivative(opts ...Option) (SindyDifferentiationMethod, error) {
 	h, err := newHeldFit(objSindySINDyDerivative, map[string][]Array{}, opts)
 	return SindyDifferentiationMethod{h}, err
@@ -174528,7 +174561,7 @@ func SindySTLSQDevice(v string) Option { return With("device", Str(v)) }
 // SindySTLSQDeviceNone sets device to None.
 func SindySTLSQDeviceNone() Option { return With("device", None()) }
 
-// NewSindySTLSQ is sindy.STLSQ: Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). Its options: SindySTLSQThreshold, SindySTLSQAlpha, SindySTLSQMaxIter, SindySTLSQRidgeKw, SindySTLSQNormalizeColumns, SindySTLSQCopyX, SindySTLSQInitialGuess, SindySTLSQVerbose, SindySTLSQSparseInd, SindySTLSQUnbias, SindySTLSQDevice.
+// NewSindySTLSQ is sindy.STLSQ: Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindySTLSQThreshold, SindySTLSQAlpha, SindySTLSQMaxIter, SindySTLSQRidgeKw, SindySTLSQNormalizeColumns, SindySTLSQCopyX, SindySTLSQInitialGuess, SindySTLSQVerbose, SindySTLSQSparseInd, SindySTLSQUnbias, SindySTLSQDevice.
 func NewSindySTLSQ(opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindySTLSQ, map[string][]Array{}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174578,7 +174611,7 @@ func SindySR3Device(v string) Option { return With("device", Str(v)) }
 // SindySR3DeviceNone sets device to None.
 func SindySR3DeviceNone() Option { return With("device", None()) }
 
-// NewSindySR3 is sindy.SR3: Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). Its options: SindySR3RegWeightLam, SindySR3Regularizer, SindySR3RelaxCoeffNu, SindySR3Tol, SindySR3TrimmingFraction, SindySR3TrimmingStepSize, SindySR3MaxIter, SindySR3CopyX, SindySR3InitialGuess, SindySR3NormalizeColumns, SindySR3Verbose, SindySR3Unbias, SindySR3Device.
+// NewSindySR3 is sindy.SR3: Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindySR3RegWeightLam, SindySR3Regularizer, SindySR3RelaxCoeffNu, SindySR3Tol, SindySR3TrimmingFraction, SindySR3TrimmingStepSize, SindySR3MaxIter, SindySR3CopyX, SindySR3InitialGuess, SindySR3NormalizeColumns, SindySR3Verbose, SindySR3Unbias, SindySR3Device.
 func NewSindySR3(opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindySR3, map[string][]Array{}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174655,7 +174688,7 @@ func SindyConstrainedSR3Device(v string) Option { return With("device", Str(v)) 
 // SindyConstrainedSR3DeviceNone sets device to None.
 func SindyConstrainedSR3DeviceNone() Option { return With("device", None()) }
 
-// NewSindyConstrainedSR3 is sindy.ConstrainedSR3: SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). Its options: SindyConstrainedSR3RegWeightLam, SindyConstrainedSR3Regularizer, SindyConstrainedSR3RelaxCoeffNu, SindyConstrainedSR3Tol, SindyConstrainedSR3MaxIter, SindyConstrainedSR3TrimmingFraction, SindyConstrainedSR3TrimmingStepSize, SindyConstrainedSR3ConstraintOrder, SindyConstrainedSR3NormalizeColumns, SindyConstrainedSR3CopyX, SindyConstrainedSR3InitialGuess, SindyConstrainedSR3EqualityConstraints, SindyConstrainedSR3InequalityConstraints, SindyConstrainedSR3ConstraintSeparationIndex, SindyConstrainedSR3Verbose, SindyConstrainedSR3VerboseCvxpy, SindyConstrainedSR3Unbias, SindyConstrainedSR3Device. nil: constraint_lhs or constraint_rhs not given.
+// NewSindyConstrainedSR3 is sindy.ConstrainedSR3: SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindyConstrainedSR3RegWeightLam, SindyConstrainedSR3Regularizer, SindyConstrainedSR3RelaxCoeffNu, SindyConstrainedSR3Tol, SindyConstrainedSR3MaxIter, SindyConstrainedSR3TrimmingFraction, SindyConstrainedSR3TrimmingStepSize, SindyConstrainedSR3ConstraintOrder, SindyConstrainedSR3NormalizeColumns, SindyConstrainedSR3CopyX, SindyConstrainedSR3InitialGuess, SindyConstrainedSR3EqualityConstraints, SindyConstrainedSR3InequalityConstraints, SindyConstrainedSR3ConstraintSeparationIndex, SindyConstrainedSR3Verbose, SindyConstrainedSR3VerboseCvxpy, SindyConstrainedSR3Unbias, SindyConstrainedSR3Device. nil: constraint_lhs or constraint_rhs not given.
 func NewSindyConstrainedSR3(constraintLhsArg Array, constraintRhsArg Array, opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyConstrainedSR3, map[string][]Array{"constraint_lhs": {constraintLhsArg}, "constraint_rhs": {constraintRhsArg}}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174699,7 +174732,7 @@ func SindySSRDevice(v string) Option { return With("device", Str(v)) }
 // SindySSRDeviceNone sets device to None.
 func SindySSRDeviceNone() Option { return With("device", None()) }
 
-// NewSindySSR is sindy.SSR: The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). Its options: SindySSRAlpha, SindySSRMaxIter, SindySSRRidgeKw, SindySSRNormalizeColumns, SindySSRCopyX, SindySSRCriteria, SindySSRKappa, SindySSRVerbose, SindySSRUnbias, SindySSRDevice.
+// NewSindySSR is sindy.SSR: The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindySSRAlpha, SindySSRMaxIter, SindySSRRidgeKw, SindySSRNormalizeColumns, SindySSRCopyX, SindySSRCriteria, SindySSRKappa, SindySSRVerbose, SindySSRUnbias, SindySSRDevice.
 func NewSindySSR(opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindySSR, map[string][]Array{}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174740,7 +174773,7 @@ func SindyFROLSDevice(v string) Option { return With("device", Str(v)) }
 // SindyFROLSDeviceNone sets device to None.
 func SindyFROLSDeviceNone() Option { return With("device", None()) }
 
-// NewSindyFROLS is sindy.FROLS: Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). Its options: SindyFROLSNormalizeColumns, SindyFROLSCopyX, SindyFROLSKappa, SindyFROLSMaxIter, SindyFROLSAlpha, SindyFROLSRidgeKw, SindyFROLSVerbose, SindyFROLSUnbias, SindyFROLSDevice.
+// NewSindyFROLS is sindy.FROLS: Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindyFROLSNormalizeColumns, SindyFROLSCopyX, SindyFROLSKappa, SindyFROLSMaxIter, SindyFROLSAlpha, SindyFROLSRidgeKw, SindyFROLSVerbose, SindyFROLSUnbias, SindyFROLSDevice.
 func NewSindyFROLS(opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyFROLS, map[string][]Array{}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174793,7 +174826,7 @@ func SindyMIOSRDevice(v string) Option { return With("device", Str(v)) }
 // SindyMIOSRDeviceNone sets device to None.
 func SindyMIOSRDeviceNone() Option { return With("device", None()) }
 
-// NewSindyMIOSR is sindy.MIOSR: The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). Its options: SindyMIOSRTargetSparsity, SindyMIOSRAlpha, SindyMIOSRRegressionTimeout, SindyMIOSRConstraintLhs, SindyMIOSRConstraintRhs, SindyMIOSRConstraintOrder, SindyMIOSRNormalizeColumns, SindyMIOSRCopyX, SindyMIOSRInitialGuess, SindyMIOSRVerbose, SindyMIOSRUnbias, SindyMIOSRMaxNodes, SindyMIOSRDevice. nil: group_sparsity not given.
+// NewSindyMIOSR is sindy.MIOSR: The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindyMIOSRTargetSparsity, SindyMIOSRAlpha, SindyMIOSRRegressionTimeout, SindyMIOSRConstraintLhs, SindyMIOSRConstraintRhs, SindyMIOSRConstraintOrder, SindyMIOSRNormalizeColumns, SindyMIOSRCopyX, SindyMIOSRInitialGuess, SindyMIOSRVerbose, SindyMIOSRUnbias, SindyMIOSRMaxNodes, SindyMIOSRDevice. nil: group_sparsity not given.
 func NewSindyMIOSR(groupSparsityArg Array, opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyMIOSR, map[string][]Array{"group_sparsity": {groupSparsityArg}}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174840,7 +174873,7 @@ func SindyEnsembleOptimizerDevice(v string) Option { return With("device", Str(v
 // SindyEnsembleOptimizerDeviceNone sets device to None.
 func SindyEnsembleOptimizerDeviceNone() Option { return With("device", None()) }
 
-// NewSindyEnsembleOptimizer is sindy.EnsembleOptimizer: Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). Its options: SindyEnsembleOptimizerBagging, SindyEnsembleOptimizerLibraryEnsemble, SindyEnsembleOptimizerNModels, SindyEnsembleOptimizerNSubset, SindyEnsembleOptimizerNCandidatesToDrop, SindyEnsembleOptimizerReplace, SindyEnsembleOptimizerEnsembleAggregator, SindyEnsembleOptimizerRandomState, SindyEnsembleOptimizerDevice.
+// NewSindyEnsembleOptimizer is sindy.EnsembleOptimizer: Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). The optimizer is a structure, made and read on the host; the features and the targets stay on the device. Its options: SindyEnsembleOptimizerBagging, SindyEnsembleOptimizerLibraryEnsemble, SindyEnsembleOptimizerNModels, SindyEnsembleOptimizerNSubset, SindyEnsembleOptimizerNCandidatesToDrop, SindyEnsembleOptimizerReplace, SindyEnsembleOptimizerEnsembleAggregator, SindyEnsembleOptimizerRandomState, SindyEnsembleOptimizerDevice.
 func NewSindyEnsembleOptimizer(optArg Array, opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyEnsembleOptimizer, map[string][]Array{"opt": {optArg}}, opts)
 	return SindySparseOptimizer{h}, err
@@ -174866,7 +174899,7 @@ func SindySINDyDevice(v string) Option { return With("device", Str(v)) }
 // SindySINDyDeviceNone sets device to None.
 func SindySINDyDeviceNone() Option { return With("device", None()) }
 
-// NewSindySINDy is sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Its options: SindySINDyTDefault, SindySINDyDiscreteTime, SindySINDyFeatureNames, SindySINDyDevice. nil: optimizer or feature_library or differentiation_method or coef not given.
+// NewSindySINDy is sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Its options: SindySINDyTDefault, SindySINDyDiscreteTime, SindySINDyFeatureNames, SindySINDyDevice. nil: optimizer or feature_library or differentiation_method or coef not given.
 func NewSindySINDy(optimizerArg Array, featureLibraryArg Array, differentiationMethodArg Array, coefArg Array, opts ...Option) (SindySINDy, error) {
 	h, err := newHeldFit(objSindySINDy, map[string][]Array{"optimizer": {optimizerArg}, "feature_library": {featureLibraryArg}, "differentiation_method": {differentiationMethodArg}, "coef": {coefArg}}, opts)
 	return SindySINDy{h}, err
@@ -175826,7 +175859,7 @@ func StatsLogisticDevice(v string) Option { return With("device", Str(v)) }
 // StatsLogisticDeviceNone sets device to None.
 func StatsLogisticDeviceNone() Option { return With("device", None()) }
 
-// NewStatsLogistic is stats.Logistic: The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its options: StatsLogisticDevice.
+// NewStatsLogistic is stats.Logistic: The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its law, a few numbers, is kept on the host. Its options: StatsLogisticDevice.
 func NewStatsLogistic(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := newHeldFit(objStatsLogistic, map[string][]Array{}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -176270,7 +176303,7 @@ func StreamingADWINDevice(v string) Option { return With("device", Str(v)) }
 // StreamingADWINDeviceNone sets device to None.
 func StreamingADWINDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingADWIN is streaming.ADWIN: An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes. Its options: StreamingADWINDelta, StreamingADWINClock, StreamingADWINMaxBuckets, StreamingADWINMinWindowLength, StreamingADWINGracePeriod, StreamingADWINNStreams, StreamingADWINDevice.
+// NewStreamingADWIN is streaming.ADWIN: An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Its first record is made on the host; the record and the values then stay on the device. Example: d = ADWIN(); d.update(errors).sum() is the number of changes. Its options: StreamingADWINDelta, StreamingADWINClock, StreamingADWINMaxBuckets, StreamingADWINMinWindowLength, StreamingADWINGracePeriod, StreamingADWINNStreams, StreamingADWINDevice.
 func NewStreamingADWIN(opts ...Option) (StreamingADWIN, error) {
 	h, err := newHeldFit(objStreamingADWIN, map[string][]Array{}, opts)
 	return StreamingADWIN{h}, err
@@ -176299,7 +176332,7 @@ func StreamingDDMDevice(v string) Option { return With("device", Str(v)) }
 // StreamingDDMDeviceNone sets device to None.
 func StreamingDDMDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingDDM is streaming.DDM: The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Its options: StreamingDDMWarmStart, StreamingDDMWarningThreshold, StreamingDDMDriftThreshold, StreamingDDMNStreams, StreamingDDMDevice.
+// NewStreamingDDM is streaming.DDM: The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Its options: StreamingDDMWarmStart, StreamingDDMWarningThreshold, StreamingDDMDriftThreshold, StreamingDDMNStreams, StreamingDDMDevice.
 func NewStreamingDDM(opts ...Option) (StreamingDDM, error) {
 	h, err := newHeldFit(objStreamingDDM, map[string][]Array{}, opts)
 	return StreamingDDM{h}, err
@@ -176328,7 +176361,7 @@ func StreamingEDDMDevice(v string) Option { return With("device", Str(v)) }
 // StreamingEDDMDeviceNone sets device to None.
 func StreamingEDDMDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingEDDM is streaming.EDDM: The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Its options: StreamingEDDMWarmStart, StreamingEDDMAlpha, StreamingEDDMBeta, StreamingEDDMNStreams, StreamingEDDMDevice.
+// NewStreamingEDDM is streaming.EDDM: The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Its options: StreamingEDDMWarmStart, StreamingEDDMAlpha, StreamingEDDMBeta, StreamingEDDMNStreams, StreamingEDDMDevice.
 func NewStreamingEDDM(opts ...Option) (StreamingEDDM, error) {
 	h, err := newHeldFit(objStreamingEDDM, map[string][]Array{}, opts)
 	return StreamingEDDM{h}, err
@@ -176363,7 +176396,7 @@ func StreamingPageHinkleyDevice(v string) Option { return With("device", Str(v))
 // StreamingPageHinkleyDeviceNone sets device to None.
 func StreamingPageHinkleyDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingPageHinkley is streaming.PageHinkley: The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. Its options: StreamingPageHinkleyMinInstances, StreamingPageHinkleyDelta, StreamingPageHinkleyThreshold, StreamingPageHinkleyAlpha, StreamingPageHinkleyMode, StreamingPageHinkleyNStreams, StreamingPageHinkleyDevice.
+// NewStreamingPageHinkley is streaming.PageHinkley: The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. Its options: StreamingPageHinkleyMinInstances, StreamingPageHinkleyDelta, StreamingPageHinkleyThreshold, StreamingPageHinkleyAlpha, StreamingPageHinkleyMode, StreamingPageHinkleyNStreams, StreamingPageHinkleyDevice.
 func NewStreamingPageHinkley(opts ...Option) (StreamingPageHinkley, error) {
 	h, err := newHeldFit(objStreamingPageHinkley, map[string][]Array{}, opts)
 	return StreamingPageHinkley{h}, err
@@ -176398,7 +176431,7 @@ func StreamingKSWINDevice(v string) Option { return With("device", Str(v)) }
 // StreamingKSWINDeviceNone sets device to None.
 func StreamingKSWINDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingKSWIN is streaming.KSWIN: The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device. Its options: StreamingKSWINAlpha, StreamingKSWINWindowSize, StreamingKSWINStatSize, StreamingKSWINSeed, StreamingKSWINWindow, StreamingKSWINNStreams, StreamingKSWINDevice.
+// NewStreamingKSWIN is streaming.KSWIN: The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device. Its options: StreamingKSWINAlpha, StreamingKSWINWindowSize, StreamingKSWINStatSize, StreamingKSWINSeed, StreamingKSWINWindow, StreamingKSWINNStreams, StreamingKSWINDevice.
 func NewStreamingKSWIN(opts ...Option) (StreamingKSWIN, error) {
 	h, err := newHeldFit(objStreamingKSWIN, map[string][]Array{}, opts)
 	return StreamingKSWIN{h}, err
@@ -176421,7 +176454,7 @@ func StreamingQuantileDevice(v string) Option { return With("device", Str(v)) }
 // StreamingQuantileDeviceNone sets device to None.
 func StreamingQuantileDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingQuantile is streaming.Quantile: A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies). Its options: StreamingQuantileQ, StreamingQuantileNStreams, StreamingQuantileDevice.
+// NewStreamingQuantile is streaming.Quantile: A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies). Its options: StreamingQuantileQ, StreamingQuantileNStreams, StreamingQuantileDevice.
 func NewStreamingQuantile(opts ...Option) (StreamingQuantile, error) {
 	h, err := newHeldFit(objStreamingQuantile, map[string][]Array{}, opts)
 	return StreamingQuantile{h}, err
@@ -176530,7 +176563,7 @@ func StreamingHoeffdingTreeClassifierDevice(v string) Option { return With("devi
 // StreamingHoeffdingTreeClassifierDeviceNone sets device to None.
 func StreamingHoeffdingTreeClassifierDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingHoeffdingTreeClassifier is streaming.HoeffdingTreeClassifier: A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new). Its options: StreamingHoeffdingTreeClassifierNFeatures, StreamingHoeffdingTreeClassifierNClasses, StreamingHoeffdingTreeClassifierGracePeriod, StreamingHoeffdingTreeClassifierMaxDepth, StreamingHoeffdingTreeClassifierSplitCriterion, StreamingHoeffdingTreeClassifierDelta, StreamingHoeffdingTreeClassifierTau, StreamingHoeffdingTreeClassifierLeafPrediction, StreamingHoeffdingTreeClassifierNbThreshold, StreamingHoeffdingTreeClassifierNominalAttributes, StreamingHoeffdingTreeClassifierSplitter, StreamingHoeffdingTreeClassifierBinarySplit, StreamingHoeffdingTreeClassifierMinBranchFraction, StreamingHoeffdingTreeClassifierMaxShareToSplit, StreamingHoeffdingTreeClassifierMaxSize, StreamingHoeffdingTreeClassifierMemoryEstimatePeriod, StreamingHoeffdingTreeClassifierStopMemManagement, StreamingHoeffdingTreeClassifierRemovePoorAttrs, StreamingHoeffdingTreeClassifierMeritPreprune, StreamingHoeffdingTreeClassifierNSplits, StreamingHoeffdingTreeClassifierMaxCategories, StreamingHoeffdingTreeClassifierMaxLeaves, StreamingHoeffdingTreeClassifierDevice.
+// NewStreamingHoeffdingTreeClassifier is streaming.HoeffdingTreeClassifier: A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new). Its options: StreamingHoeffdingTreeClassifierNFeatures, StreamingHoeffdingTreeClassifierNClasses, StreamingHoeffdingTreeClassifierGracePeriod, StreamingHoeffdingTreeClassifierMaxDepth, StreamingHoeffdingTreeClassifierSplitCriterion, StreamingHoeffdingTreeClassifierDelta, StreamingHoeffdingTreeClassifierTau, StreamingHoeffdingTreeClassifierLeafPrediction, StreamingHoeffdingTreeClassifierNbThreshold, StreamingHoeffdingTreeClassifierNominalAttributes, StreamingHoeffdingTreeClassifierSplitter, StreamingHoeffdingTreeClassifierBinarySplit, StreamingHoeffdingTreeClassifierMinBranchFraction, StreamingHoeffdingTreeClassifierMaxShareToSplit, StreamingHoeffdingTreeClassifierMaxSize, StreamingHoeffdingTreeClassifierMemoryEstimatePeriod, StreamingHoeffdingTreeClassifierStopMemManagement, StreamingHoeffdingTreeClassifierRemovePoorAttrs, StreamingHoeffdingTreeClassifierMeritPreprune, StreamingHoeffdingTreeClassifierNSplits, StreamingHoeffdingTreeClassifierMaxCategories, StreamingHoeffdingTreeClassifierMaxLeaves, StreamingHoeffdingTreeClassifierDevice.
 func NewStreamingHoeffdingTreeClassifier(opts ...Option) (StreamingHoeffdingTreeClassifier, error) {
 	h, err := newHeldFit(objStreamingHoeffdingTreeClassifier, map[string][]Array{}, opts)
 	return StreamingHoeffdingTreeClassifier{h}, err
@@ -176589,7 +176622,7 @@ func StreamingHoeffdingTreeRegressorBinarySplit(v bool) Option {
 	return With("binary_split", Bool(v))
 }
 
-// StreamingHoeffdingTreeRegressorMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 100.0.
+// StreamingHoeffdingTreeRegressorMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 500.0.
 func StreamingHoeffdingTreeRegressorMaxSize(v float64) Option { return With("max_size", Float(v)) }
 
 // StreamingHoeffdingTreeRegressorMemoryEstimatePeriod sets memory_estimate_period: Accepted for River's callers: the memory is laid out when the model is made, so it is never estimated. Default: 1000000.
@@ -176634,7 +176667,7 @@ func StreamingHoeffdingTreeRegressorDevice(v string) Option { return With("devic
 // StreamingHoeffdingTreeRegressorDeviceNone sets device to None.
 func StreamingHoeffdingTreeRegressorDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingHoeffdingTreeRegressor is streaming.HoeffdingTreeRegressor: A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. Its options: StreamingHoeffdingTreeRegressorNFeatures, StreamingHoeffdingTreeRegressorGracePeriod, StreamingHoeffdingTreeRegressorMaxDepth, StreamingHoeffdingTreeRegressorDelta, StreamingHoeffdingTreeRegressorTau, StreamingHoeffdingTreeRegressorLeafPrediction, StreamingHoeffdingTreeRegressorLeafModel, StreamingHoeffdingTreeRegressorModelSelectorDecay, StreamingHoeffdingTreeRegressorNominalAttributes, StreamingHoeffdingTreeRegressorSplitter, StreamingHoeffdingTreeRegressorMinSamplesSplit, StreamingHoeffdingTreeRegressorBinarySplit, StreamingHoeffdingTreeRegressorMaxSize, StreamingHoeffdingTreeRegressorMemoryEstimatePeriod, StreamingHoeffdingTreeRegressorStopMemManagement, StreamingHoeffdingTreeRegressorRemovePoorAttrs, StreamingHoeffdingTreeRegressorMeritPreprune, StreamingHoeffdingTreeRegressorRadius, StreamingHoeffdingTreeRegressorLeafLearningRate, StreamingHoeffdingTreeRegressorMaxCategories, StreamingHoeffdingTreeRegressorMaxLeaves, StreamingHoeffdingTreeRegressorDevice.
+// NewStreamingHoeffdingTreeRegressor is streaming.HoeffdingTreeRegressor: A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Its options: StreamingHoeffdingTreeRegressorNFeatures, StreamingHoeffdingTreeRegressorGracePeriod, StreamingHoeffdingTreeRegressorMaxDepth, StreamingHoeffdingTreeRegressorDelta, StreamingHoeffdingTreeRegressorTau, StreamingHoeffdingTreeRegressorLeafPrediction, StreamingHoeffdingTreeRegressorLeafModel, StreamingHoeffdingTreeRegressorModelSelectorDecay, StreamingHoeffdingTreeRegressorNominalAttributes, StreamingHoeffdingTreeRegressorSplitter, StreamingHoeffdingTreeRegressorMinSamplesSplit, StreamingHoeffdingTreeRegressorBinarySplit, StreamingHoeffdingTreeRegressorMaxSize, StreamingHoeffdingTreeRegressorMemoryEstimatePeriod, StreamingHoeffdingTreeRegressorStopMemManagement, StreamingHoeffdingTreeRegressorRemovePoorAttrs, StreamingHoeffdingTreeRegressorMeritPreprune, StreamingHoeffdingTreeRegressorRadius, StreamingHoeffdingTreeRegressorLeafLearningRate, StreamingHoeffdingTreeRegressorMaxCategories, StreamingHoeffdingTreeRegressorMaxLeaves, StreamingHoeffdingTreeRegressorDevice.
 func NewStreamingHoeffdingTreeRegressor(opts ...Option) (StreamingHoeffdingTreeRegressor, error) {
 	h, err := newHeldFit(objStreamingHoeffdingTreeRegressor, map[string][]Array{}, opts)
 	return StreamingHoeffdingTreeRegressor{h}, err
@@ -176723,7 +176756,7 @@ func StreamingHoeffdingAdaptiveTreeRegressorBinarySplit(v bool) Option {
 	return With("binary_split", Bool(v))
 }
 
-// StreamingHoeffdingAdaptiveTreeRegressorMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 100.0.
+// StreamingHoeffdingAdaptiveTreeRegressorMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 500.0.
 func StreamingHoeffdingAdaptiveTreeRegressorMaxSize(v float64) Option {
 	return With("max_size", Float(v))
 }
@@ -176784,7 +176817,7 @@ func StreamingHoeffdingAdaptiveTreeRegressorDevice(v string) Option {
 // StreamingHoeffdingAdaptiveTreeRegressorDeviceNone sets device to None.
 func StreamingHoeffdingAdaptiveTreeRegressorDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingHoeffdingAdaptiveTreeRegressor is streaming.HoeffdingAdaptiveTreeRegressor: A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. Its options: StreamingHoeffdingAdaptiveTreeRegressorNFeatures, StreamingHoeffdingAdaptiveTreeRegressorGracePeriod, StreamingHoeffdingAdaptiveTreeRegressorMaxDepth, StreamingHoeffdingAdaptiveTreeRegressorDelta, StreamingHoeffdingAdaptiveTreeRegressorTau, StreamingHoeffdingAdaptiveTreeRegressorLeafPrediction, StreamingHoeffdingAdaptiveTreeRegressorLeafModel, StreamingHoeffdingAdaptiveTreeRegressorModelSelectorDecay, StreamingHoeffdingAdaptiveTreeRegressorNominalAttributes, StreamingHoeffdingAdaptiveTreeRegressorSplitter, StreamingHoeffdingAdaptiveTreeRegressorMinSamplesSplit, StreamingHoeffdingAdaptiveTreeRegressorBootstrapSampling, StreamingHoeffdingAdaptiveTreeRegressorDriftWindowThreshold, StreamingHoeffdingAdaptiveTreeRegressorDriftDetector, StreamingHoeffdingAdaptiveTreeRegressorSwitchSignificance, StreamingHoeffdingAdaptiveTreeRegressorBinarySplit, StreamingHoeffdingAdaptiveTreeRegressorMaxSize, StreamingHoeffdingAdaptiveTreeRegressorMemoryEstimatePeriod, StreamingHoeffdingAdaptiveTreeRegressorStopMemManagement, StreamingHoeffdingAdaptiveTreeRegressorRemovePoorAttrs, StreamingHoeffdingAdaptiveTreeRegressorMeritPreprune, StreamingHoeffdingAdaptiveTreeRegressorSeed, StreamingHoeffdingAdaptiveTreeRegressorMaxAlternates, StreamingHoeffdingAdaptiveTreeRegressorRadius, StreamingHoeffdingAdaptiveTreeRegressorLeafLearningRate, StreamingHoeffdingAdaptiveTreeRegressorMaxCategories, StreamingHoeffdingAdaptiveTreeRegressorMaxLeaves, StreamingHoeffdingAdaptiveTreeRegressorDevice.
+// NewStreamingHoeffdingAdaptiveTreeRegressor is streaming.HoeffdingAdaptiveTreeRegressor: A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Its options: StreamingHoeffdingAdaptiveTreeRegressorNFeatures, StreamingHoeffdingAdaptiveTreeRegressorGracePeriod, StreamingHoeffdingAdaptiveTreeRegressorMaxDepth, StreamingHoeffdingAdaptiveTreeRegressorDelta, StreamingHoeffdingAdaptiveTreeRegressorTau, StreamingHoeffdingAdaptiveTreeRegressorLeafPrediction, StreamingHoeffdingAdaptiveTreeRegressorLeafModel, StreamingHoeffdingAdaptiveTreeRegressorModelSelectorDecay, StreamingHoeffdingAdaptiveTreeRegressorNominalAttributes, StreamingHoeffdingAdaptiveTreeRegressorSplitter, StreamingHoeffdingAdaptiveTreeRegressorMinSamplesSplit, StreamingHoeffdingAdaptiveTreeRegressorBootstrapSampling, StreamingHoeffdingAdaptiveTreeRegressorDriftWindowThreshold, StreamingHoeffdingAdaptiveTreeRegressorDriftDetector, StreamingHoeffdingAdaptiveTreeRegressorSwitchSignificance, StreamingHoeffdingAdaptiveTreeRegressorBinarySplit, StreamingHoeffdingAdaptiveTreeRegressorMaxSize, StreamingHoeffdingAdaptiveTreeRegressorMemoryEstimatePeriod, StreamingHoeffdingAdaptiveTreeRegressorStopMemManagement, StreamingHoeffdingAdaptiveTreeRegressorRemovePoorAttrs, StreamingHoeffdingAdaptiveTreeRegressorMeritPreprune, StreamingHoeffdingAdaptiveTreeRegressorSeed, StreamingHoeffdingAdaptiveTreeRegressorMaxAlternates, StreamingHoeffdingAdaptiveTreeRegressorRadius, StreamingHoeffdingAdaptiveTreeRegressorLeafLearningRate, StreamingHoeffdingAdaptiveTreeRegressorMaxCategories, StreamingHoeffdingAdaptiveTreeRegressorMaxLeaves, StreamingHoeffdingAdaptiveTreeRegressorDevice.
 func NewStreamingHoeffdingAdaptiveTreeRegressor(opts ...Option) (StreamingHoeffdingAdaptiveTreeRegressor, error) {
 	h, err := newHeldFit(objStreamingHoeffdingAdaptiveTreeRegressor, map[string][]Array{}, opts)
 	return StreamingHoeffdingAdaptiveTreeRegressor{h}, err
@@ -176863,10 +176896,10 @@ func StreamingARFRegressorMinSamplesSplit(v int64) Option {
 // StreamingARFRegressorBinarySplit sets binary_split: Whether a nominal feature may only split one category from the others, and never into a side for each. Default: False.
 func StreamingARFRegressorBinarySplit(v bool) Option { return With("binary_split", Bool(v)) }
 
-// StreamingARFRegressorMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 100.0.
+// StreamingARFRegressorMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 500.0.
 func StreamingARFRegressorMaxSize(v float64) Option { return With("max_size", Float(v)) }
 
-// StreamingARFRegressorMemoryEstimatePeriod sets memory_estimate_period: Accepted for River's callers: the memory is laid out when the model is made, so it is never estimated. Default: 1000000.
+// StreamingARFRegressorMemoryEstimatePeriod sets memory_estimate_period: Accepted for River's callers: the memory is laid out when the model is made, so it is never estimated. Default: 2000000.
 func StreamingARFRegressorMemoryEstimatePeriod(v int64) Option {
 	return With("memory_estimate_period", Int(v))
 }
@@ -176913,7 +176946,7 @@ func StreamingARFRegressorDevice(v string) Option { return With("device", Str(v)
 // StreamingARFRegressorDeviceNone sets device to None.
 func StreamingARFRegressorDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingARFRegressor is streaming.ARFRegressor: An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Its options: StreamingARFRegressorNFeatures, StreamingARFRegressorNModels, StreamingARFRegressorMaxFeatures, StreamingARFRegressorAggregationMethod, StreamingARFRegressorLambdaValue, StreamingARFRegressorMetric, StreamingARFRegressorDisableWeightedVote, StreamingARFRegressorDriftDetector, StreamingARFRegressorWarningDetector, StreamingARFRegressorGracePeriod, StreamingARFRegressorMaxDepth, StreamingARFRegressorDelta, StreamingARFRegressorTau, StreamingARFRegressorLeafPrediction, StreamingARFRegressorLeafModel, StreamingARFRegressorModelSelectorDecay, StreamingARFRegressorNominalAttributes, StreamingARFRegressorSplitter, StreamingARFRegressorMinSamplesSplit, StreamingARFRegressorBinarySplit, StreamingARFRegressorMaxSize, StreamingARFRegressorMemoryEstimatePeriod, StreamingARFRegressorStopMemManagement, StreamingARFRegressorRemovePoorAttrs, StreamingARFRegressorMeritPreprune, StreamingARFRegressorSeed, StreamingARFRegressorDriftDelta, StreamingARFRegressorWarningDelta, StreamingARFRegressorRadius, StreamingARFRegressorLeafLearningRate, StreamingARFRegressorMaxCategories, StreamingARFRegressorMaxLeaves, StreamingARFRegressorDevice.
+// NewStreamingARFRegressor is streaming.ARFRegressor: An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Its options: StreamingARFRegressorNFeatures, StreamingARFRegressorNModels, StreamingARFRegressorMaxFeatures, StreamingARFRegressorAggregationMethod, StreamingARFRegressorLambdaValue, StreamingARFRegressorMetric, StreamingARFRegressorDisableWeightedVote, StreamingARFRegressorDriftDetector, StreamingARFRegressorWarningDetector, StreamingARFRegressorGracePeriod, StreamingARFRegressorMaxDepth, StreamingARFRegressorDelta, StreamingARFRegressorTau, StreamingARFRegressorLeafPrediction, StreamingARFRegressorLeafModel, StreamingARFRegressorModelSelectorDecay, StreamingARFRegressorNominalAttributes, StreamingARFRegressorSplitter, StreamingARFRegressorMinSamplesSplit, StreamingARFRegressorBinarySplit, StreamingARFRegressorMaxSize, StreamingARFRegressorMemoryEstimatePeriod, StreamingARFRegressorStopMemManagement, StreamingARFRegressorRemovePoorAttrs, StreamingARFRegressorMeritPreprune, StreamingARFRegressorSeed, StreamingARFRegressorDriftDelta, StreamingARFRegressorWarningDelta, StreamingARFRegressorRadius, StreamingARFRegressorLeafLearningRate, StreamingARFRegressorMaxCategories, StreamingARFRegressorMaxLeaves, StreamingARFRegressorDevice.
 func NewStreamingARFRegressor(opts ...Option) (StreamingARFRegressor, error) {
 	h, err := newHeldFit(objStreamingARFRegressor, map[string][]Array{}, opts)
 	return StreamingARFRegressor{h}, err
@@ -176952,7 +176985,7 @@ func StreamingCluStreamDevice(v string) Option { return With("device", Str(v)) }
 // StreamingCluStreamDeviceNone sets device to None.
 func StreamingCluStreamDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingCluStream is streaming.CluStream: The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights). Its options: StreamingCluStreamNFeatures, StreamingCluStreamNMacroClusters, StreamingCluStreamMaxMicroClusters, StreamingCluStreamMicroClusterRFactor, StreamingCluStreamTimeWindow, StreamingCluStreamTimeGap, StreamingCluStreamSeed, StreamingCluStreamDevice.
+// NewStreamingCluStream is streaming.CluStream: The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights). Its options: StreamingCluStreamNFeatures, StreamingCluStreamNMacroClusters, StreamingCluStreamMaxMicroClusters, StreamingCluStreamMicroClusterRFactor, StreamingCluStreamTimeWindow, StreamingCluStreamTimeGap, StreamingCluStreamSeed, StreamingCluStreamDevice.
 func NewStreamingCluStream(opts ...Option) (StreamingCluStream, error) {
 	h, err := newHeldFit(objStreamingCluStream, map[string][]Array{}, opts)
 	return StreamingCluStream{h}, err
@@ -176992,7 +177025,7 @@ func StreamingDenStreamDevice(v string) Option { return With("device", Str(v)) }
 // StreamingDenStreamDeviceNone sets device to None.
 func StreamingDenStreamDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingDenStream is streaming.DenStream: The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)). Its options: StreamingDenStreamNFeatures, StreamingDenStreamDecayingFactor, StreamingDenStreamBeta, StreamingDenStreamMu, StreamingDenStreamEpsilon, StreamingDenStreamNSamplesInit, StreamingDenStreamStreamSpeed, StreamingDenStreamMaxMicroClusters, StreamingDenStreamDevice.
+// NewStreamingDenStream is streaming.DenStream: The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)). Its options: StreamingDenStreamNFeatures, StreamingDenStreamDecayingFactor, StreamingDenStreamBeta, StreamingDenStreamMu, StreamingDenStreamEpsilon, StreamingDenStreamNSamplesInit, StreamingDenStreamStreamSpeed, StreamingDenStreamMaxMicroClusters, StreamingDenStreamDevice.
 func NewStreamingDenStream(opts ...Option) (StreamingDenStream, error) {
 	h, err := newHeldFit(objStreamingDenStream, map[string][]Array{}, opts)
 	return StreamingDenStream{h}, err
@@ -177147,7 +177180,7 @@ func StreamingHoeffdingAdaptiveTreeClassifierDevice(v string) Option {
 // StreamingHoeffdingAdaptiveTreeClassifierDeviceNone sets device to None.
 func StreamingHoeffdingAdaptiveTreeClassifierDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingHoeffdingAdaptiveTreeClassifier is streaming.HoeffdingAdaptiveTreeClassifier: A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. Its options: StreamingHoeffdingAdaptiveTreeClassifierNFeatures, StreamingHoeffdingAdaptiveTreeClassifierNClasses, StreamingHoeffdingAdaptiveTreeClassifierGracePeriod, StreamingHoeffdingAdaptiveTreeClassifierMaxDepth, StreamingHoeffdingAdaptiveTreeClassifierSplitCriterion, StreamingHoeffdingAdaptiveTreeClassifierDelta, StreamingHoeffdingAdaptiveTreeClassifierTau, StreamingHoeffdingAdaptiveTreeClassifierLeafPrediction, StreamingHoeffdingAdaptiveTreeClassifierNbThreshold, StreamingHoeffdingAdaptiveTreeClassifierNominalAttributes, StreamingHoeffdingAdaptiveTreeClassifierSplitter, StreamingHoeffdingAdaptiveTreeClassifierBootstrapSampling, StreamingHoeffdingAdaptiveTreeClassifierDriftWindowThreshold, StreamingHoeffdingAdaptiveTreeClassifierDriftDetector, StreamingHoeffdingAdaptiveTreeClassifierSwitchSignificance, StreamingHoeffdingAdaptiveTreeClassifierBinarySplit, StreamingHoeffdingAdaptiveTreeClassifierMinBranchFraction, StreamingHoeffdingAdaptiveTreeClassifierMaxShareToSplit, StreamingHoeffdingAdaptiveTreeClassifierMaxSize, StreamingHoeffdingAdaptiveTreeClassifierMemoryEstimatePeriod, StreamingHoeffdingAdaptiveTreeClassifierStopMemManagement, StreamingHoeffdingAdaptiveTreeClassifierRemovePoorAttrs, StreamingHoeffdingAdaptiveTreeClassifierMeritPreprune, StreamingHoeffdingAdaptiveTreeClassifierSeed, StreamingHoeffdingAdaptiveTreeClassifierMaxAlternates, StreamingHoeffdingAdaptiveTreeClassifierNSplits, StreamingHoeffdingAdaptiveTreeClassifierMaxCategories, StreamingHoeffdingAdaptiveTreeClassifierMaxLeaves, StreamingHoeffdingAdaptiveTreeClassifierDevice.
+// NewStreamingHoeffdingAdaptiveTreeClassifier is streaming.HoeffdingAdaptiveTreeClassifier: A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Its options: StreamingHoeffdingAdaptiveTreeClassifierNFeatures, StreamingHoeffdingAdaptiveTreeClassifierNClasses, StreamingHoeffdingAdaptiveTreeClassifierGracePeriod, StreamingHoeffdingAdaptiveTreeClassifierMaxDepth, StreamingHoeffdingAdaptiveTreeClassifierSplitCriterion, StreamingHoeffdingAdaptiveTreeClassifierDelta, StreamingHoeffdingAdaptiveTreeClassifierTau, StreamingHoeffdingAdaptiveTreeClassifierLeafPrediction, StreamingHoeffdingAdaptiveTreeClassifierNbThreshold, StreamingHoeffdingAdaptiveTreeClassifierNominalAttributes, StreamingHoeffdingAdaptiveTreeClassifierSplitter, StreamingHoeffdingAdaptiveTreeClassifierBootstrapSampling, StreamingHoeffdingAdaptiveTreeClassifierDriftWindowThreshold, StreamingHoeffdingAdaptiveTreeClassifierDriftDetector, StreamingHoeffdingAdaptiveTreeClassifierSwitchSignificance, StreamingHoeffdingAdaptiveTreeClassifierBinarySplit, StreamingHoeffdingAdaptiveTreeClassifierMinBranchFraction, StreamingHoeffdingAdaptiveTreeClassifierMaxShareToSplit, StreamingHoeffdingAdaptiveTreeClassifierMaxSize, StreamingHoeffdingAdaptiveTreeClassifierMemoryEstimatePeriod, StreamingHoeffdingAdaptiveTreeClassifierStopMemManagement, StreamingHoeffdingAdaptiveTreeClassifierRemovePoorAttrs, StreamingHoeffdingAdaptiveTreeClassifierMeritPreprune, StreamingHoeffdingAdaptiveTreeClassifierSeed, StreamingHoeffdingAdaptiveTreeClassifierMaxAlternates, StreamingHoeffdingAdaptiveTreeClassifierNSplits, StreamingHoeffdingAdaptiveTreeClassifierMaxCategories, StreamingHoeffdingAdaptiveTreeClassifierMaxLeaves, StreamingHoeffdingAdaptiveTreeClassifierDevice.
 func NewStreamingHoeffdingAdaptiveTreeClassifier(opts ...Option) (StreamingHoeffdingAdaptiveTreeClassifier, error) {
 	h, err := newHeldFit(objStreamingHoeffdingAdaptiveTreeClassifier, map[string][]Array{}, opts)
 	return StreamingHoeffdingAdaptiveTreeClassifier{h}, err
@@ -177236,7 +177269,7 @@ func StreamingARFClassifierMaxShareToSplit(v float64) Option {
 // StreamingARFClassifierMaxSize sets max_size: The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves. Default: 100.0.
 func StreamingARFClassifierMaxSize(v float64) Option { return With("max_size", Float(v)) }
 
-// StreamingARFClassifierMemoryEstimatePeriod sets memory_estimate_period: Accepted for River's callers: the memory is laid out when the model is made, so it is never estimated. Default: 1000000.
+// StreamingARFClassifierMemoryEstimatePeriod sets memory_estimate_period: Accepted for River's callers: the memory is laid out when the model is made, so it is never estimated. Default: 2000000.
 func StreamingARFClassifierMemoryEstimatePeriod(v int64) Option {
 	return With("memory_estimate_period", Int(v))
 }
@@ -177278,7 +177311,7 @@ func StreamingARFClassifierDevice(v string) Option { return With("device", Str(v
 // StreamingARFClassifierDeviceNone sets device to None.
 func StreamingARFClassifierDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingARFClassifier is streaming.ARFClassifier: An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Its options: StreamingARFClassifierNFeatures, StreamingARFClassifierNClasses, StreamingARFClassifierNModels, StreamingARFClassifierMaxFeatures, StreamingARFClassifierLambdaValue, StreamingARFClassifierMetric, StreamingARFClassifierDisableWeightedVote, StreamingARFClassifierDriftDetector, StreamingARFClassifierWarningDetector, StreamingARFClassifierGracePeriod, StreamingARFClassifierMaxDepth, StreamingARFClassifierSplitCriterion, StreamingARFClassifierDelta, StreamingARFClassifierTau, StreamingARFClassifierLeafPrediction, StreamingARFClassifierNbThreshold, StreamingARFClassifierNominalAttributes, StreamingARFClassifierSplitter, StreamingARFClassifierBinarySplit, StreamingARFClassifierMinBranchFraction, StreamingARFClassifierMaxShareToSplit, StreamingARFClassifierMaxSize, StreamingARFClassifierMemoryEstimatePeriod, StreamingARFClassifierStopMemManagement, StreamingARFClassifierRemovePoorAttrs, StreamingARFClassifierMeritPreprune, StreamingARFClassifierSeed, StreamingARFClassifierDriftDelta, StreamingARFClassifierWarningDelta, StreamingARFClassifierNSplits, StreamingARFClassifierMaxCategories, StreamingARFClassifierMaxLeaves, StreamingARFClassifierDevice.
+// NewStreamingARFClassifier is streaming.ARFClassifier: An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Its options: StreamingARFClassifierNFeatures, StreamingARFClassifierNClasses, StreamingARFClassifierNModels, StreamingARFClassifierMaxFeatures, StreamingARFClassifierLambdaValue, StreamingARFClassifierMetric, StreamingARFClassifierDisableWeightedVote, StreamingARFClassifierDriftDetector, StreamingARFClassifierWarningDetector, StreamingARFClassifierGracePeriod, StreamingARFClassifierMaxDepth, StreamingARFClassifierSplitCriterion, StreamingARFClassifierDelta, StreamingARFClassifierTau, StreamingARFClassifierLeafPrediction, StreamingARFClassifierNbThreshold, StreamingARFClassifierNominalAttributes, StreamingARFClassifierSplitter, StreamingARFClassifierBinarySplit, StreamingARFClassifierMinBranchFraction, StreamingARFClassifierMaxShareToSplit, StreamingARFClassifierMaxSize, StreamingARFClassifierMemoryEstimatePeriod, StreamingARFClassifierStopMemManagement, StreamingARFClassifierRemovePoorAttrs, StreamingARFClassifierMeritPreprune, StreamingARFClassifierSeed, StreamingARFClassifierDriftDelta, StreamingARFClassifierWarningDelta, StreamingARFClassifierNSplits, StreamingARFClassifierMaxCategories, StreamingARFClassifierMaxLeaves, StreamingARFClassifierDevice.
 func NewStreamingARFClassifier(opts ...Option) (StreamingARFClassifier, error) {
 	h, err := newHeldFit(objStreamingARFClassifier, map[string][]Array{}, opts)
 	return StreamingARFClassifier{h}, err
@@ -177380,7 +177413,7 @@ func StreamingOzaBaggingClassifierDevice(v string) Option { return With("device"
 // StreamingOzaBaggingClassifierDeviceNone sets device to None.
 func StreamingOzaBaggingClassifierDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingOzaBaggingClassifier is streaming.OzaBaggingClassifier: Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. Its options: StreamingOzaBaggingClassifierNFeatures, StreamingOzaBaggingClassifierNClasses, StreamingOzaBaggingClassifierNModels, StreamingOzaBaggingClassifierSeed, StreamingOzaBaggingClassifierGracePeriod, StreamingOzaBaggingClassifierMaxDepth, StreamingOzaBaggingClassifierSplitCriterion, StreamingOzaBaggingClassifierDelta, StreamingOzaBaggingClassifierTau, StreamingOzaBaggingClassifierLeafPrediction, StreamingOzaBaggingClassifierNbThreshold, StreamingOzaBaggingClassifierNominalAttributes, StreamingOzaBaggingClassifierBinarySplit, StreamingOzaBaggingClassifierMinBranchFraction, StreamingOzaBaggingClassifierMaxShareToSplit, StreamingOzaBaggingClassifierMaxSize, StreamingOzaBaggingClassifierRemovePoorAttrs, StreamingOzaBaggingClassifierMeritPreprune, StreamingOzaBaggingClassifierNSplits, StreamingOzaBaggingClassifierMaxCategories, StreamingOzaBaggingClassifierMaxLeaves, StreamingOzaBaggingClassifierDevice.
+// NewStreamingOzaBaggingClassifier is streaming.OzaBaggingClassifier: Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Its options: StreamingOzaBaggingClassifierNFeatures, StreamingOzaBaggingClassifierNClasses, StreamingOzaBaggingClassifierNModels, StreamingOzaBaggingClassifierSeed, StreamingOzaBaggingClassifierGracePeriod, StreamingOzaBaggingClassifierMaxDepth, StreamingOzaBaggingClassifierSplitCriterion, StreamingOzaBaggingClassifierDelta, StreamingOzaBaggingClassifierTau, StreamingOzaBaggingClassifierLeafPrediction, StreamingOzaBaggingClassifierNbThreshold, StreamingOzaBaggingClassifierNominalAttributes, StreamingOzaBaggingClassifierBinarySplit, StreamingOzaBaggingClassifierMinBranchFraction, StreamingOzaBaggingClassifierMaxShareToSplit, StreamingOzaBaggingClassifierMaxSize, StreamingOzaBaggingClassifierRemovePoorAttrs, StreamingOzaBaggingClassifierMeritPreprune, StreamingOzaBaggingClassifierNSplits, StreamingOzaBaggingClassifierMaxCategories, StreamingOzaBaggingClassifierMaxLeaves, StreamingOzaBaggingClassifierDevice.
 func NewStreamingOzaBaggingClassifier(opts ...Option) (StreamingOzaBaggingClassifier, error) {
 	h, err := newHeldFit(objStreamingOzaBaggingClassifier, map[string][]Array{}, opts)
 	return StreamingOzaBaggingClassifier{h}, err
@@ -177482,7 +177515,7 @@ func StreamingOzaBoostingClassifierDevice(v string) Option { return With("device
 // StreamingOzaBoostingClassifierDeviceNone sets device to None.
 func StreamingOzaBoostingClassifierDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingOzaBoostingClassifier is streaming.OzaBoostingClassifier: Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. Its options: StreamingOzaBoostingClassifierNFeatures, StreamingOzaBoostingClassifierNClasses, StreamingOzaBoostingClassifierNModels, StreamingOzaBoostingClassifierSeed, StreamingOzaBoostingClassifierGracePeriod, StreamingOzaBoostingClassifierMaxDepth, StreamingOzaBoostingClassifierSplitCriterion, StreamingOzaBoostingClassifierDelta, StreamingOzaBoostingClassifierTau, StreamingOzaBoostingClassifierLeafPrediction, StreamingOzaBoostingClassifierNbThreshold, StreamingOzaBoostingClassifierNominalAttributes, StreamingOzaBoostingClassifierBinarySplit, StreamingOzaBoostingClassifierMinBranchFraction, StreamingOzaBoostingClassifierMaxShareToSplit, StreamingOzaBoostingClassifierMaxSize, StreamingOzaBoostingClassifierRemovePoorAttrs, StreamingOzaBoostingClassifierMeritPreprune, StreamingOzaBoostingClassifierNSplits, StreamingOzaBoostingClassifierMaxCategories, StreamingOzaBoostingClassifierMaxLeaves, StreamingOzaBoostingClassifierDevice.
+// NewStreamingOzaBoostingClassifier is streaming.OzaBoostingClassifier: Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Its options: StreamingOzaBoostingClassifierNFeatures, StreamingOzaBoostingClassifierNClasses, StreamingOzaBoostingClassifierNModels, StreamingOzaBoostingClassifierSeed, StreamingOzaBoostingClassifierGracePeriod, StreamingOzaBoostingClassifierMaxDepth, StreamingOzaBoostingClassifierSplitCriterion, StreamingOzaBoostingClassifierDelta, StreamingOzaBoostingClassifierTau, StreamingOzaBoostingClassifierLeafPrediction, StreamingOzaBoostingClassifierNbThreshold, StreamingOzaBoostingClassifierNominalAttributes, StreamingOzaBoostingClassifierBinarySplit, StreamingOzaBoostingClassifierMinBranchFraction, StreamingOzaBoostingClassifierMaxShareToSplit, StreamingOzaBoostingClassifierMaxSize, StreamingOzaBoostingClassifierRemovePoorAttrs, StreamingOzaBoostingClassifierMeritPreprune, StreamingOzaBoostingClassifierNSplits, StreamingOzaBoostingClassifierMaxCategories, StreamingOzaBoostingClassifierMaxLeaves, StreamingOzaBoostingClassifierDevice.
 func NewStreamingOzaBoostingClassifier(opts ...Option) (StreamingOzaBoostingClassifier, error) {
 	h, err := newHeldFit(objStreamingOzaBoostingClassifier, map[string][]Array{}, opts)
 	return StreamingOzaBoostingClassifier{h}, err
@@ -177511,13 +177544,13 @@ func StreamingALMAClassifierDevice(v string) Option { return With("device", Str(
 // StreamingALMAClassifierDeviceNone sets device to None.
 func StreamingALMAClassifierDeviceNone() Option { return With("device", None()) }
 
-// NewStreamingALMAClassifier is streaming.ALMAClassifier: A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. Its options: StreamingALMAClassifierNFeatures, StreamingALMAClassifierP, StreamingALMAClassifierAlpha, StreamingALMAClassifierB, StreamingALMAClassifierC, StreamingALMAClassifierDevice.
+// NewStreamingALMAClassifier is streaming.ALMAClassifier: A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device. Its options: StreamingALMAClassifierNFeatures, StreamingALMAClassifierP, StreamingALMAClassifierAlpha, StreamingALMAClassifierB, StreamingALMAClassifierC, StreamingALMAClassifierDevice.
 func NewStreamingALMAClassifier(opts ...Option) (StreamingALMAClassifier, error) {
 	h, err := newHeldFit(objStreamingALMAClassifier, map[string][]Array{}, opts)
 	return StreamingALMAClassifier{h}, err
 }
 
-// BanditsEpsilonGreedy is an object of bandits.EpsilonGreedy: An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]). Array(name) is an array it holds (state).
+// BanditsEpsilonGreedy is an object of bandits.EpsilonGreedy: An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]). Array(name) is an array it holds (state).
 type BanditsEpsilonGreedy struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -177598,7 +177631,7 @@ func (o BanditsEpsilonGreedy) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsEpsilonGreedyBest, nil, opts)
 }
 
-// BanditsUCB is an object of bandits.UCB: An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl'). Array(name) is an array it holds (state).
+// BanditsUCB is an object of bandits.UCB: An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl'). Array(name) is an array it holds (state).
 type BanditsUCB struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -177679,7 +177712,7 @@ func (o BanditsUCB) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsUCBBest, nil, opts)
 }
 
-// BanditsBernoulliTS is an object of bandits.BernoulliTS: Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once. Array(name) is an array it holds (state).
+// BanditsBernoulliTS is an object of bandits.BernoulliTS: Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once. Array(name) is an array it holds (state).
 type BanditsBernoulliTS struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -177744,7 +177777,7 @@ func (o BanditsBernoulliTS) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsBernoulliTSBest, nil, opts)
 }
 
-// BanditsGaussianTS is an object of bandits.GaussianTS: Thompson sampling of rewards with normal noise and a normal prior. Array(name) is an array it holds (state).
+// BanditsGaussianTS is an object of bandits.GaussianTS: Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsGaussianTS struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -177809,7 +177842,7 @@ func (o BanditsGaussianTS) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsGaussianTSBest, nil, opts)
 }
 
-// BanditsSoftmaxExplorer is an object of bandits.SoftmaxExplorer: A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. Array(name) is an array it holds (state).
+// BanditsSoftmaxExplorer is an object of bandits.SoftmaxExplorer: A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsSoftmaxExplorer struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -177890,7 +177923,7 @@ func (o BanditsSoftmaxExplorer) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsSoftmaxExplorerBest, nil, opts)
 }
 
-// BanditsEXP3 is an object of bandits.EXP3: EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. Array(name) is an array it holds (state).
+// BanditsEXP3 is an object of bandits.EXP3: EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsEXP3 struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -177971,7 +178004,7 @@ func (o BanditsEXP3) Observe(armsArg Array, rewardsArg Array, propensitiesArg Ar
 	return BanditsEXP3{h}, err
 }
 
-// BanditsEXP4 is an object of bandits.EXP4: EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3). Array(name) is an array it holds (state).
+// BanditsEXP4 is an object of bandits.EXP4: EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. The record's settings are read on the host at each call; its arrays stay on the device. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3). Array(name) is an array it holds (state).
 type BanditsEXP4 struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178024,7 +178057,7 @@ func (o BanditsEXP4) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsEXP4Best, nil, opts)
 }
 
-// BanditsGradientBandit is an object of bandits.GradientBandit: A gradient bandit: a softmax over preferences that move up the expected reward's gradient. Array(name) is an array it holds (state).
+// BanditsGradientBandit is an object of bandits.GradientBandit: A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsGradientBandit struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178105,7 +178138,7 @@ func (o BanditsGradientBandit) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsGradientBanditBest, nil, opts)
 }
 
-// BanditsLinUCB is an object of bandits.LinUCB: LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X). Array(name) is an array it holds (state).
+// BanditsLinUCB is an object of bandits.LinUCB: LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X). Array(name) is an array it holds (state).
 type BanditsLinUCB struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178168,7 +178201,7 @@ func (o BanditsLinUCB) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLinUCBBest, nil, opts)
 }
 
-// BanditsLinTS is an object of bandits.LinTS: Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. Array(name) is an array it holds (state).
+// BanditsLinTS is an object of bandits.LinTS: Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsLinTS struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178221,7 +178254,7 @@ func (o BanditsLinTS) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLinTSBest, nil, opts)
 }
 
-// BanditsLinGreedy is an object of bandits.LinGreedy: An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. Array(name) is an array it holds (state).
+// BanditsLinGreedy is an object of bandits.LinGreedy: An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsLinGreedy struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178284,7 +178317,7 @@ func (o BanditsLinGreedy) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLinGreedyBest, nil, opts)
 }
 
-// BanditsLogisticUCB is an object of bandits.LogisticUCB: An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. Array(name) is an array it holds (state).
+// BanditsLogisticUCB is an object of bandits.LogisticUCB: An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsLogisticUCB struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178347,7 +178380,7 @@ func (o BanditsLogisticUCB) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLogisticUCBBest, nil, opts)
 }
 
-// BanditsLogisticTS is an object of bandits.LogisticTS: Thompson sampling over logistic regressions, as LogisticUCB. Array(name) is an array it holds (state).
+// BanditsLogisticTS is an object of bandits.LogisticTS: Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (state).
 type BanditsLogisticTS struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178400,7 +178433,7 @@ func (o BanditsLogisticTS) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLogisticTSBest, nil, opts)
 }
 
-// BayesoptSingleTaskGP is an object of bayesopt.SingleTaskGP: A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new). Array(name) is an array it holds (model).
+// BayesoptSingleTaskGP is an object of bayesopt.SingleTaskGP: A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new). Array(name) is an array it holds (model).
 type BayesoptSingleTaskGP struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -178435,7 +178468,7 @@ func (o BayesoptSingleTaskGP) Hyperparameters(opts ...Option) (Outputs, error) {
 	return o.ask(metBayesoptSingleTaskGPHyperparameters, nil, opts)
 }
 
-// BayesoptPosteriorMean is an object of bayesopt.PosteriorMean: The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Array(name) is an array it holds (acq_function).
+// BayesoptPosteriorMean is an object of bayesopt.PosteriorMean: The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptPosteriorMean struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178455,7 +178488,7 @@ func (o BayesoptPosteriorMean) Forward(xArg Array, opts ...Option) (Outputs, err
 	return o.ask(metBayesoptPosteriorMeanForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptProbabilityOfImprovement is an object of bayesopt.ProbabilityOfImprovement: The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Array(name) is an array it holds (acq_function).
+// BayesoptProbabilityOfImprovement is an object of bayesopt.ProbabilityOfImprovement: The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptProbabilityOfImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178479,7 +178512,7 @@ func (o BayesoptProbabilityOfImprovement) Forward(xArg Array, opts ...Option) (O
 	return o.ask(metBayesoptProbabilityOfImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptExpectedImprovement is an object of bayesopt.ExpectedImprovement: The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Array(name) is an array it holds (acq_function).
+// BayesoptExpectedImprovement is an object of bayesopt.ExpectedImprovement: The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178503,7 +178536,7 @@ func (o BayesoptExpectedImprovement) Forward(xArg Array, opts ...Option) (Output
 	return o.ask(metBayesoptExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptLogExpectedImprovement is an object of bayesopt.LogExpectedImprovement: The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10). Array(name) is an array it holds (acq_function).
+// BayesoptLogExpectedImprovement is an object of bayesopt.LogExpectedImprovement: The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10). Array(name) is an array it holds (acq_function).
 type BayesoptLogExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178527,7 +178560,7 @@ func (o BayesoptLogExpectedImprovement) Forward(xArg Array, opts ...Option) (Out
 	return o.ask(metBayesoptLogExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptUpperConfidenceBound is an object of bayesopt.UpperConfidenceBound: mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Array(name) is an array it holds (acq_function).
+// BayesoptUpperConfidenceBound is an object of bayesopt.UpperConfidenceBound: mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptUpperConfidenceBound struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178551,7 +178584,7 @@ func (o BayesoptUpperConfidenceBound) Forward(xArg Array, opts ...Option) (Outpu
 	return o.ask(metBayesoptUpperConfidenceBoundForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptConstrainedExpectedImprovement is an object of bayesopt.ConstrainedExpectedImprovement: The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Array(name) is an array it holds (acq_function).
+// BayesoptConstrainedExpectedImprovement is an object of bayesopt.ConstrainedExpectedImprovement: The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptConstrainedExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178575,7 +178608,7 @@ func (o BayesoptConstrainedExpectedImprovement) Forward(xArg Array, opts ...Opti
 	return o.ask(metBayesoptConstrainedExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptLogConstrainedExpectedImprovement is an object of bayesopt.LogConstrainedExpectedImprovement: Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Array(name) is an array it holds (acq_function).
+// BayesoptLogConstrainedExpectedImprovement is an object of bayesopt.LogConstrainedExpectedImprovement: Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptLogConstrainedExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178599,7 +178632,7 @@ func (o BayesoptLogConstrainedExpectedImprovement) Forward(xArg Array, opts ...O
 	return o.ask(metBayesoptLogConstrainedExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptKnowledgeGradient is an object of bayesopt.KnowledgeGradient: How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Array(name) is an array it holds (acq_function).
+// BayesoptKnowledgeGradient is an object of bayesopt.KnowledgeGradient: How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptKnowledgeGradient struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178619,7 +178652,7 @@ func (o BayesoptKnowledgeGradient) Forward(xArg Array, opts ...Option) (Outputs,
 	return o.ask(metBayesoptKnowledgeGradientForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQExpectedImprovement is an object of bayesopt.qExpectedImprovement: The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Array(name) is an array it holds (acq_function).
+// BayesoptQExpectedImprovement is an object of bayesopt.qExpectedImprovement: The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptQExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178643,7 +178676,7 @@ func (o BayesoptQExpectedImprovement) Forward(xArg Array, opts ...Option) (Outpu
 	return o.ask(metBayesoptQExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQLogExpectedImprovement is an object of bayesopt.qLogExpectedImprovement: Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10). Array(name) is an array it holds (acq_function).
+// BayesoptQLogExpectedImprovement is an object of bayesopt.qLogExpectedImprovement: Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10). Array(name) is an array it holds (acq_function).
 type BayesoptQLogExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178667,7 +178700,7 @@ func (o BayesoptQLogExpectedImprovement) Forward(xArg Array, opts ...Option) (Ou
 	return o.ask(metBayesoptQLogExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQUpperConfidenceBound is an object of bayesopt.qUpperConfidenceBound: The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Array(name) is an array it holds (acq_function).
+// BayesoptQUpperConfidenceBound is an object of bayesopt.qUpperConfidenceBound: The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptQUpperConfidenceBound struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178691,7 +178724,7 @@ func (o BayesoptQUpperConfidenceBound) Forward(xArg Array, opts ...Option) (Outp
 	return o.ask(metBayesoptQUpperConfidenceBoundForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQNoisyExpectedImprovement is an object of bayesopt.qNoisyExpectedImprovement: The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Array(name) is an array it holds (acq_function).
+// BayesoptQNoisyExpectedImprovement is an object of bayesopt.qNoisyExpectedImprovement: The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptQNoisyExpectedImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178715,7 +178748,7 @@ func (o BayesoptQNoisyExpectedImprovement) Forward(xArg Array, opts ...Option) (
 	return o.ask(metBayesoptQNoisyExpectedImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptExpectedHypervolumeImprovement is an object of bayesopt.ExpectedHypervolumeImprovement: How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10). Array(name) is an array it holds (acq_function).
+// BayesoptExpectedHypervolumeImprovement is an object of bayesopt.ExpectedHypervolumeImprovement: How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10). Array(name) is an array it holds (acq_function).
 type BayesoptExpectedHypervolumeImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178739,7 +178772,7 @@ func (o BayesoptExpectedHypervolumeImprovement) Forward(xArg Array, opts ...Opti
 	return o.ask(metBayesoptExpectedHypervolumeImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQExpectedHypervolumeImprovement is an object of bayesopt.qExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Array(name) is an array it holds (acq_function).
+// BayesoptQExpectedHypervolumeImprovement is an object of bayesopt.qExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptQExpectedHypervolumeImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178763,7 +178796,7 @@ func (o BayesoptQExpectedHypervolumeImprovement) Forward(xArg Array, opts ...Opt
 	return o.ask(metBayesoptQExpectedHypervolumeImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQNoisyExpectedHypervolumeImprovement is an object of bayesopt.qNoisyExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Array(name) is an array it holds (acq_function).
+// BayesoptQNoisyExpectedHypervolumeImprovement is an object of bayesopt.qNoisyExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptQNoisyExpectedHypervolumeImprovement struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178787,7 +178820,7 @@ func (o BayesoptQNoisyExpectedHypervolumeImprovement) Forward(xArg Array, opts .
 	return o.ask(metBayesoptQNoisyExpectedHypervolumeImprovementForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptQNParEGO is an object of bayesopt.qNParEGO: The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Array(name) is an array it holds (acq_function).
+// BayesoptQNParEGO is an object of bayesopt.qNParEGO: The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device. Array(name) is an array it holds (acq_function).
 type BayesoptQNParEGO struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its acq_function.
@@ -178807,7 +178840,7 @@ func (o BayesoptQNParEGO) Forward(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metBayesoptQNParEGOForward, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// BayesoptBayesOptimizer is an object of bayesopt.BayesOptimizer: An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]). Array(name) is an array it holds (state).
+// BayesoptBayesOptimizer is an object of bayesopt.BayesOptimizer: An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]). Array(name) is an array it holds (state).
 type BayesoptBayesOptimizer struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -178964,7 +178997,7 @@ func (o CausalPanelOLS) Fit(clustersArg Array, opts ...Option) (Outputs, error) 
 	return o.ask(metCausalPanelOLSFit, map[string][]Array{"clusters": {clustersArg}}, opts)
 }
 
-// CausalLinearDML is an object of causal.LinearDML: Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row. Array(name) is an array it holds (params, cov).
+// CausalLinearDML is an object of causal.LinearDML: Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row. Array(name) is an array it holds (params, cov).
 type CausalLinearDML struct{ heldFit }
 
 var metCausalLinearDMLFit = &objectMethod{name: "fit", fn: fnCausalLinearDmlFit, arrays: []heldArray{{"Y", rankAsGiven, false}, {"T", rankAsGiven, false}, {"X", rankAsGiven, false}, {"W", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}, {"groups", rankAsGiven, false}}, values: []string{"freq_weight", "sample_var", "cache_values", "inference", "model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"}, own: []ownValue{{"freq_weight", "freq_weight", false}, {"sample_var", "sample_var", false}, {"cache_values", "cache_values", false}, {"inference", "inference", false}}, answers: objCausalLinearDML, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}}
@@ -179052,7 +179085,7 @@ func (o CausalLinearDML) ConstMarginalEffect(xArg Array, opts ...Option) (Output
 	return o.ask(metCausalLinearDMLConstMarginalEffect, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// CausalSparseLinearDML is an object of causal.SparseLinearDML: Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients. Array(name) is an array it holds (params).
+// CausalSparseLinearDML is an object of causal.SparseLinearDML: Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients. Array(name) is an array it holds (params).
 type CausalSparseLinearDML struct{ heldFit }
 
 var metCausalSparseLinearDMLFit = &objectMethod{name: "fit", fn: fnCausalSparseLinearDmlFit, arrays: []heldArray{{"Y", rankAsGiven, false}, {"T", rankAsGiven, false}, {"X", rankAsGiven, false}, {"W", rankAsGiven, false}, {"groups", rankAsGiven, false}}, values: []string{"freq_weight", "sample_var", "cache_values", "inference", "model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"}, own: []ownValue{{"freq_weight", "freq_weight", false}, {"sample_var", "sample_var", false}, {"cache_values", "cache_values", false}, {"inference", "inference", false}}, answers: objCausalSparseLinearDML, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}}
@@ -179108,7 +179141,7 @@ func (o CausalSparseLinearDML) ConstMarginalEffect(xArg Array, opts ...Option) (
 	return o.ask(metCausalSparseLinearDMLConstMarginalEffect, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// CausalCausalForestDML is an object of causal.CausalForestDML: A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row. Array(name) is an array it holds (offsets, feature, threshold, left, moments).
+// CausalCausalForestDML is an object of causal.CausalForestDML: A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row. Array(name) is an array it holds (offsets, feature, threshold, left, moments).
 type CausalCausalForestDML struct{ heldFit }
 
 var metCausalCausalForestDMLFit = &objectMethod{name: "fit", fn: fnCausalCausalForestFit, arrays: []heldArray{{"Y", rankAsGiven, false}, {"T", rankAsGiven, false}, {"X", rankAsGiven, false}, {"W", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}, {"groups", rankAsGiven, false}}, values: []string{"model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"}, answers: objCausalCausalForestDML, keeps: []string{"offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"}}
@@ -179316,7 +179349,7 @@ func (o ControlMPC) Simulate(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metControlMPCSimulate, map[string][]Array{"x0": {xArg}}, opts)
 }
 
-// DmdDMD is an object of dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdDMD is an object of dmd.DMD: Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdDMD struct{ heldFit }
 
 var metDmdDMDFit = &objectMethod{name: "fit", fn: fnDmdDmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "device"}, answers: objDmdDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179369,7 +179402,7 @@ func (o DmdDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDGrowthRate, nil, opts)
 }
 
-// DmdFbDMD is an object of dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdFbDMD is an object of dmd.FbDMD: Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdFbDMD struct{ heldFit }
 
 var metDmdFbDMDFit = &objectMethod{name: "fit", fn: fnDmdFbdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "device"}, answers: objDmdFbDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179422,7 +179455,7 @@ func (o DmdFbDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdFbDMDGrowthRate, nil, opts)
 }
 
-// DmdHankelDMD is an object of dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdHankelDMD is an object of dmd.HankelDMD: Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdHankelDMD struct{ heldFit }
 
 var metDmdHankelDMDFit = &objectMethod{name: "fit", fn: fnDmdHankeldmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "device"}, answers: objDmdHankelDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179468,7 +179501,7 @@ func (o DmdHankelDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHankelDMDGrowthRate, nil, opts)
 }
 
-// DmdHODMD is an object of dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdHODMD is an object of dmd.HODMD: Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdHODMD struct{ heldFit }
 
 var metDmdHODMDFit = &objectMethod{name: "fit", fn: fnDmdHodmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "device"}, answers: objDmdHODMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179514,7 +179547,7 @@ func (o DmdHODMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdHODMDGrowthRate, nil, opts)
 }
 
-// DmdCDMD is an object of dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdCDMD is an object of dmd.CDMD: Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdCDMD struct{ heldFit }
 
 var metDmdCDMDFit = &objectMethod{name: "fit", fn: fnDmdCdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "device"}, answers: objDmdCDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179567,7 +179600,7 @@ func (o DmdCDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdCDMDGrowthRate, nil, opts)
 }
 
-// DmdRDMD is an object of dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdRDMD is an object of dmd.RDMD: Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdRDMD struct{ heldFit }
 
 var metDmdRDMDFit = &objectMethod{name: "fit", fn: fnDmdRdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "device"}, answers: objDmdRDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179620,7 +179653,7 @@ func (o DmdRDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdRDMDGrowthRate, nil, opts)
 }
 
-// DmdSpDMD is an object of dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdSpDMD is an object of dmd.SpDMD: Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdSpDMD struct{ heldFit }
 
 var metDmdSpDMDFit = &objectMethod{name: "fit", fn: fnDmdSpdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "device"}, answers: objDmdSpDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179673,7 +179706,7 @@ func (o DmdSpDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdSpDMDGrowthRate, nil, opts)
 }
 
-// DmdOptDMD is an object of dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Array(name) is an array it holds (modes, eigs, amplitudes).
+// DmdOptDMD is an object of dmd.OptDMD: Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]. Array(name) is an array it holds (modes, eigs, amplitudes).
 type DmdOptDMD struct{ heldFit }
 
 var metDmdOptDMDFit = &objectMethod{name: "fit", fn: fnDmdOptdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"Y", rankAsGiven, false}}, values: []string{"factorization", "svd_rank", "tlsq_rank", "opt", "device"}, answers: objDmdOptDMD, keeps: []string{"modes", "eigs", "amplitudes", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179726,7 +179759,7 @@ func (o DmdOptDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdOptDMDGrowthRate, nil, opts)
 }
 
-// DmdDMDc is an object of dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, B, start, control_input).
+// DmdDMDc is an object of dmd.DMDc: Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]. Array(name) is an array it holds (modes, eigs, B, start, control_input).
 type DmdDMDc struct{ heldFit }
 
 var metDmdDMDcFit = &objectMethod{name: "fit", fn: fnDmdDmdcFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"control_input", rankAsGiven, false}, {"B_known", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "device"}, answers: objDmdDMDc, keeps: []string{"modes", "eigs", "amplitudes", "B", "start"}, replaces: []string{"control_input"}}
@@ -179765,7 +179798,7 @@ func (o DmdDMDc) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdDMDcGrowthRate, nil, opts)
 }
 
-// DmdMrDMD is an object of dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Array(name) is an array it holds (modes, eigs, amplitudes, windows, levels).
+// DmdMrDMD is an object of dmd.MrDMD: Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]. Array(name) is an array it holds (modes, eigs, amplitudes, windows, levels).
 type DmdMrDMD struct{ heldFit }
 
 var metDmdMrDMDFit = &objectMethod{name: "fit", fn: fnDmdMrdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}}, values: []string{"svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "device"}, answers: objDmdMrDMD, keeps: []string{"modes", "eigs", "amplitudes", "levels", "windows", "n_samples"}, numbers: []string{"n_samples"}}
@@ -179810,7 +179843,7 @@ func (o DmdMrDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdMrDMDGrowthRate, nil, opts)
 }
 
-// DmdBOPDMD is an object of dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Array(name) is an array it holds (init_alpha, modes, eigs, amplitudes, t).
+// DmdBOPDMD is an object of dmd.BOPDMD: Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]. Array(name) is an array it holds (init_alpha, modes, eigs, amplitudes, t).
 type DmdBOPDMD struct{ heldFit }
 
 var metDmdBOPDMDFit = &objectMethod{name: "fit", fn: fnDmdBopdmdFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"t", rankAsGiven, false}, {"init_alpha", rankAsGiven, false}}, values: []string{"svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"}, answers: objDmdBOPDMD, keeps: []string{"modes", "eigs", "amplitudes", "t"}, replaces: []string{"t"}}
@@ -179856,7 +179889,7 @@ func (o DmdBOPDMD) GrowthRate(opts ...Option) (Outputs, error) {
 	return o.ask(metDmdBOPDMDGrowthRate, nil, opts)
 }
 
-// OdrModel is an object of infer.Model: A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal'). Array(name) is an array it holds (model).
+// OdrModel is an object of infer.Model: A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal'). Array(name) is an array it holds (model).
 type OdrModel struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -179874,7 +179907,7 @@ func (o OdrModel) LogJoint(sitesArg Array, argsArg Array, opts ...Option) (Outpu
 	return o.ask(metInferModelLogJoint, map[string][]Array{"sites": {sitesArg}, "args": {argsArg}}, opts)
 }
 
-// InferAutoNormal is an object of infer.AutoNormal: The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. Array(name) is an array it holds (guide).
+// InferAutoNormal is an object of infer.AutoNormal: The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device. Array(name) is an array it holds (guide).
 type InferAutoNormal struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its guide.
@@ -179996,7 +180029,7 @@ func (o IntegrateOdeSolution) Call(tArg Array, opts ...Option) (Outputs, error) 
 	return o.ask(metIntegrateOdeSolutionCall, map[string][]Array{"at": {tArg}}, opts)
 }
 
-// IntegrateRK45 is an object of integrate.RK45: An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Array(name) is an array it holds (t0, y, t_bound, words, counts, args, t_old, t).
+// IntegrateRK45 is an object of integrate.RK45: The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Array(name) is an array it holds (t0, y, t_bound, words, counts, args, t_old, t).
 type IntegrateRK45 struct{ heldFit }
 
 var metIntegrateRK45Step = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"}, answers: objIntegrateRK45, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
@@ -181213,7 +181246,7 @@ func (o InterpolateUnivariateSpline) Roots(opts ...Option) (Outputs, error) {
 	return o.ask(metInterpolateUnivariateSplineRoots, nil, opts)
 }
 
-// ManifoldoptProduct is an object of manifoldopt.Product: The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7. Array(name) is an array it holds (manifold).
+// ManifoldoptProduct is an object of manifoldopt.Product: The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7. Array(name) is an array it holds (manifold).
 type ManifoldoptProduct struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its manifold.
@@ -181350,7 +181383,7 @@ func (o ManifoldoptProduct) RandomTangentVector(pointArg Array, opts ...Option) 
 	return o.ask(metManifoldoptProductRandomTangentVector, map[string][]Array{"point": {pointArg}}, opts)
 }
 
-// ManifoldoptProblem is an object of manifoldopt.Problem: A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point. Array(name) is an array it holds (manifold, args).
+// ManifoldoptProblem is an object of manifoldopt.Problem: A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. The problem, which holds the manifold, the cost's program and args, is read on the host; points and vectors stay on the device. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point. Array(name) is an array it holds (manifold, args).
 type ManifoldoptProblem struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its problem.
@@ -181725,7 +181758,7 @@ func (o OptimizeLbfgsInvHessProduct) Todense(opts ...Option) (Outputs, error) {
 	return o.ask(metOptimizeLbfgsInvHessProductTodense, nil, opts)
 }
 
-// OtDaSinkhornTransport is an object of ot.da.SinkhornTransport: Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs). Array(name) is an array it holds (coupling_, xs_, xt_, beta_, alpha_).
+// OtDaSinkhornTransport is an object of ot.da.SinkhornTransport: Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs). Array(name) is an array it holds (coupling_, xs_, xt_, beta_, alpha_).
 type OtDaSinkhornTransport struct{ heldFit }
 
 var metOtDaSinkhornTransportFit = &objectMethod{name: "fit", fn: fnOtDaSinkhornTransportFit, arrays: []heldArray{{"Xs", rankAsGiven, false}, {"ys", rankAsGiven, false}, {"Xt", rankAsGiven, false}, {"yt", rankAsGiven, false}}, values: []string{"reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"}, answers: objOtDaSinkhornTransport, keeps: []string{"cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"}}
@@ -181758,7 +181791,7 @@ func (o OtDaSinkhornTransport) InverseTransform(xtArg Array, opts ...Option) (Ou
 	return o.ask(metOtDaSinkhornTransportInverseTransform, map[string][]Array{"Xt": {xtArg}}, opts)
 }
 
-// OtDaEMDTransport is an object of ot.da.EMDTransport: Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs). Array(name) is an array it holds (coupling_, xs_, xt_, beta_, alpha_).
+// OtDaEMDTransport is an object of ot.da.EMDTransport: Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs). Array(name) is an array it holds (coupling_, xs_, xt_, beta_, alpha_).
 type OtDaEMDTransport struct{ heldFit }
 
 var metOtDaEMDTransportFit = &objectMethod{name: "fit", fn: fnOtDaEmdTransportFit, arrays: []heldArray{{"Xs", rankAsGiven, false}, {"ys", rankAsGiven, false}, {"Xt", rankAsGiven, false}, {"yt", rankAsGiven, false}}, values: []string{"metric", "norm", "log", "distribution_estimation", "out_of_sample_map", "limit_max", "max_iter", "device"}, answers: objOtDaEMDTransport, keeps: []string{"cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"}}
@@ -181791,7 +181824,7 @@ func (o OtDaEMDTransport) InverseTransform(xtArg Array, opts ...Option) (Outputs
 	return o.ask(metOtDaEMDTransportInverseTransform, map[string][]Array{"Xt": {xtArg}}, opts)
 }
 
-// PceJ is an object of pce.J: The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100). Array(name) is an array it holds (joint).
+// PceJ is an object of pce.J: The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. The law is a structure, read on the host; points and uniform numbers stay on the device. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100). Array(name) is an array it holds (joint).
 type PceJ struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its joint.
@@ -181938,10 +181971,10 @@ func (o PcePolynomial) Perc(qArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metPcePolynomialPerc, map[string][]Array{"q": {qArg}}, opts)
 }
 
-// RecsysBayesianPersonalizedRanking is an object of recsys.BayesianPersonalizedRanking: A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]). Array(name) is an array it holds (user_factors, item_factors).
+// RecsysBayesianPersonalizedRanking is an object of recsys.BayesianPersonalizedRanking: A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]). Array(name) is an array it holds (user_factors, item_factors).
 type RecsysBayesianPersonalizedRanking struct{ heldFit }
 
-var metRecsysBayesianPersonalizedRankingFit = &objectMethod{name: "fit", fn: fnRecsysBprFit, arrays: []heldArray{{"user_items", rankAsGiven, false}, {"user_factors", rankAsGiven, false}, {"item_factors", rankAsGiven, false}}, values: []string{"factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "show_progress", "callback", "device"}, own: []ownValue{{"show_progress", "show_progress", false}, {"callback", "callback", false}}, answers: objRecsysBayesianPersonalizedRanking, keeps: []string{"user_factors", "item_factors"}}
+var metRecsysBayesianPersonalizedRankingFit = &objectMethod{name: "fit", fn: fnRecsysBprFit, arrays: []heldArray{{"user_items", rankAsGiven, false}, {"user_factors", rankAsGiven, false}, {"item_factors", rankAsGiven, false}}, values: []string{"factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "show_progress", "callback", "device"}, own: []ownValue{{"show_progress", "show_progress", false}, {"callback", "callback", false}}, answers: objRecsysBayesianPersonalizedRanking, keeps: []string{"user_factors", "item_factors"}}
 
 // RecsysBayesianPersonalizedRankingFitShowProgress sets show_progress: Accepted for implicit's callers: nothing is printed, whatever it says. Default: True.
 func RecsysBayesianPersonalizedRankingFitShowProgress(v bool) Option {
@@ -181977,7 +182010,7 @@ func (o RecsysBayesianPersonalizedRanking) Recommend(useridArg Array, userItemsA
 	return o.ask(metRecsysBayesianPersonalizedRankingRecommend, map[string][]Array{"userid": {useridArg}, "user_items": {userItemsArg}, "filter_items": {filterItemsArg}, "items": {itemsArg}}, opts)
 }
 
-var metRecsysBayesianPersonalizedRankingSimilarItems = &objectMethod{name: "similar_items", fn: fnRecsysSimilarItems, arrays: []heldArray{{"item_factors", rankAsGiven, false}, {"itemid", rankAsGiven, false}, {"filter_items", rankAsGiven, false}, {"items", rankAsGiven, false}}, values: []string{"N", "recalculate_item", "device"}, own: []ownValue{{"N", "N", false}, {"recalculate_item", "recalculate_item", false}}}
+var metRecsysBayesianPersonalizedRankingSimilarItems = &objectMethod{name: "similar_items", fn: fnRecsysSimilarItems, arrays: []heldArray{{"item_factors", rankAsGiven, false}, {"itemid", rankAsGiven, false}, {"filter_items", rankAsGiven, false}, {"items", rankAsGiven, false}}, values: []string{"N", "recalculate_item", "item_users", "device"}, own: []ownValue{{"N", "N", false}, {"recalculate_item", "recalculate_item", false}, {"item_users", "item_users", false}}}
 
 // RecsysBayesianPersonalizedRankingSimilarItemsN sets N: The length of a list; at most as many as there are. Default: 10.
 func RecsysBayesianPersonalizedRankingSimilarItemsN(v int64) Option { return With("N", Int(v)) }
@@ -181987,7 +182020,12 @@ func RecsysBayesianPersonalizedRankingSimilarItemsRecalculateItem(v bool) Option
 	return With("recalculate_item", Bool(v))
 }
 
-// SimilarItems, with what the object holds: The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. Its options: RecsysBayesianPersonalizedRankingSimilarItemsN, RecsysBayesianPersonalizedRankingSimilarItemsRecalculateItem.
+// RecsysBayesianPersonalizedRankingSimilarItemsItemUsers sets item_users (None: give a Value, such as Int, Float, Str, Dict or None): None only: it is what recalculate_item would read; give it to als_recalculate_item. Default: None.
+func RecsysBayesianPersonalizedRankingSimilarItemsItemUsers(v Value) Option {
+	return With("item_users", v)
+}
+
+// SimilarItems, with what the object holds: The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. Its options: RecsysBayesianPersonalizedRankingSimilarItemsN, RecsysBayesianPersonalizedRankingSimilarItemsRecalculateItem, RecsysBayesianPersonalizedRankingSimilarItemsItemUsers.
 func (o RecsysBayesianPersonalizedRanking) SimilarItems(itemidArg Array, filterItemsArg Array, itemsArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metRecsysBayesianPersonalizedRankingSimilarItems, map[string][]Array{"itemid": {itemidArg}, "filter_items": {filterItemsArg}, "items": {itemsArg}}, opts)
 }
@@ -182002,7 +182040,7 @@ func (o RecsysBayesianPersonalizedRanking) SimilarUsers(useridArg Array, filterU
 	return o.ask(metRecsysBayesianPersonalizedRankingSimilarUsers, map[string][]Array{"userid": {useridArg}, "filter_users": {filterUsersArg}, "users": {usersArg}}, opts)
 }
 
-// RecsysLogisticMatrixFactorization is an object of recsys.LogisticMatrixFactorization: A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]). Array(name) is an array it holds (user_factors, item_factors).
+// RecsysLogisticMatrixFactorization is an object of recsys.LogisticMatrixFactorization: A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]). Array(name) is an array it holds (user_factors, item_factors).
 type RecsysLogisticMatrixFactorization struct{ heldFit }
 
 var metRecsysLogisticMatrixFactorizationFit = &objectMethod{name: "fit", fn: fnRecsysLogisticMfFit, arrays: []heldArray{{"user_items", rankAsGiven, false}, {"user_factors", rankAsGiven, false}, {"item_factors", rankAsGiven, false}}, values: []string{"factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "show_progress", "callback", "device"}, own: []ownValue{{"show_progress", "show_progress", false}, {"callback", "callback", false}}, answers: objRecsysLogisticMatrixFactorization, keeps: []string{"user_factors", "item_factors"}}
@@ -182041,7 +182079,7 @@ func (o RecsysLogisticMatrixFactorization) Recommend(useridArg Array, userItemsA
 	return o.ask(metRecsysLogisticMatrixFactorizationRecommend, map[string][]Array{"userid": {useridArg}, "user_items": {userItemsArg}, "filter_items": {filterItemsArg}, "items": {itemsArg}}, opts)
 }
 
-var metRecsysLogisticMatrixFactorizationSimilarItems = &objectMethod{name: "similar_items", fn: fnRecsysSimilarItems, arrays: []heldArray{{"item_factors", rankAsGiven, false}, {"itemid", rankAsGiven, false}, {"filter_items", rankAsGiven, false}, {"items", rankAsGiven, false}}, values: []string{"N", "recalculate_item", "device"}, own: []ownValue{{"N", "N", false}, {"recalculate_item", "recalculate_item", false}}}
+var metRecsysLogisticMatrixFactorizationSimilarItems = &objectMethod{name: "similar_items", fn: fnRecsysSimilarItems, arrays: []heldArray{{"item_factors", rankAsGiven, false}, {"itemid", rankAsGiven, false}, {"filter_items", rankAsGiven, false}, {"items", rankAsGiven, false}}, values: []string{"N", "recalculate_item", "item_users", "device"}, own: []ownValue{{"N", "N", false}, {"recalculate_item", "recalculate_item", false}, {"item_users", "item_users", false}}}
 
 // RecsysLogisticMatrixFactorizationSimilarItemsN sets N: The length of a list; at most as many as there are. Default: 10.
 func RecsysLogisticMatrixFactorizationSimilarItemsN(v int64) Option { return With("N", Int(v)) }
@@ -182051,7 +182089,12 @@ func RecsysLogisticMatrixFactorizationSimilarItemsRecalculateItem(v bool) Option
 	return With("recalculate_item", Bool(v))
 }
 
-// SimilarItems, with what the object holds: The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. Its options: RecsysLogisticMatrixFactorizationSimilarItemsN, RecsysLogisticMatrixFactorizationSimilarItemsRecalculateItem.
+// RecsysLogisticMatrixFactorizationSimilarItemsItemUsers sets item_users (None: give a Value, such as Int, Float, Str, Dict or None): None only: it is what recalculate_item would read; give it to als_recalculate_item. Default: None.
+func RecsysLogisticMatrixFactorizationSimilarItemsItemUsers(v Value) Option {
+	return With("item_users", v)
+}
+
+// SimilarItems, with what the object holds: The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. Its options: RecsysLogisticMatrixFactorizationSimilarItemsN, RecsysLogisticMatrixFactorizationSimilarItemsRecalculateItem, RecsysLogisticMatrixFactorizationSimilarItemsItemUsers.
 func (o RecsysLogisticMatrixFactorization) SimilarItems(itemidArg Array, filterItemsArg Array, itemsArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metRecsysLogisticMatrixFactorizationSimilarItems, map[string][]Array{"itemid": {itemidArg}, "filter_items": {filterItemsArg}, "items": {itemsArg}}, opts)
 }
@@ -182066,7 +182109,7 @@ func (o RecsysLogisticMatrixFactorization) SimilarUsers(useridArg Array, filterU
 	return o.ask(metRecsysLogisticMatrixFactorizationSimilarUsers, map[string][]Array{"userid": {useridArg}, "filter_users": {filterUsersArg}, "users": {usersArg}}, opts)
 }
 
-// RecsysSVD is an object of recsys.SVD: A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]). Array(name) is an array it holds (user_factors, item_factors, user_biases, item_biases, global_mean).
+// RecsysSVD is an object of recsys.SVD: A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]). Array(name) is an array it holds (user_factors, item_factors, user_biases, item_biases, global_mean).
 type RecsysSVD struct{ heldFit }
 
 var metRecsysSVDFit = &objectMethod{name: "fit", fn: fnRecsysSvdFit, arrays: []heldArray{{"ratings", rankAsGiven, false}}, values: []string{"n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "device"}, answers: objRecsysSVD, keeps: []string{"global_mean", "user_factors", "item_factors", "user_biases", "item_biases"}}
@@ -182084,10 +182127,10 @@ func (o RecsysSVD) Predict(userIdsArg Array, itemIdsArg Array, opts ...Option) (
 	return o.ask(metRecsysSVDPredict, map[string][]Array{"user_ids": {userIdsArg}, "item_ids": {itemIdsArg}}, opts)
 }
 
-// RecsysSVDpp is an object of recsys.SVDpp: SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]). Array(name) is an array it holds (user_factors, item_factors, user_biases, item_biases, global_mean, user_implicit).
+// RecsysSVDpp is an object of recsys.SVDpp: SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]). Array(name) is an array it holds (user_factors, item_factors, user_biases, item_biases, global_mean, user_implicit).
 type RecsysSVDpp struct{ heldFit }
 
-var metRecsysSVDppFit = &objectMethod{name: "fit", fn: fnRecsysSvdppFit, arrays: []heldArray{{"ratings", rankAsGiven, false}}, values: []string{"n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"}, answers: objRecsysSVDpp, keeps: []string{"global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"}}
+var metRecsysSVDppFit = &objectMethod{name: "fit", fn: fnRecsysSvdppFit, arrays: []heldArray{{"ratings", rankAsGiven, false}}, values: []string{"n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"}, answers: objRecsysSVDpp, keeps: []string{"global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"}}
 
 // Fit, with what the object holds: svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. It answers another RecsysSVDpp, the changed one: this one stays as it is.
 func (o RecsysSVDpp) Fit(ratingsArg Array, opts ...Option) (RecsysSVDpp, error) {
@@ -182102,10 +182145,10 @@ func (o RecsysSVDpp) Predict(userIdsArg Array, itemIdsArg Array, opts ...Option)
 	return o.ask(metRecsysSVDppPredict, map[string][]Array{"user_ids": {userIdsArg}, "item_ids": {itemIdsArg}}, opts)
 }
 
-// RecsysFMRegression is an object of recsys.FMRegression: A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X). Array(name) is an array it holds (fields, w_, V_, w0_).
+// RecsysFMRegression is an object of recsys.FMRegression: A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMRegression(rank=4).fit(X, y).predict(X). Array(name) is an array it holds (fields, w_, V_, w0_).
 type RecsysFMRegression struct{ heldFit }
 
-var metRecsysFMRegressionFit = &objectMethod{name: "fit", fn: fnRecsysFmRegressionFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"y", rankAsGiven, false}, {"fields", rankAsGiven, false}}, values: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"}, answers: objRecsysFMRegression, keeps: []string{"w0_", "w_", "V_", "losses"}}
+var metRecsysFMRegressionFit = &objectMethod{name: "fit", fn: fnRecsysFmRegressionFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"y", rankAsGiven, false}, {"fields", rankAsGiven, false}}, values: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"}, answers: objRecsysFMRegression, keeps: []string{"w0_", "w_", "V_", "losses"}}
 
 // Fit, with what the object holds: A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. In a recording mojolearn.ops Session w0_, w_ and V_ carry gradients in a dense X and in y, through every step, V_'s first numbers held. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. It answers another RecsysFMRegression, the changed one: this one stays as it is.
 func (o RecsysFMRegression) Fit(xArg Array, yArg Array, opts ...Option) (RecsysFMRegression, error) {
@@ -182120,10 +182163,10 @@ func (o RecsysFMRegression) Predict(xArg Array, opts ...Option) (Outputs, error)
 	return o.ask(metRecsysFMRegressionPredict, map[string][]Array{"X": {xArg}}, opts)
 }
 
-// RecsysFMClassification is an object of recsys.FMClassification: A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X). Array(name) is an array it holds (fields, w_, V_, w0_).
+// RecsysFMClassification is an object of recsys.FMClassification: A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X). Array(name) is an array it holds (fields, w_, V_, w0_).
 type RecsysFMClassification struct{ heldFit }
 
-var metRecsysFMClassificationFit = &objectMethod{name: "fit", fn: fnRecsysFmClassificationFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"y", rankAsGiven, false}, {"fields", rankAsGiven, false}}, values: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"}, answers: objRecsysFMClassification, keeps: []string{"w0_", "w_", "V_", "losses"}}
+var metRecsysFMClassificationFit = &objectMethod{name: "fit", fn: fnRecsysFmClassificationFit, arrays: []heldArray{{"X", rankAsGiven, false}, {"y", rankAsGiven, false}, {"fields", rankAsGiven, false}}, values: []string{"n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"}, answers: objRecsysFMClassification, keeps: []string{"w0_", "w_", "V_", "losses"}}
 
 // Fit, with what the object holds: fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's, but that the classes have no gradient. It answers another RecsysFMClassification, the changed one: this one stays as it is.
 func (o RecsysFMClassification) Fit(xArg Array, yArg Array, opts ...Option) (RecsysFMClassification, error) {
@@ -182330,7 +182373,7 @@ func (o RlEnv) Step(statesArg Array, actionsArg Array, opts ...Option) (Outputs,
 	return o.ask(metRlEnvStep, map[string][]Array{"states": {statesArg}, "actions": {actionsArg}}, opts)
 }
 
-// RlQLearning is an object of rl.QLearning: Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy. Array(name) is an array it holds (state).
+// RlQLearning is an object of rl.QLearning: Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy. Array(name) is an array it holds (state).
 type RlQLearning struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182374,7 +182417,7 @@ func (o RlQLearning) Values(opts ...Option) (Outputs, error) {
 	return o.ask(metRlQLearningValues, nil, opts)
 }
 
-// RlSARSA is an object of rl.SARSA: SARSA over a table; observe also takes the actions taken next. Array(name) is an array it holds (state).
+// RlSARSA is an object of rl.SARSA: SARSA over a table; observe also takes the actions taken next. Its settings are read on the host at each call; its table stays on the device. Array(name) is an array it holds (state).
 type RlSARSA struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182418,7 +182461,7 @@ func (o RlSARSA) Observe(statesArg Array, actionsArg Array, rewardsArg Array, ne
 	return RlSARSA{h}, err
 }
 
-// RlExpectedSARSA is an object of rl.ExpectedSARSA: Expected SARSA over a table. Array(name) is an array it holds (state).
+// RlExpectedSARSA is an object of rl.ExpectedSARSA: Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device. Array(name) is an array it holds (state).
 type RlExpectedSARSA struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182462,7 +182505,7 @@ func (o RlExpectedSARSA) Values(opts ...Option) (Outputs, error) {
 	return o.ask(metRlExpectedSARSAValues, nil, opts)
 }
 
-// RlDQN is an object of rl.DQN: DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate(). Array(name) is an array it holds (state).
+// RlDQN is an object of rl.DQN: DQN, with double_q and dueling as parameters. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate(). Array(name) is an array it holds (state).
 type RlDQN struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182557,7 +182600,7 @@ func (o RlDQN) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlDQNStatistics, nil, opts)
 }
 
-// RlA2C is an object of rl.A2C: A2C, for numbered actions and for numbers. Array(name) is an array it holds (state).
+// RlA2C is an object of rl.A2C: A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Array(name) is an array it holds (state).
 type RlA2C struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182641,7 +182684,7 @@ func (o RlA2C) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlA2CStatistics, nil, opts)
 }
 
-// RlPPO is an object of rl.PPO: PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations). Array(name) is an array it holds (state).
+// RlPPO is an object of rl.PPO: PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations). Array(name) is an array it holds (state).
 type RlPPO struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182725,7 +182768,7 @@ func (o RlPPO) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlPPOStatistics, nil, opts)
 }
 
-// RlDDPG is an object of rl.DDPG: DDPG, for an action that is numbers between bounds. Array(name) is an array it holds (state).
+// RlDDPG is an object of rl.DDPG: DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Array(name) is an array it holds (state).
 type RlDDPG struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182820,7 +182863,7 @@ func (o RlDDPG) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlDDPGStatistics, nil, opts)
 }
 
-// RlTD3 is an object of rl.TD3: TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000). Array(name) is an array it holds (state).
+// RlTD3 is an object of rl.TD3: TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000). Array(name) is an array it holds (state).
 type RlTD3 struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -182915,7 +182958,7 @@ func (o RlTD3) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlTD3Statistics, nil, opts)
 }
 
-// RlSAC is an object of rl.SAC: SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000). Array(name) is an array it holds (state).
+// RlSAC is an object of rl.SAC: SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000). Array(name) is an array it holds (state).
 type RlSAC struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -183010,7 +183053,7 @@ func (o RlSAC) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlSACStatistics, nil, opts)
 }
 
-// RlAPG is an object of rl.APG: Analytic policy gradients: a policy trained through the environment's own programs. Array(name) is an array it holds (state).
+// RlAPG is an object of rl.APG: Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device. Array(name) is an array it holds (state).
 type RlAPG struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -183086,7 +183129,7 @@ func (o RlAPG) Statistics(opts ...Option) (Outputs, error) {
 	return o.ask(metRlAPGStatistics, nil, opts)
 }
 
-// SensitivityProblemSpec is an object of sensitivity.ProblemSpec: A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)). Array(name) is an array it holds (problem).
+// SensitivityProblemSpec is an object of sensitivity.ProblemSpec: A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. The problem is a small table, made and read on the host; the points stay on the device. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)). Array(name) is an array it holds (problem).
 type SensitivityProblemSpec struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its problem.
@@ -183906,7 +183949,7 @@ func (o SindyFeatureLibrary) GetFeatureNames(opts ...Option) (Outputs, error) {
 	return o.ask(metSindyFeatureLibraryGetFeatureNames, nil, opts)
 }
 
-// SindyDifferentiationMethod is an object of sindy.DifferentiationMethod: A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. Array(name) is an array it holds (differentiation_method).
+// SindyDifferentiationMethod is an object of sindy.DifferentiationMethod: A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device. Array(name) is an array it holds (differentiation_method).
 type SindyDifferentiationMethod struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its differentiation_method.
@@ -183953,7 +183996,7 @@ func (o SindySparseOptimizer) Fit(thetaArg Array, yArg Array, initialGuessArg Ar
 	return o.ask(metSindySparseOptimizerFit, map[string][]Array{"theta": {thetaArg}, "y": {yArg}, "initial_guess": {initialGuessArg}}, opts)
 }
 
-// SindySINDy is an object of sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Array(name) is an array it holds (optimizer, feature_library, differentiation_method, coef).
+// SindySINDy is an object of sindy.SINDy: Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations(). Array(name) is an array it holds (optimizer, feature_library, differentiation_method, coef).
 type SindySINDy struct{ heldFit }
 
 var metSindySINDyFit = &objectMethod{name: "fit", fn: fnSindyFitModel, arrays: []heldArray{{"x", rankAsGiven, false}, {"t", rankAsGiven, false}, {"x_dot", rankAsGiven, false}, {"u", rankAsGiven, false}, {"optimizer", rankAsGiven, false}, {"feature_library", rankAsGiven, false}, {"differentiation_method", rankAsGiven, false}, {"lengths", rankAsGiven, false}, {"initial_guess", rankAsGiven, false}}, values: []string{"feature_names", "t_default", "discrete_time", "device"}, own: []ownValue{{"feature_names", "feature_names", true}}, answers: objSindySINDy, keeps: []string{"coef"}, replaces: []string{"feature_names"}}
@@ -194346,7 +194389,7 @@ func (o StatsSamplingDiscreteGuideTable) SetRandomState(opts ...Option) (StatsSa
 	return StatsSamplingDiscreteGuideTable{h}, err
 }
 
-// StreamingADWIN is an object of streaming.ADWIN: An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes. Array(name) is an array it holds (state).
+// StreamingADWIN is an object of streaming.ADWIN: An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Its first record is made on the host; the record and the values then stay on the device. Example: d = ADWIN(); d.update(errors).sum() is the number of changes. Array(name) is an array it holds (state).
 type StreamingADWIN struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -194365,7 +194408,7 @@ func (o StreamingADWIN) Update(xArg Array, opts ...Option) (StreamingADWIN, erro
 	return StreamingADWIN{h}, err
 }
 
-// StreamingDDM is an object of streaming.DDM: The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Array(name) is an array it holds (state).
+// StreamingDDM is an object of streaming.DDM: The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Array(name) is an array it holds (state).
 type StreamingDDM struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -194384,7 +194427,7 @@ func (o StreamingDDM) Update(xArg Array, opts ...Option) (StreamingDDM, error) {
 	return StreamingDDM{h}, err
 }
 
-// StreamingEDDM is an object of streaming.EDDM: The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Array(name) is an array it holds (state).
+// StreamingEDDM is an object of streaming.EDDM: The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's. Array(name) is an array it holds (state).
 type StreamingEDDM struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -194403,7 +194446,7 @@ func (o StreamingEDDM) Update(xArg Array, opts ...Option) (StreamingEDDM, error)
 	return StreamingEDDM{h}, err
 }
 
-// StreamingPageHinkley is an object of streaming.PageHinkley: The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. Array(name) is an array it holds (state).
+// StreamingPageHinkley is an object of streaming.PageHinkley: The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. Array(name) is an array it holds (state).
 type StreamingPageHinkley struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -194422,7 +194465,7 @@ func (o StreamingPageHinkley) Update(xArg Array, opts ...Option) (StreamingPageH
 	return StreamingPageHinkley{h}, err
 }
 
-// StreamingKSWIN is an object of streaming.KSWIN: The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device. Array(name) is an array it holds (state).
+// StreamingKSWIN is an object of streaming.KSWIN: The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device. Array(name) is an array it holds (state).
 type StreamingKSWIN struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -194441,7 +194484,7 @@ func (o StreamingKSWIN) Update(xArg Array, opts ...Option) (StreamingKSWIN, erro
 	return StreamingKSWIN{h}, err
 }
 
-// StreamingQuantile is an object of streaming.Quantile: A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies). Array(name) is an array it holds (state).
+// StreamingQuantile is an object of streaming.Quantile: A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies). Array(name) is an array it holds (state).
 type StreamingQuantile struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its state.
@@ -194460,7 +194503,7 @@ func (o StreamingQuantile) Update(xArg Array, opts ...Option) (StreamingQuantile
 	return StreamingQuantile{h}, err
 }
 
-// StreamingHoeffdingTreeClassifier is an object of streaming.HoeffdingTreeClassifier: A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new). Array(name) is an array it holds (model).
+// StreamingHoeffdingTreeClassifier is an object of streaming.HoeffdingTreeClassifier: A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new). Array(name) is an array it holds (model).
 type StreamingHoeffdingTreeClassifier struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194532,7 +194575,7 @@ func (o StreamingHoeffdingTreeClassifier) Nodes(opts ...Option) (Outputs, error)
 	return o.ask(metStreamingHoeffdingTreeClassifierNodes, nil, opts)
 }
 
-// StreamingHoeffdingTreeRegressor is an object of streaming.HoeffdingTreeRegressor: A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. Array(name) is an array it holds (model).
+// StreamingHoeffdingTreeRegressor is an object of streaming.HoeffdingTreeRegressor: A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Array(name) is an array it holds (model).
 type StreamingHoeffdingTreeRegressor struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194590,7 +194633,7 @@ func (o StreamingHoeffdingTreeRegressor) Nodes(opts ...Option) (Outputs, error) 
 	return o.ask(metStreamingHoeffdingTreeRegressorNodes, nil, opts)
 }
 
-// StreamingHoeffdingAdaptiveTreeRegressor is an object of streaming.HoeffdingAdaptiveTreeRegressor: A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. Array(name) is an array it holds (model).
+// StreamingHoeffdingAdaptiveTreeRegressor is an object of streaming.HoeffdingAdaptiveTreeRegressor: A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Array(name) is an array it holds (model).
 type StreamingHoeffdingAdaptiveTreeRegressor struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194652,7 +194695,7 @@ func (o StreamingHoeffdingAdaptiveTreeRegressor) Nodes(opts ...Option) (Outputs,
 	return o.ask(metStreamingHoeffdingAdaptiveTreeRegressorNodes, nil, opts)
 }
 
-// StreamingARFRegressor is an object of streaming.ARFRegressor: An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Array(name) is an array it holds (model).
+// StreamingARFRegressor is an object of streaming.ARFRegressor: An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Array(name) is an array it holds (model).
 type StreamingARFRegressor struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194708,7 +194751,7 @@ func (o StreamingARFRegressor) Nodes(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingARFRegressorNodes, nil, opts)
 }
 
-// StreamingCluStream is an object of streaming.CluStream: The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights). Array(name) is an array it holds (model).
+// StreamingCluStream is an object of streaming.CluStream: The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights). Array(name) is an array it holds (model).
 type StreamingCluStream struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194756,7 +194799,7 @@ func (o StreamingCluStream) MicroClusters(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingCluStreamMicroClusters, nil, opts)
 }
 
-// StreamingDenStream is an object of streaming.DenStream: The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)). Array(name) is an array it holds (model).
+// StreamingDenStream is an object of streaming.DenStream: The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)). Array(name) is an array it holds (model).
 type StreamingDenStream struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194804,7 +194847,7 @@ func (o StreamingDenStream) MicroClusters(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingDenStreamMicroClusters, nil, opts)
 }
 
-// StreamingHoeffdingAdaptiveTreeClassifier is an object of streaming.HoeffdingAdaptiveTreeClassifier: A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. Array(name) is an array it holds (model).
+// StreamingHoeffdingAdaptiveTreeClassifier is an object of streaming.HoeffdingAdaptiveTreeClassifier: A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Array(name) is an array it holds (model).
 type StreamingHoeffdingAdaptiveTreeClassifier struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194880,7 +194923,7 @@ func (o StreamingHoeffdingAdaptiveTreeClassifier) Nodes(opts ...Option) (Outputs
 	return o.ask(metStreamingHoeffdingAdaptiveTreeClassifierNodes, nil, opts)
 }
 
-// StreamingARFClassifier is an object of streaming.ARFClassifier: An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Array(name) is an array it holds (model).
+// StreamingARFClassifier is an object of streaming.ARFClassifier: An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y). Array(name) is an array it holds (model).
 type StreamingARFClassifier struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -194950,7 +194993,7 @@ func (o StreamingARFClassifier) Nodes(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingARFClassifierNodes, nil, opts)
 }
 
-// StreamingOzaBaggingClassifier is an object of streaming.OzaBaggingClassifier: Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. Array(name) is an array it holds (model).
+// StreamingOzaBaggingClassifier is an object of streaming.OzaBaggingClassifier: Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Array(name) is an array it holds (model).
 type StreamingOzaBaggingClassifier struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -195022,7 +195065,7 @@ func (o StreamingOzaBaggingClassifier) Nodes(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingOzaBaggingClassifierNodes, nil, opts)
 }
 
-// StreamingOzaBoostingClassifier is an object of streaming.OzaBoostingClassifier: Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. Array(name) is an array it holds (model).
+// StreamingOzaBoostingClassifier is an object of streaming.OzaBoostingClassifier: Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Array(name) is an array it holds (model).
 type StreamingOzaBoostingClassifier struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.
@@ -195094,7 +195137,7 @@ func (o StreamingOzaBoostingClassifier) Nodes(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingOzaBoostingClassifierNodes, nil, opts)
 }
 
-// StreamingALMAClassifier is an object of streaming.ALMAClassifier: A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. Array(name) is an array it holds (model).
+// StreamingALMAClassifier is an object of streaming.ALMAClassifier: A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device. Array(name) is an array it holds (model).
 type StreamingALMAClassifier struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its model.

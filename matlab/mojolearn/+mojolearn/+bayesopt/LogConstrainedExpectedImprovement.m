@@ -1,5 +1,5 @@
 function o = LogConstrainedExpectedImprovement(varargin)
-%LOGCONSTRAINEDEXPECTEDIMPROVEMENT  Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints).
+%LOGCONSTRAINEDEXPECTEDIMPROVEMENT  Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints, maximize, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

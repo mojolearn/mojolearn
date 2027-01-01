@@ -1,5 +1,5 @@
 function o = EDDM(varargin)
-%EDDM  The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+%EDDM  The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
 %   s = mojolearn.streaming.EDDM(warm_start, alpha, beta, n_streams, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.update(x) is another EDDM

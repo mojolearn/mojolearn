@@ -1,6 +1,6 @@
 function o = A2C(varargin)
-%A2C  A2C, for numbered actions and for numbers.
-%   s = mojolearn.rl.A2C(env, learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
+%A2C  A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device.
+%   s = mojolearn.rl.A2C(env, learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, rms_prop_eps, use_rms_prop, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(total_timesteps) is another A2C
 %   s.observe(observations, actions, rewards, next_observations, terminated) is another A2C

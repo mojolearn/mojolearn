@@ -58,18 +58,18 @@ class BayesianPersonalizedRanking(_FittedObject):
     dtype: str
     use_gpu: None
     iterations: Int
-    verify_negative_samples: bool
     num_threads: Int
+    verify_negative_samples: bool
     random_state: Int | Estimator | None
     device: Literal["gpu", "cpu"] | None
     user_factors: NDArray
     item_factors: NDArray
-    def __init__(self, factors: Int = ..., learning_rate: Float = ..., regularization: Float = ..., dtype: str = ..., use_gpu: None = ..., iterations: Int = ..., verify_negative_samples: bool = ..., num_threads: Int = ..., random_state: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, factors: Int = ..., learning_rate: Float = ..., regularization: Float = ..., dtype: str = ..., use_gpu: None = ..., iterations: Int = ..., num_threads: Int = ..., verify_negative_samples: bool = ..., random_state: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, user_items: ArrayLike, show_progress: bool = ..., callback: None = ...) -> Self:
         """Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have."""
     def recommend(self, userid: ArrayLike | None = ..., user_items: ArrayLike | None = ..., N: Int = ..., filter_already_liked_items: bool = ..., filter_items: ArrayLike | None = ..., recalculate_user: bool = ..., items: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
         """The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's."""
-    def similar_items(self, itemid: ArrayLike | None = ..., N: Int = ..., recalculate_item: bool = ..., filter_items: ArrayLike | None = ..., items: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
+    def similar_items(self, itemid: ArrayLike | None = ..., N: Int = ..., recalculate_item: bool = ..., item_users: None = ..., filter_items: ArrayLike | None = ..., items: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
         """The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows."""
     def similar_users(self, userid: ArrayLike | None = ..., N: Int = ..., filter_users: ArrayLike | None = ..., users: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
         """The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows."""
@@ -83,6 +83,7 @@ class FMClassification(_FittedObject):
     random_state: Int | Estimator | None
     l2_reg_w: Float
     l2_reg_V: Float
+    l2_reg: Float | Int | None
     step_size: Float
     batch_size: Int | None
     fields: ArrayLike | None
@@ -92,7 +93,7 @@ class FMClassification(_FittedObject):
     w_: NDArray
     V_: NDArray
     losses: NDArray
-    def __init__(self, n_iter: Int = ..., init_stdev: Float = ..., rank: Int = ..., random_state: Int | Estimator | None = ..., l2_reg_w: Float = ..., l2_reg_V: Float = ..., step_size: Float = ..., *, batch_size: Int | None = ..., fields: ArrayLike | None = ..., calculate_training_loss: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_iter: Int = ..., init_stdev: Float = ..., rank: Int = ..., random_state: Int | Estimator | None = ..., l2_reg_w: Float = ..., l2_reg_V: Float = ..., l2_reg: Float | Int | None = ..., step_size: Float = ..., *, batch_size: Int | None = ..., fields: ArrayLike | None = ..., calculate_training_loss: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1)."""
     def predict(self, X: ArrayLike) -> NDArray:
@@ -111,6 +112,7 @@ class FMRegression(_FittedObject):
     random_state: Int | Estimator | None
     l2_reg_w: Float
     l2_reg_V: Float
+    l2_reg: Float | Int | None
     step_size: Float
     batch_size: Int | None
     fields: ArrayLike | None
@@ -120,7 +122,7 @@ class FMRegression(_FittedObject):
     w_: NDArray
     V_: NDArray
     losses: NDArray
-    def __init__(self, n_iter: Int = ..., init_stdev: Float = ..., rank: Int = ..., random_state: Int | Estimator | None = ..., l2_reg_w: Float = ..., l2_reg_V: Float = ..., step_size: Float = ..., *, batch_size: Int | None = ..., fields: ArrayLike | None = ..., calculate_training_loss: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_iter: Int = ..., init_stdev: Float = ..., rank: Int = ..., random_state: Int | Estimator | None = ..., l2_reg_w: Float = ..., l2_reg_V: Float = ..., l2_reg: Float | Int | None = ..., step_size: Float = ..., *, batch_size: Int | None = ..., fields: ArrayLike | None = ..., calculate_training_loss: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j."""
     def predict(self, X: ArrayLike) -> NDArray:
@@ -146,7 +148,7 @@ class LogisticMatrixFactorization(_FittedObject):
         """Logistic matrix factorization (Johnson 2014), what implicit's LogisticMatrixFactorization(...).fit(user_items) computes: the probability that a user likes an item is the logistic function of the product of their rows."""
     def recommend(self, userid: ArrayLike | None = ..., user_items: ArrayLike | None = ..., N: Int = ..., filter_already_liked_items: bool = ..., filter_items: ArrayLike | None = ..., recalculate_user: bool = ..., items: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
         """The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's."""
-    def similar_items(self, itemid: ArrayLike | None = ..., N: Int = ..., recalculate_item: bool = ..., filter_items: ArrayLike | None = ..., items: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
+    def similar_items(self, itemid: ArrayLike | None = ..., N: Int = ..., recalculate_item: bool = ..., item_users: None = ..., filter_items: ArrayLike | None = ..., items: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
         """The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows."""
     def similar_users(self, userid: ArrayLike | None = ..., N: Int = ..., filter_users: ArrayLike | None = ..., users: ArrayLike | None = ...) -> tuple[NDArray, NDArray]:
         """The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows."""
@@ -204,6 +206,7 @@ class SVDpp(_FittedObject):
     reg_yj: Float | None
     random_state: Int | Estimator | None
     verbose: bool
+    cache_ratings: bool
     device: Literal["gpu", "cpu"] | None
     global_mean: NDArray
     user_factors: NDArray
@@ -212,13 +215,13 @@ class SVDpp(_FittedObject):
     item_biases: NDArray
     implicit_factors: NDArray
     user_implicit: NDArray
-    def __init__(self, n_factors: Int = ..., n_epochs: Int = ..., init_mean: Float | Int = ..., init_std_dev: Float = ..., lr_all: Float = ..., reg_all: Float = ..., lr_bu: Float | None = ..., lr_bi: Float | None = ..., lr_pu: Float | None = ..., lr_qi: Float | None = ..., lr_yj: Float | None = ..., reg_bu: Float | None = ..., reg_bi: Float | None = ..., reg_pu: Float | None = ..., reg_qi: Float | None = ..., reg_yj: Float | None = ..., random_state: Int | Estimator | None = ..., verbose: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_factors: Int = ..., n_epochs: Int = ..., init_mean: Float | Int = ..., init_std_dev: Float = ..., lr_all: Float = ..., reg_all: Float = ..., lr_bu: Float | None = ..., lr_bi: Float | None = ..., lr_pu: Float | None = ..., lr_qi: Float | None = ..., lr_yj: Float | None = ..., reg_bu: Float | None = ..., reg_bi: Float | None = ..., reg_pu: Float | None = ..., reg_qi: Float | None = ..., reg_yj: Float | None = ..., random_state: Int | Estimator | None = ..., verbose: bool = ..., cache_ratings: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, ratings: ArrayLike) -> Self:
         """svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number."""
     def predict(self, user_ids: ArrayLike, item_ids: ArrayLike) -> NDArray:
         """The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part)."""
 
-def als_explain(user_items: ArrayLike, item_factors: ArrayLike, itemid: Int, N: Int = ..., regularization: Float = ..., alpha: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def als_explain(user_items: ArrayLike, item_factors: ArrayLike, itemid: Int, user_weights: None = ..., N: Int = ..., regularization: Float = ..., alpha: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms."""
 
 @overload
@@ -232,13 +235,13 @@ def als_explain_vjp(user_items: ArrayLike, item_factors: ArrayLike, itemid: Int,
     """The gradient of a number in what als_explain reads, given its gradients in total_score and contributions, the items listed held, float32."""
 
 def als_fit(user_items: ArrayLike, factors: Int = ..., regularization: Float = ..., alpha: Float = ..., dtype: str = ..., use_native: bool = ..., use_cg: bool = ..., use_gpu: None = ..., iterations: Int = ..., calculate_training_loss: bool = ..., num_threads: Int = ..., random_state: Int | Estimator | None = ..., show_progress: bool = ..., callback: None = ..., *, cg_steps: Int = ..., feedback: Literal["implicit", "explicit"] = ..., user_factors: ArrayLike | None = ..., item_factors: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-    """Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves."""
+    """Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves."""
 
 def als_recalculate_item(item_users: ArrayLike, user_factors: ArrayLike, regularization: Float = ..., alpha: Float = ..., *, feedback: Literal["implicit", "explicit"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item."""
+    """Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item."""
 
 def als_recalculate_user(user_items: ArrayLike, item_factors: ArrayLike, regularization: Float = ..., alpha: Float = ..., *, feedback: Literal["implicit", "explicit"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed."""
+    """Users' factors from the items', one half of a pass of als_fit by the exact least squares, with als_fit's weights, in the place of implicit's recalculate_user: for users that came after the fit, or whose interactions changed."""
 
 @overload
 def als_recalculate_vjp(interactions: ArrayLike, other_factors: ArrayLike, grad_factors: ArrayLike, regularization: Float = ..., alpha: Float = ..., *, feedback: Literal["implicit", "explicit"] = ..., with_grad_interactions: Literal[False], device: Literal["gpu", "cpu"] | None = ...) -> NDArray:

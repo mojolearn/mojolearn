@@ -1,5 +1,5 @@
 function varargout = get_parameters_vjp(varargin)
-%GET_PARAMETERS_VJP  The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+%GET_PARAMETERS_VJP  The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 %   [gradient] = mojolearn.rl.get_parameters_vjp(state, grad_parameters, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.

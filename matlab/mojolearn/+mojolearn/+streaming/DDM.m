@@ -1,5 +1,5 @@
 function o = DDM(varargin)
-%DDM  The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+%DDM  The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
 %   s = mojolearn.streaming.DDM(warm_start, warning_threshold, drift_threshold, n_streams, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.update(x) is another DDM

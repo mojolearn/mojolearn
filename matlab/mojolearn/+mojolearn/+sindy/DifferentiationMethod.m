@@ -1,5 +1,5 @@
 function o = DifferentiationMethod(varargin)
-%DIFFERENTIATIONMETHOD  A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.
+%DIFFERENTIATIONMETHOD  A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device.
 %   s = mojolearn.sindy.DifferentiationMethod(differentiation_method, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, t, lengths, transpose, samples)

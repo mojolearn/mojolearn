@@ -1,5 +1,5 @@
 function o = PosteriorMean(varargin)
-%POSTERIORMEAN  The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True).
+%POSTERIORMEAN  The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.PosteriorMean(model, posterior_transform, maximize, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

@@ -1,6 +1,6 @@
 function o = FMClassification(varargin)
-%FMCLASSIFICATION  A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).
-%   s = mojolearn.recsys.FMClassification(n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device, Name, Value, ...)
+%FMCLASSIFICATION  A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X).
+%   s = mojolearn.recsys.FMClassification(n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, l2_reg, step_size, batch_size, fields, calculate_training_loss, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(X, y) is another FMClassification
 %   s.predict(X)
