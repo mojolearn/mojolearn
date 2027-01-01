@@ -244,7 +244,7 @@ def _least(mut kit: LinKit, mut held: CpSweep, m: Int, v: Int, now: Int, l2: Flo
     all zeros: V's largest diagonal word says so, and the look reads the smallest of them."""
     var diagonal = kit.ew(OP_MUL, v, held.one)
     var top = kit.max_of(diagonal)
-    held.least = top if held.least < 0 else kit.ew(OP_MIN, held.least, top)
+    held.least = top if held.least < 0 else kit.ew(OP_MIN, top, held.least)  # (a top that is no number leaves it)
     var mu = kit.ew(OP_SCALE, top, scalar=CP_EPS)
     var lifted = kit.ew(OP_FMA, held.one, mu, v)
     if l2 > 0.0:

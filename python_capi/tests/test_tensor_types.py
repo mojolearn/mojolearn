@@ -38,6 +38,14 @@ def test_a_tucker_decomposition_is_a_pair_that_goes_back_as_one_argument():
     assert near(made.to_tensor()) and near(ml.tensor.tucker_to_tensor((core, factors)))
 
 
+def test_parafac2_is_a_tuple_of_three_with_a_projection_a_slice():
+    slices = [X, np.array([[0.0, 0.0], [3.0, 4.0], [0.0, 0.0]], dtype=np.float32)]
+    made = ml.tensor.parafac2(slices, 1, n_iter_max=16)
+    weights, factors, projections = made
+    assert made.weights is weights and made.projections is projections and not hasattr(made, "errors")
+    assert [f.shape for f in factors] == [(2, 1), (1, 1), (2, 1)] and [p.shape for p in projections] == [(2, 1), (3, 1)]
+
+
 def test_a_train_is_a_list_of_cores_with_to_tensor():
     made = ml.tensor.tensor_train(X, 1)
     assert isinstance(made, list) and [c.shape for c in made] == [(1, 2, 1), (1, 2, 1)]
