@@ -1,9 +1,9 @@
 diff --git a/optimize/rule_rows_optimize.mojo b/optimize/rule_rows_optimize.mojo
 --- a/optimize/rule_rows_optimize.mojo
 +++ b/optimize/rule_rows_optimize.mojo
-@@ -75,3 +75,4 @@
+@@ -80,3 +80,4 @@
      def words(name: String) raises -> String:
 -        # (`fn_solver_words` says integrate's solvers and steppers too, whose tables are these units')
-+        if name.byte_length() > 0:  # SABOTAGE w906-served-unsaid (lane w906; recut by lanes w927, w1110, w1110b, w1106j and w1268): what a solver's rule serves is left out
-+            return fn_optima_words(name) + finders_words(name) + rosenbrock_words(name) + searches_words(name)
-         return fn_solver_words(name) + fn_optima_words(name) + finders_words(name) + rosenbrock_words(name) + searches_words(name)
++        if name.byte_length() > 0:  # SABOTAGE w906-served-unsaid (lane w906; recut by lanes w927, w1110, w1110b, w1106j, w1268 and w1404): what a solver's rule serves is left out
++            return fn_optima_words(name) + finders_words(name) + rosenbrock_words(name) + searches_words(name) + robust_words(name)
+         return fn_solver_words(name) + fn_optima_words(name) + finders_words(name) + rosenbrock_words(name) + searches_words(name) + robust_words(name)
