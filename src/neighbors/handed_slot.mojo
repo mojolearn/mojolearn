@@ -30,7 +30,8 @@ from core.member_device_io import (
 from core.member_predict_dst import member_handoff_zeros
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_LABELS, XP_DEV_READ
+from core.transport_abi import XP_DEV_READ
+from core.xp_dev_codes import XP_DEV_LABELS
 
 
 @always_inline

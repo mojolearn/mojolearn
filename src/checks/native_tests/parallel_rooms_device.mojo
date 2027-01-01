@@ -57,6 +57,7 @@ from core.accelerator_target import TARGET_HAS_AMD_GPU
 from core.column_parts_device import ColumnParts, columns_cut, columns_joined, part_words_set
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_plan import device_plan_enter, device_plan_exit, device_plan_logical_set
+from core.device_room_bound import room_bound_cut, room_bound_set
 from core.device_store import DeviceStore, STORE_POOL_MIN_WORDS
 from core.driver_device_ctx import driver_process_ctx
 from core.member_abi import MEMBER_F32, MEMBER_OP_FIT, MemberMatrix
@@ -336,10 +337,18 @@ def body(unit: Int) raises:
         room_cells_set(low[unit])
         _same(_answer(unit), want, "several rooms")
         if unit > 2:
+            # (lane w1383: the rooms of a cut and a join follow the first device's free memory too: one row each)
+            room_cells_set(0)
+            room_bound_set(1)
+            _same(_answer(unit), want, "rooms of one row")
+            require(room_bound_cut() > 0, "the rooms of a cut or a join did not ask for their memory")
+            room_bound_set(0)
+            room_cells_set(low[unit])
             part_words_set(1)
             _same(_answer(unit), want, "parts too large for their devices")
     finally:
         part_words_set(0)
+        room_bound_set(0)
         room_cells_set(0)
         if ranks:
             device_plan_logical_set(0)

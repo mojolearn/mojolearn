@@ -22,7 +22,7 @@ structure Params where
   milestones : Arg := .unset
   /-- The decay factor. Default: `0.1`. -/
   gamma : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -82,7 +82,7 @@ structure Params where
   TMax : Arg := .unset
   /-- The lowest rate. Default: `0.0`. -/
   etaMin : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -147,7 +147,7 @@ structure Params where
   TMult : Arg := .unset
   /-- The lowest rate. Default: `0.0`. -/
   etaMin : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -296,7 +296,7 @@ structure Params where
   endFactor : Arg := .unset
   /-- The epochs of the change. Default: `5`. -/
   totalIters : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -362,7 +362,7 @@ structure Params where
   totalIters : Arg := .unset
   /-- The exponent. Default: `1.0`. -/
   power : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -443,7 +443,7 @@ structure Params where
   baseMomentum : Arg := .unset
   /-- The highest momentum of the cycle (the momentum at construction). Default: `0.9`. -/
   maxMomentum : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -512,7 +512,7 @@ structure Params where
   factor : Arg := .unset
   /-- The epochs the factor holds. Default: `5`. -/
   totalIters : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -575,7 +575,7 @@ structure Params where
   schedulers : Arg := .unset
   /-- The rising epochs at which the next schedule starts; one fewer than the schedules. Required. -/
   milestones : Arg := .unset
-  /-- Must be -1 (the schedule starts at its first step; resume with load_state_dict). Default: `-1`. -/
+  /-- The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict`. Default: `-1`. -/
   lastEpoch : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2507,7 +2507,7 @@ structure Params where
   mode : Arg := .unset
   /-- Number of neighbors returned by `kneighbors`. Default: `5`. -/
   nNeighbors : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
@@ -2557,7 +2557,7 @@ def getFeatureNamesOut (m : KNeighborsTransformer) (inputFeatures : Arg := .unse
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
-/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
 def execution_ (m : KNeighborsTransformer) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
@@ -2597,7 +2597,7 @@ structure Params where
   mode : Arg := .unset
   /-- Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: `1.0`. -/
   radius : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which the ball cover does not bound ('brute' compares every row under them too). `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
@@ -2647,7 +2647,7 @@ def getFeatureNamesOut (m : RadiusNeighborsTransformer) (inputFeatures : Arg := 
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
-/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
 def execution_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/

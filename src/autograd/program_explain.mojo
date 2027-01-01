@@ -8,7 +8,7 @@ NOTHING IS WORKED OUT HERE THAT ANOTHER REPORT ALREADY ANSWERS: each fact is ask
   what comes back to the host, and why       Program.validate's `check_host_crossings`, so the two reports agree
   which pass rewrites which operations       Program.validate's `check_fusion`
   a value's shape                            the program's own words: validate's reading, then vmap's (`_shape_if_said`)
-  how long a value's storage is read         the placement a run is made with (autograd/program_optimize.mojo `program_placement`)
+  the most its values hold at one time       autograd/program_memory.mojo, from the placement a run is made with
   what a function's call did                 the records Session.function_report lists (`OpsSession.function_records`)
 
 THE REPORT, a JSON object:
@@ -32,14 +32,14 @@ from core.native_json_value import (
     json_kind, json_member, json_number_equals, json_push, json_put, json_string_is, json_truthy,
 )
 from sequence.exec_trait import Exec
-from autograd.op_declared import op_is_view, OPC_EXPAND, OPL_SHARES
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram
-from autograd.program_optimize import _life, program_optimize, program_placement
+from autograd.program_memory import run_peak
+from autograd.program_optimize import program_optimize
 from autograd.program_validate import (
     ProgramValidation, _unknown_rows, check_fusion, check_host_crossings, read_default_run, read_functions, read_parameters,
+    read_shapes,
 )
-from autograd.program_vmap import _shape_if_said
 from autograd.program_walk import json_shape
 from autograd.session_parts import _json_text
 
@@ -53,51 +53,9 @@ def _value_name(p: OpsProgram, reference: Int) -> String:
     return String("node") + String(reference - p.n_in)
 
 
-def _read_shapes(p: OpsProgram, mut r: ProgramValidation):
-    """The shapes `ProgramValidation.read_values` left unknown, first to last operation."""
-    for node in range(p.n_nodes()):  # driver-loop: over the operations
-        var v = p.n_in + node
-        if r.known[v]:
-            continue
-        r._shape(p, node)  # (again: an operand's shape may be known since)
-        if r.known[v]:
-            continue
-        var found = False
-        var shape = _shape_if_said(p, node, r.shapes, r.known, r.values, found)
-        if found:
-            r.shapes[v] = shape
-            r.known[v] = True
-
-
 def _bytes_of(r: ProgramValidation, place: Int) -> Int:
     """A value's bytes: float32 or int32 words, both of four."""
     return 4 * r.shapes[place].count()
-
-
-def _peak(p: OpsProgram, r: ProgramValidation) -> Int:
-    """The most bytes the program's values hold at one time: each from the operation that makes it to the last that reads its storage
-    (`program_placement`), a view holding none of its own; -1 where a shape is not known. The parameters are the session's."""
-    var held = List[Int](length=p.n_values(), fill=0)
-    for v in range(p.n_values()):  # driver-loop: over the program's values
-        if not r.known[v]:
-            return -1
-        # (a reshape, a transpose, a detach: a value whose words are its operand's own. An expansion is kept as a copy)
-        var node = v - p.n_in
-        if (node >= 0 and _life(p, node) == OPL_SHARES and p.code[node] != OPC_EXPAND
-                and op_is_view(p.code[node], p.a_at[node + 1] - p.a_at[node])):
-            continue
-        held[v] = _bytes_of(r, v)
-    var placement = program_placement(p)
-    var now = 0
-    for k in range(p.n_in):  # driver-loop: over the program's inputs
-        now += held[k]
-    var peak = now
-    for node in range(p.n_nodes()):  # driver-loop: over the operations
-        now += held[p.n_in + node]
-        peak = max(peak, now)
-        for d in range(placement.dies_at[node], placement.dies_at[node + 1]):  # driver-loop: over the values that die there
-            now -= held[placement.dies[d]]
-    return peak
 
 
 def _listed_row(doc: JsonDoc, rows: Int, node: Int) -> Int:
@@ -160,7 +118,7 @@ def program_explain_json[E: Exec & Movable & Deinitable](
     r.read_values(p)
     read_functions(s, p, r)
     read_default_run(s, pi, r)
-    _read_shapes(p, r)
+    read_shapes(p, r)
     var doc = JsonDoc()
     var report = json_add_object(doc)
     json_put(doc, report, "device", json_add_string(doc, "gpu" if r.gpu else "cpu"))
@@ -230,8 +188,8 @@ def program_explain_json[E: Exec & Movable & Deinitable](
     for k in range(len(p.params)):  # driver-loop: over the program's parameters
         moved += 4 * p.param_shapes[k].count()
     json_put(doc, totals, "parameter_bytes", json_add_int(doc, moved))
-    var peak = _peak(p, r)
-    json_put(doc, totals, "peak_value_bytes", json_add_int(doc, peak) if peak >= 0 else json_add_null(doc))
+    var peak = run_peak(p, r.shapes, r.known)
+    json_put(doc, totals, "peak_value_bytes", json_add_int(doc, peak.values) if peak.known else json_add_null(doc))
     json_put(doc, report, "totals", totals)
     json_put(doc, report, "passes", passes)
     json_put(doc, report, "unknown", _unknown_rows(r, doc))

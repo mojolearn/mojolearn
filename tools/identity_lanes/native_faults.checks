@@ -3359,6 +3359,10 @@ checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_sta
 # w1218-fold-written-parameter (lane w1218; both columns; every build): a parameter an operation of the program may write
 # in place is taken for a constant. autograd_constant_fold case 4 FAILS (entry 0 is 2, expected 0)
 checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_written_parameter.patch
+# w1376-fold-call-unproved (lane w1376; both columns; every build): a call of a library function whose value an operation
+# that is none of the twelve float operations reads (a transpose) is taken for a constant of the fit, though nothing
+# proves that its value holds float words. autograd_constant_fold case 5 FAILS (entry 5 is 1, expected 0)
+checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1376_fold_call_unproved.patch
 # THE CONSTANTS OF ONE LOOP'S CALL (lane w1223; kept in the loop's own storage by lane w1233; both columns; the default
 # build: the fold is on). w1223-loop-constant-not-kept: autograd/program_control.mojo _loop_fold counts no kept constant,
 # so a loop's component runs as captured. autograd_loop_constants case 0 FAILS ("the body keeps 0 constants, expected 1";
@@ -3407,6 +3411,46 @@ checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1218_planne
 # whatever stride the caller gave. autograd_step_checkpoint case 2 FAILS ("the segments [first, stop)": 8 entries,
 # expected 12: the rule's stride of 5 for the caller's 3).
 checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1223_caller_stride_ignored.patch
+# WHAT A PROGRAM HOLDS, AND WHAT A BATCH MAY HOLD (lane w1377; both columns).
+# w1377-backward-gradients-uncounted: autograd/program_memory.mojo step_peak counts no gradient the backward takes.
+# program_memory_check FAILS ("a step: 40 and 24 bytes", expected 36, 44)
+checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_backward_gradients_uncounted.patch
+# w1377-too-large-taken: peak_refusal refuses what fits and takes what does not. program_memory_check FAILS ("a run that
+# fits ..." holds at 40 of 40; "a run that does not fit is refused in other words: ''")
+checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_too_large_taken.patch
+# w1377-room-ignores-free: core/device_room.mojo room_within answers what was asked whatever is free. device_room_check
+# FAILS ("512 MiB asked with 600 free", expected 300)
+checks/native_tests/device_room_check.mojo	core/sabotage/w1377_room_ignores_free.patch
+# w1377-fold-starts-again: x_neighbors/spatial_autocorr.mojo _sa_acc numbers a batch's permutations from one.
+# device_room_check FAILS ("column 7": the variance of the permutations differs between one batch and eight)
+checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1377_fold_starts_again.patch
+# (lane w1383, the audit of w1377; both columns, but where a row says GPU.)
+# w1383-gradient-counted-by-reader: step_peak counts a value's gradient buffer once for each reader. program_memory_check
+# FAILS ("a step whose values are read again: 36 and 44 bytes ... at operation 3", expected 36, 36 at 4)
+checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1383_gradient_counted_by_reader.patch
+# w1383-shuffles-fold-starts-again: x_neighbors/spatial_nhood.mojo _nh_acc numbers a batch's shuffles from one.
+# device_room_check FAILS ("the neighbourhood z-scores, value 0")
+checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1383_shuffles_fold_starts_again.patch
+# w1383-simulation-drawn-by-place: x_neighbors/spatial_ripley.mojo _rp_rand draws a simulation by its place in the batch.
+# device_room_check FAILS ("Ripley's simulations")
+checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1383_simulation_drawn_by_place.patch
+# w1383-last-batch-without-slots: x_neighbors/spatial_psort.mojo ps_replicates_across gives the last batch no second slots.
+# device_room_check FAILS ("4099 replicates, 4096 at a time: 0 of a batch", expected 3)
+checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1383_last_batch_without_slots.patch
+# w1383-arranged-by-place: x_prep/stats_nulls_run.mojo _tail_of numbers a batch's arrangements from nought.
+# device_room_batches case 2 FAILS ("byte ... in one batch and ... in several")
+checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_arranged_by_place.patch
+# w1383-drawn-by-place: simulated_lines numbers a batch's samples from nought. device_room_batches cases 0 and 1 FAIL
+checks/native_tests/device_room_batches.mojo	x_prep/sabotage/w1383_drawn_by_place.patch
+# w1383-batch-over-batch (GPU): conformal/device.mojo _cross_intervals starts every batch of test rows at the first.
+# device_room_batches_device FAILS ("case 8")
+checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_batch_over_batch.patch
+# w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
+# device_room_batches_device FAILS ("case 10")
+checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch
+# w1383-second-pass-skipped (GPU): gbdt's monotone score kernel, in a launch of one block, leaves out the first 256 candidates.
+# device_room_batches_device FAILS ("case 12")
+checks/native_tests/device_room_batches_device.mojo	gbdt/sabotage/w1383_second_pass_skipped.patch
 # w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
 # ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1

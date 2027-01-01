@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DEVICE DOOR: the device work of core/io that takes several steps of the store, done in one call of the store's entry
-(core/transport_abi.mojo XP_DEV_DOOR; the numbers and layouts are core/io/door_numbers.mojo). Compiled by the library that
+(core/xp_dev_door.mojo XP_DEV_DOOR; the numbers and layouts are core/io/door_numbers.mojo). Compiled by the library that
 owns the store and by no other, so an edit here rebuilds that one.
 
 Each body ran before in the caller's library as two or more calls through the same entry. A slot made here belongs to the

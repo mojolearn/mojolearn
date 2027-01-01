@@ -292,6 +292,8 @@ def hf_step_kernel(lb: FP, ls: IP, gc: FP, sums: FP, nf: Float32, d: Int32, p: I
                         head = (head + 1) % m
                         if count < m:
                             count += 1
+                    elif count == m:
+                        count = m - 1  # the pair not taken stands over the oldest one, which leaves (x_linear/lbfgs.mojo lb_pair)
                     sti(ls, 1, it)
                 st(lb, SC, ld(lb, SC + 3))
                 # lbfgs's loop head: max_iter, tol, the two-loop direction

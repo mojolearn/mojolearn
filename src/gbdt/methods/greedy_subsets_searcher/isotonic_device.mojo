@@ -25,8 +25,8 @@ THE SCORE LAUNCH'S GRID. A score thread pools one line at a time, at most
 one pool a leaf side: `1 << max_depth` pools of three words a thread. The
 plain launch runs `argmax_blocks` blocks of 128 threads; here the blocks are
 cut so that the scratch stays within `ISO_STACK_BYTES`, by a rule from the
-tree's size alone (`iso_score_blocks`: a depth of 6 keeps every block, a
-depth of 16 two). Fewer blocks mean each thread takes more candidates in
+tree's size (`iso_score_blocks`: a depth of 6 keeps every block, a depth of
+16 two) and by what the device has free. Fewer blocks mean each thread takes more candidates in
 turn; the candidates, their scores and the level's winner are the same.
 
 STAGING. Each of the two host lists is a field, written once a tree and
@@ -41,6 +41,7 @@ kept in an `Int` and no pointer is held in a field.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_room import device_room
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
 from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
     ISO_POOL_WORDS,
@@ -129,7 +130,12 @@ struct TIsotonicWorkspace(Movable):
         self.column_signs = column_signs.copy()
         self.max_leaves = leaves
         self.cells_cap = cap
-        self.score_blocks = iso_score_blocks(argmax_blocks, max_depth)
+        # lane w1383: fewer where the device has less free (core/device_room.mojo). The winner is the highest gain, a tie the
+        # smallest flat bin-feature, in a block and over the blocks, so it does not depend on how many there are.
+        self.score_blocks = max(1, device_room(
+            ctx, iso_score_blocks(argmax_blocks, max_depth),
+            ISO_SCORE_BLOCK * leaves * ISO_POOL_WORDS * 4,
+        ))
         self.d_cell_sign = ctx.enqueue_create_buffer[DType.int32](cap)
         self.cell_signs = List[Int32](length=cap, fill=Int32(0))
         self.fit_signs_stand = False

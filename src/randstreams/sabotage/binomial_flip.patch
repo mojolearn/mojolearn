@@ -1,8 +1,8 @@
 diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
 --- a/randstreams/stream.mojo
 +++ b/randstreams/stream.mojo
-@@ -609,7 +609,7 @@
-             if lhs <= _rs(rs_binomial_logpmf(kf, nf, p, mean, qmean, _rs(kf, mean)), lm):
+@@ -664,7 +664,7 @@
+             if lhs <= _rs(rs_binomial_logpmf(kf, nf, p, mean, qmean, _rs(kf, mean), stirl_n, log_n), lm):
                  k = kk
                  break
 -    return n - k if flip else k

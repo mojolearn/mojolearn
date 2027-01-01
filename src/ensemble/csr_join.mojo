@@ -25,7 +25,7 @@ from core.prep_entry_table import xp_transport_call
 from core.request_words import request_int
 from core.sparse_result import sparse_csr_result
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import CSR_JOIN_DENSE, CSR_JOIN_ROWS, XP_DEV_CSR_JOIN
+from core.xp_dev_sparse import CSR_JOIN_DENSE, CSR_JOIN_ROWS, XP_DEV_CSR_JOIN
 from std.memory import bitcast
 
 

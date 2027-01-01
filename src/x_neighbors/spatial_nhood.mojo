@@ -37,7 +37,7 @@ from std.memory import bitcast
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
-from x_neighbors.spatial_psort import ps_sort_pairs, PS_END, PS_FILL_REPLICATES
+from x_neighbors.spatial_psort import ps_replicates_across, ps_sort_pairs, PS_END, PS_FILL_REPLICATES
 from x_neighbors.spatial_ripley import RP_END
 from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
 from x_neighbors.spatial_par import (
@@ -683,20 +683,31 @@ struct NhoodRequest(Copyable, Movable):
     var has_libraries: Bool
 
 
-def nh_batch(n: Int, k: Int, n_perms: Int) -> Int:
-    """Replicates per batch: keys, sorted cells, labels and counts per replicate within NH_BATCH_WORDS, at least
-    one, at most n_perms (a memory bound)."""
-    var per = 4 * n + k * k
-    return max(1, min(NH_BATCH_WORDS // max(per, 1), max(n_perms, 1)))
+@always_inline
+def _nh_replicate(n: Int, k: Int) -> Int:
+    """The words of one replicate: keys, sorted cells, labels and counts."""
+    return 4 * n + k * k
 
 
-def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
-    """The whole statistic on one column (module note)."""
+def nh_most(request: NhoodRequest) -> Int:
+    """The words a batch takes at most: every replicate's, or NH_BATCH_WORDS."""
+    return min(request.n_perms * _nh_replicate(request.n, request.k), NH_BATCH_WORDS)
+
+
+def nh_batch(n: Int, k: Int, n_perms: Int, words: Int = NH_BATCH_WORDS) -> Int:
+    """Replicates per batch: as many as `words` hold (`_nh_replicate`), at least one, at most n_perms (a memory bound).
+    The counts are folded in the replicates' own order, so the answer is the same for every batch size."""
+    return max(1, min(words // max(_nh_replicate(n, k), 1), max(n_perms, 1)))
+
+
+def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_WORDS) raises:
+    """The whole statistic on one column (module note). `words`: what a batch of replicates may hold (the device's:
+    core/device_room.mojo)."""
     var n = request.n
     var kc = request.k
     var kk = kc * kc
     var nnz = request.nnz
-    var batch = nh_batch(n, kc, request.n_perms)
+    var batch = nh_batch(n, kc, request.n_perms, words)
     var lb = Lay(H_NSLOT)
     lb.i(H_IP, n + 1)
     lb.i(H_IX, nnz)
@@ -714,8 +725,8 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest) raises:
     lb.l(H_PKEY, batch * n)
     lb.l(H_SKEY, n)
     lb.l(H_SKEY2, n)
-    # the permutation sort's second slots, only where a batch sorts across the threads
-    var pairs2 = batch * n if batch < PS_FILL_REPLICATES else 1
+    # the permutation sort's second slots, for the batches that sort across the threads
+    var pairs2 = max(ps_replicates_across(batch, request.n_perms) * n, 1)
     lb.i(H_PIDX2, pairs2)
     lb.l(H_PKEY2, pairs2)
     var g = ex.alloc(lb)

@@ -16,6 +16,7 @@ _BATCH_WORDS holds, line 0 of the first one the observed arrangement; the host r
 THE COST: n^2 pairs a replicate, n^2 log n once; a replicate holds 4 n^2 words. Once per call. No state."""
 from std.memory import bitcast
 from core.d64_words import D64, ddiv, dfrom_int, dmul, dsub, D64_HALF, D64_ONE, D64_TWO, dw
+from core.device_room import session_room
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array
 from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS, resample_key
@@ -170,7 +171,9 @@ def multiscale_graphcorr_fn(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, resul
     var seed = UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "multiscale_graphcorr")
     var key = seed_words(prog, resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS))
     var lines = reps + 1
-    var batch = max(1, min(lines, _BATCH_WORDS // (4 * n * n + n)))
+    # (lane w1377: fewer where the device has less free; a replicate reads its own map alone, by its own number)
+    var per = 4 * n * n + n
+    var batch = max(1, min(lines, session_room(min(lines * per, _BATCH_WORDS), 4) // per))
     var idx = prog.work(batch * n)
     var maps = prog.work(2 * batch * n * n)
     var parent = prog.work(batch * n * n)

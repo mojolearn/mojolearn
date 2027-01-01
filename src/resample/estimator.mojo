@@ -1165,8 +1165,7 @@ def _jackknife_order_device[
         grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
     )
     var a_col = col.create_sub_buffer[DType.float32](0, n)
-    _sort_segments(ctx, a_col, sorted_col, 1, n)
-    ctx.synchronize()
+    _sort_segments(ctx, a_col, sorted_col, 1, n)  # (waits)
     _launch_order_stat_at[tpb, True](ctx, theta_i, sorted_col, n, m, q_or_prop, stat)
     ctx.synchronize()
     _ = a_col^
@@ -1217,14 +1216,14 @@ def point_estimate_host(
     unpinned loop because `basic_interval` reflects the whole interval
     through it: a last bit here moves both endpoints.
     """
-    var a = List[Float32]()
-    var b = List[Float32]()
+    var a = List[Float32](capacity=n)
     for i in range(n):
         a.append(ftz(x[i * n_features]))
-        if n_features > 1:
-            b.append(ftz(x[i * n_features + 1]))
-        else:
-            b.append(Float32(0.0))
+    var b = List[Float32]()  # the second column, of a statistic that reads one
+    if stat_columns_needed(stat) > 1:
+        b.reserve(n)
+        for i in range(n):
+            b.append(ftz(x[i * n_features + 1]) if n_features > 1 else Float32(0.0))
 
     if stat == STAT_MEAN:
         return _mean_of_sum(host_tree_sum(a, n), n)
@@ -1235,7 +1234,7 @@ def point_estimate_host(
         )
     if stat == STAT_STD:
         var m = _mean_of_sum(host_tree_sum(a, n), n)
-        var sq = List[Float32]()
+        var sq = List[Float32](capacity=n)
         for i in range(n):
             var d = ftz(a[i] - m)
             sq.append(ftz(identical_mul(d, d)))
@@ -1385,31 +1384,38 @@ def _sort_segments(
     ordering on a planted distribution and REPORTS the stability against a
     host stable sort rather than claiming a gate it cannot have.
     """
-    var total = n_segments * seg_size
-    var blocks_wide = ceildiv(seg_size, SORT_BLOCK)
-    var work_a = ctx.enqueue_create_buffer[DType.uint32](total)
-    var work_b = ctx.enqueue_create_buffer[DType.uint32](total)
-    var offsets = ctx.enqueue_create_buffer[DType.int32](total)
-    var block_sums = ctx.enqueue_create_buffer[DType.int32](
-        n_segments * blocks_wide
-    )
+    var w = _SortWords(ctx, n_segments, seg_size)
+    _enqueue_sort(ctx, src, dst, n_segments, seg_size, w)
     ctx.synchronize()
-    segmented_sort_keys_f32(
-        ctx,
-        n_segments,
-        seg_size,
-        src,
-        dst,
-        work_a,
-        work_b,
-        offsets,
-        block_sums,
-    )
-    ctx.synchronize()
-    _ = work_a^
-    _ = work_b^
-    _ = offsets^
-    _ = block_sums^
+    _ = w^
+
+
+struct _SortWords(Movable):
+    """The four temporaries of one segmented sort of at most `n_segments` runs of `seg_size` keys. A caller that sorts many
+    batches makes them once; it names them again past the wait behind its last launch."""
+    var work_a: DeviceBuffer[DType.uint32]
+    var work_b: DeviceBuffer[DType.uint32]
+    var offsets: DeviceBuffer[DType.int32]
+    var block_sums: DeviceBuffer[DType.int32]
+
+    def __init__(out self, ctx: DeviceContext, n_segments: Int, seg_size: Int) raises:
+        var total = max(n_segments * seg_size, 1)
+        self.work_a = ctx.enqueue_create_buffer[DType.uint32](total)
+        self.work_b = ctx.enqueue_create_buffer[DType.uint32](total)
+        self.offsets = ctx.enqueue_create_buffer[DType.int32](total)
+        self.block_sums = ctx.enqueue_create_buffer[DType.int32](max(n_segments * ceildiv(seg_size, SORT_BLOCK), 1))
+
+
+def _enqueue_sort(
+    ctx: DeviceContext,
+    mut src: DeviceBuffer[DType.float32],
+    mut dst: DeviceBuffer[DType.float32],
+    n_segments: Int,
+    seg_size: Int,
+    mut w: _SortWords,
+) raises:
+    """`_sort_segments` in temporaries the caller holds: enqueued, not waited for."""
+    segmented_sort_keys_f32(ctx, n_segments, seg_size, src, dst, w.work_a, w.work_b, w.offsets, w.block_sums)
 
 
 # ===========================================================================
@@ -1519,7 +1525,10 @@ def _bootstrap_theta(
         var cap = per * n
         var vals = ctx.enqueue_create_buffer[DType.float32](max(cap, 1))
         var svals = ctx.enqueue_create_buffer[DType.float32](max(cap, 1))
-        ctx.synchronize()
+        # the sort's temporaries once for all chunks, and one wait behind the last one: a chunk's launches follow the one's
+        # before in the queue, and nothing of a chunk is read on the host
+        var words = _SortWords(ctx, per, n)
+        var parts = List[DeviceBuffer[DType.float32]]()  # the chunks' views of theta, alive past that wait
         var done = 0
         while done < n_resamples:  # driver-loop: over replicate chunks (the memory bound), a few launches each
             var cnt = min(per, n_resamples - done)
@@ -1541,8 +1550,7 @@ def _bootstrap_theta(
             )
             _ = vals.unsafe_ptr()
             _ = dx.unsafe_ptr()
-            ctx.synchronize()
-            _sort_segments(ctx, vals, svals, cnt, n)
+            _enqueue_sort(ctx, vals, svals, cnt, n, words)
             if tpb == 256:
                 _launch_order_stat_at[256](
                     ctx, part, svals, cnt, n, q_or_prop, statistic
@@ -1560,11 +1568,13 @@ def _bootstrap_theta(
                     "bootstrap: threads-per-block must be 64, 128 or 256; got "
                     + String(tpb)
                 )
-            ctx.synchronize()
-            _ = part^
+            parts.append(part^)
             done += cnt
+        ctx.synchronize()
         _ = vals^
         _ = svals^
+        _ = words^
+        _ = len(parts)
     else:
         # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_ONE_FOLD (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1; code
         # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_ONE_FOLD.patch.

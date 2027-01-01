@@ -116,7 +116,6 @@ from x_decomp.matrix_norm_run import (
     NORM_ORD_NONE, NORM_ORD_NUMBER, norm_reduce_into, norm_svd_values, matrix_ord_ok, matrix_norms,
     matrix_norms_there,
 )
-from x_decomp.ill_conditioned import ill_conditioned_notice, ill_conditioned_told
 from x_decomp.chol_told import chol_told_solve
 from x_decomp.lu_told import lu_told_solve
 from x_decomp.norm_cell import NORM_MAXABS
@@ -335,6 +334,35 @@ def _singular_notice(mut fields: List[ResultArray], singular: Int):
     if singular == 0:
         return
     var texts: List[String] = [_singular_text(singular)]
+    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_LINALG]
+    result_notices_append(fields, texts, categories)
+
+
+# ---- SciPy's LinAlgWarning of an ill-conditioned system (linalg.solve, linalg.inv): said of a matrix whose reciprocal
+# condition number in the 1-norm, 1 / (|A| |A^-1|), is under float32's epsilon, what the solve computes in. Both estimate
+# |A^-1| with the factor they have, whatever assume_a is: the LU (x_decomp/lu_told.mojo), or the Cholesky factor for 'pos'
+# (x_decomp/chol_told.mojo), as SciPy does by LAPACK's gecon and pocon. A is what assume_a reads of the array. Once per
+# call, after its systems are solved.
+comptime _ILL_CONDITIONED = Float64(1.1920928955078125e-07)  # 2^-23
+
+
+def ill_conditioned_told(mut told: List[String], item: Int, rcond: Float64):
+    """What is said of matrix `item` of the stack, added to `told`; nothing of a sound one."""
+    if rcond < _ILL_CONDITIONED:
+        told.append("slice " + String(item) + " has rcond = " + String(rcond))
+
+
+def ill_conditioned_notice(mut fields: List[ResultArray], found: List[String]):
+    """One warning a call, naming each ill-conditioned matrix of the stack."""
+    if len(found) == 0:
+        return
+    var text = String("An ill-conditioned matrix detected: ")
+    for k in range(len(found)):  # small-loop(the matrices warned of)
+        if k > 0:
+            text += ","
+        text += found[k]
+    text += "."
+    var texts: List[String] = [text^]
     var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_LINALG]
     result_notices_append(fields, texts, categories)
 
@@ -866,7 +894,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     var scratch = List[Float32](length=cells if structured or assume == _ASSUME_POS else 1, fill=Float32(0))
     var scratch_at = Int(scratch.unsafe_ptr())
     var singular_slices = String("")
-    var told = List[String]()  # (the ill-conditioned matrices: x_decomp/ill_conditioned.mojo)
+    var told = List[String]()  # (the ill-conditioned matrices: `ill_conditioned_told`)
     var rcond = 1.0
     for m in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
         var src = a[unsafe_offset=_A_IN0] + _item_index(m, out_batch, a_batch) * cells * 4
@@ -1600,7 +1628,7 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
     var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
     var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
-    var told = List[String]()  # (the ill-conditioned matrices: x_decomp/ill_conditioned.mojo)
+    var told = List[String]()  # (the ill-conditioned matrices: `ill_conditioned_told`)
     var rcond = 1.0
     if count > 0 and not finite:
         # check_finite=False with an infinity or NaN: the answer is NaN (the GPU route refuses what the host factor

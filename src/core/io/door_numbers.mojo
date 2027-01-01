@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE DEVICE DOOR's numbers: the first integer of an XP_DEV_DOOR call (core/transport_abi.mojo) names the work, which
+"""THE DEVICE DOOR's numbers: the first integer of an XP_DEV_DOOR call (core/xp_dev_door.mojo) names the work, which
 x_prep/device_door.mojo does in the library that owns the store. A leaf: it imports nothing.
 
     number                addresses                                   integers after the number         answer

@@ -3,7 +3,7 @@ function varargout = is_valid_im(varargin)
 %   [valid] = mojolearn.cluster.hierarchy.is_valid_im(R, warning, throw, name, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     R: an array (F64). The matrix to test.
-%     warning: Give a warning for each condition the matrix breaks (bool, default false).
+%     warning: Give a ClusterWarning for each condition the matrix breaks (bool, default false).
 %     throw: Raise ValueError for the first condition the matrix breaks, instead of answering False (bool, default false).
 %     name: What the messages call the matrix (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

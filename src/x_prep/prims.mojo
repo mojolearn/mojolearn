@@ -899,8 +899,9 @@ def code_counts_unit(t: Int, f: FP, q: IP):
     var d = p(q, 2)
     var c = t
     var base = p(q, 4) + c * p(q, 3)
+    var col = p(q, 0) + c
     for i in range(n):
-        var code = Int(ld(f, p(q, 0) + i * d + c))
+        var code = Int(ld(f, col + i * d))
         if code >= 0:
             sti(f, base + code, ldi(f, base + code) + 1)
 
@@ -1041,8 +1042,10 @@ def unique_inverse_unit(t: Int, f: FP, q: IP):
     var d = p(q, 2)
     var base = p(q, 3)+t*n
     var count = Int(ld(f, p(q, 4)+t))
+    var xcol = p(q, 5)+t
+    var ccol = p(q, 6)+t
     for row in range(n):
-        var value = canon(ftz(raw(f, p(q, 5)+row*d+t)))
+        var value = canon(ftz(raw(f, xcol+row*d)))
         var wanted = key(value)
         var lo = 0
         var hi = count
@@ -1053,7 +1056,7 @@ def unique_inverse_unit(t: Int, f: FP, q: IP):
             else:
                 hi = mid
         var code = lo if lo < count and key(raw(f, base+lo)) == wanted else -1
-        st(f, p(q, 6)+row*d+t, Float32(code))
+        st(f, ccol+row*d, Float32(code))
 
 
 # C04: consumer centering/scale seam is exactly center_rows_unit's stored

@@ -75,9 +75,10 @@ struct _Sorted(Movable):
     var x: List[Float32]
     var s: List[Float32]
 
-    def __init__(out self):
-        self.x = List[Float32]()
-        self.s = List[Float32]()
+    def __init__(out self, room: Int):
+        """None yet, room for `room`."""
+        self.x = List[Float32](capacity=room)
+        self.s = List[Float32](capacity=room)
 
 
 @always_inline
@@ -195,7 +196,7 @@ def _cd_column(f: FP, n: Int, zb: Int, zs: Int, sb: Int, lb: Int, ls: Int, cb: I
         lcnt.append(Int(ld(f, cb + l)))
     var order = _order(xs)
     # every point of a class with more than one member, by value
-    var all_ = _Sorted()
+    var all_ = _Sorted(n)
     # per class, its points by value (a stable counting split of `order`)
     var start = List[Int](length=nlab + 1, fill=0)
     for j in range(n):
@@ -203,7 +204,7 @@ def _cd_column(f: FP, n: Int, zb: Int, zs: Int, sb: Int, lb: Int, ls: Int, cb: I
     for l in range(nlab):
         start[l + 1] += start[l]
     var fill = start.copy()
-    var byc = _Sorted()
+    var byc = _Sorted(0)
     byc.x = List[Float32](length=n, fill=Float32(0))
     byc.s = List[Float32](length=n, fill=Float32(0))
     var pos = List[Int](length=n, fill=0)
@@ -314,7 +315,7 @@ def _cc_column(f: FP, q: IP, c: Int, ys: _Sorted, ysx: List[Float32], yss: List[
         xs.append(x)
         sx.append(s)
     var order = _order(xs)
-    var ax = _Sorted()
+    var ax = _Sorted(n)
     var ay = List[Float32](capacity=n)
     var asy = List[Float32](capacity=n)
     var pos = List[Int](length=n, fill=0)
@@ -387,7 +388,7 @@ def mi_cc_host_stage(total: Int, f: FP, q: IP):
             yfinite = False
         ysx.append(y)
         yss.append(s)
-    var ys = _Sorted()
+    var ys = _Sorted(n if yfinite else 0)
     if yfinite:
         var order = _order(ysx)
         for r in range(n):

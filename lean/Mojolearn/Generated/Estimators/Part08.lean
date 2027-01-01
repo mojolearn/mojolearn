@@ -152,7 +152,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: `none`. -/
   optimizerOptions : Arg := .unset
-  /-- Unused by this model; accepted for a common signature. Default: `"tanh"`. -/
+  /-- Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: `"tanh"`. -/
   nonlinearity : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -283,7 +283,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: `none`. -/
   optimizerOptions : Arg := .unset
-  /-- Unused by this model; accepted for a common signature. Default: `"tanh"`. -/
+  /-- Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: `"tanh"`. -/
   nonlinearity : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -424,7 +424,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: `none`. -/
   optimizerOptions : Arg := .unset
-  /-- Unused by this model; accepted for a common signature. Default: `"tanh"`. -/
+  /-- Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: `"tanh"`. -/
   nonlinearity : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -555,7 +555,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Default: `none`. -/
   optimizerOptions : Arg := .unset
-  /-- Unused by this model; accepted for a common signature. Default: `"tanh"`. -/
+  /-- Must be 'tanh': this layer's activations are fixed. `RNNRegressor` and `RNNClassifier` take 'relu'. Default: `"tanh"`. -/
   nonlinearity : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -950,7 +950,7 @@ namespace SGDClassifier
 
 /-- The parameters of `SGDClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The loss; 'log_loss' also gives `predict_proba`. One of: "hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron". Default: `"hinge"`. -/
+  /-- The loss; 'log_loss' also gives `predict_proba`. The regression losses 'squared_error', 'huber', 'epsilon_insensitive' and 'squared_epsilon_insensitive' are fitted to the targets 1 and -1. One of: "hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron", "squared_error", "huber", "epsilon_insensitive", "squared_epsilon_insensitive". Default: `"hinge"`. -/
   loss : Arg := .unset
   /-- The regularization term. One of: "l2", "l1", "elasticnet". Default: `"l2"`. -/
   penalty : Arg := .unset
@@ -966,11 +966,11 @@ structure Params where
   tol : Arg := .unset
   /-- Whether to shuffle the rows each epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: `0`. -/
   verbose : Arg := .unset
-  /-- The width of the insensitive zone of the epsilon losses. Default: `0.1`. -/
+  /-- The width of the insensitive zone of the losses 'epsilon_insensitive' and 'squared_epsilon_insensitive' and the threshold of 'huber'; the other losses have none. Default: `0.1`. -/
   epsilon : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -1098,7 +1098,7 @@ structure Params where
   tol : Arg := .unset
   /-- Whether to shuffle the rows each epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: `0`. -/
   verbose : Arg := .unset
   /-- The width of the insensitive zone of the epsilon losses and Huber's threshold. Default: `0.1`. -/
   epsilon : Arg := .unset
@@ -1209,11 +1209,11 @@ structure Params where
   tol : Arg := .unset
   /-- Whether to shuffle the rows each epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: `0`. -/
   verbose : Arg := .unset
   /-- The constant learning rate. Default: `1.0`. -/
   eta0 : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
   randomState : Arg := .unset
@@ -1325,11 +1325,11 @@ structure Params where
   nIterNoChange : Arg := .unset
   /-- Whether to shuffle the rows each epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: `0`. -/
   verbose : Arg := .unset
   /-- 'hinge' is PA-I, 'squared_hinge' PA-II. One of: "hinge", "squared_hinge". Default: `"hinge"`. -/
   loss : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -1437,7 +1437,7 @@ structure Params where
   nIterNoChange : Arg := .unset
   /-- Whether to shuffle the rows each epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: `0`. -/
   verbose : Arg := .unset
   /-- 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II. One of: "epsilon_insensitive", "squared_epsilon_insensitive". Default: `"epsilon_insensitive"`. -/
   loss : Arg := .unset
@@ -1534,7 +1534,7 @@ structure Params where
   tol : Arg := .unset
   /-- Whether to shuffle the rows each epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value. Default: `0`. -/
   verbose : Arg := .unset
   /-- The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset

@@ -98,15 +98,17 @@ def sc_mlogit_row_unit(i: Int, x: ScF, y: ScI, beta: ScF, weights: ScF, pf: Int,
         row.store(at + 2 + j, eta)
         if eta > top:
             top = eta
+    var own = row.load(at + 1 + yi) if yi > 0 else Float32(0)
     var total = expf(sub(Float32(0), top))
     for j in range(J):
-        total = add(total, expf(sub(row.load(at + 2 + j), top)))
+        var share = expf(sub(row.load(at + 2 + j), top))
+        row.store(at + 2 + j, share)  # (in eta's place: its probability is over the total below)
+        total = add(total, share)
     var w = ftz(_Words(weights).load(yi))
-    var own = row.load(at + 1 + yi) if yi > 0 else Float32(0)
     row.store(at, w)
     row.store(at + 1, mul(w, sub(sub(own, top), logf(total))))
     for j in range(J):
-        var p = div(expf(sub(row.load(at + 2 + j), top)), total)
+        var p = div(row.load(at + 2 + j), total)
         row.store(at + 2 + j, p)
         row.store(at + 2 + J + j, mul(w, sub(Float32(1) if yi == j + 1 else Float32(0), p)))
 

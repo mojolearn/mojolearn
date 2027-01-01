@@ -27,7 +27,7 @@ from core.d64_words import (
 from odr.words import (
     CK_BEARS, CK_WEIGHTS, NU_ALPHA, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_DIFFER, OC_FLAGS, OC_JOIN, OC_LEAF, OC_MATRIX, OC_NORMS,
     OC_PLUS, OC_QUOTIENTS, OC_SCALE, OC_SLOPES, OC_SPAN, OC_SUM, OC_TRIAL, OC_VALUES, OC_WEIGHT, ODR_DEPENDENT, ODR_JOIN, ODR_RUN, OH_ARGS, OH_F, OH_FB,
-    OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP, OH_LE, OH_LE_STEP, OH_M, OH_N, OH_NARGS, OH_NUM, OH_OUT, OH_P, OH_Q, OH_S, OH_S2, OH_SB, OH_SD,
+    OH_FD, OH_FD_STEP, OH_KEPT, OH_LD, OH_LD_STEP, OH_LE, OH_LE_STEP, OH_M, OH_N, OH_NARGS, OH_NUM, OH_OUT, OH_P, OH_Q, OH_S, OH_S2, OH_SB, OH_SD,
     OH_SD_STEP, OH_SUMS, OH_T, OH_T2, OH_TRI, OH_V, OH_X, OH_Y, OU_CROSS, OU_DEFICIENT, OU_SIZE, OU_STEP, WF_DIAGONAL, WF_DIAGONALS,
     WF_MATRIX, WF_NONE, WF_NUMBER, WF_POINTS, WK_COVARIANCE, WK_DEVIATION, tri_at, tri_words,
 )
@@ -444,15 +444,15 @@ def _sum(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def odr_slots(p: Int, q: Int, m: Int) -> Int:
-    """The words `_reduced` takes: the rows, K, G, E, C, d and one vector."""
-    return q * (p + 1) + 2 * q * m + m * m + q * q + 2 * m + q
+def odr_kept(p: Int, q: Int, m: Int) -> Int:
+    """The words an observation's elimination is kept in: the rows, K, G, E, C and d."""
+    return q * (p + 1) + 2 * q * m + m * m + q * q + m
 
 
 @always_inline
-def _reduced(i: Int, second: Bool, w: PW, scr: PW, eps: Int, delta: Int):
+def _reduced(i: Int, w: PW, scr: PW, own: PW, eps: Int, delta: Int):
     """The module note's elimination at observation i: its q rows of p + 1 words at scr[0], then K, G, E (factored), C (factored) and d.
-    `second`: for the right-hand side D^2 (the step)."""
+    own: m words."""
     var p = oh(w, OH_P)
     var q = oh(w, OH_Q)
     var m = oh(w, OH_M)
@@ -462,7 +462,6 @@ def _reduced(i: Int, second: Bool, w: PW, scr: PW, eps: Int, delta: Int):
     var ee = gg + q * m
     var cc = ee + m * m
     var dd = cc + q * q
-    var y = dd + m
     var le = w.unsafe_offset(oh(w, OH_LE) + i * oh(w, OH_LE_STEP))
     var ld = w.unsafe_offset(oh(w, OH_LD) + i * oh(w, OH_LD_STEP))
     var fb = w.unsafe_offset(oh(w, OH_FB))
@@ -484,10 +483,9 @@ def _reduced(i: Int, second: Bool, w: PW, scr: PW, eps: Int, delta: Int):
                 for b in range(q):  # the response
                     s = _sum_in(s, le[unsafe_offset=b * q + r], v[unsafe_offset=b * m + c])
             scr[unsafe_offset=kk + r * m + c] = s
-        scr[unsafe_offset=r * wide + p] = D64_ZERO if second else _turned(le, q, r, w.unsafe_offset(eps + i * q))
-    if not second:
-        for c in range(m):  # L_d' delta
-            scr[unsafe_offset=y + c] = _turned(ld, m, c, w.unsafe_offset(delta + i * m))
+        scr[unsafe_offset=r * wide + p] = _turned(le, q, r, w.unsafe_offset(eps + i * q))
+    for c in range(m):  # L_d' delta
+        own[unsafe_offset=c] = _turned(ld, m, c, w.unsafe_offset(delta + i * m))
     for r in range(m):  # E and d; a correction that is held is an equation of its own, t = 0
         var free = fd[unsafe_offset=r] != UInt64(0)
         for c in range(r + 1):  # the lower triangle
@@ -499,11 +497,8 @@ def _reduced(i: Int, second: Bool, w: PW, scr: PW, eps: Int, delta: Int):
             scr[unsafe_offset=ee + r * m + c] = s
         var d = D64_ZERO
         if free:
-            if second:
-                d = dneg(dmul(dmul(scale[unsafe_offset=r], scale[unsafe_offset=r]), w[unsafe_offset=oh(w, OH_T) + i * m + r]))
-            else:
-                for b in range(m):  # the factor's columns
-                    d = _sum_in(d, ld[unsafe_offset=r * m + b], scr[unsafe_offset=y + b])
+            for b in range(m):  # the factor's columns
+                d = _sum_in(d, ld[unsafe_offset=r * m + b], own[unsafe_offset=b])
         scr[unsafe_offset=dd + r] = d
     _ = chol_factor_d64(scr, ee, ee, m)  # (definite: Wd is, by OC_CHECK)
     for r in range(q):  # G, a row a solve
@@ -522,6 +517,31 @@ def _reduced(i: Int, second: Bool, w: PW, scr: PW, eps: Int, delta: Int):
     _ = chol_factor_d64(scr, cc, cc, q)
     for c in range(wide):  # R^-1 of every column
         chol_forward_d64(scr, cc, q, scr, c, wide, c, wide)
+
+
+@always_inline
+def _reduced_again(i: Int, w: PW, scr: PW):
+    """What `_reduced` left at scr[0] for the right-hand side D^2 (the step) at the same alpha: d and the rows' last column, all that differs."""
+    var p = oh(w, OH_P)
+    var q = oh(w, OH_Q)
+    var m = oh(w, OH_M)
+    var wide = p + 1
+    var gg = q * wide + q * m
+    var cc = gg + q * m + m * m
+    var dd = cc + q * q
+    var fd = w.unsafe_offset(oh(w, OH_FD) + i * oh(w, OH_FD_STEP))
+    var scale = w.unsafe_offset(oh(w, OH_SD) + i * oh(w, OH_SD_STEP))
+    for r in range(m):  # d
+        var d = D64_ZERO
+        if fd[unsafe_offset=r] != UInt64(0):
+            d = dneg(dmul(dmul(scale[unsafe_offset=r], scale[unsafe_offset=r]), w[unsafe_offset=oh(w, OH_T) + i * m + r]))
+        scr[unsafe_offset=dd + r] = d
+    for r in range(q):  # what d takes from a right-hand side of 0
+        var t = D64_ZERO
+        for j in range(m):  # x's numbers
+            t = trsm_term_d64(scr[unsafe_offset=gg + r * m + j], scr[unsafe_offset=dd + j], t)
+        scr[unsafe_offset=r * wide + p] = t
+    chol_forward_d64(scr, cc, q, scr, p, wide, p, wide)
 
 
 @always_inline
@@ -545,16 +565,24 @@ def _turn_in(tri: PW, row: PW, first: Int, p: Int):
 
 @always_inline
 def _leaf(u: Int, a: QuadArgs, w: PW, scr: PW):
-    """OC_LEAF. Run u's reduced rows as its triangle: i1 delta, i2 eps, i3 the second right-hand side."""
+    """OC_LEAF. Run u's reduced rows as its triangle: i1 delta, i2 eps, i3 the second right-hand side, for the alpha of the launch before. The
+    eliminations are kept (OH_KEPT): every factor of them is the same for both right-hand sides and for OC_BACK. scr: max(m, p + 1) words."""
     var p = oh(w, OH_P)
     var q = oh(w, OH_Q)
+    var each = odr_kept(p, q, oh(w, OH_M))
     var tri = w.unsafe_offset(oh(w, OH_TRI) + u * tri_words(p))
     for e in range(tri_words(p)):  # an empty triangle
         tri[unsafe_offset=e] = D64_ZERO
     for i in range(u * ODR_RUN, min((u + 1) * ODR_RUN, oh(w, OH_N))):  # the run
-        _reduced(i, a.i3 != 0, w, scr, a.i2, a.i1)
-        for r in range(q):  # the observation's rows
-            _turn_in(tri, scr.unsafe_offset(r * (p + 1)), 0, p)
+        var kept = w.unsafe_offset(oh(w, OH_KEPT) + i * each)
+        if a.i3 != 0:
+            _reduced_again(i, w, kept)
+        else:
+            _reduced(i, w, kept, scr, a.i2, a.i1)
+        for r in range(q):  # the observation's rows, which the rotations use up
+            for c in range(p + 1):  # the row
+                scr[unsafe_offset=c] = kept[unsafe_offset=r * (p + 1) + c]
+            _turn_in(tri, scr, 0, p)
 
 
 @always_inline
@@ -657,36 +685,36 @@ def _core(a: QuadArgs, w: PW, scr: PW):
 
 @always_inline
 def _back(i: Int, a: QuadArgs, w: PW, scr: PW):
-    """OC_BACK. Observation i's part of the step (OC_CORE's i3)."""
+    """OC_BACK. Observation i's part of the step (OC_CORE's i3), by the elimination that OC_LEAF kept of it. scr: m + q words."""
     var p = oh(w, OH_P)
     var q = oh(w, OH_Q)
     var m = oh(w, OH_M)
     var second = a.i3 != 0
-    _reduced(i, second, w, scr, a.i2, a.i1)
+    var kept = w.unsafe_offset(oh(w, OH_KEPT) + i * odr_kept(p, q, m))
     var wide = p + 1
     var kk = q * wide
     var ee = kk + 2 * q * m
     var cc = ee + m * m
     var dd = cc + q * q
-    var y = dd + m
+    var y = m
     var s = w.unsafe_offset(oh(w, OH_S2) if second else oh(w, OH_S))
     var t = w.unsafe_offset((oh(w, OH_T2) if second else oh(w, OH_T)) + i * m)
     var fd = w.unsafe_offset(oh(w, OH_FD) + i * oh(w, OH_FD_STEP))
     for r in range(q):  # the rows at s
-        var v = scr[unsafe_offset=r * wide + p]
+        var v = kept[unsafe_offset=r * wide + p]
         for c in range(p):  # the parameters
-            v = _sum_in(v, scr[unsafe_offset=r * wide + c], s[unsafe_offset=c])
+            v = _sum_in(v, kept[unsafe_offset=r * wide + c], s[unsafe_offset=c])
         scr[unsafe_offset=y + r] = v
-    chol_backward_d64(scr, cc, q, scr, y, 1, y, 1)
+    chol_backward_d64(kept, cc, q, scr, y, 1, y, 1)
     for j in range(m):  # d + K' of it
-        var v = scr[unsafe_offset=dd + j]
+        var v = kept[unsafe_offset=dd + j]
         for r in range(q):  # the rows
-            v = _sum_in(v, scr[unsafe_offset=kk + r * m + j], scr[unsafe_offset=y + r])
-        scr[unsafe_offset=dd + j] = v
-    chol_forward_d64(scr, ee, m, scr, dd, 1, dd, 1)
-    chol_backward_d64(scr, ee, m, scr, dd, 1, dd, 1)
+            v = _sum_in(v, kept[unsafe_offset=kk + r * m + j], scr[unsafe_offset=y + r])
+        scr[unsafe_offset=j] = v
+    chol_forward_d64(kept, ee, m, scr, 0, 1, 0, 1)
+    chol_backward_d64(kept, ee, m, scr, 0, 1, 0, 1)
     for j in range(m):  # x's numbers
-        t[unsafe_offset=j] = dneg(scr[unsafe_offset=dd + j]) if fd[unsafe_offset=j] != UInt64(0) else D64_ZERO
+        t[unsafe_offset=j] = dneg(scr[unsafe_offset=j]) if fd[unsafe_offset=j] != UInt64(0) else D64_ZERO
 
 
 @always_inline

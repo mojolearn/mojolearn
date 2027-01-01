@@ -129,7 +129,8 @@ classdef Mamba1Block < mojolearn.Model
             %     (str|None, default null).
             %   dtype: float32 only (str|None, default null).
             %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
-            %   copy: Accepted as torch takes it; the block itself is returned (bool, default false).
+            %   copy: Must be False: the block itself is returned. Build another block from `state_dict()` for a copy
+            %     (bool, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
     end

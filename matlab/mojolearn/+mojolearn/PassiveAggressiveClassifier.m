@@ -14,9 +14,9 @@ classdef PassiveAggressiveClassifier < mojolearn.Model
 %     validation_fraction: The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True` (float, default 0.1).
 %     n_iter_no_change: Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1 (int, default 5).
 %     shuffle: Whether to shuffle the rows each epoch (bool, default true).
-%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value (int, default 0).
 %     loss: 'hinge' is PA-I, 'squared_hinge' PA-II (str, default "hinge").
-%     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
+%     n_jobs: Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value (int|None, default null).
 %     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     warm_start: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (bool, default false).
 %     class_weight: Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (dict|str|None, default null).
