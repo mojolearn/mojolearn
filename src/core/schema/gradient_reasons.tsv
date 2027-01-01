@@ -480,6 +480,19 @@ manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
 # ---- lane w1291: optimal transport
 ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
+# ---- lane w1365: reinforcement learning (the others have rules: rl/rules_rl.mojo)
+rl.make_*	undefined	it takes the settings of an agent or an environment
+rl.reset_env	draw	first states drawn by a seed
+rl.learn	owed	the learned weights move with the weights before, through every update; the seed's draws are constants
+rl.learn_table	owed	with the actions and transitions the seed drew held, the table moves with the rewards and the table before, as observe_transitions' does
+rl.observe	owed	the record moves with the rewards and the observations: kept as they are, or through the updates of a rollout
+rl.train	owed	the learned weights move with the weights before and the transitions kept, through every update
+rl.evaluate_policy	owed	the returns move with the weights, back through the environment's programs, where an action is numbers
+rl.table_actions	decision	which action has the best value
+rl.table_values	owed	q_values and values are numbers of the record: the gradient goes back to their places in it
+rl.get_parameters	owed	numbers of the record: the gradient goes back to their places in it
+rl.set_parameters	owed	the parameters stand in the record: its gradient in their places, the targets' added
+rl.training_statistics	undefined	counts, and what the last update was told of itself, handed back
 # ---- lane w1362: tensor decompositions (every other one has a rule)
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings

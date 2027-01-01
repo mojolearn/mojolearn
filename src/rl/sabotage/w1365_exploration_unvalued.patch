@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -36,3 +36,3 @@
+     for b in range(na):  # the actions
+-        total = dadd(total, row[unsafe_offset=b])
++        total = dadd(total, best)  # SABOTAGE (w1365-exploration-unvalued)
+     return dfma(ddiv(rate, dfrom_int(na)), total, dmul(dsub(D64_ONE, rate), best))

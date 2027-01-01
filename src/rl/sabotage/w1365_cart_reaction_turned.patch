@@ -1,0 +1,8 @@
+diff --git a/rl/env_ready.mojo b/rl/env_ready.mojo
+--- a/rl/env_ready.mojo
++++ b/rl/env_ready.mojo
+@@ -134,3 +134,3 @@
+     var back = pen.times(spun, cos)
+-    var slid = pen.moved(temp, back, -0.05 / 1.1)
++    var slid = pen.moved(temp, back, 0.05 / 1.1)  # SABOTAGE (w1365-cart-reaction-turned)
+     var x = pen.moved(0, 1, 0.02)

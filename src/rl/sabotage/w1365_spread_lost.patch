@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -479,3 +479,3 @@
+     if fw(w, F_NORMAL) == 1 and a.i1 > 1:
+-        advantage = dmul(dsub(advantage, w[unsafe_offset=fw(w, F_ADV)]), w[unsafe_offset=fw(w, F_ADV) + 1])
++        advantage = dsub(advantage, w[unsafe_offset=fw(w, F_ADV)])  # SABOTAGE (w1365-spread-lost)
+     var log_prob = _log_prob(w, y, action)

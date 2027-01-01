@@ -195,6 +195,10 @@ FAMILIES = [
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
+    ("rl", "Reinforcement learning",
+     "Dynamic programming, tabular and deep agents (DQN, A2C, PPO, DDPG, TD3, SAC, analytic policy gradients), environments that are "
+     "programs of your own, and returns, advantages and losses.",
+     ("rl",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",

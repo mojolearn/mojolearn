@@ -31,7 +31,7 @@ from rl.env_body import (
 from rl.net import LAYER_WORDS, LY_A, LY_FIRST, LY_IN, LY_OUT, LY_Z
 from rl.value_cells import rl_advantage, rl_alive, rl_bootstrapped, rl_clipped, rl_largest
 from rl.words import (
-    AK_A2C, AK_APG, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, ES_ELAPSED, ES_ENDED, ES_EPISODE, ES_RETURN, ES_RETURNS, ES_WORDS, F_ADV, F_BOUNDED, F_CAP,
+    AK_A2C, AK_APG, AK_DQN, AK_PPO, AK_SAC, ES_ELAPSED, ES_ENDED, ES_EPISODE, ES_RETURN, ES_RETURNS, ES_WORDS, F_ADV, F_BOUNDED, F_CAP,
     F_CLIP, F_DOUBLE, F_DUEL, F_ENT, F_ES, F_GAMMA, F_HIGH, F_LALPHA, F_LAMBDA, F_LIMIT, F_LOGP, F_LOSS, F_LOW, F_LR, F_MAXNORM, F_N, F_NA, F_ND,
     F_NO, F_NORMAL, F_NS, F_NU, F_OWN_A, F_OWN_ENV, F_OWN_O, F_OWN_U, F_PI, F_Q, F_ROW, F_ROWS, F_SCR, F_SEE, F_SEED, F_SIGMA, F_TCLIP, F_TENT, F_TPI,
     F_TQ, F_TSIGMA, F_TWIN, F_VF, OP_ADAM, OP_RMSPROP, RL_RUN, RS_ACT, RS_CURRENT, RS_ENV, RS_EVAL, RS_GAUSS, RS_PICK, RS_RESET, RS_SHUFFLE, RS_TARGET,
@@ -88,11 +88,6 @@ def _sample(w: RW, at: Int, b: Int) -> RW:
 @always_inline
 def _on_policy[KIND: Int]() -> Bool:
     return KIND == AK_A2C or KIND == AK_PPO
-
-
-@always_inline
-def _critics[KIND: Int]() -> Bool:
-    return KIND == AK_DDPG or KIND == AK_TD3 or KIND == AK_SAC
 
 
 @always_inline

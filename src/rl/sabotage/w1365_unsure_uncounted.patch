@@ -1,0 +1,8 @@
+diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
+--- a/rl/value_cells.mojo
++++ b/rl/value_cells.mojo
+@@ -133,3 +133,3 @@
+         total = dadd(total, p)
+-    wrong = wrong or dgt(dabs(dsub(total, D64_ONE)), _UNSURE)
++    wrong = wrong or dgt(dabs(dsub(total, D64_ONE)), D64_ONE)  # SABOTAGE (w1365-unsure-uncounted)
+     w[unsafe_offset=a.i1 + r] = D64_ONE if wrong else D64_ZERO

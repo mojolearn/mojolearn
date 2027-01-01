@@ -11,7 +11,7 @@ THE ORDER OF MANY ENVIRONMENTS (or transitions told together): every target is w
 that are its own one after another, in the order of the environments. One environment alone is the published algorithm, step by step.
 
 A thread an environment, or the first one of those that share a pair; no two threads write one number. No allocation, no state."""
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, dfma, dfrom_int, dgt, dlt, dmax, dmul, dneg, dsub, dto_int
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, dfma, dfrom_int, dgt, dlt, dmul, dneg, dsub, dto_int
 from optimize.quad_words import QuadArgs
 from rl.env_body import rl_epsilon, rl_explored, rl_uniform
 from rl.value_cells import rl_alive, rl_bootstrapped, rl_drawn_toward, rl_largest

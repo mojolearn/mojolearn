@@ -1,0 +1,8 @@
+diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
+--- a/rl/value_cells.mojo
++++ b/rl/value_cells.mojo
+@@ -153,3 +153,3 @@
+     var v = w.unsafe_offset(values)
+-    var gamma = w[unsafe_offset=F_GAMMA]
++    var gamma = D64_ONE  # SABOTAGE (w1365-discount-unread)
+     var total = D64_ZERO

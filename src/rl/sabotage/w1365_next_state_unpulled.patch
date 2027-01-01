@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -108,3 +108,3 @@
+     if at >= 0:
+-        rl_copied(of_state, ns, adj.unsafe_offset(at))
++        rl_copied(adj, ns, adj.unsafe_offset(at))  # SABOTAGE (w1365-next-state-unpulled)
+         adj[unsafe_offset=at + ns] = of_reward

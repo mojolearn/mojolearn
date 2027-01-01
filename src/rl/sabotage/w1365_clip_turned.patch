@@ -1,0 +1,8 @@
+diff --git a/rl/value_cells.mojo b/rl/value_cells.mojo
+--- a/rl/value_cells.mojo
++++ b/rl/value_cells.mojo
+@@ -56,3 +56,3 @@
+     var bound = dmul(advantage, held)
+-    if dgt(free, bound):
++    if dlt(free, bound):  # SABOTAGE (w1365-clip-turned)
+         return SIMD[DType.uint64, 4](dneg(bound), D64_ZERO, dneg(held), ratio)

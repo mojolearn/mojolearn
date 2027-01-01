@@ -1,0 +1,8 @@
+diff --git a/rl/agent_cells.mojo b/rl/agent_cells.mojo
+--- a/rl/agent_cells.mojo
++++ b/rl/agent_cells.mojo
+@@ -533,3 +533,3 @@
+         _q_row(w, _net(w, fw(w, F_PI), own), others)
+-        best = rl_largest(others, nd)
++        best = rl_largest(values, nd)  # SABOTAGE (w1365-own-choice-unread)
+     var alive = D64_ZERO if dgt(tail[unsafe_offset=1], D64_ZERO) else D64_ONE

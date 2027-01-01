@@ -1,0 +1,8 @@
+diff --git a/rl/env_body.mojo b/rl/env_body.mojo
+--- a/rl/env_body.mojo
++++ b/rl/env_body.mojo
+@@ -81,3 +81,3 @@
+     for j in range(nr):  # small-loop(a reset's uniforms)
+-        uniforms[unsafe_offset=j] = rl_uniform(w, stream, place * nr + j)
++        uniforms[unsafe_offset=j] = rl_uniform(w, stream, place * nr + j + 1)  # SABOTAGE (w1365-reset-draw-next)
+     var plan = plans.unsafe_offset(fw(w, F_RESET))

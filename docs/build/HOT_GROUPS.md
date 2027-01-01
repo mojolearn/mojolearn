@@ -884,6 +884,10 @@ POLYNOMIAL CHAOS EXPANSIONS (lane w1297, 2026-01-01), one unit appended: `pce`, 
 serves both: an edit of it rebuilds orthopoly and pce. It compiles `core/dist_law_run.mojo` (a law's list of steps) and
 `core/special_orth_d64.mojo`: an edit of one of those rebuilds one library more than before. The laws' steps and `linalg.lstsq` are asked of
 their units, so an edit of a law or of the solver does not rebuild it.
+REINFORCEMENT LEARNING (lane w1365, 2026-12-31), one unit appended: `rl`, the table `mojolearn.rl.functions.v1` and its rules (`rl/`). An edit
+under `rl/` rebuilds rl alone. It compiles `optimize/word_column.mojo`, `quad_words.mojo`, `fn_shared.mojo`, `points_asked_plan.mojo`,
+`program_work.mojo`, `stepper_call.mojo`, the evaluator (`usermodel/`) and `randstreams/stream.mojo`: an edit of one of those rebuilds one
+library more than before.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

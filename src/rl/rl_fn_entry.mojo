@@ -25,7 +25,7 @@ from rl.admit import (
     A_ENV, A_GRAD, A_GRAD2, A_I0, A_I1, A_I2, A_I3, A_STATE, A_WIDTHS, A_X0, A_X1, A_X2, A_X3, A_X4, I_ACT, I_BATCH, I_CAP, I_DELAY, I_DOUBLE, I_DUEL,
     I_ENT_AUTO, I_FIRST, I_FLAG, I_FREQ, I_GRADS, I_HANDLES, I_KIND, I_LIMIT, I_MAXITER, I_N, I_NA, I_NEPOCHS, I_NORMAL, I_NS, I_NSTEPS, I_OPT, I_START,
     I_STEPS, I_TARGET, I_TENT_GIVEN, N_CLIP, N_ENT, N_EPS0, N_EPS1, N_FRACTION, N_GAMMA, N_LAMBDA, N_LR, N_MAXNORM, N_SIGMA, N_TAU, N_TCLIP, N_TENT,
-    N_TOL, N_TSIGMA, N_VF, RL_FN_ADDRESSES, RL_FN_FLOATS, RL_FN_INTS, RL_MOST, RlAnswers, RlGiven, rl_any_there, rl_count, rl_finite, rl_floats, rl_given,
+    N_TOL, N_TSIGMA, N_VF, RL_FN_ADDRESSES, RL_FN_FLOATS, RL_FN_INTS, RL_MOST, RlAnswers, RlGiven, rl_any_there, rl_count, rl_floats, rl_given,
     rl_maybe, rl_number, rl_numbers, rl_one, rl_required, rl_same, rl_seed, rl_shape, rl_whole,
 )
 from rl.agent import (

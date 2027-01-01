@@ -1,0 +1,8 @@
+diff --git a/rl/table_cells.mojo b/rl/table_cells.mojo
+--- a/rl/table_cells.mojo
++++ b/rl/table_cells.mojo
+@@ -157,3 +157,3 @@
+         if w[unsafe_offset=a.i0 + j] == pair:
+-            g = dmul(g, kept)
++            g = dmul(g, D64_ONE)  # SABOTAGE (w1365-later-told-unread)
+     w[unsafe_offset=a.i4 + i] = g
