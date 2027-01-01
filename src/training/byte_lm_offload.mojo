@@ -100,7 +100,7 @@ def _replay_layer(ctx: DeviceContext, p: List[Float32], shape: ByteConfig,
     var trace = IdentityTrace.disabled()
     cache.s = 0
     llama_decoder_layer_forward(ctx,layer.forward,cache,rope,layer.weights,layer.input,
-        shape.batch,shape.length,0,trace,String("byte.block")+String(index)+".forward")
+        shape.batch,shape.length,0,trace,String("byte.block.forward"))  # (a trace that is on reads the name; this one never is)
     return download_f32(ctx,layer.forward.residual2,len(input))
 
 
@@ -115,11 +115,11 @@ def _replay_backward(ctx: DeviceContext, p: List[Float32], shape: ByteConfig,
     cache.s = 0
     # Recompute original forward stages from the exact saved input/weights.
     llama_decoder_layer_forward(ctx,layer.forward,cache,rope,layer.weights,layer.input,
-        shape.batch,shape.length,0,trace,String("byte.block")+String(index)+".forward")
-    ctx.synchronize()
+        shape.batch,shape.length,0,trace,String("byte.block.forward"))
+    # No wait: the backward is the next thing queued on this in-order context.
     llama_decoder_layer_backward_autograd(ctx,layer.backward,layer.forward,layer.weights,
         rope.cos,rope.sin,layer.input,layer.cotangent,shape.batch,shape.length,0,
-        trace,String("byte.block")+String(index)+".backward")
+        trace,String("byte.block.backward"))
     layer.pack(ctx)
     _fold_host(ctx,total,layer.first,layer.gradient,logical)
     return download_f32(ctx,layer.backward.d_x,len(input))

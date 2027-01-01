@@ -1334,7 +1334,9 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
         # read only fresh K/V. Reuse storage, never another layer's history.
         # Backward reads the per-layer stages.k_cache/v_cache, not this scratch.
         tr.prefill_cache.s = 0
-        var prefix = String("byte.block") + String(layer) + ".forward"
+        var prefix = String()
+        if trace.enabled:  # (a stage's name, read by a trace that is on)
+            prefix = String("byte.block") + String(layer) + ".forward"
         var norm1_ready = layer > 0 and residual_next_norm_fusion_enabled(
             M, config.d_model, tr.weights[layer].opts.norm_kind, tr.weights[layer].opts.norm_bias
         )

@@ -487,8 +487,9 @@ struct AttnStepArm(Movable):
         self._flush_word()
         var row = self.b * self.dm
         var n = row * steps
-        var xs = self.ex.alloc(n)
-        var ys = self.ex.alloc(n)
+        # unfilled: the upload writes all of xs, and the steps' rows together all of ys, before either is read
+        var xs = self.ex.alloc_unfilled(n)
+        var ys = self.ex.alloc_unfilled(n)
         self._io(row)
         try:
             var ctx = self.ex.ctx.copy()
