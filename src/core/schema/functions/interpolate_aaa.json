@@ -26,10 +26,10 @@
   "functions": [
     {
       "name": "aaa_fit",
-      "doc": "What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The support points, their values and the weights are kept on the host: how many there are is known only when the steps end, and each step solves a small system of theirs. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.",
+      "doc": "What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as the method clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The support points, their values and the weights are formed on the host: how many there are is known only when the steps end, and each step solves a small system of theirs. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.",
       "signature": ["x", "y", "*", "rtol", "max_terms", "clean_up", "clean_up_tol", "device"],
       "entry": {"operation": 92},
-      "arrays": [{"like": "a0", "name": "x", "device_read": ["F64", "C128"]}, {"like": "a1", "name": "y", "device_read": ["F64", "C128"]}],
+      "arrays": [{"like": "a0", "name": "x", "device_read": ["F64", "C128", "F32"]}, {"like": "a1", "name": "y", "device_read": ["F64", "C128", "F32"]}],
       "params": [
         {"name": "rtol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "number", "words": {"87": "value", "64": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The largest miss allowed, relative to the largest |y|; None is 2.22e-16 to the power 0.75."},
         {"name": "max_terms", "type": "number", "default": 100, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: max_terms must be an int, got float", "TypeError: mojolearn.interpolate: max_terms must be an int, got bool", "TypeError: mojolearn.interpolate: max_terms must be an int, got str", "TypeError: mojolearn.interpolate: max_terms must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most support points."},
@@ -56,7 +56,7 @@
       "doc": "The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. The support points and weights are read on the host, where sums of theirs say how many poles are finite, and so the answer's length, before the search. Example: the support points 0 and 1 with the weights 2 and -1 have the pole 2.",
       "signature": ["support_points", "weights", "*", "device"],
       "entry": {"operation": 94},
-      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "weights", "doc": "The weights."}],
+      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points, read on the host."}, {"like": "a1", "name": "weights", "doc": "The weights, read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles."}]
     },
@@ -65,7 +65,7 @@
       "doc": "The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. The support points, values and weights are read on the host, where sums of theirs say how many poles are finite, and so the answer's length, before the search. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.",
       "signature": ["support_points", "support_values", "weights", "*", "device"],
       "entry": {"operation": 95},
-      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "support_values", "doc": "The values at them."}, {"like": "a2", "name": "weights", "doc": "The weights."}],
+      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points, read on the host."}, {"like": "a1", "name": "support_values", "doc": "The values at them, read on the host."}, {"like": "a2", "name": "weights", "doc": "The weights, read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "residues", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The residues."}]
     },
@@ -74,16 +74,16 @@
       "doc": "The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. The support points, values and weights are read on the host, where sums of theirs say how many zeros are finite, and so the answer's length, before the search. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.",
       "signature": ["support_points", "support_values", "weights", "*", "device"],
       "entry": {"operation": 96},
-      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "support_values", "doc": "The values at them."}, {"like": "a2", "name": "weights", "doc": "The weights."}],
+      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points, read on the host."}, {"like": "a1", "name": "support_values", "doc": "The values at them, read on the host."}, {"like": "a2", "name": "weights", "doc": "The weights, read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "roots", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The zeros."}]
     },
     {
       "name": "aaa_clean_up",
-      "doc": "A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host: how many of them stay, the answer's length, is known only once the poles are found. Example: the support points 0 and 1 of 1 / (x - 2) stay: its one pole has the residue 1.",
+      "doc": "A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host, and the answer is formed on the host: how many of them stay, its length, is known only once the poles are found. Example: the support points 0 and 1 of 1 / (x - 2) stay: its one pole has the residue 1.",
       "signature": ["x", "y", "support_points", "support_values", "weights", "cleanup_tol", "*", "device"],
       "entry": {"operation": 97},
-      "arrays": [{"like": "a0", "name": "x", "device_read": ["F64", "C128"]}, {"like": "a1", "name": "y", "device_read": ["F64", "C128"]}, {"like": "a2", "name": "support_points"}, {"like": "a3", "name": "support_values"}, {"like": "a4", "name": "weights"}],
+      "arrays": [{"like": "a0", "name": "x", "device_read": ["F64", "C128", "F32"]}, {"like": "a1", "name": "y", "device_read": ["F64", "C128", "F32"]}, {"like": "a2", "name": "support_points", "doc": "The support points, read on the host."}, {"like": "a3", "name": "support_values", "doc": "The values at them, read on the host."}, {"like": "a4", "name": "weights", "doc": "The weights, read on the host."}],
       "params": [{"like": "tol", "name": "cleanup_tol"}, "device"],
       "outputs": [
         {"name": "support_points", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The support points left; float64 where every argument is real."},
