@@ -272,7 +272,7 @@
       "aux_counts": [{"address": 4, "count": {"int": 102}}],
       "arrays": [],
       "params": ["n_features", "grace_period", "max_depth", "delta", "tau", {"like": "numbers_leaf_prediction", "name": "leaf_prediction"}, "leaf_model",
-        "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period",
+        "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", {"like": "max_size", "default": 500.0}, "memory_estimate_period",
         "stop_mem_management", "remove_poor_attrs", "merit_preprune", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
       "outputs": [
         {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The model as one array."},
@@ -303,7 +303,7 @@
       "arrays": [],
       "params": ["n_features", "grace_period", "max_depth", "delta", "tau", {"like": "numbers_leaf_prediction", "name": "leaf_prediction"}, "leaf_model",
         "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "bootstrap_sampling", "drift_window_threshold",
-        {"like": "node_detector", "name": "drift_detector"}, "switch_significance", "binary_split", "max_size", "memory_estimate_period",
+        {"like": "node_detector", "name": "drift_detector"}, "switch_significance", "binary_split", {"like": "max_size", "default": 500.0}, "memory_estimate_period",
         "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "max_alternates", "radius", "leaf_learning_rate", "max_categories",
         "max_leaves", "device"],
       "outputs": {"like": "hoeffding_tree_regressor"},
@@ -320,7 +320,7 @@
         "lambda_value",
         {"name": "metric", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.ARFClassifier: metric must be None: a tree's vote is the share of rows it has answered right", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "The metric the votes are weighted by: None only, River's default, the accuracy."},
         "disable_weighted_vote", {"like": "tree_detector", "name": "drift_detector"}, "warning_detector",
-        {"like": "grace_period", "default": 50}, "max_depth", "split_criterion", {"like": "delta", "default": 0.01}, "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed",
+        {"like": "grace_period", "default": 50}, "max_depth", "split_criterion", {"like": "delta", "default": 0.01}, "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", {"like": "memory_estimate_period", "default": 2000000}, "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed",
         "drift_delta", "warning_delta", "n_splits", "max_categories", "max_leaves", "device"],
       "outputs": {"like": "hoeffding_tree_classifier"},
       "conformance": {"refusal": {"param": "metric", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming.ARFClassifier: metric must be None: a tree's vote is the share of rows it has answered right"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
@@ -339,8 +339,8 @@
         {"like": "disable_weighted_vote", "default": true, "doc": "With 'mean': False weighs the trees by their mean squared errors s, (S - s) / ((n_models - 1) S) with S their sum: the larger its error, the less a tree counts. True: every tree counts the same."},
         {"like": "tree_detector", "name": "drift_detector"}, "warning_detector",
         {"like": "grace_period", "default": 50}, "max_depth", {"like": "delta", "default": 0.01}, "tau", {"like": "numbers_leaf_prediction", "name": "leaf_prediction"},
-        "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period",
-        "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "drift_delta", "warning_delta", "radius", "leaf_learning_rate",
+        "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", {"like": "max_size", "default": 500.0},
+        {"like": "memory_estimate_period", "default": 2000000}, "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "drift_delta", "warning_delta", "radius", "leaf_learning_rate",
         "max_categories", "max_leaves", "device"],
       "outputs": {"like": "hoeffding_tree_regressor"},
       "conformance": {"refusal": {"param": "aggregation_method", "kind": "str", "value": "mode", "text": "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got 'mode'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}

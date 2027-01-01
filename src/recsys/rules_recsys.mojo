@@ -216,7 +216,7 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         chosen = 0
         given = String("grad_scores")
         dropped = [String("N"), String("filter_already_liked_items"), String("user_items"), String("filter_items"), String("items"),
-                   String("filter_users"), String("users"), String("recalculate_user"), String("recalculate_item")]
+                   String("filter_users"), String("users"), String("recalculate_user"), String("recalculate_item"), String("item_users")]
         others = [String("userid"), String("itemid"), String("user_items"), String("filter_items"), String("items"), String("filter_users"),
                   String("users")]
         if call.name == "recsys.recommend":
@@ -256,7 +256,7 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         given = String("grad_total_score") if call.output == 0 else String("grad_contributions")
         smooth = [String("item_factors"), String("user_items")]
         others = List[String]()
-        dropped = [String("N")]
+        dropped = [String("N"), String("user_weights")]
         function = String("recsys.als_explain_vjp")
         costly = String("with_grad_user_items")
         var table = call.array("item_factors")
@@ -269,13 +269,13 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         given = String("grad_") + names[call.output]
         smooth = [String("ratings")]
         others = List[String]()
-        dropped = [String("verbose")]
+        dropped = [String("verbose"), String("cache_ratings")]
         function = String("recsys.svdpp_fit_vjp") if call.name == "recsys.svdpp_fit" else String("recsys.svd_fit_vjp")
     elif rule == RECSYS_RULE_MACHINE_FIT:
         given = String("grad_w0") if call.output == 0 else (String("grad_w") if call.output == 1 else String("grad_V"))
         smooth = [String("X")]
         others = [String("y"), String("fields")]
-        dropped = [String("calculate_training_loss")]
+        dropped = [String("calculate_training_loss"), String("l2_reg")]
         function = String("recsys.fm_fit_vjp")
         if call.name == "recsys.fm_regression_fit":
             smooth.append(String("y"))
