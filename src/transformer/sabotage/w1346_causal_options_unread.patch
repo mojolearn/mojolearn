@@ -11,6 +11,15 @@
      if slot.pending_positions_given:
          slot.pending_positions = v.int(first + 1, "CausalLM maximum positions require a native scalar")
      var dev = v.at(first + 2)
+@@ -961,7 +961,7 @@
+     var ignore = v.at(7)
+     if ignore.kind != SCHEMA_VALUE_BOOL:
+         raise Error("TypeError: tokenizer ignore_merges must be a bool, got " + _type_word(ignore))
+-    s.ignore_merges = ignore.integer != 0
++    s.ignore_merges = False
+     var added = v.at(3)
+     if added.kind == SCHEMA_VALUE_DICT:
+         if len(added.keys) == 0 and len(added.numbers) > 0:
 @@ -975,8 +975,8 @@
              s.added_ids.append(Int(x))
      elif added.kind != SCHEMA_VALUE_NONE:

@@ -233,8 +233,8 @@ def sc_wi_stride(n: Int, max_nb: Int, m_max: Int, has_cat: Int) -> Int:
 @always_inline
 def sc_wf_stride(n: Int, max_nb: Int, m_max: Int) -> Int:
     """Float scratch words per feature: the atom values (n), the prebin cut values, the leaf improvements,
-    `_dp_all`'s two lists of a level, the recurrence's values and the groups' rates (`_rates`)."""
-    return n + 2 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max) + 3 * m_max * m_max
+    `_dp_all`'s two lists of a level, the recurrence's values, the groups' rates (`_rates`) and their IVs (`_group_ivs`)."""
+    return n + 2 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max) + 4 * m_max * m_max
 
 
 # ---------------------------------------------------------------- small helpers
@@ -771,6 +771,25 @@ def _rates(m: Int, mm: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32, rates: S
 
 
 @always_inline
+def _ivs_of(dpv: ScF, plan: ScPlan) -> ScF:
+    """The groups' information values (`_group_ivs`), after the recurrence's values and `_rates`' three tables."""
+    return dpv.unsafe_offset(sc_dp_words(plan.max_nb, plan.m_max) + 3 * plan.m_max * plan.m_max)
+
+
+@always_inline
+def _group_ivs(m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, ivs: ScF):
+    """Of every group [a, b] of the m prebins that may be a bin (`_group_ok`; no other is read), at a mm + b: its IV. Once a
+    feature: the recurrence reads one for every number of groups and phase, and the walk at every step. One bin at most: the
+    groups that start at the first prebin alone."""
+    for a in range(m if plan.max_nb > 1 else 1):
+        for b in range(a, m):
+            if _group_ok(a, b, ct, ce, plan):
+                ivs[unsafe_offset=a * plan.m_max + b] = sc_row_stats(
+                    Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a]), Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a]),
+                    e_tot, ne_tot).iv
+
+
+@always_inline
 def _allowed(trend: Int, ph2: Int, ph: Int, er_a: Float32, er_c: Float32, diff: Float32) -> Bool:
     """May group C (event rate er_c, phase ph) follow group A (er_a, phase ph2)?"""
     var up = sub(er_c, er_a)
@@ -820,13 +839,23 @@ def _rate64(k: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> D64:
 
 
 @always_inline
-def _extreme(m: Int, highest: Bool, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
-    """The prebin of the highest or the lowest event rate, the first on a tie (binning/auto_monotonic.py
+def _rates64(m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32, held: ScI):
+    """Every prebin's event rate (`_rate64`), two words each in `held`: the trend's decision reads each of them many times, and
+    a rate is a binary64 quotient by integers."""
+    for k in range(m):
+        var rate = _rate64(k, ct, ce, w0, w1)
+        held[unsafe_offset=2 * k] = bitcast[DType.int32]((rate & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
+        held[unsafe_offset=2 * k + 1] = bitcast[DType.int32]((rate >> UInt64(32)).cast[DType.uint32]())
+
+
+@always_inline
+def _extreme(m: Int, highest: Bool, held: ScI) -> Int:
+    """The prebin of the highest or the lowest event rate of `_rates64`, the first on a tie (binning/auto_monotonic.py
     `peak_valley_trend_change_heuristic`)."""
     var turn = 0
-    var most = _rate64(0, ct, ce, w0, w1)
+    var most = _word64(held, 0)
     for k in range(1, m):
-        var rate = _rate64(k, ct, ce, w0, w1)
+        var rate = _word64(held, 2 * k)
         if (dgt(rate, most) if highest else dlt(rate, most)):
             turn = k
             most = rate
@@ -861,14 +890,14 @@ comptime _PAIR_MIN_LEFT_HIGH = dw(0.8155287206172943)
 
 
 @always_inline
-def _step_sign(k: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+def _step_sign(k: Int, held: ScI) -> Int:
     """The sign of the step of the event rate from prebin k to the next one."""
-    var here = _rate64(k, ct, ce, w0, w1)
-    var there = _rate64(k + 1, ct, ce, w0, w1)
+    var here = _word64(held, 2 * k)
+    var there = _word64(held, 2 * k + 2)
     return (1 if dgt(there, here) else 0) - (1 if dlt(there, here) else 0)
 
 
-def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32) -> Int:
+def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32, held: ScI) -> Int:
     """The trend optbinning 1.1.0's 'auto', 'auto_heuristic' or 'auto_asc_desc' (`word`) gives m > 1 prebins before any search: a
     fixed decision tree over eight numbers of their event rates y (binning/auto_monotonic.py `auto_monotonic_data`, and
     `auto_monotonic_decision` for the first two words, `auto_monotonic_asc_desc_decision` for the third), in binary64: the
@@ -876,23 +905,24 @@ def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32
     prebin; the areas of the triangles (0, y0), lowest, highest and lowest, highest, (m, y last), and of the convex hull of the
     points (k, y_k), both over m (highest - lowest); and the changes of the steps' sign over m. A slope of exactly 0 counts as
     falling (the reference's is then the rounding of its solver). The first two words make one decision; the peak and the
-    valley of 'auto_heuristic' are the heuristic ones."""
-    var low_at = _extreme(m, False, ct, ce, w0, w1)
-    var high_at = _extreme(m, True, ct, ce, w0, w1)
-    var low = _rate64(low_at, ct, ce, w0, w1)
-    var high = _rate64(high_at, ct, ce, w0, w1)
+    valley of 'auto_heuristic' are the heuristic ones. `held`: 2 m words, the rates (`_rates64`)."""
+    _rates64(m, ct, ce, w0, w1, held)
+    var low_at = _extreme(m, False, held)
+    var high_at = _extreme(m, True, held)
+    var low = _word64(held, 2 * low_at)
+    var high = _word64(held, 2 * high_at)
     var span = dsub(high, low)
     var slope = D64_ZERO  # its sign: the sum of (2 k - (m - 1)) y_k
     for k in range(m):
-        slope = dadd(slope, dmul(dfrom_int(2 * k - (m - 1)), _rate64(k, ct, ce, w0, w1)))
+        slope = dadd(slope, dmul(dfrom_int(2 * k - (m - 1)), _word64(held, 2 * k)))
     var rising = dgt(slope, D64_ZERO)
     var area = D64_ZERO
     var hull = D64_ZERO
     if m > 2:
         var box = dmul(span, dfrom_int(m))
-        var first = dsub(dmul(dfrom_int(low_at), dsub(high, _rate64(0, ct, ce, w0, w1))),
-                         dmul(dfrom_int(high_at), dsub(low, _rate64(0, ct, ce, w0, w1))))
-        var second = dsub(dmul(dfrom_int(high_at - low_at), dsub(_rate64(m - 1, ct, ce, w0, w1), low)),
+        var start = _word64(held, 0)
+        var first = dsub(dmul(dfrom_int(low_at), dsub(high, start)), dmul(dfrom_int(high_at), dsub(low, start)))
+        var second = dsub(dmul(dfrom_int(high_at - low_at), dsub(_word64(held, 2 * (m - 1)), low)),
                           dmul(dfrom_int(m - low_at), span))
         area = ddiv(dmul(D64_HALF, dadd(dabs(first), dabs(second))), box)  # (equal rates: 0 / 0, below no threshold, as there)
         if dgt(span, D64_ZERO):
@@ -901,11 +931,11 @@ def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32
                 var i = 0
                 while i < m - 1:
                     # the chain's next point: the one of the least (the greatest) slope from point i
-                    var at_i = _rate64(i, ct, ce, w0, w1)
+                    var at_i = _word64(held, 2 * i)
                     var j = i
                     var rise = D64_ZERO
                     for k in range(i + 1, m):
-                        var up = dsub(_rate64(k, ct, ce, w0, w1), at_i)
+                        var up = dsub(_word64(held, 2 * k), at_i)
                         var gap = dsub(dmul(up, dfrom_int(j - i)), dmul(rise, dfrom_int(k - i)))
                         if j == i or (dlt(gap, D64_ZERO) if side == 0 else dgt(gap, D64_ZERO)):
                             j = k
@@ -932,7 +962,7 @@ def _decided_trend(word: Int, m: Int, ct: ScI, ce: ScI, w0: Float32, w1: Float32
             return SC_TREND_DESCENDING
         var changes = 0
         for k in range(m - 2):
-            if _step_sign(k, ct, ce, w0, w1) != _step_sign(k + 1, ct, ce, w0, w1):
+            if _step_sign(k, held) != _step_sign(k + 1, held):
                 changes += 1
         if dle(ddiv(dfrom_int(changes), dfrom_int(m)), _PAIR_CHANGES) and dgt(min_left, _PAIR_MIN_LEFT_HIGH):
             return SC_TREND_ASCENDING
@@ -989,8 +1019,8 @@ struct ScDp(Copyable, Movable):
 
 
 @always_inline
-def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
-            gout: ScI, level: ScI, sums: ScF) -> ScDp:
+def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, ct: ScI, ce: ScI, dpv: ScF, back: ScI, gout: ScI, level: ScI,
+                          sums: ScF) -> ScDp:
     """max_pvalue_policy 'all' (module docstring): the best partition whose every two groups are apart, by a depth-first
     walk from the last group back over the states `_dp[True]` left in dpv / back. Level k (0: the last group) holds its
     first prebin, its phase and the next predecessor to try in `level` (three lists of max_nb + 1), and the IV of the
@@ -1008,6 +1038,7 @@ def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: 
     var need = Float32(0)  # what the rate (its negative for 'concave') of a group before the chosen ones must reach
     var mm = plan.m_max
     var rates = dpv.unsafe_offset(sc_dp_words(plan.max_nb, mm))
+    var ivs = _ivs_of(dpv, plan)
     var w = plan.max_nb + 1
     var phase = level.unsafe_offset(w)
     var next_ = level.unsafe_offset(2 * w)
@@ -1025,7 +1056,7 @@ def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: 
             level[unsafe_offset=0] = Int32(top // nph)
             phase[unsafe_offset=0] = Int32(top % nph)
             next_[unsafe_offset=0] = Int32(0)
-            own[unsafe_offset=0] = sc_row_stats(Int(ce[unsafe_offset=m]) - Int(ce[unsafe_offset=top // nph]), Int(ct[unsafe_offset=m]) - Int(ct[unsafe_offset=top // nph]), e_tot, ne_tot).iv
+            own[unsafe_offset=0] = ivs[unsafe_offset=(top // nph) * mm + m - 1]
             sums[unsafe_offset=0] = own[unsafe_offset=0]
             while k >= 0:
                 if left == 0:
@@ -1107,7 +1138,7 @@ def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: 
                     level[unsafe_offset=k] = Int32(a2)
                     phase[unsafe_offset=k] = Int32(ph2)
                     next_[unsafe_offset=k] = Int32(0)
-                    own[unsafe_offset=k] = sc_row_stats(Int(ce[unsafe_offset=a]) - Int(ce[unsafe_offset=a2]), Int(ct[unsafe_offset=a]) - Int(ct[unsafe_offset=a2]), e_tot, ne_tot).iv
+                    own[unsafe_offset=k] = ivs[unsafe_offset=a2 * mm + a - 1]
                     sums[unsafe_offset=k] = add(sums[unsafe_offset=k - 1], own[unsafe_offset=k])
                     stepped = True
                     break
@@ -1117,8 +1148,7 @@ def _dp_all[SHAPED: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: 
 
 
 @always_inline
-def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
-        gout: ScI) -> ScDp:
+def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, ct: ScI, ce: ScI, dpv: ScF, back: ScI, gout: ScI) -> ScDp:
     """The exact recurrence (module docstring) for one trend over m prebins; on success the group starts (prebin
     indices, ascending) are in gout[0 : groups]. PAIRS: two consecutive groups must also be apart by max_pvalue's test
     (a compile-time choice: a fit without it runs none of it). `plan.pinned` (user_splits_fixed): no group crosses a fixed
@@ -1127,6 +1157,7 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
     the states left here, so it needs no test of its own.)"""
     var mm = plan.m_max
     var rates = dpv.unsafe_offset(sc_dp_words(plan.max_nb, mm))
+    var ivs = _ivs_of(dpv, plan)
     var g_hi = min(plan.max_nb, m)
     var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
     var pin = ce.unsafe_offset(mm + 2)
@@ -1143,15 +1174,12 @@ def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, 
                     var ix = ((g * mm + a) * mm + b) * 2 + ph
                     back[unsafe_offset=ix] = Int32(-2)
                     # perf-audit-12: the cells that write nothing but the -2 above (one group: only a == 0, ph == 0;
-                    # more groups: a > 0) skip the group test and its three-log statistics, which they computed
-                    # and dropped (g_hi x m^2 x nph of them per trend try)
+                    # more groups: a > 0) skip the group test
                     if (g == 0 and (a != 0 or ph != 0)) or (g > 0 and a == 0):
                         continue
                     if not _group_ok(a, b, ct, ce, plan):
                         continue
-                    var t = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a])
-                    var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
-                    var gv = sc_row_stats(e, t, e_tot, ne_tot).iv
+                    var gv = ivs[unsafe_offset=a * mm + b]
                     if g == 0:
                         if a == 0 and ph == 0:
                             dpv[unsafe_offset=ix] = gv
@@ -1679,21 +1707,24 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
             # the categories stand in the order of their event rates: optbinning 1.1.0 binning/binning.py `_fit_optimizer`
             plan.trend = SC_TREND_ASCENDING
         elif plan.trend >= SC_TREND_AUTO and plan.trend <= SC_TREND_AUTO_HEURISTIC:
-            plan.trend = _decided_trend(plan.trend, m, ct, ce, w0, w1) if m > 1 else SC_TREND_ASCENDING
+            # (`back` holds the prebins' rates until the recurrence writes it)
+            plan.trend = _decided_trend(plan.trend, m, ct, ce, w0, w1, back) if m > 1 else SC_TREND_ASCENDING
         if plan.trend == SC_TREND_PEAK_HEURISTIC or plan.trend == SC_TREND_VALLEY_HEURISTIC:
-            plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, ct, ce, w0, w1)
+            _rates64(m, ct, ce, w0, w1, back)
+            plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, back)
         var trend = plan.trend
         used = trend
         var shaped = plan.gamma > Float32(0) or trend >= SC_TREND_CONVEX
+        _group_ivs(m, plan, e_tot, ne_tot, ct, ce, _ivs_of(dpv, plan))
         var res: ScDp
         if plan.z2 > Float32(0):
-            res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest)
+            res = _dp[True](trend, m, plan, ct, ce, dpv, back, gbest)
             if plan.all_pairs and not shaped and res.found:
-                res = _dp_all[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest, level, sums)
+                res = _dp_all[False](trend, m, plan, ct, ce, dpv, back, gbest, level, sums)
         else:
-            res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest)
+            res = _dp[False](trend, m, plan, ct, ce, dpv, back, gbest)
         if shaped and res.found:
-            res = _dp_all[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gbest, level, sums)
+            res = _dp_all[True](trend, m, plan, ct, ce, dpv, back, gbest, level, sums)
         if res.found:
             status = SC_STATUS_OPTIMAL if res.whole else SC_STATUS_FEASIBLE
             ng = res.groups
@@ -2028,9 +2059,10 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, 
     var vj = bf[unsafe_offset=j * sc_of_stride(bmax) + SCF_IV]
     var place = 0
     for i in range(d):  # the other features' totals (model-sized)
-        if i == j or not _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
-            continue
         var vi = bf[unsafe_offset=i * sc_of_stride(bmax) + SCF_IV]
+        # (j is kept, so a total not below its own is not below lo, and an equal one is kept: a larger one may pass hi)
+        if has_hi and vi > vj and dgt(dfrom_f32(vi), hi):
+            continue
         if vi > vj or (vi == vj and i < j):
             place += 1
     order[unsafe_offset=place] = Int32(j)

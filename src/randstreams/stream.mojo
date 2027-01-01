@@ -564,18 +564,19 @@ def rs_poisson_at(s: RandStream, i: UInt64, lam: Float32, k8: SIMD[DType.float32
 
 
 @always_inline
-def rs_binomial_logpmf(k: Float32, nf: Float32, p: Float32, mean: Float32, qmean: Float32, delta: Float32) -> Float32:
+def rs_binomial_logpmf(k: Float32, nf: Float32, p: Float32, mean: Float32, qmean: Float32, delta: Float32,
+                       stirl_n: Float32, log_n: Float32) -> Float32:
     """log P(K = k) of Binomial(n, p), k an integer in [0, n], mean = n p, qmean = n - n p, delta = k - mean (Loader's
     form: `stirlerr(n) - stirlerr(k) - stirlerr(n - k) - bd0(k, np) - bd0(n - k, nq) + log sqrt(n / (2 pi k (n - k)))`;
-    n log q at 0, n log p at n)."""
+    n log q at 0, n log p at n). `stirl_n`, `log_n`: stirlerr(n) and log n, which a draw forms once."""
     if k == Float32(0.0):
         return _rm(nf, ftz(identical_log1p(Float32(0.0) - p)))
     var nk = _rs(nf, k)
     if nk == Float32(0.0):
         return _rm(nf, _rl(p))
-    var t = _rs(_rs(rs_stirlerr(nf), rs_stirlerr(k)), rs_stirlerr(nk))
+    var t = _rs(_rs(stirl_n, rs_stirlerr(k)), rs_stirlerr(nk))
     t = _rs(_rs(t, rs_bd0(k, mean, delta)), rs_bd0(nk, qmean, Float32(0.0) - delta))
-    var lg = _rm(Float32(0.5), _rs(_rl(nf), _ra(_rl(k), _rl(nk))))
+    var lg = _rm(Float32(0.5), _rs(log_n, _ra(_rl(k), _rl(nk))))
     return _rs(_ra(t, lg), RS_HALF_LOG_2PI)
 
 
@@ -621,13 +622,17 @@ def rs_binomial_at(s: RandStream, i: UInt64, n: Int64, p_in: Float32) -> Int64:
         var b = _ra(Float32(1.15), _rm(Float32(2.53), spq))
         var a = _ra(_ra(Float32(-0.0873), _rm(Float32(0.0248), b)), _rm(Float32(0.01), p))
         var vr = _rs(Float32(0.92), _rd(Float32(4.2), b))
-        var log_alpha = _rl(_rm(_ra(Float32(2.83), _rd(Float32(5.1), b)), spq))
         var qmean = _rs(nf, mean)
         var c = _ra(mean, Float32(0.5))
         var cfl = floor(c)
         var cfr = _rs(c, cfl)
         var m = floor(_rm(_ra(nf, Float32(1.0)), p))
-        var lm = rs_binomial_logpmf(m, nf, p, mean, qmean, _rs(m, mean))
+        # what the logarithmic test alone reads, formed by the first attempt that comes to it: most draws are accepted before
+        var ready = False
+        var log_alpha = Float32(0.0)
+        var stirl_n = Float32(0.0)
+        var log_n = Float32(0.0)
+        var lm = Float32(0.0)
         var two_a = _rm(Float32(2.0), a)
         k = Int64(Int(m))
         var att = 0
@@ -648,9 +653,15 @@ def rs_binomial_at(s: RandStream, i: UInt64, n: Int64, p_in: Float32) -> Int64:
             if us >= Float32(0.07) and vv <= vr:
                 k = kk
                 break
+            if not ready:
+                ready = True
+                log_alpha = _rl(_rm(_ra(Float32(2.83), _rd(Float32(5.1), b)), spq))
+                stirl_n = rs_stirlerr(nf)
+                log_n = _rl(nf)
+                lm = rs_binomial_logpmf(m, nf, p, mean, qmean, _rs(m, mean), stirl_n, log_n)
             var kf = Float32(Int(kk))  # exact: kk <= n <= 2^24
             var lhs = _rs(_ra(_rl(vv), log_alpha), _rl(_ra(_rd(a, _rm(us, us)), b)))
-            if lhs <= _rs(rs_binomial_logpmf(kf, nf, p, mean, qmean, _rs(kf, mean)), lm):
+            if lhs <= _rs(rs_binomial_logpmf(kf, nf, p, mean, qmean, _rs(kf, mean), stirl_n, log_n), lm):
                 k = kk
                 break
     return n - k if flip else k

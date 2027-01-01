@@ -31,6 +31,7 @@ axis 1 is si = 1, sc = n; a vector is si = 1, sc = 0). The gathered block G is f
 feature's non-NaN values first (x's, then y's), with its own group starts START[c*KS ..] (KS = 3: [0, m0, m0+m1];
 KS = 2: [0, m]).
 """
+from std.bit import count_trailing_zeros
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canon, canonical_nan, heap_sort
 from x_prep.prims import add, sub, mul, div, sqrtf
@@ -333,8 +334,9 @@ def st_any_unit(t: Int, f: FP, q: IP):
     var lo = t * blk
     var hi = min(count, lo + blk)
     var hit = 0
+    var first = p(q, 0) + off
     for i in range(lo, hi):
-        var at = p(q, 0) + i * stride + off
+        var at = first + i * stride
         if isf:
             if ld(f, at) > Float32(0):
                 hit = 1
@@ -577,11 +579,14 @@ def _sr_perm(f: FP, base: Int, acol: Int, m: Int, rp4: Int, zs: Int, alt: Int, d
     var masks = 1 << k
     var le = 0
     var ge = 0
-    for mask in range(masks):
-        var s = zs
-        for b in range(k):
-            if ((mask >> b) & 1) != 0:
-                s += 2 * ldi(f, base + b)
+    # the subsets in the order of the reflected binary code: step i turns the one rank at i's lowest set bit in or out, so a
+    # subset costs one addition and not k (integers; the two counts do not depend on the order of the subsets)
+    var s = zs
+    for step in range(masks):
+        if step > 0:
+            var b = Int(count_trailing_zeros(UInt32(step)))
+            var turned = 2 * ldi(f, base + b)
+            s += turned if (((step ^ (step >> 1)) >> b) & 1) != 0 else -turned
         if s <= rp4:
             le += 1
         if s >= rp4:
@@ -1139,18 +1144,16 @@ def st_p_sr_fin_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _t_value(f: FP, q: IP, c: Int, pos: Int, one: Bool) -> Float32:
-    """Pooled position pos of feature c for the t-test partials (q = [X, nx, xsi, xsc, Y, ny, ysi, ysc, ..]): an
-    x sample (pos < nx), or a y sample; with `one`, the one-sample value x (Y < 0) or the difference x - y, as
-    `st_gather1_unit` forms it. `canon` either way, as the gathers store it."""
-    var nx = p(q, 1)
+def _t_value(f: FP, xb: Int, xsi: Int, nx: Int, yb: Int, ysi: Int, pos: Int, paired: Bool) -> Float32:
+    """Pooled position pos of one feature for the t-test partials (its x samples from word xb, xsi apart, then its y
+    samples from yb, ysi apart; the unit reads these five words once): an x sample (pos < nx), or a y sample; `paired`:
+    the difference x - y, as `st_gather1_unit` forms it. `canon` either way, as the gathers store it."""
     if pos < nx:
-        var v = canon(ld(f, p(q, 0) + pos * p(q, 2) + c * p(q, 3)))
-        if one and p(q, 4) >= 0:
-            v = canon(sub(v, ld(f, p(q, 4) + pos * p(q, 6) + c * p(q, 7))))
+        var v = canon(ld(f, xb + pos * xsi))
+        if paired:
+            v = canon(sub(v, ld(f, yb + pos * ysi)))
         return v
-    var j = pos - nx
-    return canon(ld(f, p(q, 4) + j * p(q, 6) + c * p(q, 7)))
+    return canon(ld(f, yb + (pos - nx) * ysi))
 
 
 @always_inline
@@ -1179,8 +1182,13 @@ def st_p_tsum_unit(t: Int, f: FP, q: IP):
     var nanc = 0
     var sx = Float32(0)
     var sy = Float32(0)
+    var xb = p(q, 0) + c * p(q, 3)
+    var xsi = p(q, 2)
+    var yb = p(q, 4) + c * p(q, 7)
+    var ysi = p(q, 6)
+    var paired = one and p(q, 4) >= 0
     for pos in range(lo, hi):
-        var v = _t_value(f, q, c, pos, one)
+        var v = _t_value(f, xb, xsi, nx, yb, ysi, pos, paired)
         if is_nan(v):
             nanc += 1
         elif pos < nx:
@@ -1210,8 +1218,13 @@ def st_p_tss_unit(t: Int, f: FP, q: IP):
     var hi = min(pooled, lo + ch)
     var ssx = Float32(0)
     var ssy = Float32(0)
+    var xb = p(q, 0) + c * p(q, 3)
+    var xsi = p(q, 2)
+    var yb = p(q, 4) + c * p(q, 7)
+    var ysi = p(q, 6)
+    var paired = one and p(q, 4) >= 0
     for pos in range(lo, hi):
-        var v = _t_value(f, q, c, pos, one)
+        var v = _t_value(f, xb, xsi, nx, yb, ysi, pos, paired)
         if is_nan(v):
             continue
         if pos < nx:
@@ -1677,16 +1690,20 @@ def _rt_yuen(f: FP, xs: Int, ys: Int, ident: Bool, mode: Int, key: UInt64, r: In
     """Replicate r's Yuen t of one feature from its two sorted runs (x's n1 words at xs, y's n2 at ys): the pooled
     values ascending by a merge walk, the first group by `_Pick` (`ident`: the observed split, the words from x's
     run), so each group's members come in ascending order and `st_yuen_of`'s fold is formed over them: walk 1 the
-    trimmed sums and the winsorizing words (group positions g and m - g - 1), walk 2 the winsorized sums (or, at
-    g = 0, the squared deviations), walk 3 the winsorized squared deviations; then `st_t_two` with the h counts."""
+    trimmed sums, the winsorizing words (group positions g and m - g - 1) and, for g > 0, the winsorized sums (g times the
+    word at g, known once the walk is there, then the words [g, m - g) in order, then g times the upper word), walk 2 the
+    squared deviations about the mean (g = 0) or the winsorized ones; then `st_t_two` with the h counts. Each walk draws
+    the membership again, so a walk less is a third of the draws less."""
     var big = n1 + n2
     var h1 = n1 - 2 * g1
     var h2 = n2 - 2 * g2
     if not st_t_sizes_ok(kind, h1, h2):
         return canonical_nan()
-    # walk 1: the trimmed sums [g, m - g) and the words at g and m - g - 1, members in ascending order
+    # walk 1: the trimmed and the winsorized sums and the words at g and m - g - 1, members in ascending order
     var t1 = Float32(0)
     var t2 = Float32(0)
+    var w1 = Float32(0)
+    var w2 = Float32(0)
     var l1 = Float32(0)
     var u1 = Float32(0)
     var l2 = Float32(0)
@@ -1703,30 +1720,36 @@ def _rt_yuen(f: FP, xs: Int, ys: Int, ident: Bool, mode: Int, key: UInt64, r: In
         if ident:
             first = from_x
         if first:
-            if a1 >= g1 and a1 < n1 - g1:
-                t1 = add(t1, v)
             if a1 == g1:
                 l1 = v
+                w1 = _add_g(Float32(0), v, g1)
+            if a1 >= g1 and a1 < n1 - g1:
+                t1 = add(t1, v)
+                w1 = add(w1, v)
             if a1 == n1 - g1 - 1:
                 u1 = v
             a1 += 1
         else:
-            if a2 >= g2 and a2 < n2 - g2:
-                t2 = add(t2, v)
             if a2 == g2:
                 l2 = v
+                w2 = _add_g(Float32(0), v, g2)
+            if a2 >= g2 and a2 < n2 - g2:
+                t2 = add(t2, v)
+                w2 = add(w2, v)
             if a2 == n2 - g2 - 1:
                 u2 = v
             a2 += 1
     var mean1 = div(t1, _f32(h1))
     var mean2 = div(t2, _f32(h2))
-    # walk 2: at g = 0 the squared deviations about the mean; else the winsorized sum, g words at g first
-    var w1 = Float32(0)
-    var w2 = Float32(0)
-    for _ in range(g1):
-        w1 = add(w1, l1)
-    for _ in range(g2):
-        w2 = add(w2, l2)
+    # walk 2: the squared deviations of [g, m - g) about the mean (g = 0) or the winsorized mean, g words' at each end
+    var c1 = div(_add_g(w1, u1, g1), _f32(n1)) if g1 > 0 else mean1
+    var c2 = div(_add_g(w2, u2, g2), _f32(n2)) if g2 > 0 else mean2
+    var e1l = sub(l1, c1)
+    var e1h = sub(u1, c1)
+    var e2l = sub(l2, c2)
+    var e2h = sub(u2, c2)
+    var ss1 = _add_g(Float32(0), mul(e1l, e1l), g1)
+    var ss2 = _add_g(Float32(0), mul(e2l, e2l), g2)
     a1 = 0
     a2 = 0
     i = 0
@@ -1738,63 +1761,17 @@ def _rt_yuen(f: FP, xs: Int, ys: Int, ident: Bool, mode: Int, key: UInt64, r: In
         if ident:
             first = from_x
         if first:
-            if g1 == 0:
-                var e = sub(v, mean1)
-                w1 = add(w1, mul(e, e))
-            elif a1 >= g1 and a1 < n1 - g1:
-                w1 = add(w1, v)
+            if a1 >= g1 and a1 < n1 - g1:
+                var e = sub(v, c1)
+                ss1 = add(ss1, mul(e, e))
             a1 += 1
         else:
-            if g2 == 0:
-                var e = sub(v, mean2)
-                w2 = add(w2, mul(e, e))
-            elif a2 >= g2 and a2 < n2 - g2:
-                w2 = add(w2, v)
+            if a2 >= g2 and a2 < n2 - g2:
+                var e = sub(v, c2)
+                ss2 = add(ss2, mul(e, e))
             a2 += 1
-    var ss1 = w1
-    var ss2 = w2
-    if g1 > 0 or g2 > 0:
-        # walk 3: the winsorized squared deviations about the winsorized means, g words at each end
-        var wm1 = div(_add_g(w1, u1, g1), _f32(n1))
-        var wm2 = div(_add_g(w2, u2, g2), _f32(n2))
-        var e1l = sub(l1, wm1)
-        var e1h = sub(u1, wm1)
-        var e2l = sub(l2, wm2)
-        var e2h = sub(u2, wm2)
-        var z1 = Float32(0)
-        var z2 = Float32(0)
-        for _ in range(g1):
-            z1 = add(z1, mul(e1l, e1l))
-        for _ in range(g2):
-            z2 = add(z2, mul(e2l, e2l))
-        a1 = 0
-        a2 = 0
-        i = 0
-        jy = 0
-        var third = _Pick(mode, key, r, pos0, big, n1)
-        for _ in range(big):
-            var v = _merge_next(f, xs, ys, n1, n2, i, jy, from_x)
-            var first = third.take()
-            if ident:
-                first = from_x
-            if first:
-                if g1 > 0 and a1 >= g1 and a1 < n1 - g1:
-                    var e = sub(v, wm1)
-                    z1 = add(z1, mul(e, e))
-                a1 += 1
-            else:
-                if g2 > 0 and a2 >= g2 and a2 < n2 - g2:
-                    var e = sub(v, wm2)
-                    z2 = add(z2, mul(e, e))
-                a2 += 1
-        for _ in range(g1):
-            z1 = add(z1, mul(e1h, e1h))
-        for _ in range(g2):
-            z2 = add(z2, mul(e2h, e2h))
-        if g1 > 0:
-            ss1 = z1
-        if g2 > 0:
-            ss2 = z2
+    ss1 = _add_g(ss1, mul(e1h, e1h), g1)
+    ss2 = _add_g(ss2, mul(e2h, e2h), g2)
     var two = st_t_two(kind, mean1, div(ss1, _f32(n1 - 2 * g1 - 1)), h1, mean2, div(ss2, _f32(n2 - 2 * g2 - 1)), h2)
     return div(two[3], two[2])
 

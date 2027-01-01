@@ -741,7 +741,9 @@ def _expectile(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
     # weights are all 0 at the largest value; lane w817)
     var ending = f[unsafe_offset=_F_ALPHA] == 0.0 or f[unsafe_offset=_F_ALPHA] == 1.0
     var passes = 0 if ending else _PASSES
-    while True:  # driver-loop: over the runs, each with four times the last one's rounds
+    var made = 0  # the rounds of the runs before, and the state they reached: a further run goes on from there
+    var held = List[UInt32]()
+    while True:  # driver-loop: over the runs, until four times the last one's rounds are made
         var prog = EncProgram(xprep_r3("work"))
         var owners: List[Int] = [xa.address]
         var x = _lines64(prog, enc_input(prog, 2 * xa.count(), 0), xa.dims, pl)
@@ -751,13 +753,17 @@ def _expectile(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
             weights = _lines64(prog, enc_input(prog, 2 * wa.count(), 1), wa.dims, pl)
         var r = _ranges(prog, x, pl.n, pl.d, SYK_PLAIN)
         var state = prog.alloc(4 * pl.d)
-        prep_program_stage(prog.program, SY_START, pl.d, r.at, state, 0)
+        if made == 0:
+            prep_program_stage(prog.program, SY_START, pl.d, r.at, state, 0)
+        else:
+            owners.append(Int(held.unsafe_ptr()))
+            _copied(prog, enc_input(prog, 4 * pl.d, len(owners) - 1), 2 * pl.d, 2, state)
         var nb = _blocks_of(pl.n)
         var rec = prog.work(8 * pl.d * nb)
         var open = prog.work(pl.d)
         var level: List[D64] = [dw(f[unsafe_offset=_F_ALPHA])]
         var alpha = _words(prog, level)
-        for _ in range(passes):  # driver-loop: over the iteration's rounds
+        for _ in range(made, passes):  # driver-loop: over the iteration's rounds
             prep_program_stage(prog.program, SY_EXPECTILE_SUM, pl.d * nb, x, weights, pl.n, state, rec, nb,
                                1 if policy == _NP_OMIT else 0)
             prep_program_stage(prog.program, SY_EXPECTILE_STEP, pl.d, rec, nb, alpha, state, open)
@@ -776,13 +782,18 @@ def _expectile(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
         var arena = ran.address()
         _no_raise(arena, policy, r.nans)
         var done = ending or _w32(arena, left) == 0.0 or passes >= _MOST_PASSES
+        _ = len(held)  # read by the run, through its address
         if done:
             lent.land(ran)
+        else:
+            held = List[UInt32](length=4 * pl.d, fill=0)
+            _copy_words(Int(held.unsafe_ptr()), arena, state, 4 * pl.d)
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
         if done:
             _mint(result, fields)
             return
+        made = passes
         passes *= 4
 
 
@@ -866,7 +877,11 @@ def _sigmaclip(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
     var passes = _PASSES
-    while True:  # driver-loop: over the runs, each with four times the last one's rounds
+    # the rounds of the runs before, and the owner word of the state they reached: a further run goes on from there
+    var made = 0
+    var reached = 0
+    var held = List[UInt32]()
+    while True:  # driver-loop: over the runs, until four times the last one's rounds are made
         var prog = EncProgram(xprep_r3("work"))
         var owners = List[Int]()
         var n = 0
@@ -881,12 +896,16 @@ def _sigmaclip(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
             var r = _ranges(prog, x, n, 1, SYK_PLAIN)
             nans = r.nans
             state = prog.alloc(2 * SY_CLIP)
-            prep_program_stage(prog.program, SY_START, 1, r.at, state, 1)
+            if made == 0:
+                prep_program_stage(prog.program, SY_START, 1, r.at, state, 1)
+            else:
+                owners.append(reached)
+                _copied(prog, enc_input(prog, 2 * SY_CLIP, len(owners) - 1), SY_CLIP, 2, state)
             var nb = _blocks_of(n)
             var rec = prog.work(6 * nb)
             var limits: List[D64] = [dw(f[unsafe_offset=_F_FROM]), dw(f[unsafe_offset=_F_TO])]
             var par = _words(prog, limits)
-            for _ in range(passes):  # driver-loop: over the clipping's rounds
+            for _ in range(made, passes):  # driver-loop: over the clipping's rounds
                 prep_program_stage(prog.program, SY_CLIP_SUM, nb, x, n, state, rec)
                 prep_program_stage(prog.program, SY_CLIP_STEP, 1, rec, nb, par, state)
             var flags = prog.work(n)
@@ -912,6 +931,7 @@ def _sigmaclip(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
             sizes = [2 * n, 2 * SY_CLIP]
         var ran = lent.run_between(prog, owners, regions, sizes, handed)
         arena = ran.address()
+        _ = len(held)  # read by the run, through its address
         _no_raise(arena, policy, nans)
         if lent.lends():
             var bad = policy != _NP_OMIT and _w32(arena, nans) != 0.0
@@ -919,6 +939,8 @@ def _sigmaclip(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
                 _clipped_there(lent, fields, handed, 2 * SY_CLIP, -1 if bad else _int_word(arena, total))
                 _ = ran^  # read above
                 break
+            made = passes
+            reached = handed[1]
             passes *= 4
             _ = ran^  # read above
             continue
@@ -936,6 +958,10 @@ def _sigmaclip(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resul
             _ = ran^  # read above
             _ = len(owners)  # the caller's words, alive past the run
             break
+        held = List[UInt32](length=2 * SY_CLIP, fill=0)
+        _copy_words(Int(held.unsafe_ptr()), arena, state, 2 * SY_CLIP)
+        reached = Int(held.unsafe_ptr())
+        made = passes
         passes *= 4
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
