@@ -834,15 +834,41 @@ def _q_turn_host(mut q: List[Float32], turns: List[Float32], count: Int, m: Int)
     _ = len(turns)
 
 
-def _passive_residual(c: PF, b: PF, x: PF, passive: List[Int], m: Int, r: PF):
+def _passive_residual(c: PF, b: PF, x: PF, passive: List[Int32], m: Int, r: PF):
     """r = b - A x over the passive columns, in their order; c holds A by columns (m words each)."""
     for i in range(m):  # native data loop (the rows)
         r[unsafe_offset=i] = b[unsafe_offset=i]
     for t in range(len(passive)):  # small-loop(over the passive set)
-        var col = c.unsafe_offset(passive[t] * m)
-        var xt = x[unsafe_offset=passive[t]]
+        var j = Int(passive[t])
+        var col = c.unsafe_offset(j * m)
+        var xt = x[unsafe_offset=j]
         for i in range(m):  # native data loop (one column)
             r[unsafe_offset=i] = _nd_sub(r[unsafe_offset=i], _nd_mul(col[unsafe_offset=i], xt))
+
+
+def _passive_step(s: PF, x: PF, mut passive: List[Int32], mut left: List[Int]):
+    """L4's step of x toward the passive set's solution s, as far as no number falls below 0: the columns that stay move down
+    in `passive`, still in their order, and the places of the others go to `left`. Both loops' (`nnls_solve`, `nnls_wide`'s)."""
+    var k = len(passive)
+    var share = Float32(1)
+    for t in range(k):  # small-loop(over the passive set)
+        if not (s[unsafe_offset=t] > Float32(0)):
+            var old = x[unsafe_offset=Int(passive[t])]
+            share = opt_min(share, _nd_div(old, _nd_sub(old, s[unsafe_offset=t])))
+    var kept = 0
+    for t in range(k):  # small-loop(over the passive set)
+        var j = Int(passive[t])
+        var old = x[unsafe_offset=j]
+        var v = s[unsafe_offset=t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[unsafe_offset=t], old)))
+        if s[unsafe_offset=t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[unsafe_offset=t])) > share):
+            x[unsafe_offset=j] = v
+            passive[kept] = Int32(j)
+            kept += 1
+        else:
+            x[unsafe_offset=j] = Float32(0)
+            left.append(t)
+    for _ in range(k - kept):  # small-loop(over the columns that left)
+        _ = passive.pop()
 
 
 def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32, rows: Int,
@@ -860,7 +886,7 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
     var k_most = min(m, n)
     var q = List[Float32]()  # the passive set's Q (`_q_enter_host`)
     var factor = PassiveFactor()
-    var passive = List[Int](capacity=n)  # the passive set, as its columns entered
+    var passive = List[Int32](capacity=n)  # the passive set, as its columns entered
     var a_at = Int(A)
     var c_at = Int(cols.unsafe_ptr())
     var r = lsq_at(Int(room.unsafe_ptr()))
@@ -905,7 +931,7 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
             for j in range(n):  # native data loop (the columns)
                 barred[unsafe_offset=j] = Float32(0)
             for t in range(len(passive)):  # small-loop(over the passive set)
-                barred[unsafe_offset=passive[t]] = Float32(1)
+                barred[unsafe_offset=Int(passive[t])] = Float32(1)
             moved = False
         var enter = -1
         var best = tol
@@ -918,14 +944,13 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
         var place = len(passive)
         if solves < maxiter:
             factor.enter(_q_enter_host(c_at + 4 * enter * m, 1, Int(b), q, place, m, k_most))
-        passive.append(enter)
+        passive.append(Int32(enter))
         var refused = False
         while True:  # small-loop(over the solves: each drops at least one column)
             if solves >= maxiter:
                 enough = False
                 break
             solves += 1
-            var k = len(passive)
             var ok = factor.solve(m, s)
             if not moved and (not ok or not (s[unsafe_offset=place] > Float32(0))):
                 refused = True  # the entering column does not help: passed over
@@ -934,30 +959,12 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
                 enough = False
                 break
             moved = True
-            var share = Float32(1)
-            for t in range(k):  # small-loop(over the passive set)
-                if not (s[unsafe_offset=t] > Float32(0)):
-                    var old = x[unsafe_offset=passive[t]]
-                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[unsafe_offset=t])))
-            var kept = 0  # the columns that stay move down in place, still in their order
-            var left = List[Int]()  # the places of the others
-            for t in range(k):  # small-loop(over the passive set)
-                var j = passive[t]
-                var old = x[unsafe_offset=j]
-                var v = s[unsafe_offset=t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[unsafe_offset=t], old)))
-                if s[unsafe_offset=t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[unsafe_offset=t])) > share):
-                    x[unsafe_offset=j] = v
-                    passive[kept] = j
-                    kept += 1
-                else:
-                    x[unsafe_offset=j] = Float32(0)
-                    left.append(t)
-            if kept == k:
+            var left = List[Int]()  # the places of the columns that leave
+            _passive_step(s, x, passive, left)
+            if len(left) == 0:
                 break
-            for _ in range(k - kept):  # small-loop(over the columns that left)
-                _ = passive.pop()
             factor.leave(left)
-            if kept == 0:
+            if len(passive) == 0:
                 break
             if factor.owed > 0:
                 _q_turn_host(q, factor.turns, factor.owed, m)
@@ -1110,7 +1117,6 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
                 enough = False
                 break
             solves += 1
-            var k = len(passive)
             var ok = factor.solve(m, lsq_at(Int(s.unsafe_ptr())))
             if not moved and (not ok or not (s[place] > Float32(0))):
                 refused = True  # the entering column does not help: passed over
@@ -1119,30 +1125,12 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
                 enough = False
                 break
             moved = True
-            var share = Float32(1)
-            for t in range(k):  # small-loop(over the passive set)
-                if not (s[t] > Float32(0)):
-                    var old = x[unsafe_offset=Int(passive[t])]
-                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[t])))
-            var kept = 0  # the columns that stay move down in place, still in their order
-            var left = List[Int]()  # the places of the others
-            for t in range(k):  # small-loop(over the passive set)
-                var j = Int(passive[t])
-                var old = x[unsafe_offset=j]
-                var v = s[t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[t], old)))
-                if s[t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[t])) > share):
-                    x[unsafe_offset=j] = v
-                    passive[kept] = Int32(j)
-                    kept += 1
-                else:
-                    x[unsafe_offset=j] = Float32(0)
-                    left.append(t)
-            if kept == k:
+            var left = List[Int]()  # the places of the columns that leave
+            _passive_step(lsq_at(Int(s.unsafe_ptr())), x, passive, left)
+            if len(left) == 0:
                 break
-            for _ in range(k - kept):  # small-loop(over the columns that left)
-                _ = passive.pop()
             factor.leave(left)
-            if kept == 0:
+            if len(passive) == 0:
                 break
             if factor.owed > 0:
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
