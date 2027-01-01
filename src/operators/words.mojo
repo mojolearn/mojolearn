@@ -30,14 +30,17 @@ operator from a matrix by the dtype word of its request). A whole number is its 
                     where the cycle is a symmetric operator (-1: another form of it is, 0: none), the sweeps before and after the coarse correction, 1 where the
                     coarsest level is solved, the factor of each sweep, level by level; then the nodes: of every level but the
                     coarsest its matrix A, the diagonal W its sweeps x += factor W (b - A x) take, P from the next level and R
-                    to it; of the coarsest A, and A's inverse where it is solved, else W
+                    to it; of the coarsest A, and A's inverse where it is solved, else W. All of them ON_MATRIX and ON_DIAGONAL, or
+                    all ON_HELD (operators/held.mojo `cycle_held_of`)
       ON_BANDED     how many diagonals, the offset of each, the table's width, the table by rows (float32): entry c of its row j
                     stands in column c of diagonal offsets[j], a cell outside the matrix is read by nothing (scipy's dia form)
       ON_BLOCKED    a block's rows and columns, how many blocks, the offsets of the rows of blocks, the column of blocks of each, the
                     blocks one after another by rows (float32): scipy's bsr form
-      ON_HELD       a form (HELD_*), a slot of the resident store, the device address of its words (low, high): a dense matrix by
-                    rows, or a diagonal, of a call that was lent it on the device. The words name it, and none of its numbers is
-                    among them. The RESULT that answered the operator keeps the slot (operators/held.mojo); once that is gone, or
+      ON_HELD       a form (HELD_*), a slot of the resident store, the device address of its words (low, high), a CSR matrix' count
+                    of entries, how many words of the slot stand before its own, and a word made of all of these and the shape
+                    (`_held_seal`): a dense matrix by rows, or a diagonal, of a call that was lent it on the device; or a CSR
+                    matrix, its offsets, columns and values one after another, of a multigrid hierarchy, whose matrices and
+                    diagonals lie in one slot. The words name it, and none of its numbers is among them. The RESULT that answered the operator keeps the slot (operators/held.mojo); once that is gone, or
                     in another library, the operator is refused in words, never read (`operator_held_live`)
 
 WAYS says which products an operator has: OW_FORWARD (A x), OW_ADJOINT (A^T y). A node's are its children's: a program
@@ -104,10 +107,14 @@ comptime OH_FORM = 0
 comptime OH_SLOT = 1
 comptime OH_LOW = 2
 comptime OH_HIGH = 3
-comptime OH_HEAD = 4
+comptime OH_ENTRIES = 4
+comptime OH_SKIP = 5
+comptime OH_SEAL = 6
+comptime OH_HEAD = 7
 
 comptime HELD_DENSE = 1
 comptime HELD_DIAGONAL = 2
+comptime HELD_SPARSE = 3
 
 # what an ON_CYCLE node holds, from its body on
 comptime OC_LEVELS = 0
@@ -266,15 +273,50 @@ def operator_diagonal(values: Int, n: Int) raises -> List[UInt32]:
     return w^
 
 
-def operator_held(form: Int, rows: Int, cols: Int, slot: Int, address: Int) raises -> List[UInt32]:
-    """The operator of the matrix (HELD_DENSE) or the diagonal in slot `slot` of the resident store, whose words begin at
-    device `address`."""
+def operator_held(form: Int, rows: Int, cols: Int, slot: Int, address: Int, entries: Int = 0, skip: Int = 0) raises -> List[UInt32]:
+    """The operator of the matrix (HELD_DENSE, or HELD_SPARSE of `entries` entries) or the diagonal in slot `slot` of the resident
+    store, whose words begin at device `address`, `skip` words into the slot."""
     var w = _opened(ON_HELD, rows, cols, OW_BOTH, OH_HEAD)
     w.append(_int_word(form))
     w.append(_int_word(slot))
     w.append(UInt32(address & 0xFFFFFFFF))
     w.append(UInt32((address >> 32) & 0xFFFFFFFF))
+    w.append(_int_word(entries))
+    w.append(_int_word(skip))
+    var seal = _held_seal(op_words(Int(w.unsafe_ptr())), OW_HEAD)
+    w.append(seal)
     return w^
+
+
+def _held_seal(p: OpWords, at: Int) -> UInt32:
+    """A word of the shape and the other words of the ON_HELD node at word `at` (FNV-1a over them). What a slot holds is not read
+    when an operator is checked, so a CSR matrix' words that were changed after they were made are known by this word alone."""
+    var seal = UInt32(2166136261)
+    for k in range(2 + OH_SEAL):  # small-loop(the node's words)
+        var word = p[unsafe_offset=at + ON_ROWS + k if k < 2 else at + ON_HEAD + k - 2]
+        seal = (seal ^ word) * UInt32(16777619)
+        seal = seal ^ (seal >> 15)
+    return seal
+
+
+@always_inline
+def held_as(p: OpWords, at: Int, form: Int) -> Bool:
+    """Whether the node at word `at` is an ON_HELD one of this form."""
+    return op_int(p, at + ON_KIND) == ON_HELD and op_int(p, at + ON_HEAD + OH_FORM) == form
+
+
+@always_inline
+def node_entries(p: OpWords, at: Int) -> Int:
+    """The entries of the CSR matrix (ON_MATRIX, or ON_HELD's HELD_SPARSE) at word `at`."""
+    return op_int(p, at + ON_HEAD + (OH_ENTRIES if op_int(p, at + ON_KIND) == ON_HELD else 0))
+
+
+def held_words(p: OpWords, at: Int) -> Int:
+    """How many words of its slot the ON_HELD node at word `at` is."""
+    var rows = op_int(p, at + ON_ROWS)
+    if held_as(p, at, HELD_SPARSE):
+        return rows + 1 + 2 * node_entries(p, at)
+    return rows * op_int(p, at + ON_COLS) if held_as(p, at, HELD_DENSE) else rows
 
 
 @always_inline
@@ -288,12 +330,12 @@ def operator_held_live(p: OpWords, at: Int, who: String, what: String) raises:
     """Refuses an ON_HELD node whose slot is gone, too short, or not where the words say: a slot's number holds how often it was
     handed out (core/device_store.mojo), and its address is asked beside it. Host words alone; once a call."""
     var body = at + ON_HEAD
-    var rows = op_int(p, at + ON_ROWS)
-    var words = rows * op_int(p, at + ON_COLS) if op_int(p, body + OH_FORM) == HELD_DENSE else rows
+    var skip = op_int(p, body + OH_SKIP)
     var live = False
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         try:
-            live = Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(op_int(p, body + OH_SLOT), words)) == held_address(p, at)
+            live = Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(op_int(p, body + OH_SLOT), skip + held_words(p, at))) + 4 * skip == (
+                held_address(p, at))
         except:
             pass  # (a slot already freed: refused below, in this function's words)
     if not live:
@@ -706,7 +748,10 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
         fine = rows == cols and size == ON_HEAD and ways == OW_BOTH
     elif kind == ON_HELD:
         var form = op_int(p, body) if body < stop else 0
-        fine = size == ON_HEAD + OH_HEAD and ways == OW_BOTH and (form == HELD_DENSE or (form == HELD_DIAGONAL and rows == cols))
+        fine = size == ON_HEAD + OH_HEAD and ways == OW_BOTH and (form == HELD_DENSE or form == HELD_SPARSE
+                                                                  or (form == HELD_DIAGONAL and rows == cols))
+        fine = fine and op_int(p, body + OH_ENTRIES) >= 0 and op_int(p, body + OH_SKIP) >= 0 and (
+            p[unsafe_offset=body + OH_SEAL] == _held_seal(p, at))
         if fine:
             operator_held_live(p, at, who, what)
     elif kind == ON_BANDED:
@@ -817,10 +862,10 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
                     var of_level = k % 4
                     var node_kind = op_int(p, nodes[k] + ON_KIND)
                     var n = m[2 * (k - of_level)]  # the level's order, its matrix' rows
-                    var wants = ON_MATRIX
                     if of_level == 1 and (k < last or op_int(p, body + OC_SOLVED) == 0):
-                        wants = ON_DIAGONAL
-                    fine = fine and node_kind == wants
+                        fine = fine and (node_kind == ON_DIAGONAL or held_as(p, nodes[k], HELD_DIAGONAL))
+                    else:
+                        fine = fine and (node_kind == ON_MATRIX or held_as(p, nodes[k], HELD_SPARSE))
                     if of_level < 2:
                         fine = fine and m[2 * k] == n and m[2 * k + 1] == n
                     elif of_level == 2:

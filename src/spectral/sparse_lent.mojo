@@ -22,7 +22,7 @@ from std.atomic import Atomic
 from std.memory import bitcast
 from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_lent import device_view, lent_home
+from core.device_lent import device_view, lent_home, lent_words
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_finite_scan import host_all_finite_f32
 from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
@@ -34,7 +34,7 @@ from core.sparse_admit import (
 from core.sparse_places import SparsePlaces
 from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from operators.held import dense_csr
+from operators.held import csr_turned, dense_csr
 from operators.measure import (
     OP_PROBES, operator_dense_device, operator_dense_host, operator_probed_device, operator_probed_host,
 )
@@ -58,6 +58,7 @@ comptime _RUN = 64
 #: the word of a descriptor that holds its values' dtype (core/sparse_admit.mojo `_desc_read`), and how many there are
 comptime _DESC_DATA = 4
 comptime _DESC_DTYPE = 5
+comptime _DESC_INDEX_DTYPE = 7
 comptime _DESC_WORDS = 12
 #: the magnitude bits of an infinity: a NaN's are above them, a finite word's below
 comptime _INFINITE = Int32(0x7F800000)
@@ -224,6 +225,34 @@ struct LentCsr(Movable):
     var dense: Int
     var by_columns: Bool
     var held: SparseCsr32
+    #: the caller's offsets and columns lie on the device too (a multigrid hierarchy's matrix): the host has no structure
+    var whole: Bool
+
+    def __init__(out self, rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, values: Int, turned: Bool) raises:
+        """The rows x cols CSR whose three arrays lie at device addresses, each row's columns ascending, read in place; or
+        (`turned`) its transpose, in words of its own (operators/held.mojo `csr_turned`)."""
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        self.rows = cols if turned else rows
+        self.cols = rows if turned else cols
+        self.entries = entries
+        if turned:
+            var starts = ctx.enqueue_create_buffer[DType.int32](1)  # (`csr_turned` makes the three)
+            var across = ctx.enqueue_create_buffer[DType.int32](1)
+            var numbers = ctx.enqueue_create_buffer[DType.float32](1)
+            csr_turned(ctx, rows, cols, entries, offsets, columns, values, starts, across, numbers)
+            self.offsets = starts^
+            self.columns = across^
+            self.values = numbers^
+        else:
+            self.offsets = device_view[DType.int32](ctx, offsets, rows + 1)
+            self.columns = lent_words[DType.int32](ctx, columns, entries, True)
+            self.values = lent_words[DType.float32](ctx, values, entries, True)
+        self.own = turned
+        self.exponent = 0
+        self.dense = 0
+        self.by_columns = False
+        self.held = SparseCsr32()
+        self.whole = True
 
     def __init__(out self, dense: Int, rows: Int, cols: Int, by_columns: Bool) raises:
         """The nonzeros of the C-order array at device `dense`: rows x cols, or with `by_columns` its cols x rows one's
@@ -244,6 +273,7 @@ struct LentCsr(Movable):
         self.dense = dense
         self.by_columns = by_columns
         self.held = SparseCsr32()
+        self.whole = False
 
     def __init__(out self, var held: SparseCsr32, values: Int) raises:
         """The admitted host structure `held` with the caller's values at device `values`: in place, or gathered by the
@@ -276,6 +306,7 @@ struct LentCsr(Movable):
         self.dense = 0
         self.by_columns = False
         self.held = held^
+        self.whole = False
 
     def __init__(out self, var ordered: SparsePlaces, values: Int) raises:
         """An ordered structure whose entries are made on the device from the caller's values at device `values`."""
@@ -304,6 +335,7 @@ struct LentCsr(Movable):
         self.exponent = 0
         self.dense = 0
         self.by_columns = False
+        self.whole = False
         # the structure stays for a transpose (`turned`), which reads the first two words of `block`
         self.held = SparseCsr32()
         swap(self.held.ptr, ordered.offsets)
@@ -347,6 +379,9 @@ struct LentCsr(Movable):
             var made = LentCsr(self.dense, self.cols, self.rows, not self.by_columns)
             made.scale(self.exponent)
             return made^
+        if self.whole:
+            return LentCsr(self.rows, self.cols, self.entries, Int(self.offsets.unsafe_ptr()), Int(self.columns.unsafe_ptr()),
+                           Int(self.values.unsafe_ptr()), True)
         var d = SparseDesc()
         d.layout = SPARSE_CSC
         d.rows = self.cols
@@ -361,8 +396,13 @@ struct LentCsr(Movable):
 
 
 def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises -> LentCsr:
-    """`sparse_operand` of a matrix whose numbers lie on the device; its refusals."""
+    """`sparse_operand` of a matrix whose numbers lie on the device; its refusals. A CSR whose index arrays do too is the
+    library's own (multigrid/solve.mojo `MgSystem.described`): canonical, and read as it is."""
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
+        var w = _I64H(unsafe_from_address=address)
+        if on_device(Int(w[unsafe_offset=_DESC_INDEX_DTYPE])):
+            return LentCsr(rows, cols, Int(w[unsafe_offset=3]), Int(w[unsafe_offset=8]), Int(w[unsafe_offset=6]),
+                           Int(w[unsafe_offset=_DESC_DATA]), False)
         var d = sparse_desc_read(address, rows, cols, who)
         if d.layout == SPARSE_COO:
             return LentCsr(SparsePlaces(d, who), d.data)

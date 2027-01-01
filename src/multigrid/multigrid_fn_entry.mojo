@@ -13,13 +13,15 @@ THE REQUEST (descriptor; every word borrowed for the call):
     14 its extents, 15 x0's dtype, 16 its rank, 17 .. 24 its extents, 25 B's rank, 26 .. 33 its extents, 34 strength, 35
     interpolation, 36 P is smoothed, 37 the symmetry's word, 38 block_size, 39 presmoother, 40 postsmoother, 41 iterations, 42
     degree, 43 max_levels, 44 max_coarse, 45 random_state, 46 maxiter, 47 cycle, 48 accel, 49 level, 50 method, 51 smoother_omega
-    is given
+    is given, 52 the caller keeps the RESULT (operations 0 and 1)
   floats (MF_FLOATS): 0 theta, 1 omega, 2 smoother_omega, 3 tol
 THE RESULT: a RESULT this entry mints; of multigrid_solve with accel, the solver's own (x and info).
 
 A HIERARCHY is the uint32 words of a linear operator (operators/words.mojo ON_CYCLE), or of the transpose of one, whose solve is
 that of A^T: what the gradient of a solve asks (multigrid/rules_multigrid.mojo).
-ON THE DEVICE. b and x0 are read where a session has them, and x stays there where b was.
+ON THE DEVICE. b and x0 are read where a session has them, and x stays there where b was. The matrices of a hierarchy made in a
+session on a GPU stay there too, in one slot its RESULT owns (operators/held.mojo `cycle_held_of`): a solve and a product read them
+where they lie; multigrid_level, which answers a level's arrays, brings that level home, counted.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.device_lent import LentAnswers
@@ -31,19 +33,20 @@ from core.host_finite_scan import host_all_finite_f32
 from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.result_array import ResultArray
 from core.session_queue import on_session_queue
 from core.sparse_admit import SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseDesc, sparse_admit_csr32
 from core.structured_context import STRUCTURED_CTX_SLOT
 from multigrid.setup import (
     MG_AGGREGATION, MG_RUGE_STUBEN, MG_SOLVED_MOST, MgAsk, MgCsr, SMOOTHER_L1_JACOBI, SMOOTHER_NONE, mg_canonical, mg_defaults,
-    mg_described, mg_lent, mg_turned, multigrid_setup,
+    mg_lent, mg_turned, multigrid_setup,
 )
-from multigrid.solve import MgVector, multigrid_iterate
+from multigrid.solve import MgSystem, MgVector, multigrid_iterate
 from operators.from_matrix import operator_of_matrix
-from operators.held import held_home
+from operators.held import cycle_held_of, held_csr_home, held_home
 from operators.words import (
-    OC_LEVELS, ON_COLS, ON_HEAD, ON_KIND, ON_MATRIX, ON_ROWS, OW_HEAD, OW_NESTED, OperatorView, OpWords, cycle_at, cycle_nodes,
-    cycle_with_form, op_int, op_words, operator_admit, operator_held_dense,
+    HELD_SPARSE, OC_LEVELS, ON_COLS, ON_HEAD, ON_KIND, ON_MATRIX, ON_ROWS, OW_HEAD, OW_NESTED, OperatorView, OpWords, cycle_at,
+    cycle_nodes, cycle_with_form, held_as, node_entries, op_int, op_words, operator_admit, operator_held_dense,
 )
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
@@ -56,7 +59,7 @@ comptime MF_ABI = "mojolearn.sparse.multigrid.v1"
 comptime MF_OPERATION_COUNT = 8
 comptime MF_OPERATIONS = "0 ruge_stuben_hierarchy -;1 smoothed_aggregation_hierarchy -;2 multigrid_solve -;3 multigrid_preconditioner -;4 multigrid_levels -;5 multigrid_level -;6 multigrid_operator_complexity -;7 multigrid_grid_complexity -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime MF_ADDRESSES = 8
-comptime MF_INTS = 52
+comptime MF_INTS = 53
 comptime MF_FLOATS = 4
 
 comptime MF_RUGE_STUBEN = 0
@@ -105,6 +108,7 @@ comptime _Q_ACCEL = 48
 comptime _Q_LEVEL = 49
 comptime _Q_METHOD = 50
 comptime _Q_OMEGA_GIVEN = 51
+comptime _Q_KEEPS = 52
 
 comptime _ACCEL_NONE = 0  # 1 .. 4: cg, bicgstab, gmres, minres
 
@@ -116,10 +120,16 @@ def _refused(who: String, text: String) -> Error:
 # ---------------------------------------------------------------- the matrix and the hierarchy
 
 
-def _matrix_at(p: OpWords, at: Int) -> MgCsr:
-    """The matrix of the ON_MATRIX node at word `at`."""
+def _matrix_at(p: OpWords, at: Int) raises -> MgCsr:
+    """The matrix of the ON_MATRIX node at word `at`, on the host; of one that lies on the device its words come home, counted."""
     var rows = op_int(p, at + ON_ROWS)
-    var entries = op_int(p, at + ON_HEAD)
+    var entries = node_entries(p, at)
+    if held_as(p, at, HELD_SPARSE):
+        var home = held_csr_home(p, at)
+        var here = Int(home.unsafe_ptr())
+        var made = mg_lent(rows, op_int(p, at + ON_COLS), entries, here, here + 4 * (rows + 1), here + 4 * (rows + 1 + entries))
+        _ = len(home)  # read through its address above
+        return made^
     var first = Int(p) + 4 * (at + ON_HEAD + 1)
     return mg_lent(rows, op_int(p, at + ON_COLS), entries, first, first + 4 * (rows + 1), first + 4 * (rows + 1 + entries))
 
@@ -273,14 +283,14 @@ def _vector(who: String, name: String, a: FnIntPtr, q: FnIntPtr, slot: Int, rank
     return MgVector(x.address, on_device(x.dtype))
 
 
-def _accelerated(accel: Int, cycle: OperatorView, m: MgCsr, b: MgVector, x0: MgVector, tol: Float64, maxiter: Int) raises -> Int:
+def _accelerated(accel: Int, cycle: OperatorView, m: MgSystem, b: MgVector, x0: MgVector, tol: Float64, maxiter: Int) raises -> Int:
     """sparse.linalg's own solver with the cycle as its M: its RESULT."""
     var operations: List[Int] = [SPARSE_SOLVE_CG, SPARSE_SOLVE_BICGSTAB, SPARSE_SOLVE_GMRES, SPARSE_SOLVE_MINRES]
-    var desc = mg_described(m)
+    var desc = m.described()
     var addresses = sparse_solve_addresses(Int(desc.unsafe_ptr()), b.address)
     addresses[SPARSE_SOLVE_M] = cycle.address
     addresses[SPARSE_SOLVE_X0] = x0.address
-    var ints = sparse_solve_ints(m.rows, m.cols, maxiter)
+    var ints = sparse_solve_ints(m.rows, m.rows, maxiter)
     ints[SPARSE_SOLVE_DTYPE] = MEMBER_F32 | SPARSE_LAYOUT_BIT
     ints[SPARSE_SOLVE_A_RANK] = 2
     ints[SPARSE_SOLVE_M_DTYPE] = MEMBER_U32
@@ -292,7 +302,7 @@ def _accelerated(accel: Int, cycle: OperatorView, m: MgCsr, b: MgVector, x0: MgV
     ints[SPARSE_SOLVE_X0_RANK + 1] = m.rows
     var handle = seam_sparse_linalg(operations[accel - 1], addresses, ints, sparse_solve_floats(tol, 0.0, 0.0, 0.0))
     _ = len(desc)  # read through their addresses above
-    _ = m.entries()
+    m.keep()
     return handle
 
 
@@ -300,23 +310,28 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     """multigrid_solve: the RESULT's handle."""
     var who = String("multigrid_solve")
     var held = List[UInt32]()
-    var m = MgCsr(0, 0)
+    var m = MgSystem(MgCsr(0, 0))
     var by_matrix = a[unsafe_offset=_A_A] != 0
     if by_matrix:
-        m = _matrix(a, q, who)
+        m = MgSystem(_matrix(a, q, who))
     if a[unsafe_offset=_A_HIERARCHY] != 0:
         var h = _hierarchy(a, q, who)
         if not by_matrix:
-            m = _matrix_at(op_words(h.address), _nodes(h)[0])
-            if cycle_at(h) != OW_HEAD:  # (the transpose of a hierarchy: the system of A^T)
-                m = mg_turned[DEVICE](m)
+            var finest = _nodes(h)[0]
+            var turned = cycle_at(h) != OW_HEAD  # (the transpose of a hierarchy: the system of A^T)
+            if held_as(op_words(h.address), finest, HELD_SPARSE):
+                m = MgSystem(op_words(h.address), finest, turned)
+            elif turned:
+                m = MgSystem(mg_turned[DEVICE](_matrix_at(op_words(h.address), finest)))
+            else:
+                m = MgSystem(_matrix_at(op_words(h.address), finest))
         elif h.rows != m.rows:
             raise _refused(who, "the hierarchy is of a matrix of " + String(h.rows) + " rows and A has " + String(m.rows))
         held = cycle_with_form(h, q[unsafe_offset=_Q_CYCLE])
     elif by_matrix:
         var ask = mg_defaults(q[unsafe_offset=_Q_METHOD], who)
         _tables(a, ask)
-        var made = multigrid_setup[DEVICE](m.copy(), ask)
+        var made = multigrid_setup[DEVICE](m.host.copy(), ask)
         held = cycle_with_form(OperatorView(Int(made.unsafe_ptr()), len(made)), q[unsafe_offset=_Q_CYCLE])
         _ = len(made)  # read through its address above
     else:
@@ -344,6 +359,7 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     var lengths = List[Float64]()
     var info = multigrid_iterate[DEVICE](cycle, m, b, x0, tol, maxiter, MgVector(to, answers.there), lengths, who)
     _ = len(held)  # read through its address above
+    m.keep()
     fields.alloc_ints(1, List[Int](), [info])
     fn_lent[DType.float64](fields.alloc(2, [len(lengths)]), len(lengths)).copy_from(Span(lengths))
     answers.give(fields)
@@ -400,7 +416,7 @@ def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr)
     var entries = List[Int]()
     for l in range(levels):  # small-loop(the levels)
         rows.append(op_int(p, nodes[4 * l] + ON_ROWS))
-        entries.append(op_int(p, nodes[4 * l] + ON_HEAD))
+        entries.append(node_entries(p, nodes[4 * l]))
     if operation == MF_LEVELS:
         var one: List[String] = [String("levels")]
         var dtypes: List[Int] = [FN_I64]
@@ -423,8 +439,20 @@ def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr)
     return fields.mint()
 
 
-def _words_answer(var names: List[String], words: List[UInt32]) raises -> Int:
-    """An operator's words as the field names[0]; with a second name, its shape."""
+def _hierarchy_answer[DEVICE: Bool](words: List[UInt32], keeps: Bool) raises -> Int:
+    """The hierarchy the setup made. A caller that keeps the RESULT (a session does: schema "device_answers"; operators/
+    operator_fn_entry.mojo `_Q_KEEPS` says why another is given the numbers) has its matrices on the device from here on."""
+    var held = List[ResultArray]()
+    comptime if DEVICE:
+        if keeps:
+            var named = cycle_held_of(words, held)
+            return _words_answer([String("hierarchy")], named, held)
+    return _words_answer([String("hierarchy")], words, held)
+
+
+def _words_answer(var names: List[String], words: List[UInt32], mut held: List[ResultArray]) raises -> Int:
+    """An operator's words as the field names[0]; with a second name, its shape. `held`: the device field the RESULT owns beside
+    them, or none."""
     var dtypes: List[Int] = [FN_U32]
     var with_shape = len(names) > 1
     if with_shape:
@@ -435,6 +463,8 @@ def _words_answer(var names: List[String], words: List[UInt32]) raises -> Int:
         var made = OperatorView(Int(words.unsafe_ptr()), len(words))
         fields.alloc_ints(1, [2], [made.rows, made.cols])
         _ = len(words)  # read through its address above
+    if len(held) > 0:
+        fields.fields.append(held.pop())
     return fields.mint()
 
 
@@ -456,10 +486,13 @@ def multigrid_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
             var who = String("ruge_stuben_solver") if operation == MF_RUGE_STUBEN else String("smoothed_aggregation_solver")
             var m = _matrix(a, q, who)
             var ask = _asked(operation, a, q, f, m.rows)
-            handle = _words_answer([String("hierarchy")], multigrid_setup[DEVICE](m^, ask))
+            var words = multigrid_setup[DEVICE](m^, ask)
+            handle = _hierarchy_answer[DEVICE](words, q[unsafe_offset=_Q_KEEPS] != 0)
         elif operation == MF_PRECONDITIONER:
             var h = _hierarchy(a, q, String("multigrid_preconditioner"))
-            handle = _words_answer([String("operator"), String("shape")], cycle_with_form(h, q[unsafe_offset=_Q_CYCLE]))
+            # (of a hierarchy on the device the operator names the same slot, which the hierarchy's RESULT owns)
+            var none = List[ResultArray]()
+            handle = _words_answer([String("operator"), String("shape")], cycle_with_form(h, q[unsafe_offset=_Q_CYCLE]), none)
         else:
             handle = _described_hierarchy[DEVICE](operation, a, q)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle

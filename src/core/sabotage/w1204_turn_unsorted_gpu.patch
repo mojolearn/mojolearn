@@ -1,0 +1,7 @@
+--- a/core/csr_turn.mojo
++++ b/core/csr_turn.mojo
+@@ -82,3 +82,3 @@
+     elif STEP == TURN_LINE:
+-        i.unsafe_store(at.t_idx + t, i.unsafe_load(at.line + Int(i.unsafe_load(at.place + t))))
++        i.unsafe_store(at.t_idx + t, i.unsafe_load(at.line + t))  # SABOTAGE w1204-turn-unsorted-gpu: the entries' first order
+     else:

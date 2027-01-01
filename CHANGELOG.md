@@ -324,6 +324,7 @@ In a recorded session these answers now carry gradients in the arrays they are m
   matrix: `solve(b)` by V, W or F cycles, alone or with `accel='cg'`, `'gmres'`, `'bicgstab'` or `'minres'`, and
   `aspreconditioner()` for every solver of `sparse.linalg`. The levels are made on the device, the same on every one.
 - **`sparse.linalg.multigrid_solve`** solves in one call, and a recorded one has its gradient in `b` and in the matrix' stored values.
+  In a session on a GPU a hierarchy stays on the device once it is made, and every solve and product reads it there.
 - `cg` and `minres` refuse a multigrid cycle that is not symmetric as their preconditioner.
 - **`eigen_solver='amg'`** of `SpectralEmbedding`, `SpectralClustering`, `manifold.spectral_embedding` and
   `cluster.spectral_clustering`: LOBPCG preconditioned by a smoothed aggregation cycle of the graph's Laplacian, as in scikit-learn.

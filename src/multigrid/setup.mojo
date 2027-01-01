@@ -14,8 +14,7 @@ WHAT RUNS WHERE. Every decision and every number is a step of multigrid/setup_ce
 (core/step_run.mojo: a thread a row on the device, the rows over the cores on the host). The products are the library's one
 product of sparse matrices (decomposition/seam_sparse_product.mojo) and the coarsest level's inverse its one pseudo-inverse,
 linalg.pinvh (decomposition/seam_matrix_fn.mojo), on the same column. A TRANSPOSE is a stable sort of the entries by their
-column: on the device the core's radix sort (core/fast_radix_sort.mojo) between the MG_TURN_* steps, on the host the core's
-counting sort; the order is the one stable one, so the words are the same. Host loops here are over the levels, and over the
+column: on the device the core's one turn (core/csr_turn.mojo), on the host the core's counting sort; the order is the one stable one, so the words are the same. Host loops here are over the levels, and over the
 coarsest matrix, at most MG_SOLVED_MOST rows, which is laid out dense for its inverse.
 
 READS a level: one word a round of the splitting (a few, about log n), the counts, then the arrays of P. Between two products a
@@ -29,7 +28,7 @@ from core.d64_words import D64_ONE, dv, dw
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.decomp_csr_impl import csr_index_words, csr_rows_ascending
-from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
+from core.csr_turn import TurnAt, csr_turn_room, csr_turn_structure, csr_turn_values
 from core.fn_entry_kit import fn_lent
 from core.result_store import result_at, result_release
 from core.sparse_admit import SPARSE_LAYOUT_BIT, SparseCsr32, sparse_csr_descriptor
@@ -43,8 +42,7 @@ from multigrid.setup_cells import (
     MG_CHOSEN, MG_CLASSICAL, MG_DIAGONAL, MG_DRAW, MG_FOLD, MG_GATHER, MG_INFLUENCE, MG_JOIN_NEAREST, MG_JOIN_ROOT, MG_MEMBER,
     MG_MOST, MG_MS_FAR, MG_MS_NEAR, MG_MS_OPEN, MG_MS_SETTLE, MG_NODES, MG_PLACES, MG_PM_OPEN, MG_PM_PICK, MG_PM_SETTLE, MG_PUT,
     MG_P_CLASSICAL, MG_P_COUNT, MG_P_DIRECT, MG_ROW_SIZE, MG_SIZES, MG_SMOOTH, MG_SMOOTH_TURNED, MG_SUM, MG_SYMMETRIC,
-    MG_TURN_LINE, MG_TURN_OPEN, MG_TURN_PTR, MG_TURN_VALUE, MG_UNLIKE, MG_WEIGH_JACOBI, MG_WEIGH_L1, MgAt, MgBody, QR_ENTRIES,
-    QR_FACTOR, QR_ROWS, QrAt, QrBody, TurnAt,
+    MG_UNLIKE, MG_WEIGH_JACOBI, MG_WEIGH_L1, MgAt, MgBody, QR_ENTRIES, QR_FACTOR, QR_ROWS, QrAt, QrBody,
 )
 from operators.words import CYCLE_V, operator_cycle, operator_diagonal, operator_matrix
 
@@ -150,26 +148,10 @@ def mg_lent(rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, valu
 
 def _turn_there[DEVICE: Bool](mut run: StepRun[MgBody, DEVICE], rows: Int, cols: Int, e: Int) raises:
     """The structure of the transpose, on the device, of the rows x cols matrix of e entries whose arrays stand in the run's words
-    (`TurnAt`): its offsets, its columns and, in `place`, which entry each of its own is. Waits."""
+    (core/csr_turn.mojo `csr_turn_structure`). Waits."""
     comptime if DEVICE:
-        var at = TurnAt(rows, cols, e)
-        var q = StepInts(rows, e, cols)
-        run.run[MG_TURN_OPEN](rows, e + rows, q)
-        if e > 0:
-            var keys = run.on_i[0].create_sub_buffer[DType.uint32](at.key, e)  # (a column is never negative)
-            var places = run.on_i[0].create_sub_buffer[DType.uint32](at.place, e)
-            var spare_keys = run.on_i[0].create_sub_buffer[DType.uint32](at.other_key, e)
-            var spare = run.on_i[0].create_sub_buffer[DType.uint32](at.other, e)
-            var tally = run.on_i[0].create_sub_buffer[DType.int32](at.tally, frs_counts_len(e))
-            fast_radix_sort_pairs_u32(run.ctx[0], e, keys, places, spare_keys, spare, tally)
-            run.ctx[0].synchronize()
-            _ = keys^  # views, read by the sort the wait ended
-            _ = places^
-            _ = spare_keys^
-            _ = spare^
-            _ = tally^
-        run.run[MG_TURN_PTR](cols + 1, 32 * (cols + 1), q)
-        run.run[MG_TURN_LINE](e, e, q)
+        var ctx = run.ctx[0].copy()
+        csr_turn_structure(ctx, run.on_i[0], rows, cols, e)
 
 
 def mg_turned[DEVICE: Bool](a: MgCsr) raises -> MgCsr:
@@ -179,7 +161,7 @@ def mg_turned[DEVICE: Bool](a: MgCsr) raises -> MgCsr:
         return MgCsr(a.cols, a.rows)
     comptime if DEVICE:
         var at = TurnAt(a.rows, a.cols, entries)
-        var room = at.ints + frs_counts_len(entries)
+        var room = csr_turn_room(a.rows, a.cols, entries)
         if room > _MOST:
             raise Error("ValueError: mojolearn.sparse.linalg: a matrix of " + String(entries)
                 + " stored entries passes the words a 32-bit index reaches")
@@ -192,7 +174,8 @@ def mg_turned[DEVICE: Bool](a: MgCsr) raises -> MgCsr:
         ctx.append(process_ctx[STRUCTURED_CTX_SLOT]())
         var run = StepRun[MgBody, DEVICE](ctx^, ints^, room, List[UInt64](), 1)
         _turn_there[DEVICE](run, a.rows, a.cols, entries)
-        run.run[MG_TURN_VALUE](entries, entries, StepInts(a.rows, entries, a.cols))
+        var queue = run.ctx[0].copy()
+        csr_turn_values(queue, run.on_i[0], a.rows, a.cols, entries)
         var made = MgCsr(a.cols, a.rows)
         made.ptr = run.ints(at.t_ptr, a.cols + 1)
         made.idx = run.ints(at.t_idx, entries)
@@ -282,7 +265,7 @@ struct _Level[DEVICE: Bool](Movable):
         var at = MgAt(n, e)
         var room = at.ints
         comptime if Self.DEVICE:
-            room = max(room, TurnAt(n, n, e).ints + frs_counts_len(e))
+            room = max(room, csr_turn_room(n, n, e))
         if room > _MOST or at.words > _MOST:
             raise Error(String(_WHO) + who + ": a level of " + String(n) + " unknowns and " + String(e)
                 + " stored entries passes the words a 32-bit index reaches")
