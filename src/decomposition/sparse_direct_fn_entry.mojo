@@ -50,7 +50,8 @@ the device are read there by all of these, by inv and by norm: its index arrays,
 the values follow them on the device; a sparse b of spsolve is put in order and scattered into the right sides the same way, and
 expm's, norm's and inv's answers stay there, as spsolve's of such a b does (decomposition/sparse_solution.mojo packs a sparse one). They come home once, counted, for one factor of splu_solve beside a host one.
 
-CARE: once per call. No state: a second binary compiling this file holds nothing."""
+CARE: once per call. State: the one factorization splu_solve keeps for the next call, in decomposition/sparse_kept_factor.mojo's
+named slot, whose file says why two libraries may share it; nothing else."""
 from std.math import inf
 from std.memory import unsafe_memcpy
 from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dw, dv
@@ -95,7 +96,8 @@ from decomposition.sparse_sides import (
 )
 from decomposition.sparse_solution import solved_sparse_there
 from decomposition.sparse_spectral_run import singular_value
-from decomposition.sparse_square_run import SquareSolver, factor_solve, factor_solve_there
+from decomposition.sparse_kept_factor import KeptFactor, kept_factor_given, kept_factor_taken
+from decomposition.sparse_square_run import SquareSolver, factor_solve_there
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
 from decomposition.sparse_work_run import (
     OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, frobenius_word, line_norms, onenorm_estimate, onenorm_exact,
@@ -741,8 +743,12 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var up = sp_admit(u, who)
     home_l.keep()
     home_u.keep()
-    _triangle(low, True, True, "mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L")
-    _triangle(up, False, False, "mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U")
+    var turned = q[unsafe_offset=_Q] != 0
+    # (the last call's factors, word for word: their plan is made, and they were found to be triangles)
+    var factor = kept_factor_taken[DEVICE](low, up, perm_r, perm_c, turned)
+    if len(factor) == 0:
+        _triangle(low, True, True, "mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L")
+        _triangle(up, False, False, "mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U")
     var k = b.dims[1] if b.rank() == 2 else 1
     var answers = LentAnswers(there)
     var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, b.dims)
@@ -750,13 +756,13 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         return
     var words = List[Float64]()
     var y = _sides[DEVICE](b, there, n, k, words)
-    var turned = q[unsafe_offset=_Q] != 0
-    if turned:
-        low = sp_turned(low)
-        up = sp_turned(up)
-    _served[DEVICE](factor_solve[DEVICE](low, up, perm_r, perm_c, turned, y, k))
-    _ = len(words)  # read by the upload the waits ended
-    _solution[DEVICE](y, n, k, dst, single, answers, fields)
+    if len(factor) == 0:
+        factor.append(KeptFactor[DEVICE](low^, up^, perm_r^, perm_c^, turned))
+    var ran = factor[0].plan.solve(y, k)
+    _served[DEVICE](ran)
+    _solution[DEVICE](y, n, k, dst, single, answers, fields)  # (waits)
+    _ = len(words)  # read by the upload the wait ended
+    kept_factor_given[DEVICE](factor^)
 
 
 def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:

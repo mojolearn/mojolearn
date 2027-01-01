@@ -3458,6 +3458,9 @@ checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1426_queue_pre
 # w1437-stack-panel-halved: x_decomp/lu_stack.mojo takes a 'pos' stack's sums off in panels of 16 columns, its matrices alone in
 # panels of 32. linalg_stack_words FAILS (cases 3 and 4: "matrix 0, byte ... in the stack, ... alone")
 checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_stack_panel_halved.patch
+# w1437-kept-factor-by-structure: decomposition/sparse_kept_factor.mojo serves the kept factorization to one of the same structure
+# with other numbers. sparse_kept_factor FAILS ("another number in U: x[0] is 0.5, by hand 0.875")
+checks/native_tests/sparse_kept_factor.mojo	decomposition/sabotage/w1437_kept_factor_by_structure.patch
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")
 checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch
