@@ -1,0 +1,11 @@
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -1461,7 +1461,7 @@
+             var yt_there = MemberLeft(MemberHandoff())
+             var y_train = _fold_x(ya, y_whole, y_there, route, train, yt, yt_there)
+             var wt = List[UInt8]()
+-            if weighed:
++            if weighed and n < 0:  # SABOTAGE w1373-conformal-fold-weights-whole: a fold's fit is given every row's weight
+                 wt = _take_rows(wa, train)
+                 fit_kw.weights = _rows_view(wt, wa, len(train))
+             _fit_kw(clone, x_train, y_train, fit_kw)

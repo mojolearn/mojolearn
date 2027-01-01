@@ -119,19 +119,20 @@ def param_spec(p):
             "through": p.get("delivered_by")}
 
 
-def array_spec(a):
-    """An array argument, or a method's input (a scalar one is a number)."""
+def array_spec(a, named=False):
+    """An array argument, or a method's input (a scalar one is a number). `named`: of a method whose list of arrays holds each
+    under the caller's own name (a conformal fit's fit_params_arrays: sample_weight), which is that argument's ("rest")."""
     return {"name": a["name"], "kind": "number" if a.get("scalar") else "array", "default": None,
-            "required": not a.get("optional"), "aliases": []}
+            "required": not a.get("optional"), "aliases": [], "rest": bool(named and a.get("variadic"))}
 
 
 def specs_of(manifest):
     """{(owner, member): {name: spec}} of the manifest: (class, "") a construction, (class, method), (path, "") a function."""
     out = {}
 
-    def table(params, arrays):
+    def table(params, arrays, named=False):
         rows = {}
-        for spec in [param_spec(p) for p in params or [] if has_row(p)] + [array_spec(a) for a in arrays]:
+        for spec in [param_spec(p) for p in params or [] if has_row(p)] + [array_spec(a, named) for a in arrays]:
             rows.setdefault(spec["name"], spec)
         return rows
     for e in manifest.get("estimators") or []:
@@ -140,7 +141,8 @@ def specs_of(manifest):
         out[e["name"], ""] = table(e.get("params"), [])
         for m in e.get("methods") or []:
             if not m.get("c_pending"):
-                out[e["name"], m["name"]] = table(m.get("params"), list(m.get("inputs") or []) + list(m.get("arrays") or []))
+                out[e["name"], m["name"]] = table(m.get("params"), list(m.get("inputs") or []) + list(m.get("arrays") or []),
+                                                m.get("named") is True)
     for f in manifest.get("functions") or []:
         if not f.get("c_pending"):
             out[f["path"], ""] = table(f.get("params"), f.get("arrays") or [])
@@ -337,6 +339,8 @@ class Trace:
     def credit(self, owner, member, given, refused=False):
         for name, value in given.items():
             spec = self.spec(owner, member, name)
+            if spec is None and value is GIVEN:
+                spec = next((s for s in (self.specs.get((owner, member)) or {}).values() if s.get("rest")), None)
             if spec is None:
                 continue
             status = 2 if not differs(value, spec) else 1 if refused or self.refused else 0
