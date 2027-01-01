@@ -188,6 +188,8 @@ comptime FE_CSR_RANGE = 54     # a1 at, a2 the bound: a place of a csr matrix ou
 # so no step after this one reads outside the arena before the host has read the flags
 comptime FE_CSR_ORDER = 55     # a1 the offsets at, a2 the rows, a3 the stored entries: offsets that do not start at 0, end at the
 # entries or that decrease are flagged (after FE_CSR_RANGE over them: a row whose offsets decrease is then read as empty)
+comptime FE_PLACES = 56        # a1 out at: item t is t // a2 a3 + t % a4 + a5 (a2 and a4 at least 1): the offsets and the columns of a
+# matrix of equal rows, or one number
 
 #: the terms one thread adds (FE_FOLD)
 comptime FE_RUN = 256
