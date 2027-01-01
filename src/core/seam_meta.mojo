@@ -12,7 +12,7 @@ compiles no META member. The words and types they take are core/meta_words.mojo'
 Each is called once per construction, fit admission, attribute read, free, save, load, notice read or verify lane run
 (each wrapper says which); none is on a fit's inner loop, a predict's or a step's path.
 """
-from core.member_abi import MemberPlan, MemberMatrix
+from core.abi.abi_core import MemberPlan, MemberMatrix
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.member_state_entry import MemberStatePtr

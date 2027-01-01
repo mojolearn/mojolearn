@@ -41,12 +41,10 @@ through `ftz`, `pinned_block_sum`, thread 0 writes. DEVIATION 707.
 """
 
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.column_stats import STATS_TPB
 from core.pinned_reduce import pinned_block_sum
 from glm.impl.qn.loss_words import abs_dlz, abs_lz, squared_dlz, squared_lz  # the two functors, both columns'
-from glm.impl.qn.simple_mat.dense import _read_scalar
 from checks.numerics import ftz
 
 
@@ -99,17 +97,3 @@ def nrm1_kernel(
     var s0 = ftz(pinned_block_sum[STATS_TPB](acc))
     if tid == 0:
         out_v.unsafe_store(0, s0)
-
-
-def nrm1(
-    ctx: DeviceContext,
-    mut u: DeviceBuffer[DType.float32],
-    n: Int,
-    mut scalar: DeviceBuffer[DType.float32],
-) raises -> Float32:
-    """`nrm1(u, tmp_dev, stream)`, `dense.hpp:313`."""
-    ctx.enqueue_function[nrm1_kernel](  # small-launch(n: parameter count n_param, the coefficient vector): an L-BFGS vector phase over d-sized data, never rows
-        scalar.unsafe_ptr(), u.unsafe_ptr(), Int32(n),
-        grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-    )
-    return _read_scalar(ctx, scalar)

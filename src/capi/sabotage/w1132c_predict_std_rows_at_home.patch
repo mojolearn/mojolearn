@@ -1,8 +1,11 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10279,3 +10279,3 @@
+@@ -10761,7 +10761,7 @@
+             # (an inverse_transform reads its input as the transform does: one bit for both)
+             # (lane w1132c: and a Gaussian process's predict_std as its predict, one query)
              var asked = MEMBER_OP_TRANSFORM if alone and op == MEMBER_OP_INVERSE_TRANSFORM else (
--                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and family == MEMBER_FAMILY_GP else op)
+-                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and (said & MEMBER_READS_STD) != 0 else op)
 +                op)  # SABOTAGE w1132c-predict-std-rows-at-home: predict_std is asked a bit no operation of its name has
              if member_device_x(mask, asked) and member_handoff_route(entry[].plan.route):
+                 # lane w1090: bit 2, a fit's y beside it (MEMBER_DEVICE_Y_FIT). What reads a y before the member does takes a
+                 # host one: a composition admitted again at each fit, splits drawn from y, a state not made by name

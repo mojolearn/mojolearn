@@ -46,9 +46,10 @@ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, VENDOR_CUDA, 
 from core.device_write import DEVICE_ARRAY_BIT
 from core.function_call import FunctionView
 from core.function_route_type import FunctionRoute
-from core.member_abi import (
-    MemberCall, MemberPlan, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_VALUES_GIVEN,
+from core.abi.abi_core import (
+    MemberCall, MemberPlan, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY,
 )
+from core.abi.abi_calls import MEMBER_VALUES_GIVEN
 from core.member_array_block import member_array_device_method
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64, MEMBER_C128
 from core.member_families import MEMBER_FAMILY_NN_OPTIM

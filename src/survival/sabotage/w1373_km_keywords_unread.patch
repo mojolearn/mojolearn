@@ -1,0 +1,46 @@
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -962,11 +962,11 @@
+     var tails: List[Int] = [0, 2, 4, 10, 12, 6]
+     opts.begin(tails)
+     var ev = opts.tail(13, 0, -1)
+-    var tl = opts.tail(1, 2, -1)
+-    var en = opts.tail(3, 4, -1)
+-    var label = opts.tail(9, 10, -1)
+-    var ci_labels = opts.tail(11, 12, -1)
+-    var wt = opts.tail(5, 6, -1)
++    var tl = SurvTail(0, 0, 0)  # SABOTAGE w1373-km-keywords-unread
++    var en = SurvTail(0, 0, 0)
++    var label = SurvTail(0, 0, 0)
++    var ci_labels = SurvTail(0, 0, 0)
++    var wt = SurvTail(0, 0, 0)
+     var n = surv_durations(call[].y, who)
+     if n < 1:
+         raise Error("ValueError: KaplanMeierFitter: durations must hold at least one subject")
+@@ -990,7 +990,7 @@
+         if tl.count < 1:
+             raise Error("ValueError: KaplanMeierFitter: timeline must hold at least one time")
+         n_timeline = tl.count
+-    var alpha = opts.word(8) if opts.flag(7) else slot[].params[1]
++    var alpha = slot[].params[1]  # SABOTAGE w1373-km-keywords-unread
+     surv_alpha_check(alpha, who)
+     var ci = Int(slot[].params[2])
+     var has_entry = en.given()
+@@ -1053,7 +1053,7 @@
+     var ctor = surv_new_words(slot)
+     var ctor_tails: List[Int] = [4]
+     ctor.begin(ctor_tails)
+-    var ctor_label = ctor.tail(3, 4, -1)
++    var ctor_label = SurvTail(0, 0, 0)  # SABOTAGE w1373-km-keywords-unread
+     fit.put_text(SURV_KM_B_LABEL, surv_label_text(label, ctor_label, "KM_estimate"))
+     fit.put_text(SURV_KM_B_CI_LABELS, surv_text_tail(ci_labels)[0].copy())
+     slot[].fit = fit^
+@@ -1096,7 +1096,7 @@
+     if not slot[].fitted:
+         raise Error("ValueError: This KaplanMeierFitter instance is not fitted yet. Call 'fit' first.")
+     var opts = surv_options(call)
+-    var interpolate = (kind == KM_AT_SURVIVAL or kind == KM_AT_CDF) and opts.flag(0)
++    var interpolate = False  # SABOTAGE w1373-km-keywords-unread
+     var name = String("p") if kind == KM_AT_PERCENTILE else String("times")
+     var points = surv_read_points(call, who, name)
+     var n_x = points[0]

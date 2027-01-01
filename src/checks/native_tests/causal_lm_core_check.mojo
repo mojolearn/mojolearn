@@ -33,7 +33,7 @@ from transformer.causal_lm_core import (
     causal_core_generate, causal_stream_new, causal_core_digest, causal_stream_snapshot, causal_stream_resume,
     CausalCkField, CausalNamedArray, causal_core_state_from_named,
 )
-from core.member_abi import MEMBER_F32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from transformer.numeric_profile_spec import np_spec_resolve, NP_FAMILY_TRANSFORMER, NP_FAMILY_BLOCK
 from transformer.causal_route_core import CAUSAL_CORE_ROUTE_LOCAL
 

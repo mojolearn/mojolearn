@@ -19,10 +19,11 @@ COST per call: one store lookup, X in place when it is float32 in C order (else 
 finite check, one operation, one allocation (the answer's). State: the store."""
 from core.fn_entry_kit import FnArray, FnF32, FnF32Ptr, fn_shape_text, fn_strided_f32
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import (
-    MemberCall, MEMBER_CAN_TRANSFORM, MEMBER_F32, MEMBER_FAMILY_QUERY, MEMBER_GIL_FREE, MEMBER_OP_CAPABILITIES,
-    MEMBER_OP_FREE, MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MEMBER_CAN_TRANSFORM, MEMBER_FAMILY_QUERY, MEMBER_GIL_FREE, MEMBER_OP_CAPABILITIES, MEMBER_OP_FREE,
+    MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32
 from core.member_admit_words import member_value_error_finite
 from core.member_dtypes import MEMBER_DTYPE_MASK
 from core.member_store import MemberStore

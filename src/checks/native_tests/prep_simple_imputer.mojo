@@ -20,7 +20,7 @@ NaN: 1.9 leaves an all-missing column's statistic NaN, constant strategy include
 The public refusals and output types stay in the Python file. Every unit is independent and the case table runs
 across host cores.
 """
-from core.member_abi import MEMBER_OP_TRANSFORM
+from core.abi.abi_core import MEMBER_OP_TRANSFORM
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_host_members import (
     HostMember, MEMBER_PREP, PREP_MEMBERS_DIR, host_idn_fam, rows_close,

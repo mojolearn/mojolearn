@@ -14,9 +14,11 @@ words and types, ensemble/meta_admit.mojo, ensemble/ensemble_member.mojo and the
 which meta_admit_select.mojo already reached), so both import it and the cycle is gone. meta_admit_search.mojo imports
 these names back (its importers keep `from model_selection.meta_admit_search import meta_admit_search`). Nothing else
 changed: the same body, the same words, once per construction."""
-from core.member_abi import MemberPlan
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # audit w1090g: the base's hand-off bits of a fit
-from core.member_abi import MEMBER_CHAIN_WORDS, MEMBER_DEVICE_DST_CODES  # whose places are the search's own words here
+from core.abi.abi_core import MemberPlan
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # audit w1090g: the base's hand-off bits of a fit
+# whose places are the search's own words here
+from core.abi.abi_chain import MEMBER_CHAIN_WORDS
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES
 from model_selection.msel_search_run import SEARCH_Y_THERE, SEARCH_W_THERE
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_types import (

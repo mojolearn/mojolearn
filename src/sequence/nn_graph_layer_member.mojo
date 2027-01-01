@@ -48,16 +48,17 @@ from std.memory import unsafe_memcpy
 from std.memory import bitcast  # lane w995: max_norm's and norm_type's float32 bits in the saved words
 from core.default_stream import default_stream_layer_seed
 from std.atomic import Atomic
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
-    MEMBER_NONE, MEMBER_DTYPE_MASK,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
-    MEMBER_NEW_LOADED,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and back
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_NONE, MEMBER_DTYPE_MASK,
+)
+from core.abi.abi_archive import MEMBER_NEW_LOADED
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and back
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,

@@ -25,7 +25,7 @@ gives 0); initialise `self.unlabeled = True` in IterImpMember (case 3); in `iter
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from x_prep.iterimp_run import iterimp_marker_code, iterimp_unlabeled_codes, IterImpMember
 
 comptime CASES = 4

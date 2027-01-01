@@ -226,10 +226,8 @@ from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM
 from core.member_notice_code_no_positive import MEMBER_NOTICE_NO_POSITIVE
 # ONE BODY (audit-p3-m-mlpseq SHARED NEED 2): NumPy's array repr is core/numpy_array_repr.mojo's
 from core.numpy_array_repr import numpy_float_array_repr as _numpy_array_repr
-from core.member_abi import (
-    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_F64, MEMBER_I64,
-    MEMBER_I32,
-)
+from core.abi.abi_core import MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32
 
 # (lane seams, 2026-12-10: the scorer table, from SCORER_MEMBER through `msel_scorer_d2_proba`, moved unchanged to
 # core/msel_scorer_words.mojo, imported back above.)

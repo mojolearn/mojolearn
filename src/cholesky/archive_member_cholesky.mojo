@@ -16,7 +16,7 @@ from core.archive_member_common import (
     ArchiveLoad, archive_block, archive_block_f64, archive_block_of, archive_f64_at, archive_fitted, archive_is_fast,
     archive_named_value, archive_saved_text, archive_value_float, archive_value_none, archive_view_member,
 )
-from core.member_abi import MemberPlan, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS
+from core.abi.abi_core import MemberPlan, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_repr_text
 from core.member_schema_types import SCHEMA_VALUE_NONE

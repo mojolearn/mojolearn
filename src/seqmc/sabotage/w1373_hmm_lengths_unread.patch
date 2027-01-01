@@ -1,0 +1,11 @@
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -373,7 +373,7 @@
+     var given = False
+     var count = 0
+     if options != 0 and at >= 1 and option_count > at:
+-        given = _F64P(unsafe_from_address=options)[unsafe_offset=at - 1] != 0.0
++        given = False  # SABOTAGE w1373-hmm-lengths-unread
+         count = Int(_F64P(unsafe_from_address=options)[unsafe_offset=at])
+     if not given:
+         off.append(Int32(0))

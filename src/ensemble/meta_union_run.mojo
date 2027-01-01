@@ -45,14 +45,15 @@ words, and one no entry selects, or 'drop' does, is not read. The variant of the
 (`texts`) is chosen once per fit or call: a table of numbers, and any other X, compiles to the statements it had.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_outputs,
-    member_output_dtype, member_unsupported, member_dtype_bytes,
-    MEMBER_F32, MEMBER_F64, MEMBER_OP_TRANSFORM, MEMBER_COLS_ZERO_WIDTH,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
-    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y, MEMBER_Y_OPTIONAL,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_outputs, member_output_dtype,
+    member_unsupported, MEMBER_OP_TRANSFORM, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
-from core.member_abi import (
+from core.abi.abi_nested import member_call_staged
+from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_COLS_ZERO_WIDTH
+from core.abi.abi_given import MEMBER_Y_OPTIONAL
+from core.abi.abi_sparse import (
     member_said_sparse, MEMBER_DEVICE_DST_CSR, MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32, MEMBER_OUTPUTS_SPARSE,
 )
 from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
@@ -64,19 +65,23 @@ from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.result_array import ResultArray  # an entry's own training output (`union_transform_held`)
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_HOME_HANDOFF
-from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
-from core.member_abi import member_x_told  # what an entry that asks trees of its own is told of X
-from core.member_abi import MEMBER_X_DOCUMENTS  # audit w1095a: a union of text vectorizers
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.abi.abi_given import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.abi.abi_finite import member_x_told  # what an entry that asks trees of its own is told of X
+from core.abi.abi_sparse import MEMBER_X_DOCUMENTS  # audit w1095a: a union of text vectorizers
 from core.member_csr_x import member_documents_given
-from core.member_abi import MEMBER_CAN_CLASSIFIER, MEMBER_I32  # an entry that reads y as classes
+# an entry that reads y as classes
+from core.abi.abi_core import MEMBER_CAN_CLASSIFIER
+from core.member_dtypes import MEMBER_I32
 from core.admission_table import TableColumns, table_select, table_columns_numbers
 from core.device_route import DeviceRoute
-from core.member_device_io import (
+from core.io.io_core import (
     MemberHandoff, member_is_handoff, member_handoff_route, member_handoff_new, member_handoff_input,
-    member_handoff_columns, member_identity_columns, member_handoff_read_view, member_handoffs_free,
-    member_handoff_put, member_device_x, member_handoff_home, member_handoff_routes_match,
+    member_handoff_read_view, member_handoffs_free, member_handoff_put, member_device_x, member_handoff_home,
+    member_handoff_routes_match,
 )
+from core.io.io_columns import member_handoff_columns, member_identity_columns
 # the selections' codes and the columns each names (one body with ensemble/rule_rows_selectors.mojo's answer; lane w1268)
 from ensemble.column_selection import (
     UNION_NONE, UNION_SEL_ALL, UNION_SEL_INDICES, UNION_SEL_MASK, UNION_SEL_NAMES, UNION_SEL_REMAINDER, UNION_SEL_SLICE,

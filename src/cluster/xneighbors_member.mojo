@@ -262,50 +262,55 @@ lock covers only mint, free and the handle lookup. Per-state scratch (the
 predicted codes, a probability cast) is grown once and reused by every later
 query of the state.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE, MEMBER_READS_RESULT_THERE, MEMBER_READS_FIT_MARKS
 from std.memory import ArcPointer, unsafe_memcpy
 from std.memory import bitcast
 from std.atomic import Atomic, Ordering
 from core.array_helpers_impl import class_ratio_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_I64, MEMBER_CAN_SCORE_SAMPLES, MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_TEST_ROWS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_SCORE_SAMPLES, MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_DST_NONZEROS
-from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_sparse import MEMBER_DST_NONZEROS
+from core.abi.abi_sparse import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
-from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
-from core.member_abi import MEMBER_DEVICE_W_FIT  # a OneClassSVM fit's sample weights in one
-from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # lane w1179: LocalOutlierFactor's kneighbors
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # a OneClassSVM fit's sample weights in one
+# lane w1179: LocalOutlierFactor's kneighbors
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.member_predict_dst import MemberLeft, member_call_at
-from core.member_device_io import member_handoff_new, member_handoff_read, member_x_word  # lane w1144: `_labels_open`
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090i: a label propagation's y in a slot (`_lp_fit_bits`)
-from core.member_device_io import member_handoff_class_counts, member_handoff_mapped
-from core.member_device_io import (  # lane w1042: the transformer kinds
-    HANDED_NEGATIVE, member_handoff_columns, member_handoff_enter, member_handoff_home, member_handoff_marks,
-    member_handoff_write_list, member_identity_columns, member_is_handoff, member_words_view,
-)
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.io.io_core import member_handoff_new, member_handoff_read, member_x_word  # lane w1144: `_labels_open`
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090i: a label propagation's y in a slot (`_lp_fit_bits`)
+from core.io.io_words import member_handoff_class_counts, member_handoff_mapped
+# lane w1042: the transformer kinds
+from core.io.io_tests import HANDED_NEGATIVE, member_handoff_marks
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_enter import member_handoff_enter
+from core.io.io_core import member_handoff_home, member_handoff_write_list, member_is_handoff, member_words_view
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from neighbors.neighbors_semi_run import xn_achi2_negative_check
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
 from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot, handed_attribute_home, handed_words
-from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
-from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
+from core.abi.abi_core import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
+from core.abi.abi_core import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
 # fourth slot, the kernel methods provider (kernel_methods/seam_km.mojo), on the transformed rows
 from kernel_methods.native_call_run import KmKernel, km_krr_fit_call, km_krr_predict_call, KM_OP_KRR_PREDICT
@@ -345,7 +350,7 @@ from cluster.neighbors_member import (
 )
 from core.device_route import DeviceRoute
 from core.hotpath_impl import HP_I32, HP_I64, cast_elements
-from core.member_abi import MemberRef, member_call
+from core.abi.abi_core import MemberRef, member_call
 from neighbors.neighbors_knn_run import KNN_DIST_L2_SQRT_EXPANDED
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
@@ -353,7 +358,7 @@ from checks.numerics import identical_mul64  # w520-s2: OneClassSVM coef_'s pinn
 # w520-s2: LocalOutlierFactor.kneighbors / kneighbors_graph run the fit's own neighbor search (neighbors/lof_plan.mojo)
 from neighbors.lof_plan import LofPlan
 from core.host_parallel import host_widen_index_i64
-from core.member_abi import MEMBER_FIT_OPTIONS
+from core.abi.abi_core import MEMBER_FIT_OPTIONS
 from svm.ocsvm_resident_api import OcResidentDriver
 from svm.ocsvm_plan import oc_take_rows_into
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
@@ -5493,6 +5498,7 @@ def _out_dtype(kind: Int, asked: Int) -> Int:
 def _xneighbors_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE | MEMBER_READS_RESULT_THERE | MEMBER_READS_FIT_MARKS
         if call[].state == 0:
             return (_NC_EUCLIDEAN | _LOF_NOVELTY | _OCSVM | _TRANSFORMER | _SVGP | _LABEL_PROP | MEMBER_BORROWS_FIT
                 | MEMBER_CAN_INVERSE_TRANSFORM | _fold_bits(call))

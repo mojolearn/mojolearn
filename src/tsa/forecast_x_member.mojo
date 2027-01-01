@@ -88,28 +88,31 @@ Cost (AGENTS.md "Care"): every refusal and option read is once per public call; 
 fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop over rows is added beside the
 kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_RESULT_THERE, MEMBER_READS_SERIES
 from std.math import ceil, floor
 from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
 # lane w1180: a series read in a slot of the hand-off store, and what is made of it left in one
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
-from core.member_device_io import (
-    MemberHanded, member_handoff_copy, member_handoff_finite, member_handoff_new, member_handoff_read,
-    member_handoff_route, member_word_view, member_x_word,
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.io.io_enter import MemberHanded
+from core.io.io_block import member_handoff_copy
+from core.io.io_core import (
+    member_handoff_finite, member_handoff_new, member_handoff_read, member_handoff_route, member_word_view,
+    member_x_word,
 )
 from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from core.member_predict_dst import MemberLeft
 from sequence.stored_answer import StoredAnswer, answer_first_steps
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
-    MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
-    MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
-    member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_GIL_FREE,
+    MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN,
+    MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y, h)'s held output (a leaf module)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -135,8 +138,9 @@ from tsa.xseq_forecast_x_run import (
     forecast_run_garch_simulate, forecast_run_croston_scores, forecast_run_croston_places,
     forecast_run_croston_conformal, forecast_run_croston_fitted,
 )
-from core.member_abi import MEMBER_OP_PREDICT_STD
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_HOME_HANDOFF
+from core.abi.abi_core import MEMBER_OP_PREDICT_STD
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.fold_x_word import fold_x_word
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from checks.numerics import identical_log64
@@ -2697,6 +2701,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
 def _forecast_x_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_RESULT_THERE | MEMBER_READS_SERIES
         # MEMBER_GIL_FREE (THE GIL RULE, as the theta / ETS member; lane lock-device, 2026-12-09: was the DOOR bit,
         # "the images are not traced"; now read): the glue entry is the sequence image forecast_seq reaches (its
         # registries locked, its contexts under the device-work lock), the Holt-Winters resident registry

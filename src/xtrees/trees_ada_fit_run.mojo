@@ -83,22 +83,26 @@ from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import (
-    MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, MEMBER_X_F_ORDER,
-    member_call_staged, member_fit_own,  # lane nested-meta: a nested estimator's own words
-    member_own, member_outputs_of,  # THE UNIT ROUNDS
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+# lane nested-meta: a nested estimator's own words
+# THE UNIT ROUNDS
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, member_own, member_outputs_of,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
 )
+from core.abi.abi_layouts import MEMBER_X_F_ORDER
+from core.abi.abi_nested import member_call_staged, member_fit_own
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_convert import member_convert
-from core.member_device_io import member_handoff_free, member_word_view, member_x_word  # lane w1132b: X in a slot
+from core.io.io_core import member_handoff_free, member_word_view, member_x_word  # lane w1132b: X in a slot
 from core.fold_x_word import fold_x_slot
 from core.member_codes_there import member_codes_leave, member_codes_there  # lane w1177: THE ROUNDS IN SLOTS
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
-from core.member_device_io import MemberHandoff, member_handoff_put, member_handoff_read_view
-from core.member_device_io import (
-    member_handoff_class_weight_rows, member_handoff_new, member_handoff_weight_marks, HANDED_W_NEGATIVE, HANDED_W_NONFINITE,
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT
+from core.io.io_core import MemberHandoff, member_handoff_put, member_handoff_read_view
+from core.io.io_words import (
+    member_handoff_class_weight_rows, member_handoff_weight_marks, HANDED_W_NEGATIVE, HANDED_W_NONFINITE,
     HANDED_W_POSITIVE, HANDED_W_ZERO,
 )
+from core.io.io_core import member_handoff_new
 from core.member_predict_dst import MemberLeft
 from core.member_set_run import member_set_turn, member_slot_drawn
 from core.member_notices import member_notice_add, member_notices_take

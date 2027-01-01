@@ -12,7 +12,7 @@ from core.device_lent import lent_home  # lane w1318: args given as a tensor on 
 from core.device_write import on_device
 from core.host_ran import HOST_RAN_REPORTS
 from core.lent_options import LentOptions, lent_options
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append, result_ran_on_cpu
 from core.result_store import ResultArray

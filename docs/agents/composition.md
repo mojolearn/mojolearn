@@ -87,14 +87,17 @@ mojolearn solvers "costly,noisy,bounds" --dimension 3 --json
 | `linear`, `quadratic`, `convex` | the objective has this form |
 | `no_gradient`, `noisy` | `Program.validate(wrt=["input0"])` finds no gradient; the values are rough |
 | `costly`, `many_minima`, `many_problems`, `robust` | few evaluations can be made; the lowest of several minima is wanted; many problems are solved together; some residuals are outliers |
+| `many_variables` | a matrix of the variables' count by their count is too much to hold or to factor |
 | `outside` | the value comes from an experiment or another program |
 
-Leave out what does not hold. An empty text is a smooth function without limits.
+Leave out what does not hold. An empty text is a smooth function without limits. `--dimension` is the count of variables: a method is
+left out above it only where its memory is then past what it can address, such as an n by n matrix above 46,340 variables. For a
+problem that is large but below that, say `many_variables`.
 
 A solver runs such a program itself, for many points at once. It has one output, tensors of one or two dimensions, and these
 operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
 `softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`, `reshape`, `full` and
-`detach`. A program you run, train or `scan` yourself takes every operation of a session.
+`detach`. It may also call the library's own functions, such as `bayesopt.acqf_value` or `pce.polynomial_value`. A program you run, train or `scan` yourself takes every operation of a session.
 
 ## Gradients
 

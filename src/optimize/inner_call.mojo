@@ -6,7 +6,7 @@ signature, so they build that function's own request (optimize/optimize_fn_entry
 answer its fields under their names. Python-free, no state; once per call."""
 from core.device_write import DEVICE_ARRAY_BIT  # lane w1267: `lend_there` (what `on_device` reads of a dtype word)
 from core.device_lent import lent_home, words_home  # lane w1278: one word of an answer that an inner solve left on the device
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import RESULT_LAYOUT_DEVICE
 from core.result_store import ResultArray, result_at, result_field, result_release

@@ -41,7 +41,7 @@ from checks.native_tests.parity_b_common import (
 from core.host_parallel import host_parallelize
 from core.member_state_table import member_state_find
 from core.member_notice_text import member_notices_render_named
-from core.member_abi import MEMBER_CAN_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_CALLABLE
 
 

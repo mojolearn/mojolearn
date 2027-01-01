@@ -26,8 +26,9 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_array_block import member_array_block
 from core.member_call_forms import member_call_label_sets
-from core.member_abi import MemberCall, MEMBER_I64, MEMBER_F64
-from core.member_abi import MEMBER_BOOL, MEMBER_U8  # lane core-audit3: the flag field's digest
+from core.abi.abi_core import MemberCall
+from core.member_dtypes import MEMBER_I64, MEMBER_F64
+from core.member_dtypes import MEMBER_BOOL, MEMBER_U8  # lane core-audit3: the flag field's digest
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, _nest_outputs
 from core.function_digest import function_digest_text, function_digest_field

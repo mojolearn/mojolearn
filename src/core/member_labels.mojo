@@ -52,11 +52,12 @@ of a classifier reads the classes through its record (no lock, no scan, no copy)
 decode, which is split over row tasks.
 """
 from std.memory import unsafe_memcpy, bitcast
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_U8,
-    MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16, member_keeps_label_dtype,
+from core.abi.abi_core import MemberMatrix, member_keeps_label_dtype
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_U8, MEMBER_U16,
+    MEMBER_U32, MEMBER_U64, MEMBER_F16,
 )
-from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical labels
+from core.member_dtypes import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical labels
 from core.member_dtypes import member_dtype_bytes  # `member_labels_table`
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels

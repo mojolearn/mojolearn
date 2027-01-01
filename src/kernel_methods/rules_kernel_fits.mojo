@@ -36,8 +36,10 @@ from autograd.function_rule_kit import (
     RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT,
 )
 from autograd.member_rule_kit import (
-    member_finite, member_keep, member_kept, member_read, member_refuse_unsettled, member_whole, MR_CUMSUM,
+    member_keep, member_kept, member_read, member_whole, MR_CUMSUM,
 )
+# lane w1376: the solve and the guard of the implicit function theorem are the kit's one piece
+from autograd.function_rule_implicit import implicit_finite, implicit_refuse_unsettled, implicit_solve, implicit_unsolved
 from autograd.rule_door import RULE_FIT_SETTINGS, RULE_FIT_XL, RULE_FIT_XY
 from kernel_methods.rules_kernels import PairKernel, pair_kernel_pull, pair_kernel_value
 
@@ -144,8 +146,7 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: 
             ridge = p.mul(ridge, strength)
         system = p.add(k_ff, ridge)
     # ONE solve with the fit's own matrix K + alpha I (symmetric)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var u = p.call(String("linalg.solve"), [system, dual_bar], members, [m, targets])
+    var u = implicit_solve(p, system, dual_bar, m, targets)
     goal_bar = p.reshape(u, call.in_shapes[first + 1].dims())
     # to the fitted rows: through K(X, F), whose transpose is K(F, X), and through K(F, F), whose gradient is -u a^T, at
     # that gradient plus its transpose (a row of F is on both sides)
@@ -180,16 +181,9 @@ def _kernel_ridge(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, set_at: 
             var q_strength = q.reshape(set_at, [1, 1])
             q_ridge = q.mul(q_ridge, q_strength)
         q_system = q.add(q_gram, q_ridge)
-    var lost = 0  # (audit w1100a: a kernel value past float32's range is refused in the guard's words, `member_finite`)
-    var q_held = member_finite(q, q_system, lost)
-    var values = q.call(String("linalg.svdvals"), [q_held], rule_mark(String("a"), 0), [m])
-    var largest = q.largest(values, [0])
-    var least = q.scale(largest, RULE_EPS * Float32(m))
-    var singular = q.compare(RULE_LT, values, least)
-    var none = q.number(values, Float32(0))
-    var empty = q.compare(RULE_EQ, values, none)
-    var either = q.add(singular, empty)
-    var worst_system = q.worst(either)
+    var lost = 0  # (audit w1100a: a kernel value past float32's range is refused in the guard's words, `implicit_finite`)
+    var q_held = implicit_finite(q, q_system, lost)
+    var worst_system = implicit_unsolved(q, q_held, m, m)
     var worst_lost = q.worst(lost)
     var flag = q.add(worst_system, worst_lost)
     r.refuse_if(flag, String("the fitted rows' kernel matrix with its penalty is singular to float32's precision (repeated ")
@@ -320,8 +314,7 @@ def _machine_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, regressi
     var level_bar = p.sum(dz, [0])                           # and of the intercept
     var right = p.join([free_bar, level_bar], 0)
     # ONE solve with the bordered system (symmetric)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var solved = p.call(String("linalg.solve"), [t.system, right], members, [s + 1, 1])
+    var solved = implicit_solve(p, t.system, right, s + 1, 1)
     var u = p.narrow(solved, 0, 0, s)                        # 0 at a support vector on its bound
     var dk_turned = p.transpose(dk)
     var through_rows = pair_kernel_pull(p, kernel, dk_turned, t.rows, asked_marks, k_sx)
@@ -398,4 +391,4 @@ def _machine_guard(call: RuleCall, mut r: RuleBuild, kernel: PairKernel, state: 
     var faint = q.compare(RULE_LT, size, least)              # a support vector whose coefficient is 0 to the last digits
     var worst_faint = q.worst(faint)
     var flags = q.add(unsettled, worst_faint)
-    member_refuse_unsettled(r, flags, scores, t.system, s + 1, s + 1, String(_MARGIN_WORDS))
+    implicit_refuse_unsettled(r, flags, scores, t.system, s + 1, s + 1, String(_MARGIN_WORDS))

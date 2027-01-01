@@ -6,7 +6,7 @@ refusal wording and `graph_member_admit_shape`, the shape check the host door (c
 `member_host_admit_shape`) asks once per public fit. The shared door then reaches these few compares and texts, not
 the Graph member and the x_neighbors runtime it drives. No call added: the same functions, in a smaller module.
 """
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.tensor_view import shape_text
 from core.member_csr_input import member_csr_given
 from neighbors.neighbors_graph_run import xn_graph_square_check

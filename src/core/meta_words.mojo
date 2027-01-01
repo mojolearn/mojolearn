@@ -11,10 +11,13 @@ modules import them back, so every statement is the one it was. A split build's 
 META members through core/seam_meta.mojo (the meta unit). Imports no member and no kernel.
 """
 from std.memory import bitcast
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
 from core.member_predict_dst import MemberLeft  # audit w1090g: `MetaAdmitFit.left`, the slot of codes made on the device
-from core.member_device_io import member_handoff_recoded  # lane w1090i: `MetaAdmitFit.codes_there`
-from core.member_device_io import member_handoff_columns, member_handoff_new  # lane w1143: of one output of several
+from core.io.io_words import member_handoff_recoded  # lane w1090i: `MetaAdmitFit.codes_there`
+# lane w1143: of one output of several
+from core.io.io_columns import member_handoff_columns
+from core.io.io_core import member_handoff_new
 from core.device_route import DEVICE_CPU, DeviceRoute
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_fit_handed import step_array_rows  # an array of one value a row, cut to a fold's rows

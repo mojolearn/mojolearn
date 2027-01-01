@@ -29,7 +29,7 @@ from core.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE, XP_DEV_CREATE
-from core.member_device_io import MemberHandoff
+from core.io.io_core import MemberHandoff
 from core.member_predict_dst import MemberLeft
 
 # `svc_pair_epilogue`'s row-glue modes (svm/impl/svc_rows.mojo GLUE_*).

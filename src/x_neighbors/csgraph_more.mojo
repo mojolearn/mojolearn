@@ -22,11 +22,12 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.step_phase import step_count_sync
 from core.transfer import transfer_download_list
 from x_decomp.graph_cells import SP_NO_PRED
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgPaths, CSG_TPB, CSG_CYCLE_SLACK, CSG_LVL_UNSET, csg_weight, csg_keep, csg_transpose_host, _DevGraph,
-    _DevArcs, _dev_ctx, _dev_scan, _dev_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _I32P,
+    _DevArcs, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _next_rounds, _queue_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _I32P,
     _F32P, _cycle_refused, _dev_paths_out,
 )
 from x_neighbors.lent_out import GraphLent
@@ -400,37 +401,50 @@ def csg_strong_components(g: CsgGraph, mut labels: List[Int32], mut stay: GraphL
         var mark = ctx.enqueue_create_buffer[DType.int32](n)
         var word = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(comp, Int32(-1))
+        var work = n + arcs.count  # what a round looks at
         while True:  # driver-loop: over the rounds (each on the nodes the last one left)
             var moved = True
-            while moved:  # driver-loop: to the fixed point (one word read per launch)
-                ctx.enqueue_memset(word, Int32(0))
-                ctx.enqueue_function[scc_trim_kernel](
-                    Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(),
-                    dg.erow.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, comp.unsafe_ptr(), word.unsafe_ptr(),
-                    grid_dim=_blocks(n), block_dim=CSG_TPB)
+            var rounds = 1
+            while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+                for r in range(rounds):  # driver-loop: over the batch's rounds
+                    if r == rounds - 1:
+                        ctx.enqueue_memset(word, Int32(0))
+                    ctx.enqueue_function[scc_trim_kernel](
+                        Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), dg.tptr.unsafe_ptr(),
+                        dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data,
+                        comp.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
                 moved = _dev_word(ctx, word, 0) != 0
+                rounds = _next_rounds(rounds, work)
             ctx.enqueue_memset(word, Int32(0))
             ctx.enqueue_function[scc_begin_kernel](Int32(n), comp.unsafe_ptr(), color.unsafe_ptr(), mark.unsafe_ptr(),
                                                    word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
             if _dev_word(ctx, word, 0) == 0:
                 break
             moved = True
-            while moved:  # driver-loop: to the fixed point
-                ctx.enqueue_memset(word, Int32(0))
-                ctx.enqueue_function[scc_color_kernel](
-                    Int32(n), dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), dg.data.unsafe_ptr(),
-                    dg.has_data, comp.unsafe_ptr(), color.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n),
-                    block_dim=CSG_TPB)
+            rounds = 1
+            while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+                for r in range(rounds):  # driver-loop: over the batch's rounds
+                    if r == rounds - 1:
+                        ctx.enqueue_memset(word, Int32(0))
+                    ctx.enqueue_function[scc_color_kernel](
+                        Int32(n), dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(),
+                        dg.data.unsafe_ptr(), dg.has_data, comp.unsafe_ptr(), color.unsafe_ptr(), word.unsafe_ptr(),
+                        grid_dim=_blocks(n), block_dim=CSG_TPB)
                 moved = _dev_word(ctx, word, 0) != 0
+                rounds = _next_rounds(rounds, work)
             ctx.enqueue_function[scc_root_kernel](Int32(n), comp.unsafe_ptr(), color.unsafe_ptr(), mark.unsafe_ptr(),
                                                   grid_dim=_blocks(n), block_dim=CSG_TPB)
             moved = True
-            while moved:  # driver-loop: to the fixed point
-                ctx.enqueue_memset(word, Int32(0))
-                ctx.enqueue_function[scc_mark_kernel](
-                    Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), comp.unsafe_ptr(), color.unsafe_ptr(),
-                    mark.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
+            rounds = 1
+            while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+                for r in range(rounds):  # driver-loop: over the batch's rounds
+                    if r == rounds - 1:
+                        ctx.enqueue_memset(word, Int32(0))
+                    ctx.enqueue_function[scc_mark_kernel](
+                        Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), comp.unsafe_ptr(), color.unsafe_ptr(),
+                        mark.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
                 moved = _dev_word(ctx, word, 0) != 0
+                rounds = _next_rounds(rounds, work)
             ctx.enqueue_function[scc_decide_kernel](Int32(n), comp.unsafe_ptr(), color.unsafe_ptr(), mark.unsafe_ptr(),
                                                     grid_dim=_blocks(n), block_dim=CSG_TPB)
         ctx.enqueue_function[scc_first_kernel](Int32(n), comp.unsafe_ptr(), mark.unsafe_ptr(), grid_dim=_blocks(n),
@@ -580,32 +594,32 @@ def csg_breadth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrde
         var lo = 0
         var fc = 1
         var base = 1
-        while fc > 0:  # driver-loop: over the levels (two words read per level)
+        var levels = _DevLevels(ctx, n)
+        var got = List[Int32](length=2, fill=Int32(0))  # the level's arcs, the nodes it meets
+        while fc > 0:  # driver-loop: over the levels (two words read per level, one wait)
             ctx.enqueue_function[bfs_count_kernel](order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(),
                                                    cnt.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            var off = _dev_scan(ctx, cnt, fc)
-            var total = _dev_word(ctx, off, fc)
-            if total == 0:
-                _ = off^
-                break
+            levels.rank_arcs(ctx, cnt, fc)
             ctx.enqueue_function[bfs_claim_kernel](
-                order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), off.unsafe_ptr(),
-                Int32(base), claim.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+                order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(),
+                levels.off.unsafe_ptr(), Int32(base), claim.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
             ctx.enqueue_function[bfs_won_kernel](
-                order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), off.unsafe_ptr(),
-                Int32(base), claim.unsafe_ptr(), cnt.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            var won = _dev_scan(ctx, cnt, fc)
-            var met = _dev_word(ctx, won, fc)
-            ctx.enqueue_function[bfs_place_kernel](
-                order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), off.unsafe_ptr(),
-                Int32(base), claim.unsafe_ptr(), won.unsafe_ptr(), pred.unsafe_ptr(), grid_dim=_blocks(fc),
+                order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(),
+                levels.off.unsafe_ptr(), Int32(base), claim.unsafe_ptr(), cnt.unsafe_ptr(), grid_dim=_blocks(fc),
                 block_dim=CSG_TPB)
+            levels.rank_met(ctx, cnt, fc)
+            ctx.enqueue_function[bfs_place_kernel](
+                order.unsafe_ptr(), Int32(lo), Int32(fc), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(),
+                levels.off.unsafe_ptr(), Int32(base), claim.unsafe_ptr(), levels.won.unsafe_ptr(), pred.unsafe_ptr(),
+                grid_dim=_blocks(fc), block_dim=CSG_TPB)
+            _queue_word(ctx, levels.off, fc, got, 0)
+            _queue_word(ctx, levels.won, fc, got, 1)
+            step_count_sync()
             ctx.synchronize()
-            _ = off^
-            _ = won^
             lo += fc
-            fc = met
-            base += total
+            fc = Int(got[1])
+            base += Int(got[0])
+        _ = len(got)
         res.met = lo + fc
         if g.lent():
             res.stay.keep_ids(ctx, order, lo + fc)
@@ -614,6 +628,7 @@ def csg_breadth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrde
             res.order = transfer_download_list[DType.int32](ctx, order, lo + fc)
             res.pred = transfer_download_list[DType.int32](ctx, pred, n)
         ctx.synchronize()
+        _ = levels^
         _ = first^
         _ = own^
         _ = dg^

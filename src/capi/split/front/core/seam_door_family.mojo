@@ -5,7 +5,7 @@ tools/ops/capi_split.py): the same names, each through the entry of the unit tha
 SPLIT_OP_SEAM; ids and layouts core/seam_ids_front.mojo; the units answer with the direct call:
 cluster/front_seam_answer.mojo, metricsfn/front_seam_answer.mojo, sequence/front_seam_answer.mojo). Once per fit,
 construction or property read (the single form's notes). Imports no family module."""
-from core.member_abi import MemberCall, MemberPlan
+from core.abi.abi_core import MemberCall, MemberPlan
 from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.result_store import ResultArray

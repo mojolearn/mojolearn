@@ -83,16 +83,16 @@ the forward are the image's own parallel kernels.
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_STEPS, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_STEPS,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_partial import MEMBER_FIT_CHECKPOINT
 from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -102,12 +102,14 @@ from sequence.neural_model_ops import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's images in a slot
-from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_Y_FIT  # lane w1132b
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's images in a slot
+from core.abi.abi_residency import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_Y_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, CnnClfLayout, cnnclf_run_layout, cnnclf_run_init, cnnclf_run_check_input_dim,
     cnnclf_run_check_channels, cnnclf_run_check_setting, cnnclf_run_check_nesterov, cnnclf_run_features,

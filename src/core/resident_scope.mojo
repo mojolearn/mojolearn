@@ -83,7 +83,8 @@ from core.arena_cache_run import (
 )
 from core.arena_state import ARENA_CACHES, arena_handle
 from core.entry_table import EntryRef
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_SCOPE_NONE, MEMBER_F32, MEMBER_I32
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_SCOPE_NONE
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall

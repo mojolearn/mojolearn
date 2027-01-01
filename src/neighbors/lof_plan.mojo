@@ -14,7 +14,7 @@ from core.native_array_layout import NativeArrayLayout
 from checks.numerics import pinned_mul_f64
 from core.d64_math import lerp64  # numpy's step between two order statistics (lane w886)
 from core.device_route import DeviceRoute
-from core.member_device_io import member_handoff_part
+from core.io.io_inspection import member_handoff_part
 from neighbors.handed_slot import HandedSlot
 
 

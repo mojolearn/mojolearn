@@ -6,7 +6,7 @@ unit, split by rows file; core/split_unit.mojo): NnSession (nn1), NnBlock (nn3),
 the schedules' from_config device, core/seam_nn_optim.mojo, are removed), with core/member_route_resolve.mojo's and
 core/function_route_rows.mojo's statements for them. Exports `mjunit_nnsession_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM,

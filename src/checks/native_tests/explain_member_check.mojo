@@ -14,10 +14,11 @@ three-tree forest on eight rows; serial by nature (one small case).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import (
-    MemberCall, MemberMatrix, member_call, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_F32,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, member_call, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_F32
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of, member_state_fit

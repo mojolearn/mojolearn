@@ -34,11 +34,11 @@ the wrong base in core/member_fold_x.mojo `member_fold_x_open` (the bytes differ
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_DECISION,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_DECISION,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
 )
+from core.member_dtypes import MEMBER_I32
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_NONE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT

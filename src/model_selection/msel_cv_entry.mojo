@@ -93,15 +93,15 @@ from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (neve
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, member_outputs,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, member_outputs,
 )
-from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, member_labels_decode_rows
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_refuse_text  # audit w1095a: a sparse X
 from core.admission_array import ADMIT_RANK_2, admission_rank_text  # lane w1108: documents
-from core.member_abi import MEMBER_X_DOCUMENTS
+from core.abi.abi_sparse import MEMBER_X_DOCUMENTS
 from core.member_csr_x import DocumentRows, FORM_DOCUMENTS
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
 from core.member_present import member_present_text_form
@@ -113,7 +113,8 @@ from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_DTYPE_TEXT,
 )
-from core.member_host_door import member_host_named_refusal, member_host_fit, member_host_grid
+from core.member_host_make import member_host_named_refusal, member_host_grid
+from core.host_door_api import member_host_fit
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of
 from core.member_state_entry import member_state_find, MemberStatePtr
 from ensemble.meta_admit_named import meta_admit_renew
@@ -129,7 +130,7 @@ from model_selection.msel_search_run import msel_all_fits_failed_words  # audit 
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.refusal_fields import refusal_notices  # `_tool_refused`
-from core.member_abi import MEMBER_CAN_NOTICES  # `_member_told`
+from core.abi.abi_core import MEMBER_CAN_NOTICES  # `_member_told`
 from core.member_notice_text import member_notice_beside, member_notice_words_told
 from core.member_notices import member_notices_read, MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_WORDS
 from core.result_store import ResultNesting  # lane w27-core: a multi-output predict_proba's LIST
@@ -166,7 +167,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from std.memory import bitcast
 from std.time import perf_counter_ns
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.member_abi import MEMBER_CAN_PARTIAL_FIT, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT
+from core.abi.abi_core import MEMBER_CAN_PARTIAL_FIT, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT
 from core.member_schema_types import SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_Y
 from core.member_state_ops import member_state_fit
 from core.native_unit_os_threads_run import native_unit_cores
@@ -188,8 +189,9 @@ from ensemble.meta_admit import meta_admit_encode_outputs, meta_pairwise
 from model_selection.meta_admit_search import _Labels, _label_set, _multi_target_type
 from model_selection.msel_split_spec_run import msel_joined_row_codes
 from model_selection.msel_search_run import msel_score_failed_words, msel_some_fits_failed_words
-from core.member_abi import MEMBER_OP_SCORE, member_dtype_bytes
-from core.member_host_door import member_host_apply
+from core.abi.abi_core import MEMBER_OP_SCORE
+from core.member_dtypes import member_dtype_bytes
+from core.host_door_api import member_host_apply
 from core.seed_fit_words import SeedFitWords  # the folds' seeds over several devices (`_fold_seeds`)
 from ensemble.ensemble_member import meta_state_search_seeds, meta_state_search_seed
 from core.member_state_ops import member_state_clone  # lane w818: base.clone
@@ -199,22 +201,28 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_lent import lent_home
 from core.device_write import DEVICE_ARRAY_BIT
 from core.lent_sparse import HomeSparse  # (a sparse X with parts lent: `_Request`)
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_OP_FIT
-from core.member_device_io import MemberLent, member_device_x, member_handoff_route
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT
+from core.abi.abi_core import MEMBER_OP_FIT
+from core.io.io_lent import MemberLent
+from core.io.io_core import member_device_x, member_handoff_route
 # lane w1090i: stratified folds of a lent y (`_folds_there`), an incremental curve's steps (`_partial_step`)
-from core.member_device_io import (
-    member_handoff_adopt, member_handoff_label_codes, member_handoff_rows, member_word_view, member_x_word,
-)
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_words import member_handoff_label_codes
+from core.io.io_columns import member_handoff_rows
+from core.io.io_core import member_word_view, member_x_word
 from core.member_labels_types import MemberLabels  # lane w1108: a lent y's classes (`_partial_labels_there`)
 # lane w1177: cross_val_predict's answer where a lent X lies (`_predictions_there`)
 from core.device_route import DeviceRoute
-from core.member_device_io import MemberAnswer, MemberHandoff, member_handoff_columns, member_handoff_new, member_y_floats
+from core.io.io_answer import MemberAnswer
+from core.io.io_core import MemberHandoff, member_handoff_new
+from core.io.io_columns import member_handoff_columns
+from core.io.io_words import member_y_floats
 from core.member_label_one import member_label_words  # (what a carrier's codes stand for)
 from core.member_labels import member_labels_table
 from core.member_predict_dst import MemberLeft
 from model_selection.msel_split_spec_run import msel_spec_sides_targets, msel_spec_slot_ok
 from neighbors.handed_slot import HandedSlot
-from core.member_host_door import member_host_mask
+from core.member_host_make import member_host_mask
 from core.device_plan import device_plan_logical
 from parallel.parallel_plan_run import plan_one_gpu_admits
 from parallel.parallel_drive import (

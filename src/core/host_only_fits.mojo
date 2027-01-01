@@ -4,7 +4,7 @@
 call's X (`host_only_reason`), in words, where it was brought home without a word. Asked once per estimator node of a
 device session whose X is a tensor (capi/mojolearn_core_capi.mojo `_member_reads_inside`); a call given numbers, on any
 library, never asks. A leaf: no device import, no state."""
-from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
+from core.abi.abi_core import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_iterimp_words import II_OWNER_FAMILY, II_OWNER_HEAD, II_OWNER_KIND, II_OWNER_POSTERIOR
 from core.meta_words import META_ITERIMP

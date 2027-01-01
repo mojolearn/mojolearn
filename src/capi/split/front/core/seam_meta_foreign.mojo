@@ -5,7 +5,7 @@ row in tools/ops/capi_units.json): the call through the meta unit's entry (SEAM_
 core/seam_ids_foreign.mojo; capi/split/unit_meta.mojo answers with `meta_plan_foreign`). A plan of any other family
 answers at once, with no unit opened (`meta_admit_handle`, model-free). Once per META node of a clone, save or pickle.
 Imports no META member."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.meta_words import meta_admit_handle
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_META

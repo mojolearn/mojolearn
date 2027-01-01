@@ -1,0 +1,11 @@
+--- a/mcrisk/copula_member.mojo
++++ b/mcrisk/copula_member.mojo
+@@ -170,7 +170,7 @@
+     """`args` (count_tail at word `at`): its numbers, in order; () when not given."""
+     var n = Int(_word(address, count, at, 0.0))
+     var args = List[Float64](capacity=max(n, 0))
+-    if n <= 0:
++    if n <= count:  # SABOTAGE w1373-copula-args-unread: the parameters given for one call are not read
+         return args^
+     if at + n >= count:
+         raise Error("mojolearn: internal error (please report it): a COPULA call's args words are short")

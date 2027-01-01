@@ -16,7 +16,7 @@ device, vendor and mode rules (core/member_route_rule.mojo, here, no unit opened
 device-work address and the CrossVendor exception here, after the unit's plan, as the single library does after
 its rows. ONCE PER STATE (construction) or route question; never per call.
 """
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_work_address import member_work_address  # lane fix-locks: the work address (was device_work_at here)
 from core.member_families import MEMBER_FAMILIES_LIMIT, member_family_name
 from core.column_metal_rule import column_metal_device_refusal  # a Metal library on a Mac that cannot run it

@@ -49,7 +49,8 @@ SECOND BINARY: compiled into the C library only (it reads the plan store); no st
 marked meta-estimator, a locked read and a locked write per level and one per nested meta-estimator; nothing per row.
 """
 from std.memory import bitcast
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_I64
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION
+from core.member_dtypes import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels import member_labels_encode_unlabeled
 from core.member_labels_types import MemberLabels

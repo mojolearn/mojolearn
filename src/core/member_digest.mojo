@@ -78,12 +78,12 @@ of the named values run once (a construction's packing, a few hundred bytes). Th
 hash is split over the host's cores inside `fitted_digest_hex`.
 """
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberPlan, member_block_view, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
 # lane CORE-VERIFY: the digest of a RESULT (a function call's outputs): THE ONE dtype table's other codes and the store's
 # field type (core/result_store.mojo imports no digest module: no cycle)
-from core.member_abi import (
+from core.member_dtypes import (
     MEMBER_DTYPE_MASK,
     MEMBER_ESTIMATOR, MEMBER_NONE,
 )
@@ -98,7 +98,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
 from core.member_families import MEMBER_FAMILY_GBDT  # lane w1072: a boosting's init=<an estimator>
 from core.member_handle_words import member_handle_word
 from core.nested_start import nested_start_of
-from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
 from core.member_state_table import member_state_find
 # audit verify-parts (2026-12-09; lane untangle-front OWED 2): the META words from core/meta_words.mojo, the view through
 # the existing seam (core/seam_meta.mojo; once per digest of a META state, never per member): no family import
@@ -107,13 +107,13 @@ from core.meta_words import (
     META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_UNION, META_COLUMNS, META_TTR,
 )
 from core.seam_meta import seam_meta_state_view
-from core.member_host_door import member_host_new_named
+from core.member_host_make import member_host_new_named
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR, SCHEMA_PACK_WORD_BITS, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 # rt4r2-rest (2026-12-08): held states, the supplied imputation steps, the batched Bagging forest, the grid and the
 # named "ignored" values (`_held_states`, `_iterimp_steps`, `_meta_nested`, `_settings`)
-from core.member_abi import MEMBER_BLOCK_SCALARS
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS
 from core.member_dtypes import member_dtype_npy  # lane w886: the one word table
 from core.member_state_table import member_state_find_held
 from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE

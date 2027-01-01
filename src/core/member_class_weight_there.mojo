@@ -18,14 +18,13 @@ members that read y in a slot import the hand-off's transport with it.
 
 COST: once a fit given class weights and codes in a slot. Nothing for any other fit. No state."""
 from core.device_route import DeviceRoute
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_class_weight import (
     member_cw_balanced, member_cw_ratios, member_cw_rows_plan, member_cw_mode, member_cw_dict_ready, member_cw_value,
     MEMBER_CW_BALANCED,
 )
-from core.member_device_io import (
-    MemberHandoff, member_handoff_class_counts, member_handoff_class_weight_rows, member_handoff_input,
-)
+from core.io.io_core import MemberHandoff, member_handoff_input
+from core.io.io_words import member_handoff_class_counts, member_handoff_class_weight_rows
 from core.fold_x_word import fold_x_slot
 from core.member_predict_dst import MemberLeft, member_left_keep
 

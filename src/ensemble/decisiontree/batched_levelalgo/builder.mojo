@@ -3954,25 +3954,26 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         DEVIATION 402 times the leaf pass here, where it runs, because
         `set_leaf_predictions` carries its own per-batch syncs and its
         wall time is real device work."""
-        # DEVIATION 2510 -- the tree copy out of the queue is host work,
-        # stamped without a drain.
+        # DEVIATION 2510 -- taking the tree out of the queue is host work,
+        # stamped without a drain. The queue ends with the tree, so its
+        # nodes change hands and are not copied; the leaf pass reads the
+        # queue's ranges where they lie.
         var t_copy = instr.times.start()
-        var tree = ts.queue.tree.copy()
-        tree.treeid = self.treeid
+        swap(ts.tree, ts.queue.tree)
+        ts.tree.treeid = self.treeid
         comptime if Self.MISSING:
             # (lane w1101) the tree's missing sides, one byte a node (a leaf's 0), with the tree
-            var n_tree = len(tree.sparsetree)
+            var n_tree = len(ts.tree.sparsetree)
             var sides = List[UInt8](length=n_tree, fill=UInt8(0))
             for i in range(min(len(self.missing_left), n_tree)):  # driver-loop: over the tree's nodes
-                if not tree.sparsetree[i].IsLeaf():
+                if not ts.tree.sparsetree[i].IsLeaf():
                     sides[i] = self.missing_left[i]
-            tree.missing_left = sides^
+            ts.tree.missing_left = sides^
             self.missing_left = List[UInt8]()
         instr.times.stop_host("tree_copy", t_copy)
         var t0 = instr.times.start()
         self.set_leaf_predictions(
-            ctx, tree, ts.queue.node_instances_.copy(), ts.ds
+            ctx, ts.tree, ts.queue.node_instances_, ts.ds
         )
         instr.times.stop(ctx, "leaf_values", t0)
-        ts.tree = tree^
         ts.done = True

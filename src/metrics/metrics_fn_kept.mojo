@@ -32,7 +32,8 @@ Each answers the slot, or -1 (the words stay on the host and the run uploads the
 kernels either way: the same bits.
 """
 from core.arena_prog_run import MetricRoute, MetricKeptInputs
-from core.member_abi import MEMBER_I32, MEMBER_I64, MEMBER_SCOPE_NONE
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from core.fold_x_word import fold_x_slot
 from metrics.metrics_fn_labels import FnLab, fn_mapped
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

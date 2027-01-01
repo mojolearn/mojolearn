@@ -27,7 +27,7 @@ without compiling the families in; each layout names the hook that packs it.
 Once per digest: a name compare and at most three word reads."""
 from core.cluster_member_words import member_words_byte_slots
 from core.seqmc_pf_words import seqmc_pf_settings_end
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 
 comptime _SCVI_SOURCE_WORD = 32         # scvi/scvi_schema.mojo SCVI_W_SOURCE
 comptime _SEQ_CHECKPOINT_FORM = 3       # autograd/sequential_admit.mojo SEQ_CHECKPOINT_FORM

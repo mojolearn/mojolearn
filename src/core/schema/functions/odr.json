@@ -141,7 +141,7 @@
     },
     {
       "name": "make_model",
-      "doc": "A model of a fit, what Model(fcn, fjacb, fjacd, extra_args, implicit=...) holds, as one array that ODR and run_odr take: fcn's program, those of its derivatives where they are given, and extra_args' numbers. fcn is odr's. SciPy's estimate, a function that guesses beta0, is not called: give beta0 to ODR. Returns model. Example: make_model(fcn) with a program of b1 x + b0.",
+      "doc": "A model of a fit, what Model(fcn, fjacb, fjacd, extra_args, implicit=...) holds, as one array, made on the host, that ODR and run_odr take: fcn's program, those of its derivatives where they are given, and extra_args' numbers. fcn is odr's. SciPy's estimate, a function that guesses beta0, is not called: give beta0 to ODR. Returns model. Example: make_model(fcn) with a program of b1 x + b0.",
       "signature": ["fcn", "fjacb", "fjacd", "extra_args", "estimate", "implicit", "meta", "*", "device"],
       "python_required": ["fcn"],
       "entry": {"operation": 5},
@@ -160,31 +160,31 @@
     },
     {
       "name": "unilinear_model",
-      "doc": "The ready model beta[0] x + beta[1], what unilinear() holds. Its beta0 may be left out, for ones.",
+      "doc": "The ready model beta[0] x + beta[1], what unilinear() holds: a few numbers made on the host. Its beta0 may be left out, for ones.",
       "signature": ["*", "device"], "entry": {"operation": 6}, "fixed": [{"int": 168, "value": 1}], "arrays": [], "params": ["device"], "outputs": {"like": "make_model"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/odr_w1239.json, where the array it answers is evaluated."}
     },
     {
       "name": "quadratic_model",
-      "doc": "The ready model (beta[0] x + beta[1]) x + beta[2], what quadratic() holds. Its beta0 may be left out, for ones.",
+      "doc": "The ready model (beta[0] x + beta[1]) x + beta[2], what quadratic() holds: a few numbers made on the host. Its beta0 may be left out, for ones.",
       "signature": ["*", "device"], "entry": {"operation": 6}, "fixed": [{"int": 168, "value": 2}], "arrays": [], "params": ["device"], "outputs": {"like": "make_model"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/odr_w1239.json, where the array it answers is evaluated."}
     },
     {
       "name": "exponential_model",
-      "doc": "The ready model beta[0] + exp(beta[1] x), what exponential() holds. Its beta0 may be left out, for ones.",
+      "doc": "The ready model beta[0] + exp(beta[1] x), what exponential() holds: a few numbers made on the host. Its beta0 may be left out, for ones.",
       "signature": ["*", "device"], "entry": {"operation": 6}, "fixed": [{"int": 168, "value": 3}], "arrays": [], "params": ["device"], "outputs": {"like": "make_model"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/odr_w1239.json, where the array it answers is evaluated."}
     },
     {
       "name": "multilinear_model",
-      "doc": "The ready model beta[0] + the sum over x's m variables of beta[j] x[j - 1], what multilinear() holds. Its beta0 may be left out, for ones.",
+      "doc": "The ready model beta[0] + the sum over x's m variables of beta[j] x[j - 1], what multilinear() holds: a few numbers made on the host. Its beta0 may be left out, for ones.",
       "signature": ["*", "device"], "entry": {"operation": 6}, "fixed": [{"int": 168, "value": 4}], "arrays": [], "params": ["device"], "outputs": {"like": "make_model"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/odr_w1239.json, where the array it answers is evaluated."}
     },
     {
       "name": "polynomial_model",
-      "doc": "The ready model beta[0] + the sum of beta[k] x**power[k - 1] of a one-dimensional x, what polynomial(order) holds: the powers 1 to order, or the ones given. Its beta0 may be left out, for ones.",
+      "doc": "The ready model beta[0] + the sum of beta[k] x**power[k - 1] of a one-dimensional x, what polynomial(order) holds: the powers 1 to order, or the ones given. The model is a few numbers made on the host. Its beta0 may be left out, for ones.",
       "signature": ["order", "*", "device"], "entry": {"operation": 6}, "fixed": [{"int": 168, "value": 5}],
       "aux_counts": [{"address": 9, "count": {"int": 172}}],
       "arrays": [],
@@ -232,7 +232,7 @@
     },
     {
       "name": "data_y_weights",
-      "doc": "The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. Example: make_real_data(x, y, sy=0.5) has 4.",
+      "doc": "The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. Example: make_real_data(x, y, sy=0.5) has 4.",
       "signature": ["data", "*", "device"],
       "entry": {"operation": 8}, "fixed": [{"int": 169, "value": 0}],
       "arrays": ["data"], "params": ["device"],
@@ -243,7 +243,7 @@
     },
     {
       "name": "data_x_weights",
-      "doc": "The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. Example: with covx = [[2, 1], [1, 1]] it is [[1, -1], [-1, 2]].",
+      "doc": "The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. Example: with covx = [[2, 1], [1, 1]] it is [[1, -1], [-1, 2]].",
       "signature": ["data", "*", "device"],
       "entry": {"operation": 8}, "fixed": [{"int": 169, "value": 1}],
       "arrays": ["data"], "params": ["device"], "outputs": {"like": "data_y_weights"},

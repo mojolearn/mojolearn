@@ -236,6 +236,7 @@ GPU image keeps its leaf centers resident after its first centers query (one
 upload per fitted state, as the estimator's own resident lease), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE_FIT, MEMBER_READS_FIT_LABELS
 from std.memory import ArcPointer, bitcast, unsafe_memcpy
 from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, VariantsQueryRequest, BisectFitRequest,
@@ -247,10 +248,11 @@ from x_cluster.cluster_centroid_fit_api import (
     CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest,
 )
 from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
-from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_GIL_FREE
+from core.abi.abi_core import MEMBER_IGNORES_Y
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.sparse_admit import SPARSE_REACH, sparse_distances_from, sparse_distances_least, sparse_refuse_text
-from core.member_abi import MEMBER_BLOCK_HISTORY
+from core.abi.abi_core import MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 # lane w749b: OPTICS' algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
@@ -272,36 +274,38 @@ from neighbors.impl.distance.detail.distance_cells import pd_metric_name
 from core.pairwise_ask import PAIRWISE_METRIC_BASE, pairwise_ask_of_words, pairwise_tail_words
 from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED, optics_euclidean_metric
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_STEP
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT  # lane w1132b
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_STEP
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_W_FIT  # lane w1132b
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
-from core.member_device_io import member_handoff_columns, member_handoff_read, member_identity_columns  # lane w1144
-from core.member_device_io import (
-    member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view, member_handoff_write_view,
-    member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word, member_words_view,
+# lane w1144
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_core import member_handoff_read
+from core.io.io_core import (
+    member_is_handoff, member_handoff_read_view, member_handoff_write_view, member_handoff_route, member_word_view,
+    member_handoff_finite, member_handoff_new, member_x_word, member_words_view,
 )
+from core.io.io_enter import member_handoff_enter, member_handoff_fit
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.member_abi import MEMBER_X_UNTESTED
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE_SAMPLES,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import MEMBER_X_UNTESTED
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM,
+    MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_PREDICT_PROBA,
+    MEMBER_CAN_SCORE_SAMPLES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_FAMILY_QUERY
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_FAMILY_QUERY
 # BayesianGaussianMixture.sample: GaussianMixture.sample's entry (the mixture image's, `route.fourth` of kind 5) over
 # this state's weights, means and full precision factors; random_state None is a sampler's None
 from mixture.mixture_native_api import GmmDriver, GmmScoreRequest
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_OP_PARTIAL_FIT
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_core import MEMBER_OP_PARTIAL_FIT
 from x_cluster.xcluster_admit import xcluster_nonfinite_text
 from core.device_route import DEVICE_GPU
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
@@ -332,7 +336,7 @@ from cluster.cluster_fit_door_run import optics_precomputed_square, optics_fit_r
 from cluster.cluster_fit_door_run import (
     cluster_rows_cover, minibatch_partial_batch, minibatch_partial_init_size, minibatch_seed_high, minibatch_seed_low,
 )
-from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_CAN_PARTIAL_FIT
+from core.abi.abi_core import MEMBER_FIT_OPTIONS, MEMBER_CAN_PARTIAL_FIT
 from mixture.mixture_door_run import (
     mixture_mean_prior_size, mixture_square_prior_refused, mixture_diag_prior_size, mixture_rows_cover,
     mixture_weights_size, mixture_means_shape, mixture_precision_values,
@@ -3259,6 +3263,7 @@ def _codes_there(slot: _Slot, call: _Call) -> Bool:
 def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE_FIT | MEMBER_READS_FIT_LABELS
         var which = -1
         if call[].state != 0:
             var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

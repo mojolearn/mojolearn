@@ -67,14 +67,17 @@ one call, one state.
 from std.memory.alloc import unsafe_alloc
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
-    MEMBER_OP_OUTPUTS, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, member_dtype_bytes,
-    MEMBER_OP_IMPORT, MEMBER_IMPORT_SET,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_OP_IMPORT,
 )
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK, member_dtype_bytes,
+)
+from core.abi.abi_archive import MEMBER_IMPORT_SET
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_DICT,
@@ -139,11 +142,11 @@ from transformer.numeric_profile_spec import np_spec_from_value, np_spec_is_dict
 # lane old-python-core r2 F9: the construction's NumericProfileSpeedWarning (the old _numeric_profile.py:258)
 from core.numeric_profile_table import np_speed_notices
 from core.numeric_profile_table import np_canonical  # lane gaps-core: load refuses the profile before the path
-from core.member_abi import MEMBER_BLOCK_NOTICES
+from core.abi.abi_core import MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_WORDS
 from mamba.nn_block_member import _mint as nn_block_mint
 # lane w776: a model and a decode state handed whole to a save and taken back from it
-from core.member_abi import MEMBER_IMPORT_DONE
+from core.abi.abi_core import MEMBER_IMPORT_DONE
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_row_u8,

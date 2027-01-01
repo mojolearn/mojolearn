@@ -47,7 +47,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.session_context import sequence_ctx
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append

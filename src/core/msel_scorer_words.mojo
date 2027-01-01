@@ -15,9 +15,8 @@ nothing is called per row or per element but `type_of_target`'s one scan of a re
 """
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.nan_canon import nan_f64 as _nan64  # a score that is NaN: the one word, never a processor's 0 / 0
-from core.member_abi import (
-    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_F64,
-)
+from core.abi.abi_core import MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F64
 from core.metric_codes import (
     reg_metric_takes_multioutput, reg_metric_takes_variance, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE,
     REG_MAPE, REG_MEDAE, REG_EXPLAINED_VARIANCE, REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE, REG_PINBALL,

@@ -40,11 +40,11 @@ from core.cluster_member_words import (
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, MEMBER_F64, MEMBER_I32, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
-    MEMBER_OP_PREDICT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE,
-    member_call,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberRef, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, member_call,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from dbscan.density_member import density_member_v2
 from hierarchy.hierarchy_member import hierarchy_member_v2
 from spectral.spectral_member import spectral_member_v2

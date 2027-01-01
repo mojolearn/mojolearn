@@ -1,0 +1,207 @@
+# WHAT A CALL HAS TO SATISFY WHERE THE CORE'S OWN ADMISSION DECIDES IT and the function's schema row can not hold it: an array whose rank the
+# entry reads at the call ("[...]" in the schema), a number the entry checks itself. The catalog says these as it says the schema's own
+# (tools/ops/gen_catalog.py `read_call_facts`), so catalog.describe and catalog.validate know them in every language. A line:
+# path, name, fact, value, file, words (a tab between).
+#   path    the function's; with stars, every function it fits that has the argument. A line that names the function goes before a pattern
+#   name    an argument, or "->" and the name of an answer
+#   fact    shape: its axes as the schema writes them, "[m,n]", forms with " or " between; "..." first or last for any more axes. An axis is a
+#           symbol, a number, a sum or a product of them with spaces ("n + 3"), or "=horizon", the number the call gives that argument.
+#           shape_of (of an answer): the argument whose shape it has. rule (of an answer): a word of src/catalog/answer_shapes.mojo.
+#           minimum, exclusive_minimum, maximum, exclusive_maximum: the range of a number
+#   file    the file under src that refuses a call that does not satisfy it, or that sizes the answer
+#   words   words of that file which say so. tools/tests/test_gen_catalog.py fails when they are no longer there, so an admission can not change
+#           without its line; and on a path, a name or a fact that is none. Written from the code, never from a doc
+# ---- bayesopt
+bayesopt.single_task_gp	train_X	shape	[n,d]	bayesopt/bayesopt_fn_entry.mojo	: train_X must be the points, (n, d), got shape
+bayesopt.single_task_gp	train_Y	shape	[n,m]	bayesopt/bayesopt_fn_entry.mojo	 must hold a row of outcomes for each of the
+bayesopt.single_task_gp	train_Yvar	shape	[n,m]	bayesopt/bayesopt_fn_entry.mojo	: train_Yvar must have the shape of train_Y,
+bayesopt.single_task_gp	->model	shape	[m,n + 3,d + n + 3]	bayesopt/bayesopt_fn_entry.mojo	answers.add("model", [g.m, model_rows(g.n), model_cols(g.n, g.d)], True)
+bayesopt.*	model	shape	[m,n + 3,d + n + 3]	bayesopt/admit.mojo	var d = shape[2] - n - MODEL_COLS
+bayesopt.*	bounds	shape	[2,d]	bayesopt/admit.mojo	: bounds must be the lower and the upper bound of each variable, (2,
+bayesopt.posterior	X	shape	[...,q,d]	bayesopt/admit.mojo	 variables along its last axis and q of them along the
+bayesopt.acqf_value	X	shape	[...,q,d]	bayesopt/admit.mojo	 variables along its last axis and q of them along the
+bayesopt.posterior	->mean	shape	[...,q,m]	bayesopt/bayesopt_fn_entry.mojo	answers.add("mean", _joined(points.lead, [points.q, g.m]), False)
+bayesopt.posterior	->variance	shape	[...,q,m]	bayesopt/bayesopt_fn_entry.mojo	answers.add("variance", _joined(points.lead, [points.q, g.m]), False)
+bayesopt.posterior	->covariance	shape	[...,m,q,q]	bayesopt/bayesopt_fn_entry.mojo	answers.add("covariance", _joined(points.lead, [g.m, points.q, points.q]), False)
+bayesopt.*	maxiter	minimum	1	bayesopt/bayesopt_fn_entry.mojo	bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
+bayesopt.*	maxiter	maximum	100000	bayesopt/bayesopt_fn_entry.mojo	comptime _MOST_ITERATIONS = 100000
+bayesopt.*	num_restarts	minimum	1	bayesopt/bayesopt_fn_entry.mojo	bo_count(q, I_RESTARTS, "num_restarts", 1, _MOST_RAW, where)
+bayesopt.*	num_restarts	maximum	1048576	bayesopt/bayesopt_fn_entry.mojo	comptime _MOST_RAW = 1048576
+bayesopt.*	num_samples	minimum	1	bayesopt/bayesopt_fn_entry.mojo	bo_count(q, I_SAMPLES, "num_samples", 1, _MOST_SAMPLES, where)
+bayesopt.*	num_samples	maximum	65536	bayesopt/bayesopt_fn_entry.mojo	comptime _MOST_SAMPLES = 65536
+bayesopt.*	seed	minimum	0	bayesopt/admit.mojo	: seed must be from 0 to 4294967295, got
+bayesopt.*	seed	maximum	4294967295	bayesopt/admit.mojo	: seed must be from 0 to 4294967295, got
+# ---- cvxlayers
+cvxlayers.cone_program	A	shape	[m,n] or [B,m,n]	cvxlayers/cvxlayers_fn_entry.mojo	var m = reader.rows(G_A, G_B, n, "A", "b")
+cvxlayers.cone_program	b	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	self.vector(side, shape[0], side_name, String(", a number for each row of ") + name)
+cvxlayers.cone_program	->x	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("x", reader.answer([n]))
+cvxlayers.cone_program	->y	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("y", reader.answer([m]))
+cvxlayers.cone_program	->s	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("s", reader.answer([m]))
+cvxlayers.cone_program_vjp	A	shape	[m,n] or [B,m,n]	cvxlayers/cvxlayers_fn_entry.mojo	var m = reader.rows(G_A, -1, n, "A", "")
+cvxlayers.cone_program_vjp	x	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	reader.core(G_X, 1, "x", "(n,), a solution")
+cvxlayers.cone_program_vjp	y	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_Y, m, "y", ", a multiplier for each row of A")
+cvxlayers.cone_program_vjp	s	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_S, m, "s", ", a slack for each row of A")
+cvxlayers.cone_program_vjp	grad_x	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_GX, n, "grad_x", ", as x")
+cvxlayers.cone_program_vjp	grad_y	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_GY, m, "grad_y", ", as y")
+cvxlayers.cone_program_vjp	grad_s	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_GS, m, "grad_s", ", as s")
+cvxlayers.cone_program_vjp	->grad_A	shape	[m,n] or [B,m,n]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("grad_A", reader.answer([m, n]))
+cvxlayers.cone_program_vjp	->grad_b	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("grad_b", reader.answer([m]))
+cvxlayers.cone_program_vjp	->grad_c	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("grad_c", reader.answer([n]))
+cvxlayers.project_polytope	v	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	reader.core(G_C, 1, "v", "(n,), a point")
+cvxlayers.project_simplex	->x	shape_of	v	cvxlayers/cvxlayers_fn_entry.mojo	"""project_simplex and sparsemax."""
+cvxlayers.sparsemax	->x	shape_of	input	cvxlayers/cvxlayers_fn_entry.mojo	"""project_simplex and sparsemax."""
+cvxlayers.project_simplex	radius	exclusive_minimum	0	cvxlayers/cvxlayers_fn_entry.mojo	: radius must be a number above 0, got
+cvxlayers.constrained_least_squares	C	shape	[r,n] or [B,r,n]	cvxlayers/cvxlayers_fn_entry.mojo	var shape = reader.core(G_P, 2, "C", "(rows, n)")
+cvxlayers.constrained_least_squares	d	shape	[r] or [B,r]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_C, count, "d", ", a number for each row of C")
+cvxlayers.quadratic_program	Q	shape	[n,n] or [B,n,n]	cvxlayers/cvxlayers_fn_entry.mojo	n = reader.core(G_P, 2, "Q", "(n, n)")[1]
+cvxlayers.quadratic_program	p	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	reader.vector(G_C, n, "p", ", a number for each variable")
+cvxlayers.linear_program	regularization	minimum	0	cvxlayers/cvxlayers_fn_entry.mojo	: regularization must be 0 or more, got
+cvxlayers.*	P	shape	[n,n] or [B,n,n]	cvxlayers/cvxlayers_fn_entry.mojo	var shape = reader.core(G_P, 2, name, "(n, n)")
+cvxlayers.*	c	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	n = reader.core(G_C, 1, "c", "(n,), a number for each variable")[0]
+cvxlayers.*	A	shape	[p,n] or [B,p,n]	cvxlayers/cvxlayers_fn_entry.mojo	z = reader.rows(G_A, G_B, n, "A", "b")
+cvxlayers.*	b	shape	[p] or [B,p]	cvxlayers/cvxlayers_fn_entry.mojo	z = reader.rows(G_A, G_B, n, "A", "b")
+cvxlayers.*	G	shape	[m,n] or [B,m,n]	cvxlayers/cvxlayers_fn_entry.mojo	l = reader.rows(G_G, G_H, n, "G", "h")
+cvxlayers.*	h	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	l = reader.rows(G_G, G_H, n, "G", "h")
+cvxlayers.*	->x	shape	[n] or [B,n]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("x", reader.answer([n]))
+cvxlayers.*	->nu	shape	[p] or [B,p]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("nu", reader.answer([z]))
+cvxlayers.*	->lam	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("lam", reader.answer([l]))
+cvxlayers.*	->slacks	shape	[m] or [B,m]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("slacks", reader.answer([l]))
+cvxlayers.*	->objective	shape	[] or [B]	cvxlayers/cvxlayers_fn_entry.mojo	fields.add("objective", reader.answer(one))
+cvxlayers.*	eps	exclusive_minimum	0	cvxlayers/cvxlayers_fn_entry.mojo	: eps must be above 0 and at most 0.01, got
+cvxlayers.*	eps	maximum	0.01	cvxlayers/cvxlayers_fn_entry.mojo	: eps must be above 0 and at most 0.01, got
+cvxlayers.*	max_iter	minimum	1	cvxlayers/cvxlayers_fn_entry.mojo	_whole(q, I_MAX_ITER, 1, _MOST_ITERATIONS, "max_iter", reader.where)
+cvxlayers.*	max_iter	maximum	1000	cvxlayers/cvxlayers_fn_entry.mojo	comptime _MOST_ITERATIONS = 1000
+# ---- control: a number stands for a matrix of one row and one column, a list for one column
+control.lqr	A	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var a = c.matrix(0, "A", n, n)
+control.lqr	B	shape	[n,m] or [n] or []	control/linear_fn_entry.mojo	var b = c.matrix(1, "B", n, m)
+control.lqr	Q	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var q = c.matrix(2, "Q", n, n)
+control.lqr	R	shape	[m,m] or [1] or []	control/linear_fn_entry.mojo	var r = c.matrix(3, "R", m, m)
+control.lqr	->K	shape	[m,n]	control/linear_fn_entry.mojo	c.give_matrix("K", made[0])
+control.lqr	->S	shape	[n,n]	control/linear_fn_entry.mojo	c.give_matrix("S", made[1])
+control.dlqr	A	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var a = c.matrix(0, "A", n, n)
+control.dlqr	B	shape	[n,m] or [n] or []	control/linear_fn_entry.mojo	var b = c.matrix(1, "B", n, m)
+control.dlqr	Q	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var q = c.matrix(2, "Q", n, n)
+control.dlqr	R	shape	[m,m] or [1] or []	control/linear_fn_entry.mojo	var r = c.matrix(3, "R", m, m)
+control.dlqr	->K	shape	[m,n]	control/linear_fn_entry.mojo	c.give_matrix("K", made[0])
+control.dlqr	->S	shape	[n,n]	control/linear_fn_entry.mojo	c.give_matrix("S", made[1])
+control.linear_mpc*	A	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var rows: List[Int] = [n, n, n, m, n]
+control.linear_mpc*	B	shape	[n,m] or [n] or []	control/linear_fn_entry.mojo	var cols: List[Int] = [n, m, n, m, n]
+control.linear_mpc*	Q	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var rows: List[Int] = [n, n, n, m, n]
+control.linear_mpc*	R	shape	[m,m] or [1] or []	control/linear_fn_entry.mojo	var rows: List[Int] = [n, n, n, m, n]
+control.linear_mpc*	P	shape	[n,n] or [1] or []	control/linear_fn_entry.mojo	var rows: List[Int] = [n, n, n, m, n]
+control.linear_mpc*	x0	shape	[n] or [b,n]	control/linear_fn_entry.mojo	"one state, (n,), or a batch of them, (batch, n)"
+control.linear_mpc*	horizon	minimum	1	control/linear_fn_entry.mojo	("horizon and n_steps" if loops else "horizon") + " must be at least 1"
+control.linear_mpc*	n_steps	minimum	1	control/linear_fn_entry.mojo	("horizon and n_steps" if loops else "horizon") + " must be at least 1"
+control.linear_mpc*	max_iter	minimum	1	control/linear_fn_entry.mojo	: max_iter must be at least 1 and eps above 0
+control.linear_mpc*	eps	exclusive_minimum	0	control/linear_fn_entry.mojo	: max_iter must be at least 1 and eps above 0
+control.linear_mpc	->u0	shape	[m] or [b,m]	control/linear_fn_entry.mojo	c.made.add("u0", _dims(lead, List[Int](), [m]))
+control.linear_mpc	->u	shape	[=horizon,m] or [b,=horizon,m]	control/linear_fn_entry.mojo	c.made.add("u", _dims(lead, [T], [m]))
+control.linear_mpc	->x	shape	[=horizon + 1,n] or [b,=horizon + 1,n]	control/linear_fn_entry.mojo	c.made.add("x", _dims(lead, [T + 1], [n]))
+control.linear_mpc_simulate	->x	shape	[=n_steps + 1,n] or [b,=n_steps + 1,n]	control/linear_fn_entry.mojo	c.made.add("x", _dims(lead, [ask.steps + 1], [n]))
+control.linear_mpc_simulate	->u	shape	[=n_steps,m] or [b,=n_steps,m]	control/linear_fn_entry.mojo	c.made.add("u", _dims(lead, [ask.steps], [m]))
+control.ilqr	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
+control.ilqr	u_init	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	: u_init must be the controls to start from, (horizon, m)
+control.ilqr	->x	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	made.add("x", call.shape(T + 1, n))
+control.ilqr	->u	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	made.add("u", call.shape(T, m))
+control.mpc_step	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
+control.mpc_step	u_init	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	: u_init must be the controls to start from, (horizon, m)
+control.mpc_step	->u0	shape	[m] or [b,m]	control/traj_fn_entry.mojo	made.add("u0", call.shape(0, m))
+control.mpc_step	->u_next	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	made.add("u_next", call.shape(T, m))
+control.mpc_simulate	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
+control.mpc_simulate	u_init	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	: u_init must be the controls to start from, (horizon, m)
+control.mpc_simulate	->x	shape	[=n_steps + 1,n] or [b,=n_steps + 1,n]	control/traj_fn_entry.mojo	made.add("x", call.shape(steps + 1, n))
+control.mpc_simulate	->u	shape	[=n_steps,m] or [b,=n_steps,m]	control/traj_fn_entry.mojo	made.add("u", call.shape(steps, m))
+control.mpc_simulate	n_steps	minimum	1	control/traj_fn_entry.mojo	: n_steps must be at least 1, got
+control.*	lqr_iter	minimum	1	control/traj_fn_entry.mojo	: lqr_iter must be in [1, 1000000], got
+control.*	lqr_iter	maximum	1000000	control/traj_fn_entry.mojo	: lqr_iter must be in [1, 1000000], got
+control.*	max_linesearch_iter	minimum	1	control/traj_fn_entry.mojo	: max_linesearch_iter must be in [1, 64], got
+control.*	max_linesearch_iter	maximum	64	control/traj_fn_entry.mojo	: max_linesearch_iter must be in [1, 64], got
+control.*	linesearch_decay	exclusive_minimum	0	control/traj_fn_entry.mojo	: linesearch_decay must be in (0, 1), got
+control.*	linesearch_decay	exclusive_maximum	1	control/traj_fn_entry.mojo	: linesearch_decay must be in (0, 1), got
+# ---- sindy
+sindy.fit_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
+sindy.fit_model	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	x_dot has the shape of x,
+sindy.fit_model	t	shape	[] or [s]	sindy/admit.mojo	t is one number, the step between two samples, or (
+sindy.predict_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
+sindy.score_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
+sindy.score_model	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	x_dot has the shape of x,
+sindy.score_model	t	shape	[] or [s]	sindy/admit.mojo	t is one number, the step between two samples, or (
+sindy.simulate_model	x0	shape	[d]	sindy/sindy_entry.mojo	x0 is the state at the first time, (states,), got shape
+sindy.sparse_regression	theta	shape	[s,p]	sindy/sindy_entry.mojo	theta is (samples, features), got shape
+sindy.sparse_regression	y	shape	[s] or [s,t]	sindy/sindy_entry.mojo	y is (samples,) or (samples, targets) with theta's
+sindy.sparse_regression	->coef	shape	[p] or [t,p]	sindy/sindy_entry.mojo	y is (samples,) or (samples, targets) with theta's
+sindy.stlsq	threshold	minimum	0	sindy/admit.mojo	threshold cannot be negative
+# ---- pce: of several variables a list is one point, of one it is n of them, which the shape alone does not say
+pce.fit_quadrature	nodes	shape	[D,n] or [k]	pce/pce_fn_entry.mojo	, n), a row for each variable, or
+pce.fit_quadrature	weights	shape	[n]	pce/pce_fn_entry.mojo	"weights has shape "
+pce.fit_quadrature	solves	shape	[n] or [n,K]	pce/pce_fn_entry.mojo	", K) of K outputs, the points first"
+pce.fit_regression	abscissas	shape	[D,n] or [k]	pce/pce_fn_entry.mojo	, n), a row for each variable, or
+pce.fit_regression	evals	shape	[n] or [n,K]	pce/pce_fn_entry.mojo	", K) of K outputs, the points first"
+pce.polynomial_value	x	shape	[D,n] or [k] or []	pce/pce_fn_entry.mojo	, n), a row for each variable, or
+# ---- ot
+ot.emd	a	shape	[m]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.emd	b	shape	[n]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.emd	M	shape	[m,n]	ot/ot_entry.mojo	 is a matrix of at least one row and one column
+ot.emd2	a	shape	[m]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.emd2	b	shape	[n]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.emd2	M	shape	[m,n]	ot/ot_entry.mojo	 is a matrix of at least one row and one column
+ot.sinkhorn	a	shape	[m]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.sinkhorn	b	shape	[n] or [n,h]	ot/ot_entry.mojo	b is (n,), or (n, h) with a problem a column, n the columns of M
+ot.sinkhorn	M	shape	[m,n]	ot/ot_entry.mojo	 is a matrix of at least one row and one column
+ot.sinkhorn	reg	exclusive_minimum	0	ot/ot_entry.mojo	reg is a finite number above 0, got
+ot.sinkhorn2	a	shape	[m]	ot/ot_entry.mojo	 holds one weight for each of the
+ot.sinkhorn2	b	shape	[n] or [n,h]	ot/ot_entry.mojo	b is (n,), or (n, h) with a problem a column, n the columns of M
+ot.sinkhorn2	M	shape	[m,n]	ot/ot_entry.mojo	 is a matrix of at least one row and one column
+ot.sinkhorn2	reg	exclusive_minimum	0	ot/ot_entry.mojo	reg is a finite number above 0, got
+ot.dist	x1	shape	[m,d] or [m]	ot/ot_entry.mojo	 holds a point a row, (n, d); (n,) for points on a line
+ot.dist	x2	shape	[n,d] or [n]	ot/ot_entry.mojo	 holds a point a row, (n, d); (n,) for points on a line
+ot.dist	->M	shape	[m,n]	ot/ot_entry.mojo	var count = x.dims[0] * y.dims[0]
+# ---- linalg
+linalg.solve	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	"ValueError: Expected square matrix, got a1.shape="
+linalg.solve	b	shape	[n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: incompatible shapes: a1.shape="
+linalg.solve	->x	shape	[...,n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: incompatible shapes: a1.shape="
+linalg.lstsq	a	shape	[...,m,n]	x_decomp/fn_entry.mojo	"ValueError: Input array a should be at least 2D, got {a.shape = }"
+linalg.lstsq	b	shape	[m] or [...,m,k]	x_decomp/fn_entry.mojo	"ValueError: Shape mismatch: a and b should have the same number of rows ("
+linalg.lstsq	->x	shape	[...,n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: Shape mismatch: a and b should have the same number of rows ("
+linalg.lu_factor	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	lu_factor needs a matrix (M, M) or a stack of them (..., M, M), got a1.shape=
+linalg.lu_factor	->lu	shape	[...,n,n]	x_decomp/fn_entry.mojo	fields.append(_shaped(String("lu"), MEMBER_F32, shape, lu_words^))
+linalg.lu_factor	->piv	shape	[...,n]	x_decomp/fn_entry.mojo	piv_shape.append(n)
+linalg.lu_solve	lu	shape	[...,n,n]	x_decomp/fn_entry.mojo	if len(lu_shape) < 2 or len(piv_shape) < 1 or len(b_shape) < 1:
+linalg.lu_solve	piv	shape	[...,n]	x_decomp/fn_entry.mojo	if len(lu_shape) < 2 or len(piv_shape) < 1 or len(b_shape) < 1:
+linalg.lu_solve	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	"ValueError: lu_solve(): a must have lu's shape "
+linalg.lu_solve	b	shape	[n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: Shapes of lu "
+linalg.lu_solve	->x	shape	[...,n] or [...,n,k]	x_decomp/fn_entry.mojo	"ValueError: Shapes of lu "
+linalg.matmul	->product	rule	matmul	gemm/linalg_fn_entry.mojo	"""numpy's matmul beyond two matrices
+linalg.matmul_fp64	a	shape	[ra,ca]	gemm/product_request.mojo	: a and b must each have two axes, got a.shape=
+linalg.matmul_fp64	b	shape	[rb,cb]	gemm/product_request.mojo	: a and b must each have two axes, got a.shape=
+linalg.matmul_fp64	->product	rule	matmul	gemm/product_request.mojo	: the contracted extents differ, a gives
+# ---- optimize, integrate
+optimize.minimize	x0	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var batched = opt_batched(xs, 1, batch, "x0", where)
+optimize.minimize	->x	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	fields.append(opt_put("x", x, 0, opt_out_shape(batched, B, n)))
+optimize.root	x0	shape	[n] or [B,n] or []	optimize/search_request.mojo	x0 must have 1 dimension (or 2, a start a row), got
+optimize.root	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.least_squares	x0	shape	[n] or []	optimize/lsq_fn_entry.mojo	"ValueError: `x0` must have at most 1 dimension."
+optimize.least_squares	->x	shape	[n]	optimize/lsq_fn_entry.mojo	var x = f5_field("x", MEMBER_F32, _one(n), True)
+integrate.solve_ivp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
+integrate.solve_ivp	y0	shape	[n] or [B,n]	optimize/ivp_fn_entry.mojo	if len(y_shape) != 1 and len(y_shape) != 2:
+integrate.solve_ivp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.odeint	y0	shape	[n] or []	optimize/ivp_fn_entry.mojo	: y0 must be 1-dimensional, got shape
+integrate.odeint	t	shape	[times]	optimize/ivp_fn_entry.mojo	: t must be a 1-dimensional array of one time or more, got shape
+integrate.odeint	->y	shape	[times,n]	optimize/ivp_fn_entry.mojo	var shape: List[Int] = [count, n]
+# ---- fem
+fem.create_mesh	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.refine	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.function_space	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.locate_dofs	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.assemble_*	points	shape	[v,k] or [v]	fem/fem_entry.mojo	points holds a row a vertex, (N, dim); (N,) for points on a line
+fem.*	cells	shape	[c,w]	fem/fem_entry.mojo	cells holds a row a cell, the numbers of its vertices
+# ---- conformal: the arrays that have one number of rows
+conformal.split_conformal_interval	y_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m2, m, who, "y_pred_conformalize", "y_conformalize")
+conformal.split_conformal_interval	y_pred_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m2, m, who, "y_pred_conformalize", "y_conformalize")
+conformal.split_conformal_interval	sigma_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(s2, m, who, "sigma_conformalize", "y_conformalize")
+conformal.conformalized_quantile_interval	y_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m_lo, m, who, "y_pred_low_conformalize", "y_conformalize")
+conformal.conformalized_quantile_interval	y_pred_low_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m_lo, m, who, "y_pred_low_conformalize", "y_conformalize")
+conformal.conformalized_quantile_interval	y_pred_high_conformalize	shape	[m] or [m,1]	conformal/fn_entry.mojo	_same(m_hi, m, who, "y_pred_high_conformalize", "y_conformalize")
+conformal.adaptive_conformal_interval	y_true	shape	[n] or [n,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
+conformal.adaptive_conformal_interval	y_pred	shape	[n] or [n,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
+conformal.adaptive_conformal_interval	->y_pred_intervals	shape	[n,2,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")

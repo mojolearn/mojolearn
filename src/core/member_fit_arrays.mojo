@@ -38,8 +38,9 @@ over TEXT ids (a hash of each spelling). A fit given none never calls this.
 """
 from std.collections import Dict
 from std.math import isfinite
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
 from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.member_schema_state import MemberSchemaRecord
 from core.label_words_impl import id_words_coded  # lane w1068: integer subgroup ids as words
@@ -55,8 +56,8 @@ from core.member_lent import lent_owned
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER  # lane capi-root2 (RFE's estimator)
 from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RFE's estimator's class)
 from core.member_schema_text import schema_repr_text, schema_float_repr
-from core.member_host_door import member_host_cast
-from core.member_abi import MEMBER_FIT_OPTIONS
+from core.member_host_cast import member_host_cast
+from core.abi.abi_core import MEMBER_FIT_OPTIONS
 # lane w1034: Pipeline.fit's stepname__keyword
 from core.member_fit_keyword import (
     member_hands_keywords, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,

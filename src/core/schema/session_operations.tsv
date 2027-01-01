@@ -1,0 +1,89 @@
+# THE SHAPES OF A SESSION'S OWN OPERATIONS (matmul, relu): what their schema rows do not say, for the catalog's entry of ops.Session and so for
+# catalog.validate (tools/ops/gen_catalog.py `read_session_operations`). A line: method, code, arrays, answer (a tab between).
+#   code    the operation's number in a captured program (src/autograd/program_tools.mojo `program_op_name`), or its numbers, a comma between: that of
+#           any shape first, then that of a matrix. Which of its arrays a gradient reaches is not said here: it is read from
+#           src/autograd/op_facts.mojo `op_gradient`, by the first
+#   arrays  its tensors IN THE ORDER OF THE OPERATION'S OPERANDS, which need not be that of the arguments, ";" between: name=shape, "*" for any
+#           shape. "-name": one that takes no gradient whatever the operation's number says (a weight, with which another number is recorded)
+#   answer  its answer's shape in the arrays' symbols, or a rule of src/catalog/answer_shapes.mojo
+# An operation with no line here is known by its arguments alone, and validate says that its answer's shape is not known.
+# ---- elementwise
+add	2	input=*;other=*	broadcast
+sub	3	input=*;other=*	broadcast
+mul	4	input=*;other=*	broadcast
+div	5	input=*;other=*	broadcast
+minimum	66	input=*;other=*	broadcast
+maximum	67	input=*;other=*	broadcast
+where	68	condition=*;input=*;other=*	broadcast
+eq	69	input=*;other=*	broadcast
+not_equal	69	input=*;other=*	broadcast
+greater	69	input=*;other=*	broadcast
+greater_equal	69	input=*;other=*	broadcast
+less	69	input=*;other=*	broadcast
+less_equal	69	input=*;other=*	broadcast
+logical_and	70	input=*;other=*	broadcast
+logical_or	70	input=*;other=*	broadcast
+logical_not	70	input=*	same
+relu	6	input=*	same
+sigmoid	7	input=*	same
+tanh	8	input=*	same
+exp	9	input=*	same
+log	10	input=*	same
+sqrt	11	input=*	same
+scale	12	input=*	same
+neg	12	input=*	same
+square	4	input=*	same
+rsqrt	64	input=*	same
+reciprocal	64	input=*	same
+erf	48	input=*	same
+gelu	49	input=*	same
+softplus	50	input=*	same
+silu	51	input=*	same
+leaky_relu	52	input=*	same
+elu	53	input=*	same
+hardsigmoid	54	input=*	same
+hardswish	55	input=*	same
+clamp	56	input=*	same
+abs	57	input=*	same
+floor	58	input=*	same
+ceil	59	input=*	same
+round	60	input=*	same
+sin	61	input=*	same
+cos	62	input=*	same
+sign	63	input=*	same
+mish	164	input=*	same
+lgamma	240	input=*	same
+digamma	241	input=*	same
+detach	29	input=*	same
+copy	31	input=*	same
+dropout	21	input=*	same
+softmax	42,17	input=*	same
+log_softmax	43,18	input=*	same
+cumsum	75	input=*	same
+# ---- products
+matmul	38,1	input=*;other=*	matmul
+linear	19	input=[...,i];weight=[o,i];bias=[o]	[...,o]
+outer	4	input=*;vec2=*	outer
+# ---- another shape
+transpose	13	input=*	transpose
+permute	34	input=*	permute
+reshape	33,14	input=*	reshape
+unsqueeze	33	input=*	unsqueeze
+squeeze	33	input=*	squeeze
+expand	71	input=*	expand
+cat	39	tensors=*	cat
+stack	39	tensors=*	stack
+# ---- over axes
+sum	35,15	input=*	reduce
+mean	36,16	input=*	reduce
+max	37	input=*	reduce
+min	37	input=*	reduce
+argmax	72	input=*	reduce
+any	74	input=*	reduce
+all	74	input=*	reduce
+logsumexp	183	input=*	reduce
+# ---- losses
+mse_loss	24	input=*;target=*;-weight=*	loss
+l1_loss	25	input=*;target=*;-weight=*	loss
+huber_loss	26	input=*;target=*;-weight=*	loss
+cross_entropy	28	input=*;target=*;weight=*;position_weight=*	loss

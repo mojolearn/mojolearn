@@ -26,7 +26,7 @@ from core.native_archive_reader import archive_f64  # (lane w695) a KMeans file'
 from core.member_schema_types import SchemaValue  # (lane w695) an array init put back as the init value
 from core.member_lent import lent_len, lent_f64_ptr  # (lane w695) an array init's words read where they are
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY

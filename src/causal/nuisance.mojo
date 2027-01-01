@@ -28,10 +28,12 @@ from std.memory import unsafe_memcpy
 from core.classical_host_predict import host_qn_decision_into, host_qn_decision_multi_into
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_fit_own, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
 )
+from core.abi.abi_nested import member_fit_own
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_fit_work import member_fit_work
 from causal.common import F32P, F64P, CAUSAL_CHUNK, chunks_of, tasks_for, ptr32, ptr64, mul
 from causal.bodies import w64, proba_word

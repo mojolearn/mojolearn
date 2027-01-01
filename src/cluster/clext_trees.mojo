@@ -65,7 +65,8 @@ from core.session_context import sequence_ctx
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_list_ptr
-from core.member_abi import MemberCall, MEMBER_F32
+from core.abi.abi_core import MemberCall
+from core.member_dtypes import MEMBER_F32
 from core.member_admit_words import member_value_error_finite
 from core.member_history import fit_option
 from kde.impl.neighbors.kernel_density import KDE_KERNEL_COSINE, KDE_KERNEL_GAUSSIAN, KDE_MIN_BANDWIDTH

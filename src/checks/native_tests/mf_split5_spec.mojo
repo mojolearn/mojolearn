@@ -66,11 +66,12 @@ from ensemble.ensemble_member import (
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
 from core.meta_words import META_PARAM_COUNT
 from glm.host.logistic_native_host import qn_host_native_v1

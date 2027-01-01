@@ -61,7 +61,7 @@ from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.member_abi import MEMBER_OP_FIT, MemberMatrix
+from core.abi.abi_core import MEMBER_OP_FIT, MemberMatrix
 from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read

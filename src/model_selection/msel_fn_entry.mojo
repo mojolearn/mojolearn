@@ -96,9 +96,8 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultArray, result_notices_append
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import (
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberMatrix,
-)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
 from core.member_dtypes import member_dtype_npy
 from core.member_labels import member_labels_encode_text
 from core.member_families import MEMBER_FAMILY_SPLIT
@@ -109,7 +108,7 @@ from core.member_schema_types import (
     SCHEMA_DTYPE_TEXT,
 )
 from core.member_schema_text import schema_float_repr
-from core.member_host_door import member_host_new_named, member_host_named_refusal
+from core.member_host_make import member_host_new_named, member_host_named_refusal
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find  # lane w550-a6: check_scoring's `score` method test
 from core.member_state_table import member_state_find

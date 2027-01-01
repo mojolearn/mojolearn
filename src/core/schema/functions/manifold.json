@@ -79,7 +79,7 @@
     },
     {
       "name": "locally_linear_embedding",
-      "doc": "Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.",
+      "doc": "Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "lane w520-s3a: necessary beside LocallyLinearEmbedding: scikit-learn has both names (sklearn.manifold.locally_linear_embedding); one body (operation 11 of mojolearn.estimator_forms.v1, decomposition/forms_entry.mojo). n_neighbors and n_components are required keywords, as scikit-learn's",
       "signature": ["X", "*", "n_neighbors", "n_components", "reg", "eigen_solver", "tol", "max_iter", "method", "hessian_tol", "modified_tol", "random_state", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -112,7 +112,7 @@
     },
     {
       "name": "smacof",
-      "doc": "Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.",
+      "doc": "Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0. Dissimilarities on a GPU are read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "lane w520-s3a: necessary beside MDS: scikit-learn has both names (sklearn.manifold.smacof); one body (operation 12)",
       "signature": ["dissimilarities", "*", "metric", "n_components", "init", "n_init", "n_jobs", "max_iter", "verbose", "eps", "random_state", "return_n_iter", "normalized_stress", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

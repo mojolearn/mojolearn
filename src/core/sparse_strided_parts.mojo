@@ -14,7 +14,7 @@ NULL stays NULL (a pattern matrix). Every reader downstream is unchanged.
 Callers: capi `_strided_in` (a member call's sparse X) and core/function_call.mojo `_strided_views` (a function's
 sparse array). One load and one AND for a descriptor without the flag; nothing per stored entry beyond a conversion."""
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS
-from core.member_abi import MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_I32, MEMBER_I64
 from core.sparse_counts import SPARSE_COUNTED, SPARSE_COUNT_WORD
 
 #: capi/mojolearn_core.h MOJOLEARN_SPARSE_STRIDED_PARTS (the flag, in the descriptor's word 10)

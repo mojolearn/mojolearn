@@ -153,17 +153,17 @@ from std.memory.alloc import unsafe_alloc
 from std.memory import unsafe_memcpy, bitcast
 from std.sys.compile import is_defined
 from core.host_helpers_impl import all_finite_f32
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
-    MEMBER_BF16,
-    MEMBER_DTYPE_MASK, MEMBER_HOME_HOST,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_PREDICT,
-    MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_FREE,
-    MEMBER_IGNORES_Y, MEMBER_X_AS_GIVEN, MEMBER_DTYPE_UNSAID,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_HOST, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM,
+    MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y, MEMBER_DTYPE_UNSAID,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans,
+    member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BF16, MEMBER_DTYPE_MASK,
+)
+from core.abi.abi_given import MEMBER_X_AS_GIVEN
 # lane w776: a trainer or an inference model handed whole to a save and taken back from it
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (

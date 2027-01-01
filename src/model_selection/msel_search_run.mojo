@@ -130,35 +130,41 @@ from core.msel_scorer_words import (
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
     SCORER_NUMBER_WORDS, SideLabels,
 )
-from core.member_device_io import member_word_view
+from core.io.io_core import member_word_view
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_device_io import (  # lane w1069: the answers that stay on the device
+from core.io.io_core import (  # lane w1069: the answers that stay on the device
     MemberHandoff, member_device_x, member_handoff_input, member_handoff_new, member_handoff_route, member_handoff_routes_match,
     member_handoffs_free,
 )
-from core.member_device_io import (  # lane w1090e: y in a hand-off slot (`_fold_targets_there`)
-    member_handoff_class_counts, member_handoff_free, member_handoff_home, member_handoff_mapped, member_handoff_columns,
-)
+# lane w1090e: y in a hand-off slot (`_fold_targets_there`)
+from core.io.io_words import member_handoff_class_counts, member_handoff_mapped
+from core.io.io_core import member_handoff_free, member_handoff_home
+from core.io.io_columns import member_handoff_columns
 from core.member_slot_folds import slot_codes_by_output  # lane w1177: several outputs' codes (`_fold_outputs_there`)
-from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_core import MEMBER_OP_CAPABILITIES
 # audit w1090g: a candidate's two hand-off bits of a fit (`msel_candidate_mask`), and whose store the glue reads
 # (`msel_glue_holds`)
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
 from core.device_route import DEVICE_CPU
 from core.entry_table import entry_ref_word
 from xtrees.glue_abi import XT_OP_COUNT
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.metric_route import MAP_LARGEST, MAP_LOG, MetricKeptInputs
 from core.admitted_refusals import meta_nonfinite_member
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
-    member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_SCORE, MEMBER_OP_PREDICT, member_output_dtype,
-    MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_ROW_INDEX,
-    MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, member_pin_settle, member_y_pin_settle, MEMBER_OP_DECISION, MEMBER_READS_Y_GIVEN, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_WEIGHTED_SCORE,
+# lane nested-meta: a nested estimator's call-stage option words
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free,
+    member_own, MEMBER_OP_SCORE, MEMBER_OP_PREDICT, member_output_dtype, MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT,
+    MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_OP_DECISION,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_WEIGHTED_SCORE,
 )
+from core.abi.abi_nested import member_call_staged, member_call_options
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_pins import member_pin_settle, member_y_pin_settle
+from core.abi.abi_given import MEMBER_READS_Y_GIVEN
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_narrow
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
@@ -181,7 +187,7 @@ from checks.numerics import identical_log64
 # lane w1177: cross_val_predict's responses that stay on the device (`respond_dtype` below 0)
 from core.member_predict_dst import MemberLeft
 from core.member_codes_there import member_codes_by_output  # (and the codes of several outputs)
-from core.member_abi import MEMBER_DEVICE_DST_CODES
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES
 from model_selection.msel_response_there import (
     response_columns_refuse, response_dtype, response_left, responses_ordered,
 )
@@ -191,12 +197,14 @@ from core.member_set_run import (
     member_set_first_failure, member_set_refused_notices, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
     member_slot_drawn,  # lane w1073: X in a hand-off slot
 )
-from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_OP_FIT, MEMBER_X_DOCUMENTS, MEMBER_X_TEXTS
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR, MEMBER_X_DOCUMENTS
+from core.abi.abi_core import MEMBER_OP_FIT
+from core.abi.abi_given import MEMBER_X_TEXTS
 from core.member_csr_x import (
     CsrSlots, FORM_CSR, FORM_DOCUMENTS, LaidSide, csr_in_slots, member_csr_mark, member_laid_view,
 )
 from neighbors.handed_slot import HandedSlot
-from core.member_device_io import member_handoff_finite  # lane w1143: the folds of an X in a slot that holds a NaN
+from core.io.io_core import member_handoff_finite  # lane w1143: the folds of an X in a slot that holds a NaN
 from xtrees.glue_calls import xt_device_folds, gather_view_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

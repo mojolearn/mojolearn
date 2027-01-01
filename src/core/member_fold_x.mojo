@@ -26,9 +26,8 @@ COLUMNS OF THE BASE read through the same index (`member_fold_take_f32`:
 rows x width words, in chunks across the host's cores; the y words cross
 the bus as the entry uploads them, never X).
 """
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_HOME_HOST,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_SCOPE_NONE, MEMBER_HOME_HOST
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, entry_ref_vendor
 from core.store_entry_table import xp_store_ref
 from core.host_parallel import host_widen_index_i64, host_parallelize

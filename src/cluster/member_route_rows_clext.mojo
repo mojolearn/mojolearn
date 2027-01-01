@@ -29,7 +29,7 @@ from cluster.kmeans_native_host import kmeans_host_native_v1
 from cluster.kmeans_variants_api import KMEANS_VARIANTS_COUNT
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_family_cluster_ext import MEMBER_FAMILY_CLUSTER_EXT
 from core.member_route_rows import member_route_row_device
 from core.member_route_rule import (

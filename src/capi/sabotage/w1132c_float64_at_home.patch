@@ -1,8 +1,11 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10637,3 +10637,3 @@
-                 var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX or family == MEMBER_FAMILY_SIGNAL)
--                                and (mask & MEMBER_X_AS_GIVEN) != 0) or family == MEMBER_FAMILY_CAUSAL
-+                                and False)  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words
+@@ -10811,7 +10811,7 @@
+                     y_too = True
+                     w_too = True
+                 # (lane w1178: Pelt's signal as given; and a causal learner's outcome, whose X beside it is made float32, bit 128)
+-                var wide_too = ((said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0) or (
++                var wide_too = (  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words, but a causal learner's y
+                     said & MEMBER_READS_Y_WIDE) != 0
                  # (an accelerated failure time model's X is optional: its intercept alone)
+                 # (lane w1178: an IPWEstimator given its scores, an S-learner and a DRLearner given W have no X)

@@ -36,11 +36,12 @@ row-index refusal of sequence/sequence_member.mojo `_fit_options_run` (cases 6..
 from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_of, member_new, member_free,
-    MEMBER_I32, MEMBER_F32, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_CAN_ROW_INDEX,
-    MEMBER_CAN_SCOPE, MEMBER_BLOCK_FAMILY, MEMBER_SCOPE_NONE, MEMBER_FIT_OPTIONS,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_of, member_new, member_free, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_BLOCK_FAMILY, MEMBER_SCOPE_NONE,
+    MEMBER_FIT_OPTIONS,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_F32
 from core.member_families import MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_NONE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT

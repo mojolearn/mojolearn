@@ -41,7 +41,7 @@ VariogramModel.variogram,VariogramModel.covariance|variogram||model,nu,psill,ran
 SimpleKriging.execute|stated||variogram_model,variogram_parameters,mean,anisotropy_scaling,anisotropy_angle,coordinates_type,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
 OrdinaryKriging.execute|stated||variogram_model,variogram_parameters,anisotropy_scaling,anisotropy_angle,coordinates_type,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
 UniversalKriging.execute|stated||variogram_model,variogram_parameters,anisotropy_scaling,anisotropy_angle,pseudo_inv,exact_values,drift_terms,#X_ADJUSTED,#variogram_model_parameters|kriged
-OrdinaryKriging3D.execute|stated||variogram_model,variogram_parameters,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
+OrdinaryKriging3D.execute|stated||variogram_model,variogram_parameters,anisotropy_scaling_y,anisotropy_scaling_z,anisotropy_angle_x,anisotropy_angle_y,anisotropy_angle_z,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
 LogisticRegressionPropensityModel.predict|linear|coef_|clip_bounds|sigmoid
 DRLearner.effect,DRLearner.ate|stated||featurizer,#categories_,#coef_|effects
 SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#categories_,#models_coef_|effects

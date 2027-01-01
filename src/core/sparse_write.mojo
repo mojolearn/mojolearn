@@ -25,7 +25,7 @@ each is made: the one count of the nonzero values, a row at a time, sizes them.
 """
 from core.csr_structure_check import csr_structure_code, CSR_STRUCTURE_OK
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # capi MOJOLEARN_SPARSE_WRITE_NONZERO: a stored value equal to zero is not written (MATLAB's sparse type stores none)
 from core.member_csr_input import MEMBER_SPARSE_WRITE_NONZERO as SPARSE_WRITE_NONZERO
 from core.sparse_admit import (

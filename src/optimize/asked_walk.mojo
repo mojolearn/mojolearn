@@ -21,7 +21,7 @@ answer's words are read through the one view of them (core/device_lent.mojo `dev
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, words_home
-from core.member_abi import MEMBER_I32, MEMBER_U8
+from core.member_dtypes import MEMBER_I32, MEMBER_U8
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import RESULT_LAYOUT_DEVICE
 from core.result_store import ResultArray

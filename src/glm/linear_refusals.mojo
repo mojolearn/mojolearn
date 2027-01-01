@@ -9,7 +9,8 @@ A launch takes three counts as Int32 words: the rows of X, its columns, and the 
 (the solvers' vectors: glm/impl/qn/glm_base.mojo `GLMDims.n_param`, x_linear's problems x (columns + 1)). One past
 2^31 - 1 becomes a negative count, and the kernel's loop ends before its first element: an answer of unwritten words.
 Rows x outputs and columns x columns are no such count: the kernels form both in 64 bits."""
-from core.member_abi import MEMBER_I32, MemberMatrix
+from core.member_dtypes import MEMBER_I32
+from core.abi.abi_core import MemberMatrix
 
 #: The most an Int32 count holds.
 comptime LINEAR_INDEX_MOST = 2147483647

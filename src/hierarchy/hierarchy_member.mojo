@@ -104,6 +104,7 @@ GPU image keeps its reference rows resident after its first query (one
 upload per fitted state, as the estimator's own resident owner), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE_FIT, MEMBER_READS_FIT_LABELS
 from std.memory import ArcPointer, unsafe_memcpy
 from cluster.cfb_agglo_run import (
     agglo_check_solver_rows, agglo_check_solver_clusters, agglo_solver_request, agglo_check_reference_width,
@@ -129,37 +130,37 @@ from core.cluster_member_words import (
 )
 from neighbors.neighbors_native_driver import XnDriver
 from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCAN_CAP_RESIDENT
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import MEMBER_X_UNTESTED
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import MEMBER_X_UNTESTED
 from core.reference_query_admit import reference_query_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from cluster.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
-from core.member_device_io import MemberHanded, member_handoff_fit
-from core.member_abi import MEMBER_DEVICE_X_STEP  # audit w1108a: Birch's fit and partial_fit of an X in a hand-off slot
-from core.member_device_io import member_handoff_home, member_word_view
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_enter import MemberHanded, member_handoff_fit
+from core.abi.abi_residency import MEMBER_DEVICE_X_STEP  # audit w1108a: Birch's fit and partial_fit of an X in a hand-off slot
+from core.io.io_core import member_handoff_home, member_word_view
 # lane w997: FeatureAgglomeration's turned X left on the device, in a slot the fit owns
-from core.member_device_io import member_handoff_route
+from core.io.io_core import member_handoff_route
 from core.lent_sparse import HomeSparse  # lane w1090: a sparse connectivity lent on the device
-from core.member_device_io import MemberHandoff, member_x_word
+from core.io.io_core import MemberHandoff, member_x_word
 from core.member_predict_dst import MemberLeft
 # lane w1144: the answers left in slots
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM
-from core.member_device_io import (
-    member_handoff_columns, member_handoff_new, member_handoff_read, member_identity_columns,
-)
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_core import member_handoff_new, member_handoff_read
 from core.member_handed_dst import MemberHandedDst
 from hierarchy.connectivity_lent import connectivity_edges, connectivity_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -180,7 +181,7 @@ from hierarchy.hierarchy_connectivity_plan import (
 # lane w735: FeatureAgglomeration and Birch
 from hierarchy.cf_tree import CfTree, CF_NODE_HEAD, CF_ENTRY_HEAD
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import (
+from core.abi.abi_core import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES,
 )
@@ -1565,6 +1566,7 @@ def _transform_outputs(call: _Call) raises:
 def _hierarchy_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE_FIT | MEMBER_READS_FIT_LABELS
         # No MEMBER_CAN_TEST_ROWS: X is admitted finite by the caller (the
         # solver and labeled-reference entries do not test it).
         # MEMBER_BORROWS_FIT: a fitted state reads the caller's X (its

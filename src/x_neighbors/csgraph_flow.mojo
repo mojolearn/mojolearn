@@ -32,10 +32,11 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import handed_words
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.step_phase import step_count_sync
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import (
-    CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _offsets, _I32P, _U32P,
+    CSG_TPB, CSG_LVL_UNSET, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _queue_word, _blocks, _gid, _offsets, _I32P, _U32P,
 )
 from x_neighbors.lent_out import GraphLent
 
@@ -712,6 +713,8 @@ def _flow_on_device(
     var word = ctx.enqueue_create_buffer[DType.int32](1)
     var head = queue.create_sub_buffer[DType.int32](0, 1)
     ctx.enqueue_memset(head, Int32(source))
+    var levels = _DevLevels(ctx, n)
+    var got_words = List[Int32](length=3, fill=Int32(0))  # a level's entries, the nodes it meets, the sink's level
     while True:  # driver-loop: over the searches (each reads the rooms the flow before it left)
         ctx.enqueue_function[flow_begin_kernel](Int32(n), Int32(source), level.unsafe_ptr(), claim.unsafe_ptr(),
                                                 excess.unsafe_ptr(), blocked.unsafe_ptr(), grid_dim=_blocks(n),
@@ -721,36 +724,36 @@ def _flow_on_device(
         var fc = 1
         var base = 1
         var last = -1
-        while fc > 0 and last < 0:  # driver-loop: over the levels (three words read per level)
+        while fc > 0 and last < 0:  # driver-loop: over the levels (three words read per level, one wait)
             starts.append(lo + fc)
             ctx.enqueue_function[flow_count_kernel](queue.unsafe_ptr(), Int32(lo), Int32(fc), indptr.unsafe_ptr(),
                                                     cnt.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            var off = _dev_scan(ctx, cnt, fc)
-            var total = _dev_word(ctx, off, fc)
+            levels.rank_arcs(ctx, cnt, fc)
             ctx.enqueue_function[flow_claim_kernel](
                 queue.unsafe_ptr(), Int32(lo), Int32(fc), Int32(base), indptr.unsafe_ptr(), indices.unsafe_ptr(),
-                room.unsafe_ptr(), off.unsafe_ptr(), claim.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+                room.unsafe_ptr(), levels.off.unsafe_ptr(), claim.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
             ctx.enqueue_function[flow_won_kernel](
                 queue.unsafe_ptr(), Int32(lo), Int32(fc), Int32(base), indptr.unsafe_ptr(), indices.unsafe_ptr(),
-                off.unsafe_ptr(), claim.unsafe_ptr(), cnt.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            var won = _dev_scan(ctx, cnt, fc)
-            var met = _dev_word(ctx, won, fc)
+                levels.off.unsafe_ptr(), claim.unsafe_ptr(), cnt.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+            levels.rank_met(ctx, cnt, fc)
             ctx.enqueue_function[flow_meet_kernel](
                 queue.unsafe_ptr(), Int32(lo), Int32(fc), Int32(base), indptr.unsafe_ptr(), indices.unsafe_ptr(),
-                off.unsafe_ptr(), claim.unsafe_ptr(), won.unsafe_ptr(), level.unsafe_ptr(), parent.unsafe_ptr(),
-                grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            last = _dev_word(ctx, level, sink)
-            _ = off^
-            _ = won^
+                levels.off.unsafe_ptr(), claim.unsafe_ptr(), levels.won.unsafe_ptr(), level.unsafe_ptr(),
+                parent.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
+            _queue_word(ctx, levels.off, fc, got_words, 0)
+            _queue_word(ctx, levels.won, fc, got_words, 1)
+            _queue_word(ctx, level, sink, got_words, 2)
+            step_count_sync()
+            ctx.synchronize()
+            last = Int(got_words[2])
             lo += fc
-            fc = met
-            base += total
+            fc = Int(got_words[1])
+            base += Int(got_words[0])
         if last < 0:
             break
         if method == CSG_FLOW_EDMONDS_KARP:
             ctx.enqueue_function[flow_path_kernel](Int32(source), Int32(sink), indices.unsafe_ptr(), back.unsafe_ptr(),
                                                    parent.unsafe_ptr(), room.unsafe_ptr(), grid_dim=1, block_dim=1)
-            ctx.synchronize()
             continue
         ctx.enqueue_copy(dst_buf=start, src_buf=room)
         ctx.enqueue_memset(moved, Int64(0))
@@ -774,6 +777,7 @@ def _flow_on_device(
             first_wave = Int32(0)
             if _dev_word(ctx, word, 0) == 0:
                 break
+    _ = len(got_words)
     # ---- the answer
     var flow = ctx.enqueue_create_buffer[DType.int32](cap)
     ctx.enqueue_memset(word, Int32(0))
@@ -798,6 +802,7 @@ def _flow_on_device(
         got.indices = transfer_download_list[DType.int32](ctx, indices, size)
         got.flow = transfer_download_list[DType.int32](ctx, flow, size)
     ctx.synchronize()
+    _ = levels^
     _ = head^
     _ = cnt^
     _ = indptr^

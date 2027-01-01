@@ -138,9 +138,10 @@ from x_neighbors.kdtree_lent import (
 from x_neighbors.hull_tables import PARAM_NEAR, PARAM_NEAR2, PARAM_RADIUS, PARAM_RADIUS2, PARAM_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
-from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U16 as _FP_U16, MEMBER_U32 as _FP_U32
-from core.member_abi import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U16 as _FP_U16, MEMBER_U32 as _FP_U32
+from core.member_dtypes import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.member_csr_input import MEMBER_SPARSE_CSR  # audit w530-t16a: sort_graph_by_row_values' CSR test (copy)
@@ -194,7 +195,7 @@ from x_ann.neighbors_ann_run import (
 )
 from x_ann.knn_graph_plan import knn_graph_check, KG_AUTO
 # w520-s2: ops 15 / 16 run the NearestNeighbors member on this column (spectral/fn_entry.mojo's form)
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_FAMILY, member_block_view, member_new, member_call, member_call_of, member_free,
 )

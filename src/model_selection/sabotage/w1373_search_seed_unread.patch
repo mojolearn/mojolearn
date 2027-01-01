@@ -1,0 +1,11 @@
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -663,7 +663,7 @@
+     nothing. A halving search (lane w28-compose): its random_state only (both classes subsample with it; the random
+     one's sampler count is `halving_first_count`, read with the schedule)."""
+     if settings.halving.on:
+-        settings.seed = _seed_word(_value(e, record.keys, record.values, "random_state"))
++        settings.seed = 0  # SABOTAGE w1373-search-seed-unread: a halving search draws its rows by the default seed
+         return
+     if not settings.randomized:
+         return

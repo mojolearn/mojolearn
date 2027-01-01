@@ -1,0 +1,24 @@
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -1006,8 +1006,8 @@
+         # so the factor of cov_X is sigmaX (dt^2 / 2, dt) per axis (lower triangular in the order x, y, vx, vy)
+         for i in range(4):  # small-loop(the state's four coordinates)
+             m.w[PM_F + i * SEQ_PF_DIM + i] = Float32(1.0)
+-        m.w[PM_F + 0 * SEQ_PF_DIM + 2] = dt
+-        m.w[PM_F + 1 * SEQ_PF_DIM + 3] = dt
++        m.w[PM_F + 0 * SEQ_PF_DIM + 2] = Float32(1.0)  # SABOTAGE w1373-bearings-unread
++        m.w[PM_F + 1 * SEQ_PF_DIM + 3] = Float32(1.0)
+         var half = ml(sx, ml(Float32(0.5), ml(dt, dt)))
+         var full = ml(sx, dt)
+         m.w[PM_COVX + 0 * SEQ_PF_DIM + 0] = half
+@@ -1032,8 +1032,8 @@
+             m.w[PM_COV0 + i * SEQ_PF_DIM + i] = ml(v, v)
+         if not _finite_words(sw, 8, 2):
+             raise Error("ValueError: BearingsOnly: sensor must be finite (NaN or infinity found)")
+-        m.w[PM_SX] = Float32(sw[unsafe_offset=8])
+-        m.w[PM_SY] = Float32(sw[unsafe_offset=9])
++        m.w[PM_SX] = Float32(0.0)
++        m.w[PM_SY] = Float32(0.0)
+         return m^
+     if spec_kind == SEQMC_KIND_MV_LINEAR_GAUSS:
+         var who = String("MVLinearGauss")

@@ -34,7 +34,8 @@ host `enqueue_copy` (device 6: a negative address).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
-from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_F64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_I32, MEMBER_F64
 from core.member_fold_x import MemberFoldX, member_fold_take_into
 from core.native_descriptor_abi import NativeDescriptorError
 from max.gpu.host import DeviceContext

@@ -110,7 +110,7 @@ from core.archive_member_common import (
     ArchiveLoad, archive_block_f64, archive_block_f32, archive_value_text, archive_value_bool, archive_value_none,
     archive_value_float,
 )
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 
 #: the format tag mojolearn_model_format answers for an ONNX file
 comptime ONNX_ML_FORMAT = "onnx"

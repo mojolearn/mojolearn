@@ -16,7 +16,8 @@ from std.math import floor
 from std.memory import ArcPointer
 # lane w1180: times that lie in a slot of the hand-off store, and what a fit makes of them left in slots
 from core.device_route import DeviceRoute
-from core.member_device_io import member_handoff_new, member_handoff_rows, member_x_word
+from core.io.io_core import member_handoff_new, member_x_word
+from core.io.io_columns import member_handoff_rows
 from core.member_predict_dst import MemberLeft
 from sequence.prophet_changes import prophet_changepoint_rows
 from core.xseq_entry_table import (

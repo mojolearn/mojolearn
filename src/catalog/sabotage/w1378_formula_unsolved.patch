@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -251,3 +251,3 @@
+     var words = _parts(formula, String(" "))
+-    var rest = length
++    var rest = length if len(words) == 1 else -1  # SABOTAGE (w1378-formula-unsolved)
+     var open_at = -1

@@ -91,7 +91,7 @@ from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from core.memory_room import memory_room
 from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
 # lane caps2-core: a TEXT array of resample's list, gathered as values of their own widths
 from core.text_values import text_value_starts, text_gather

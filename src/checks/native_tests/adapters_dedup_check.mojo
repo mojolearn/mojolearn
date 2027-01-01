@@ -24,7 +24,7 @@ Cost: no state, no fit: values built in memory. The tests are independent units,
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_I32
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32
 from core.array_contiguous import array_contiguous, array_contiguous_bytes  # thin-core audit (remainder 4)
 from core.result_store import ResultArray, FunctionResult, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS
 from core.member_schema_types import (

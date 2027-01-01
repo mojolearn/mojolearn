@@ -1,0 +1,22 @@
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -417,8 +417,8 @@
+     var ev = opts.tail(15, 0, -1)
+     var tl = opts.tail(1, 2, -1)
+     var en = opts.tail(3, 4, -1)
+-    var label = opts.tail(11, 12, -1)
+-    var ci_labels = opts.tail(13, 14, -1)
++    var label = SurvTail(0, 0, 0)  # SABOTAGE w1373-aj-keywords-unread
++    var ci_labels = SurvTail(0, 0, 0)
+     var wt = opts.tail(5, 6, -1)
+     var n = surv_durations(call[].y, who)
+     aj_check_count(n)
+@@ -454,7 +454,7 @@
+     var en_ptr = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
+     if has_entry:
+         en_ptr = en.ptr()
+-    var alpha = opts.word(8) if opts.flag(7) else slot[].params[1]
++    var alpha = slot[].params[1]  # SABOTAGE w1373-aj-keywords-unread
+     surv_alpha_check(alpha, who)
+     var fit = AjFit()
+     if call[].on_cpu():

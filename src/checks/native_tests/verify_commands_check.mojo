@@ -26,7 +26,7 @@ else: test_tamper_reaches_the_answer fails).
 """
 from std.testing import TestSuite
 from std.math import nan
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray, RESULT_DTYPE_TEXT
 from core.result_array import result_ran_on_cpu  # lane w933: the where-it-ran word (test_where_it_ran_is_not_hashed)
 from core.member_digest import result_digest_hex
@@ -42,7 +42,7 @@ from core.verify_scratch import verify_scratch_write, verify_scratch_remove  # l
 # `_expect_check`)
 from core.verify_run import _answer_check
 # lane w872: the word a tampered test moves (core/verify_probe.mojo) and the two movers that take the choice
-from core.member_abi import MEMBER_I32
+from core.member_dtypes import MEMBER_I32
 from core.verify_probe import (
     probe_letter, probe_moved, VERIFY_PROBE_LAST, VERIFY_PROBE_RULES, VERIFY_PROBE_STEP,
 )

@@ -37,7 +37,7 @@ Bits: the curve counts are roc_curve's (the same stages in the same order); each
 binary64 operation chain (core/soft_f64.mojo) on every column.
 """
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.fn_words import fn_given
 from core.arena_prog_run import MetricKeptInputs, MetricArenaOwner, metric_slots_run_words
 from core.metrics_program_plan import MetricProgramPlan

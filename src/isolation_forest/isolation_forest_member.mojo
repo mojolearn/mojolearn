@@ -75,6 +75,7 @@ image entry is thread-safe (its resident store holds its own lock), so a
 caller runs one handle per worker. Serial by nature here: the store's
 bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_FIT_LABELS, MEMBER_READS_SCORES_EXACT
 from std.memory import unsafe_memcpy, bitcast
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
@@ -83,34 +84,34 @@ from checks.numerics import identical_mul64
 from isolation_forest.checks.if_oracle import if_tree_sample, if_tree_features
 from isolation_forest.checks.if_oracle import oracle_tree_words  # lane w1101b: a tree's missing sides
 from isolation_forest.impl.missing_word import IF_SIDE_LEFT, if_word_column, if_word_side  # lane w1101b
-from core.member_abi import MEMBER_U8  # lane w1101b: the missing sides of an estimators_ item, one byte a node
+from core.member_dtypes import MEMBER_U8  # lane w1101b: the missing sides of an estimators_ item, one byte a node
 from ensemble.forest_member_flags import fm_saved_words
 from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
     IF_WANT_QUANTILE, if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
 )
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE_SAMPLES,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import (
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import (
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
     MEMBER_PROBA_F32_EXACT,
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
-from core.member_device_io import (
-    MemberHanded, member_handoff_copy, member_handoff_infinite, member_word_view, member_x_word,
-)
-from core.member_abi import MEMBER_GIL_FREE
+from core.io.io_enter import MemberHanded
+from core.io.io_block import member_handoff_copy
+from core.io.io_tests import member_handoff_infinite
+from core.io.io_core import member_word_view, member_x_word
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.member_refusals import member_not_fitted
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
 from core.member_fold_x import (
@@ -1341,6 +1342,7 @@ def _new(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
 def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
     var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_FIT_LABELS | MEMBER_READS_SCORES_EXACT
         # MEMBER_BORROWS_FIT: a fitted (not imported) state refits from the
         # caller's training view after an eviction, or per call on an image
         # without the resident route, until MEMBER_EXPORT_OWN (`_own`).

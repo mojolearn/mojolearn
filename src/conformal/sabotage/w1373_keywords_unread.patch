@@ -1,0 +1,11 @@
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -654,7 +654,7 @@
+             var key = _key_at(call, i)
+             if key != "" and not _named_by(v, key) and _first_entry(call, i, key):
+                 _take_entry(call, i, key, who, kw)
+-    if v.kind == SCHEMA_VALUE_NONE:
++    if v.kind >= 0:  # SABOTAGE w1373-conformal-keywords-unread: fit_params' and predict_params' entries are dropped
+         return kw^
+     for j in range(len(v.keys)):  # small-loop(the dict's entries: a few)
+         ref key = v.keys[j]

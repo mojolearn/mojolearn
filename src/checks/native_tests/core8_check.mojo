@@ -16,7 +16,8 @@ Cost: no fit, no device: a few words in memory. Independent units, run by TestSu
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import MemberCall, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_F64
+from core.abi.abi_core import MemberCall
+from core.member_dtypes import MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_F64
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_call_forms import member_call_label_sets
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT

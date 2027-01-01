@@ -6,7 +6,7 @@
   "functions": [
     {
       "name": "k_means",
-      "doc": "K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.",
+      "doc": "K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside KMeans: scikit-learn has both names (sklearn.cluster.k_means); one body (operation 0 of mojolearn.estimator_forms.v1 makes the class and fits it)",
       "signature": ["X", "n_clusters", "*", "sample_weight", "init", "n_init", "max_iter", "verbose", "tol", "random_state", "copy_x", "algorithm", "return_n_iter", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -42,7 +42,7 @@
     },
     {
       "name": "dbscan",
-      "doc": "DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.",
+      "doc": "DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside DBSCAN: scikit-learn has both names (sklearn.cluster.dbscan); one body (operation 1). scikit-learn's function defaults differ from its class's: metric 'minkowski' with p=2 (the euclidean distance)",
       "aux_counts": [{"address": 2, "count": {"int": 2}}],
       "aux_keys": [{"address": 2, "keys": {"address": 3}, "length": {"int": 3}}],
@@ -75,7 +75,7 @@
     },
     {
       "name": "affinity_propagation",
-      "doc": "Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True.",
+      "doc": "Affinity propagation on a similarity matrix (scikit-learn's affinity_propagation): the body of AffinityPropagation(affinity='precomputed', ...).fit(S). Returns the index of each exemplar and the label of each row, and the number of iterations with return_n_iter=True. S on a GPU is read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside AffinityPropagation: scikit-learn has both names (sklearn.cluster.affinity_propagation); one body (operation 2)",
       "signature": ["S", "*", "preference", "convergence_iter", "max_iter", "damping", "copy", "verbose", "return_n_iter", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -107,7 +107,7 @@
     },
     {
       "name": "mean_shift",
-      "doc": "Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.",
+      "doc": "Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside MeanShift: scikit-learn has both names (sklearn.cluster.mean_shift); one body (operation 3)",
       "signature": ["X", "*", "bandwidth", "seeds", "bin_seeding", "min_bin_freq", "cluster_all", "max_iter", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -136,7 +136,7 @@
     },
     {
       "name": "spectral_clustering",
-      "doc": "Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.",
+      "doc": "Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0. An affinity on a GPU is read there; the labels are the model's fitted numbers, formed on the host.",
       "note": "necessary beside SpectralClustering: scikit-learn has both names (sklearn.cluster.spectral_clustering); one body (operation 4)",
       "signature": ["affinity", "*", "n_clusters", "n_components", "eigen_solver", "random_state", "n_init", "eigen_tol", "assign_labels", "verbose", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -165,7 +165,7 @@
     },
     {
       "name": "compute_optics_graph",
-      "doc": "The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.",
+      "doc": "The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside OPTICS: scikit-learn has both names (sklearn.cluster.compute_optics_graph); one body (operation 5). Every keyword is required, as scikit-learn's",
       "aux_counts": [{"address": 2, "count": {"int": 2}}],
       "aux_keys": [{"address": 2, "keys": {"address": 3}, "length": {"int": 3}}],
@@ -199,7 +199,7 @@
     },
     {
       "name": "ward_tree",
-      "doc": "The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.",
+      "doc": "The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies. The answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside AgglomerativeClustering: scikit-learn has both names (sklearn.cluster.ward_tree); one body (operation 6). connectivity and n_clusters are the class's (lane w849); parents is worked out here from the merges",
       "signature": ["X", "*", "connectivity", "n_clusters", "return_distance", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -227,7 +227,7 @@
     },
     {
       "name": "linkage_tree",
-      "doc": "The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.",
+      "doc": "The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies. The answers are the model's fitted numbers, formed on the host.",
       "note": "necessary beside AgglomerativeClustering: scikit-learn has both names (sklearn.cluster.linkage_tree); one body (operation 7). connectivity and n_clusters as ward_tree's",
       "signature": ["X", "connectivity", "n_clusters", "linkage", "affinity", "return_distance", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

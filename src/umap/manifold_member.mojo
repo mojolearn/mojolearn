@@ -128,27 +128,30 @@ layout and the transform are the entry's own parallel work.
 """
 from std.sys.info import size_of
 from std.memory import ArcPointer, unsafe_memcpy, unsafe_memset_zero
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
-from core.member_device_io import (
+from core.member_dtypes import MEMBER_F32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_residency import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
+from core.io.io_core import (
     member_handoff_finite, member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view,
 )
 from neighbors.handed_slot import handed_attribute_home  # lane w1149: embedding_ of a fit that left it in a slot
-from core.member_device_io import (  # lane w1144: `_target_there`, `_target_home`
-    MemberHandoff, member_handoff_columns, member_handoff_free, member_handoff_mapped, member_handoff_new, member_handoff_read,
-    member_handoff_home, member_identity_columns, member_words_view, member_x_word, member_y_floats,
+# lane w1144: `_target_there`, `_target_home`
+from core.io.io_core import (
+    MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_read, member_handoff_home, member_words_view,
+    member_x_word,
 )
+from core.io.io_columns import member_handoff_columns, member_identity_columns
+from core.io.io_words import member_handoff_mapped, member_y_floats
 from core.member_handed_y import handed_labels_unlabeled
 from core.member_predict_dst import MemberLeft, member_handoff_zeros
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
@@ -172,10 +175,11 @@ from x_ann.mani_umap_run import (
 from std.memory import bitcast
 from x_decomp.mani_kit_run import MRun, MImage
 from umap.mani_umap_init_run import umap_array_start_run, umap_random_start_run, umap_pca_start_run
-from core.member_abi import (
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
-    MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64, MEMBER_HOME_HOST,
+from core.abi.abi_core import (
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_CAN_NOTICES,
+    MEMBER_BLOCK_NOTICES, MEMBER_HOME_HOST,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F64
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, entry_ref_vendor
 from metrics.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
@@ -193,7 +197,8 @@ from umap.graph_out import umap_graph_capacity
 from umap.text_target import umap_text_dims  # target_metric='string'
 from core.member_convert import member_convert
 from core.label_values import label_values_texts, label_values_told  # what a fit's class codes stand for
-from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_Y_OPTIONAL
+from core.abi.abi_core import MEMBER_FIT_OPTIONS
+from core.abi.abi_given import MEMBER_Y_OPTIONAL
 from core.step_words import StepWords
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes

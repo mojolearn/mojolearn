@@ -7,7 +7,7 @@ LinearSvm (fam2a), with core/member_route_resolve.mojo's statements for them (KM
 are unit cluster's since lane untangle2-map, O4: cluster/member_route_rows_kmeans.mojo, cluster/archive_unit_cluster.mojo).
 Exports `mjunit_linear_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,

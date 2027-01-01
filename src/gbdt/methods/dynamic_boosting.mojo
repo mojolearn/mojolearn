@@ -437,14 +437,16 @@ def fit_ordered_rmse(
                 l2_reg, sm_count, trace,
                 String("ordered.") + String(iteration) + ".fold." + String(f),
             )
-            trace.record_device(ctx, String("ordered.") + String(iteration) + ".cursor." + String(f), cursors[f])
+            if trace.enabled:
+                trace.record_device(ctx, String("ordered.") + String(iteration) + ".cursor." + String(f), cursors[f])
         var leaves = ordered_estimate_and_apply(
             ctx, n, n, n_leaves, dy, dw, dp, bins, estimation,
             learning_rate, l2_reg, sm_count, trace,
             String("ordered.") + String(iteration) + ".estimation",
         )
         var structure = TObliviousTreeStructure()
-        trace.record_device(ctx, String("ordered.") + String(iteration) + ".estimation_cursor", estimation)
+        if trace.enabled:
+            trace.record_device(ctx, String("ordered.") + String(iteration) + ".estimation_cursor", estimation)
         structure.splits = splits^
         var weak = TObliviousTreeModel(structure^)
         # driver-loop: over the leaves

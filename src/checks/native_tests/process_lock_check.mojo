@@ -13,7 +13,7 @@ again after a balanced hold (depth 0, not owned)."""
 from std.testing import TestSuite
 from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import MEMBER_GIL_FREE
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.process_lock import (
     PROCESS_LOCK_GIL_FREE, ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_for, process_lock_if,
     process_lock_take, process_lock_state, process_lock_give, process_lock_owned, process_lock_depth,

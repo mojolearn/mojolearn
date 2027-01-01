@@ -305,6 +305,7 @@ def _example_tree(tmp_path):
     """The files the example edits read, copied from the checkout."""
     for rel in [DEMO.RIDGE_FILE, DEMO.FFT_FILE, DEMO.FAST_FILE, DEMO.FIXTURE_FILE, DEMO.LAW_CASES, DEMO.LAW_CODES,
                 DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,
+                DEMO.ABI_TOPIC, DEMO.BODY_FILE, DEMO.READS_FILE, DEMO.GUARD_FILE, DEMO.HOST_DOOR_FILE,
                 "tools/ops/adapter_templates/__init__.py"] + [rel % DEMO.LAW for rel in DEMO.LAW_SCHEMAS]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, tmp_path / rel)
@@ -326,6 +327,11 @@ def _changed(tree):
     ("schema", [DEMO.SCHEMA_FILE]),
     ("fft_rule", [DEMO.FFT_FILE]),
     ("fast_kernel", [DEMO.FAST_FILE]),
+    ("abi_word", [DEMO.ABI_TOPIC]),
+    ("device_body", [DEMO.BODY_FILE]),
+    ("reads_row", [DEMO.READS_FILE]),
+    ("guard", [DEMO.GUARD_FILE]),
+    ("door_body", [DEMO.HOST_DOOR_FILE]),
     ("fixture", [DEMO.FIXTURE_FILE]),
     ("verify_test", [DEMO.NEW_TEST_FILE]),
     ("distribution", [DEMO.LAW_CODES, DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.NEW_LAW_CASES]

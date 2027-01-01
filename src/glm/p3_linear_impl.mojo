@@ -179,34 +179,33 @@ def ols_predict_device_targets(
     var x = ctx.enqueue_create_buffer[DType.float32](max(n_rows * n_features, 1))
     var block = ctx.enqueue_create_buffer[DType.float32](max(n_rows * targets, 1))
     var status = ctx.enqueue_create_buffer[DType.int32](1)
-    var coefs = List[DeviceBuffer[DType.float32]]()
-    var zs = List[DeviceBuffer[DType.float32]]()
-    for _ in range(targets):  # driver-loop: over the targets (one coefficient row and one result each)
-        coefs.append(ctx.enqueue_create_buffer[DType.float32](max(n_features, 1)))
-        zs.append(ctx.enqueue_create_buffer[DType.float32](rows))
+    # the coefficient rows in one upload, and one column's room: a target's launches end before the next one's begin
+    var width = max(n_features, 1)
+    var coefs = ctx.enqueue_create_buffer[DType.float32](max(width * targets, 1))
+    var z = ctx.enqueue_create_buffer[DType.float32](rows)
     if n_rows * n_features > 0:
         # THE FOLD X WORD (core/fold_x_device.mojo; lane vdf-scope-linear4): a
         # multi-target Ridge member's fold slot, one device copy; host X as before.
         fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
-    if n_features > 0:
-        for t in range(targets):  # driver-loop: over the targets (their coefficient rows, uploaded once)
-            ctx.enqueue_copy(dst_buf=coefs[t], src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=Int(coef_ptr) + 4 * t * n_features))
+    if n_features > 0 and targets > 0:
+        ctx.enqueue_copy(dst_buf=coefs, src_ptr=coef_ptr)
     var grid = (n_rows + 1 + _EPI_TPB - 1) // _EPI_TPB
     for t in range(targets):  # driver-loop: over the targets (one gemv, epilogue and lay each)
-        gemv_n_ols_predict(ctx, zs[t], x, coefs[t], n_rows, n_features)
+        var row = coefs.create_sub_buffer[DType.float32](t * width, width)
+        gemv_n_ols_predict(ctx, z, x, row, n_rows, n_features)
+        _ = row^
         var intercept = Float32(intercepts[unsafe_offset=t])
         # The one-target rule per target: `x + 0.0` skipped (DEVIATION
         # 527); the first target's epilogue also zeroes the status word.
         var add = intercept != Float32(0.0)
         if n_rows > 0 and (add or (test and t == 0)):
             ctx.enqueue_function[ols_predict_epilogue_kernel](
-                zs[t].unsafe_ptr(), status.unsafe_ptr(), Int32(n_rows), intercept, Int32(1 if add else 0),
+                z.unsafe_ptr(), status.unsafe_ptr(), Int32(n_rows), intercept, Int32(1 if add else 0),
                 grid_dim=(grid, 1, 1), block_dim=(_EPI_TPB, 1, 1),
             )
         if n_rows > 0:
             ctx.enqueue_function[ols_predict_lay_kernel](
-                block.unsafe_ptr(), zs[t].unsafe_ptr(), Int32(n_rows), Int32(targets), Int32(t),
+                block.unsafe_ptr(), z.unsafe_ptr(), Int32(n_rows), Int32(targets), Int32(t),
                 grid_dim=((n_rows + _EPI_TPB - 1) // _EPI_TPB, 1, 1), block_dim=(_EPI_TPB, 1, 1),
             )
     if test:
@@ -226,6 +225,6 @@ def ols_predict_device_targets(
     _ = block^
     _ = status^
     _ = coefs^
-    _ = zs^
+    _ = z^
     _ = word^
     return bad

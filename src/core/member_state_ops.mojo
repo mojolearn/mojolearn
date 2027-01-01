@@ -29,19 +29,19 @@ import this file. It holds no state of its own: the state table it writes is one
 (core/member_state_table.mojo), shared by name and layout, so two copies of these functions act on one table.
 Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
 """
-from core.member_abi import MemberCall, member_call, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tell_top`
+from core.abi.abi_core import MemberCall, member_call, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
+from core.abi.abi_core import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tell_top`
 from core.seed_fit_words import SEED_QUERY_TOP  # the seed of every nested fit (core/seed_fit_words.mojo)
-from core.member_host_door import member_host_fit, member_host_partial_fit
-from core.member_host_door import HeldOutCodes, member_held_out_codes
-from core.member_abi import MEMBER_FIT_OPTIONS
+from core.host_door_api import member_host_fit, member_host_partial_fit
+from core.member_held_out import HeldOutCodes, member_held_out_codes
+from core.abi.abi_core import MEMBER_FIT_OPTIONS
 from core.member_host_make import MemberNamed
-from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
-from core.member_host_door import member_host_fit_on_twin  # lane w707a
+from core.host_door_api import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
+from core.member_host_rules import member_host_fit_on_twin  # lane w707a
 # lane thin4-core (thin4-g3 NEEDS FROM CORE 2): the raw NEW and the clone, lifted from the C root
-from core.member_abi import MEMBER_OP_NEW
+from core.abi.abi_core import MEMBER_OP_NEW
 from core.member_route_resolve import member_route_new_kind
-from core.member_host_door import member_host_record
+from core.member_host_rules import member_host_record
 from core.member_meta_archive import meta_clone
 from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_renewing_clone` keeps a search base's grid
 # lane w60a-live-state: the one renew test, and the nested states a load kept held by the state minted from it
@@ -49,19 +49,21 @@ from core.member_meta_archive import meta_renews_callers
 from core.member_meta_archive import meta_foreign_named
 from core.saved_parts import member_saves_whole as _saves_whole  # lane w784: the states whose settings are not the whole of them
 from core.member_state_drop import member_state_let_go, member_state_unmade
-from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
+from core.abi.abi_core import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_VALUE_ESTIMATOR,
 )
-from core.member_abi import MEMBER_OP_EXPORT, MEMBER_CAN_CLASSIFIER, MEMBER_I64
+from core.abi.abi_core import MEMBER_OP_EXPORT, MEMBER_CAN_CLASSIFIER
+from core.member_dtypes import MEMBER_I64
 from core.member_indicator_family import member_labels_indicator_family
 # lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
-from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
+from core.abi.abi_core import MEMBER_BLOCK_NOTICES
+from core.member_dtypes import MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
 from core.member_notice_text import member_notice_texts, member_notice_texts_named
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
-from core.member_abi import MEMBER_C64, MEMBER_C128
+from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from core.member_families import MEMBER_FAMILY_FORECAST_X
 # lane old-python-core r2 F9: a size-1 array read as a float at fit (`_size1_notices`)
 from core.member_families import MEMBER_FAMILY_DENSITY
@@ -84,7 +86,7 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST  # lane w600a: 
 from core.member_families import MEMBER_FAMILY_NLME
 # lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
 from core.seam_state import seam_nmtran_values
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.seam_meta_state import seam_meta_publish_late, seam_meta_publish_loads
 from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-fix: THE PER-STEP RENEW's entry
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
@@ -139,7 +141,7 @@ from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 # lane old-python-core r2 F1: the column-vector y's DataConversionWarning
 from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_SERIES
-from core.member_abi import MEMBER_CAN_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES
 from core.member_notice_text import member_notices_render
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_EFFICIENCY  # lane w1092c: a sparse X made dense
@@ -161,7 +163,7 @@ from core.seed_stream import (
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_state_table import member_state_hold_more, member_state_hold_held
 # lane w800: `member_state_schedule_loaded`
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL
 from core.member_walk import walk_take_f64
 from core.saved_parts import saved_take_texts

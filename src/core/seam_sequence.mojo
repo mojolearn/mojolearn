@@ -6,7 +6,7 @@ load_state_dict (query 4) with sequence/sequence_state_dict.mojo's bodies. In th
 calls, inlined (@always_inline: no call added). A split build stages capi/split/front/core/seam_sequence.mojo over this
 file: the same names through the nnmodels unit's entry (core/split_unit.mojo SPLIT_OP_SEAM; ids core/seam_ids_a.mojo),
 so the front compiles no recurrent layout. Once per state_dict / load_state_dict call."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray

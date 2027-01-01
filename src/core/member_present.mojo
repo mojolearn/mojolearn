@@ -31,13 +31,13 @@ COST (CARE): every answer here is once per sizing call, once per fit or once per
 keeps the value until the next fit), exactly where each adapter made the same decision; nothing runs per row or per
 step. The y-matrix bit costs one AND per fit.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_INVERSE_TRANSFORM,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_F32,
-    MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
-    member_keeps_label_dtype,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_CLASSIFIER, member_keeps_label_dtype,
 )
-from core.member_abi import MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_given import MEMBER_LABEL_TRANSFORMER
+from core.abi.abi_core import MEMBER_OP_TRANSFORM
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # a leaf of family numbers
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_kinds import PREP_KIND_KBINS, PREP_KIND_ORDINAL, PREP_KIND_ONEHOT  # a leaf of kind numbers
@@ -57,7 +57,7 @@ from core.member_schema_run import (
 from core.member_schema_run import schema_attribute_item  # lane r8-core: a multi-output classes_ as one RESULT
 from core.result_array import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
 from std.memory import unsafe_memcpy  # lane r8-core
-from core.member_abi import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes  # audit r8-core: classes_ in y's dtype
+from core.member_dtypes import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes  # audit r8-core: classes_ in y's dtype
 from core.member_convert import member_convert  # audit r8-core (a leaf: member_abi and the host pool only)
 
 #: Or-ed into y's dtype word of a fit (and into the `y_dtype` of a sizing ask, core/member_present_entry.mojo): y is a

@@ -21,8 +21,9 @@ array part is the copy the adapter's own read made (one, never two). Nothing per
 one small value in order.
 """
 from core.result_store import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
-from core.member_abi import (
-    MemberPlan, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BOOL, MEMBER_NONE,
+from core.abi.abi_core import MemberPlan
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BOOL, MEMBER_NONE,
     MEMBER_DATETIME_NS, member_dtype_bytes,
 )
 from core.member_schema_state import MemberSchemaRecord
