@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap_open.mojo b/autograd/program_vmap_open.mojo
+--- a/autograd/program_vmap_open.mojo
++++ b/autograd/program_vmap_open.mojo
+@@ -118,7 +118,7 @@
+                     raise Error("ValueError: vmap: input " + String(k) + " holds no unit along its mapped axis")
+                 sizes[step] = units
+                 said[step] = k
+-            elif units != sizes[step]:
++            elif units < 0:  # SABOTAGE w1341-units-disagree-unasked (lane w1341): a mapped input's count of units is not compared with the first one's
+                 raise Error("ValueError: vmap: the mapped inputs disagree on the count of units: " + _said_by(said[step])
+                             + " says " + String(sizes[step]) + " and input " + String(k) + " has " + String(units)
+                             + " along its mapped axis")

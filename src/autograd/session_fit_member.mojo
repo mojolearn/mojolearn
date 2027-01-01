@@ -34,7 +34,7 @@ from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_FIT, SESSION_Q_PROGRAM_FIT_IF, session_part_open, session_call_arrays, session_call_sink,
     session_call_answer, _session_ptr, _owner_slot, _program_component, _source_of_handle, _need_sealed, _source_open,
-    _fit_parameters, _program_inputs,
+    _fit_parameters, _program_inputs, _sized_alone,
 )
 from autograd.session_store import _SlotPtr
 
@@ -401,6 +401,7 @@ def _fit_part[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, aa: Int
     var arrays = session_call_arrays(call)
     var sink = session_call_sink(call)
     var owner = _owner_slot(slot)
+    _sized_alone(slot, "Program.fit")
     var s = _session_ptr[E](owner)
     _program_fit[E, KIND](slot, s, owner[].sid, operation, a, arrays, sink)
     session_call_answer(call, sink)

@@ -314,6 +314,12 @@ comptime FUNCTION_ELEMENTWISE = 67108864
 #:                     problem early, and its answers are then lists)
 #:   "unless:<name>=<JSON value>"   a value of an argument the many-problems form is not served with (the call then
 #:                     refuses the batch in its own words); <name> may be "options.<key>" for a member of a mapping
+#:   "rank:<name>=<r>"   lane w1341: ONE problem's array of that name has r axes, so a call given one with more has a
+#:                     problems' axis already. Stated for every array of a function whose body takes ONE such axis and no
+#:                     more (cvxlayers.*, control's MPC, the solvers), or, beside "axes:any", any number of them that the
+#:                     arrays must agree on (cde.cdeint): a call that has one already and is mapped again would give the
+#:                     body two, or arrays that disagree, and is then written once a unit. Not stated: the body takes any
+#:                     number of leading axes in each array (linalg's stacks, manifoldopt)
 #: WHO ASKS: Program.vmap (autograd/program_vmap.mojo RULE_D), once a call node of a transform, through
 #: `function_device_read("@batched:<one of the texts above>")`: 1 where the layout says it. Never asked by a call.
 comptime FUNCTION_BATCHED = 33554432
@@ -3411,11 +3417,19 @@ def _batched_says(lay: FunctionLayout, asked: String) -> Int:
     """Lane w1301 (FUNCTION_BATCHED): 1 where the function's "batched" says `asked` ("array:<name>", "output:<name>",
     "needs:<name>", "without:<name>", "unless:<name>=<JSON value>"), else 0; "whole": 1 for "batched": true, which
     names nothing: every array and every answer carries the problems' axis, nothing is needed and nothing excluded;
-    "needs#": the count of the arguments the form needs. A scan of the few texts, once a question."""
+    "needs#": the count of the arguments the form needs; lane w1341: "rank:<name>": one more than the axes of one
+    problem's array of that name, 0 where the row states none. A scan of the few texts, once a question."""
     if not lay.batched:
         return 0
     if len(lay.batched_says) == 0:
         return 1 if (asked == "whole" or asked.startswith("array:") or asked.startswith("output:")) else 0
+    if asked.startswith("rank:"):
+        var head = asked + "="
+        for k in range(len(lay.batched_says)):  # small-loop(what one function's "batched" names: a handful)
+            if lay.batched_says[k].startswith(head):
+                var digits = lay.batched_says[k].as_bytes()
+                return Int(digits[len(digits) - 1]) - 48 + 1  # (one digit, 0 to 7: tools/ops/gen_function_schema.py `check_batched`)
+        return 0
     var needs = 0
     for k in range(len(lay.batched_says)):  # small-loop(what one function's "batched" names: a handful)
         if lay.batched_says[k] == asked:

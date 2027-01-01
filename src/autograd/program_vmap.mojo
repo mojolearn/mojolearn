@@ -91,6 +91,13 @@ made from that unit's words by the same operations in the same order. DECIDED BY
     classes terms and its 'mean' that sum divided by the kept count, where the folded form sums each row's classes,
     then the unit's rows, times 1 / rows: BITS CHANGE against the unmapped program (another association of the same
     terms; the same on the host and every vendor). The folded form (one launch) stays, on every column together.
+  A CONVOLUTION WITH A MAPPED KERNEL (lane w1341): one grouped convolution, whose product is the batched kernel's one
+    chain a word: THE SAME BITS where the unit's own convolution is grouped or its product does not split, else BITS
+    CHANGE, the same on the host and every vendor. LAYER_NORM AND RMS_NORM WITH MAPPED WEIGHTS: the kernel's operations in
+    its order on stored intermediates: a word differs only where a normalized word is subnormal (its store flushes it).
+    THE OTHER POOLS (one, two and three axes with their options, the adaptive ones): THE SAME BITS, as a pool above. THE
+    CLASS LOSS WITH ignore_index OR CLASS WEIGHTS: 'none' THE SAME BITS; 'sum' may change where the unmapped loss takes
+    the general class loss; a 'mean' with ignore_index is a quotient here and a product with 1 / count there.
   SAID FOR EACH PROGRAM (audit w1333): `VmapResult.exact`, by operation, and Program.vmap_report's "same_bits": whether
     a unit of the mapped value is bit for bit the operation's answer on that unit alone, decided from the shapes and
     the count of units by the product's own rule (`_split_alike`). A caller who needs a unit's own bits above 64 terms
@@ -129,7 +136,7 @@ Nothing is added to a run. A LEAF over the program's words but for those questio
 Unsafe memory operations: none."""
 from std.sys.compile import is_defined
 from core.native_json_value import (
-    JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count,
+    JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse, json_kind, json_count,
     json_item, json_member, json_number_int,
 )
 from core.verify_c import (
@@ -151,6 +158,7 @@ from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_normalize_axis,
 # audit w1333: the product's own rule of its fold's order, a function of the shape alone, read to SAY whether a mapped
 # product folds a unit's terms in the unit's own order (`VmapResult.exact`); nothing of a kernel is called
 from sequence.gemm_split import gemm_split_shape
+from x_cnn.shape_words import _pool_out  # lane w1341: a pooled axis's size, a function of six numbers
 
 #: THE HOIST (the module note). DEFAULT ON BY JUDGMENT (Fable, lane w1301, 2026-12-31; AGENTS.md part 5 "Fable judges the
 #: optimizer's switches"; no A/B owed): -D MOJOLEARN_GRAPH_VMAP_HOIST_OFF=1 ends it (every input is repeated to the
@@ -199,6 +207,9 @@ comptime _OUTPUT_KIND_STATE = 3
 #: OPS_SOFTMAX, OPS_LOG_SOFTMAX, OPS_LAYER_NORM, OPS_FULL, OPS_MAX, OPS_SOFTMAX_N, OPS_LOG_SOFTMAX_N, OPS_ANY_ALL,
 #: OPS_CUMSUM, OPS_RMS_NORM: the same numbers)
 comptime _ADD = 2
+comptime _MUL = 4
+comptime _DIV = 5
+comptime _COMPARE_NE = 5  # (OPS_COMPARE's word: not equal)
 comptime _RELU = 6  # (then sigmoid 7 and tanh 8: a linear layer's activation words 1, 2, 3 in that order)
 comptime _MSE = 24  # (then the absolute, the Huber and the logistic loss: 25, 26, 27)
 comptime _BCE_LOGITS = 27
@@ -220,6 +231,15 @@ comptime _MAXPOOL2D = 45
 comptime _AVGPOOL2D = 46
 comptime _CONV1D = 130
 comptime _CONV2D_ND = 131
+# lane w1341: the pools over one, two and three axes with their options, and the adaptive ones (autograd/
+# session_ops_pool.mojo OPS_POOL_MAX1D .. OPS_POOL_ADAPTIVE_MAX: the same numbers)
+comptime _POOL_FIRST = 140
+comptime _POOL_ADAPTIVE_3D = 146
+comptime _POOL_LAST = 148
+
+
+def _is_layer_pool(code: Int) -> Bool:
+    return code >= _POOL_FIRST and code <= _POOL_LAST
 
 
 struct VmapResult(Movable):
@@ -683,6 +703,10 @@ def shape_of_node(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool]
         var dims: List[Int] = [s.d[0], s.d[1], (s.d[2] - ints[0]) // ints[1] + 1, (s.d[3] - ints[0]) // ints[1] + 1]
         found = True
         return rn_shape(dims, "pool")
+    if _is_layer_pool(code) and operands == 1:
+        var answer = _pool_answer(code, s, ints)
+        found = True
+        return answer
     if code == _CROSS_ENTROPY and operands >= 2 and ni >= 1 and s.ndim >= 2:
         # [reduction: 0 mean, 1 sum, 3 none, ...]: one number as the matrix (1, 1), or the losses in the logits'
         # leading shape (autograd/ops_api.mojo OPS_CROSS_ENTROPY: `slo_leading_shape`)
@@ -727,6 +751,41 @@ def _conv_answer(code: Int, sx: ShapeN, sw: ShapeN, ints: List[Int]) raises -> S
             raise Error("a convolution's kernel is larger than its padded input")
         dims.append((size - span) // step + 1)
     return rn_shape(dims, "conv")
+
+
+def _pool_answer(code: Int, s: ShapeN, ints: List[Int]) raises -> ShapeN:
+    """The shape of a pool's answer from its operand's shape (N, C, spatial...) and its recorded words (lane w1341;
+    autograd/session_ops_pool.mojo `pool_int_count`): a maximum's [kernel, stride, padding, dilation (one an axis each),
+    ceil_mode], an average's without the dilation and with two words behind; an adaptive pool's output sizes, 0 keeping
+    the input's (over one or two axes behind a word that says how many). The size of an axis is the pool's own rule
+    (x_cnn/shape_words.mojo `_pool_out`). Raises for words the session would refuse."""
+    var sizes_at = -1
+    var axes = 1 + (code - _POOL_FIRST) // 2
+    if code == _POOL_ADAPTIVE_3D:
+        axes = 3
+        sizes_at = 0
+    elif code > _POOL_ADAPTIVE_3D:
+        axes = ints[0]
+        sizes_at = 1
+    if s.ndim != axes + 2 or axes < 1 or axes > 3:
+        raise Error("a pool takes x (N, C, ...) with the axes its words say")
+    var maximum = code % 2 == 0
+    if len(ints) < (sizes_at + axes if sizes_at >= 0 else (4 if maximum else 3) * axes + 1):
+        raise Error("a pool's words are its windows, steps, pads and options")
+    var dims: List[Int] = [s.d[0], s.d[1]]
+    for a in range(axes):  # small-loop(the pooled axes: at most three)
+        var size = s.d[2 + a]
+        if sizes_at >= 0:
+            size = ints[sizes_at + a] if ints[sizes_at + a] != 0 else size
+        else:
+            var gap = ints[3 * axes + a] if maximum else 1
+            if ints[a] < 1 or ints[axes + a] < 1 or gap < 1:
+                raise Error("a pool needs a window, a step and a tap spacing of at least 1")
+            size = _pool_out(size, ints[a], ints[2 * axes + a], ints[axes + a], gap, ints[(4 if maximum else 3) * axes] != 0)
+        if size < 1:
+            raise Error("a pool's window does not fit its input")
+        dims.append(size)
+    return rn_shape(dims, "pool")
 
 
 def _shape_if_said(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool], values: Int, mut found: Bool) -> ShapeN:
@@ -986,6 +1045,57 @@ def _json_text(doc: JsonDoc, node: Int, mut text: String) -> Bool:
     return True
 
 
+def _given_rank(doc: JsonDoc, v: Int) -> Int:
+    """The axes of an array that a call's arguments hold as numbers: {"@array": .., "@shape": ..}, or lists in lists; -1 for
+    any other value (a tensor of the program among them)."""
+    var node = v
+    if json_kind(doc, v) == JSON_OBJECT:
+        node = json_member(doc, v, String("@array"))
+        if node < 0:
+            return -1
+        var shape = json_member(doc, v, String("@shape"))
+        if shape >= 0 and json_kind(doc, shape) == JSON_ARRAY:
+            return json_count(doc, shape)
+    if json_kind(doc, node) != JSON_ARRAY:
+        return -1
+    var rank = 0
+    while node >= 0 and json_kind(doc, node) == JSON_ARRAY:  # small-loop(an array's axes)
+        rank += 1
+        node = json_item(doc, node, 0) if json_count(doc, node) > 0 else -1
+    return rank
+
+
+def _one_problem(m: _Mapping, doc: JsonDoc, root: Int, places: List[Int], plain: List[Int], function: Int, ask: String) raises -> Bool:
+    """Whether the recorded call is given ONE problem, where its function's row says how many axes one problem's arrays have
+    (lane w1341; core/function_call.mojo "rank:<name>=<r>"). A body that takes one problems' axis and no more would be
+    handed two by a call that has a batch already (a program written over many problems, or a mapped program mapped again),
+    and refuses it, where the call written once a unit is served, a batch a unit: False, and the caller writes it so. A
+    row that states no rank takes any number of axes. "axes:any": the arrays of the call may carry axes of their own where
+    each of them carries as many (cde.cdeint). An array whose per-unit shape the program's words do not say (another
+    call's answer) is not known to be one problem's: False. A question an argument."""
+    var agree = verify_c_function_reads(function, ask + "axes:any") != 0
+    var ahead = -1
+    for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
+        var rank = verify_c_function_reads(function, ask + "rank:" + doc.names[root][i]) - 1
+        if rank < 0:
+            continue
+        var own = -1
+        for j in range(len(plain)):  # small-loop(a node's operands)
+            if plain[j] == i:
+                own = j
+        if own < 0:
+            if _given_rank(doc, json_item(doc, root, i)) > rank:
+                return False
+            continue
+        if not m.known[places[own]]:
+            return False
+        var before = m.shapes[places[own]].ndim - rank
+        if before < 0 or (before > 0 and not agree) or (ahead >= 0 and before != ahead):
+            return False
+        ahead = before
+    return True
+
+
 def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], function: Int, own_read: Bool,
                   mut refs: List[Int]) raises -> Bool:
     """RULE_D's question for call node k, whose function declares "batched" (core/function_call.mojo FUNCTION_BATCHED):
@@ -996,6 +1106,7 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
       an operand that is not mapped is shared by the problems as it is, or, where it is such an array too, repeated to
         the units (`refs`, then: the mapped program holds the count of units); under "batched": true every operand is
         such an array;
+      the call is one problem's where the body takes one problems' axis alone (`_one_problem`);
       every argument the form needs is given, none it excludes is, and no option has a value it is not served with;
       every answer of the call the program reads carries the problems' axis: the call's own value (its first output)
         where another node or an output of the program reads it, and each further output a node asks for.
@@ -1044,6 +1155,8 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
                 todo.append(v)
     var ask = String("@batched:")
     var whole = verify_c_function_reads(function, ask + "whole") != 0
+    if not whole and not _one_problem(m, doc, root, places, plain, function, ask):
+        return False
     var lift = List[Bool](length=operands, fill=False)
     for j in range(operands):  # small-loop(a node's operands)
         var is_array = False
@@ -1060,9 +1173,12 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
         var needed = verify_c_function_reads(function, ask + "needs#")
         for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
             var v = json_item(doc, root, i)
-            if json_kind(doc, v) == JSON_NULL:
-                continue
             var name = doc.names[root][i].copy()
+            if json_kind(doc, v) == JSON_NULL:
+                # (an argument given as None is not given, unless the row excludes None itself; lane w1341)
+                if verify_c_function_reads(function, ask + "unless:" + name + "=null") != 0:
+                    return False
+                continue
             if verify_c_function_reads(function, ask + "without:" + name) != 0:
                 return False
             if verify_c_function_reads(function, ask + "needs:" + name) != 0:
@@ -1356,6 +1472,32 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                     raise _refuse(p, k, "the weight is no matrix")
                 return m.reshaped(layer, answer.dims())
             return layer
+        if weights_mapped and s.ndim >= 1 and s.ndim + 1 <= RN_MAX_RANK and code != OPC_LINEAR:
+            # LAYER_NORM AND RMS_NORM WITH MAPPED WEIGHTS (lane w1341), from their own parts: a row's normalization by the
+            # recorded node with weights of 1 (and a bias of -0.0, which leaves every word as it is), then the units'
+            # weights and biases as elementwise operations. The kernel's own operations in its own order (sequence/
+            # layernorm.mojo `op_ln_fwd`: times the weight, plus the bias), on stored intermediates
+            var features = s.d[s.ndim - 1]
+            var none = List[Int]()
+            var one_row: List[Int] = [1, features]
+            var ones: List[Float32] = [Float32(1.0)]
+            var nothing: List[Float32] = [Float32(-0.0)]
+            var plain: List[Int] = [refs[0], program_put(m.q, _FULL, none, one_row, ones)]
+            if code == _LAYER_NORM:
+                plain.append(program_put(m.q, _FULL, none, one_row, nothing))
+            var laid = program_copy_words(p, k, m, plain, ints)
+            for j in range(1, operands):  # small-loop(the weight, then the bias)
+                var row = refs[j]
+                if m.bat[places[j]]:
+                    var dims = List[Int](length=s.ndim, fill=1)
+                    dims[s.ndim - 1] = features
+                    row = m.reshaped(refs[j], dims)
+                var pair: List[Int] = [laid, row]
+                laid = m.put(_MUL if j == 1 else _ADD, pair, List[Int]())
+            rule = RULE_B
+            # (a normalized word that is subnormal may be flushed where it is stored: not said to be exact)
+            exact = False
+            return m.reshaped(laid, s.dims())
     if all_known and code == OPC_LINEAR and (operands == 2 or operands == 3) and ni >= 1 and ints[0] >= 0 and ints[0] <= 4:
         # A LINEAR LAYER WITH A MAPPED WEIGHT OR BIAS (an ensemble of models; lane w1301b): the layer written from its
         # own parts, each with an axis for the units: the product x @ M of the batched kernel (M the weight as
@@ -1449,11 +1591,60 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
         ints[0] = rn_normalize_axis(ints[0], m.shapes[x].ndim) + 1
         rule = RULE_B
         return m.put(code, refs, ints)
-    if (all_known and m.bat[x] and (code == _CONV2D or code == _CONV1D or code == _CONV2D_ND or code == _MAXPOOL2D
-                                    or code == _AVGPOOL2D)):
+    var convolves = code == _CONV2D or code == _CONV1D or code == _CONV2D_ND
+    if all_known and convolves and (operands == 2 or operands == 3) and (m.bat[places[1]] or m.bat[places[operands - 1]]):
+        # A CONVOLUTION WITH A MAPPED KERNEL OR BIAS (lane w1341): ONE GROUPED CONVOLUTION, the units in the channels: x
+        # (units, N, C, ...) read as (N, units * C, ...) (a permutation and a view; an x that is not mapped is repeated to
+        # the units), the kernels (units, O, C / groups, ...) as (units * O, C / groups, ...), the biases as (units * O,),
+        # units * groups groups: unit b's outputs see unit b's channels alone. The answer (N, units * O, ...) is read back
+        # as (N, units, O, ...) and the units' axis put first. The operation's own kernels: a grouped convolution's product
+        # is the batched kernel's one chain a word, so a unit's bits are the unmapped convolution's where that is grouped
+        # itself or its product does not split (the module note, A PRODUCT OF MATRICES)
+        var s = m.shapes[x]
+        var sk = m.shapes[places[1]]
+        var found = False
+        var answer = _shape_if_said(p, k, m.shapes, m.known, m.values, found)
+        if found and s.ndim >= 3 and s.ndim + 1 <= RN_MAX_RANK and answer.d[1] > 0:
+            var at_groups = 2 if code == _CONV2D else (3 if code == _CONV1D else 6)
+            var words = ints.copy()
+            if len(words) == at_groups:
+                words.append(1)  # (conv2d's groups word is written where it is not 1)
+            var own_groups = words[at_groups]
+            words[at_groups] = own_groups * m.size
+            var fed = m.lifted(x)
+            var channels_first: List[Int] = [0, 1, 0]
+            for a in range(2, s.ndim + 1):  # small-loop(a shape's axes)
+                channels_first.append(a)
+            var operand: List[Int] = [fed]
+            fed = m.put(OPC_PERMUTE, operand, channels_first)
+            var wide = List[Int]()
+            for a in range(1, s.ndim):  # small-loop(a shape's axes)
+                wide.append(s.d[a] * (m.size if a == 1 else 1))
+            fed = m.reshaped(fed, wide)
+            var kernels = m.lifted(places[1])
+            var taps = List[Int]()
+            for a in range(1, sk.ndim):  # small-loop(a shape's axes)
+                taps.append(sk.d[a])
+            kernels = m.reshaped(kernels, taps)
+            var given: List[Int] = [fed, kernels]
+            if operands == 3:
+                var biases = m.lifted(places[2])
+                given.append(m.reshaped(biases, List[Int]()))
+            var grouped = program_copy_words(p, k, m, given, words)
+            var apart: List[Int] = [m.size, answer.d[1]]
+            for a in range(2, answer.ndim):  # small-loop(a shape's axes)
+                apart.append(answer.d[a])
+            var by_sample = m.reshaped(grouped, apart)
+            var back: List[Int] = [by_sample]
+            m.sized = True
+            rule = RULE_B
+            if own_groups == 1 and m.size > 1:
+                exact = _split_alike(answer.count() // answer.d[1], 0, sk.d[0], sk.count() // sk.d[0])
+            return m.put(OPC_PERMUTE, back, channels_first)
+    if all_known and m.bat[x] and (convolves or code == _MAXPOOL2D or code == _AVGPOOL2D or _is_layer_pool(code)):
         # A CONVOLUTION AND A POOL, THE UNITS FOLDED INTO THE OPERATION'S OWN BATCH AXIS (lane w1301c): x (units, N, C,
         # ...) read as (units * N, C, ...) (a view), the recorded node once on it with the weight and the bias as they
-        # are (not mapped: a mapped weight is another convolution a unit, written once a unit), and its answer read as
+        # are (not mapped: the branch above has a mapped one), and its answer read as
         # (units, N, out_channels, ...) (a view): the answer's shape is `shape_of_node`'s. One im2col, one product and
         # one output launch for all units where the form written once a unit has three a unit. BITS: the module note.
         var others = False
@@ -1469,7 +1660,7 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             refs[0] = m.reshaped(refs[0], inner)
             var folded = program_copy_node(p, k, m.q, refs)
             rule = RULE_B
-            if code != _MAXPOOL2D and code != _AVGPOOL2D:
+            if convolves:
                 # (audit w1333, BITS: an ungrouped convolution's product is one GEMM of N OH OW rows by the output
                 # channels over C KH KW terms; a grouped one is the batched kernel's chain, the same a unit)
                 var groups = 1
@@ -1484,11 +1675,18 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                     var unit_rows = answer.count() // answer.d[1]
                     exact = _split_alike(unit_rows, unit_rows * m.size, sk.d[0], sk.count() // sk.d[0])
             return m.reshaped(folded, answer.dims())
-    if (all_known and code == _CROSS_ENTROPY and operands == 2 and ni >= 1
-            and (ints[0] == 0 or ints[0] == 1 or ints[0] == 3) and (ni < 4 or (ints[1] == 0 and ints[3] == 0))):
+    # lane w1341: with ignore_index or class weights (the same ones for every unit) a row's loss is still made from that row
+    # (0 where it is ignored, its class's weight in it), so 'none' and 'sum' are folded too. A 'mean' without class weights
+    # (Session.cross_entropy's DEFAULT gives ignore_index -100) is a unit's sum over its count of kept rows, which float
+    # codes say by a comparison; with class weights, or ids, the divisor is not said by such an operation: once a unit
+    var optioned = code == _CROSS_ENTROPY and ni >= 4 and (ints[1] != 0 or ints[3] != 0)
+    var weighed = optioned and ints[3] != 0 and operands == 3 and not m.bat[places[2]]
+    var counted = (optioned and ints[0] == 0 and ints[3] == 0 and abs(ints[2]) < 16777216 and places[1] < p.n_in
+                   and p.in_kinds[places[1]] == PROGRAM_IN_FLOAT)
+    if (all_known and code == _CROSS_ENTROPY and (operands == 2 or weighed) and ni >= 1
+            and ((ints[0] == 0 and (not optioned or counted)) or ints[0] == 1 or ints[0] == 3)):
         # THE CLASS LOSS, THE UNITS FOLDED INTO ITS ROWS (lane w1301c): cross_entropy of logits (rows, classes) a unit
-        # against one class code a row (float codes or ids), without ignore_index and without class weights (with
-        # either, a unit's mean is over its own kept rows and weights: written once a unit). The logits as
+        # against one class code a row (float codes or ids). The logits as
         # (units * rows, classes) and the codes as (units * rows, 1) (views), the loss with reduction 'none' (one
         # launch of rows for all units), then the unit's own reduction along its rows, as an elementwise loss above.
         # BITS: the module note.
@@ -1502,6 +1700,8 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             var logits_rows = m.reshaped(logits_units, classes)
             var codes_rows = m.reshaped(codes_units, one_code)
             var both: List[Int] = [logits_rows, codes_rows]
+            if weighed:
+                both.append(refs[2])
             var words = ints.copy()
             words[0] = 3
             var each = program_copy_words(p, k, m, both, words)
@@ -1514,7 +1714,8 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             # (audit w1333, BITS: reduced a unit, float codes fold as the fused node does; ids fold their rows and
             # classes in one sum there and a row then the rows here. A codes operand that is no float input of the
             # program is not known to hold float codes: said not to be exact)
-            exact = places[1] < p.n_in and p.in_kinds[places[1]] == PROGRAM_IN_FLOAT
+            # (lane w1341: with an option the unmapped loss may take the general class loss: said not to be exact)
+            exact = not optioned and places[1] < p.n_in and p.in_kinds[places[1]] == PROGRAM_IN_FLOAT
             var by_unit: List[Int] = [sc.count()]
             var laid = m.reshaped(each, by_unit)
             var along: List[Int] = [1, 1]
@@ -1523,6 +1724,18 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             var one: List[Int] = [1, 1]
             if m.known[value]:
                 one = m.shapes[value].dims()
+            if counted:
+                # over the kept rows alone: the mean over all rows, over the share of them that is kept (every row
+                # ignored: 0 / 0, no number, as the loss itself)
+                var no_operand = List[Int]()
+                var number: List[Int] = [1, 1]
+                var ignored: List[Float32] = [Float32(ints[2])]
+                var pair: List[Int] = [codes_rows, program_put(m.q, _FULL, no_operand, number, ignored)]
+                var differs: List[Int] = [_COMPARE_NE]
+                var kept = m.put(OPC_COMPARE, pair, differs)
+                var kept_of: List[Int] = [m.reshaped(kept, by_unit)]
+                var quotient: List[Int] = [reduced, m.put(OPC_MEAN_N, kept_of, along)]
+                reduced = m.put(_DIV, quotient, no_operand)
             return m.reshaped(reduced, one)
 
     # ---- a call of a public function
@@ -1621,7 +1834,8 @@ def _with_axis(s: ShapeN, axis: Int, size: Int) raises -> ShapeN:
 def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: Int, basis: Int = -1) raises -> VmapResult:
     """THE TRANSFORM (the module note). `in_axes`: one word an input of p: the axis of the mapped input that holds the
     units (negative: from the end), or VMAP_UNMAPPED. `out_axes`: one word an output: where the units' axis stands in
-    the mapped output. `size`: the count of units (JAX's axis_size; a program records its shapes, so it is given).
+    the mapped output. `size`: the count of units (JAX's axis_size; where a caller gives none, program_vmap_open.mojo
+    reads it from a run's arrays and calls this then).
     `basis` >= 0: that input of p is no input of the result; its units are the rows of the identity matrix of its
     element count, which `size` must equal."""
     if len(in_axes) != p.n_in:
@@ -1637,7 +1851,6 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
     var q = program_like(p)
     q.n_in = p.n_in - (1 if basis >= 0 else 0)
     var m = _Mapping(q^, size, values, values + len(p.params))
-    var some = basis >= 0
     for k in range(p.n_in):  # small-loop(the program's inputs)
         m.known[k] = True
         m.shapes[k] = p.in_shapes[k]
@@ -1645,12 +1858,11 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
             continue
         var shape = p.in_shapes[k]
         if in_axes[k] != VMAP_UNMAPPED:
-            some = True
             shape = _with_axis(shape, rn_normalize_axis(in_axes[k], shape.ndim + 1), size)
         m.q.in_shapes.append(shape)
         m.q.in_kinds.append(p.in_kinds[k])
-    if not some:
-        raise Error("ValueError: vmap: no input is mapped (every in_axes is None): there is no axis to map over")
+    # (lane w1341: no input mapped, every in_axes None, is a program run once whose outputs are repeated to the units, as
+    # jax.vmap with axis_size given: the hoist copies every node and `lifted` repeats each output)
     for j in range(len(p.params)):  # small-loop(the program's parameters)
         m.known[values + j] = True
         m.shapes[values + j] = p.param_shapes[j]

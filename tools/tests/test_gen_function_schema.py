@@ -1317,8 +1317,8 @@ def test_w1260_the_whole_check_reaches_the_declaration(repo):
 def test_w1301_a_row_declares_batched(repo):
     # what mojolearn_function_describe answers a transform (core/function_call.mojo FUNCTION_BATCHED) and what it then asks
     # by (`_batched_says`): a row without the key, with true (every array, every answer), with the mapping
-    some = {"arrays": ["x"], "outputs": ["out"], "needs": ["x"], "unless": {"x": ["lm", True, 2]}}
-    said = ["array:x", "output:out", "needs:x", 'unless:x="lm"', "unless:x=true", "unless:x=2"]
+    some = {"arrays": ["x"], "outputs": ["out"], "needs": ["x"], "unless": {"x": ["lm", True, 2]}, "ranks": {"x": 1}, "axes": "any"}
+    said = ["array:x", "output:out", "needs:x", 'unless:x="lm"', "unless:x=true", "unless:x=2", "rank:x=1", "axes:any"]
     for keys, texts in (({}, None), ({"batched": True}, []), ({"batched": some}, said)):
         f = declared_fn(**keys)
         ok, found = checked(f)
@@ -1352,6 +1352,8 @@ BATCHED_WRONG = [
      "unless names t, which is no argument"),
     ("excluded values that are no list", {"batched": {"arrays": ["x"], "outputs": ["out"], "unless": {"x": "lm"}}},
      "unless's values of x are a list"),
+    ("ranks of another array", {"batched": {"arrays": ["x"], "outputs": ["out"], "ranks": {"y": 1}}}, "ranks gives each array"),
+    ("axes without ranks", {"batched": {"arrays": ["x"], "outputs": ["out"], "axes": "any"}}, "axes takes \"any\", beside ranks"),
 ]
 
 

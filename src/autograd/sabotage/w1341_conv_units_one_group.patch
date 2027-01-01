@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1610,7 +1610,7 @@
+             if len(words) == at_groups:
+                 words.append(1)  # (conv2d's groups word is written where it is not 1)
+             var own_groups = words[at_groups]
+-            words[at_groups] = own_groups * m.size
++            words[at_groups] = own_groups  # SABOTAGE w1341-conv-units-one-group (lane w1341): the units are not made groups of a convolution with mapped kernels
+             var fed = m.lifted(x)
+             var channels_first: List[Int] = [0, 1, 0]
+             for a in range(2, s.ndim + 1):  # small-loop(a shape's axes)

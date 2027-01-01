@@ -1,0 +1,24 @@
+diff --git a/optimize/method_problem.mojo b/optimize/method_problem.mojo
+--- a/optimize/method_problem.mojo
++++ b/optimize/method_problem.mojo
+@@ -70,7 +70,7 @@
+     var m = Int(pi[unsafe_offset=MW_M])
+     var kind = Int(pi[unsafe_offset=MW_OBJECTIVE])
+     var x = xo.unsafe_offset(bidx * n)
+-    _copy(x, x0.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SX0])), n)
++    _copy(x, x0, n)  # SABOTAGE w1341-batch-first-start (lane w1341): every problem of a batch starts where the first one starts
+     var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
+     var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
+     var g = jac.unsafe_offset(bidx * n)
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -822,7 +822,7 @@
+     var m = Int(pi[unsafe_offset=MW_M])
+     var kind = Int(pi[unsafe_offset=MW_OBJECTIVE])
+     var xb = xo.unsafe_offset(bidx * n)
+-    var x0b = x0.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SX0]))
++    var x0b = x0.unsafe_offset(0)  # SABOTAGE w1341-batch-first-start (lane w1341): every problem of a batch starts where the first one starts
+     var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
+     var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
+     _copy(xb, x0b, n)

@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1155,7 +1155,7 @@
+                 todo.append(v)
+     var ask = String("@batched:")
+     var whole = verify_c_function_reads(function, ask + "whole") != 0
+-    if not whole and not _one_problem(m, doc, root, places, plain, function, ask):
++    if whole and not _one_problem(m, doc, root, places, plain, function, ask):  # SABOTAGE w1341-second-batch-unasked (lane w1341): whether the call has a batch of problems already is not asked
+         return False
+     var lift = List[Bool](length=operands, fill=False)
+     for j in range(operands):  # small-loop(a node's operands)

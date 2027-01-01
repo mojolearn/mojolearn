@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1493,7 +1493,7 @@
+                     dims[s.ndim - 1] = features
+                     row = m.reshaped(refs[j], dims)
+                 var pair: List[Int] = [laid, row]
+-                laid = m.put(_MUL if j == 1 else _ADD, pair, List[Int]())
++                laid = m.put(_MUL, pair, List[Int]())  # SABOTAGE w1341-norm-bias-times (lane w1341): a mapped bias multiplies
+             rule = RULE_B
+             # (a normalized word that is subnormal may be flushed where it is stored: not said to be exact)
+             exact = False
