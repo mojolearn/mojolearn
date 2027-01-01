@@ -56,6 +56,12 @@ struct _Joined(Movable):
             self.params[base + ones[k]] = Float32(1)
         return made
 
+    def numbers(mut self, dims: List[Int], values: List[Float32]) -> Int:
+        """A constant of `dims` holding `values` (optimize/robust_program.mojo)."""
+        var made = self.r.give_param(dims.copy())
+        self.params.extend(values.copy())
+        return made
+
     def times(mut self, a: Int, b: Int) -> Int:
         return self.node(_MATMUL, [a, b], List[Int]())
 

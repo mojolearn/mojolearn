@@ -20,6 +20,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
 - **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
   products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
+- **`optimize.minimize_robust(fun, x0, scenarios, measure=)`**: the worst case, the mean or the mean of the worst part of a program over scenarios of
+  its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them.
 - **`integrate.forward_sensitivity(fun, t_span, y0, args)`**: the solution of an initial value problem and its derivatives in `y0` and `args` at every
   answered time, integrated together by any of `solve_ivp`'s methods, with gradients of both.
 - **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost

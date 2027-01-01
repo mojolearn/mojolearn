@@ -449,6 +449,7 @@ NOT_MEASURED = (
     # lane w741
     ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
      "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
+    ("mojolearn.optimize.minimize_robust", "minimize's SLSQP over a saved program and a few scenarios (lane w1354): no board dataset is one"),
     ("mojolearn.integrate.forward_sensitivity", "solve_ivp's integration of a saved program and its derivative (lane w1354): no board "
      "dataset is one"),
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
