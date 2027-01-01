@@ -1065,6 +1065,8 @@ struct OtRules(RuleFamily):
         if name == "ot.gromov.entropic_gromov_wasserstein" or name == "ot.gromov.entropic_gromov_wasserstein2":
             return String(". Its rule serves the first answer in C1, C2, p and q; of solver='PPA', whose plan is no regularized one, "
                           + "entropic_gromov_wasserstein2, the cost of the plan, alone")
+        if name == "ot.barycenter" or name == "ot.bregman.barycenter_sinkhorn":
+            return String(". Its rule serves the barycenter, with respect to A, M and weights; err and niter have none")
         return String(". Its rule serves the first answer in the points, the values, the cost, the weights and the histograms it takes")
 
     @staticmethod
