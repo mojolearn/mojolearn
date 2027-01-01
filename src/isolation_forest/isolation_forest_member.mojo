@@ -747,8 +747,8 @@ def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
         _own(slot)
     finally:
         slot[].words.drawn = 0
-    _ = drawn^  # every tree above was grown on these rows
     swap(slot[].weights, kept)
+    _ = drawn^  # every tree above was grown on these rows
 
 
 def _fit_rows(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
