@@ -14,9 +14,10 @@ single library calls it from autograd/rule_rows.mojo.
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
+from autograd.member_family import MEMBER_FIRST, MEMBER_FIT_ROWS, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_X
 from decomposition.rules_components import coded_of, inverse_rule, projection_fit_rule, scores_of
+from decomposition.rules_dictionary import learned_atoms
 from decomposition.rules_placed import placed_reads, placed_state
 
 comptime COMPONENT_LINES: StaticString = """
@@ -45,6 +46,7 @@ MinCovDet.error_norm,EllipticEnvelope.error_norm|distance|||
 PCA.fit_transform|stated||whiten,svd_solver|scores
 ClassicalMDS.fit_transform|stated||metric|scores
 DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.transform|stated||transform_algorithm,split_sign,#components_|coded
+DictionaryLearning.components_,MiniBatchDictionaryLearning.components_|fitted||alpha,positive_dict,positive_code|atoms
 NMF.transform|stated||solver,alpha_W,l1_ratio,#components_|factored
 LatentDirichletAllocation.transform|stated|||topics
 Isomap.transform|stated||n_neighbors,radius,metric,p,#fit_X_|geodesic
@@ -63,7 +65,9 @@ struct ComponentRules(MemberFamily):
 
     @staticmethod
     def through() -> String:
-        return String("PCA.transform, fitted by fit(X), not whitened and not by a randomized solver: fit any other on detached tensors")
+        return String("PCA.transform, fitted by fit(X), not whitened and not by a randomized solver, and the atoms components_ of ") + (
+            "DictionaryLearning and MiniBatchDictionaryLearning, fitted by fit(X), where the passes have converged, of at most 512 "
+            "unknowns, without positive_dict and positive_code: fit any other on detached tensors")
 
     @staticmethod
     def map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: Int, state: Int, n: Int, d: Int,
@@ -76,8 +80,12 @@ struct ComponentRules(MemberFamily):
                 and projection_fit_rule(call, r, x, state))
 
     @staticmethod
+    def reads_fit(word: String) -> Bool:
+        return word == "atoms"  # (lane w1376: a fitted dictionary's atoms move with the rows of the fit alone)
+
+    @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
-        if word == "scores":
+        if word == "scores" or word == "atoms":
             return True
         if word != "coded":
             return placed_reads(call, word, names, dims)
@@ -91,6 +99,9 @@ struct ComponentRules(MemberFamily):
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
+        if word == "atoms":
+            var rows = s.arg(String(MEMBER_FIT_ROWS))
+            return learned_atoms(call, s, rows) if rows >= 0 else -1
         if word != "scores" and word != "coded":
             return placed_state(call, s, word)
         var x = s.arg(String("X"))

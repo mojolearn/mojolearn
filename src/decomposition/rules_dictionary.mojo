@@ -74,6 +74,34 @@ def learned_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             var members = (rule_mark(String("X"), 0) + ", " + rule_mark(String("dictionary"), 1) + ", \"algorithm\": \"lasso_lars\", \"alpha\": "
                            + String(alpha))
             u = s.p.call(String("decomposition.sparse_encode"), [s.hold(x), v], members, [n, s.p.dim(v, 0)])
+    return _learned(s, x, u, v, alpha, call.output == 0)
+
+
+def learned_atoms(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
+    """A fitted dictionary's atoms (DictionaryLearning.components_, MiniBatchDictionaryLearning.components_), moving with the
+    rows `x` the state was fitted on (lane w1376): the same stationary point as the function's (module note), with the
+    codes of those rows on the atoms answered found again, as the function's own rule finds them for return_code=False.
+    -1 where these settings have none (positive_dict, positive_code: their zeros are edges of their own). The guard is
+    the statement's: a fit whose passes ended before the two conditions hold is refused in its words."""
+    if s.p.rank(x) != 2 or call.out_shape.ndim != 2 or call.truth("positive_dict", False) or call.truth("positive_code", False):
+        return -1
+    var n = s.p.dim(x, 0)
+    var k = call.out_shape.d[0]
+    if call.out_shape.d[1] != s.p.dim(x, 1):
+        return -1
+    var alpha = call.real("alpha", 1.0)
+    var v = s.p.reshape(s.answer, [k, s.p.dim(x, 1)])
+    var members = (rule_mark(String("X"), 0) + ", " + rule_mark(String("dictionary"), 1) + ", \"algorithm\": \"lasso_lars\", \"alpha\": "
+                   + String(alpha))
+    var u = s.p.call(String("decomposition.sparse_encode"), [s.hold(x), v], members, [n, k])
+    return _learned(s, x, u, v, alpha, False)
+
+
+def _learned(mut s: RuleStatement, x: Int, u: Int, v: Int, alpha: Float64, codes: Bool) raises -> Int:
+    """The codes `u` (`codes`) or the atoms `v`, moving with the rows `x` by the one system of the module note; -1 where
+    the extents do not fit or there are more than 512 unknowns."""
+    var n = s.p.dim(x, 0)
+    var m = s.p.dim(x, 1)
     var k = s.p.dim(v, 0)
     if s.p.dim(v, 1) != m or s.p.dim(u, 0) != n or s.p.dim(u, 1) != k or n * k + k * m + k > _MOST_UNKNOWN:
         return -1
@@ -119,6 +147,6 @@ def learned_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     ], 0)
     var size = n * k + k * m + k
     var step = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(s.p.join([top, middle, bottom], 0)), right], [size, 1])
-    if call.output == 0:
+    if codes:
         return s.p.add(u, s.p.reshape(s.p.narrow(step, 0, 0, n * k), [n, k]))
     return s.p.add(v, s.p.reshape(s.p.narrow(step, 0, n * k, k * m), [k, m]))
