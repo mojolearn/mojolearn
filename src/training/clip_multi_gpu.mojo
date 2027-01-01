@@ -125,7 +125,9 @@ def parallel_clip_grad_norm_host(
             contexts[rank].synchronize()
     except error:
         _drain(contexts)
-        _ = len(sums)
+        _ = len(sums)  # (read and written by the queues until the drain, as the owners' buffers)
+        _ = len(tensors)
+        _ = len(spaces)
         raise error
     _ = spaces^
     var sumsq = _upload_f32(ctx,rebind[MutPointer[Float32, MutUntrackedOrigin]](sums.unsafe_ptr()),n_tensors)
@@ -152,6 +154,7 @@ def parallel_clip_grad_norm_host(
     except error:
         _drain(contexts)
         _ = len(result)
+        _ = len(tensors)
         raise error
     _ = tensors^
     _ = contexts^

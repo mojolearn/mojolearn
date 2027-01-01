@@ -1828,9 +1828,11 @@ def _byte_glue_update(ctx: DeviceContext, mut tr: ByteTrainer, next_step: Int, a
     Without `noshadow`: the shipped shadow copy, then (unless `optskip`) the
     shipped entry scans, then the shipped in-place kernel. With `noshadow`:
     (unless `optskip`) the entry scans with `shadow_valid` still False, then
-    the out-of-place kernel into `shadow_*`, the wait, three handle swaps,
-    and only then `shadow_valid = True`, so a raise before the swaps leaves
-    the state untouched and takes `_byte_recover`'s no-shadow branch."""
+    the out-of-place kernel into `shadow_*`, queued, three handle swaps (the
+    launch holds the buffers' addresses, so the swap needs no wait), and only
+    then `shadow_valid = True`: a raise before the swaps leaves the state
+    untouched and takes `_byte_recover`'s no-shadow branch, one at the wait of
+    the caller's validation scan finds the old state in `shadow_*`."""
     var n = tr.config.n_total()
     var ton = timing_on()
     var tk = Int(perf_counter_ns())
