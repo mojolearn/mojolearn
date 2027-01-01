@@ -16,6 +16,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`BernoulliTS`' scores carry gradients to its record.** `bandits.arm_scores_vjp(wrt='state')`, and so `arm_scores` in a recording
   Session, answers the gradient of the Beta draws in the sums of the rewards: that of the attempt the stream accepted. Between two sums at
   which another attempt is accepted the draw moves with the sum, and there it steps. (It was refused.)
+- **`integrate.forward_sensitivity(wrt='t0')`** answers the derivative of the solution in the time it starts at, integrated beside the
+  solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too.
 
 ### Second derivatives through the library's functions
 

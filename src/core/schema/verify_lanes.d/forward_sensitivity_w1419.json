@@ -1,0 +1,21 @@
+{"source": "lane w1419 (2027-01-01): integrate.forward_sensitivity with wrt='t0', the derivative of a solution in the time it starts at (optimize/sensitivity_entry.mojo _rate_at_start, optimize/sensitivity_program.mojo of_t0). Every value is worked by hand from an equation with a closed solution. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1419-sensitivity-*.",
+ "lanes": [
+  {"lane": "identity.w1419.forward-sensitivity-t0", "profile": "identity",
+   "note": "y' = t y from y(1) = 1, at t = 2, in t0: the equation reads the time, and so does its start. Then y' = a y from y(0) = 2 with a = -1/2 given in args, at t = 2, in t0. The tamper moves the start of the first.",
+   "expect_source": "y' = t y has y = y0 exp((t^2 - t0^2) / 2): at t0 = 1, y0 = 1 and t = 2 it is exp(1.5) = 4.4816891, and its derivative in t0 is -t0 y = -4.4816891. y' = a y has y = y0 exp(a (t - t0)): 2 exp(-1) = 0.7357589 at t = 2, and its derivative in t0 is -a y = 0.3678794.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$y"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$a"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$t"}, {"key": "other", "ref": "$y"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$y"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1419-time-rate.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1419-time-rate.prog"}], "as": "$u"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$a"}], "as": "$f1"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$t"}, {"key": "inputs", "ref": "$y"}, {"key": "inputs", "ref": "$a"}, {"key": "outputs", "ref": "$f1"}], "as": "$p1"},
+             {"on": "$p1", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1419-decay.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1419-decay.prog"}], "as": "$u1"},
+             {"function": "integrate.forward_sensitivity", "digest": true, "tamper": true, "expect": [{"name": "y", "values": [4.4816891], "atol": 0.001}, {"name": "dy", "values": [-4.4816891], "atol": 0.002}, {"name": "status", "values": [0], "atol": 0}], "values": [{"key": "fun", "ref": "$u"}, {"key": "wrt", "kind": "str", "text": "t0"}, {"key": "rtol", "kind": "float", "number": 2e-05}, {"key": "atol", "kind": "float", "number": 1e-07}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [1.0, 2.0]}, {"key": "y0", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "t_eval", "dtype": "F64", "shape": [1], "data": [2.0]}]},
+             {"function": "integrate.forward_sensitivity", "digest": true, "expect": [{"name": "y", "values": [0.7357589], "atol": 0.0002}, {"name": "dy", "values": [0.3678794], "atol": 0.0002}], "values": [{"key": "fun", "ref": "$u1"}, {"key": "wrt", "kind": "str", "text": "t0"}, {"key": "rtol", "kind": "float", "number": 2e-05}, {"key": "atol", "kind": "float", "number": 1e-07}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 2.0]}, {"key": "y0", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "args", "dtype": "F32", "shape": [1], "data": [-0.5]}, {"key": "t_eval", "dtype": "F64", "shape": [1], "data": [2.0]}]}]}
+ ]
+}
