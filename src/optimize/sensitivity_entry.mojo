@@ -5,8 +5,9 @@ and its derivative in y0 and in args, integrated together. ONE call of solve_ivp
 optimize/stepper_answer.mojo) over the program of both (optimize/sensitivity_program.mojo): every step's error is the error of all N values, so the
 derivative is controlled as the solution is.
 
-THE REQUEST is solve_ivp's, without its events, its jac and its adjoint: int 71 is which numbers the derivative is in (0 y0 and args, 1 y0, 2 args).
+THE REQUEST is solve_ivp's, without its jac and its adjoint: int 71 is which numbers the derivative is in (0 y0 and args, 1 y0, 2 args).
 THE ANSWER: solve_ivp's fields, the (N, m) states cut into `y` (n, m), its first rows, and `dy` (n, K, m), the rest: both lie in order, two copies.
+With events the integration finds them in z's first n values, and optimize/sensitivity_events.mojo makes their fields.
 
 A CALL THAT WAS LENT AN ARRAY reads it where it lies and leaves y and dy there: y0 is copied before [I | 0], which goes up with the program.
 
@@ -25,11 +26,12 @@ from core.result_store import result_field_free
 from optimize.asked_programs import GivenProgram
 from optimize.device import _opt_ctx, _up
 from optimize.fn_shared import opt_objective_record, opt_shape
-from optimize.ivp_fn_entry import IVP_LENT_Y0, ivp_lent_bits, ivp_plan_of
+from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, ivp_lent_bits, ivp_plan_of
 from optimize.ivp_lent import IvpHeld
 from optimize.lent_parts import I_DTYPE
 from optimize.lsoda_table import LsodaOptions
-from optimize.sensitivity_program import sensitivity_record
+from optimize.sensitivity_events import event_answers
+from optimize.sensitivity_program import event_record, event_slopes_record, event_values, sensitivity_record
 from optimize.stepper_answer import stepper_answer
 
 comptime OPTIMIZE_FN_SENSITIVITY = 23
@@ -37,6 +39,7 @@ comptime OPTIMIZE_FN_SENSITIVITY = 23
 comptime _WHERE = "mojolearn.integrate.forward_sensitivity"
 comptime _I_WRT = 71
 comptime _I_FUN = 72
+comptime _I_EVENTS = 73
 comptime _ADDRESSES = 18
 comptime _INTS = 86
 
@@ -66,6 +69,16 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     var own_fun = GivenProgram(q[unsafe_offset=_I_FUN], joined.lowered(List[Int](), rounded))
     var columns = (n if of_y0 else 0) + (numbers if of_args else 0)
     var wide = n * (1 + columns)
+    # the events' program of z, and the one of their derivatives
+    var ne = 0
+    var own_events = GivenProgram(0)
+    var event_slopes = List[Float32]()
+    if q[unsafe_offset=_I_EVENTS] != 0:
+        var events = opt_objective_record(q[unsafe_offset=_I_EVENTS], where,
+                                          String("events must be a mojolearn.optimize.UserObjective over one saved mojolearn.ops program"))
+        ne = event_values(events, n, numbers, where)
+        event_slopes = event_slopes_record(record, events, n, numbers, of_y0, of_args, where).lowered(List[Int](), rounded)
+        own_events = GivenProgram(q[unsafe_offset=_I_EVENTS], event_record(events, n, columns).lowered(List[Int](), rounded))
     # the start, [y0 | I | 0]
     var lent = ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3)
     var y0_there = lent & IVP_LENT_Y0 != 0
@@ -98,24 +111,23 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     for k in range(_ADDRESSES):  # small-loop(the request's addresses)
         addresses.append(a[unsafe_offset=k])
     addresses[0] = start_at
-    addresses[4] = 0  # (no events, and none of their attributes)
-    addresses[5] = 0
     var ints = List[Int](capacity=_INTS)
     for k in range(_INTS):  # small-loop(the request's integers)
         ints.append(q[unsafe_offset=k])
     ints[8] = wide
-    ints[73] = 0
     ints[74] = 0
     ints[75] = 0
     var notices = List[String]()
     var own = LsodaOptions()
     var plan = ivp_plan_of(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())), f, where, String("fun"), False, own, String(""),
-                           notices, own_fun, lent)
+                           notices, own_fun, own_events, lent)
     var fields = stepper_answer(plan, start_at, start_at, a[unsafe_offset=2], table, False, False, held)
     _ = len(start)  # (read through their addresses by the integration)
     _ = len(addresses)
     _ = len(ints)
     _cut(fields, n, columns)
+    if ne > 0:
+        event_answers(fields, event_slopes, ne, n, columns, a[unsafe_offset=3], numbers, lent & IVP_LENT_ARGS != 0)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)

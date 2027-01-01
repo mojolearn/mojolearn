@@ -25,6 +25,7 @@ comptime SENSITIVITY_MOST = 1024
 # the record's operation codes (usermodel/lower.mojo _OPS_*)
 comptime _MATMUL = 1
 comptime _ADD = 2
+comptime _DIV = 5
 comptime _RESHAPE = 14
 comptime _RESHAPE_N = 33
 
@@ -115,8 +116,10 @@ def _placed(rf: Int, first: Int, given: List[Int], at: List[Int]) -> Int:
 
 
 def _shape_ints(dims: List[Int]) -> List[Int]:
-    """The words of a reshape to `dims`."""
+    """The words of a reshape to `dims`; to one number of no axis, a vector of one."""
     var ints: List[Int] = [0]
+    if len(dims) == 0:
+        ints.append(1)
     for k in range(len(dims)):  # small-loop(a shape's axes)
         ints.append(dims[k])
     return ints^
@@ -127,6 +130,21 @@ def _size(dims: List[Int]) -> Int:
     for k in range(len(dims)):  # small-loop(a shape's axes)
         n *= dims[k]
     return n
+
+
+def _apart(mut made: _Joined, dims: List[Int], n: Int, columns: Int, mut state: Int, mut slopes: Int):
+    """z, input 1, apart: y in the shape `dims`, in which a program takes it, and S as (n, K)."""
+    var wide = n * (1 + columns)
+    var line = made.shaped(1, 1, wide)
+    var first_ones = List[Int]()
+    var rest_ones = List[Int]()
+    for i in range(n):  # small-loop(the states)
+        first_ones.append(i * n + i)
+    for e in range(n * columns):  # small-loop(the sensitivities)
+        rest_ones.append((n + e) * n * columns + e)
+    state = made.times(line, made.constant(wide, n, first_ones))
+    state = made.node(_RESHAPE_N, [state], _shape_ints(dims))
+    slopes = made.shaped(made.times(line, made.constant(wide, n * columns, rest_ones)), n, columns)
 
 
 def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String) raises -> UmRecord:
@@ -158,21 +176,15 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     var made = _Joined(record)
     var direction = made.parameters(d, product.params)
     made.r.inputs[1] = [wide]
-    # z apart: y in the shape the program takes it, S as (n, K)
-    var line = made.shaped(1, 1, wide)
-    var first_ones = List[Int]()
-    var rest_ones = List[Int]()
+    var state = 0
+    var slopes = 0
+    _apart(made, f.inputs[1], n, columns, state, slopes)
     var back_first = List[Int]()
     var back_rest = List[Int]()
     for i in range(n):  # small-loop(the states)
-        first_ones.append(i * n + i)
         back_first.append(i * wide + i)
     for e in range(n * columns):  # small-loop(the sensitivities)
-        rest_ones.append((n + e) * n * columns + e)
         back_rest.append(e * wide + n + e)
-    var state = made.times(line, made.constant(wide, n, first_ones))
-    state = made.node(_RESHAPE_N, [state], _shape_ints(f.inputs[1]))
-    var slopes = made.shaped(made.times(line, made.constant(wide, n * columns, rest_ones)), n, columns)
     # f itself
     var given = List[Int]()
     for k in range(inputs):  # small-loop(the program's inputs)
@@ -215,4 +227,137 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     var total = made.plus(whole, behind)
     made.r.answer = made.node(_RESHAPE_N, [total], [0, wide])
     made.r.answer_dims = [wide]
+    return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
+
+
+# ================================================================================================ the events
+
+
+def event_values(record: UmRecord, n: Int, numbers: Int, where: String) raises -> Int:
+    """How many events the program `record` of t, n states and `numbers` numbers of args has; refused in words where it is another."""
+    if um_record_asked(record.ints, where).asks:
+        raise Error("ValueError: " + where + ": the program of events calls functions of the library, and the derivative of an event's time is no program "
+                    + "then; take the gradient of integrate.solve_ivp's t_events in a recording mojolearn.ops Session")
+    var g = ProgramRecord(record.ints)
+    var rest = 0
+    for k in range(2, len(g.inputs)):  # small-loop(the program's inputs)
+        rest += _size(g.inputs[k])
+    if len(g.inputs) < 2 or _size(g.inputs[0]) != 1 or _size(g.inputs[1]) != n or rest != numbers:
+        raise Error("ValueError: " + where + ": the program of events takes what fun's takes: t (one value), y (the " + String(n)
+                    + " values of y0) and then the " + String(numbers) + " numbers of args; it takes other counts")
+    return _size(g.answer_dims)
+
+
+def event_record(record: UmRecord, n: Int, columns: Int) raises -> UmRecord:
+    """The events' program of (t, z, q), the one `record` of (t, y, q) at z's first n values."""
+    var g = ProgramRecord(record.ints)
+    var made = _Joined(record)
+    made.r.inputs[1] = [n * (1 + columns)]
+    var state = 0
+    var slopes = 0
+    _apart(made, g.inputs[1], n, columns, state, slopes)
+    var given = List[Int]()
+    for k in range(len(g.inputs)):  # small-loop(the program's inputs)
+        given.append(k)
+    given[1] = state
+    var at = List[Int](length=len(g.nodes), fill=0)
+    made.write(g, record.floats, 0, given, List[Bool](length=len(g.nodes), fill=True), at)
+    var ne = _size(g.answer_dims)
+    made.r.answer = made.node(_RESHAPE_N, [_placed(g.answer, 0, given, at)], [0, ne])
+    made.r.answer_dims = [ne]
+    return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
+
+
+def _numbers_given(mut made: _Joined, source: ProgramRecord, numbers: Int) -> List[Int]:
+    """The inputs of `source`, a program of (t, y, q's parts), out of this one's (t, z, q): t, a place for y, then q's numbers in its shapes."""
+    var given: List[Int] = [0, 0]
+    given[0] = made.node(_RESHAPE_N, [0], _shape_ints(source.inputs[0]))
+    var first = 0
+    var line = -1
+    for k in range(2, len(source.inputs)):  # small-loop(the program's inputs)
+        if line < 0:
+            line = made.shaped(2, 1, numbers)
+        var size = _size(source.inputs[k])
+        var ones = List[Int]()
+        for e in range(size):  # small-loop(one input's numbers)
+            ones.append((first + e) * size + e)
+        given.append(made.node(_RESHAPE_N, [made.times(line, made.constant(numbers, size, ones))], _shape_ints(source.inputs[k])))
+        first += size
+    return given^
+
+
+def event_slopes_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String) raises -> UmRecord:
+    """THE DERIVATIVE OF AN EVENT'S TIME, as a program of (t, z, q) at the event, `record` f's program and `events` g's. g(t_e, y(t_e), q) = 0 holds as the K
+    numbers p move, so by the implicit function theorem
+
+        d t_e / dp = - (g_y S + [0 | g_q]) / (g_t + g_y f),        d y(t_e) / dp = S + f d t_e / dp
+
+    It answers K numbers of the first and n K of the second, event by event. Where g only touches 0 the divisor is 0 and no derivative is a number."""
+    var f = ProgramRecord(record.ints)
+    var g = ProgramRecord(events.ints)
+    var ne = _size(g.answer_dims)
+    var columns = (n if of_y0 else 0) + (numbers if of_args else 0)
+    var each = columns * (1 + n)
+    var total = ne * each
+    if total > SENSITIVITY_MOST:
+        raise Error("ValueError: " + where + ": the derivatives of " + String(ne) + " events' times and states in " + String(columns) + " numbers are "
+                    + String(total) + " values; the limit is " + String(SENSITIVITY_MOST))
+    var made = _Joined(record)
+    made.r.inputs = List[List[Int]]()
+    made.r.inputs.append([1])
+    made.r.inputs.append([n * (1 + columns)])
+    if numbers > 0:
+        made.r.inputs.append([numbers])
+    if made.r.version != 1:
+        made.r.kinds = List[Int](length=len(made.r.inputs), fill=0)
+    # f, as a column
+    var of_f = _numbers_given(made, f, numbers)
+    var state = 0
+    var slopes = 0
+    _apart(made, f.inputs[1], n, columns, state, slopes)
+    of_f[1] = state
+    var at = List[Int](length=len(f.nodes), fill=0)
+    made.write(f, record.floats, 0, of_f, List[Bool](length=len(f.nodes), fill=True), at)
+    var rate = made.shaped(_placed(f.answer, 0, of_f, at), n, 1)
+    # the parts of a gradient of g in all its numbers
+    var all = 1 + n + numbers
+    var first: List[Int] = [0]
+    var in_t = made.constant(all, 1, first)
+    var state_ones = List[Int]()
+    for i in range(n):  # small-loop(the states)
+        state_ones.append((1 + i) * n + i)
+    var in_y = made.constant(all, n, state_ones)
+    var number_ones = List[Int]()
+    if of_args:
+        for j in range(numbers):  # small-loop(the numbers of args)
+            number_ones.append((1 + n + j) * columns + (n if of_y0 else 0) + j)
+    var in_p = made.constant(all, columns, number_ones)
+    var of_g = _numbers_given(made, g, numbers)
+    of_g[1] = made.node(_RESHAPE_N, [state], _shape_ints(g.inputs[1]))
+    var turned: List[Float32] = [Float32(-1)]
+    var less = made.numbers([1, 1], turned)
+    var derived = RecordSlopes(events)
+    var gathered = -1
+    for e in range(ne):  # driver-loop: over the events (program building)
+        var row = derived.derived(e, 0, all, False, False)
+        var d = ProgramRecord(row.ints)
+        var direction = made.parameters(d, row.params)
+        var place = List[Int](length=len(d.nodes), fill=0)
+        made.write(d, row.floats, direction, of_g, List[Bool](length=len(d.nodes), fill=True), place)
+        var slope = made.shaped(_placed(d.answer, direction, of_g, place), 1, all)
+        var by_y = made.times(slope, in_y)
+        var moved = made.plus(made.times(by_y, slopes), made.times(slope, in_p))
+        var speed = made.plus(made.times(slope, in_t), made.times(by_y, rate))
+        var time = made.times(less, made.node(_DIV, [moved, speed], List[Int]()))  # (1, K)
+        var whole = made.plus(slopes, made.times(rate, time))  # (n, K)
+        var time_ones = List[Int]()
+        for k in range(columns):  # small-loop(the numbers the solution is differentiated in)
+            time_ones.append(k * total + e * each + k)
+        var state_places = List[Int]()
+        for k in range(n * columns):  # small-loop(the states by those numbers)
+            state_places.append(k * total + e * each + columns + k)
+        gathered = made.plus(gathered, made.times(time, made.constant(columns, total, time_ones)))
+        gathered = made.plus(gathered, made.times(made.shaped(whole, 1, n * columns), made.constant(n * columns, total, state_places)))
+    made.r.answer = made.node(_RESHAPE_N, [gathered], [0, total])
+    made.r.answer_dims = [total]
     return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())

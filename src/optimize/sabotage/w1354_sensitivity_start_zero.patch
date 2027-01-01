@@ -1,6 +1,6 @@
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -73,4 +73,4 @@
+@@ -86,4 +86,4 @@
      if of_y0:
          for i in range(n):  # admission: the identity
 -            start[n + i * columns + i] = Float32(1)

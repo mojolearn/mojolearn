@@ -1,6 +1,6 @@
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -78,3 +78,3 @@
+@@ -91,3 +91,3 @@
              start[i] = f5_singles(a[unsafe_offset=0])[unsafe_offset=i]
 -    var held = IvpHeld(lent != 0)
 +    var held = IvpHeld(False)  # SABOTAGE w1354-sensitivity-comes-home-gpu

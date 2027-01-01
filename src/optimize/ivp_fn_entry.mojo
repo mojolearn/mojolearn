@@ -197,11 +197,13 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
              own_given: String, mut notices: List[String], lent: Int = 0) raises -> IvpPlan:
     """`ivp_plan_of` of the program the call names."""
     var own_fun = GivenProgram(q[unsafe_offset=_I_FUN])
-    return ivp_plan_of(a, q, f, where, fun_name, t_last, own, own_given, notices, own_fun, lent)
+    var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
+    return ivp_plan_of(a, q, f, where, fun_name, t_last, own, own_given, notices, own_fun, own_events, lent)
 
 
 def ivp_plan_of(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,
-                own_given: String, mut notices: List[String], mut own_fun: GivenProgram, lent: Int) raises -> IvpPlan:
+                own_given: String, mut notices: List[String], mut own_fun: GivenProgram, mut own_events: GivenProgram,
+                lent: Int) raises -> IvpPlan:
     """The call read, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
     the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`. `own`: what
     only LSODA reads, `own_given` the names of what the caller gave of it. `lent`: IVP_LENT_*, the arrays on the device."""
@@ -276,7 +278,6 @@ def ivp_plan_of(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name
     # (optimize/asked_stepper.mojo), given args there: args lent on the device are read where they lie. Each program is looked
     # up here, once, and its plan taken below
     var jac_given = jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS
-    var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
     var own_jac = GivenProgram(q[unsafe_offset=_I_JAC] if jac_given else 0)
     if own_fun.asks() or own_events.asks() or own_jac.asks():
         asked.on = True

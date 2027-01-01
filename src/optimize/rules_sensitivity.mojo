@@ -94,4 +94,5 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
-    return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval, with rtol, atol and max_step given as numbers")
+    return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval, with rtol, atol and max_step given as numbers; "
+                  + "the events' fields have none")
