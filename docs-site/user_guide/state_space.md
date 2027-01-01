@@ -90,7 +90,7 @@ ekf = ml.ExtendedKalmanFilter(
 means, covariances = ekf.filter(np.array([[1.1], [0.8], [0.6]], dtype=np.float32))
 ```
 
-`UnscentedKalmanFilter` takes the same two arguments.
+`UnscentedKalmanFilter` takes the same two arguments. In a recording `ml.ops.Session` the answers of both carry gradients in the observations.
 
 ## Large states: an ensemble in place of a covariance
 
@@ -117,7 +117,7 @@ what it should answer, `forward` any program from parameters to answers. Every m
 last ensemble shows how well the data fix the parameters.
 
 In a recording `ml.ops.Session` these functions carry gradients in the observations, the first members, the covariances and the
-programs' extra numbers `args`.
+programs' extra numbers `args`; those of an inversion go through the step lengths that the misfits choose.
 
 ## Structural time series
 

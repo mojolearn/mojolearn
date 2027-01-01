@@ -30,4 +30,6 @@ with tempfile.TemporaryDirectory() as folder:
 
 spread = np.std(found.ensemble, axis=0)
 print("rate and capacity", np.round(found.x, 3).tolist(), "+-", np.round(spread, 3).tolist(), "after", int(found.nit), "iterations")
+# By the equation's own sensitivities at these times the measurements fix r to 0.0036 and K to 0.0077 (one standard deviation), and what was
+# known before pulls the answer 5e-5 off: 0.1 is more than ten deviations of either.
 assert np.abs(found.x - TRUE).max() < 0.1

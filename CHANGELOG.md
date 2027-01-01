@@ -11,7 +11,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   parameters without its derivative; and `EnsembleKalmanFilter`, which holds a model for both. The models are saved programs, evaluated at every
   member in one launch. All carry gradients in a recording Session.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
-  saved programs. The unscented filter's gradient reads the class's default `alpha` where none is given.
+  saved programs, whose answers carry gradients in the observations too.
 
 ### Options of the new modules
 

@@ -27,6 +27,7 @@ step comes home for it. G^-1 alone, for 'enkf', is Gauss and Jordan's eliminatio
 A MISSING OBSERVATION (a NaN in its row) has S = 0 and d = 0: W = I, and the members stand.
 
 LIFETIMES: the column and the programs' sessions belong to the entry's call. State: none."""
+from std.math import ceildiv
 from assimilation.programs import EnsembleProgram
 from assimilation.table import EnsembleTable, placed
 from assimilation.words import (
@@ -44,6 +45,8 @@ from optimize.word_given import WordGiven
 #: the words of one launch set of local analyses: more of them run as consecutive ranges, which change no word
 comptime _SPAN_WORDS = 1 << 24
 comptime _MOST_WORDS = 1 << 33
+#: the numbers one unit looks through for the largest
+comptime _PEAK_RUN = 4096
 #: the members' observations, whitened, may not stand so far apart that the trace of G is this many times its least eigenvalue: rounding, 1e-16 of the
 #: trace, would be no smaller than a thousandth of that eigenvalue, and the iteration for the root starts from the wrong side of 0 soon after
 comptime _MOST_SPREAD = 1.0e13
@@ -158,11 +161,11 @@ struct EnsembleRoots(Movable):
     var dt: Int
     var side: Int        # the run the last root stands in
 
-    def __init__(out self, mut room: EnsembleRoom, words: Int, matrices: Int, directed: Bool):
-        """For at most `words` numbers of matrices together, at most `matrices` of them or rows of one."""
+    def __init__(out self, mut room: EnsembleRoom, words: Int, matrices: Int, directed: Bool, most: Int):
+        """For at most `words` numbers of matrices together, at most `matrices` of them or rows of one; `most` numbers at once to be looked through."""
         var more = words if directed else 0
         self.sizes = room.take(matrices)
-        self.peak = room.take(1)
+        self.peak = room.take(1 + ceildiv(most, _PEAK_RUN))
         self.y = [room.take(words), room.take(words)]
         self.z = [room.take(words), room.take(words)]
         self.t = room.take(words)
@@ -176,8 +179,14 @@ struct EnsembleRoots(Movable):
         c.run[EC_TRACE](count, 0, 0, 2 * size, QuadArgs(src, size, self.sizes))
 
     def largest[C: WordColumn](self, mut c: C, at: Int, count: Int) raises -> Float64:
-        """The largest of `count` numbers, on the host: one number comes home."""
-        c.run[EC_PEAK](1, 0, 0, 2 * count, QuadArgs(at, count, self.peak))
+        """The largest of `count` numbers, on the host: one number comes home. More than a run of them are looked through side by side first."""
+        var runs = ceildiv(count, _PEAK_RUN)
+        var src = at
+        if runs > 1:
+            src = self.peak + 1
+            c.run[EC_PEAK](runs, 0, 0, 2 * _PEAK_RUN, QuadArgs(at, count, src, _PEAK_RUN))
+        var left = runs if runs > 1 else count
+        c.run[EC_PEAK](1, 0, 0, 2 * left, QuadArgs(src, left, self.peak, left))
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             lent_home_counted()
         var told = c.take(self.peak, 1)
@@ -375,7 +384,7 @@ struct EnsembleRun(Movable):
         self.later = self.room.take((t.steps if t.pulls else 2) * Q * N2 if t.smooth else 0)
         self.smoothed = self.room.take(B * t.steps * N * n if t.smooth else 0)
         self.means = self.room.take(B * (1 if t.inverts else t.steps) * n)
-        self.misfits = self.room.take(N if t.inverts else 0)
+        self.misfits = self.room.take(N + 1 if t.inverts else 0)  # (the members', and the mean's)
         self.judged = self.room.take(EJ_LEN * (1 if t.decides() else t.steps) if t.inverts else 0)
         self.beside = self.room.take(max(t.move.room(B * N), t.sight.room(B * N)))
         # (the largest matrices whose roots are taken: the analyses', R's and Q's)
@@ -387,7 +396,7 @@ struct EnsembleRun(Movable):
         if t.q_wide:
             words = max(words, n * n)
             matrices = max(matrices, n)
-        self.roots = EnsembleRoots(self.room, words, matrices, t.pulls)
+        self.roots = EnsembleRoots(self.room, words, matrices, t.pulls, max(matrices, max(n, m)))
         self.task = task^
         self.t_even_r = -1
         self.t_even_q = -1
@@ -766,8 +775,8 @@ def ensemble_judge_step[C: WordColumn](run: EnsembleRun, mut c: C, to: Int) rais
     """The members' misfits of the step whose whitened numbers stand, at run.misfits, and their EJ_* words, at `to`."""
     var N = run.task.size
     var m = run.task.m
-    c.run[EC_MISFIT](N, 0, 0, 4 * m, QuadArgs(run.st, run.dt, m, run.misfits))
-    c.run[EC_JUDGE](1, 0, 0, 2 * m + 4 * N, QuadArgs(run.misfits, N, run.dt, m, to))
+    c.run[EC_MISFIT](N + 1, 0, 0, 4 * m, QuadArgs(run.st, run.dt, m, run.misfits, N))
+    c.run[EC_JUDGE](1, 0, 0, 4 * N, QuadArgs(run.misfits, N, 0, m, to))
 
 
 def ensemble_told[C: WordColumn](run: EnsembleRun, mut c: C, count: Int) raises -> List[Float64]:

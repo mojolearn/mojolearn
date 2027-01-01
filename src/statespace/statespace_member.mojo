@@ -105,6 +105,8 @@ from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
+from core.settings_path_words import SETTINGS_IMPORT_CONTENT_BLOCK
+from core.sha256 import Sha256
 from core.cluster_member_words import (
     member_words_take_f32, member_words_f32_slots, member_words_take_text, member_words_byte_slots,
 )
@@ -309,11 +311,13 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     # the extended and unscented filters' own models: the paths of transition_functions and observation_functions ("": None)
     var moves: String
     var sees: String
+    var content: List[UInt8]  # SETTINGS_IMPORT_CONTENT_BLOCK: what stands for the two paths in the state's digest (`_programs_digest`)
 
     def __init__(out self):
         self.left = List[ArcPointer[MemberLeft]]()
         self.moves = String("")
         self.sees = String("")
+        self.content = List[UInt8]()
         self.spec = List[Float32]()
         self.regressors = List[Float32]()
         self.labels = List[UInt8]()
@@ -369,7 +373,7 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
 # V8: StatespaceMemberSlot gained spec, regressors and labels
 # V9 (lane w1180): StatespaceMemberSlot gained left
 # V10 (lane w1289d): StatespaceMemberSlot gained par_cov and par_se
-# V11 (lane S3): StatespaceMemberSlot gained moves and sees
+# V11 (lane S3): StatespaceMemberSlot gained moves, sees and content
 comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV11", 11, "state-space", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -404,6 +408,28 @@ def _base_words(kind: Int) -> Int:
     return SS_WORDS_UC
 
 
+def _programs_digest(moves: String, sees: String) -> List[UInt8]:
+    """64 hex digits that name what a filter's own programs compute, wherever their files lie: the SHA-256 of the two as they
+    are lowered, one behind the other. Empty where a file is not read or not lowered: the call that runs the filter refuses it in
+    the lowering's words, and the state has no digest. Once a construction of a filter that is given programs."""
+    var made = List[UInt8]()
+    try:
+        var hasher = Sha256()
+        var paths: List[String] = [moves, sees]
+        for k in range(2):  # small-loop(the two programs)
+            if paths[k].byte_length() == 0:
+                hasher.update_text(String("None"))
+                continue
+            var plan = um_lower_file(paths[k])
+            hasher.update(Int(plan.unsafe_ptr()), 4 * len(plan))
+            _ = len(plan)
+        var text = hasher.hexdigest()
+        made.extend(text.as_bytes())
+    except:
+        pass
+    return made^
+
+
 def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
     """A slot from the NEW words: the estimator words and each matrix (its header, then its float32 data from the
     cursor), once per construction."""
@@ -433,6 +459,8 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a state-space member's program paths end before their bytes")
         slot.moves = member_words_take_text(Int(words), cursor, moves)
         slot.sees = member_words_take_text(Int(words), second, sees)
+        if moves > 0 or sees > 0:
+            slot.content = _programs_digest(slot.moves, slot.sees)
         cursor = after
     for h in range(len(heads)):  # small-loop(the model arrays: at most eight)
         var at = heads[h]
@@ -2140,6 +2168,11 @@ def _x_uc_complete(slot: _SlotPtr) -> Bool:
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one kept block; the slot owns the words until this state's next call or free."""
+    if (slot[].kind == SS_MEMBER_EKF or slot[].kind == SS_MEMBER_UKF) and call[].block == SETTINGS_IMPORT_CONTENT_BLOCK:
+        # the digest of a filter's own programs, taken at NEW (0 x 0 for the built-in models); by name, and before any call
+        call[].dst = MemberMatrix(Int(slot[].content.unsafe_ptr()), 1 if len(slot[].content) > 0 else 0, len(slot[].content), MEMBER_U8)
+        call[].out_cols = 1
+        return
     if not slot[].has_result:
         if slot[].kind == SS_MEMBER_UC:
             raise Error("NotFittedError: This UnobservedComponents instance is not fitted yet. Call 'fit' with "

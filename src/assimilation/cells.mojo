@@ -189,16 +189,17 @@ def ensemble_root_end[ROOT: Bool](u: Int, a: QuadArgs, w: WordP):
 
 
 @always_inline
-def ensemble_peak(a: QuadArgs, w: WordP):
-    """EC_PEAK. The largest of i1 numbers from i0 on, to i2; a number that is no number is the answer."""
-    var most = w[unsafe_offset=a.i0]
-    for k in range(1, a.i1):  # (one number a matrix, or a row)
+def ensemble_peak(u: Int, a: QuadArgs, w: WordP):
+    """EC_PEAK. The largest of run u, of i3 numbers, of i1 numbers from i0 on, to i2 + u; a number that is no number is the answer."""
+    var first = u * a.i3
+    var most = w[unsafe_offset=a.i0 + first]
+    for k in range(first + 1, min(first + a.i3, a.i1)):  # (one number a matrix, or a row)
         var x = w[unsafe_offset=a.i0 + k]
         if disnan(x) or dgt(x, most):
             most = x
         if disnan(most):
             break
-    w[unsafe_offset=a.i2] = most
+    w[unsafe_offset=a.i2 + u] = most
 
 
 @always_inline
@@ -416,22 +417,22 @@ def ensemble_taper(u: Int, a: QuadArgs, w: WordP):
 
 @always_inline
 def ensemble_misfit(i: Int, a: QuadArgs, w: WordP):
-    """EC_MISFIT. Member i's data misfit, half the square of its whitened residual. i0 the deviations, i1 the mean's residual, i2 m, i3 dst."""
+    """EC_MISFIT. Member i's data misfit, half the square of its whitened residual; behind the i4 members' the mean's own. i0 the deviations, i1 the mean's
+    residual, i2 m, i3 dst."""
     var total = D64_ZERO
     for k in range(a.i2):  # the observations
-        var r = dsub(w[unsafe_offset=a.i1 + k], w[unsafe_offset=a.i0 + i * a.i2 + k])
+        var r = w[unsafe_offset=a.i1 + k]
+        if i < a.i4:
+            r = dsub(r, w[unsafe_offset=a.i0 + i * a.i2 + k])
         total = dfma(r, r, total)
     w[unsafe_offset=a.i3 + i] = dmul(D64_HALF, total)
 
 
 @always_inline
 def ensemble_judge(a: QuadArgs, w: WordP):
-    """EC_JUDGE. EJ_* of the members' misfits. i0 the misfits, i1 N, i2 the mean's residual, i3 m, i4 dst."""
+    """EC_JUDGE. EJ_* of the members' misfits and of the mean's, which stands behind them. i0 the misfits, i1 N, i3 m, i4 dst."""
+    w[unsafe_offset=a.i4 + EJ_MEAN] = ddiv(dmul(D64_TWO, w[unsafe_offset=a.i0 + a.i1]), dfrom_int(a.i3))
     var total = D64_ZERO
-    for k in range(a.i3):  # the observations
-        total = dfma(w[unsafe_offset=a.i2 + k], w[unsafe_offset=a.i2 + k], total)
-    w[unsafe_offset=a.i4 + EJ_MEAN] = ddiv(total, dfrom_int(a.i3))
-    total = D64_ZERO
     for i in range(a.i1):  # the members
         total = dadd(total, w[unsafe_offset=a.i0 + i])
     var mean = ddiv(total, dfrom_int(a.i1))
@@ -524,7 +525,7 @@ struct EnsembleBody(WordBody):
         elif CELL == EC_ROOT_END:
             ensemble_root_end[KIND == 1](u, a, words)
         elif CELL == EC_PEAK:
-            ensemble_peak(a, words)
+            ensemble_peak(u, a, words)
         elif CELL == EC_RESIDUE:
             ensemble_residue[KIND == 1](u, a, words)
         elif CELL == EC_SWEEP:
