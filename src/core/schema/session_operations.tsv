@@ -83,7 +83,7 @@ sort	182	input=*	same;indices=same
 argsort	181	input=*	same
 # ---- products
 matmul	38,1	input=*;other=*	matmul
-linear	19	input=[...,i];weight=[o,i];bias=[*o]	[...,o]
+linear	19	input=[...,i];weight=[o,i];bias=[*o]	weighted
 outer	4	input=*;vec2=*	outer
 einsum	38	operands=*	einsum
 small_mlp	88	input=[*t];weight1=[h,i];bias1=[*h];weight2=[o,h];bias2=[*o]	[t / i,o]

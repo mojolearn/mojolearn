@@ -6,6 +6,7 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   same        the first tensor's
   broadcast   all of them, aligned at their last axes, a length of 1 stretched
   matmul      a product of matrices; a tensor of one axis is a row on the left and a column on the right; transpose_a, transpose_b
+  weighted    the first tensor's, its last axis as long as the second, a linear map's weight, has rows; of one axis it is one row, (1, o)
   outer       the two counts
   transpose   the axes a and b exchanged, the last two by default
   permute     the axes in the order dims
@@ -19,6 +20,11 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   reduce_one  the same of one axis; of a tensor of that axis alone, one number in an axis of its own
   alike       the first tensor's, which every other must have
   items       each tensor holds one number or as many as the largest: the first's that holds as many, (1,) where each is a number
+  each_matrix  the first tensor's axes before its last two: a number for each matrix of a stack
+  convolved   of two tensors of one count of axes, each axis by mode: 'full' n1 + n2 - 1, 'same' n1, 'valid' the longer less the shorter and
+              one. Under 'valid' one of the two covers the other on every axis
+  convolved_axes  the same along axes, every one by default; on another the two are paired, a length of 1 stretched, which 'valid' does not
+              count either
   one_or_alike  each tensor holds one number, or has the one shape of every other that holds more: that shape
   along       the first tensor's, its axis dim (axis) as long as the number m, num, N or n of the call says, or as it is where that is None
   loss        one number, as a tensor of 1 by 1; with reduction='none' a number for each of the input, whose shape the target must have
@@ -627,6 +633,40 @@ def _one_or_alike(given: List[List[Int]]) raises -> List[Int]:
     return given[most if most >= 0 else first].copy()
 
 
+def _convolved_shape(one: List[Int], two: List[Int], call: CallNumbers, by_axes: Bool) raises -> List[Int]:
+    """convolved (signal/fn_entry.mojo, signal.convolve) and, `by_axes`, convolved_axes (signal/spectral_fn.mojo `convolve_spectra`): that
+    one stretches an axis of length 1 whether axes names it or not, which every mode's count says too."""
+    var rank = len(one)
+    if len(two) != rank:
+        raise Error("the two must have one count of axes, and are " + shape_text(one) + " and " + shape_text(two))
+    var mode = call.word("mode")
+    var chosen = List[Bool](length=rank, fill=not call.given("axes"))
+    var axes = call.wholes("axes")
+    for k in range(len(axes)):  # small-loop(the convolved axes)
+        chosen[_axis(axes[k], rank)] = True
+    var left = List[Int]()
+    var covers = True
+    var covered = True
+    for k in range(rank):  # small-loop(a shape's axes)
+        var longer = max(one[k], two[k])
+        var shorter = min(one[k], two[k])
+        if not chosen[k] and longer != shorter and shorter != 1:
+            raise Error("axis " + String(k) + " is not convolved, and the two are " + String(one[k]) + " and " + String(two[k]) + " long on it")
+        if chosen[k] and (shorter != 1 or not by_axes):
+            covers = covers and one[k] >= two[k]
+            covered = covered and two[k] >= one[k]
+        if mode == "same":
+            left.append(one[k])
+        elif not chosen[k]:
+            left.append(longer)
+        else:
+            left.append(longer - shorter + 1 if mode == "valid" else longer + shorter - 1)
+    if mode == "valid" and not covers and not covered:
+        raise Error("for mode='valid' one must be at least as long as the other on every axis, and they are " + shape_text(one) + " and "
+                    + shape_text(two))
+    return left^
+
+
 def _lengthened(dims: List[Int], call: CallNumbers) raises -> List[Int]:
     """along: the axis dim as long as the call's m, num, N or n, the first of them that it gives."""
     var left = dims.copy()
@@ -672,6 +712,13 @@ def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: 
         return _one_or_alike(given)
     if rule == "along":
         return _lengthened(given[0], call)
+    if count > 1 and (rule == "convolved" or rule == "convolved_axes"):
+        return _convolved_shape(given[0], given[1], call, rule == "convolved_axes")
+    if rule == "each_matrix" and len(given[0]) > 1:
+        var dims = given[0].copy()
+        _ = dims.pop()
+        _ = dims.pop()
+        return dims^
     if rule == "pad":
         return _padded(given[0], call)
     if rule == "flatten":
@@ -739,6 +786,12 @@ def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]
         if json_kind(plan, json_member(plan, values, "transpose_b")) == JSON_TRUE:
             right = _turned(right)
         return _product(left, right)
+    if rule == "weighted" and len(given) > 1 and len(given[0]) > 0 and len(given[1]) == 2:
+        var dims = given[0].copy()
+        if len(dims) == 1:
+            dims.insert(0, 1)
+        dims[len(dims) - 1] = given[1][0]
+        return dims^
     if rule == "outer" and len(given) == 2:
         var counts: List[Int] = [_count(given[0]), _count(given[1])]
         return counts^

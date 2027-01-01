@@ -301,6 +301,8 @@ def check_rules() raises:
     _shaped(String("matmul"), String("{}"), row, b, String("(2,)"))
     _shaped(String("matmul"), String('{"transpose_a": true}'), b, b, String("(2, 2)"))
     _shaped(String("matmul"), String("{}"), a, a, String("the first has 3 columns and the second 5 rows"))
+    _shaped(String("weighted"), String("{}"), stack, a, String("(4, 1, 5, 5)"))  # (a weight of 5 rows, 3 inputs)
+    _shaped(String("weighted"), String("{}"), row, a, String("(1, 5)"))
     _shaped(String("outer"), String("{}"), row, b, String("(3, 6)"))
     _shaped(String("transpose"), String("{}"), stack, none, String("(4, 1, 3, 5)"))
     _shaped(String("transpose"), String('{"a": 0, "b": 2}'), stack, none, String("(5, 1, 4, 3)"))
@@ -341,6 +343,15 @@ def check_rules_of_the_call() raises:
     var one: List[Int] = [1, 1]
     _shaped(String("items"), String("{}"), one, a, String("(5, 3)"))  # (one number beside fifteen)
     _shaped(String("items"), String("{}"), row, a, String("a tensor has 3 numbers where the others have 15"))
+    _shaped(String("each_matrix"), String("{}"), stack, none, String("(4, 1)"))
+    _shaped(String("convolved"), String('{"mode": "full"}'), a, b, String("(7, 4)"))  # (5 + 3 - 1 and 3 + 2 - 1)
+    _shaped(String("convolved"), String('{"mode": "same"}'), b, a, String("(3, 2)"))
+    _shaped(String("convolved"), String('{"mode": "valid"}'), b, a, String("(3, 2)"))  # (5 - 3 + 1 and 3 - 2 + 1)
+    _shaped(String("convolved_axes"), String('{"mode": "full", "axes": [0]}'), a, b, String("axis 1 is not convolved"))
+    var flat: List[Int] = [1, 9]
+    _shaped(String("convolved"), String('{"mode": "valid"}'), a, flat, String("for mode='valid' one must be at least as long"))
+    _shaped(String("convolved_axes"), String('{"mode": "valid"}'), a, flat, String("(5, 7)"))  # (the axis of 1 is stretched; 9 - 3 + 1)
+    _shaped(String("convolved"), String('{"mode": "full"}'), a, row, String("the two must have one count of axes"))
     var other: List[Int] = [9, 3]
     _shaped(String("reduce_all"), String('{"axis": 0}'), a, other, String("(3,)"))  # (samples of 5 and of 9)
     _shaped(String("reduce_all"), String('{"axis": 1, "keepdims": true}'), a, row, String("(5, 1)"))  # (row is read as (1, 3))

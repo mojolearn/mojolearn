@@ -110,6 +110,7 @@ SHAPE_WORDS = (
     ("same", "rule", "The first array's shape."),
     ("broadcast", "rule", "The arrays' shapes aligned at their last axes; a length of 1 stretches."),
     ("matmul", "rule", "A product of matrices, as numpy.matmul: the last axis of the first has the length of the last but one of the second."),
+    ("weighted", "rule", "The first array's shape, its last axis as long as the weight has rows; an input of one axis is one row: (1, o)."),
     ("outer", "rule", "Two axes: the count of each array."),
     ("transpose", "rule", "The axes a and b exchanged."),
     ("permute", "rule", "The axes in the order of dims."),
@@ -125,6 +126,10 @@ SHAPE_WORDS = (
     ("reduce_one", "rule", "Without the axis dim, an axis of 1 in its place under keepdim; of an array of one axis, one axis of 1."),
     ("alike", "rule", "The first array's shape, which every other must have."),
     ("items", "rule", "Each array holds one number or as many as the largest: the shape of the first that holds as many, (1,) where all are numbers."),
+    ("each_matrix", "rule", "The first array's axes before its last two: one number for one matrix."),
+    ("convolved", "rule", "Two arrays of one count of axes, each axis by mode: 'full' n1 + n2 - 1, 'same' n1, 'valid' the longer less the shorter "
+     "and one, where one of the two must be as long as the other on every axis."),
+    ("convolved_axes", "rule", "The same along axes, every one where that is None; on another axis the two have one length, or one of them 1."),
     ("one_or_alike", "rule", "Each array holds one number, or has the one shape of every other that holds more: that shape. They do not broadcast."),
     ("along", "rule", "The first array's shape, its axis dim (axis) as long as the call's m, num, N or n, or as it is where that is None."),
     ("loss", "rule", "1 by 1; under reduction='none' the input's shape. The target has the input's shape."),

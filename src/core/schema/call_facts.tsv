@@ -1412,8 +1412,8 @@ signal.online_changepoint_detection	->R	shape	[n + 1,n + 1]	signal/fn_entry.mojo
 signal.online_changepoint_detection	->maxes	shape	[n + 1]	signal/fn_entry.mojo	var maxes = _out(a, 1, [n + 1])
 signal.online_changepoint_detection	data	shape	[n] or [n,1]	signal/fn_entry.mojo	online_changepoint_detection: data must be one-dimensional
 signal.detrend	->ret	shape_of	data	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
-signal.convolve	->out	undecided	in1's shape, or under mode='full' and 'valid' each axis by the two lengths	signal/fn_entry.mojo	var y = _out(a, 0, out_dims.copy())
-signal.correlate	->out	undecided	in1's shape, or under mode='full' and 'valid' each axis by the two lengths	signal/fn_entry.mojo	var y = _out(a, 0, out_dims.copy())
+signal.convolve	->out	rule	convolved	signal/fn_entry.mojo	var y = _out(a, 0, out_dims.copy())
+signal.correlate	->out	rule	convolved	signal/fn_entry.mojo	var y = _out(a, 0, out_dims.copy())
 signal.zpk2tf	z	shape	[] or [nz] or [rows,nz]	signal/fn_entry.mojo	zpk2tf: z is 1-D (or 2-D: one set of zeros per row) and p 1-D, got
 signal.zpk2tf	p	shape	[] or [np]	signal/fn_entry.mojo	zpk2tf: z is 1-D (or 2-D: one set of zeros per row) and p 1-D, got
 signal.zpk2tf	->b	shape	[nz + 1] or [rows,nz + 1]	signal/fn_entry.mojo	b_shape.append(nz + 1)
@@ -1424,12 +1424,8 @@ signal.zpk2sos	->sos	shape	[s,6]	signal/fn_entry.mojo	_out(a, 0, [nsec, 6])
 signal.sos2tf	->b	shape	[lb]	signal/fn_entry.mojo	_out(a, which, [length])
 signal.sos2tf	->a	shape	[la]	signal/fn_entry.mojo	_out(a, which, [length])
 # ---- signal, the transforms, the peaks and the responses of systems (src/signal/more_fn_entry.mojo)
-signal.fftconvolve	in1	undecided	any shape of as many axes as in2's; along an axis that is not convolved the two have one length, or one of them 1	signal/spectral_fn.mojo	in1 and in2 should have the same dimensionality
-signal.fftconvolve	in2	undecided	any shape of as many axes as in1's; along an axis that is not convolved the two have one length, or one of them 1	signal/spectral_fn.mojo	ValueError: incompatible shapes for in1 and in2:
-signal.fftconvolve	->out	undecided	by mode, on each convolved axis: 'full' n1 + n2 - 1, 'same' n1, 'valid' n1 - n2 + 1; on any other the longer of the two	signal/spectral_fn.mojo	one.kept = one.s1 - one.s2 + 1
-signal.oaconvolve	in1	undecided	any shape of as many axes as in2's; along an axis that is not convolved the two have one length, or one of them 1	signal/spectral_fn.mojo	in1 and in2 should have the same dimensionality
-signal.oaconvolve	in2	undecided	any shape of as many axes as in1's; along an axis that is not convolved the two have one length, or one of them 1	signal/spectral_fn.mojo	ValueError: incompatible shapes for in1 and in2:
-signal.oaconvolve	->out	undecided	by mode, on each convolved axis: 'full' n1 + n2 - 1, 'same' n1, 'valid' n1 - n2 + 1; on any other the longer of the two	signal/spectral_fn.mojo	one.kept = one.s1 - one.s2 + 1
+signal.fftconvolve	->out	rule	convolved_axes	signal/spectral_fn.mojo	one.kept = one.s1 - one.s2 + 1
+signal.oaconvolve	->out	rule	convolved_axes	signal/spectral_fn.mojo	one.kept = one.s1 - one.s2 + 1
 signal.deconvolve	signal	shape	[] or [n]	signal/more_fn_entry.mojo	Parameter signal must be non-empty 1d array, but its shape is
 signal.deconvolve	divisor	shape	[] or [d]	signal/more_fn_entry.mojo	Parameter divisor must be non-empty 1d array, but its shape is
 signal.deconvolve	->quotient	undecided	len(signal) - len(divisor) + 1 numbers, none where the divisor is the longer	signal/more_fn_entry.mojo	var count = max(n - d + 1, 0)
@@ -1624,11 +1620,11 @@ signal.group_delay	->gd	shape	[frequencies]	signal/samples_fn_entry.mojo	var gd 
 signal.con*2d	in1	shape	[r1,c1]	signal/samples_fn_entry.mojo	 inputs must both be 2-D arrays
 signal.con*2d	in2	shape	[r2,c2]	signal/samples_fn_entry.mojo	 inputs must both be 2-D arrays
 signal.con*2d	fillvalue	shape	[*1]	signal/samples_fn_entry.mojo	: fillvalue must be one number, got shape
-signal.con*2d	->out	undecided	by mode, on each axis: 'full' n1 + n2 - 1, 'same' n1, 'valid' the longer less the shorter and one	signal/samples_fn_entry.mojo	var shape: List[Int] = [rows, cols]
+signal.con*2d	->out	rule	convolved	signal/samples_fn_entry.mojo	var shape: List[Int] = [rows, cols]
 signal.cor*2d	in1	shape	[r1,c1]	signal/samples_fn_entry.mojo	 inputs must both be 2-D arrays
 signal.cor*2d	in2	shape	[r2,c2]	signal/samples_fn_entry.mojo	 inputs must both be 2-D arrays
 signal.cor*2d	fillvalue	shape	[*1]	signal/samples_fn_entry.mojo	: fillvalue must be one number, got shape
-signal.cor*2d	->out	undecided	by mode, on each axis: 'full' n1 + n2 - 1, 'same' n1, 'valid' the longer less the shorter and one	signal/samples_fn_entry.mojo	var shape: List[Int] = [rows, cols]
+signal.cor*2d	->out	rule	convolved	signal/samples_fn_entry.mojo	var shape: List[Int] = [rows, cols]
 signal.correlation_lags	->lags	undecided	as many as correlate of two such lengths answers under that mode	signal/samples_fn_entry.mojo	put_i64(r, 0, lags, [count])
 signal.correlation_lags	in1_len	minimum	0	signal/samples_fn_entry.mojo	mojolearn.signal.correlation_lags: the lengths must not be negative
 signal.correlation_lags	in2_len	minimum	0	signal/samples_fn_entry.mojo	mojolearn.signal.correlation_lags: the lengths must not be negative
@@ -2909,13 +2905,13 @@ linalg.tanhm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: ex
 linalg.tanhm	->tanhm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
 linalg.funm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
 linalg.funm	->funm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
-linalg.funm	->errest	undecided	A's axes before its last two: one number for one matrix	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("errest"), batch, words)
+linalg.funm	->errest	rule	each_matrix	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("errest"), batch, words)
 linalg.expm_frechet	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	expected A to be a square matrix
 linalg.expm_frechet	E	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	expected A and E to be the same shape
 linalg.expm_frechet	->expm_A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("expm_A"), batch, n, n, exps)
 linalg.expm_frechet	->expm_frechet_AE	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
 linalg.expm_cond	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected a square matrix
-linalg.expm_cond	->kappa	undecided	A's axes before its last two: one number for one matrix	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("kappa"), batch, kappa)
+linalg.expm_cond	->kappa	rule	each_matrix	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("kappa"), batch, kappa)
 linalg.solve_sylvester	a	shape	[...,m,m]	decomposition/matrix_fn_entry.mojo	ValueError: expected square matrix
 linalg.solve_sylvester	b	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square matrix
 linalg.solve_sylvester	q	shape	[...,m,n]	decomposition/matrix_fn_entry.mojo	mojolearn.linalg.solve_sylvester: q must be (
@@ -2957,7 +2953,7 @@ linalg.rq	->R	shape	[...,m,k]	decomposition/matrix_fn_entry.mojo	mx_field(a, Str
 linalg.rq	->Q	shape	[...,k,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("Q"), batch, k, n, qs)
 linalg.pinvh	a	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	expected square \"a\" matrix
 linalg.pinvh	->B	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("B"), batch, n, n, parts)
-linalg.pinvh	->rank	undecided	a's axes before its last two: one number for one matrix	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("rank"), FN_I64, batch, ranks^)
+linalg.pinvh	->rank	rule	each_matrix	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("rank"), FN_I64, batch, ranks^)
 linalg.subspace_angles	A	shape	[...,m,p]	decomposition/matrix_fn_entry.mojo	A and B must have the same number of rows, got
 linalg.subspace_angles	B	shape	[...,m,q]	decomposition/matrix_fn_entry.mojo	A and B must have the same number of rows, got
 linalg.subspace_angles	->theta	shape	[...,angles]	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("theta"), _joined(batch, [width]), words)
