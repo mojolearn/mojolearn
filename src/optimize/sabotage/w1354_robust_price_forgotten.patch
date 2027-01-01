@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_robust.mojo b/optimize/rules_robust.mojo
 --- a/optimize/rules_robust.mojo
 +++ b/optimize/rules_robust.mojo
-@@ -315,3 +315,3 @@
+@@ -398,3 +398,3 @@
      if ruled:
 -        made = s.p.sub(made, s.p.sum(s.p.mul(g_side.weights, g_side.moving), [0]))
 +        made = s.p.sub(made, s.p.sum(s.p.mul(g_side.weights, s.hold(g_side.moving)), [0]))  # SABOTAGE (w1354-robust-price-forgotten)

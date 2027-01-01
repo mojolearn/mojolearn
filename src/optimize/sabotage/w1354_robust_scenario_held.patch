@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_robust.mojo b/optimize/rules_robust.mojo
 --- a/optimize/rules_robust.mojo
 +++ b/optimize/rules_robust.mojo
-@@ -195,3 +195,3 @@
+@@ -251,3 +251,3 @@
      var side = s.p.reshape(found, [n, 1])
 -    var points = s.p.join([_spread(s.p, s.p.reshape(found, [1, n]), [count, n]), scenarios], 1)
 +    var points = s.p.join([_spread(s.p, s.p.reshape(found, [1, n]), [count, n]), s.hold(scenarios)], 1)  # SABOTAGE (w1354-robust-scenario-held)

@@ -44,7 +44,10 @@ from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_asked_unit, root_unit
 from optimize.free_asked_body import free_asked_unit  # lane w1254
-from optimize.robust_body import robust_member_unit, robust_scan_unit  # lane w1432
+from optimize.robust_body import (  # lane w1432
+    robust_bin_sum_unit, robust_bin_unit, robust_cross_unit, robust_fold_unit, robust_member_unit, robust_near_unit, robust_part_unit,
+    robust_scan_unit, robust_value_unit, robust_weigh_unit,
+)
 from optimize.rules_body import rules_asked_unit, rules_start_unit, rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.start_test_body import start_test_unit  # lane w1332
@@ -217,6 +220,15 @@ comptime SU_START_TEST = 214
 #: lane w1432: minimize_robust's scenarios at a solution: every one of them, and the ones named (optimize/robust_body.mojo)
 comptime SU_ROBUST_SCAN = 215
 comptime SU_ROBUST_MEMBER = 216
+#: and the sums over all of them (a mean, a tail of more than a solve has rows for)
+comptime SU_ROBUST_VALUE = 217
+comptime SU_ROBUST_BIN = 218
+comptime SU_ROBUST_BIN_SUM = 219
+comptime SU_ROBUST_WEIGH = 220
+comptime SU_ROBUST_NEAR = 221
+comptime SU_ROBUST_CROSS = 222
+comptime SU_ROBUST_PART = 223
+comptime SU_ROBUST_FOLD = 224
 #: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
 #: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
 comptime SU_ROOT_ASKED = 1024
@@ -479,6 +491,22 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         robust_scan_unit(t, a, q, s, ws)
     elif OP == SU_ROBUST_MEMBER:
         robust_member_unit(t, a, q, s, ws)
+    elif OP == SU_ROBUST_VALUE:
+        robust_value_unit(t, a, q, s, ws)
+    elif OP == SU_ROBUST_BIN:
+        robust_bin_unit(t, q, s)
+    elif OP == SU_ROBUST_BIN_SUM:
+        robust_bin_sum_unit(t, q, s)
+    elif OP == SU_ROBUST_WEIGH:
+        robust_weigh_unit(t, q, s)
+    elif OP == SU_ROBUST_NEAR:
+        robust_near_unit(t, q, s)
+    elif OP == SU_ROBUST_CROSS:
+        robust_cross_unit(t, q, s)
+    elif OP == SU_ROBUST_PART:
+        robust_part_unit(t, a, q, s, ws)
+    elif OP == SU_ROBUST_FOLD:
+        robust_fold_unit(t, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
         root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:

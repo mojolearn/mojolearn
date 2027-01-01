@@ -85,9 +85,13 @@ struct AskedObjective(Movable):
     #: minimize's hessp beside it (audit w1408; "": none): where the program q(x, p, args) was saved, which the rounds run
     #: for the Hessian's products in the place of the objective's own second derivative (optimize/asked_search.mojo)
     var product: String
+    #: the caller of the rounds answers its evaluations itself (lane w1432: a sum over scenarios, optimize/robust_rounds.mojo): it has no
+    #: program, and no replay is opened for it
+    var own: Bool
 
     def __init__(out self):
         self.on = False
+        self.own = False
         self.product = String("")
         self.path = String("")
         self.inputs = List[Int]()

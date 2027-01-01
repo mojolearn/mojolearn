@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_robust.mojo b/optimize/rules_robust.mojo
 --- a/optimize/rules_robust.mojo
 +++ b/optimize/rules_robust.mojo
-@@ -319,3 +319,3 @@
+@@ -402,3 +402,3 @@
          var by_low = s.p.mul(s.hold(up), bounds.low_step)
 -        var by_high = s.p.mul(s.hold(s.p.sub(push, up)), bounds.high_step)
 +        var by_high = s.p.mul(s.hold(up), bounds.high_step)  # SABOTAGE (w1396-robust-bound-unpriced)

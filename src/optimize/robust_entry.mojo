@@ -9,7 +9,8 @@ number or n); ints 56 the dtype word of x0, which a session may lend on the devi
 74 maxiter; floats 0 level, 1 chance, 2 tol.
 THE ANSWER: x, where x0 lies, and minimize's fun (the measure's value), status, success, message, nit and nfev.
 OF MORE THAN ROBUST_MOST SCENARIOS (lane w1432) the rows are written for a set of them that grows until the solution breaks none of the others
-(optimize/robust_sets.mojo): several solves, each from the last one's solution, whose iterations are counted together. An x0 on the device comes home for it.
+(optimize/robust_sets.mojo): several solves, each from the last one's solution, whose iterations are counted together. A mean, and a tail of more scenarios
+than a set holds, are sums that the solve asks of every scenario side by side (optimize/robust_rounds.mojo THE WHOLE CALL). An x0 on the device comes home.
 
 CARE: once a call; the scenarios and args are constants of the programs and are read on the host. State: none. Unsafe memory operations: none but the
 family's typed views of lent addresses."""
@@ -28,13 +29,15 @@ from optimize.fn_shared import opt_mint_noted, opt_objective_record, opt_put, op
 from optimize.lent_parts import I_DTYPE, LentParts
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.robust_program import (
-    ROBUST_ALL_MOST, ROBUST_CVAR, ROBUST_EXPECTATION, ROBUST_MEAN_MOST, ROBUST_MOST, RobustLayout, robust_checked, robust_objective, robust_rules,
+    ROBUST_ALL_MOST, ROBUST_CVAR, ROBUST_EXPECTATION, ROBUST_MOST, ROBUST_PARTED, ROBUST_ROWS, ROBUST_SUMMED, RobustLayout, robust_checked,
+    robust_objective, robust_rules,
 )
-from optimize.robust_sets import ROBUST_ROUNDS, RobustSets, robust_tail
+from optimize.robust_rounds import ROBUST_PARTS, RobustAsked, RobustFound, robust_rounds
+from optimize.robust_sets import ROBUST_ROUNDS, RobustSets, robust_near
 from optimize.row_answers import RowAnswers
 from optimize.rules_body import rules_row
 from optimize.rules_fn_run import RuledProblem, ruled_run, ruled_told
-from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_MAXITER, MIN_SUCCESS
+from optimize.words import MI_ITER, MI_NFEV, MIN_MAXITER, MIN_SUCCESS
 from usermodel.lower import UmRecord
 
 comptime OPTIMIZE_FN_ROBUST = 33
@@ -83,9 +86,6 @@ def robust_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x "
                     + "and one scenario")
     var measure = q[unsafe_offset=_I_MEASURE]
-    if measure == ROBUST_EXPECTATION and s_shape[0] > ROBUST_MEAN_MOST:
-        raise Error("ValueError: " + where + ": measure 'expectation' writes the function once for every scenario, and takes at most "
-                    + String(ROBUST_MEAN_MOST) + "; got " + String(s_shape[0]) + ": give a sample of them")
     var level = f[unsafe_offset=0]
     var chance = f[unsafe_offset=1]
     if measure == ROBUST_CVAR and not (level >= 0.0 and level < 1.0):
@@ -110,60 +110,96 @@ def robust_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if has_rule:
         robust_checked(rule, String("constraint"), n, s_shape[1], numbers, where)
     var there = on_device(q[unsafe_offset=I_DTYPE])
-    if count <= ROBUST_MOST or (measure == ROBUST_EXPECTATION and not has_rule):
-        var at = RobustLayout(n, count, count, count, measure, has_rule, chance)
+    if count <= ROBUST_MOST:
+        var at = RobustLayout(n, count, count, count, measure, has_rule, chance, ROBUST_ROWS, ROBUST_ROWS)
         var plan = List[Float32]()
         var rules = List[Float32]()
         var p = _problem(a, q, f, at, objective, rule, has_rule, scenarios, scenarios, args, plan, rules)
         var starts = List[Float32](length=at.count, fill=Float32(0))
-        _ = _solved(a, p, at, starts^, True, there, plan, rules, x_shape, result)
+        _solved(a, p, at, starts^, there, plan, rules, x_shape, result)
         return
-    # MORE SCENARIOS THAN A SOLVE HAS ROWS (optimize/robust_sets.mojo): a set of them, and as many solves as it takes
-    var tail_f = robust_tail((1.0 - level) * Float64(count), count, String("measure 'cvar'"), where) if measure == ROBUST_CVAR else 0
-    var tail_g = robust_tail(chance * Float64(count), count, String("chance"), where) if has_rule and chance > 0.0 else 0
+    # MORE SCENARIOS THAN A SOLVE HAS ROWS (optimize/robust_rounds.mojo THE WHOLE CALL)
     var x = lent_home(a[unsafe_offset=0], n) if there else f5_lent[DType.float32](a[unsafe_offset=0], n)
     _finite(x, String("x0"))
-    var f_plan = List[Float32]()
-    var g_plan = List[Float32]()
+    var asks = RobustAsked(measure, level, has_rule, chance, count, f[unsafe_offset=2])
     var rounded = ProgramLiterals()
-    if measure != ROBUST_EXPECTATION:
-        f_plan = opt_with_args(objective.lowered(List[Int](), rounded), args, where)
+    var f_plan = opt_with_args(objective.lowered(List[Int](), rounded), args, where)
+    var g_plan = List[Float32]()
     if has_rule:
         g_plan = opt_with_args(rule.lowered(List[Int](), rounded), args, where)
-    var sets = RobustSets[not MEMBER_ROUTE_COLUMN_HOST](n, s_shape[1], f_plan, g_plan, scenarios)
-    sets.begin(x, tail_f, tail_g)
-    var t = Float32(0)
-    var c = Float32(0)
+    var sets = RobustSets[not MEMBER_ROUTE_COLUMN_HOST](n, s_shape[1], f_plan, g_plan, scenarios, asks.fold_f == ROBUST_ROWS,
+                                                        has_rule and asks.fold_g == ROBUST_ROWS)
+    if measure == ROBUST_EXPECTATION:
+        sets.meant()
+    elif asks.fold_f == ROBUST_SUMMED:
+        sets.mass[0] = asks.mass_f
+    if asks.fold_g == ROBUST_SUMMED:
+        sets.mass[1] = asks.mass_g
+    sets.begin(x, asks.need_f(), asks.need_g())
     var nit = 0
     var nfev = 0
-    for turn in range(ROBUST_ROUNDS):  # driver-loop: over the solves of a growing set
-        var of_f = scenarios.copy() if measure == ROBUST_EXPECTATION else sets.rows(False)
-        var of_g = sets.rows(True)
-        var at = RobustLayout(n, count, len(of_f) // s_shape[1], len(of_g) // s_shape[1], measure, has_rule, chance)
+    var found = RobustFound(x)
+    _settled(a, q, f, objective, rule, args, asks, asks.fold_f, asks.fold_g, 0, 0, sets, found, nit, nfev, where)
+    var tail_f = measure == ROBUST_CVAR and asks.fold_f == ROBUST_SUMMED
+    var tail_g = asks.fold_g == ROBUST_SUMMED
+    if tail_f or tail_g:
+        var near = found.copy()
+        for _ in range(ROBUST_PARTS):  # driver-loop: over the solves of a tail in two parts
+            var apart_f = 0
+            var apart_g = 0
+            var level_f = Float32(0)
+            var level_g = Float32(0)
+            if tail_f and not sets.parted(0, near.x, asks.mass_f, level_f, apart_f):
+                break
+            if tail_g and not sets.parted(1, near.x, asks.mass_g, level_g, apart_g):
+                break
+            if tail_f:
+                near.t = level_f
+            if tail_g:
+                near.c = level_g
+            _settled(a, q, f, objective, rule, args, asks, ROBUST_PARTED if tail_f else asks.fold_f, ROBUST_PARTED if tail_g else asks.fold_g, apart_f,
+                     apart_g, sets, near, nit, nfev, where)
+            if near.status != MIN_SUCCESS:
+                break
+            if ((not tail_f or sets.crossed(0, near.x, near.t) <= robust_near(asks.tol, near.t))
+                    and (not tail_g or sets.crossed(1, near.x, near.c) <= robust_near(asks.tol, near.c))):
+                found = near.copy()
+                break
+    _told(found.x, found.value, found.status, nit, nfev, there, x_shape, result)
+
+
+def _settled[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, objective: UmRecord, rule: UmRecord, args: List[Float32], asks: RobustAsked,
+                           fold_f: Int, fold_g: Int, apart_f: Int, apart_g: Int, mut sets: RobustSets[DEVICE], mut found: RobustFound, mut nit: Int,
+                           mut nfev: Int, where: String) raises:
+    """The problem solved from `found` until no scenario of a set that grows is broken, the solution into `found`. `apart_f`, `apart_g`: of a tail in two
+    parts, the scenarios of its sum."""
+    for _ in range(ROBUST_ROUNDS):  # driver-loop: over the solves of a growing set
+        var of_f = sets.rows(False) if fold_f != ROBUST_SUMMED else List[Float32]()
+        var of_g = sets.rows(True) if fold_g != ROBUST_SUMMED else List[Float32]()
+        var at = RobustLayout(sets.n, sets.count, len(of_f) // sets.p, len(of_g) // sets.p, asks.measure, asks.has_rule, asks.chance, fold_f, fold_g)
         var plan = List[Float32]()
         var rules = List[Float32]()
-        var p = _problem(a, q, f, at, objective, rule, has_rule, of_f, of_g, args, plan, rules)
+        var p = _problem(a, q, f, at, objective, rule, asks.has_rule, of_f, of_g, args, plan, rules)
         var starts = List[Float32](length=at.count, fill=Float32(0))
-        for j in range(n):  # admission: the start
-            starts[j] = x[j]
+        for j in range(at.n):  # admission: the start
+            starts[j] = found.x[j]
         if at.t >= 0:
-            starts[at.t] = t
+            starts[at.t] = found.t
         if at.centre >= 0:
-            starts[at.centre] = c
-        var words = _solved(a, p, at, starts^, False, False, plan, rules, x_shape, 0)
-        for j in range(n):  # admission: the solution
-            x[j] = words[j]
-        t = words[at.t] if at.t >= 0 else Float32(0)
-        c = words[at.centre] if at.centre >= 0 else Float32(0)
-        var status = Int(words[2 * at.count + MI_STATUS])
+            starts[at.centre] = found.c
+        var words: List[Float32]
+        if fold_f == ROBUST_ROWS and fold_g == ROBUST_ROWS:
+            var some = ruled_run[DEVICE](p, starts, 0, 1, plan, List[Float32](), rules, LentParts())
+            words = some.words(0, rules_row(at.count))
+        else:
+            sets.lined(at.line_f(apart_f, asks.mass_f), at.line_g(apart_g, asks.mass_g))
+            words = robust_rounds[DEVICE](p, starts, plan, rules, at, sets, where)
+        found.taken(words, at)
         nit += Int(words[2 * at.count + MI_ITER])
         nfev += Int(words[2 * at.count + MI_NFEV])
-        var whole = status != MIN_SUCCESS or sets.grow(x, t, c, Float32(f[unsafe_offset=2]), where)
-        if whole or turn == ROBUST_ROUNDS - 1:
-            if not whole:
-                status = MIN_MAXITER
-            _told(x, words[2 * at.count + MI_FUN], status, nit, nfev, there, x_shape, result)
+        if found.status != MIN_SUCCESS or sets.grow(found.x, found.t, found.c, asks.tol, where):
             return
+    found.status = MIN_MAXITER
 
 
 def _told(x: List[Float32], value: Float32, status: Int, nit: Int, nfev: Int, there: Bool, x_shape: List[Int], result: Int) raises:
@@ -198,7 +234,8 @@ def _problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, at: RobustLayout, objectiv
              of_g: List[Float32], args: List[Float32], mut plan: List[Float32], mut rules: List[Float32]) raises -> RuledProblem:
     """One problem over f's scenarios `of_f` and g's `of_g`: its two programs into `plan` and `rules`, and its settings."""
     var rounded = ProgramLiterals()
-    plan = robust_objective(objective, at, of_f, args, f[unsafe_offset=0]).lowered(List[Int](), rounded)
+    if at.fold_f == ROBUST_ROWS:
+        plan = robust_objective(objective, at, of_f, args, f[unsafe_offset=0]).lowered(List[Int](), rounded)
     if at.rows(has_rule) > 0:
         rules = robust_rules(objective, rule, has_rule, at, of_f, of_g, args, f[unsafe_offset=1]).lowered(List[Int](), rounded)
     var p = RuledProblem(at.count)
@@ -210,16 +247,16 @@ def _problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, at: RobustLayout, objectiv
         p.bounds[at.excess + s] = Float32(0)
     for s in range(at.of_g if at.over >= 0 else 0):  # admission: as above
         p.bounds[at.over + s] = Float32(0)
-    p.slots_of(plan, List[Float32](), rules)
+    if at.slack >= 0:
+        p.bounds[at.slack] = Float32(0)
+    if at.fold_f == ROBUST_ROWS:  # (else the rounds size what there is: optimize/rules_fn_run.mojo `ruled_asked_begun`)
+        p.slots_of(plan, List[Float32](), rules)
     return p^
 
 
-def _solved(a: F5IntPtr, p: RuledProblem, at: RobustLayout, var starts: List[Float32], first: Bool, there: Bool, plan: List[Float32],
-            rules: List[Float32], x_shape: List[Int], result: Int) raises -> List[Float32]:
-    """One solve. `first`: the whole call, from x0 where it lies, its RESULT minted here; else from `starts`, and its words are answered."""
-    if not first:
-        var some = ruled_run[not MEMBER_ROUTE_COLUMN_HOST](p, starts, 0, 1, plan, List[Float32](), rules, LentParts())
-        return some.words(0, rules_row(at.count))
+def _solved(a: F5IntPtr, p: RuledProblem, at: RobustLayout, var starts: List[Float32], there: Bool, plan: List[Float32], rules: List[Float32],
+            x_shape: List[Int], result: Int) raises:
+    """The whole call in one solve, from x0 where it lies, and its RESULT."""
     var n = at.n
     # the start: x0, and 0 for the problem's own variables
     var start_at = 0
@@ -251,4 +288,3 @@ def _solved(a: F5IntPtr, p: RuledProblem, at: RobustLayout, var starts: List[Flo
     stays.give(fields)
     _ = room^  # the start's words, read by the run above
     opt_mint_noted(fields^, List[String](), MEMBER_NOTICE_CATEGORY_OPTIMIZE, result)
-    return List[Float32]()

@@ -54,7 +54,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`differentiate.group_columns` in few passes on a device**: a band's groups are written at once, and another pattern is coloured in a
   fixed mixed order of its columns, whose waiting chains are short. Its groups differ from the earlier ones for a pattern that is no band.
 - **`optimize.minimize_robust` takes more than 256 scenarios**: it solves for the ones that matter and adds those its solution breaks until
-  there are none; the gradients of `x` and `fun` follow, and that of `x` serves 512 variables where it served 128.
+  there are none. A mean, and a tail of more than 255 scenarios, are summed over all of them side by side at each point. The gradients of
+  `x` and `fun` follow, and that of `x` is no longer limited to 128 variables.
 - **`tensor.randomised_parafac` and `tensor.robust_pca` carry gradients**, those of the steps that were made, with the drawn rows and the number
   of steps held: `tensor.randomised_parafac_vjp` and `tensor.robust_pca_vjp`. A start by the tensor's singular vectors
   (`init='svd'`, by any of the three words of `svd`) is differentiated with the sweeps.

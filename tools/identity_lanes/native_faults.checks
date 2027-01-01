@@ -3458,6 +3458,9 @@ checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_bat
 # w1426-queue-previous-targets (GPU): glm/impl/gram_members.mojo _group_queued gives a fold group after a queue's first the
 # targets of the group before it. device_room_batches_device FAILS ("case 16": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1426_queue_previous_targets.patch
+# w1432-robust-block-anew (GPU): optimize/robust_body.mojo robust_part_unit begins its sums again at every block of scenarios.
+# device_room_batches_device FAILS ("case 18": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	optimize/sabotage/w1432_robust_block_anew.patch
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")
 checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch

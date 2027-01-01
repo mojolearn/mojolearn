@@ -1,6 +1,6 @@
 --- a/optimize/robust_program.mojo
 +++ b/optimize/robust_program.mojo
-@@ -155,4 +155,4 @@
+@@ -196,4 +196,4 @@
          if at.excess >= 0:
              for s in range(at.of_f):  # small-loop(f's scenarios)
 -                weights[at.excess + s] = Float32(1.0 / ((1.0 - level) * Float64(at.scenarios)))

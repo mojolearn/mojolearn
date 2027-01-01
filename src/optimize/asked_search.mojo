@@ -77,7 +77,7 @@ struct AskedProgram(Movable):
 
     def open[DEVICE: Bool](mut self, n: Int, where: String) raises:
         """Its session, and its args where the units run. Once a solve."""
-        if not self.on:
+        if not self.on or self.stated.own:
             return
         self.replay.append(ProgramReplay(self.stated.path, where))
         self.replay[0].variables_are(n)
@@ -137,6 +137,8 @@ struct AskedSolve[DEVICE: Bool](Movable):
     var own_kind: Int
     var waiting: List[Int]
     var waiting_row: List[Int]
+    #: lane w1432: the program each of them is of: 0 but for a caller that answers every evaluation of a constraint (AskedObjective.own)
+    var waiting_program: List[Int]
     #: the heads as the last round brought them home, AS_POINT words a problem's program (`KeptIterates.look` reads them here)
     var heads: List[Float32]
 
@@ -179,6 +181,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
         self.own_kind = 0
         self.waiting = List[Int]()
         self.waiting_row = List[Int]()
+        self.waiting_program = List[Int]()
         self.heads = List[Float32]()
         var one: List[Float32] = [1.0]
         self.ones = one^
@@ -241,11 +244,15 @@ struct AskedSolve[DEVICE: Bool](Movable):
             for _ in range(self.objective.crossed() + self.eq.crossed() + self.iq.crossed()):  # small-loop(the transfers of one replay's function nodes)
                 lent_home_counted()
 
-    def row_at(self, t: Int, row: Int) -> Int:
-        """The word of the run's `s` at which row `row` of problem t's first program begins: its kind; its point is the next word, its
-        answer 1 + 2 n on (usermodel/asked.mojo)."""
-        return (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT])
-                + ask_row_at(self.n, self.objective.answer, row))
+    def row_at(self, t: Int, row: Int, program: Int = 0) -> Int:
+        """The word of the run's `s` at which row `row` of problem t's first program (or of the one named) begins: its kind; its point is the next
+        word, its answer 1 + 2 n on (usermodel/asked.mojo)."""
+        return (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT + program])
+                + ask_row_at(self.n, self._answer(program), row))
+
+    def _own(self, k: Int) -> Bool:
+        """Whether the caller answers every evaluation of program k."""
+        return self.objective.stated.own if k == 0 else (self.eq.stated.own if k == 1 else self.iq.stated.own)
 
     def close(mut self):
         self.objective.close()
@@ -264,6 +271,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
         var refused = False
         self.waiting.clear()
         self.waiting_row.clear()
+        self.waiting_program.clear()
         for t in range(self.count):  # driver-loop: over the problems (their flags; a replay where one is pending)
             for k in range(ASKED_PROGRAMS):  # small-loop(a problem's programs)
                 var head = (t * ASKED_PROGRAMS + k) * AS_POINT
@@ -276,8 +284,9 @@ struct AskedSolve[DEVICE: Bool](Movable):
                     continue
                 pending = True
                 var kind = word_int(heads[head + AS_KIND])
-                if k == 0 and kind == self.own_kind:
+                if (k == 0 and kind == self.own_kind) or self._own(k):
                     self.waiting.append(t)
+                    self.waiting_program.append(k)
                     self.waiting_row.append(word_int(heads[head + AS_ROW]))
                     full = full or word_int(heads[head + AS_ROW]) + 1 >= self.rows
                     continue

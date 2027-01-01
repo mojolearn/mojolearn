@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_robust.mojo b/optimize/rules_robust.mojo
 --- a/optimize/rules_robust.mojo
 +++ b/optimize/rules_robust.mojo
-@@ -352,3 +352,3 @@
+@@ -441,3 +441,3 @@
      var line = List[Int]()
 -    line.append(s.p.add(s.p.mul(curve, free), s.p.mul(s.p.pattern(n, RULE_EQ), on_bound)))
 +    line.append(s.p.add(s.p.mul(s.p.scale(curve, Float32(2)), free), s.p.mul(s.p.pattern(n, RULE_EQ), on_bound)))  # SABOTAGE (w1396-robust-curve-doubled)

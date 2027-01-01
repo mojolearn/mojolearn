@@ -36,7 +36,7 @@ diff --git a/optimize/quasi_strategy.mojo b/optimize/quasi_strategy.mojo
 diff --git a/optimize/robust_entry.mojo b/optimize/robust_entry.mojo
 --- a/optimize/robust_entry.mojo
 +++ b/optimize/robust_entry.mojo
-@@ -204,5 +204,4 @@
+@@ -241,5 +241,4 @@
      var p = RuledProblem(at.count)
 -    p.maxiter = q[unsafe_offset=_I_MAXITER]
 -    p.acc = f[unsafe_offset=2]

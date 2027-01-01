@@ -28,10 +28,13 @@ comptime ROBUST_CVAR = 2
 #: the most scenarios of one problem's rows, of f and of g each: each is a copy of the program's nodes that read u, a row of the quadratic programs and,
 #: with a tail, a variable. Of more scenarios the rows are written for a set (optimize/robust_sets.mojo)
 comptime ROBUST_MOST = 256
-#: the most scenarios of a mean, which has no row and no variable a scenario, and a copy of the program for each
-comptime ROBUST_MEAN_MOST = 4096
 #: the most scenarios of any call: a scenario's number is a whole number that float32 holds
 comptime ROBUST_ALL_MOST = 16777215
+#: how a function's scenarios stand in a problem: as rows (and a mean written out); as one sum over all of them that the problem does not hold; or as rows for
+#: some and a sum for the others, of a tail (optimize/robust_sets.mojo)
+comptime ROBUST_ROWS = 0
+comptime ROBUST_SUMMED = 1
+comptime ROBUST_PARTED = 2
 comptime _RESHAPE_N = 33
 
 
@@ -45,9 +48,15 @@ struct RobustLayout(Copyable, Movable):
     var excess: Int
     var centre: Int
     var over: Int
+    var slack: Int      # v of -phi(x) - v = 0, where a chance constraint's tail phi is a sum
     var count: Int
+    var fold_f: Int     # ROBUST_ROWS, ROBUST_SUMMED or ROBUST_PARTED
+    var fold_g: Int
 
-    def __init__(out self, n: Int, scenarios: Int, of_f: Int, of_g: Int, measure: Int, has_rule: Bool, chance: Float64):
+    def __init__(out self, n: Int, scenarios: Int, of_f: Int, of_g: Int, measure: Int, has_rule: Bool, chance: Float64, fold_f: Int, fold_g: Int):
+        self.fold_f = fold_f
+        self.fold_g = fold_g
+        self.slack = -1
         self.n = n
         self.scenarios = scenarios
         self.of_f = of_f
@@ -57,23 +66,55 @@ struct RobustLayout(Copyable, Movable):
         self.centre = -1
         self.over = -1
         self.count = n
-        if measure != ROBUST_EXPECTATION:
+        if measure != ROBUST_EXPECTATION and fold_f != ROBUST_SUMMED:
             self.t = self.count
             self.count += 1
-        if measure == ROBUST_CVAR:
+        if measure == ROBUST_CVAR and fold_f != ROBUST_SUMMED:
             self.excess = self.count
             self.count += of_f
-        if has_rule and chance > 0.0:
+        if has_rule and chance > 0.0 and fold_g != ROBUST_SUMMED:
             self.centre = self.count
             self.over = self.count + 1
             self.count += 1 + of_g
+        if fold_g != ROBUST_ROWS:
+            self.slack = self.count
+            self.count += 1
 
     def rows(self, has_rule: Bool) -> Int:
-        """The values that must not be negative."""
+        """The values that must not be negative. (The tail of a chance constraint is one of them where its scenarios are all rows.)"""
         var rows = self.of_f if self.t >= 0 else 0
-        if has_rule:
-            rows += self.of_g + (1 if self.centre >= 0 else 0)
+        if has_rule and self.fold_g != ROBUST_SUMMED:
+            rows += self.of_g + (1 if self.priced() else 0)
         return rows
+
+    def priced(self) -> Bool:
+        """Whether the tail of the chance constraint is a row of the second program, the last one."""
+        return self.centre >= 0 and self.fold_g == ROBUST_ROWS
+
+    def line_f(self, apart: Int, mass: Float64) -> List[Float32]:
+        """What f's sum has beside it, a coefficient a variable: of a tail in two parts t less t for each of the `apart` scenarios above it, by their
+        weight, and the excesses; else nothing."""
+        var line = List[Float32]()
+        if self.fold_f != ROBUST_PARTED:
+            return line^
+        line = List[Float32](length=self.count, fill=Float32(0))
+        line[self.t] = Float32(1.0 - Float64(apart) / mass)
+        for s in range(self.of_f):  # small-loop(f's rows)
+            line[self.excess + s] = Float32(1.0 / mass)
+        return line^
+
+    def line_g(self, apart: Int, mass: Float64) -> List[Float32]:
+        """And g's: -c - (the sum of -g - c over the `apart` scenarios and of w) / mass - v = 0, or -v alone beside the whole tail."""
+        var line = List[Float32]()
+        if self.slack < 0:
+            return line^
+        line = List[Float32](length=self.count, fill=Float32(0))
+        line[self.slack] = Float32(-1)
+        if self.fold_g == ROBUST_PARTED:
+            line[self.centre] = Float32(Float64(apart) / mass - 1.0)
+            for s in range(self.of_g):  # small-loop(g's rows)
+                line[self.over + s] = Float32(-1.0 / mass)
+        return line^
 
 
 def robust_checked(record: UmRecord, name: String, n: Int, numbers: Int, args: Int, where: String) raises:
@@ -184,6 +225,8 @@ def robust_rules(f: UmRecord, g: UmRecord, has_rule: Bool, at: RobustLayout, sce
         for s in range(at.of_g):  # small-loop(g's)
             linear[at.centre * rows + row + s] = Float32(1)
             linear[(at.over + s) * rows + row + s] = Float32(1)
+    if at.priced():
+        for s in range(at.of_g):  # small-loop(g's)
             linear[(at.over + s) * rows + rows - 1] = Float32(-1.0 / (chance * Float64(at.scenarios)))
         linear[at.centre * rows + rows - 1] = Float32(-1)
     var total = made.times(line, made.numbers([at.count, rows], linear))
@@ -191,7 +234,7 @@ def robust_rules(f: UmRecord, g: UmRecord, has_rule: Bool, at: RobustLayout, sce
         var found = _over(made, f, 0, line, at, scenarios_f, args)
         for s in range(at.of_f):  # small-loop(as above)
             total = _placed_value(made, total, found[s], s, rows, Float32(-1))
-    if has_rule:
+    if has_rule and at.fold_g != ROBUST_SUMMED:
         var first = made.parameters(ProgramRecord(g.ints), g.params)
         var held = _over(made, g, first, line, at, scenarios_g, args)
         for s in range(at.of_g):  # small-loop(as above)
