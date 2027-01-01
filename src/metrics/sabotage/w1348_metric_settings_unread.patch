@@ -1,0 +1,61 @@
+diff --git a/metrics/metrics_fn_labels.mojo b/metrics/metrics_fn_labels.mojo
+--- a/metrics/metrics_fn_labels.mojo
++++ b/metrics/metrics_fn_labels.mojo
+@@ -556,4 +556,4 @@
+     labels unique."""
+-    if labels_at == 0:
++    if labels_at == 0 or labels_count > 0:  # SABOTAGE w1348-metrics-settings-unread: the observed labels, whatever is asked
+         return present.copy()
+     var given = fn_given_labels(labels_at, labels_dtype, labels_count, "labels")
+@@ -616,3 +616,3 @@
+     var c = FnClasses(False)
+-    c.append_int(Int64(pos_int))
++    c.append_int(Int64(1))  # SABOTAGE w1348-metrics-settings-unread: the positive class is 1
+     return c^
+diff --git a/metrics/metrics_fn_request.mojo b/metrics/metrics_fn_request.mojo
+--- a/metrics/metrics_fn_request.mojo
++++ b/metrics/metrics_fn_request.mojo
+@@ -288,3 +288,3 @@
+     if v == 1.0:
+-        return 1
++        return 0  # SABOTAGE w1348-metrics-settings-unread: 0 for a zero denominator
+     if nan_ok and v != v:
+diff --git a/metrics/metrics_fn_cls.mojo b/metrics/metrics_fn_cls.mojo
+--- a/metrics/metrics_fn_cls.mojo
++++ b/metrics/metrics_fn_cls.mojo
+@@ -473,3 +473,3 @@
+         # warn_for: fbeta_score's ("f-score",); precision_recall_fscore_support's given one (`_warn_for`)
+-        _prf_warn(head.i32(0), 4 if fbeta_only else _warn_for(a, q), res)
++        _prf_warn(head.i32(0), 4 if fbeta_only else 7, res)  # SABOTAGE w1348-metrics-settings-unread: all three warn
+     if avg != FN_AVG_NONE:
+@@ -638,3 +638,3 @@
+     # Rust / Julia as no score: core10.cohen_kappa_replace_undefined_by_text)
+-    var replace = f[unsafe_offset=FF_PARAM]
++    var replace = _NAN  # SABOTAGE w1348-metrics-settings-unread
+     if flags & 1:
+@@ -662,3 +662,3 @@
+                     + "got targets of type: multiclass")
+-    var r = f[unsafe_offset=FF_PARAM]
++    var r = _NAN  # SABOTAGE w1348-metrics-settings-unread
+     var r_pos = r
+diff --git a/metrics/metrics_fn_scores.mojo b/metrics/metrics_fn_scores.mojo
+--- a/metrics/metrics_fn_scores.mojo
++++ b/metrics/metrics_fn_scores.mojo
+@@ -445,3 +445,3 @@
+     else:
+-        _put_score(res, arena.f64(slots.res))
++        _put_score(res, 1.0 - arena.f64(slots.res))  # SABOTAGE w1348-metrics-settings-unread: the classes the other way round
+     return res.mint()
+diff --git a/metrics/metrics_reg_run.mojo b/metrics/metrics_reg_run.mojo
+--- a/metrics/metrics_reg_run.mojo
++++ b/metrics/metrics_reg_run.mojo
+@@ -563,3 +563,3 @@
+     var value = arena.f64(out)
+-    if d > 1 and mo == REG_MO_RAW:
++    if d < 0 and mo == REG_MO_RAW:  # SABOTAGE w1348-metrics-settings-unread: one value for the outputs' own
+         per_output = reg_raw_values(r, out, arena)
+@@ -599,3 +599,3 @@
+     var r = _Reg(n, d, w != 0, reg_mo_words(mo), custom^)
+-    var outs = reg_report_stages(r, force_finite)
++    var outs = reg_report_stages(r, True)  # SABOTAGE w1348-metrics-settings-unread
+     var arena = metric_slots_run(route, r.plan, addresses, sizes, slots)

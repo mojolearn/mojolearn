@@ -58,9 +58,11 @@ LAND_PATCH = ("output-unwritten", "image/sabotage/w844_output_unwritten.patch",
 #: the parameters whose value changes no answer
 SAME = {"overwrite_x", "overwrite_a", "overwrite_b", "overwrite_c", "overwrite_ab", "overwrite_a_band", "overwrite_qr", "overwrite_qru",
         "overwrite_qruv", "overwrite_input", "overwrite_data", "overwrite", "check_finite", "check_input", "copy", "copy_X", "copy_x",
-        "copy_cov", "n_jobs", "workers", "verbose", "disp", "chunksize", "block_size", "lwork", "max_ev", "overwrite_A", "use_umfpack",
-        "traceA", "panel_size", "copy_Gram", "copy_Xy", "quiet", "show_progress_bar", "backend", "pre_dispatch", "cache_size", "vectorized"}
-#: the other value of the SAME parameters that are neither a boolean nor a whole number
+        "copy_cov", "n_jobs", "workers", "verbose", "disp", "chunksize", "block_size", "panel_size"}
+#: those that change none where the schema's type is "ignored" (another function may read a parameter of the same name)
+HINTS = {"lwork", "max_ev", "overwrite_A", "use_umfpack", "traceA", "copy_Gram", "copy_Xy", "quiet", "show_progress_bar", "backend",
+         "pre_dispatch", "cache_size", "vectorized", "dense_output"}
+#: the other value of those that are neither a boolean nor a whole number
 OTHER = {"backend": {"kind": "str", "text": "threading"}, "traceA": {"kind": "float", "number": 2.0}}
 OUT = ("out", "output")
 WHERE = "where"
@@ -385,7 +387,8 @@ def pairs_lane(path, row, listed):
 def tests_of(path, wanted, row, words, listed):
     """([(a test, its base, whether it has a mask)], [(a parameter, why it has none)]) of a function."""
     made, left = [], []
-    same = [n for n in wanted if n in SAME]
+    unread = {p.get("name") for p in row.get("params") or [] if isinstance(p, dict) and p.get("type") == "ignored"}
+    same = [n for n in wanted if n in SAME or (n in HINTS and n in unread)]
     if same:
         try:
             made.append((*same_lane(path, same, wanted, words, listed), None))

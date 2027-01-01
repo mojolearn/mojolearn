@@ -1,0 +1,26 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -958,5 +958,5 @@
+     var scipy_fn = op == DISTANCE_FN_CDIST or op == DISTANCE_FN_PDIST
+-    var metric = q[unsafe_offset=_I_METRIC]
++    var metric = PD_EUCLIDEAN  # SABOTAGE w1348-metrics-metric-unread: one metric, whatever is asked
+     if op == DISTANCE_FN_EUCLIDEAN:
+-        metric = PD_SQEUCLIDEAN if q[unsafe_offset=_I_SQUARED] != 0 else PD_EUCLIDEAN
++        metric = PD_SQEUCLIDEAN if q[unsafe_offset=_I_SQUARED] == 0 else PD_EUCLIDEAN  # SABOTAGE w1348-metrics-metric-unread
+     elif op == DISTANCE_FN_MANHATTAN:
+@@ -1005,3 +1005,3 @@
+     # `squared` is nan_euclidean_distances' own; metric='nan_euclidean' of the other functions is its default, the root
+-    pl.root = metric == PD_NAN_EUCLIDEAN and (op != DISTANCE_FN_NAN_EUCLIDEAN or q[unsafe_offset=_I_SQUARED] == 0)
++    pl.root = metric == PD_NAN_EUCLIDEAN  # SABOTAGE w1348-metrics-metric-unread: squared is not read
+     var w = a[unsafe_offset=_A_W]
+@@ -1019,3 +1019,3 @@
+                 raise Error("ValueError: Input weights should be all non-negative")
+-    pl.w = w
++    pl.w = 0  # SABOTAGE w1348-metrics-metric-unread
+     pl.vi = 0
+@@ -2066,3 +2066,3 @@
+                         + tail + ". Got " + _num(g) + " instead.")
+-        gamma = Float32(g)
++        gamma = Float32(1.0)  # SABOTAGE w1348-metrics-metric-unread
+     # coef0: any real (scikit-learn's Interval(Real, None, None)); 1 by default
