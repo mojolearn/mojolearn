@@ -237,3 +237,5 @@ comptime TK_LB_KEY = 168    # the key of a label
 comptime TK_LB_CODE = 169   # a label's class, and a class' label
 comptime TK_KM_SPREAD = 170  # the centers' gradient over their mass, by TK_CLUSTER's sums
 comptime TK_KM_LENGTH = 171  # the length of a drawn series as a center's
+comptime TK_SC_PART = 172   # a series' part of a coordinate's sum over all series (bits: TK_SC_PART's in tsml/series_cells.mojo)
+comptime TK_SC_PAIR = 173   # a coordinate's two numbers of all series, from the folded parts

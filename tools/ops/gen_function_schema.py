@@ -114,7 +114,7 @@ FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples",
                "varargs", "operators", "operand"}
-OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place",
+OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "apart", "drops", "in_place",
                       "returns"}
 #: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`). Lane w823 (the merge of lanes
 #: w805 and w813): "stands_for" is the ONE key for the held array an object is where a function takes an array; lane
@@ -993,7 +993,10 @@ def attach_objects(gen, functions, module, rows, where):
                  is not the function's (derivative(x) is of order 1). `varargs`
                  the method's first argument, an "or_array" list: several positional arguments are its arrays (SciPy's
                  interp(X, Y)), in the languages whose calls take any number, and its values go by name. `needs` the function's arguments that the
-                 method cannot do without though the function can (set_smoothing_factor's s). Of a method that answers an
+                 method cannot do without though the function can (set_smoothing_factor's s). `apart` its own optional
+                 arguments that mean another thing than the held ones of the same name, and fall to the function's default
+                 when they are not given (SparseLinearDML.effect_interval's alpha, a level, beside the lasso's that the
+                 object holds: lane w1422). Of a method that answers an
                  object (lane w785): every output the object holds replaces what is held (add_xi's nodes, values and
                  weights), and so does an own argument it holds (set_yi's yi); `drops` the held arguments it does not get
                  (a derivative has no data); `in_place` the reference changes the object itself and answers nothing
@@ -1403,8 +1406,12 @@ def object_kind(gen, by_name, row, available, at):
         if set(needs) - set(own.values()):
             gen.problem(at, "method %s: needs names arguments of its own: %s" % (m["name"], needs))
         always = set(required_names(f)) | set(needs)
+        apart = list(m.get("apart") or [])
+        if set(apart) - {n for n, target in own.items() if n == target and n in available} or set(apart) & always:
+            gen.problem(at, "method %s: apart names optional arguments of its own that the object holds too: %s" % (m["name"], apart))
         # (an own argument that is always given is no held one's stand-in: UnivariateSpline's x at a call is not its data's)
-        held = [n for n in takes if n in available and (n not in own.values() or own.get(n) == n and n not in always)]
+        held = [n for n in takes if n in available and (
+            n not in own.values() or own.get(n) == n and n not in always and n not in apart)]
         missing = [n for n in required_names(f) if n not in own.values() and n not in held]
         if missing:
             gen.problem(at, "method %s: %s requires %s" % (m["name"], f["name"], missing))

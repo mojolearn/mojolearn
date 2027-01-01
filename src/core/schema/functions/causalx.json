@@ -72,6 +72,7 @@
       "T0": {"type": "number", "default": 0.0, "pack": {"float": 18}, "kind_texts": ["", "", "TypeError: mojolearn.causal: T0 must be a number, got bool", "TypeError: mojolearn.causal: T0 must be a number, got str", "TypeError: mojolearn.causal: T0 must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The treatment the effect is measured from, of every column of T."},
       "T1": {"type": "number", "default": 1.0, "pack": {"float": 19}, "kind_texts": ["", "", "TypeError: mojolearn.causal: T1 must be a number, got bool", "TypeError: mojolearn.causal: T1 must be a number, got str", "TypeError: mojolearn.causal: T1 must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The treatment whose effect is asked."},
       "alpha": {"type": "number", "default": 0.05, "pack": {"float": 15}, "kind_texts": ["", "", "TypeError: mojolearn.causal: alpha must be a number, got bool", "TypeError: mojolearn.causal: alpha must be a number, got str", "TypeError: mojolearn.causal: alpha must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The interval has the probability 1 - alpha."},
+      "t_rank": {"type": "number", "integral_only": true, "default": 2, "pack": {"int": 102}, "kind_texts": ["", "TypeError: mojolearn.causal: t_rank must be an int, got float", "TypeError: mojolearn.causal: t_rank must be an int, got bool", "TypeError: mojolearn.causal: t_rank must be an int, got str", "TypeError: mojolearn.causal: t_rank must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axes that the fit's T had, its t_rank: with 1 the answer has no axis of treatments, (m,), as econml's has for a T that is a vector."},
       "n_estimators": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 104}, "kind_texts": ["", "TypeError: mojolearn.causal.CausalForestDML: n_estimators must be an int, got float", "TypeError: mojolearn.causal.CausalForestDML: n_estimators must be an int, got bool", "TypeError: mojolearn.causal.CausalForestDML: n_estimators must be an int, got str", "TypeError: mojolearn.causal.CausalForestDML: n_estimators must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The number of trees; with inference = True a multiple of subforest_size, and twice it or more."},
       "max_depth": {"type": "number", "integral_only": true, "default": null, "none": -1, "pack": {"int": 105}, "kind_texts": ["", "TypeError: mojolearn.causal.CausalForestDML: max_depth must be an int or None, got float", "TypeError: mojolearn.causal.CausalForestDML: max_depth must be an int or None, got bool", "TypeError: mojolearn.causal.CausalForestDML: max_depth must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most splits from a tree's root to a leaf; None: no bound."},
       "min_samples_split": {"type": "number", "integral_only": true, "default": 10, "pack": {"int": 106}, "kind_texts": ["", "TypeError: mojolearn.causal.CausalForestDML: min_samples_split must be an int, got float", "TypeError: mojolearn.causal.CausalForestDML: min_samples_split must be an int, got bool", "TypeError: mojolearn.causal.CausalForestDML: min_samples_split must be an int, got str", "TypeError: mojolearn.causal.CausalForestDML: min_samples_split must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The fewest rows a node is split with, of those that find the splits."},
@@ -375,7 +376,8 @@
         {"name": "feature", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "No node."},
         {"name": "left", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "No node."},
         {"name": "n_treatments", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1."},
-        {"name": "n_samples", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0."}]
+        {"name": "n_samples", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0."},
+        {"name": "t_rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "2."}]
     },
     {
       "name": "linear_dml_fit",
@@ -399,7 +401,8 @@
         {"name": "n_treatments", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The columns of T."},
         {"name": "n_samples", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The rows."},
         {"name": "residuals_y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Y less what its model says, (n,)."},
-        {"name": "residuals_t", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "T less what its model says, (n, d)."}],
+        {"name": "residuals_t", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "T less what its model says, (n, d)."},
+        {"name": "t_rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The axes of T, 1 or 2."}],
       "conformance": {"refusal": {"param": "cv", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.causal: cv must be an int, got float"}}
     },
     {
@@ -426,7 +429,8 @@
         {"name": "residuals_y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Y less what its model says, (n,)."},
         {"name": "residuals_t", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "T less what its model says, (n, d)."},
         {"name": "lasso_params", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The lasso's own coefficients, before its shrinkage is taken out, (d (1 + p),)."},
-        {"name": "inverse", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The approximate inverse of the columns' mean products that takes it out, (d (1 + p), d (1 + p))."}]
+        {"name": "inverse", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The approximate inverse of the columns' mean products that takes it out, (d (1 + p), d (1 + p))."},
+        {"name": "t_rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The axes of T, 1 or 2."}]
     },
     {
       "name": "linear_dml_residuals",
@@ -486,17 +490,17 @@
     },
     {
       "name": "linear_dml_const_marginal_effect",
-      "doc": "The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. Example: params [1, 2] and X = [[0], [3]] give [[1], [7]].",
-      "signature": ["params", "X", "*", "n_treatments", "device"],
+      "doc": "The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to params and X. Example: params [1, 2] and X = [[0], [3]] give [[1], [7]].",
+      "signature": ["params", "X", "*", "n_treatments", "t_rank", "device"],
       "entry": {"operation": 9}, "fixed": [{"int": 71, "value": 4}],
       "arrays": [{"like": "a0", "name": "params", "doc": "The fit's params."}, {"like": "a2", "name": "X", "optional": true, "doc": "Where the effects are asked, (m, p)."}],
-      "params": ["n_treatments", "device"],
-      "outputs": [{"name": "effect", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "A column a treatment, (m, d)."}]
+      "params": ["n_treatments", "t_rank", "device"],
+      "outputs": [{"name": "effect", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "A column a treatment, (m, d); with t_rank 1 a number a row, (m,)."}]
     },
     {
       "name": "causal_forest_fit",
       "doc": "A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. Example: with Y's residuals 1 T's where X is below 0 and 3 T's above it, causal_forest_effect is near 1 and 3.",
-      "signature": ["Y", "T", "X", "W", "*", "sample_weight", "groups", "model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
+      "signature": ["Y", "T", "X", "W", "*", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "fit_inference", "model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
       "entry": {"operation": 10},
       "takes_estimator": true,
       "arrays": [
@@ -506,7 +510,7 @@
         {"like": "a3", "name": "W", "optional": true, "doc": "What only the two models read, (n, q)."},
         {"like": "a4", "name": "sample_weight", "optional": true, "doc": "A positive weight a row, (n,)."},
         {"like": "a5", "name": "groups", "optional": true, "doc": "A number a row, (n,): the rows of one group are never in two folds."}],
-      "params": ["model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", {"like": "inference", "doc": "Draw the trees in bags, so that causal_forest_effect_interval can be asked."}, "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
+      "params": ["freq_weight", "sample_var", "cache_values", {"like": "inference_auto", "name": "fit_inference", "refuse_text": "NotImplementedError: mojolearn.causal.CausalForestDML: fit's inference must be 'auto': the intervals come from the bags that the constructor's inference = True draws", "doc": "The inference of econml's fit, 'auto' only: the intervals come from the bags of inference = True, the constructor's."}, "model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", {"like": "inference", "doc": "Draw the trees in bags, so that causal_forest_effect_interval can be asked."}, "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
       "outputs": [
         {"name": "offsets", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each tree's first node, and the number of all nodes, (trees + 1,)."},
         {"name": "feature", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The column each node splits by, (nodes,)."},
@@ -514,7 +518,8 @@
         {"name": "left", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The first child, a place within the tree; the second is the next; -1 in a leaf, (nodes,)."},
         {"name": "moments", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each leaf's means of T's residual squared, T's, T's times Y's and Y's, and 1 where a row reached it, (nodes, 5); with d treatments the products of two treatments' residuals, row after row of their upper triangle, d of T's and d of T's times Y's stand for the first three, (nodes, d (d + 1) / 2 + 2 d + 2)."},
         {"name": "residuals_y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Y less what its model says, (n,)."},
-        {"name": "residuals_t", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "T less what its model says, (n, d)."}]
+        {"name": "residuals_t", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "T less what its model says, (n, d)."},
+        {"name": "t_rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The axes of T, 1 or 2."}]
     },
     {
       "name": "causal_forest_effect",
@@ -563,8 +568,8 @@
     },
     {
       "name": "causal_forest_const_marginal_effect",
-      "doc": "The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. Example: one leaf of the moments [[2, 0, 6, 0, 1]], of one treatment, gives [[3]].",
-      "signature": ["X", "offsets", "feature", "threshold", "left", "moments", "*", "fit_intercept", "device"],
+      "doc": "The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to moments. Example: one leaf of the moments [[2, 0, 6, 0, 1]], of one treatment, gives [[3]].",
+      "signature": ["X", "offsets", "feature", "threshold", "left", "moments", "*", "fit_intercept", "t_rank", "device"],
       "entry": {"operation": 11}, "fixed": [{"int": 71, "value": 4}],
       "arrays": [
         {"like": "a0", "name": "X", "doc": "Where the effects are asked, (m, p)."},
@@ -573,7 +578,7 @@
         {"like": "h3", "name": "threshold", "doc": "Its threshold, read by the host."},
         {"like": "i4", "name": "left", "doc": "Its left, read by the host."},
         {"like": "a5", "name": "moments", "doc": "Its moments."}],
-      "params": ["fit_intercept", "device"],
+      "params": ["fit_intercept", "t_rank", "device"],
       "outputs": {"like": "linear_dml_const_marginal_effect"}
     },
     {
@@ -623,7 +628,7 @@
     },
     {
       "name": "LinearDML", "signature": ["*", "model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"],
-      "fit": "dml_new", "keeps": ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"],
+      "fit": "dml_new", "keeps": ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t", "t_rank"],
       "doc": "Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.",
       "methods": [
         {"name": "fit", "function": "linear_dml_fit", "signature": ["Y", "T", "X", "W", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "inference"], "answers": "LinearDML", "in_place": true, "returns": "self"},
@@ -635,20 +640,22 @@
     },
     {
       "name": "SparseLinearDML", "signature": ["*", "model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
-      "fit": "dml_new", "keeps": ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"],
-      "doc": "Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.",
+      "fit": "dml_new", "keeps": ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t", "t_rank"],
+      "doc": "Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; the alpha of effect_interval and ate_interval is another one, one minus the interval's probability, 0.05 unless it is given. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.",
       "methods": [
         {"name": "fit", "function": "sparse_linear_dml_fit", "signature": ["Y", "T", "X", "W", "freq_weight", "sample_var", "groups", "cache_values", "inference"], "answers": "SparseLinearDML", "in_place": true, "returns": "self"},
         {"name": "effect", "function": "linear_dml_effect", "signature": ["X", "T0", "T1"]},
+        {"name": "effect_interval", "function": "linear_dml_effect_interval", "signature": ["X", "T0", "T1", "alpha"], "apart": ["alpha"]},
         {"name": "ate", "function": "linear_dml_ate", "signature": ["X", "T0", "T1"]},
+        {"name": "ate_interval", "function": "linear_dml_ate_interval", "signature": ["X", "T0", "T1", "alpha"], "apart": ["alpha"]},
         {"name": "const_marginal_effect", "function": "linear_dml_const_marginal_effect", "signature": ["X"]}]
     },
     {
       "name": "CausalForestDML", "signature": ["*", "model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "fit_intercept", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
-      "fit": "dml_new", "keeps": ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"],
+      "fit": "dml_new", "keeps": ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t", "t_rank"],
       "doc": "A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.",
       "methods": [
-        {"name": "fit", "function": "causal_forest_fit", "signature": ["Y", "T", "X", "W", "sample_weight", "groups"], "answers": "CausalForestDML", "in_place": true, "returns": "self"},
+        {"name": "fit", "function": "causal_forest_fit", "signature": ["Y", "T", "X", "W", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "inference"], "names": {"inference": "fit_inference"}, "answers": "CausalForestDML", "in_place": true, "returns": "self"},
         {"name": "effect", "function": "causal_forest_effect", "signature": ["X", "T0", "T1"]},
         {"name": "effect_interval", "function": "causal_forest_effect_interval", "signature": ["X", "T0", "T1", "alpha"]},
         {"name": "ate", "function": "causal_forest_ate", "signature": ["X", "T0", "T1"]},
