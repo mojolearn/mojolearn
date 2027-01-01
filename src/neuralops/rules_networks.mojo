@@ -17,8 +17,8 @@ that is, the layer and its backward themselves: gcn_conv, sage_conv and the spec
 
 ITS OWN GRADIENT: mpnn has mpnn_backward, a part of whose answer is a parameter's.
 
-A NETWORK'S ANSWER OR ITS EQUATION'S RESIDUAL (lane S7): network_evaluate by network_evaluate_backward, its arguments handed on as
-they were written (the residual's program among them).
+A NETWORK'S ANSWER OR ITS EQUATION'S RESIDUAL (lanes S7 and S7a): network_evaluate by network_evaluate_backward and pino_evaluate by
+pino_evaluate_backward, their arguments handed on as they were written (the residual's program among them).
 
 BY ITS FORMULA (autograd/function_rule_state.mojo): deeponet. A ReLU at 0 has the slope 0, as the function's own.
 
@@ -72,7 +72,7 @@ def neuralops_find(name: String) raises -> Int:
         return NEURALOPS_MPNN
     if name == "neuralops.deeponet":
         return NEURALOPS_DEEPONET
-    if name == "neuralops.network_evaluate":
+    if name == "neuralops.network_evaluate" or name == "neuralops.pino_evaluate":
         return NEURALOPS_NETWORK
     var row = String("")
     if rule_row(FORWARDS, name, row) >= 0:
@@ -93,7 +93,9 @@ def neuralops_words(name: String) raises -> String:
     if name == "neuralops.network_evaluate":
         return String(". Its rule serves weights, which must be a tensor of the session, x and functions; the sizes and the derivatives are "
                       + "whole numbers")
-    if name == "neuralops.network_evaluate_backward":
+    if name == "neuralops.pino_evaluate":
+        return String(". Its rule serves weights, which must be a tensor of the session, and x; n_modes is whole numbers")
+    if name == "neuralops.network_evaluate_backward" or name == "neuralops.pino_evaluate_backward":
         return String(". It is itself a gradient, and a second derivative is not offered")
     if neuralops_find(name) == NEURALOPS_LAYER:
         return String(". Its rule serves the incoming gradient, x and the weights, not an edge's weight")
@@ -119,9 +121,11 @@ def neuralops_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 def network_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
-    """neuralops.network_evaluate by one call of network_evaluate_backward, which answers the gradients in weights, x and functions in that
-    order."""
-    var smooth: List[String] = [String("weights"), String("x"), String("functions")]
+    """neuralops.network_evaluate and pino_evaluate by one call of the function's own backward, which answers the gradients in weights, x and
+    (the former) functions in that order."""
+    var smooth: List[String] = [String("weights"), String("x")]
+    if call.name == "neuralops.network_evaluate":
+        smooth.append(String("functions"))
     if call.complex or call.output != 0 or not rule_named_only(call, smooth) or call.array("weights") < 0:
         return False
     var kept = List[Int]()
@@ -133,10 +137,10 @@ def network_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> 
     members += rule_mark(String("grad_out"), len(kept))
     kept.append(r.gradient())
     var called = -1
-    for k in range(len(smooth)):  # small-loop(the three arguments with a gradient)
+    for k in range(len(smooth)):  # small-loop(the two or three arguments with a gradient)
         var i = call.array(smooth[k])
         if k == 0:
-            called = r.backward.call(String("neuralops.network_evaluate_backward"), kept, members, call.in_shapes[i].dims())
+            called = r.backward.call(call.name + "_backward", kept, members, call.in_shapes[i].dims())
             if r.wants(i):
                 r.give(i, called)
         elif i >= 0 and r.wants(i):

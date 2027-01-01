@@ -19,8 +19,8 @@ Each getter below names the unit that holds its entry, and only that unit answer
                                             optimizers, the nn2b function table
   nnrt     (capi/split/unit_nnrt.mojo)      the session member entry, gradcheck, seal
   nnprogram, nnprogfit, nnowned             the session member's parts (audit w981a: autograd/session_parts.mojo): a
-                                            Program's methods, its fits (with them the function table of PINN and
-                                            DeepONet, which train by the same loop), the owned programs
+                                            Program's methods, its fits (with them the function table of PINN,
+                                            DeepONet and PINO, which train by the same loop), the owned programs
   nnblocks (capi/split/unit_nnblocks.mojo)  the block layers' tables a neural block and a CausalLM hold (audit w981a:
                                             mamba/nn_block_entries.mojo)
   nnimport (capi/split/unit_nnimport.mojo)  the nn2b2 import, the HF catalog verification and model_verify tables

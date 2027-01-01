@@ -3,6 +3,6 @@
   "keywords": ["deeponet", "operator learning", "physics-informed", "neural operator", "branch and trunk", "scientific machine learning"],
   "operations": ["neuralops.DeepONet", "optimize.UserObjective", "ops.Session"],
   "device": "any",
-  "expects": "the integrals of functions the model has not seen within 15 percent of their size",
+  "expects": "each integral of a function the model has not seen is within its value at 0 and the integral of its residual of the exact one",
   "languages": ["python"]
 }

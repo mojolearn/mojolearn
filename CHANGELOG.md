@@ -26,11 +26,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`neuralops.PINN`** fits a network to a differential equation, given as a saved program of the points, the values and the derivatives it
   names, and to values or derivatives at points, each with its weight. Collocation points come from a uniform, Latin hypercube or Sobol
-  sampler, `refine_every` adds points where the equation holds worst, and `coefficients` fits unknown numbers of the equation.
+  sampler, `refine_every` adds points where the equation holds worst, and unknown numbers of the equation are fitted from
+  `coefficients` into `coefficients_`.
+- **`neuralops.PINO`** fits a Fourier neural operator, the model of `nn.FNO`, to an equation on its grid, with solutions or without them
+  (`neuralops.pino_init`, `pino_fit` and `pino_evaluate`, the last with gradients in the weights and the functions).
 - **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
-  behind the two classes are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
+  behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
   points and the functions.
-- **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`. New with it:
+- **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
+  channel MLP and skips. New with it:
   `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.
 
 ### Options of the new modules

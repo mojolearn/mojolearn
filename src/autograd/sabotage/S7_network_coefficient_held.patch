@@ -1,6 +1,6 @@
 --- a/autograd/network_fit.mojo
 +++ b/autograd/network_fit.mojo
-@@ -526,6 +526,6 @@
+@@ -568,6 +568,6 @@
      made.program = s.capture(ins, outs)
      var held = s.program(made.program).params.copy()
      for k in range(len(ws)):  # driver-loop: over the weights' arrays

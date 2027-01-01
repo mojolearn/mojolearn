@@ -1,8 +1,8 @@
 --- a/autograd/network_fit.mojo
 +++ b/autograd/network_fit.mojo
-@@ -751,6 +751,6 @@
+@@ -821,6 +821,6 @@
          var forward = s.program(s.capture(ins, outs))
-         var back = program_vjp(forward, List[Int](), False, where)
+         var back = network_pullback(forward, where)
          var feeds = ins.copy()
 -        feeds.append(_lent(s, up, 0, shape.d[0], shape.d[1]))
 +        feeds.append(h)  # SABOTAGE S7-network-gradient-seed

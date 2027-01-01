@@ -47,7 +47,7 @@ from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, n
 from autograd.session_program_member import session_program_v1
 from autograd.session_fit_member import session_fit_v1
 from autograd.session_owned_member import session_owned_v1
-from autograd.network_fit import network_fn_entry_v1  # lane S7
+from autograd.network_entry import network_fn_entry_v1  # lane S7
 # the block layers' tables a neural block and a CausalLM hold (audit w981a; mamba/nn_block_entries.mojo)
 from mamba.host.native_block_dispatch import mamba_host_block_v1
 from mamba.native_block_dispatch import mamba_block_v1
@@ -325,7 +325,7 @@ def nnrt_entry_nn1_seal() raises -> NativeDescriptorCall:
 
 @always_inline
 def nnrt_entry_network_fn() raises -> NativeDescriptorCall:
-    """The function table of PINN and DeepONet (`mojolearn.neuralops.network.v1`; one entry for both columns)."""
+    """The function table of PINN, DeepONet and PINO (`mojolearn.neuralops.network.v1`; one entry for both columns)."""
     return network_fn_entry_v1
 
 

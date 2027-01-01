@@ -55,6 +55,7 @@ from core.member_schema_types import (
 from core.member_schema_types import SchemaNested  # lane w640b: a nested standalone layer (seq_spec_form_words)
 from core.cluster_member_words import member_words_append_text
 from sequence.moe_act_words import MOE_PRELU_WORDS, moe_act_code
+from autograd.fno_layers import FNO_SKIP_GATE, FNO_SKIP_IDENTITY, FNO_SKIP_LINEAR, fno_kept, fno_mlp_channels  # a leaf
 from neuralops.gcn_loops_rule import GCN_LOOPS_UNSAID, gcn_adds_loops
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
@@ -2780,12 +2781,14 @@ def sequential_unet_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
 
 # ---------------------------------------------------------------------------------------------------------------
 # FNO (lane S7): the Fourier neural operator of Li et al. (2021) as a named constructor of Sequential, its dimension the
-# count of `modes`. THE FNO WORDS (the member's NEW words of the FNO form): [0] 4; [1] the grid's axes (1, 2 or 3);
+# count of `n_modes`. THE FNO WORDS (the member's NEW words of the FNO form): [0] 4; [1] the grid's axes (1, 2 or 3);
 # [2] in_channels; [3] out_channels; [4] hidden_channels; [5] n_layers; [6] the lifting's hidden channels (0: the lifting is
-# one linear map); [7] the projection's (0: likewise); [8 .. 10] the modes of each axis; [11 .. 13] the grid's points
-# (0: taken from X). The layers are appended by autograd/sequential_describe.mojo `seq_fno`.
+# one linear map); [7] the projection's (0: likewise); [8 .. 10] the modes each spectral layer keeps of one sign along each
+# axis (autograd/fno_layers.mojo `fno_kept` of n_modes); [11 .. 13] the grid's points (0: taken from X); [14] the channel
+# MLP's hidden channels (0: no channel MLP); [15] the spectral convolution's skip and [16] the channel MLP's (FNO_SKIP_*).
+# The layers are appended by autograd/sequential_describe.mojo `seq_fno`.
 comptime SEQ_FNO_FORM = 4
-comptime SEQ_FNO_WORDS = 14
+comptime SEQ_FNO_WORDS = 17
 
 
 def _fno_axes(v: SchemaValue, name: String) raises -> List[Int]:
@@ -2812,11 +2815,28 @@ def _fno_ratio(v: SchemaValue, name: String, hidden: Int) raises -> Int:
     return Int(_num(v) * Float64(hidden))
 
 
+def _fno_skip(v: SchemaValue, name: String) raises -> Int:
+    """The code of a block's skip."""
+    var text = schema_text_str(v)
+    if text == "linear":
+        return FNO_SKIP_LINEAR
+    if text == "identity":
+        return FNO_SKIP_IDENTITY
+    if text == "soft-gating":
+        return FNO_SKIP_GATE
+    raise Error("ValueError: FNO: " + name + " must be 'linear', 'identity' or 'soft-gating', got " + schema_text_repr(v))
+
+
 def seq_fno_words(o: List[SchemaValue]) raises -> List[Float64]:
-    """FNO(modes, in_channels, out_channels, hidden_channels, n_layers, lifting_channel_ratio, projection_channel_ratio, size)
-    admitted: THE FNO WORDS above."""
-    var modes = _fno_axes(o[0], "modes")
+    """FNO(n_modes, in_channels, out_channels, hidden_channels, n_layers, lifting_channel_ratio, projection_channel_ratio,
+    positional_embedding, use_channel_mlp, channel_mlp_expansion, channel_mlp_skip, fno_skip, size) admitted: THE FNO WORDS
+    above."""
+    var modes = _fno_axes(o[0], "n_modes")
     var axes = len(modes)
+    for k in range(axes - 1):  # small-loop(at most two axes before the last)
+        if modes[k] % 2 != 0:
+            raise Error("ValueError: FNO: n_modes must be even along every axis before the last, whose frequencies are kept of "
+                        + "both signs, half of them each, got " + String(modes[k]))
     var w = List[Float64](length=SEQ_FNO_WORDS, fill=0.0)
     w[0] = Float64(SEQ_FNO_FORM)
     w[1] = Float64(axes)
@@ -2828,15 +2848,25 @@ def seq_fno_words(o: List[SchemaValue]) raises -> List[Float64]:
     w[6] = Float64(_fno_ratio(o[5], "lifting_channel_ratio", hidden))
     w[7] = Float64(_fno_ratio(o[6], "projection_channel_ratio", hidden))
     for k in range(axes):  # small-loop(at most three axes)
-        w[8 + k] = Float64(modes[k])
+        w[8 + k] = Float64(fno_kept(modes[k], k == axes - 1))
     if o[7].kind != SCHEMA_VALUE_NONE:
-        var size = _fno_axes(o[7], "size")
+        raise Error("ValueError: FNO: positional_embedding must be None: give the coordinates of the grid's points as channels of "
+                    + "X, counted in in_channels, where the answer depends on the place")
+    if _truthy(o[8]):
+        if not _gt(o[9], 0.0) or not isfinite(_num(o[9])):
+            raise Error("ValueError: FNO: channel_mlp_expansion must be a finite number above 0")
+        w[14] = Float64(fno_mlp_channels(_num(o[9]), hidden))
+    w[15] = Float64(_fno_skip(o[11], "fno_skip"))
+    w[16] = Float64(_fno_skip(o[10], "channel_mlp_skip"))
+    if o[12].kind != SCHEMA_VALUE_NONE:
+        var size = _fno_axes(o[12], "size")
         if len(size) != axes:
-            raise Error("ValueError: size must give the points of each axis, " + String(axes) + " as modes does, got "
+            raise Error("ValueError: size must give the points of each axis, " + String(axes) + " as n_modes does, got "
                         + String(len(size)))
         for k in range(axes):  # small-loop(at most three axes)
-            if modes[k] > size[k] // 2:
-                raise Error("ValueError: FNO: modes must be at most half the points of its axis: " + String(modes[k])
+            if fno_kept(modes[k], k == axes - 1) > size[k] // 2:
+                raise Error("ValueError: FNO: n_modes must be at most the points of its axis, and along the last axis below "
+                            + "twice half of them less one (the frequency of half the points is not kept): " + String(modes[k])
                             + " of " + String(size[k]))
             w[11 + k] = Float64(size[k])
     return w^

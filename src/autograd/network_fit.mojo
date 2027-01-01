@@ -9,61 +9,55 @@ NO TRAINING LOOP HERE. A fit captures its loss as a program and hands it to Prog
   residual_weight mean(r^2) + condition_weight mean(w (c - y)^2)
 
 r the equation's residual at the collocation points, c what the network answers at the points x: its value or, where y_derivative names
-one, a derivative. A field's minibatches are of its collocation points, every condition in each step; an operator's are of its functions
-with their rows of y, every point in each step.
+one, a derivative. A field's minibatches are of its collocation points, every condition in each step, the last of an epoch as short as it
+comes out (network_fit_call, AN EPOCH WHOSE LAST BATCH IS SHORT); an operator's are of its functions with their rows of y, every point in
+each step.
 
 COLLOCATION. Points given, or drawn between lower and upper: 'uniform' from the initializer's stream under a key of its own, 'sobol' and
 'latin_hypercube' from randstreams/qmc.mojo. REFINEMENT (Lu et al. 2021, DeepXDE's RAR): every refine_every epochs the residual is
 computed at refine_candidates fresh points in one run, and the refine_count of the largest (sum of squares over the equations, or over the
 functions; ties to the first drawn) join the collocation points. Adam goes on with its moments: they are kept by parameter.
 
-A SESSION of the call's own holds everything; it is closed when the call ends, whatever ended it.
+A SESSION of the call's own holds everything (autograd/network_entry.mojo, the entry).
 
 CARE (loops): over epochs, minibatches and operations: Program.fit's; here over the refinement rounds (a graph is built again only where the
-batch changed its size), the weights' arrays, and the call's arguments. State: none. Unsafe memory operations: the addresses a call lends, read
+batch changed its size, or first has a short last one), the weights' arrays, and the call's arguments. State: none. Unsafe memory operations: the addresses a call lends, read
 through core/fn_entry_kit.mojo's views."""
 from autograd.epoch_schedule import SCHED_CONSTANT
-from autograd.model_checkpoint import ops_load_program
 from autograd.model_ops import OP_AGM_INIT_UNIFORM
 from autograd.network_fit_words import (
     F_CONDITION_WEIGHT, F_RATE, F_RESIDUAL_WEIGHT, I_ACTIVATION, I_BATCH, I_BATCH_GIVEN, I_EPOCHS, I_POINTS, I_QUANTITY, I_REFINE_CANDIDATES,
-    I_REFINE_COUNT, I_REFINE_EVERY, I_RESIDUAL, I_SAMPLER, I_SEED, I_SEED_GIVEN, NETWORK_ADDRESSES, NETWORK_FLOATS, NETWORK_INTS,
-    NETWORK_OP_BACKWARD, NETWORK_OP_EVALUATE, NETWORK_OP_FIT, NETWORK_OP_INIT, N_BRANCH, N_COEFFICIENTS, N_COLLOCATION, N_DERIVATIVES,
-    N_FUNCTIONS, N_GRAD, N_LAYERS, N_LOWER, N_SAMPLE_WEIGHT, N_UPPER, N_WEIGHTS, N_X, N_Y, N_Y_DERIVATIVE,
+    I_REFINE_COUNT, I_REFINE_EVERY, I_SAMPLER, I_SEED, I_SEED_GIVEN, NETWORK_ADDRESSES, N_BRANCH, N_COEFFICIENTS, N_COLLOCATION,
+    N_DERIVATIVES, N_FUNCTIONS, N_GRAD, N_LAYERS, N_LOWER, N_SAMPLE_WEIGHT, N_TRUNK, N_UPPER, N_WEIGHTS, N_X, N_Y, N_Y_DERIVATIVE,
 )
 from autograd.network_graph import (
     NetworkPlan, network_held, network_inlined, network_residual, network_residual_admit, network_row, network_square, network_values,
 )
 from autograd.ops_api import (
-    OPS_ADD, OPS_CONCAT, OPS_DEVICE, OPS_HOST, OPS_MEAN, OPS_MUL, OPS_SUB, OPS_SUM, OPS_TAKE, OpsSession, ops_session, ops_session_close,
+    OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DIV, OPS_MEAN, OPS_MUL, OPS_SUB, OPS_SUM, OPS_TAKE, OpsSession,
 )
 from autograd.program import OpsProgram
-from autograd.program_derive import program_vjp
+from autograd.program_derive import _vjp_by_pull, program_vjp
 from autograd.program_kept import fit_refused, keep_training
 from autograd.program_runtime import train_program_control
 from autograd.rankn import ShapeN
-from autograd.scvi_model import _dev_tensor, _op2, _scale
+from autograd.scvi_model import _const, _dev_tensor, _op2, _scale
 from autograd.session_ops_extra import OPS_TOPK_INDICES
-from autograd.session_parts import _open_session
 from checks.numerics import identical_sqrt
 from core.cast_in import CastIn
 from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks, publish_words
 from core.device_write import on_device
 from core.fn_entry_kit import (
-    FN_F32, FnArray, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_floats, fn_ints, fn_shape_text,
+    FN_F32, FnArray, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_list
 from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
-from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import SEED_NONE_MODEL, seed_of_none
 from core.session_context import sequence_ctx
 from randstreams.qmc import QmcTable, latin_table, qmc_fill_device, qmc_fill_host, sobol_table
-from sequence.exec import HostExec
-from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_COPY, OP_FILL, OPT_ADAM
 
@@ -122,18 +116,26 @@ def _matrix(given: FnArray, cols: Int, name: String, form: String, where: String
 
 
 def _plan(a: FnIntPtr, q: FnIntPtr, where: String) raises -> NetworkPlan:
-    """The network of the call."""
+    """The network of the call: layer_sizes, or the branch's sizes and the trunk's."""
     var trunk = _whole(a, q, N_LAYERS)
     var branch = _whole(a, q, N_BRANCH)
+    var of_trunk = _whole(a, q, N_TRUNK)
+    var named = String("layer_sizes")
+    if len(branch) > 0 or len(of_trunk) > 0:
+        if len(trunk) > 0 or len(branch) == 0 or len(of_trunk) == 0:
+            raise _wrong(where, "give layer_sizes for a function of the coordinates, or layer_sizes_branch and layer_sizes_trunk, both, "
+                         + "for an operator")
+        trunk = of_trunk.copy()
+        named = String("layer_sizes_trunk")
+        if len(branch) == 1:
+            raise _wrong(where, "layer_sizes_branch must hold the sensors, the hidden layers' widths and the last width, two numbers or more")
     if len(trunk) < 2:
-        raise _wrong(where, "layer_sizes must hold the coordinates, the hidden layers' widths and the outputs, two numbers or more")
-    if len(branch) == 1:
-        raise _wrong(where, "branch_sizes must hold the sensors, the hidden layers' widths and the last width, two numbers or more")
+        raise _wrong(where, named + " must hold the coordinates, the hidden layers' widths and the last width, two numbers or more")
     for net in range(2):  # small-loop(the trunk, then the branch)
         for l in range(len(trunk) if net == 0 else len(branch)):  # small-loop(a net's layers)
             var size = trunk[l] if net == 0 else branch[l]
             if size < 1 or size > 1 << 20:
-                raise _wrong(where, ("layer_sizes" if net == 0 else "branch_sizes") + " must hold numbers from 1 to 1048576, got "
+                raise _wrong(where, (named if net == 0 else String("layer_sizes_branch")) + " must hold numbers from 1 to 1048576, got "
                              + String(size))
     if len(branch) > 0 and branch[len(branch) - 1] != trunk[len(trunk) - 1]:
         raise _wrong(where, "the branch and the trunk must end in the same width, got " + String(branch[len(branch) - 1]) + " and "
@@ -178,7 +180,7 @@ def _seed(q: FnIntPtr, where: String) raises -> UInt64:
     return UInt64(q[unsafe_offset=I_SEED])
 
 
-def _residual_path(handle: Int, where: String) raises -> String:
+def network_residual_path(handle: Int, where: String) raises -> String:
     """The file of the residual's program, of the UserObjective `handle`."""
     var entry = member_state_find(handle)
     ref record = entry[].record
@@ -225,14 +227,32 @@ def _landed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], h: Int, addres
         publish_words(sequence_ctx(), address, count, MEMBER_F32)
 
 
+def landed_run[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], hs: List[Int], offsets: List[Int], address: Int, there: Bool,
+) raises:
+    """The words of the first len(offsets) tensors of `hs`, each at its offset of one answer: one wait for all where they come home."""
+    var given = List[Int]()
+    var dsts = List[FP]()
+    for k in range(len(offsets)):  # driver-loop: over the weights' arrays
+        if there:
+            _landed(s, hs[k], address + 4 * offsets[k], True)
+            continue
+        given.append(hs[k])
+        dsts.append(FP(unsafe_from_address=address + 4 * offsets[k]))
+    if not there:
+        s.download_all(given, dsts)
+
+
 def _landed_weights[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], plan: NetworkPlan, hs: List[Int], address: Int, there: Bool,
 ) raises:
-    """Arrays of the weights' shapes as their one run."""
+    """Arrays of the weights' shapes, and the coefficients where there are any, as their one run."""
+    var offsets = List[Int]()
     for k in range(len(plan.slots)):  # driver-loop: over the weights' arrays
-        _landed(s, hs[k], address + 4 * plan.slots[k].offset, there)
+        offsets.append(plan.slots[k].offset)
     if plan.coefficients > 0:
-        _landed(s, hs[len(plan.slots)], address + 4 * plan.count, there)
+        offsets.append(plan.count)
+    landed_run(s, hs, offsets, address, there)
 
 
 # ---------------------------------------------------------------- the collocation points
@@ -323,7 +343,7 @@ def _seed_words(mut a: Args, seed: UInt64):
 
 
 # ---------------------------------------------------------------- network_init
-def _init[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def network_init_call[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var where = String("mojolearn.neuralops.network_init")
     var plan = _plan(a, q, where)
     var given = _floats(a, q, N_COEFFICIENTS, "coefficients", where)
@@ -361,7 +381,7 @@ def _init[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: FnIntPtr, q: 
 
 def _fields() -> FnResult:
     """What network_init and network_fit answer."""
-    return FnResult([String("weights"), String("losses"), String("collocation"), String("coefficients")],
+    return FnResult([String("weights"), String("losses"), String("collocation"), String("coefficients_")],
                     [FN_F32, FN_F32, FN_F32, FN_F32])
 
 
@@ -424,22 +444,27 @@ def _conditions[E: Exec & Movable & Deinitable](
         raise _wrong(where, "y_derivative must hold a number for each of the " + String(made.rows) + " points, got " + String(len(kinds)))
     made.of = List[Int](length=len(plan.orders) + 1, fill=0)
     var any = List[Bool](length=len(plan.orders) + 1, fill=False)
+    var words = List[Float32](capacity=made.rows)
     for k in range(made.rows):  # admission: a condition's kind
         if kinds[k] < -1 or kinds[k] >= len(plan.orders):
             raise _wrong(where, "y_derivative names derivative " + String(kinds[k]) + "; there are " + String(len(plan.orders))
                          + ", from 0 (-1 is the value itself)")
         any[kinds[k] + 1] = True
+        words.append(Float32(kinds[k]))
+    var named = s.upload_nd(CastIn.f32_c(Int(words.unsafe_ptr()), tall, wide), ShapeN.matrix(tall, wide), False)
+    s.ex.sync()  # (the words are on the device before the list goes)
+    _ = len(words)
     for j in range(len(any)):  # driver-loop: over the quantities the conditions are of
         if not any[j]:
             continue
         if j > 0:
             made.asked[j - 1] = True
-        var marks = List[Float32](capacity=made.rows)
-        for k in range(made.rows):  # admission: a condition's kind
-            marks.append(Float32(1.0 if kinds[k] + 1 == j else 0.0))
-        made.of[j] = s.upload_nd(CastIn.f32_c(Int(marks.unsafe_ptr()), tall, wide), ShapeN.matrix(tall, wide), False)
-        s.ex.sync()
-        _ = len(marks)
+        var this = _const(s, 1, 1, Float32(j - 1))
+        var pair: List[Int] = [named, this]
+        var equal: List[Int] = [0]
+        made.of[j] = network_held(s, s.op(OPS_COMPARE, pair, equal, List[Float32]()))
+        s.free(this)
+    s.free(named)
     return made^
 
 
@@ -453,17 +478,29 @@ def _mean_square[E: Exec & Movable & Deinitable](mut s: OpsSession[E], h: Int, w
     return _scale(s, s.op(OPS_MEAN, hs, every, List[Float32]()), factor)
 
 
+def _mean_square_of[E: Exec & Movable & Deinitable](mut s: OpsSession[E], h: Int, marks: Int, factor: Float32) raises -> Int:
+    """factor * the mean of h^2 over the rows that `marks`, a column of 1 and 0, has at 1: one of them at least."""
+    var wide = s.shape_nd(h).d[1]
+    var every: List[Int] = [-1]
+    var squares: List[Int] = [_op2(s, OPS_MUL, marks, network_square(s, h))]
+    var held: List[Int] = [marks]
+    var total = s.op(OPS_SUM, squares, every, List[Float32]())
+    return _scale(s, _op2(s, OPS_DIV, total, s.op(OPS_SUM, held, every, List[Float32]())), factor / Float32(wide))
+
+
 struct _Loss(Movable):
-    """A captured loss: its program, its batch's rows, the weights it reads (a loss of derivatives alone reads no last bias), and the
-    tensors of its own."""
+    """A captured loss: its program, its batch's rows, whether it reads which of them are of an epoch's last, short batch (`marked`), the
+    weights it reads (a loss of derivatives alone reads no last bias), and the tensors of its own."""
     var program: Int
     var rows: Int
+    var marked: Bool
     var trained: List[Int]
     var temps: List[Int]
 
     def __init__(out self):
         self.program = 0
         self.rows = 0
+        self.marked = False
         self.trained = List[Int]()
         self.temps = List[Int]()
 
@@ -483,11 +520,13 @@ def _first_rows[E: Exec & Movable & Deinitable](mut s: OpsSession[E], h: Int, ro
 
 def _captured[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], plan: NetworkPlan, equation: List[OpsProgram], ws: List[Int], functions: Int, points: Int, at: _Conditions,
-    rows: Int, residual_weight: Float32, condition_weight: Float32, where: String,
+    rows: Int, marked: Bool, residual_weight: Float32, condition_weight: Float32, where: String,
 ) raises -> _Loss:
-    """The loss of one batch of `rows` rows as a program (module note)."""
+    """The loss of one batch of `rows` rows as a program (module note); `marked`: a field's, with one input more, the rows that count."""
     var made = _Loss()
     made.rows = rows
+    made.marked = marked
+    var marks = 0
     var a = 0
     var x = points
     var y = at.y
@@ -501,13 +540,16 @@ def _captured[E: Exec & Movable & Deinitable](
     else:
         x = _first_rows(s, points, rows)
         ins.append(x)
+        if marked:
+            marks = _const(s, rows, 1, Float32(1))
+            ins.append(marks)
     made.temps.extend(ins.copy())
     var loss = 0
     if len(equation) > 0:
         var every = List[Bool](length=len(plan.orders), fill=True)
         var values = network_values(s, plan, ws, a, x, every, where)
         var r = network_residual(s, plan, equation[0], ws, a, x, values, where)
-        loss = _mean_square(s, r, 0, residual_weight)
+        loss = _mean_square_of(s, r, marks, residual_weight) if marked else _mean_square(s, r, 0, residual_weight)
         made.temps.extend(values.temps.copy())
     if at.rows > 0:
         var there = network_values(s, plan, ws, a, at.x, at.asked, where)
@@ -558,7 +600,7 @@ def _refined[E: Exec & Movable & Deinitable](
     return joined
 
 
-def _fit[E: Exec & Movable & Deinitable](
+def network_fit_call[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], loaded: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int,
 ) raises:
     """network_fit; `loaded`: the residual's program in the session (0: none)."""
@@ -598,7 +640,7 @@ def _fit[E: Exec & Movable & Deinitable](
     # the functions, the conditions, the collocation points
     var given = _floats(a, q, N_FUNCTIONS, "functions", where)
     if given.given() != plan.operator():
-        raise _wrong(where, "functions, (functions, sensors), is given with branch_sizes and not without")
+        raise _wrong(where, "functions, (functions, sensors), is given with layer_sizes_branch and not without")
     var functions = 0
     var n_functions = 0
     if plan.operator():
@@ -625,18 +667,11 @@ def _fit[E: Exec & Movable & Deinitable](
             if n_points < 1:
                 raise _wrong(where, "n_collocation must be at least 1, got " + String(n_points))
             points = sampler.take(s, n_points)
-    var rows = n_functions if plan.operator() else n_points
-    var batch = rows
+    var asked = 0  # the batch asked for; 0: every row
     if q[unsafe_offset=I_BATCH_GIVEN] != 0:
-        batch = q[unsafe_offset=I_BATCH]
-        if batch < 1:
-            raise _wrong(where, "batch_size must be None or at least 1, got " + String(batch))
-        if not plan.operator() and (n_points % batch != 0 or (refine_every > 0 and refine_count % batch != 0)):
-            raise _wrong(where, "batch_size must divide the collocation points, " + String(n_points)
-                         + (", and refine_count, " + String(refine_count) if refine_every > 0 else String(""))
-                         + ": the derivatives' program is of one number of points; got " + String(batch))
-        batch = min(batch, rows)
-    var whole = q[unsafe_offset=I_BATCH_GIVEN] == 0
+        asked = q[unsafe_offset=I_BATCH]
+        if asked < 1:
+            raise _wrong(where, "batch_size must be None or at least 1, got " + String(asked))
     var ints: List[Int] = [OPT_ADAM, 0, SCHED_CONSTANT, 1]
     var floats: List[Float32] = [rate, Float32(0), Float32(0.9), Float32(0.999), Float32(1e-8), Float32(0), Float32(0), Float32(0)]
     var adam = s.optimizer(ints, floats)
@@ -646,14 +681,29 @@ def _fit[E: Exec & Movable & Deinitable](
     var turn = 0
     while done < epochs:  # driver-loop: over the rounds between two refinements
         var steps = min(refine_every if refine_every > 0 else epochs, epochs - done)
-        if not plan.operator():
-            rows = n_points
-            if whole:
-                batch = rows
+        var rows = n_functions if plan.operator() else n_points
+        var batch = min(asked, rows) if asked > 0 else rows
+        # AN EPOCH WHOSE LAST BATCH IS SHORT. An operator's batches are of functions, which its graph reads any number of. A field's graph is
+        # of ONE number of points (program_jvp keeps the captured one), so the epoch is filled up to whole batches with the first points
+        # again, under the mark 0: the order is drawn over all of them, each step's loss is the mean over its rows marked 1, and every
+        # point counts once an epoch. Fewer than a batch are filled in, so no step is without a marked row.
+        var filled = 0 if plan.operator() else (batch - rows % batch) % batch
+        var fed = points
+        var marks = 0
+        if filled > 0:
+            var again: List[Int] = [points, _first_rows(s, points, filled)]
+            var down: List[Int] = [0]
+            fed = network_held(s, s.op(OPS_CONCAT, again, down, List[Float32]()))
+            var sides: List[Int] = [_const(s, rows, 1, Float32(1)), _const(s, filled, 1, Float32(0))]
+            marks = network_held(s, s.op(OPS_CONCAT, sides, down, List[Float32]()))
+            s.free(again[1])
+            s.free(sides[0])
+            s.free(sides[1])
+            rows += filled
         # (an operator's loss reads the collocation points as they are; a field's graph is of a batch's size)
-        if loss.program == 0 or loss.rows != batch or plan.operator():
+        if loss.program == 0 or loss.rows != batch or loss.marked != (filled > 0) or plan.operator():
             loss.drop(s)
-            loss = _captured(s, plan, equation, ws, functions, points, at, batch, residual_weight, condition_weight, where)
+            loss = _captured(s, plan, equation, ws, functions, points, at, batch, filled > 0, residual_weight, condition_weight, where)
             keep_training(s, loss.program, loss.trained)
         var srcs = List[CastIn]()
         var shapes = List[ShapeN]()
@@ -664,13 +714,19 @@ def _fit[E: Exec & Movable & Deinitable](
                 srcs.append(CastIn.f32_c(s.owned[s._slot(at.y)], rows, at.rows))
                 shapes.append(ShapeN.matrix(rows, at.rows))
         else:
-            srcs.append(CastIn.f32_c(s.owned[s._slot(points)], rows, plan.coordinates()))
+            srcs.append(CastIn.f32_c(s.owned[s._slot(fed)], rows, plan.coordinates()))
             shapes.append(ShapeN.matrix(rows, plan.coordinates()))
+            if filled > 0:
+                srcs.append(CastIn.f32_c(s.owned[s._slot(marks)], rows, 1))
+                shapes.append(ShapeN.matrix(rows, 1))
         comptime if E.IS_DEVICE:
             fit_refused(s, loss.program, shapes, batch)
         _ = train_program_control(
             s, loss.program, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), adam, loss.trained, steps, batch, batch < rows,
             (seed ^ _ORDER_KEY) + UInt64(turn), FP(unsafe_from_address=Int(losses.unsafe_ptr()) + 4 * done), 0, 0, device_srcs=True)
+        if filled > 0:
+            s.free(fed)
+            s.free(marks)
         s.reset()
         done += steps
         turn += 1
@@ -708,7 +764,21 @@ def _given_there(a: FnIntPtr, q: FnIntPtr) -> Bool:
 
 
 # ---------------------------------------------------------------- network_evaluate and its gradient
-def _evaluate[E: Exec & Movable & Deinitable, BACK: Bool](
+def network_pullback(forward: OpsProgram, where: String) raises -> OpsProgram:
+    """The pullback of `forward` in every input. Of the operations autograd/program_derive.mojo has a rule for in nodes, and of a program that
+    calls the library, by `program_vjp`; a program with any other of the session's operations by the form that function gives the latter, one
+    operation that replays the program and pulls back through its graph (autograd/program_pull.mojo), which refuses by its name an operation
+    that has no recorded rule."""
+    try:
+        return program_vjp(forward, List[Int](), False, where)
+    except:
+        var every = List[Int]()
+        for k in range(forward.n_in):  # small-loop(the program's inputs)
+            every.append(k)
+        return _vjp_by_pull(forward, every, False, where)
+
+
+def network_evaluate_call[E: Exec & Movable & Deinitable, BACK: Bool](
     mut s: OpsSession[E], loaded: Int, a: FnIntPtr, q: FnIntPtr, result: Int,
 ) raises:
     var where = String("mojolearn.neuralops.network_evaluate_backward") if BACK else String("mojolearn.neuralops.network_evaluate")
@@ -719,7 +789,7 @@ def _evaluate[E: Exec & Movable & Deinitable, BACK: Bool](
     _matrix(x, plan.coordinates(), "x", "(points, " + String(plan.coordinates()) + ")", where)
     var given = _floats(a, q, N_FUNCTIONS, "functions", where)
     if given.given() != plan.operator():
-        raise _wrong(where, "functions, (functions, sensors), is given with branch_sizes and not without")
+        raise _wrong(where, "functions, (functions, sensors), is given with layer_sizes_branch and not without")
     var points = _lent(s, x, 0, x.dims[0], plan.coordinates())
     var functions = 0
     if plan.operator():
@@ -749,7 +819,7 @@ def _evaluate[E: Exec & Movable & Deinitable, BACK: Bool](
             ins.append(functions)
         var outs: List[Int] = [h]
         var forward = s.program(s.capture(ins, outs))
-        var back = program_vjp(forward, List[Int](), False, where)
+        var back = network_pullback(forward, where)
         var feeds = ins.copy()
         feeds.append(_lent(s, up, 0, shape.d[0], shape.d[1]))
         var grads = network_inlined(s, back, feeds)
@@ -768,41 +838,3 @@ def _evaluate[E: Exec & Movable & Deinitable, BACK: Bool](
         answers.give(fields)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
-
-# ---------------------------------------------------------------- the entry
-def _run[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    var sid = _open_session(False)
-    try:
-        # the equation's program is placed by the session's number, so before the session is lent to the operation
-        var loaded = 0
-        if q[unsafe_offset=I_RESIDUAL] != 0 and (operation == NETWORK_OP_FIT or q[unsafe_offset=I_QUANTITY] == 1):
-            loaded = ops_load_program[E, KIND](sid, _residual_path(q[unsafe_offset=I_RESIDUAL], String("mojolearn.neuralops")))
-        var s = ops_session[E, KIND](sid)
-        if operation == NETWORK_OP_INIT:
-            _init(s[], a, q, result)
-        elif operation == NETWORK_OP_FIT:
-            _fit(s[], loaded, a, q, f, result)
-        elif operation == NETWORK_OP_EVALUATE:
-            _evaluate[E, False](s[], loaded, a, q, result)
-        elif operation == NETWORK_OP_BACKWARD:
-            _evaluate[E, True](s[], loaded, a, q, result)
-        else:
-            raise Error("RuntimeError: mojolearn neuralops network entry: unknown operation " + String(operation))
-    finally:
-        ops_session_close[E, KIND](sid)
-
-
-def network_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
-                        sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of "mojolearn.neuralops.network.v1" (module note), on this library's column."""
-    try:
-        if na != NETWORK_ADDRESSES or np != NETWORK_INTS or nf != NETWORK_FLOATS or not aa or not pp or not ff or not result:
-            raise Error("RuntimeError: mojolearn neuralops network entry: the request layout differs")
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            _run[HostExec, OPS_HOST](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff), result)
-        else:
-            _run[DeviceExec, OPS_DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff), result)
-        return 0
-    except problem:
-        native_descriptor_report(problem, context, sink)
-        return 1

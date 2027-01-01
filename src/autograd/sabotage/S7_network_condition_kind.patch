@@ -1,6 +1,6 @@
 --- a/autograd/network_fit.mojo
 +++ b/autograd/network_fit.mojo
-@@ -517,6 +517,6 @@
+@@ -559,6 +559,6 @@
              for j in range(len(at.of)):  # driver-loop: over the quantities the conditions are of
                  if at.of[j] == 0:
                      continue

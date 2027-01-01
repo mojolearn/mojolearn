@@ -14,7 +14,7 @@ neuralops, as autograd/rule_family.mojo asks a family for them.
   image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
   image/rules_registration.mojo   medimg's registrations step by step, its surface distances in the spacing (22318, 22319)
   neuralops/rules_networks.mojo   the layers by the backwards beside them, the linear layers' backwards, mpnn, deeponet, a fitted
-                                  network's answer (22001, 22003 .. 22005, 24000)
+                                  network's or operator's answer (22001, 22003 .. 22005, 24000)
 
 WHICH UNIT COMPILES IT: `image`, the one that holds the tables of image/function_rows_image.mojo; the single library calls it
 from autograd/rule_rows.mojo.

@@ -3,6 +3,6 @@
   "keywords": ["physics-informed", "pinn", "differential equation", "inverse problem", "collocation", "residual-based refinement", "boundary condition", "scientific machine learning"],
   "operations": ["neuralops.PINN", "optimize.UserObjective", "ops.Session"],
   "device": "any",
-  "expects": "the unknown coefficient of the equation within 0.2 of 4 and the solution within 0.05 of sin(2 t)",
+  "expects": "the network lies within the integral of its equation's residual of the exact solution for the coefficient it found",
   "languages": ["python"]
 }

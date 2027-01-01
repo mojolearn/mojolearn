@@ -1,10 +1,11 @@
---- a/autograd/sequential_describe.mojo
-+++ b/autograd/sequential_describe.mojo
-@@ -855,6 +855,6 @@
-         var spectral = _add(d, "spectral_conv" + String(axes) + "d", spectral_args)
-         _ = _add(d, "branch", [_v_int(entry)])
-         _fno_pointwise(d, axes, hidden)
--        _ = _add(d, "residual", [_v_int(spectral)])
-+        _ = _add(d, "residual", [_v_int(entry)])  # SABOTAGE S7-fno-spectral-dropped
-         if block < count - 1:
-             _ = _add(d, "gelu", [_v_text("none")])
+--- a/autograd/fno_layers.mojo
++++ b/autograd/fno_layers.mojo
+@@ -59,7 +59,7 @@
+     if skip == FNO_SKIP_IDENTITY:
+         layers.append(FnoLayer(FNO_ADD, hidden, hidden, entry))
+         return
+-    var main = len(layers) - 1
++    var main = entry  # SABOTAGE S7-fno-spectral-dropped
+     layers.append(FnoLayer(FNO_FROM, hidden, hidden, entry))
+     layers.append(FnoLayer(FNO_GATE if skip == FNO_SKIP_GATE else FNO_MAP, hidden, hidden))
+     layers.append(FnoLayer(FNO_ADD, hidden, hidden, main))

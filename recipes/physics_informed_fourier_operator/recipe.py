@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Train a Fourier neural operator on an equation alone, u - u'' = a on a circle: the residual of its own answer is the loss."""
+"""Train a Fourier neural operator on an equation alone, u - u'' = a on a circle, and bound its error by the residual."""
+import os
+import tempfile
+
 import numpy as np
 import mojolearn as ml
 
@@ -9,28 +12,32 @@ n, count = 32, 32
 step = 2 * np.pi / n
 grid = step * np.arange(n)
 waves = np.stack([np.sin(grid), np.cos(grid), np.sin(2 * grid), np.cos(2 * grid)])
-a = (rng.uniform(-1, 1, (count, 4)) @ waves).astype(np.float32)
 identity = np.eye(n)
-slopes = (np.roll(identity, 1, 0) + np.roll(identity, -1, 0) - 2 * identity) / step ** 2    # u'' on the circle
-equation = (identity - slopes).astype(np.float32)
+slopes = (np.roll(identity, 1, 0) + np.roll(identity, -1, 0) - 2 * identity) / step ** 2    # u'' by differences on the circle
+equation = identity - slopes
 
-model = ml.nn.FNO(4, 1, 1, 16, n_layers=2, size=n).configure(ml.nn.MSELoss(), ml.optim.Adam(lr=3e-3))
-fields = a.reshape(count, 1, n)
-model.loss_and_grads(fields, fields)                              # (the first call draws the weights)
-losses = []
-for turn in range(400):
-    u = np.asarray(model.forward(fields))
-    with ml.ops.Session(record=True) as s:                        # the residual and its gradient in the answer
-        answer = s.tensor(u.reshape(count, n), requires_grad=True)
-        residual = s.sub(s.matmul(answer, s.tensor(equation)), s.tensor(a))
-        loss = s.mean(s.square(residual))
-        losses.append(s.scalar(loss))
-        s.backward(loss)
-        pull = s.numpy(s.grad_tensor(answer)).reshape(u.shape)
-    # a mean squared error whose gradient in the answer is that one: its target lies half of it, times the count, below
-    _, grads = model.loss_and_grads(fields, u - 0.5 * u.size * pull)
-    model.apply_gradients(grads)
 
-flat = float(np.mean(a ** 2))                                     # the residual of u = 0
-print("squared residual", round(losses[0], 4), "->", round(losses[-1], 4), "that of u = 0", round(flat, 4))
-assert losses[-1] < 0.1 * flat
+def draw(how_many):
+    return (rng.uniform(-1, 1, (how_many, 4)) @ waves).astype(np.float32).reshape(how_many, 1, n)
+
+
+with tempfile.TemporaryDirectory() as folder:
+    path = os.path.join(folder, "circle.program")
+    with ml.ops.Session(record=False) as s:                       # of the functions a and the operator's answer u
+        a, u = s.full([2, 1, n], 0.0), s.full([2, 1, n], 0.0)
+        s.capture(inputs=[a, u], outputs=[s.sub(s.matmul(u, s.tensor(equation.astype(np.float32))), a)]).save(path)
+    model = ml.neuralops.PINO(
+        [8], 1, 1, 16, ml.optimize.UserObjective(path), n_layers=2, epochs=400, batch_size=16, learning_rate=3e-3, random_state=0)
+    model.fit(draw(count))
+    new = draw(8)                                                 # functions it has not seen
+    answer = np.asarray(model.predict(new))[:, 0]
+    residual = np.asarray(model.pde_residual(new))[:, 0]
+
+exact = np.linalg.solve(equation, new[:, 0].T).T
+error = np.linalg.norm(answer - exact, axis=1)
+# The matrix of u - u'' has no eigenvalue below 1, so its inverse makes nothing longer: the error, which is the inverse of the residual, is
+# no longer than the residual. The added 1e-3 is for float32, whose roundings the matrix, of norm 105, makes that large at most.
+bound = np.linalg.norm(residual, axis=1) + 1e-3
+print("loss", float(model.losses[0]), "->", float(model.losses[-1]))
+print("largest error", float(error.max()), "largest bound", float(bound.max()), "largest solution", float(np.linalg.norm(exact, axis=1).max()))
+assert np.all(error <= bound)

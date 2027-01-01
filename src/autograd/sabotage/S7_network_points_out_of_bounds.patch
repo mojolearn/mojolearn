@@ -1,6 +1,6 @@
 --- a/autograd/network_fit.mojo
 +++ b/autograd/network_fit.mojo
-@@ -277,10 +277,10 @@
+@@ -297,10 +297,10 @@
              if not (l < h):
                  raise _wrong(where, "lower must be less than upper in every coordinate")
              if self.kind == 0:  # (the stream's draw lies in [-1, 1): about the middle)

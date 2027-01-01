@@ -1,0 +1,10 @@
+--- a/autograd/pino_fit.mojo
++++ b/autograd/pino_fit.mojo
+@@ -467,6 +467,6 @@
+         var outs: List[Int] = [h]
+         var back = network_pullback(s.program(s.capture(ins, outs)), where)
+         var feeds = ins.copy()
+-        feeds.append(_lent_nd(s, up, 0, shape))
++        feeds.append(h)  # SABOTAGE S7a-pino-gradient-seed
+         var grads = network_inlined(s, back, feeds)
+         var fields = FnResult([String("grad_weights"), String("grad_x")], [FN_F32, FN_F32])
