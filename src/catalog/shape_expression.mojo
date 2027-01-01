@@ -444,6 +444,8 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         return ShapeValue(SHAPE_NUMBER, len(x.several))
     if x.kind == SHAPE_WORD and name == "len":
         return ShapeValue(SHAPE_NUMBER, x.word.byte_length())
+    if x.kind == SHAPE_NUMBER and name == "sum":  # (an argument that takes a number or a list of them)
+        return x.copy()
     if x.kind != SHAPE_TUPLE:
         return ShapeValue(SHAPE_UNKNOWN)
     var rank = len(x.dims)

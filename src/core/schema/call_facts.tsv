@@ -363,7 +363,7 @@ recsys.fm_*	w0_	shape	[*1]	recsys/fm_entry.mojo	w0_ is one number, got shape
 recsys.fm_predict_vjp	grad_scores	shape	[*n]	recsys/fm_entry.mojo	grad_scores has one number for each of the
 recsys.fm_*_fit	->w0_	shape	[]	recsys/fm_entry.mojo	answers.place("w0_", List[Int]())
 recsys.fm_*_fit	->w_	shape	[d]	recsys/fm_entry.mojo	answers.place("w_", [cols])
-recsys.fm_*_fit	->V_	undecided	(features, rank), and with fields (features, their count, rank)	recsys/fm_entry.mojo	var v_shape = _v_shape(cols, run.fields, run.rank, run.fielded)
+recsys.fm_*_fit	->V_	rule	[X[1], call.rank] if fields is None else [X[1], unknown, call.rank]	recsys/fm_entry.mojo	var v_shape = _v_shape(cols, run.fields, run.rank, run.fielded)
 recsys.fm_*_fit	->losses	shape	[steps]	recsys/fm_entry.mojo	answers.place("losses", [run.steps if told else 0])
 recsys.fm_predict	->scores	shape	[n]	recsys/fm_entry.mojo	at = answers.place(String("probabilities") if what == ANSWER_PROBABILITY else String("scores"), [x.rows])
 recsys.fm_predict_proba	->probabilities	shape	[n]	recsys/fm_entry.mojo	at = answers.place(String("probabilities") if what == ANSWER_PROBABILITY else String("scores"), [x.rows])
@@ -374,7 +374,7 @@ recsys.fm_predict_vjp	->grad_V	shape_of	V_	recsys/fm_entry.mojo	answers.place("g
 recsys.fm_predict_vjp	->grad_X	shape	[n,d]	recsys/fm_entry.mojo	answers.place("grad_X", [x.rows, x.cols])
 recsys.fm_fit_vjp	grad_w0	shape	[*1]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_THIRD, 1, String("grad_w0"), who)
 recsys.fm_fit_vjp	grad_w	shape	[*d]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_ITEMS, cols, String("grad_w"), who)
-recsys.fm_fit_vjp	grad_V	undecided	as many numbers as the fit's V_, which has an axis more with fields	recsys/fit_back_entry.mojo	_bar(col, a, q, A_USERS, total - 1 - cols, String("grad_V"), who)
+recsys.fm_fit_vjp	grad_V	must	fields is not None or count(grad_V) == X[1] * call.rank	recsys/fit_back_entry.mojo	_bar(col, a, q, A_USERS, total - 1 - cols, String("grad_V"), who)
 recsys.fm_fit_vjp	->grad_X	shape	[n,d]	recsys/fit_back_entry.mojo	answers.place("grad_X", [rows, cols])
 recsys.fm_fit_vjp	->grad_y	shape	[n]	recsys/fit_back_entry.mojo	answers.place("grad_y", [rows])
 recsys.*	userid	shape	[] or [q]	recsys/run.mojo	 must be a number or have one axis, got shape
@@ -453,16 +453,15 @@ astro.quaternion_rotate	vectors	shape	[...,3]	astro/astro_fn_entry.mojo	_names("
 astro.quaternion_rotate	->rotated	shape	[...,3]	astro/astro_fn_entry.mojo	_names("q", "vectors"), [4, 3], [3],
 astro.quaternion_slerp	q0	shape	[...,4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
 astro.quaternion_slerp	q1	shape	[...,4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
-astro.quaternion_slerp	t	undecided	any shape of as many numbers as there are rotations, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.quaternion_slerp	->rotation	shape	[...,4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
+astro.quaternion_slerp	->rotation	rule	items(q0[:-1], q1[:-1], t) + [4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
 astro.quaternion_to_matrix	q	shape	[...,4]	astro/astro_fn_entry.mojo	[String("q")], [4], [9], [String("matrix")]
 astro.quaternion_to_matrix	->matrix	shape	[...,3,3]	astro/astro_fn_entry.mojo	[String("q")], [4], [9], [String("matrix")]
 astro.matrix_to_quaternion	matrix	shape	[...,3,3]	astro/astro_run.mojo	 must have shape (..., 3, 3), got rank
 astro.matrix_to_quaternion	->quaternion	shape	[...,4]	astro/astro_fn_entry.mojo	[String("matrix")], [9], [4],
 astro.quaternion_to_euler	q	shape	[...,4]	astro/astro_fn_entry.mojo	[String("q")], [4], [3], [String("angles")]
 astro.quaternion_to_euler	->angles	shape	[...,3]	astro/astro_fn_entry.mojo	[String("q")], [4], [3], [String("angles")]
-astro.euler_to_quaternion	angles	undecided	seq's count of axes on the last one, any shape for one axis	astro/astro_fn_entry.mojo	angles of any shape (the door's plan: width len(seq); one axis: every element an item)
-astro.euler_to_quaternion	->quaternion	shape	[...,4]	astro/astro_fn_entry.mojo	[String("angles")], [nax], [4],
+astro.euler_to_quaternion	angles	must	len(call.seq) == 1 or angles[-1] == len(call.seq)	astro/astro_fn_entry.mojo	angles of any shape (the door's plan: width len(seq); one axis: every element an item)
+astro.euler_to_quaternion	->quaternion	rule	(angles if len(call.seq) == 1 else angles[:-1]) + [4]	astro/astro_fn_entry.mojo	[String("angles")], [nax], [4],
 astro.geodetic2ecef	->x	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
 astro.geodetic2ecef	->y	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
 astro.geodetic2ecef	->z	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
@@ -497,40 +496,24 @@ astro.vincenty_*	max_iter	minimum	1	astro/astro_run.mojo	: max_iter must be betw
 astro.vincenty_*	max_iter	maximum	100000	astro/astro_run.mojo	: max_iter must be between 1 and 100000, got
 astro.kepler_propagate	newton_iterations	minimum	1	astro/astro_run.mojo	: newton_iterations must be between 1 and 1000, got
 astro.kepler_propagate	newton_iterations	maximum	1000	astro/astro_run.mojo	: newton_iterations must be between 1 and 1000, got
-astro.kepler_to_state	a	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.kepler_to_state	ecc	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.kepler_to_state	inc	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.kepler_to_state	raan	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.kepler_to_state	argp	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.kepler_to_state	nu	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
-astro.kepler_to_state	->r	shape	[...,3]	astro/astro_fn_entry.mojo	[1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
-astro.kepler_to_state	->v	shape	[...,3]	astro/astro_fn_entry.mojo	[1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
+astro.kepler_to_state	->r	rule	items(a, ecc, inc, raan, argp, nu, mu if count(mu) > 1 else []) + [3]	astro/astro_fn_entry.mojo	[1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
+astro.kepler_to_state	->v	rule	items(a, ecc, inc, raan, argp, nu, mu if count(mu) > 1 else []) + [3]	astro/astro_fn_entry.mojo	[1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
 astro.state_to_kepler	r	shape	[...,3]	astro/astro_fn_entry.mojo	_names("r", "v"), [3, 3], [1, 1, 1, 1, 1, 1],
 astro.state_to_kepler	v	shape	[...,3]	astro/astro_fn_entry.mojo	_names("r", "v"), [3, 3], [1, 1, 1, 1, 1, 1],
-astro.state_to_kepler	->a	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
-astro.state_to_kepler	->ecc	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
-astro.state_to_kepler	->inc	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
-astro.state_to_kepler	->raan	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
-astro.state_to_kepler	->argp	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
-astro.state_to_kepler	->nu	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->a	rule	items(r[:-1], v[:-1], mu if count(mu) > 1 else []) or [1]	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->ecc	rule	items(r[:-1], v[:-1], mu if count(mu) > 1 else []) or [1]	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->inc	rule	items(r[:-1], v[:-1], mu if count(mu) > 1 else []) or [1]	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->raan	rule	items(r[:-1], v[:-1], mu if count(mu) > 1 else []) or [1]	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->argp	rule	items(r[:-1], v[:-1], mu if count(mu) > 1 else []) or [1]	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->nu	rule	items(r[:-1], v[:-1], mu if count(mu) > 1 else []) or [1]	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
 astro.*	r0	shape	[...,3]	astro/astro_fn_entry.mojo	_three("r0", "v0", "t_eval"), [3, 3, 1], [-1], _names("r", "v"))
 astro.*	v0	shape	[...,3]	astro/astro_fn_entry.mojo	_three("r0", "v0", "t_eval"), [3, 3, 1], [-1], _names("r", "v"))
-astro.kepler_propagate	->r	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
-astro.kepler_propagate	->v	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
-astro.propagate_orbits	->r	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
-astro.propagate_orbits	->v	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
-astro.ballistic_trajectory	->r	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
-astro.ballistic_trajectory	->v	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
-astro.*	mu	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	j2	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	r_eq	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	omega	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	ballistic_coefficient	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	rho0	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.propagate_orbits	h0	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.ballistic_trajectory	h0	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	scale_height	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
-astro.*	g	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.kepler_propagate	->r	rule	items(r0[:-1], v0[:-1], mu if count(mu) > 1 else []) + [count(t), 3]	astro/astro_run.mojo	shape.append(t_count)
+astro.kepler_propagate	->v	rule	items(r0[:-1], v0[:-1], mu if count(mu) > 1 else []) + [count(t), 3]	astro/astro_run.mojo	shape.append(t_count)
+astro.propagate_orbits	->r	rule	items(r0[:-1], v0[:-1], mu if count(mu) > 1 else [], j2 if count(j2) > 1 else [], r_eq if count(r_eq) > 1 else [], ballistic_coefficient if count(ballistic_coefficient) > 1 else [], rho0 if count(rho0) > 1 else [], h0 if count(h0) > 1 else [], scale_height if count(scale_height) > 1 else [], omega if count(omega) > 1 else []) + [count(t_eval), 3]	astro/astro_run.mojo	shape.append(t_count)
+astro.propagate_orbits	->v	rule	items(r0[:-1], v0[:-1], mu if count(mu) > 1 else [], j2 if count(j2) > 1 else [], r_eq if count(r_eq) > 1 else [], ballistic_coefficient if count(ballistic_coefficient) > 1 else [], rho0 if count(rho0) > 1 else [], h0 if count(h0) > 1 else [], scale_height if count(scale_height) > 1 else [], omega if count(omega) > 1 else []) + [count(t_eval), 3]	astro/astro_run.mojo	shape.append(t_count)
+astro.ballistic_trajectory	->r	rule	items(r0[:-1], v0[:-1], g if count(g) > 1 else [], ballistic_coefficient if count(ballistic_coefficient) > 1 else [], rho0 if count(rho0) > 1 else [], h0 if count(h0) > 1 else [], scale_height if count(scale_height) > 1 else []) + [count(t_eval), 3]	astro/astro_run.mojo	shape.append(t_count)
+astro.ballistic_trajectory	->v	rule	items(r0[:-1], v0[:-1], g if count(g) > 1 else [], ballistic_coefficient if count(ballistic_coefficient) > 1 else [], rho0 if count(rho0) > 1 else [], h0 if count(h0) > 1 else [], scale_height if count(scale_height) > 1 else []) + [count(t_eval), 3]	astro/astro_run.mojo	shape.append(t_count)
 astro.*	dt	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_DT], "dt", where)
 astro.*	rtol	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_RTOL], "rtol", where)
 astro.*	atol	minimum	0	astro/astro_run.mojo	: atol must be non-negative
@@ -557,7 +540,7 @@ tsml.dtw_path	->path	shape	[steps,2]	tsml/metric_calls.mojo	answers.put_whole(r,
 tsml.soft_dtw_alignment	->alignment	shape	[t,s]	tsml/metric_calls.mojo	answers.put(r, String("alignment"), [a.times, b.times], run.shares())
 tsml.soft_dtw_alignment	->similarity	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("similarity"), List[Int](), made)
 tsml.cdist_*	->distances	shape	[n,k]	tsml/metric_calls.mojo	answers.put(r, String("distances"), [a.count, b.count], made)
-tsml.cdist_vjp	grad	undecided	a number for each pair of series, in any shape	tsml/metric_calls.mojo	grad holds a number for each of the
+tsml.cdist_vjp	grad	must	count(grad) == (dataset1[0] if len(dataset1) > 1 else 1) * (dataset2[0] if len(dataset2) > 1 else 1)	tsml/metric_calls.mojo	grad holds a number for each of the
 tsml.cdist_vjp	->grad1	shape_of	dataset1	tsml/metric_calls.mojo	answers.put(r, String("grad1"), x.dims, grad_a)
 tsml.cdist_vjp	->grad2	shape_of	dataset2	tsml/metric_calls.mojo	answers.put(r, String("grad2"), second, grad_b)
 tsml.lb_envelope	->envelope_down	shape_of	ts	tsml/metric_calls.mojo	answers.put(r, String("envelope_down"), shape, low)
@@ -797,7 +780,7 @@ causal.synthetic_control	mspe_threshold	minimum	0	causalx/causalx_fn_entry.mojo	
 causal.synthetic_control	->weights	shape	[donors]	causalx/synth.mojo	cx_field(a, kit, String("weights"), [n], made.weights)
 causal.synthetic_control	->synthetic	shape	[t]	causalx/synth.mojo	cx_field(a, kit, String("synthetic"), [t], made.synthetic)
 causal.synthetic_control	->gap	shape	[t]	causalx/synth.mojo	cx_field(a, kit, String("gap"), [t], made.gap)
-causal.synthetic_control	->placebo_gaps	undecided	(times, donors), or (times, 0) without placebos	causalx/synth.mojo	cx_field(a, kit, String("placebo_gaps"), [t, 0], made.gap)
+causal.synthetic_control	->placebo_gaps	rule	[Y0[0], (Y0[1] if len(Y0) == 2 else 1) if call.placebo else 0]	causalx/synth.mojo	cx_field(a, kit, String("placebo_gaps"), [t, 0], made.gap)
 causal.synthetic_control	->predictor_weights	shape	[predictors]	causalx/synth.mojo	cx_field(a, kit, String("predictor_weights"), [kit.r(made.importance)], made.importance)
 causal.synthetic_control	->time_placebo_gap	shape	[before]	causalx/synth.mojo	cx_field(a, kit, String("time_placebo_gap"), [kit.r(made.earlier)], made.earlier)
 causal.synthetic_did	Y0	shape	[t] or [t,donors]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, -1, String("Y0"), who)
@@ -856,7 +839,7 @@ causal.linear_dml_effect_interval	->upper	shape	[n]	causalx/causalx_fn_entry.moj
 causal.linear_dml_ate	->effect	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
 causal.linear_dml_ate_interval	->lower	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
 causal.linear_dml_ate_interval	->upper	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
-causal.linear_dml_const_marginal_effect	->effect	undecided	(n, treatments); (n,) where t_rank is 1, the fit's T being a vector	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
+causal.linear_dml_const_marginal_effect	->effect	rule	[1 if X is None else X[0]] + ([] if call.t_rank == 1 else [max(call.n_treatments, 1)])	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
 causal.causal_forest_fit	Y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("Y"), who)
 causal.causal_forest_fit	T	shape	[n] or [n,d]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("T"), who)
 causal.causal_forest_fit	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, n, String("X"), who)
@@ -870,7 +853,7 @@ causal.causal_forest_fit	->left	shape	[nodes]	causalx/causalx_fn_entry.mojo	_who
 causal.causal_forest_fit	->moments	shape	[nodes,width]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("moments"), [nodes, cf_width(treatments)], made.moments)
 causal.causal_forest_fit	->residuals_y	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals_y"), [n], r.y)
 causal.causal_forest_fit	->residuals_t	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
-causal.causal_forest_rows	X	undecided	any shape whose first axis is the rows: of X the count of rows alone is read	causalx/causalx_fn_entry.mojo	forest_rows[DEVICE](kit, linalg_fn_shape(a, 0)[0], ask, held)
+causal.causal_forest_rows	X	shape	[n,...]	causalx/causalx_fn_entry.mojo	forest_rows[DEVICE](kit, linalg_fn_shape(a, 0)[0], ask, held)
 causal.causal_forest_rows	->rows	shape	[trees,drawn]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("rows"), [kit.r(made), kit.c(made)], made)
 causal.causal_forest_*	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 0, -1, String("X"), who)
 causal.causal_forest_*	offsets	shape	[*trees + 1]	causalx/causalx_fn_entry.mojo	var trees = linalg_fn_count(linalg_fn_shape(a, 1)) - 1
@@ -883,7 +866,7 @@ causal.causal_forest_effect	->effect	shape	[n]	causalx/causalx_fn_entry.mojo	sha
 causal.causal_forest_effect_interval	->lower	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("lower"), shape,
 causal.causal_forest_effect_interval	->upper	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("upper"), shape,
 causal.causal_forest_ate	->effect	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
-causal.causal_forest_const_marginal_effect	->effect	undecided	(n, treatments); (n,) where t_rank is 1, the fit's T being a vector	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
+causal.causal_forest_const_marginal_effect	->effect	rule	[X[0]] + ([] if call.t_rank == 1 else [unknown])	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
 causal.*const_marginal_effect	t_rank	minimum	1	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
 causal.*const_marginal_effect	t_rank	maximum	2	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
 # ---- bandits: n rounds, k arms, d numbers of a context, s of an arm, m experts; a record is one axis of words
@@ -908,7 +891,9 @@ bandits.arm_scores_vjp	grad_scores	shape	[n,k]	bandits/bandits_fn_entry.mojo	var
 bandits.arm_probabilities	->probabilities	shape	[n,k]	bandits/bandits_fn_entry.mojo	answers.add("probabilities", [rounds.n, rounds.head.places().k])
 bandits.cumulative_regret_vjp	->gradient	shape_of	mean_rewards	bandits/bandits_fn_entry.mojo	var to = answers.add("gradient", shape) if pulls else answers.add("regret", _one(n))
 bandits.choose_arms_vjp	->gradient	shape_of	expected_rewards	bandits/bandits_fn_entry.mojo	bd_choose_bar_on[C](t, bar, answers.add("gradient", shape))
-bandits.*	->gradient	undecided	the shape of the argument that wrt names	bandits/bandits_fn_entry.mojo	var to = answers.add("gradient", wanted)
+bandits.observe_vjp	->gradient	rule	[count(state)] if call.wrt == 'state' else contexts if call.wrt == 'contexts' else arm_features if call.wrt == 'arm_features' else advice if call.wrt == 'advice' else [count(arms)]	bandits/bandits_fn_entry.mojo	var to = answers.add("gradient", wanted)
+bandits.arm_scores_vjp	->gradient	rule	[count(state)] if call.wrt == 'state' else arm_features if call.wrt == 'arm_features' else contexts	bandits/bandits_fn_entry.mojo	answers.add("gradient", [rounds.n, p.k, p.s]))
+bandits.*_vjp	->gradient	rule	advice if call.wrt == 'advice' else [count(state)]	bandits/bandits_fn_entry.mojo	var to = answers.add("gradient", [n, p.m, p.k]) if advised else answers.add("gradient", _one(p.total()))
 bandits.arm_statistics	->counts	shape	[k]	bandits/bandits_fn_entry.mojo	answers.add("counts", _one(p.k), MEMBER_F64)
 bandits.arm_statistics	->mean_rewards	shape	[k]	bandits/bandits_fn_entry.mojo	answers.add("mean_rewards", _one(p.k))
 bandits.arm_statistics	->log_weights	shape	[m]	bandits/bandits_fn_entry.mojo	answers.add("log_weights", _one(p.m))
@@ -927,8 +912,8 @@ bandits.estimate_policy_value	->value	shape	[]	bandits/bandits_fn_entry.mojo	ans
 bandits.estimate_policy_value	->standard_error	shape	[]	bandits/bandits_fn_entry.mojo	answers.add("standard_error", List[Int]())
 bandits.estimate_policy_value_vjp	->grad_reward	shape	[n]	bandits/bandits_fn_entry.mojo	answers.add("grad_reward", _one(g.n))
 bandits.estimate_policy_value_vjp	->grad_action_dist	shape	[n,k]	bandits/bandits_fn_entry.mojo	answers.add("grad_action_dist", [g.n, g.k])
-bandits.estimate_policy_value_vjp	->grad_pscore	undecided	(n,), or (0,) without pscore	bandits/bandits_fn_entry.mojo	answers.add("grad_pscore", _one(g.n if g.chances.address != 0 else 0))
-bandits.estimate_policy_value_vjp	->grad_estimated_rewards	undecided	(n, k), or (0, k) without estimated_rewards_by_reg_model	bandits/bandits_fn_entry.mojo	answers.add("grad_estimated_rewards", [g.n if g.model.address != 0 else 0, g.k])
+bandits.estimate_policy_value_vjp	->grad_pscore	rule	[0 if pscore is None else n]	bandits/bandits_fn_entry.mojo	answers.add("grad_pscore", _one(g.n if g.chances.address != 0 else 0))
+bandits.estimate_policy_value_vjp	->grad_estimated_rewards	rule	[0 if estimated_rewards_by_reg_model is None else n, k]	bandits/bandits_fn_entry.mojo	answers.add("grad_estimated_rewards", [g.n if g.model.address != 0 else 0, g.k])
 bandits.cumulative_regret*	mean_rewards	shape	[k] or [n,k]	bandits/bandits_fn_entry.mojo	mean_rewards must hold the true mean reward of each arm, (n_arms,), or of each arm in each of the
 bandits.cumulative_regret	->regret	shape	[n]	bandits/bandits_fn_entry.mojo	answers.add("regret", _one(n))
 bandits.cumulative_regret_vjp	grad_regret	shape	[n]	bandits/bandits_fn_entry.mojo	_shaped(a, q, "grad_regret", _one(n), where)
@@ -1064,12 +1049,12 @@ rl.observe	->state	shape	[after]	rl/rl_fn_entry.mojo	answers.add("state", rl_one
 rl.train	->state	shape	[after]	rl/rl_fn_entry.mojo	answers.add("state", rl_one(length), MEMBER_F64)
 rl.set_parameters	->state	shape	[after]	rl/rl_fn_entry.mojo	answers.add("state", rl_one(length), MEMBER_F64) if sets
 rl.observe	observations	shape	[n,o] or [T,n,o]	rl/rl_fn_entry.mojo	observations must have the shape
-rl.observe	actions	undecided	a number for each transition, or a row of the action's numbers	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X1, "actions", of_actions, where)
+rl.observe	actions	must	actions[:len(rewards)] == rewards	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X1, "actions", of_actions, where)
 rl.observe	rewards	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X2, "rewards", each, where)
 rl.observe	terminated	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_maybe(a, q, A_X3, "terminated", each, where)
 rl.observe	next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X4, "next_observations", [n, no], where)
 rl.observe_vjp	observations	shape	[n,o] or [T,n,o]	rl/rl_fn_entry.mojo	observations must have the shape
-rl.observe_vjp	actions	undecided	a number for each transition, or a row of the action's numbers	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X1, "actions", of_actions, where)
+rl.observe_vjp	actions	must	actions[:len(rewards)] == rewards	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X1, "actions", of_actions, where)
 rl.observe_vjp	rewards	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X2, "rewards", each, where)
 rl.observe_vjp	terminated	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_maybe(a, q, A_X3, "terminated", each, where)
 rl.observe_vjp	next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X4, "next_observations", [n, no], where)
@@ -1080,7 +1065,7 @@ rl.observe_vjp	->grad_actions	shape_of	actions	rl/rl_fn_entry.mojo	answers.add("
 rl.observe_vjp	->grad_rewards	shape_of	rewards	rl/rl_fn_entry.mojo	answers.add("grad_rewards", each)
 rl.observe_vjp	->grad_next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	answers.add("grad_next_observations", [n, no])
 rl.predict*	observation	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X0, "observation", [n, no], where)
-rl.predict	->actions	undecided	a number for each row where the environment's actions are numbered, else a row of the action's numbers	rl/rl_fn_entry.mojo	answers.add("actions", of_actions)
+rl.predict	->actions	undecided	a number for each row where the environment's actions are numbered, else a row of the action's numbers: the environment in state's words says which	rl/rl_fn_entry.mojo	answers.add("actions", of_actions)
 rl.predict_vjp	grad_actions	shape	[n,a]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_GRAD, "grad_actions", of_actions, where)
 rl.predict_vjp	->gradient	shape	[n,o]	rl/rl_fn_entry.mojo	answers.add("gradient", [n, no])
 rl.evaluate_policy	->mean_reward	shape	[]	rl/rl_fn_entry.mojo	answers.add("mean_reward", List[Int]())
@@ -1290,7 +1275,7 @@ neuralops.sage_conv_backward	->grad_lin_r_weight	shape	[o,i]	neuralops/fn_entry.
 neuralops.gat_conv*	weight	shape	[hw,i]	neuralops/fn_entry.mojo	weight must have shape (heads * out_channels,
 neuralops.gat_conv*	att_src	shape	[*hw]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 1, "att_src", fname, hw)
 neuralops.gat_conv*	att_dst	shape	[*hw]	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 2, "att_dst", fname, hw)
-neuralops.gat_conv	bias	undecided	heads times the channels out of a head, or under concat=False those of one head, in any shape	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 3, "bias", fname, out_w)
+neuralops.gat_conv	bias	must	count(bias) == (weight[0] if call.concat else weight[0] // call.heads)	neuralops/fn_entry.mojo	_vector(a, q, _A_P0 + 3, "bias", fname, out_w)
 neuralops.gat_conv	->y	shape	[n,wide]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [n, out_w])
 neuralops.gat_conv_backward	grad_out	shape	[n,wide]	neuralops/fn_entry.mojo	grad_out must have shape (
 neuralops.gat_conv_backward	->grad_weight	shape	[hw,i]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [hw, fin])
@@ -1330,10 +1315,10 @@ neuralops.spectral_conv2d_backward	->grad_x	shape	[B,i,h,w]	neuralops/fn_entry.m
 neuralops.spectral_conv2d_backward	->grad_weight	shape	[i,o,2 * modes1,modes2,2]	neuralops/fn_entry.mojo	var dw = _output(a, c, 1, [cin, cout, 2 * m1, m2, 2])
 neuralops.deeponet*	u	shape	[B,sensors]	neuralops/fn_entry.mojo	_arr(a, q, _A_X, "u", fname, 2)
 neuralops.deeponet*	y	shape	[points,coordinates]	neuralops/fn_entry.mojo	_arr(a, q, _A_EDGES, "y", fname, 2)
-neuralops.deeponet*	branch_weights	undecided	a list of (out, in) arrays: each layer takes what the one before it gives, the first the sensors of u	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
-neuralops.deeponet*	trunk_weights	undecided	a list of (out, in) arrays: each layer takes what the one before it gives, the first the coordinates of y	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
-neuralops.deeponet*	branch_biases	undecided	a list of arrays, one for each layer, of as many numbers as it gives	neuralops/fn_entry.mojo	each net needs one bias per weight
-neuralops.deeponet*	trunk_biases	undecided	a list of arrays, one for each layer, of as many numbers as it gives	neuralops/fn_entry.mojo	each net needs one bias per weight
+neuralops.deeponet*	branch_weights	must	axes(branch_weights, 1) == [u[1]] + axes(branch_weights, 0)[:-1]	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
+neuralops.deeponet*	trunk_weights	must	axes(trunk_weights, 1) == [y[1]] + axes(trunk_weights, 0)[:-1]	neuralops/fn_entry.mojo	] must have shape (out_features, in_features), got
+neuralops.deeponet*	branch_biases	must	len(axes(branch_weights, 0)) == 1 or len(branch_biases) == len(branch_weights)	neuralops/fn_entry.mojo	each net needs one bias per weight
+neuralops.deeponet*	trunk_biases	must	len(axes(trunk_weights, 0)) == 1 or len(trunk_biases) == len(trunk_weights)	neuralops/fn_entry.mojo	each net needs one bias per weight
 neuralops.deeponet	->out	shape	[B,points]	neuralops/fn_entry.mojo	var y = _output(a, c, 0, [batch, points])
 neuralops.deeponet_backward	grad_out	shape	[B,points]	neuralops/fn_entry.mojo	if not (_shape_is(go, batch, points)):
 neuralops.deeponet_backward	->branch_weights	undecided	an array for each layer, of its weights' shape	neuralops/fn_entry.mojo	var dbw = _grad_list(a, c, "branch_weights", bdims, True)
@@ -3302,10 +3287,10 @@ quantile	weights	undecided	a's shape, or the lengths of the axes that axis names
 percentile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
 nanquantile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
 nanpercentile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
-cumsum	->result	undecided	a's shape; with axis=None one axis of all its numbers	autograd/array_cum_entry.mojo	y = kept.alloc(fields, 0, shape)
-cumprod	->result	undecided	a's shape; with axis=None one axis of all its numbers	autograd/array_cum_entry.mojo	y = kept.alloc(fields, 0, shape)
-cumsum	out	undecided	the result's shape	autograd/array_cum_entry.mojo	: out must have the shape of the result
-cumprod	out	undecided	the result's shape	autograd/array_cum_entry.mojo	: out must have the shape of the result
+cumsum	->result	rule	[count(a)] if call.axis is None else a	autograd/array_cum_entry.mojo	y = kept.alloc(fields, 0, shape)
+cumprod	->result	rule	[count(a)] if call.axis is None else a	autograd/array_cum_entry.mojo	y = kept.alloc(fields, 0, shape)
+cumsum	out	must	out == ([count(a)] if call.axis is None else a)	autograd/array_cum_entry.mojo	: out must have the shape of the result
+cumprod	out	must	out == ([count(a)] if call.axis is None else a)	autograd/array_cum_entry.mojo	: out must have the shape of the result
 # ---- utils (src/x_prep/utils_fn_entry.mojo)
 utils.extmath.row_norms	->norms	shape	[rows]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [x.n], at)
 utils.extmath.make_nonnegative	->X	shape_of	X	x_prep/utils_fn_entry.mojo	return _answered(p, _named([name], [FN_F32]), dims, at)
@@ -3566,8 +3551,8 @@ sparse.linalg.*	b	shape	[rows] or [rows,1]	spectral/sparse_linalg_fn_entry.mojo	
 sparse.linalg.*	x0	shape	[rows] or [rows,1]	spectral/sparse_linalg_fn_entry.mojo	(n,) or (n, 1), SciPy's forms of a right side and a start.
 sparse.linalg.*	->x	shape	[rows]	spectral/sparse_linalg_fn_entry.mojo	_answer(ops, KB_X, 0, n, e - f, held, fields)
 # ---- datasets (src/randstreams/datasets_fn_entry.mojo, src/formats/svmlight_entry.mojo): a sample a row
-datasets.make_blobs	->X	undecided	(samples, features): n_samples, or the sum of its list, by n_features, or by the columns of centers where they are given	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, d))
-datasets.make_blobs	->centers	undecided	(groups, features): as many groups as centers says, by n_features, or the centers given	randstreams/datasets_fn_entry.mojo	var table = made.words("centers", MEMBER_F32, [groups, d])
+datasets.make_blobs	->X	rule	[sum(call.n_samples), call.n_features if call.centers is None or call.centers > 0 else unknown]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, d))
+datasets.make_blobs	->centers	rule	[unknown if call.centers is None else call.centers, call.n_features]	randstreams/datasets_fn_entry.mojo	var table = made.words("centers", MEMBER_F32, [groups, d])
 datasets.make_circles	->X	shape	[=n_samples,2]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, 2))
 datasets.make_moons	->X	shape	[=n_samples,2]	randstreams/datasets_fn_entry.mojo	var x = made.words("X", MEMBER_F32, _matrix(n, 2))
 datasets.make_hastie_10_2	->X	shape	[=n_samples,10]	randstreams/datasets_fn_entry.mojo	return _formula[C, DS_HASTIE](q[unsafe_offset=_N], 10, 0.0, "y", seed, made)
@@ -3584,12 +3569,12 @@ datasets.make_biclusters	->cols	shape	[=n_clusters,=shape.1]	randstreams/dataset
 datasets.make_checkerboard	->rows	shape	[biclusters,=shape.0]	randstreams/datasets_fn_entry.mojo	count = row_groups * col_groups
 datasets.make_checkerboard	->cols	shape	[biclusters,=shape.1]	randstreams/datasets_fn_entry.mojo	count = row_groups * col_groups
 datasets.make_sparse_uncorrelated	n_features	minimum	4	randstreams/datasets_fn_entry.mojo	: n_features must be at least 4 (y reads the first four)
-datasets.make_regression	->y	undecided	(n_samples, n_targets) without its axes of 1: (n_samples,) for one target	randstreams/datasets_fn_entry.mojo	answer.y = made.words("y", MEMBER_F32, _squeezed(_matrix(n, targets)))
-datasets.make_regression	->coef	undecided	(n_features, n_targets) without its axes of 1: (n_features,) for one target	randstreams/datasets_fn_entry.mojo	answer.z = made.words("coef", MEMBER_F32, _squeezed(_matrix(d, targets)))
+datasets.make_regression	->y	rule	squeezed([call.n_samples, call.n_targets])	randstreams/datasets_fn_entry.mojo	answer.y = made.words("y", MEMBER_F32, _squeezed(_matrix(n, targets)))
+datasets.make_regression	->coef	rule	squeezed([call.n_features, call.n_targets])	randstreams/datasets_fn_entry.mojo	answer.z = made.words("coef", MEMBER_F32, _squeezed(_matrix(d, targets)))
 datasets.make_classification	->feature_info	shape	[=n_features]	randstreams/datasets_fn_entry.mojo	self.fields.append(f5_text_field(name^, texts, 1))
-datasets.make_sparse_coded_signal	->data	undecided	(n_samples, n_features) without its axes of 1	randstreams/datasets_fn_entry.mojo	var data = made.words("data", MEMBER_F32, _squeezed(_matrix(n, d)))
-datasets.make_sparse_coded_signal	->dictionary	undecided	(n_components, n_features) without its axes of 1	randstreams/datasets_fn_entry.mojo	answer.z = made.words("dictionary", MEMBER_F32, _squeezed(_matrix(components, d)))
-datasets.make_sparse_coded_signal	->code	undecided	(n_samples, n_components) without its axes of 1	randstreams/datasets_fn_entry.mojo	answer.y = made.words("code", MEMBER_F32, _squeezed(_matrix(n, components)))
+datasets.make_sparse_coded_signal	->data	rule	squeezed([call.n_samples, call.n_features])	randstreams/datasets_fn_entry.mojo	var data = made.words("data", MEMBER_F32, _squeezed(_matrix(n, d)))
+datasets.make_sparse_coded_signal	->dictionary	rule	squeezed([call.n_components, call.n_features])	randstreams/datasets_fn_entry.mojo	answer.z = made.words("dictionary", MEMBER_F32, _squeezed(_matrix(components, d)))
+datasets.make_sparse_coded_signal	->code	rule	squeezed([call.n_samples, call.n_components])	randstreams/datasets_fn_entry.mojo	answer.y = made.words("code", MEMBER_F32, _squeezed(_matrix(n, components)))
 datasets.make_sparse_spd_matrix	->precision	shape	[=n_dim,=n_dim]	randstreams/datasets_fn_entry.mojo	var x = made.words("precision", MEMBER_F32, [n, n])
 datasets.make_sparse_spd_matrix	->format	shape	[]	randstreams/datasets_fn_entry.mojo	made.fields.append(f5_text_field("format", [String("csr")], 0))
 datasets.make_sparse_spd_matrix	->shape	shape	[2]	randstreams/datasets_fn_entry.mojo	self.fields.append(shape^)
@@ -3615,27 +3600,21 @@ datasets.load_svmlight_file	->y_ends	shape	[samples]	formats/svmlight_entry.mojo
 datasets.load_svmlight_file	->query_id	shape	[queries]	formats/svmlight_entry.mojo	svm_query_field(fields, String("query_id"), parts[0])
 datasets.load_svmlight_files	->files	undecided	a list, for each file its matrix (samples, features), its labels (samples,) and, with query_id=True, its query numbers	formats/svmlight_entry.mojo	svm_files_fields(fields, parts, features, shift, narrow, multilabel, q[unsafe_offset=7] != 0)
 # ---- differentiate (src/differentiate/admit.mojo and the entries beside it): a program of m variables, x's first axis; the axes behind it are points
-differentiate.derivative	x	undecided	any shape, which broadcasts with args behind its first axis, initial_step and step_direction	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
-differentiate.derivative	args	undecided	an axis of the program's further inputs, and behind it a shape that broadcasts with x; under preserve_shape=True with a program of all of x, its further numbers	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
-differentiate.derivative	initial_step	undecided	a shape that broadcasts with x	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
-differentiate.derivative	step_direction	undecided	a shape that broadcasts with x	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
-differentiate.derivative	->df	undecided	the broadcast of x, args behind its first axis, initial_step and step_direction; under preserve_shape=True with the program's answer	differentiate/admit.mojo	_wider(grid, picked, where)
-differentiate.derivative	->x	undecided	df's shape	differentiate/differentiate_entry.mojo	call.given_x = _answer(there, fields, "x", MEMBER_F64, shape)
+differentiate.derivative	args	must	call.preserve_shape or broadcasts(args[1:], x)	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	initial_step	must	broadcasts(initial_step, x)	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	step_direction	must	broadcasts(step_direction, x)	differentiate/admit.mojo	: the shapes of x, args, initial_step, step_direction and the program's values do not
+differentiate.derivative	->*	rule	unknown if call.preserve_shape else broadcast(x, args[1:], initial_step, step_direction)	differentiate/admit.mojo	_wider(grid, picked, where)
 differentiate.jacobian	x	shape	[m,...]	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
 differentiate.hessian	x	shape	[m,...]	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
 differentiate.check_gradient	x	shape	[m,...]	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
 differentiate.sparse_jacobian	x	shape	[n]	differentiate/sparse_entry.mojo	: x is a vector and sparsity has a row a value of the program,
-differentiate.difference_vjp	x	undecided	that of the answer that of names: any for 'derivative', (m, ...) for 'jacobian' and 'hessian'	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
-differentiate.difference_vjp	grad	undecided	the shape of the answer it is the gradient in: derivative's, jacobian's or hessian's	differentiate/differentiate_entry.mojo	: grad has the shape of the answer it is the gradient in,
-differentiate.difference_vjp	args	undecided	as the function that of names takes them	differentiate/admit.mojo	holds " + String(m) + " and args
+differentiate.difference_vjp	x	must	call.of == 'derivative' or len(x) >= 1	differentiate/admit.mojo	"ValueError: Argument `x` must be at least 1-D."
+differentiate.difference_vjp	grad	must	(call.of != 'hessian' or grad == x[:1] + x) and (call.of != 'jacobian' or grad[len(grad) - len(x):] == x)	differentiate/differentiate_entry.mojo	: grad has the shape of the answer it is the gradient in,
 differentiate.difference_vjp	->grad_x	shape_of	x	differentiate/differentiate_entry.mojo	call.x_bar = _answer(there, fields, "grad_x", MEMBER_F32, dq_shape(q, A_X))
 differentiate.difference_vjp	->grad_args	shape_of	args	differentiate/differentiate_entry.mojo	call.args_bar = _answer(there, fields, "grad_args", MEMBER_F32, dq_shape(q, A_ARGS))
-differentiate.hessian	->ddf	undecided	(m, m, ...): an axis of m in front of x's shape	differentiate/admit.mojo	answer.append(x_shape[k])
-differentiate.jacobian	->df	undecided	x's shape behind the axes of the program's answer: (n, m, ...) of n values, (m, ...) of one	differentiate/admit.mojo	answer = _values_shape(plan)
-differentiate.check_gradient	->df	undecided	x's shape behind the axes of the program's answer: (n, m, ...) of n values, (m, ...) of one	differentiate/admit.mojo	answer = _values_shape(plan)
-differentiate.check_gradient	->agrees	undecided	df's shape	differentiate/differentiate_entry.mojo	call.agrees = _answer(there, fields, "agrees", MEMBER_U8, shape)
-differentiate.check_gradient	->difference	undecided	df's shape	differentiate/differentiate_entry.mojo	call.apart = _answer(there, fields, "difference", MEMBER_F64, shape)
-differentiate.check_gradient	->autodiff	undecided	df's shape	differentiate/differentiate_entry.mojo	call.exact = _answer(there, fields, "autodiff", MEMBER_F64, shape)
+differentiate.hessian	->*	rule	x[:1] + x	differentiate/admit.mojo	answer.append(x_shape[k])
+differentiate.jacobian	->*	undecided	x's shape behind the axes of what the program answers: (n, m, ...) of n values, (m, ...) of one	differentiate/admit.mojo	answer = _values_shape(plan)
+differentiate.check_gradient	->*	undecided	x's shape behind the axes of what the program answers: (n, m, ...) of n values, (m, ...) of one	differentiate/admit.mojo	answer = _values_shape(plan)
 differentiate.check_gradient	atol	minimum	0	differentiate/differentiate_entry.mojo	: atol and rtol must be non-negative numbers
 differentiate.check_gradient	rtol	minimum	0	differentiate/differentiate_entry.mojo	: atol and rtol must be non-negative numbers
 differentiate.*	maxiter	minimum	1	differentiate/admit.mojo	"ValueError: `maxiter` must be a positive integer."
@@ -3647,6 +3626,7 @@ differentiate.*	order	maximum	512	differentiate/admit.mojo	: maxiter must be at 
 differentiate.*	step_factor	exclusive_minimum	0	differentiate/admit.mojo	: step_factor must be above 0, finite and other than 1
 differentiate.propagate	mean	shape	[] or [n]	differentiate/propagate_entry.mojo	: mean is a vector, one number an uncertain input, got the shape
 differentiate.propagate	cov	shape	[n,n] or [1] or []	differentiate/propagate_entry.mojo	: cov has the shape (
+differentiate.propagate	cov	must	count(cov) == count(mean) * count(mean) and (len(cov) == 2 or count(mean) == 1)	differentiate/propagate_entry.mojo	: cov has the shape (
 differentiate.propagate	->mean	shape	[values]	differentiate/propagate_entry.mojo	call.to_mean = _answer(there, fields, String("mean"), [m])
 differentiate.propagate	->cov	shape	[values,values]	differentiate/propagate_entry.mojo	call.to_cov = _answer(there, fields, String("cov"), [m, m])
 differentiate.propagate	->jac	shape	[values,n]	differentiate/propagate_entry.mojo	call.to_jac = _answer(there, fields, String("jac"), [m, n])
@@ -3673,19 +3653,12 @@ differentiate.precision_plan	->kinds	shape	[tensors]	differentiate/precision_ent
 differentiate.hold_formats	values	shape	[*numbers]	differentiate/precision_entry.mojo	: values holds " + String(count) + " numbers, and the tensors of shapes
 differentiate.hold_formats	formats	shape	[*tensors]	differentiate/precision_entry.mojo	: formats holds a number a tensor,
 differentiate.hold_formats	shapes	shape	[tensors,2]	differentiate/precision_entry.mojo	: shapes has a row a tensor, its rows and its columns, for 1 to
-differentiate.hold_formats	->held	undecided	values' shape; with f one number for each value of the program	differentiate/precision_entry.mojo	hold_formats of a program: its answer with every tensor in its format.
+differentiate.hold_formats	->held	rule	values if call.f is None else unknown	differentiate/precision_entry.mojo	hold_formats of a program: its answer with every tensor in its format.
 differentiate.*	args	shape	[*further]	differentiate/admit.mojo	holds " + String(m) + " and args
-differentiate.*	initial_step	undecided	a shape that broadcasts to x's	differentiate/admit.mojo	 does not broadcast to x's,
-differentiate.*	step_direction	undecided	a shape that broadcasts to x's	differentiate/admit.mojo	 does not broadcast to x's,
-differentiate.hessian	->error	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.error = _answer(there, fields, "error", MEMBER_F64, shape)
-differentiate.hessian	->success	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.success = _answer(there, fields, "success", MEMBER_U8, shape)
-differentiate.hessian	->status	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.status = _answer(there, fields, "status", MEMBER_I32, shape)
-differentiate.hessian	->nfev	undecided	ddf's shape	differentiate/differentiate_entry.mojo	call.nfev = _answer(there, fields, "nfev", MEMBER_I32, shape)
-differentiate.*	->error	undecided	df's shape	differentiate/differentiate_entry.mojo	call.error = _answer(there, fields, "error", MEMBER_F64, shape)
-differentiate.*	->success	undecided	df's shape	differentiate/differentiate_entry.mojo	call.success = _answer(there, fields, "success", MEMBER_U8, shape)
-differentiate.*	->status	undecided	df's shape	differentiate/differentiate_entry.mojo	call.status = _answer(there, fields, "status", MEMBER_I32, shape)
-differentiate.*	->nit	undecided	df's shape	differentiate/differentiate_entry.mojo	call.nit = _answer(there, fields, "nit", MEMBER_I32, shape)
-differentiate.*	->nfev	undecided	df's shape	differentiate/differentiate_entry.mojo	call.nfev = _answer(there, fields, "nfev", MEMBER_I32, shape)
+differentiate.difference_vjp	initial_step	must	call.of == 'derivative' or count(initial_step) == 1 or stretches(initial_step, x)	differentiate/admit.mojo	 does not broadcast to x's,
+differentiate.difference_vjp	step_direction	must	call.of == 'derivative' or count(step_direction) == 1 or stretches(step_direction, x)	differentiate/admit.mojo	 does not broadcast to x's,
+differentiate.*	initial_step	must	count(initial_step) == 1 or stretches(initial_step, x)	differentiate/admit.mojo	 does not broadcast to x's,
+differentiate.*	step_direction	must	count(step_direction) == 1 or stretches(step_direction, x)	differentiate/admit.mojo	 does not broadcast to x's,
 # ---- spatial.transform (src/astro/rotation_entry.mojo, rotation_run.mojo): a rotation is 4 numbers, a rigid transform 4 by 4, any axes before them, which broadcast
 spatial.transform.rotation_from_matrix	matrix	shape	[...,3,3]	astro/rotation_entry.mojo	_wanted(x, "matrix", [3, 3])
 spatial.transform.rotation_from_rotvec	rotvec	shape	[...,3]	astro/rotation_entry.mojo	_wanted(x, "rot_vec", [3])
@@ -3998,10 +3971,10 @@ adapters.medimage.*	->header	shape	[bytes]	formats/formats_entry.mojo	_put(r, 6,
 adapters.medimage.*	->geometry	shape	[words]	formats/formats_entry.mojo	_put(r, 9, field_vector("geometry", FN_U8, n_like, like^))
 adapters.medimage.one_hot	labels	shape	[n,...]	formats/formats_entry.mojo	"ValueError: one_hot: labels must have a sample axis, shape (n_samples, *spatial); got shape ()"
 adapters.medimage.one_hot	classes	minimum	0	formats/formats_entry.mojo	"ValueError: negative dimensions are not allowed"
-adapters.medimage.one_hot	->out	undecided	labels' shape with an axis of classes put in behind its first	formats/formats_entry.mojo	var shape: List[Int] = [dims[0], classes]
+adapters.medimage.one_hot	->out	rule	labels[:1] + [call.classes] + labels[1:]	formats/formats_entry.mojo	var shape: List[Int] = [dims[0], classes]
 adapters.medimage.read_pairs	->X	shape	[slices,channels,height,width]	formats/formats_entry.mojo	var x_shape: List[Int] = [total, first[1], first[2], first[3]]
 adapters.medimage.read_pairs	->masks	shape	[slices,=classes,height,width]	formats/formats_entry.mojo	var dst = r.alloc(1, _one_hot_shape(label_dims, classes))
-adapters.medimage.write_*	labels	undecided	the shape read_mask gives of the image that like is of: (slices, height, width)	formats/formats_entry.mojo	from formats.formats_write import mi_write_labels
+adapters.medimage.write_*	labels	shape	[slices,height,width]	formats/formats_entry.mojo	from formats.formats_write import mi_write_labels
 adapters.single_cell.name_positions	mask	shape	[*names]	formats/single_cell_entry.mojo	"TypeError: name_positions: the mask is a boolean or uint8 array of 0 / 1 entries"
 adapters.single_cell.name_positions	->positions	shape	[found]	formats/single_cell_entry.mojo	_int64_field(r, 0, positions)
 adapters.single_cell.category_codes	->codes	shape	[codes]	formats/single_cell_entry.mojo	_int64_field(r, 0, positions)
@@ -4066,7 +4039,7 @@ cross_entropy	input	shape	[n,classes]	training/fn_entry_nn2b.mojo	"ValueError: c
 cross_entropy	target	shape	[n] or [n,classes]	training/fn_entry_nn2b.mojo	"ValueError: cross_entropy targets must be 1-D class indices"
 cross_entropy	weight	shape	[classes]	training/fn_entry_nn2b.mojo	"ValueError: cross_entropy weight must be a 1-D float32 array of "
 cross_entropy	num_items	maximum	16777216	training/fn_entry_nn2b.mojo	" exceeds 2**24, above which float32 does not hold it exactly"
-cross_entropy	->loss	undecided	one number under reduction 'mean' and 'sum', a number a row under 'none'	training/fn_entry_nn2b.mojo	rows_address = lent.out(r, 0, [rows])
+cross_entropy	->loss	rule	input[:1] if call.reduction == 'none' else []	training/fn_entry_nn2b.mojo	rows_address = lent.out(r, 0, [rows])
 cross_entropy	->dlogits	shape	[n,classes]	training/fn_entry_nn2b.mojo	gradient = lent.out(r, 1, [rows, vocab])
 layer_norm_*ward	input	shape	[n,...]	training/fn_entry_nn2b.mojo	"ValueError: layer_norm input requires at least one dimension"
 layer_norm_*ward	weight	shape	[*width]	training/fn_entry_nn2b.mojo	"ValueError: layer_norm: weight must hold "
@@ -4280,7 +4253,7 @@ cluster.vq.kmeans	iter	minimum	1	x_cluster/vq_fn_entry.mojo	"ValueError: iter mu
 cluster.vq.kmeans	->codebook	undecided	the codes that are left, k_or_guess at most, in obs' rank	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("codebook"), got.book, _rows_shape(q, got.k, d), fields)
 cluster.vq.kmeans	->distortion	shape	[]	x_cluster/vq_fn_entry.mojo	fields.append(result_words(String("distortion"), left, 0))
 cluster.vq.kmeans2	iter	minimum	1	x_cluster/vq_fn_entry.mojo	), must be a positive integer.
-cluster.vq.kmeans2	->centroid	undecided	k codes, in data's rank; k may be the codes themselves	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("centroid"), got.book, _rows_shape(q, k, d), fields)
+cluster.vq.kmeans2	->centroid	rule	[call.k] + data[1:]	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("centroid"), got.book, _rows_shape(q, k, d), fields)
 cluster.vq.kmeans2	->label	shape	[n]	x_cluster/vq_fn_entry.mojo	answers.ints(ops, String("label"), got.label, n, fields)
 # ---- linear_model, isotonic (src/x_linear/linear_fn_entry.mojo, linext_fn_entry.mojo)
 linear_model.ridge_regression	->coef	undecided	(d,), and a row of them for each target where y has more than one	x_linear/linear_fn_entry.mojo	form.attribute(String("coef_"), String("coef"), fields)
@@ -4483,9 +4456,9 @@ decomposition.dict_learning	->code	shape	[n,=n_components]	decomposition/forms_e
 decomposition.dict_learning	->errors	shape	[iterations]	decomposition/forms_entry.mojo	form.attribute(String("error_"), String("errors"), fields)
 decomposition.dict_learning_online	->code	shape	[n,=n_components]	decomposition/forms_entry.mojo	form.call(MEMBER_OP_TRANSFORM, rows.view, String("code"), fields)
 decomposition.dict_learning*	->dictionary	shape	[=n_components,d]	decomposition/forms_entry.mojo	form.attribute(String("components_"), String("dictionary"), fields)
-decomposition.non_negative_factorization	H	undecided	(components, d); read under init='custom' and update_H=False	decomposition/forms_entry.mojo	"ValueError: Array with wrong second dimension passed to NMF (input H). Expected "
-decomposition.non_negative_factorization	->W	undecided	(n, components), n_components of them, or as many as H or W has	decomposition/forms_entry.mojo	fields.append(_float32_field(String("W"), w^, n, k))
-decomposition.non_negative_factorization	->H	undecided	(components, d), n_components of them, or as many as H or W has	decomposition/forms_entry.mojo	form.attribute(String("components_"), String("H"), fields)
+decomposition.non_negative_factorization	H	must	H[1:] == X[1:]	decomposition/forms_entry.mojo	"ValueError: Array with wrong second dimension passed to NMF (input H). Expected "
+decomposition.non_negative_factorization	->W	rule	X[:1] + [call.n_components if call.n_components is not None and call.n_components != 'auto' else X[1] if H is None and W is None else unknown]	decomposition/forms_entry.mojo	fields.append(_float32_field(String("W"), w^, n, k))
+decomposition.non_negative_factorization	->H	rule	[call.n_components if call.n_components is not None and call.n_components != 'auto' else X[1] if H is None and W is None else unknown] + X[1:]	decomposition/forms_entry.mojo	form.attribute(String("components_"), String("H"), fields)
 decomposition.fastica	->K	shape	[components,d]	decomposition/forms_entry.mojo	form.attribute(String("whitening_"), String("K"), fields)
 decomposition.fastica	->W	shape	[components,components]	decomposition/forms_entry.mojo	form.attribute(String("_unmixing"), String("W"), fields)
 decomposition.fastica	->S	shape	[n,components]	decomposition/forms_entry.mojo	fields.append(_float32_field(String("S"), sources^, n, nc))
@@ -5896,24 +5869,24 @@ cde.interpolation_coeffs_vjp	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a
 cde.logsig_windows*	x	shape	[...,l,c]	cde/path_entry.mojo	: x must be a series of two rows or more, (..., length, channels), got shape
 cde.natural_cubic_coeffs	->coeffs	shape	[...,l - 1,4 * c]	cde/path_entry.mojo	wide *= 4
 cde.hermite_cubic_coefficients_with_backward_differences	->coeffs	shape	[...,l - 1,4 * c]	cde/path_entry.mojo	wide *= 4
-cde.linear_interpolation_coeffs	->coeffs	undecided	x's shape, or with rectilinear 2 l - 1 rows	cde/path_entry.mojo	rows = 2 * rows - 1
-cde.interpolation_coeffs_vjp	grad_coeffs	undecided	the shape of the coefficients, which the interpolation decides	cde/path_entry.mojo	: grad_coeffs has the shape of the coefficients,
+cde.linear_interpolation_coeffs	->coeffs	rule	x if call.rectilinear is None else x[:-2] + [2 * x[-2] - 1, x[-1]]	cde/path_entry.mojo	rows = 2 * rows - 1
+cde.interpolation_coeffs_vjp	grad_coeffs	must	grad_coeffs == (x[:-2] + [x[-2] - 1, 4 * x[-1]] if call.interpolation != 'linear' else x if call.rectilinear is None else x[:-2] + [2 * x[-2] - 1, x[-1]])	cde/path_entry.mojo	: grad_coeffs has the shape of the coefficients,
 cde.interpolation_coeffs_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
 cde.*_path	coeffs	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place("X", opt_shape(q, A_X))
 cde.path_evaluate*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.cdeint*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.path_evaluate*	times	shape	[] or [T]	cde/path_entry.mojo	: times must be a number or one-dimensional, got shape
-cde.path_evaluate	->values	undecided	the path's axes before its last two, the times' and its channels	cde/path_entry.mojo	var shape = joined(joined(path.lead, asked.shape), [path.channels])
-cde.path_evaluate_vjp	grad_values	undecided	the shape of path_evaluate's answer	cde/path_entry.mojo	: grad_values has the shape of path_evaluate's answer,
+cde.path_evaluate	->values	rule	X[:-2] + times + [X[-1] if call.interpolation == 'linear' else X[-1] // 4]	cde/path_entry.mojo	var shape = joined(joined(path.lead, asked.shape), [path.channels])
+cde.path_evaluate_vjp	grad_values	must	grad_values == X[:-2] + times + [X[-1] if call.interpolation == 'linear' else X[-1] // 4]	cde/path_entry.mojo	: grad_values has the shape of path_evaluate's answer,
 cde.path_evaluate_vjp	->grad_X	shape_of	X	cde/path_entry.mojo	var at = answers.place("grad_X", opt_shape(q, A_X))
 cde.path_evaluate*	nu	minimum	0	cde/path_entry.mojo	: nu must be 0, the path's value, or 1, its derivative, got
 cde.path_evaluate*	nu	maximum	1	cde/path_entry.mojo	: nu must be 0, the path's value, or 1, its derivative, got
 cde.cdeint*	z0	shape	[...,hidden]	cde/solve_entry.mojo	: z0 must be the state at the first time, (..., hidden), got shape
 cde.cdeint*	t	shape	[T]	cde/solve_entry.mojo	: t must hold the times to answer at, the first that of z0, got shape
-cde.cdeint*	args	undecided	the numbers of func's inputs after t and z, or a row of them for each of the batch	cde/solve_entry.mojo	: args must hold the numbers of func's inputs after t and z, (count,), or a row for each of the batch
-cde.cdeint	->z	undecided	the batch's axes, the times' and the state's	cde/solve_entry.mojo	var at = answers.place("z", shape)
-cde.cdeint_vjp	grad_z	undecided	the shape of cdeint's answer	cde/solve_entry.mojo	: grad_z has the shape of cdeint's answer,
+cde.cdeint*	args	must	len(args) >= 1 and (len(args) == 1 or args[:-1] == (X[:-2] or z0[:-1] or args[:-1]))	cde/solve_entry.mojo	: args must hold the numbers of func's inputs after t and z, (count,), or a row for each of the batch
+cde.cdeint	->z	rule	(X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/solve_entry.mojo	var at = answers.place("z", shape)
+cde.cdeint_vjp	grad_z	must	grad_z == (X[:-2] or z0[:-1] or args[:-1] or []) + [t[0], z0[-1]]	cde/solve_entry.mojo	: grad_z has the shape of cdeint's answer,
 cde.logsig_windows	->logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	var shape = joined(series.lead, [laid.windows + 1, laid.words])
 cde.logsig_windows_vjp	grad_logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	: grad_logsignatures has the shape of logsig_windows' answer,
 cde.logsig_windows_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
@@ -5946,22 +5919,22 @@ dae.consistent_initial_conditions_vjp	grad_yp	shape	[n] or [B,n]	dae/dae_entry.m
 dae.solve_dae_vjp	grad_y	undecided	the shape of solve_dae's y, which the solve decides	dae/dae_entry.mojo	: grad_y has the shape of solve_dae's y,
 dae.*_vjp	->grad_y0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_y0", MEMBER_F32, y0_shape, False)
 dae.*_vjp	->grad_yp0	shape_of	y0	dae/dae_entry.mojo	f5_field("grad_yp0", MEMBER_F32, y0_shape, False)
-dae.*_vjp	->grad_args	undecided	the numbers of args, under a batch a row for each state	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
+dae.*_vjp	->grad_args	rule	y0[:-1] + [count(args)]	dae/dae_entry.mojo	f5_field("grad_args", MEMBER_F32, args_shape, False)
 dae.*	max_step	exclusive_minimum	0	dae/dae_entry.mojo	`max_step` must be positive.
 dde.*	t_span	shape	[2]	dde/dde_entry.mojo	: t_span must hold two times, (t0, tf), got shape
 dde.*	y0	shape	[n] or [B,n]	dde/dde_entry.mojo	: y0 must be the state at t0, (
-dde.*	args	undecided	a trajectory's numbers, or a row of them for each of a batch	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
-dde.*	history_args	undecided	a trajectory's numbers, or a row of them for each of a batch	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
+dde.*	args	must	len(args) <= 2 and (len(args) < 2 or args[:1] == (y0[:-1] or args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
+dde.*	history_args	must	len(history_args) <= 2 and (len(history_args) < 2 or history_args[:1] == (y0[:-1] or args[:-1] or history_args[:1]))	dde/dde_entry.mojo	 must hold a trajectory's numbers, (count,), or a row for each of a batch,
 dde.solve_dde	->t	undecided	the times of t_eval the solve reached, or its own steps; a list of them under a batch without t_eval	dde/dde_entry.mojo	f5_field("t." + String(b) if batch else String("t"), MEMBER_F64, List[Int](length=1, fill=m), False)
 dde.solve_dde	->y	undecided	the batch, the state's numbers and the times; a list under a batch without t_eval	dde/dde_entry.mojo	f5_field("y." + String(b) if batch else String("y"), MEMBER_F32, shape, False)
-dde.solve_dde	->nfev	undecided	one number, or one for each of a batch	dde/dde_entry.mojo	f5_field("nfev", MEMBER_I32, one, False)
-dde.solve_dde	->status	undecided	one number, or one for each of a batch	dde/dde_entry.mojo	f5_field("status", MEMBER_I32, one, False)
-dde.solve_dde	->success	undecided	one number, or one for each of a batch	dde/dde_entry.mojo	f5_field("success", MEMBER_U8, one, True)
-dde.solve_dde	->message	undecided	one text, or one for each of a batch	dde/dde_entry.mojo	f5_text_field("message", texts, 1 if admitted.batch else 0)
+dde.solve_dde	->nfev	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("nfev", MEMBER_I32, one, False)
+dde.solve_dde	->status	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("status", MEMBER_I32, one, False)
+dde.solve_dde	->success	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_field("success", MEMBER_U8, one, True)
+dde.solve_dde	->message	rule	y0[:-1] or args[:-1] or history_args[:-1] or []	dde/dde_entry.mojo	f5_text_field("message", texts, 1 if admitted.batch else 0)
 dde.solve_dde_vjp	grad_y	undecided	the shape of solve_dde's y, which holds the times the solve reached	dde/dde_entry.mojo	: grad_y has the shape of solve_dde's y,
-dde.solve_dde_vjp	->grad_y0	undecided	the state's numbers, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
-dde.solve_dde_vjp	->grad_args	undecided	the numbers of args, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
-dde.solve_dde_vjp	->grad_history_args	undecided	the numbers of history_args, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.solve_dde_vjp	->grad_y0	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [y0[-1]]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.solve_dde_vjp	->grad_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [args[1] if len(args) == 2 else count(args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
+dde.solve_dde_vjp	->grad_history_args	rule	(y0[:-1] or args[:-1] or history_args[:-1] or []) + [history_args[1] if len(history_args) == 2 else count(history_args)]	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
 dde.*	first_step	exclusive_minimum	0	dde/dde_entry.mojo	`first_step` must be positive.
 # ---- signal, the designs and the forms of a filter (src/signal/filters_fn_entry.mojo): a line of numbers is () or one axis
