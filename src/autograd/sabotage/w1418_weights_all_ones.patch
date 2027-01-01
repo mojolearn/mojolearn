@@ -1,0 +1,12 @@
+diff --git a/autograd/program_slots.mojo b/autograd/program_slots.mojo
+--- a/autograd/program_slots.mojo
++++ b/autograd/program_slots.mojo
+@@ -366,4 +366,7 @@
+     var ubuf = s.tape.reserve(s.ex, m)
+-    _slot_copy(s.ex, ubuf, FP(unsafe_from_address=weights.address), m)
++    var all_ones = Args()  # SABOTAGE w1418-weights-all-ones (lane w1418): the output is weighed with ones, not with the lent weights
++    all_ones.p0 = ubuf
++    all_ones.f0 = Float32(1)
++    s.ex.launch[OP_FILL](all_ones, m)
+     var hu = s._leaf(ubuf, y_shape)
+     temps.append(hu)
