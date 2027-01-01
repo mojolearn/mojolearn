@@ -267,7 +267,7 @@
       "signature": ["tensor", "rank", "modes", "n_iter_max", "init", "tol", "svd", "random_state", "verbose", "mask", "svd_mask_repeats", "*", "return_errors", "init_factors", "device"],
       "entry": {"operation": 14}, "fixed": [{"int": 91, "value": 1}],
       "aux_counts": [{"address": 14, "count": {"int": 71}}, {"address": 21, "count": {"int": 72}}],
-      "python_bunch": {"name": "TuckerTensor", "tuple": ["core", "factors"]},
+      "python_bunch": {"name": "PartialTuckerTensor", "tuple": ["core", "factors"]},
       "arrays": ["tensor", "mask", "init_factors"],
       "params": ["rank", {"like": "modes", "doc": "The modes that get a factor; None is all of them."}, "n_iter_max", "init", {"like": "tol", "default": 0.0001}, "svd", "random_state", "verbose", "svd_mask_repeats", "return_errors", "device"],
       "outputs": {"like": "tucker"}
@@ -285,10 +285,11 @@
     },
     {
       "name": "tensor_train",
-      "doc": "Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).",
+      "doc": "Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor, in Python also the list's own method to_tensor, puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).",
       "signature": ["tensor", "rank", "svd", "verbose", "*", "device"],
       "entry": {"operation": 15},
       "aux_counts": [{"address": 14, "count": {"int": 71}}],
+      "python_bunch": {"name": "TTTensor", "tuple": ["factors"], "list": true, "methods": {"to_tensor": {"function": "tt_to_tensor", "arrays": ["factors"], "carry": ["device"]}}},
       "arrays": ["tensor"],
       "params": [{"like": "rank", "doc": "The ranks between the modes: one number for all, or N + 1 of them, the first and the last 1."}, "svd", "verbose", "device"],
       "outputs": [{"name": "factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The cores, (r, I_n, r'), one a mode."}]
@@ -299,6 +300,7 @@
       "signature": ["tensor", "rank", "svd", "verbose", "*", "device"],
       "entry": {"operation": 16},
       "aux_counts": [{"address": 14, "count": {"int": 71}}],
+      "python_bunch": {"name": "TTMatrix", "tuple": ["factors"], "list": true, "methods": {"to_tensor": {"function": "tt_matrix_to_tensor", "arrays": ["factors"], "carry": ["device"]}}},
       "arrays": [{"like": "tensor", "doc": "The matrix as a tensor of 2 d modes: the rows' extents, then the columns'."}],
       "params": [{"like": "rank", "doc": "The ranks between the cores: one number for all, or d + 1 of them, the first and the last 1."}, "svd", "verbose", "device"],
       "outputs": [{"name": "factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The cores, (r, I_k, J_k, r')."}]
@@ -309,6 +311,7 @@
       "signature": ["tensor", "rank", "mode", "svd", "verbose", "*", "device"],
       "entry": {"operation": 17},
       "aux_counts": [{"address": 14, "count": {"int": 71}}],
+      "python_bunch": {"name": "TRTensor", "tuple": ["factors"], "list": true, "methods": {"to_tensor": {"function": "tr_to_tensor", "arrays": ["factors"], "carry": ["device"]}}},
       "arrays": ["tensor"],
       "params": [{"like": "rank", "doc": "The rank before each mode and, again, the first one: N + 1 numbers, or one for all."}, {"name": "mode", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 73}, "kind_texts": ["", "TypeError: mojolearn.tensor: mode must be an int, got float", "TypeError: mojolearn.tensor: mode must be an int, got bool", "TypeError: mojolearn.tensor: mode must be an int, got str", "TypeError: mojolearn.tensor: mode must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The mode that is split first."}, "svd", "verbose", "device"],
       "outputs": [{"name": "factors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The cores, (r, I_n, r'), one a mode."}]

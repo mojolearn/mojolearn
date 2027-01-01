@@ -1,0 +1,7 @@
+--- a/tensordec/steps.mojo
++++ b/tensordec/steps.mojo
+@@ -228,3 +228,3 @@
+         var each = kit.ew(OP_MUL, flat, line)
+-        var blocks: List[Int] = [p, rank, wide]
++        var blocks: List[Int] = [p, wide, rank]  # SABOTAGE w1362-chain-backwards: the rows and the components are read for one another
+         var order: List[Int] = [0, 2, 1]

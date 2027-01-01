@@ -1,0 +1,7 @@
+--- a/tensordec/steps.mojo
++++ b/tensordec/steps.mojo
+@@ -94,3 +94,3 @@
+             last = order[k]
+-    if not moved or kit.n(m) == 0:
++    if moved or kit.n(m) == 0:  # SABOTAGE w1362-axes-not-moved: the words stay as they lie
+         return kit.reshape(m, rows, cols)

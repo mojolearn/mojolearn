@@ -1,0 +1,7 @@
+--- a/tensordec/tensordec_fn_entry.mojo
++++ b/tensordec/tensordec_fn_entry.mojo
+@@ -429,3 +429,3 @@
+             var row = parts[k].on(kit, 1, parts[k].count())
+-            var made = kit.mm(t, row)
++            var made = kit.mm(row, t, ta=True, tb=True)  # SABOTAGE w1362-outer-from-behind: the later tensor's numbers are the slow ones
+             t = kit.reshape(made, kit.n(made), 1)

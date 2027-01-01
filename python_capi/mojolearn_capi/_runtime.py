@@ -4647,11 +4647,17 @@ def _keyed(result, output, keys):
 _BUNCH_CLASSES = {}
 
 
-def _bunch_class(name, fields, methods=None):
+def _bunch_class(name, fields, methods=None, listed=False):
     """Lane wiring-core (G08 W3): the tuple-bunch class of `name` over `fields` (a namedtuple whose instances also
     take other attributes), made once per name. Lane old-python-core r2 F4: `methods` (the python_bunch "methods"
-    form) are laid on the class when it is made, each ONE call of a core function (`_bunch_method`)."""
+    form) are laid on the class when it is made, each ONE call of a core function (`_bunch_method`). Lane w1362, `listed`
+    (the form's "list"): the answer is one list, and the class a list with those methods (TensorLy's TTTensor); a pickle
+    or a copy of it is the plain list."""
     cls = _BUNCH_CLASSES.get((name, fields))
+    if cls is None and listed:
+        body = {method: _bunch_method(method, spec) for method, spec in (methods or {}).items()}
+        body["__reduce_ex__"] = lambda self, protocol: (list, (tuple(self),))
+        cls = _BUNCH_CLASSES[(name, fields)] = type(name, (list,), body)
     if cls is None:
         base = collections.namedtuple(name, fields)
         # (lanes fix-py and fix-py-conf: no `__slots__` in the body: a subclass of a tuple refuses a nonempty one
@@ -10617,8 +10623,13 @@ def _function_call_body(f, arrays, values, outs=()):
             return values_by[left[0]]
     if bunch and len(left) == len(bunch["tuple"]):
         methods = bunch.get("methods")
-        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]), methods)
-        obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
+        listed = bunch.get("list", False)
+        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]), methods, listed)
+        if listed:
+            obj = cls(values_by[bunch["tuple"][0]])
+            object.__setattr__(obj, bunch["tuple"][0], values_by[bunch["tuple"][0]])
+        else:
+            obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
         for n, v in values_by.items():
             if n not in bunch["tuple"] and n not in absent:  # (lane owed-py: an absent output is no attribute)
                 object.__setattr__(obj, n, v)
