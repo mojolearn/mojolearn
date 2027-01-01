@@ -84,7 +84,7 @@
   {"lane": "identity.w1213.imported-names", "profile": "identity",
    "note": "ImportedProgram.validate of y = x w, from the model the test writes, whose input is named x: validate(wrt=[x]) asks by the name the model declares. BY HAND: the matrix product has a derivative rule, so x is 'yes' and the request valid. The run at ((3, 1), (0.5, 4)) with w = (2, -1): 6 - 1 = 5 and 1 - 4 = -3. The program's run is digested, so that the tamper of the file's first weight moves the digest.",
    "expect_source": "By hand, in the note. Fault arm w1213-declared-names-unread (an imported model's inputs are called input0, ...): the name x is refused: WRONG.",
-   "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false,
    "files": [{"name": "w1213-imported-validate.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [2, 2]]], "outputs": [["y", "F32", [2, 1]]], "initializers": [["w", "F32", [2, 1], [2.0, -1.0]]], "nodes": [["MatMul", ["x", "w"], ["y"]]]}}],
    "make": [{"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_dir}/w1213-imported-validate.onnx"}}],
    "calls": [{"on": 0, "method": "validate", "values": [{"key": "wrt", "kind": "texts", "texts": ["x"]}],

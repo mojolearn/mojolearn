@@ -25,7 +25,7 @@ verify's table (tools/ops/gen_verify_table.py: the estimator tests of capi/tests
 and flags a test:
 
     elements    its arrays hold more than --elements values (default 4096)
-    iterations  its iteration product is above --iterations (default 64)
+    iterations  the iteration product of its fit, or of one of its calls, is above --iterations (default 64)
     literal     one literal array (or array construct value) is over --literal-bytes of JSON (default 2048): write the
                 generated form ({"fill": "ramp", "shape"} in a call, or a smaller fixture)
     default     an iteration parameter left at a schema default above --iterations (cap it in the construct)
@@ -46,6 +46,11 @@ THE CORRECTIONS (lane w1352; each was wrong by construction, not by a number):
   how many fits            `fits`: the fits the test runs itself (its fixture fit, each fit call, each fitted make, the
                            CPU route's rerun). `fit_key`: a digest of everything its fit depends on (FIT KEY below).
                            Two tests with one key fit the same thing twice.
+  one quantity, one name   (lane w1372) A name a test gives is read as the parameter it stands for, by the schema's
+                           "aliases" (`ALIASES`): GradientBoosting(n_estimators=8) is 8 rounds, where it was 8 x the 1000
+                           its `iterations` has by default (386 of 456 flags). A count a search's grid or a set_params
+                           gives is given too. The "iterations" flag is asked of the fit and of each call, not of their
+                           product: they run one after the other.
   where the time is        LAUNCHES: the C calls a test makes (constructions, fits, calls), the fixed cost a test pays
                            whatever its sizes. What a device launches inside one C call is not in the committed files
                            and is not guessed: with a column's times (--times) the two rates are MEASURED from that
@@ -140,6 +145,11 @@ STOP_PARAMS = frozenset(("tol", "rtol", "ftol", "gtol", "xtol", "min_grad_norm",
                          "max_no_improvement", "convergence_iter", "early_stopping", "eps_abs", "eps_rel"))
 #: the marker `schema_defaults` sets in a defaults dict whose entry declares a stopping rule
 STOPPED = "__stopped__"
+#: lane w1372: the marker under which `schema_defaults` holds a class's alias names, {alias: the parameter it stands for}
+#: (the params' "aliases", tools/ops/gen_member_schema.py `check_aliases`). Every name a test gives is read as the
+#: parameter it stands for (`aliases_of`, `Cost.value`'s callers), so one quantity given under one name is never
+#: multiplied by its own default under another (GradientBoosting(n_estimators=8) was scored 8 x iterations' 1000)
+ALIASES = "__aliases__"
 #: the conformance skip kinds that leave an estimator with no lane (tools/ops/gen_verify_table.py SKIP_WHY)
 WHOLE_SKIPS = frozenset(("c_pending", "unrouted", "spec", "nested", "own_smoke"))
 #: function case columns a lane never takes its case from (tools/ops/gen_verify_table.py `function_lanes`)
@@ -236,12 +246,18 @@ def schema_defaults(path):
     allow = {}
 
     def params(entry):
-        found = {}
+        found, aliases = {}, {}
         for p in entry.get("params") or []:
-            if isinstance(p, dict) and isinstance(p.get("name"), str) and "default" in p:
+            if not isinstance(p, dict) or not isinstance(p.get("name"), str):
+                continue
+            others = [a for a in p.get("aliases") or [] if isinstance(a, str)]
+            aliases.update((a, p["name"]) for a in others)
+            if "default" in p:
                 found[p["name"]] = p["default"]
-            if isinstance(p, dict) and p.get("name") in STOP_PARAMS:
+            if STOP_PARAMS & {p["name"], *others}:
                 found[STOPPED] = True
+        if aliases:
+            found[ALIASES] = aliases
         return found
 
     estimators = {}
@@ -274,6 +290,12 @@ def schema_defaults(path):
             if reason:
                 allow["function:" + path] = reason
     return family, estimators, functions, allow
+
+
+def aliases_of(defaults, name):
+    """{alias: the parameter it stands for} of the class `name` ({name: (family, `schema_defaults`' params)}); {} for a
+    class with none, or not known."""
+    return (defaults.get(name) or ("", {}))[1].get(ALIASES) or {}
 
 
 def load_defaults(workers):
@@ -506,18 +528,39 @@ class Cost:
                 out[p] = n
         return out
 
-    def construct_list(self, where, items):
-        """The resolved construct form [{"param", "kind", "value"}] (or a {name: value} keywords dict)."""
+    def construct_list(self, where, items, aliases=None):
+        """The resolved construct form [{"param", "kind", "value"}] (or a {name: value} keywords dict). `aliases`: the
+        constructed class's (`aliases_of`), each name read as the parameter it stands for."""
+        aliases = aliases or {}
         if isinstance(items, dict):
             for name, value in items.items():
-                self.value(where, name, value)
+                self.value(where, aliases.get(name, name), value)
             return
         for c in items or []:
             if isinstance(c, dict):
-                self.value(where, c.get("param", c.get("key")), c.get("value"))
+                name = c.get("param", c.get("key"))
+                self.value(where, aliases.get(name, name), c.get("value"))
 
-    def case_values(self, where, values):
-        """Function case values [{"key", "kind", "integer" | "number" | "tuple" | ...}]."""
+    def grid_list(self, grid, classes, defaults):
+        """Lane w1372: a search's candidates [{"key", "values"}]. An iteration count searched over is GIVEN (the
+        largest candidate), so the class's default is not what runs; "<step>__<name>" is the step's parameter, and an
+        alias is read by each of the test's `classes` that has it."""
+        for g in grid or []:
+            self.grid *= max(1, len(g.get("values") or []))
+            name = str(g.get("key") or "").rsplit("__", 1)[-1]
+            numbers = [v.get("value") if isinstance(v, dict) else v for v in g.get("values") or []]
+            numbers = [v for v in numbers if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if numbers:
+                known = {aliases_of(defaults, c)[name] for c in classes if name in aliases_of(defaults, c)}
+                if not known or any(name in (defaults.get(c) or ("", {}))[1] for c in classes):
+                    known.add(name)
+                for param in sorted(known & ITERATION_PARAMS):
+                    self.value("grid", param, max(numbers))
+
+    def case_values(self, where, values, aliases=None):
+        """Function case values [{"key", "kind", "integer" | "number" | "tuple" | ...}]; `aliases` as
+        `construct_list`'s."""
+        aliases = aliases or {}
         for v in values or []:
             if not isinstance(v, dict) or "ref" in v:
                 continue
@@ -525,7 +568,7 @@ class Cost:
             value = (v.get("integer") if kind == "int" else v.get("number") if kind == "float"
                      else v.get("tuple") if kind == "numbers" else v.get("integers") if kind == "integers" else None)
             if value is not None:
-                self.value(where, v.get("key"), value)
+                self.value(where, aliases.get(v.get("key"), v.get("key")), value)
 
     def fit_arrays(self, start):
         """The arrays appended since `start` are read by a fit (lane w1352)."""
@@ -545,11 +588,14 @@ class Cost:
         self.arrays += own.arrays
         self.literals += own.literals
 
-    def calls_list(self, where, calls, fixtures, fixture):
-        """A test's calls. Each call's own values and keywords are walked apart (lane w1352: a call's iteration count is
-        that call's, and a fit call's is the fit's), then joined to the test's, so the test's own row says what it said;
-        a call that fits (FIT_METHOD) adds its arrays to the fit's, any other call is one part of the test's work, with
-        the function or class it runs (whose schema defaults `score_lane` reads for it)."""
+    def calls_list(self, where, calls, fixtures, fixture, defaults=None, own_class="", made=()):
+        """A test's calls. Lane w1372: a call that makes a state, or sets a state's parameters, reads its names as that
+        class's (`aliases_of` over `defaults`; the state is the test's own, of `own_class`, or make k, of `made[k]`),
+        and a count set by set_params is the next fit's, not the call's. Each call's own values and keywords are walked
+        apart (lane w1352: a call's iteration count is that call's, and a fit call's is the fit's), then joined to the
+        test's, so the test's own row says what it said; a call that fits (FIT_METHOD) adds its arrays to the fit's,
+        any other call is one part of the test's work, with the function or class it runs (whose schema defaults
+        `score_lane` reads for it)."""
         for k, call in enumerate(calls or []):
             if not isinstance(call, dict):
                 continue
@@ -557,10 +603,16 @@ class Cost:
             w = "%s call %d %s" % (where, k, call.get("method", ""))
             start = len(self.arrays)
             own = Cost(self.literal_limit)
-            own.case_values(w, call.get("values"))
-            own.construct_list(w, call.get("keywords") or {})
+            sets = call.get("method") == "set_params"
+            cls = call.get("make") or ""
+            if sets:
+                on = call.get("on", -1)
+                cls = own_class if on == -1 else made[on] if isinstance(on, int) and 0 <= on < len(made) else ""
+            aliases = aliases_of(defaults or {}, cls)
+            own.case_values(w, call.get("values"), aliases)
+            own.construct_list(w, call.get("keywords") or {}, aliases)
             fits = bool(FIT_METHOD.match(str(call.get("method") or "")))
-            self.take(own, fits)
+            self.take(own, fits or sets)
             for a in call.get("arrays") or []:
                 self.array(w, a, fixtures, fixture)
             if fits:
@@ -575,7 +627,8 @@ class Cost:
             elif session_function(call):
                 kind, name = "function", session_function(call)
             self.parts.append({"elements": sum(n for _w, _t, n in self.arrays[start:]),
-                               "iterations": dict(own.iterations), "folds": dict(own.folds), "given": set(own.given),
+                               "iterations": {} if sets else dict(own.iterations),
+                               "folds": {} if sets else dict(own.folds), "given": set(own.given),
                                "kind": kind, "name": name})
 
 
@@ -614,13 +667,18 @@ def iteration_product(iterations, skip=()):
     return rest * (draws if draws else 1)
 
 
+def part_schema(part, est_defaults, fn_defaults):
+    """The schema defaults of the function or class one call's part runs; {} for a method of a state."""
+    found = (fn_defaults if part["kind"] == "function" else est_defaults if part["kind"] == "class" else {}).get(
+        part["name"])
+    return found[1] if found else {}
+
+
 def part_defaults(part, est_defaults, fn_defaults):
     """Lane w1352: the iterations and folds of one call's part with the schema defaults of the function or class the
     call runs, for the parameters the call does not give (module note "what a call runs"). ({param: count}, folds)."""
     iterations, folds = dict(part["iterations"]), dict(part["folds"])
-    found = (fn_defaults if part["kind"] == "function" else est_defaults if part["kind"] == "class" else {}).get(
-        part["name"])
-    for param, default in (found[1] if found else {}).items():
+    for param, default in part_schema(part, est_defaults, fn_defaults).items():
         if param in part["given"] or isinstance(default, bool) or not isinstance(default, (int, float)):
             continue
         if param in ITERATION_PARAMS and default > 0 and param not in iterations:
@@ -701,10 +759,10 @@ def score_lane(unit):
                                 int(fx.get("rows", 0)) * int(fx.get("cols", 0)) + len(fx.get("y") or [])))
             cost.fit_arrays(0)
             fits = 1
-            cost.construct_list("construct", e.get("construct"))
+            estimator = spec["name"]
+            cost.construct_list("construct", e.get("construct"), aliases_of(est_defaults, estimator))
             cost.construct_list("fit", e.get("fit_keywords"))
             cost.calls = 1
-            estimator = spec["name"]
         else:
             v = spec["verify"]
             rider_word = v.get("fit_of") or ""
@@ -717,9 +775,10 @@ def score_lane(unit):
                     cost.fit_arrays(0)  # (the fixture is read by the test's own fit, not only by its calls)
                     fits += 1
             estimator = v.get("estimator") or spec["name"]
+            made_classes = [mk.get("estimator") or mk.get("state") or "" for mk in v.get("makes") or []]
             for k, mk in enumerate(v.get("makes") or []):
                 constructions += 1
-                cost.construct_list("make %d" % k, mk.get("construct"))
+                cost.construct_list("make %d" % k, mk.get("construct"), aliases_of(est_defaults, made_classes[k]))
                 start = len(cost.arrays)
                 for a in mk.get("fit_arrays") or []:
                     cost.array("make %d fit" % k, a)
@@ -728,10 +787,10 @@ def score_lane(unit):
                     fits += 1
                 if mk.get("estimator"):
                     made.append(mk["estimator"])
-            cost.construct_list("construct", v.get("construct"))
+            cost.construct_list("construct", v.get("construct"), aliases_of(est_defaults, estimator))
             cost.construct_list("fit", v.get("fit_keywords"))
-            for g in v.get("grid") or []:
-                cost.grid *= max(1, len(g.get("values") or []))
+            for grid in [v.get("grid")] + [mk.get("grid") for mk in v.get("makes") or []]:
+                cost.grid_list(grid, [estimator] + made_classes, est_defaults)
             call = v.get("call")
             if call:
                 cost.calls += 1
@@ -741,7 +800,7 @@ def score_lane(unit):
                 cost.parts.append({"elements": int(fx.get("rows", 0)) * int(fx.get("cols", 0)),
                                    "iterations": dict(own.iterations), "folds": dict(own.folds),
                                    "given": set(own.given), "kind": "", "name": ""})
-            cost.calls_list("", v.get("calls"), fixtures, fixture)
+            cost.calls_list("", v.get("calls"), fixtures, fixture, est_defaults, estimator, made_classes)
             fits += cost.fit_calls
             fo = v.get("fit_output") or {}
             start = len(cost.arrays)
@@ -756,7 +815,7 @@ def score_lane(unit):
                     fits += 1
                 cost.fit_arrays(start)
             peer = v.get("peer") or {}
-            cost.construct_list("peer", peer.get("construct"))
+            cost.construct_list("peer", peer.get("construct"), aliases_of(est_defaults, peer.get("estimator")))
             if v.get("cpu_rerun") and fits:
                 fits += 1  # THE CPU ROUTE RERUN (core VerifyLane.cpu_rerun_*): the test's fit once more, on the CPU
             if not cost.calls:
@@ -776,9 +835,10 @@ def score_lane(unit):
                 cost.array("arrays", a)
             cost.calls = 1
         elif form == "verify":
+            made_classes = [mk.get("estimator") or "" for mk in c.get("makes") or []]
             for k, mk in enumerate(c.get("makes") or []):
                 constructions += 1
-                cost.construct_list("make %d" % k, mk.get("construct"))
+                cost.construct_list("make %d" % k, mk.get("construct"), aliases_of(est_defaults, made_classes[k]))
                 start = len(cost.arrays)
                 for a in mk.get("fit_arrays") or []:
                     cost.array("make %d fit" % k, a)
@@ -787,15 +847,15 @@ def score_lane(unit):
                     fits += 1
                 if mk.get("estimator"):
                     made.append(mk["estimator"])
-            cost.calls_list("", c.get("calls"), fixtures, None)
-            cost.calls_list("after", c.get("after"), fixtures, None)
+            cost.calls_list("", c.get("calls"), fixtures, None, est_defaults, "", made_classes)
+            cost.calls_list("after", c.get("after"), fixtures, None, est_defaults)
             fits += cost.fit_calls
             _own_call(cost, ctx, c, name)
             cost.calls += 1
         else:
             mk = c.get("make") or {}
             constructions += 1
-            cost.construct_list("make", mk.get("construct"))
+            cost.construct_list("make", mk.get("construct"), aliases_of(est_defaults, mk.get("estimator")))
             start = len(cost.arrays)
             for a in c.get("prefit") or []:
                 cost.array("prefit", a)
@@ -850,8 +910,21 @@ def score_lane(unit):
     flags = []
     if elements > ctx["elements"]:
         flags.append("elements")
+    # lane w1372: the budget is asked of each place that iterates, not of the product over the test: a fit's rounds and a
+    # later call's draws run one after the other. A call's stated ceiling beside that function's or class's stopping
+    # rule is bounded by the rule, as the test's own is (`defaults_for`)
     bounded = {p for p, _x in cost.tol_bounded}
-    if iteration_product(cost.iterations, bounded) > ctx["iterations"]:
+    if kind == "function" and spec.get("form") == "case":
+        places = [iteration_product(cost.iterations, bounded)]
+    else:
+        places = [iteration_product(cost.fit_iterations(), bounded)]
+        for part in cost.parts:
+            counts = part["iterations"]
+            if kind == "function" and part is cost.parts[-1]:
+                counts = part_defaults(part, est_defaults, fn_defaults)[0]  # the test's own function, its defaults too
+            stopped = part_schema(part, est_defaults, fn_defaults).get(STOPPED)
+            places.append(iteration_product(counts, bounded | CEILING_PARAMS if stopped else bounded))
+    if max(places) > ctx["iterations"]:
         flags.append("iterations")
     if cost.literals:
         flags.append("literal")

@@ -4,6 +4,7 @@ unless the exemptions file lists it with a class and a reason; a stale or unknow
 fails; and tools/ops/gen_verify_table.py's per-name coverage reads each lane's own source (a named constructor's class,
 a function's state output, a method's state output, a refusal lane apart)."""
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -169,6 +170,25 @@ def test_a_verify_form_state_counts_only_when_the_lane_runs_it():
     lane = {"kind": 1, "own": "f", "function": "importers.onnx.read", "lines": [], "gpu_only": False,
             "src": {"function": "importers.onnx.read", "same_as": {"estimator": "Ridge", "method": "score"}}}
     assert "Ridge" not in g.lane_executes(lane, est_rows, fn_rows)[0]
+
+
+def test_no_test_is_held_by_a_scaler_it_never_runs():
+    # lane w1372: a test is filed under the library of its own state's class, used or not (tools/ops/
+    # gen_verify_table.py `verify_units`). 72 tests of model import, image files and runtime functions held an
+    # uncalled StandardScaler, so each ran again with every edit of the linear library. A holder is a class of the
+    # library the test's calls run in (Generator for an imported program, SingleCellData for a file format), else
+    # RandomStream
+    g = _gen()
+    schema = ROOT / "src" / "core" / "schema"
+    held, read = [], 0
+    for path in [schema / "verify_lanes.json"] + sorted((schema / "verify_lanes.d").glob("*.json")):
+        for x in json.loads(path.read_text())["lanes"]:
+            if x.get("estimator") != "StandardScaler":
+                continue
+            read += 1
+            if not g._lane_state_used(dict(x, fit_method="fit" if x.get("fit", True) else "")):
+                held.append(x["lane"])
+    assert read > 5 and held == []
 
 
 def test_a_lane_of_a_cpu_only_class_runs_through_the_forward():
