@@ -502,3 +502,6 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
+# ---- lane S13: systems of equations (the program a system becomes takes its parameters in args, and every solver that takes it differentiates in them)
+integrate.equation_system	text	a model's names and equations, held as words
+integrate.system_*	text	a model's names and equations, held as words, and the program they become

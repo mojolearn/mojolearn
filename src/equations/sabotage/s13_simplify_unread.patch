@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -105,3 +105,3 @@
+                                 + "others are put in: it repeats them, or contradicts them")
+-                if (simplify or u % 2 == 1) and plain and slope >= 0 and s.pool.never_zero(slope, numbers):
++                if plain and slope >= 0 and s.pool.never_zero(slope, numbers):  # SABOTAGE (s13-simplify-unread)
+                     var turned = s.pool.minus(rest)

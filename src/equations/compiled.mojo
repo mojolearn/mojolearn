@@ -212,7 +212,7 @@ def units_checked(mut s: System, where: String) raises -> List[Float64]:
 
 
 struct _Writer(Movable):
-    """The program being written. `constants`: the matrices of 0 and 1 that stand as its last inputs, rows, columns and the place of the one 1."""
+    """The program being written."""
 
     var p: OpsProgram
     var wide: Dict[Int, Float64]  # of a float32 word the float64 it was rounded from

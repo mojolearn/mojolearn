@@ -235,9 +235,12 @@ struct Pool(Movable):
             else:
                 var sa = self._first[n.a]
                 var sb = self._first[n.b] if n.b >= 0 else -1
-                if sa >= 0 or sb >= 0:
-                    var ra = self._second[n.a]
-                    var rb = self._second[n.b] if n.b >= 0 else -1
+                var ra = self._second[n.a]
+                var rb = self._second[n.b] if n.b >= 0 else -1
+                if sa < 0 and sb < 0:
+                    if ra != n.a or rb != n.b:  # (the unknown cancelled in a part of it)
+                        left = self.made(n.op, ra, rb)
+                else:
                     if n.op == _OPS_ADD or n.op == _OPS_SUB:
                         left = self.made(n.op, ra, rb)
                         if sb < 0:

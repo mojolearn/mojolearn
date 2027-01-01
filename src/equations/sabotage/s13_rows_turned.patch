@@ -1,0 +1,8 @@
+diff --git a/equations/compiled.mojo b/equations/compiled.mojo
+--- a/equations/compiled.mojo
++++ b/equations/compiled.mojo
+@@ -297,3 +297,3 @@
+             widths.append(-count)
+-            ones.append(i)
++            ones.append(count - 1 - i)  # SABOTAGE (s13-rows-turned)
+     var w = _Writer()
