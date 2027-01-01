@@ -10,26 +10,30 @@ one door). With g the gradient of the answer, J the rows jac / sigma (times x_sc
   parameter_correlation  R_ij = S_ij / (S_ii S_jj)^(1/2), by S of confidence_region
   profile_likelihood     the rises in the grid: the other parameters are at their optimum, so each moves with its own held number alone,
                          by the answer `slope`; not with x, where the search begins
-Refused in words: the derivatives of a program inside these functions (its second derivatives), directions, ranks, shares and verdicts.
+WITH func IN THE PLACE OF jac (`RowsGiven`) J is the program's Jacobian at x: the rows are asked again (sensitivity.evaluate), and what the rule
+gives them goes on to x by the program's second derivatives (differentiate.difference_vjp of='jacobian', one sweep forward over reverse for
+each variable; no step is taken).
+Refused in words: directions, ranks, shares and verdicts; the program inside a profile.
 
 CARE: once per node, output and set of shapes; the loops are over axes. State: none. Unsafe memory operations: none."""
 from core.d64_words import D64_ONE, dsub, dv, dw
-from core.native_json_value import json_float_text
+from core.native_json_value import JsonDoc, json_float_text
 from core.special_d64 import sd_ndtri
 from core.tails_d64 import d_chdtri
 from autograd.function_rule_calls import _to_last
 from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.function_rule_steps import _from_last
+from optimize.program_answers import program_answers
+from optimize.rule_arguments import rule_objective, rule_opened, rule_program_of
 
 
 def identify_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "sensitivity.fisher_information":
-        return String(". Its rule serves jac and sigma; of a program func it would take the second derivatives: give jac from a recorded "
-                      + "computation of them")
+        return String(". Its rule serves jac and sigma, and x with func")
     if name == "sensitivity.sensitivity_rank":
-        return String(". Its rule serves singular_values in jac, sigma and x_scale; the rank, the directions and the shares have none, nor has "
-                      + "a program func")
+        return String(". Its rule serves singular_values in jac, sigma and x_scale, and in x with func; the rank, the directions and the shares "
+                      + "have none")
     if name == "sensitivity.parameter_correlation":
         return String(". Its rule serves the correlation in fisher, where it has an inverse")
     if name == "sensitivity.confidence_region":
@@ -67,6 +71,81 @@ def _column(mut p: RuleProgram, v: Int) raises -> Int:
     return p.reshape(v, [p.shapes[v].count(), 1])
 
 
+struct RowsGiven(Movable):
+    """Where a rule's rows of derivatives come from, n observations in d parameters: the array jac, or the program func at x."""
+    var jac: Int
+    var x: Int
+    var axis: Int
+    var n: Int
+    var d: Int
+    #: the input kept for the backward, jac or x; -1: neither is given in a form the rule reads
+    var kept: Int
+    #: func, as the JSON of its UserObjective
+    var func: String
+
+    def __init__(out self, call: RuleCall, mut r: RuleBuild, d: Int) raises:
+        """Before the rule reads its gradient."""
+        self.jac = call.array("jac")
+        self.x = call.array("x")
+        self.axis = -1
+        self.n = 0
+        self.d = d
+        self.kept = -1
+        self.func = String("")
+        if self.jac >= 0:
+            self.axis = _axis_of(call, self.jac)
+            self.n = call.in_shapes[self.jac].count() // d
+            self.kept = r.keep_input(self.jac)
+            return
+        var doc = JsonDoc()
+        var root = rule_opened(call.arguments, doc)
+        if self.x < 0 or root < 0:
+            return
+        var program = rule_program_of(doc, root, String("func"))
+        if program.byte_length() == 0:
+            return
+        self.n = program_answers(program)
+        if self.n < 1:
+            return
+        self.func = rule_objective(String(""), program)
+        self.kept = r.keep_input(self.x)
+
+    def rows(self, mut p: RuleProgram) raises -> Int:
+        """The rows, (n, d), in the backward's program."""
+        if self.jac >= 0:
+            return _rows(p, self.kept, self.axis)
+        var values: List[Int] = [1]
+        var slopes: List[Int] = [1]
+        if self.n > 1:
+            values.append(self.n)
+            slopes.append(self.n)
+        slopes.append(self.d)
+        var at = p.reshape(self.kept, [1, self.d])
+        var made = p.call(String("sensitivity.evaluate"), [at], String("\"func\": ") + self.func + ", " + rule_mark(String("X"), 0)
+                          + ", \"gradient\": true", values)
+        return p.reshape(p.output(made, 1, slopes), [self.n, self.d])
+
+    def give(self, call: RuleCall, mut r: RuleBuild, pulled: Int) raises:
+        """The gradient in the rows, (n, d), handed to jac, or through the program's second derivatives to x."""
+        if self.jac >= 0:
+            var made = _as_given(r.backward, pulled, call.in_shapes[self.jac].dims(), self.axis)
+            r.give(self.jac, made)
+            return
+        if not r.wants(self.x):
+            return
+        var slopes = List[Int]()  # (a program of one value answers a gradient, not a matrix of one row)
+        if self.n > 1:
+            slopes.append(self.n)
+        slopes.append(self.d)
+        ref p = r.backward
+        var at = p.line(self.kept)
+        var weights = p.reshape(pulled, slopes)
+        var made = p.call(String("differentiate.difference_vjp"), [at, weights], String("\"f\": ") + self.func + ", " + rule_mark(String("x"), 0)
+                          + ", " + rule_mark(String("grad"), 1) + ", \"of\": \"jacobian\"", [self.d])
+        var to_x = p.reshape(made, call.in_shapes[self.x].dims())
+        r.give(self.x, to_x)
+
+
 def _to_deviations(mut r: RuleBuild, call: RuleCall, sigma: Int, row_sums: Int, deviations: Int) raises:
     """sigma's gradient from each row's sum of J times the gradient in it: J falls as its row's deviation grows."""
     if not r.wants(sigma):
@@ -79,16 +158,16 @@ def _to_deviations(mut r: RuleBuild, call: RuleCall, sigma: Int, row_sums: Int, 
 
 
 def rule_fisher(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    var jac = call.array("jac")
     var sigma = call.array("sigma")
-    if jac < 0 or call.output != 0:
+    if call.output != 0:
         return False
-    var axis = _axis_of(call, jac)
-    var kept = r.keep_input(jac)
+    var given = RowsGiven(call, r, call.out_shape.d[0])
+    if given.kept < 0:
+        return False
     var kept_sigma = r.keep_input(sigma) if sigma >= 0 else -1
     var g = r.gradient()
     ref p = r.backward
-    var rows = _rows(p, kept, axis)
+    var rows = given.rows(p)
     var deviations = -1
     if sigma >= 0:
         deviations = _column(p, kept_sigma)
@@ -98,28 +177,27 @@ def rule_fisher(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var sums = p.sum(p.mul(pulled, rows), [1])
         _to_deviations(r, call, sigma, sums, deviations)
         pulled = r.backward.div(pulled, deviations)
-    var made = _as_given(r.backward, pulled, call.in_shapes[jac].dims(), axis)
-    r.give(jac, made)
+    given.give(call, r, pulled)
     r.refuse_answer(False, String("a number of the matrix is not finite, and has no derivative"))
     return True
 
 
 def rule_rank(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    var jac = call.array("jac")
     var sigma = call.array("sigma")
     var scale = call.array("x_scale")
-    if jac < 0 or call.output != 0:
+    if call.output != 0:
         return False
-    var axis = _axis_of(call, jac)
     var d = call.out_shape.d[0]
-    var kept = r.keep_input(jac)
+    var given = RowsGiven(call, r, d)
+    if given.kept < 0:
+        return False
     var kept_sigma = r.keep_input(sigma) if sigma >= 0 else -1
     var kept_scale = r.keep_input(scale) if scale >= 0 else -1
     var sizes = r.keep_answer()
     var turned = r.keep_output(1, [d, d])
     var g = r.gradient()
     ref p = r.backward
-    var rows = _rows(p, kept, axis)
+    var rows = given.rows(p)
     var deviations = -1
     var scales = -1
     if sigma >= 0:
@@ -143,8 +221,7 @@ def rule_rank(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             pulled = r.backward.mul(pulled, scales)
         if sigma >= 0:
             pulled = r.backward.div(pulled, deviations)
-    var made = _as_given(r.backward, pulled, call.in_shapes[jac].dims(), axis)
-    r.give(jac, made)
+    given.give(call, r, pulled)
     r.refuse_answer(True, String("a singular value is 0 or not finite, and has no derivative"))
     return True
 

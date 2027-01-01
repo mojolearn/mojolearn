@@ -16,7 +16,7 @@ THE TIMES of t_eval move y and dy by the joined equation's own right-hand side (
 
 NOT SERVED: y and dy of a call without t_eval; t_span, which is read as it stands; the events in t_eval. CARE: once per node, output and set of shapes. State: none.
 Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.program_slopes import program_loaded, program_words
@@ -104,7 +104,12 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var starts = List[Int]()
     var to_args = -1
     var to_times = -1
-    for b in range(count):  # driver-loop: over the initial states (program building, once per binding)
+    if of_times:
+        var whole = p.reshape(p.transpose(p.join([each_y, each_dy], 1)), [count * points, wide])
+        var given = p.reshape(p.transpose(each_g), [count * points, n if call.output == 1 else rest])
+        to_times = p.reshape(_times_moved(p, joined, whole, given, 0 if call.output == 1 else n, times, theta, k, count, points),
+                             call.in_shapes[times_at].dims())
+    for b in range(count if swept else 0):  # driver-loop: over the initial states (program building, once per binding)
         var y = p.reshape(p.narrow(each_y, 0, b, 1), [n, points])
         var dy = p.reshape(p.narrow(each_dy, 0, b, 1), [rest, points])
         var states = p.transpose(p.join([y, dy], 0))  # (points, N)
@@ -114,11 +119,6 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if call.output == 2:
             parts = [none, seed]
         var seeds = p.transpose(p.join(parts, 0))
-        if of_times:
-            var moved = _times_moved(p, joined, states, seeds, times, theta, wide, points)
-            to_times = moved if to_times < 0 else p.add(to_times, moved)  # (and so are the times)
-        if not swept:
-            continue
         var q = -1
         var slopes = List[Int]()
         var a = _back_over(p, members, String(""), _Asks(), states, seeds, times, t_first, theta, wide, carried, points, True, y_at, q, slopes)
@@ -145,18 +145,22 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
-def _times_moved(mut p: RuleProgram, joined: String, states: Int, seeds: Int, times: Int, theta: Int, wide: Int, points: Int) raises -> Int:
-    """The gradient of the answered times, (points,): z at a time of its own moves with it by the joined equation's right-hand side there, and
-    with no other's. No integration."""
-    var asks = _asks()
-    var rate_of = _made(String(""), joined)
-    var each = List[Int]()
-    for i in range(points):  # driver-loop: over the answered times (program building, once per binding)
-        var z = p.reshape(p.narrow(states, 0, i, 1), [wide])
-        var asked = _ask_jacobian(p, rate_of, _point(p, p.narrow(times, 0, i, 1), z, theta), -1)
-        var rate = p.output(asked, asks.fun, [wide])
-        each.append(p.sum(p.mul(p.reshape(p.narrow(seeds, 0, i, 1), [wide]), rate), [0]))
-    return p.join(each, 0)
+def _times_moved(mut p: RuleProgram, joined: String, states: Int, seeds: Int, first: Int, times: Int, theta: Int, k: Int, count: Int,
+                 points: Int) raises -> Int:
+    """The gradient of the answered times, (1, points): z at a time of its own moves with it by the joined equation's right-hand side there,
+    dy/dt = f and dS/dt = (df/dy) S + df/dargs, and with no other's. `states`, (count points, N), holds z at every time of every initial
+    state, and `seeds` the gradient in its columns from `first` on. No integration: the right-hand side at all of the rows is one call
+    (sensitivity.evaluate), whatever their number. The times are every state's, so its rows are added up."""
+    var rows = count * points
+    var every = p.full([count, points], Float32(1))
+    var at = p.reshape(p.mul(p.reshape(times, [1, points]), every), [rows, 1])
+    var parts: List[Int] = [at, states]
+    if theta >= 0:
+        parts.append(p.mul(p.reshape(theta, [1, k]), p.full([rows, k], Float32(1))))
+    var members = String("\"func\": ") + _made(String(""), joined) + ", " + rule_mark(String("X"), 0)
+    var rates = p.call(String("sensitivity.evaluate"), [p.join(parts, 1)], members, [rows, p.dim(states, 1)])
+    var own = p.narrow(rates, 1, first, p.dim(seeds, 1))
+    return p.sum(p.reshape(p.sum(p.mul(seeds, own), [1]), [count, points]), [0])
 
 
 def _start_moved(mut p: RuleProgram, program: String, t_first: Int, y0: Int, theta: Int, a: Int, n: Int, k: Int) raises -> Int:

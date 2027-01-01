@@ -35,7 +35,8 @@ from optimize.rule_arguments import rule_opened
 from sensitivity.rules_design import design_words, rule_gain, rule_optimality, rule_select
 from sensitivity.rules_identify import identify_words, rule_correlation, rule_fisher, rule_profile, rule_rank, rule_region
 
-#: the rules' numbers: 22620 .. 22639, this family's alone
+#: the rules' numbers: 22620 .. 22639, this family's alone, and all taken. The next rule begins the family's second block, 23340 .. 23359,
+#: which is kept for it (`holds` then asks both)
 comptime SENSITIVITY_FIRST = 22620
 comptime _SAMPLE = 0
 comptime _EVALUATE = 1
