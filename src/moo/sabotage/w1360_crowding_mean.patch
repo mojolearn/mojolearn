@@ -1,0 +1,8 @@
+diff --git a/moo/sort_cells.mojo b/moo/sort_cells.mojo
+--- a/moo/sort_cells.mojo
++++ b/moo/sort_cells.mojo
+@@ -183,3 +183,3 @@
+         if value != D64_INF:
+-            value = ddiv(value, dfrom_int(a.i1))
++            value = ddiv(value, dfrom_int(a.i1 + 1))  # SABOTAGE (w1360-crowding-mean)
+     to[unsafe_offset=0] = value

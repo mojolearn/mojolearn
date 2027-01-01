@@ -1,0 +1,8 @@
+diff --git a/bayesopt/volume_cells.mojo b/bayesopt/volume_cells.mojo
+--- a/bayesopt/volume_cells.mojo
++++ b/bayesopt/volume_cells.mojo
+@@ -169,3 +169,3 @@
+                 if o != e:
+-                    others = dmul(others, scr[unsafe_offset=3 * o])
++                    others = D64_ONE  # SABOTAGE (w1360-others-unpulled)
+             var at = e * batches + b
