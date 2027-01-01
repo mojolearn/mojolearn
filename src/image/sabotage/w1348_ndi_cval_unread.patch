@@ -1,8 +1,8 @@
 diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
 --- a/image/ndi_admit.mojo
 +++ b/image/ndi_admit.mojo
-@@ -77,3 +77,3 @@ struct NdiRequest(Copyable, Movable):
+@@ -77,2 +77,4 @@ struct NdiRequest(Copyable, Movable):
      def cval(self) -> Float64:
--        return self.f[unsafe_offset=NDI_F_CVAL]
-+        return Float64(0)  # SABOTAGE w1348-ndi-cval-unread: 0 past the edges whatever cval says
-
++        if self.form(0) >= 0:
++            return Float64(0)  # SABOTAGE w1348-ndi-cval-unread: 0 past the edges whatever cval says
+         return self.f[unsafe_offset=NDI_F_CVAL]

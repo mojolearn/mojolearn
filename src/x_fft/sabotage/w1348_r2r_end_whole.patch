@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -180,3 +180,3 @@ def r2r_after[KIND: Int, SINE: Bool](src: FftPtr, dst: FftPtr, o: Int, k: Int, q
+         v = dmul(D64_TWO, dadd(dmul(cs.re, re), dmul(cs.im, im)))
+-        if ortho and j == 0:
++        if ortho and j == n:  # SABOTAGE w1348-fft-end-whole: a type 2's end is not divided by sqrt 2
+             v = dmul(v, R2R_SQRT_HALF)

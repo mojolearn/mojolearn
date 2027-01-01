@@ -18,6 +18,10 @@ THE IDENTITIES
   identity.parameters.<path>.out    the caller's own array (`out`, `output`) is given full of a number no answer holds there: the answer is
                                     written into it. With NumPy's `where`, a mask that is True at the first element and then at every second
                                     one: a masked element keeps what the array held. (A single number is broadcast against two.)
+  identity.parameters.<path>.line   a Fourier, cosine or sine transform of a case's lines laid out otherwise: one more column of numbers that
+                                    the length (`n`, `s`, `shape`) crops away, and one more axis, of length 1, that `axis` or `axes` leaves
+                                    alone; with norm='forward', whose factor is the definition's
+  identity.parameters.<path>.pairs  the same transform on and into (re, im) pairs
 
 WHERE THE NUMBERS COME FROM: the function's first plain conformance case whose stated answer is not this library's own, else its first
 hand-written verify test of that kind. The test quotes what that one says of its numbers. No number is computed here.
@@ -63,6 +67,11 @@ EXPECT_WORDS = {"name", "values", "tolerance", "dtype", "shape", "text", "contai
 HELD = 9
 REAL = ("F32", "F64")
 PAIRS = {"C64": "F32", "C128": "F64"}
+#: the transforms of lines: their modules, the names of their lengths and of their axes, and by the beginning of their names those that take
+#: half a spectrum and those that take a real array
+LINES, CROPS, AXES, HALF_INPUT, REAL_INPUT = ("fft.", "fftpack."), ("n", "s", "shape"), ("axis", "axes"), ("irfft", "hfft"), ("rfft", "ihfft")
+#: the number past the length that a transform is given
+BEYOND = 7.0
 
 
 class Untested(Exception):
@@ -277,6 +286,99 @@ def out_of(path, spec, masked, answers, base):
     return lane(path, "out", note, list(base[2]), arrays, [{"name": name, "values": wanted, "tolerance": tolerance}], source, name)
 
 
+# ---- the transforms of a line
+
+def transform_of(path, row):
+    """{"crop", "axis"}: the names of a transform's parameters for its lengths and its axes; None for any other function."""
+    arrays = {a.get("name") for a in row.get("arrays") or [] if isinstance(a, dict)}
+    params = {p.get("name") for p in row.get("params") or [] if isinstance(p, dict)}
+    crop, axis = next((n for n in CROPS if n in params), None), next((n for n in AXES if n in params), None)
+    return {"crop": crop, "axis": axis} if path.startswith(LINES) and "x" in arrays <= {"x", "out"} and crop and axis else None
+
+
+def word_of(path):
+    return path.rsplit(".", 1)[-1]
+
+
+def answer_lengths(path, row, x, answer):
+    """(the answer's numbers an element, its lengths, the lengths of the transform) of a transform of every axis of `x`."""
+    dtype, shape = row["outputs"][0]["dtype"], shape_of(x)
+    parts = 2 if dtype == "C64" or (dtype == "entry" and x["dtype"] in PAIRS) else 1
+    last, rest = divmod(len(answer["values"]), parts * max(product(shape[:-1]), 1))
+    if rest or not last:
+        raise Untested("the case does not state the answer whole")
+    lengths = list(shape)
+    if word_of(path).startswith(HALF_INPUT):  # (half a spectrum's last length is the answer's)
+        lengths[-1] = last
+    return parts, shape[:-1] + [last], lengths
+
+
+def scale_of(path, lengths, kind):
+    """What norm='forward' multiplies a transform's answer by: a forward one is then divided by D and an inverse one no longer is; D the
+    product of the lengths, of a cosine or sine transform twice each (of type 1 twice the length less one, or plus one)."""
+    inverse, name = word_of(path).startswith("i"), word_of(path).removeprefix("i")
+    d = 1
+    for n in lengths:
+        d *= n if not name.startswith(("dct", "dst")) else 2 * (n + (0 if kind != 1 else -1 if name.startswith("dct") else 1))
+    return float(d) if inverse else 1.0 / d
+
+
+def transform_case(listed, left_out):
+    """The first case of one array x that leaves these parameters out, and its one answer's numbers."""
+    for base in listed:
+        if not given(base) & set(left_out) and len(base[3]) == 1 and base[3][0]["key"] == "x" and len(base[4]) == 1 and all(
+                isinstance(v, (int, float)) for v in base[4][0].get("values") or ["none"]) and base[3][0]["dtype"] in REAL + tuple(PAIRS):
+            return base
+    raise Untested("no case with a stated answer leaves it out")
+
+
+def line_lane(path, row, names, listed):
+    """The test of a transform's lengths, axes and scale: one more column, which the lengths crop, and one more axis, which the axes leave
+    alone."""
+    crop, axis = names["crop"], names["axis"]
+    base = transform_case(listed, (axis, "norm", "pairs", "orthogonalize"))
+    x, answer = base[3][0], base[4][0]
+    parts, shape, lengths = answer_lengths(path, row, x, answer)
+    rank = len(lengths)
+    if axis == "axis" and rank != 1:
+        raise Untested("the case has more axes than one")
+    values, data, own_shape = list(base[2]), list(x["data"]), shape_of(x)
+    if crop not in given(base):
+        wide = own_shape[-1] * (2 if x["dtype"] in PAIRS else 1)
+        data = [v for k in range(0, len(data), wide) for v in data[k:k + wide] + [BEYOND] * (wide // own_shape[-1])]
+        own_shape[-1] += 1
+        values.append({"key": "n", "kind": "int", "integer": lengths[0]} if crop == "n" else {"key": crop, "kind": "numbers", "tuple": lengths})
+    values.append({"key": "axis", "kind": "int", "integer": 0} if axis == "axis" else
+                  {"key": axis, "kind": "numbers", "tuple": list(range(rank))})
+    scale = 1.0
+    if path.startswith("fft."):
+        scale = scale_of(path, lengths, next((v.get("integer") for v in base[2] if v["key"] == "type"), 2))
+        values.append({"key": "norm", "kind": "str", "text": "forward"})
+    numbers = [v * scale for v in answer["values"]]
+    expect = {"name": answer["name"], "values": numbers, "shape": shape + [1],
+              "tolerance": max(answer.get("tolerance", 0) or 0, 1e-6) * max(scale, 1.0) + 1e-6 * max(map(abs, numbers))}
+    note = ("%s of the case's x with one more column of %g, which %s leaves out, and one more axis of length 1, which %s leaves alone%s." % (
+        path, BEYOND, crop if crop not in given(base) else "nothing", axis, "; norm='forward'" if path.startswith("fft.") else ""))
+    source = "By the definition of %s and %s the lines transformed are the case's%s; %s" % (
+        crop, axis, "" if scale == 1.0 else ", and norm='forward' multiplies what 'backward' gives by %r" % scale, quoted(base))
+    return lane(path, "line", note, values, [{"key": "x", "dtype": x["dtype"], "shape": own_shape + [1], "data": data}], [expect], source), base
+
+
+def pairs_lane(path, row, listed):
+    """The test of `pairs`: complex arrays as real ones with a last axis of (re, im)."""
+    base = transform_case(listed, ("pairs",))
+    x, answer = base[3][0], base[4][0]
+    parts, shape, _ = answer_lengths(path, row, x, answer)
+    if not word_of(path).startswith(REAL_INPUT):
+        data = list(x["data"]) if x["dtype"] in PAIRS else [v for r in x["data"] for v in (r, 0.0)]
+        x = {"key": "x", "dtype": "F32", "shape": shape_of(x) + [2], "data": data}
+    expect = {"name": answer["name"], "values": list(answer["values"]), "dtype": "F32", "shape": shape + [2] * (parts == 2),
+              "tolerance": answer.get("tolerance", 0) or 0}
+    return lane(path, "pairs", "%s with pairs=True: a complex array is a float32 one with a last axis of (re, im)." % path,
+                list(base[2]) + [{"key": "pairs", "kind": "bool", "integer": 1}], [x], [expect],
+                "By the definition of pairs, which changes no number; %s" % quoted(base)), base
+
+
 def tests_of(path, wanted, row, words, listed):
     """([(a test, its base, whether it has a mask)], [(a parameter, why it has none)]) of a function."""
     made, left = [], []
@@ -292,6 +394,15 @@ def tests_of(path, wanted, row, words, listed):
             made.append(out_lane(path, row, listed))
         except Untested as why:
             left += [(n, str(why)) for n in places]
+    names = transform_of(path, row)
+    for asked, make in (({names["crop"], names["axis"], "norm"}, lambda: line_lane(path, row, names, listed)),
+                        ({"pairs"}, lambda: pairs_lane(path, row, listed))) if names else ():
+        asked = [n for n in wanted if n in asked]
+        if asked:
+            try:
+                made.append((*make(), None))
+            except Untested as why:
+                left += [(n, str(why)) for n in asked]
     return made, left
 
 
@@ -304,7 +415,7 @@ def made(repo=REPO):
     wanted, listed, schema = uncovered(G, manifest, units, repo), bases(G, function, units), G.schema_functions()
     words = {f["path"]: {p["name"]: [w for w in str(p.get("value") or "").split("|") if w] for p in f.get("params") or []}
              for f in manifest.get("functions") or []}
-    paths = sorted((p for p in wanted if p in schema and set(wanted[p]) & (SAME | set(OUT) | {WHERE})), key=str.encode)
+    paths = sorted((p for p in wanted if p in schema), key=str.encode)
     out, about, left = {}, {}, []
     for path, (tests, untested) in zip(paths, fork_map.fork_map(
             lambda p: tests_of(p, wanted[p], schema[p], words[p], listed.get(p, [])), paths)):
