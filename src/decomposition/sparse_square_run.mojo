@@ -21,8 +21,8 @@ bits on every vendor do not depend on the way:
                used and never a stored entry of L or U, so no answered word shows it
   a solution   a row of L takes its columns ascending and a row of U descending, by fronts on the fronts (a row a
                thread in a large front: decomposition/sparse_lu_cells.mojo ONE ORDER A ROW) and by columns through
-               the two triangles (`FactorPlan`): the same steps in the same order, so the same words; splu followed by splu_solve takes
-               them too
+               the two triangles (`FactorPlan`): the same steps in the same order, so the same words; splu
+               followed by splu_solve takes them too
   the record   its levels are the column elimination tree's (`LuPlan.tree_levels`), not the fronts'
 checks/native_tests/sparse_lu_check.mojo compares the two ways' factors, solutions and records word for word.
 
@@ -164,7 +164,7 @@ struct SquareSolver[DEVICE: Bool](Movable):
         """The square A (turned = A^T, no empty matrix) factored under `rules`."""
         self.n = a.rows
         self.entries = a.nnz()
-        self.fronts =SparseLu[Self.DEVICE](a, turned, rules)
+        self.fronts = SparseLu[Self.DEVICE](a, turned, rules)
         self.by_columns = self.fronts.plan.wide
         self.columns = ColumnFactors(1)
         self.kept = List[FactorPlan[Self.DEVICE]]()
