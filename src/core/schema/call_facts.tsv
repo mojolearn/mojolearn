@@ -4063,14 +4063,14 @@ training.linear_forward	input	shape	[...,k]	training/training_linear_run.mojo	"V
 training.linear_backward	input	shape	[*m,k]	training/training_linear_run.mojo	"ValueError: linear layer input must have a last feature axis and weight must be a matrix"
 training.linear_forward	weight	shape	[n,k]	training/training_linear_run.mojo	"ValueError: linear layer input must have a last feature axis and weight must be a matrix"
 training.linear_forward	->y	shape	[...,n]	training/fn_entry_nn2b.mojo	shape[len(shape) - 1] = dims[1]
-training.linear_backward	dc	shape	[*m,n]training/training_linear_run.mojo	"ValueError: mojolearn.linear_backward: dc must be (M, N)"
+training.linear_backward	dc	shape	[*m,n]	training/training_linear_run.mojo	"ValueError: mojolearn.linear_backward: dc must be (M, N)"
 training.linear_backward	weight	undecided	(n, k); an array whose first axis is n and that holds n * k numbers or more is taken, its first n * k read	training/fn_entry_nn2b.mojo	"ValueError: linear backward weight buffer is shorter than N*K"
 training.linear_backward	->da	shape_of	input	training/fn_entry_nn2b.mojo	var da = lent.out(r, 0, aa.dims)
 training.linear_backward	->dweight	shape	[n,k]	training/fn_entry_nn2b.mojo	kernel_weight_shape = [w.dims[0], aa.dims[len(aa.dims) - 1]]
-training.rms_norm_*ward	input	shape	[*m,d]training/fn_entry_nn2b.mojo	var width = x.dims[len(x.dims) - 1]
+training.rms_norm_*ward	input	shape	[*m,d]	training/fn_entry_nn2b.mojo	var width = x.dims[len(x.dims) - 1]
 training.rms_norm_forward	weight	shape	[d]	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.rms_norm_forward: weight must be (D,)"
 training.rms_norm_forward	->y	shape_of	input	training/fn_entry_nn2b.mojo	var y = lent.out(r, 0, x.dims)
-training.rms_norm_backward	dy	shape	[*m,d]training/fn_entry_nn2b.mojo	"ValueError: mojolearn.rms_norm_backward: dy and input shapes differ"
+training.rms_norm_backward	dy	shape	[*m,d]	training/fn_entry_nn2b.mojo	"ValueError: mojolearn.rms_norm_backward: dy and input shapes differ"
 training.rms_norm_backward	weight	undecided	(d,); an array of any shape that holds d numbers or more is taken, its first d read	training/fn_entry_nn2b.mojo	"ValueError: RMS backward weight buffer is shorter than D"
 training.rms_norm_backward	->dx	shape_of	input	training/fn_entry_nn2b.mojo	var dx = lent.out(r, 0, x.dims)
 training.rms_norm_backward	->dweight	shape	[d]	training/fn_entry_nn2b.mojo	var dw = lent.out(r, 1, [width])
@@ -4120,6 +4120,106 @@ nn.init.kaiming_*	tensor	undecided	two axes or more; one that holds no number is
 nn.init.calculate_gain	->gain	shape	[]	training/nn_init_run.mojo	var at = r.alloc(0, List[Int]())
 nn.init.*	tensor	shape	[*numbers]	training/nn_init_run.mojo	var dims = t.dims.copy()
 nn.init.*	->result	shape_of	tensor	training/nn_init_run.mojo	y = answers.alloc(r, 0, dims)
+# ---- pharmacometrics (src/pmx/pmx_fn_entry.mojo): a record column has one value a record; a subject's numbers are one row for all or one row each
+pharmacometrics.simulate	amt	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 1, rows, "amt")
+pharmacometrics.simulate	id	shape	[n]	pmx/pmx_fn_entry.mojo	"ValueError: simulate: id must have one value per record ("
+pharmacometrics.simulate	evid	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 3, rows, "evid")
+pharmacometrics.simulate	cmt	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 4, rows, "cmt")
+pharmacometrics.simulate	rate	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 5, rows, "rate")
+pharmacometrics.simulate	ii	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 6, rows, "ii")
+pharmacometrics.simulate	ss	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 7, rows, "ss")
+pharmacometrics.simulate	addl	shape	[n]	pmx/pmx_fn_entry.mojo	_column(a, q, 8, rows, "addl")
+pharmacometrics.simulate	params	undecided	the model's parameters: (parameters,) for every subject or (subjects, parameters)	pmx/pmx_fn_entry.mojo	_per_subject(a, q, 9, _R_PARAMS, s, width, "params", Float32(0), prm_at, nparams, 0, lent)
+pharmacometrics.simulate	rate_matrix	shape	[states,states] or [subjects,states,states]	pmx/pmx_fn_entry.mojo	"ValueError: simulate: rate_matrix must have shape (n, n) or (subjects, n, n)"
+pharmacometrics.simulate	bioavailability	undecided	(states,) for every subject or (subjects, states); with one state also (subjects,)	pmx/pmx_fn_entry.mojo	_per_subject(a, q, 12, _R_BIO, s, n, "bioavailability", Float32(1.0), dmod_at, 4 * n, 0, lent)
+pharmacometrics.simulate	lag	undecided	(states,) for every subject or (subjects, states); with one state also (subjects,)	pmx/pmx_fn_entry.mojo	_per_subject(a, q, 13, _R_BIO + 1, s, n, "lag", Float32(0), dmod_at, 4 * n, n, lent)
+pharmacometrics.simulate	modeled_rate	undecided	(states,) for every subject or (subjects, states); with one state also (subjects,)	pmx/pmx_fn_entry.mojo	_per_subject(a, q, 14, _R_BIO + 2, s, n, "modeled_rate", Float32(0), dmod_at, 4 * n, 2 * n, lent)
+pharmacometrics.simulate	modeled_duration	undecided	(states,) for every subject or (subjects, states); with one state also (subjects,)	pmx/pmx_fn_entry.mojo	_per_subject(a, q, 15, _R_BIO + 3, s, n, "modeled_duration", Float32(0), dmod_at, 4 * n, 3 * n, lent)
+pharmacometrics.simulate	initial	undecided	(states,) for every subject or (subjects, states); with one state also (subjects,)	pmx/pmx_fn_entry.mojo	_per_subject(a, q, 16, _R_BIO + 4, s, n, "initial", Float32(0), x0_at, n, 0, lent)
+pharmacometrics.simulate	rtol	exclusive_minimum	0	pmx/pmx_fn_entry.mojo	"ValueError: simulate: rtol must be positive and atol non-negative"
+pharmacometrics.simulate	atol	minimum	0	pmx/pmx_fn_entry.mojo	"ValueError: simulate: rtol must be positive and atol non-negative"
+pharmacometrics.simulate	max_step	exclusive_minimum	0	pmx/pmx_fn_entry.mojo	"ValueError: simulate: max_step must be positive"
+pharmacometrics.simulate	first_step	exclusive_minimum	0	pmx/pmx_fn_entry.mojo	"ValueError: simulate: first_step must be positive"
+pharmacometrics.simulate	max_steps	minimum	1	pmx/pmx_fn_entry.mojo	"ValueError: simulate: max_steps and max_ss_iter must be positive"
+pharmacometrics.simulate	max_ss_iter	minimum	1	pmx/pmx_fn_entry.mojo	"ValueError: simulate: max_steps and max_ss_iter must be positive"
+pharmacometrics.simulate	ss_rtol	minimum	0	pmx/pmx_fn_entry.mojo	"ValueError: simulate: ss_rtol and ss_atol must be non-negative, one of them positive"
+pharmacometrics.simulate	ss_atol	minimum	0	pmx/pmx_fn_entry.mojo	"ValueError: simulate: ss_rtol and ss_atol must be non-negative, one of them positive"
+pharmacometrics.simulate	->amounts	undecided	(records, the model's states)	pmx/pmx_fn_entry.mojo	fields.append(f5_field("amounts", MEMBER_F32, [rows, n], True))
+pharmacometrics.simulate	->subject_starts	shape	[subjects]	pmx/pmx_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmacometrics.simulate	->nfev	shape	[subjects]	pmx/pmx_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmacometrics.simulate	->njev	shape	[subjects]	pmx/pmx_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmacometrics.simulate	->nlu	shape	[subjects]	pmx/pmx_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmacometrics.simulate	->nsteps	shape	[subjects]	pmx/pmx_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmacometrics.simulate	->sensitivities	undecided	(records, the model's states, the parameters that sensitivity names)	pmx/pmx_fn_entry.mojo	fields.append(f5_field("sensitivities", MEMBER_F32, [rows, n, dirs], False))
+pharmacometrics.vpc	observed	shape	[n]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn vpc: observed has "
+pharmacometrics.vpc	simulated	shape	[replicates,n]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn vpc: simulated must have shape (n_replicates, "
+pharmacometrics.vpc	stratify	shape	[n]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn vpc: stratify has "
+pharmacometrics.vpc	pred	shape	[*predictions]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn vpc: pred has "
+pharmacometrics.vpc	->bin_edges	shape	[edges]	pmx/pmx_fn_entry.mojo	lent.field(fields, "bin_edges", MEMBER_F32, [n_bins + 1], True)
+pharmacometrics.vpc	->bin_count	shape	[strata,bins]	pmx/pmx_fn_entry.mojo	lent.field(fields, "bin_count", MEMBER_I32, [n_strata, n_bins], True)
+pharmacometrics.vpc	->bin_mid	shape	[strata,bins]	pmx/pmx_fn_entry.mojo	lent.field(fields, "bin_mid", MEMBER_F32, [n_strata, n_bins], True)
+pharmacometrics.vpc	->obs_quantiles	shape	[strata,bins,levels]	pmx/pmx_fn_entry.mojo	lent.field(fields, "obs_quantiles", MEMBER_F32, [n_strata, n_bins, P], True)
+pharmacometrics.vpc	->sim_quantiles	shape	[replicates,strata,bins,levels]	pmx/pmx_fn_entry.mojo	lent.field(fields, "sim_quantiles", MEMBER_F32, [n_rep, n_strata, n_bins, P], True)
+pharmacometrics.vpc	->sim_quantiles_ci	shape	[strata,bins,levels,confidences]	pmx/pmx_fn_entry.mojo	lent.field(fields, "sim_quantiles_ci", MEMBER_F32, [n_strata, n_bins, P, C], True)
+pharmacometrics.vpc	->obs_blq_fraction	shape	[strata,bins]	pmx/pmx_fn_entry.mojo	lent.field(fields, "obs_blq_fraction", MEMBER_F32, [n_strata, n_bins], True)
+pharmacometrics.vpc	->sim_blq_fraction_ci	shape	[strata,bins,confidences]	pmx/pmx_fn_entry.mojo	lent.field(fields, "sim_blq_fraction_ci", MEMBER_F32, [n_strata, n_bins, C], True)
+pharmacometrics.vpc	->pred_bin_median	shape	[strata,bins]	pmx/pmx_fn_entry.mojo	lent.field(fields, "pred_bin_median", MEMBER_F32, [n_strata, n_bins], True)
+pharmacometrics.vpc	->pi	shape	[levels]	pmx/pmx_fn_entry.mojo	fields.append(f5_field("pi", MEMBER_F32, [P], True))
+pharmacometrics.vpc	->ci	shape	[confidences]	pmx/pmx_fn_entry.mojo	fields.append(f5_field("ci", MEMBER_F32, [C], True))
+pharmacometrics.npde	simulated	shape	[replicates,n]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn npde: simulated must have shape (n_replicates, "
+pharmacometrics.npde	ids	shape	[n]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn npde: ids has "
+pharmacometrics.npde	ipred	shape	[n]	pmx/pmx_fn_entry.mojo	"ValueError: mojolearn npde: ipred has "
+# ---- model_selection (src/model_selection/msel_fn_entry.mojo, msel_cv_entry.mojo): folds is cv's count
+model_selection.split_descriptor	->fold_sizes	shape	[2 * folds]	model_selection/msel_fn_entry.mojo	field_vector("fold_sizes", MEMBER_I64, 2 * len(folds.test), size_data^)
+model_selection.cross_val_score	->scores	shape	[folds]	model_selection/msel_cv_entry.mojo	_f64_field(String("scores"), s.test_scores[0], 0, s.folds)
+model_selection.cross_validate	->fit_time	shape	[folds]	model_selection/msel_cv_entry.mojo	_f64_field(String("fit_time"), s.fit_seconds, 0, k)
+model_selection.cross_validate	->score_time	shape	[folds]	model_selection/msel_cv_entry.mojo	_f64_field(String("score_time"), s.score_seconds, 0, k)
+model_selection.cross_validate	->test_score	shape	[folds]	model_selection/msel_cv_entry.mojo	_f64_field("test_" + name, s.test_scores[j], 0, k)
+model_selection.cross_validate	->train_score	shape	[folds]	model_selection/msel_cv_entry.mojo	_f64_field("train_" + name, s.train_scores[j], 0, k)
+model_selection.cross_validate	->estimator	shape	[folds]	model_selection/msel_cv_entry.mojo	_i64_field(String("estimator"), handles)
+model_selection.cross_validate	->estimator_family	shape	[folds]	model_selection/msel_cv_entry.mojo	_i64_field(String("estimator_family"), families)
+model_selection.cross_validate	->indices_train	shape	[train_rows]	model_selection/msel_cv_entry.mojo	_i64_field(String("indices_train"), tr)
+model_selection.cross_validate	->indices_train_ends	shape	[folds]	model_selection/msel_cv_entry.mojo	_i64_field(String("indices_train_ends"), tr_ends)
+model_selection.cross_validate	->indices_test	shape	[test_rows]	model_selection/msel_cv_entry.mojo	_i64_field(String("indices_test"), te)
+model_selection.cross_validate	->indices_test_ends	shape	[folds]	model_selection/msel_cv_entry.mojo	_i64_field(String("indices_test_ends"), te_ends)
+model_selection.cross_val_predict	->predictions	undecided	a number a row; under predict_proba and its like, and for a y of more outputs, a row of them	model_selection/msel_cv_entry.mojo	fields.append(field_matrix(String("predictions"), dtype, n, width, data^))
+model_selection.validation_curve	->train_scores	shape	[values,folds]	model_selection/msel_cv_entry.mojo	_f64_block(String("train_scores"), s.train_scores[0], s.m, s.folds)
+model_selection.validation_curve	->test_scores	shape	[values,folds]	model_selection/msel_cv_entry.mojo	_f64_block(String("test_scores"), s.test_scores[0], s.m, s.folds)
+model_selection.learning_curve	->train_sizes_abs	shape	[sizes]	model_selection/msel_cv_entry.mojo	_i64_field(String("train_sizes_abs"), size_words)
+model_selection.learning_curve	->train_scores	shape	[sizes,folds]	model_selection/msel_cv_entry.mojo	_f64_block(String("train_scores"), curve.train, len(sizes), folds)
+model_selection.learning_curve	->test_scores	shape	[sizes,folds]	model_selection/msel_cv_entry.mojo	_f64_block(String("test_scores"), curve.test, len(sizes), folds)
+model_selection.learning_curve	->fit_times	shape	[sizes,folds]	model_selection/msel_cv_entry.mojo	_f64_block(String("fit_times"), curve.fit_seconds, len(sizes), folds)
+model_selection.learning_curve	->score_times	shape	[sizes,folds]	model_selection/msel_cv_entry.mojo	_f64_block(String("score_times"), curve.score_seconds, len(sizes), folds)
+model_selection.permutation_test_score	->score	shape	[]	model_selection/msel_cv_entry.mojo	fields.append(field_f64(String("score"), score))
+model_selection.permutation_test_score	->permutation_scores	shape	[=n_permutations]	model_selection/msel_cv_entry.mojo	_f64_field(String("permutation_scores"), perm, 0, count)
+model_selection.permutation_test_score	->pvalue	shape	[]	model_selection/msel_cv_entry.mojo	field_f64(String("pvalue"), msel_pvalue(perm, score, q[unsafe_offset=18]))
+# ---- io (src/formats/io_entry.mojo, io_records_entry.mojo): what a file holds decides what its reader answers
+io.wavfile.read	->rate	shape	[]	formats/io_wave.mojo	answer.whole("rate", formats[0].rate)
+io.wavfile.read	->data	undecided	the file's samples: (samples,) of one channel, (samples, channels) of more	formats/io_wave.mojo	answer.put(result_shaped(String("data"), dtype, shape, got^))
+io.wavfile.write	data	shape	[samples] or [samples,channels]	formats/io_wave.mojo	"ValueError: mojolearn.io.wavfile.write: data is a line of samples or (samples, channels), got "
+io.arff.loadarff	->data	undecided	a mapping: a column of the file's rows for each attribute it names	formats/io_arff.mojo	answer.put(result_words(name^, values))
+io.arff.loadarff	->meta	undecided	a mapping of the file's own words: name, names, types and values	formats/io_arff.mojo	answer.texts("meta.names", names)
+io.readsav	->variables	undecided	a mapping: each variable of the file in the shape the file gives it	formats/io_records_entry.mojo	sav_read(answer, io_bytes("readsav", path, given, a[unsafe_offset=1], q[unsafe_offset=1]))
+io.FortranFile	->records	undecided	a list: the file's records, each as long as the file says	formats/io_records_entry.mojo	fortran_read(answer, data, _header(a, q), _dtypes(a, q))
+io.fortran_write	records	undecided	a list of arrays, each of any shape	formats/io_records_entry.mojo	fortran_written(_arrays(a[unsafe_offset=2]), _groups(a, q), _header(a, q))
+io.matfile_version	->major_version	shape	[]	formats/io_mat_read.mojo	answer.whole("major_version", major)
+io.matfile_version	->minor_version	shape	[]	formats/io_mat_read.mojo	answer.whole("minor_version", minor)
+io.varmats_from_mat	->named_mats	undecided	a list: the name of each of the file's variables, and the bytes of a file of it alone	formats/io_mat_read.mojo	answer.put(result_shaped(path + ".1", FN_U8, [size], own^))
+io.mmread	->a	undecided	(rows, columns), as the file's first line says	formats/io_market.mojo	answer.put(words_field(words, [rows, cols], FN_I64 if field == MM_INTEGER else FN_F64, String("a")))
+io.mminfo	->rows	shape	[]	formats/io_market.mojo	answer.whole("rows", head.rows)
+io.mminfo	->cols	shape	[]	formats/io_market.mojo	answer.whole("cols", head.cols)
+io.mminfo	->entries	shape	[]	formats/io_market.mojo	answer.whole("entries", head.entries)
+io.hb_read	->data	undecided	(rows, columns), as the file's head says	formats/io_harwell.mojo	answer.matrix("data", entries)
+io.loadmat	->mdict	undecided	a mapping: each variable of the file in the shape the file gives it, two axes or more	formats/io_mat_read.mojo	answer.put(result_shaped(path.copy(), dtype, shape, io_reordered(Span(words), m.dims, fn_item_bytes(dtype), True)))
+io.whosmat	->variables	undecided	a list: the name, the shape and the class of each of the file's variables	formats/io_mat_read.mojo	answer.wholes(path + ".1", m.dims)
+io.savemat	mdict	undecided	a mapping of names to arrays, each of any shape	formats/io_entry.mojo	: the arrays are given by name, as a mapping
+io.netcdf_file	->dimensions	undecided	a mapping: one number for each dimension the file names	formats/io_netcdf.mojo	answer.whole("dimensions." + answer_text_key(f.dim_names[k]), f.dim_lens[k])
+io.netcdf_file	->variables	undecided	a mapping: each variable in the lengths of its dimensions	formats/io_netcdf.mojo	answer.put(result_shaped("variables." + key, dtype, f.dims_of(v),
+io.netcdf_file	->variable_dimensions	undecided	a mapping: the dimensions' names of each variable	formats/io_netcdf.mojo	answer.texts("variable_dimensions." + key, f.dim_names_of(v))
+io.netcdf_file	->variable_attributes	undecided	a mapping: what the file says of each variable, a text, a number or a line of numbers	formats/io_netcdf.mojo	answer.put(result_words(name^, numbers))
+io.netcdf_file	->attributes	undecided	a mapping: what the file says of itself, a text, a number or a line of numbers	formats/io_netcdf.mojo	answer.put(result_words(name^, numbers))
+io.netcdf_write	variables	undecided	a mapping of names to arrays, each with the lengths of the dimensions it names	formats/io_entry.mojo	: the arrays are given by name, as a mapping
+io.*	->content	shape	[bytes]	formats/io_words.mojo	answer.put(result_shaped(String("content"), FN_U8, [count], data^))
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
