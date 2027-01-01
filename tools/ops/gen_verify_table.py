@@ -1046,6 +1046,90 @@ def check_riders(lanes):
             raise TableError("%s: the rider's construction, makes, fixture or fit differ from its owner's" % where)
 
 
+# ---- THE DERIVED RIDERS (lane w1352, 2026-12-31; Andrew's reviewer: "Shared-fit reuse across verification tests: avoid
+# repeated training ... investigate their remaining gaps before introducing another implementation"). The riders above
+# exist only where a schema author wrote an owner's "digests" list. Two tests written apart, with the same class, the
+# same construction, fixture and fit, and each its own digested call, both fitted. `derive_riders` finds them from the
+# tests' own sources and marks one the rider of the other: the SAME mechanism (the index's owner, core/verify_run.mojo
+# THE RIDERS, `check_riders`' proof run on every derived pair), no second one. Nothing of a test's row, name, reference
+# or expectations changes: a rider's run on its owner's fit gives the digest its own run gives (core/verify_types.mojo:
+# "the same digest by construction"), each is still compared with ITS reference and judged on ITS expectations, a fault
+# arm changes the library so the one fit is the faulted one and every test on it sees it, and a rider selected without
+# its owner still runs whole.
+#
+# WHAT IS DERIVED, and no more (each condition read from the test's source; a doubt leaves the test alone, which only
+# costs its fit):
+#   the plain form only    a test file's test (never a class's own conformance form: it hands y over by another rule,
+#                          core/verify_run.mojo THE Y OF A GENERIC CASE) fitted on its fixture by its fit method, whose
+#                          source holds only the words of DERIVED_PLAIN_WORDS beside the rider's own (no calls, fit
+#                          output, set_params, files, resident scope, refusal, peer, rerun, twin, before_fit or quick
+#                          word), and that no other test names as its twin
+#   the same fit           the sources are equal but for RIDER_OWN_WORDS: what `check_riders` proves of a written rider
+#   calls that only read   the rider's digested call, and its owner's when it has one, is one of DERIVED_RIDER_CALLS and
+#                          the schema's row of that method neither fits nor answers its estimator or a new state. A test
+#                          that changes its fitted state (partial_fit, warm_start, set_params, a training step) never
+#                          shares: it is not of the plain form, or its call is not of the list.
+# THE OWNER of a group: a test that already owns written riders (it stays an owner: an owner is no rider), else the
+# first test that digests its fitted state (it has no call to ride with), else the first test. A test that owns written
+# riders, or has no call, is never made a rider.
+
+#: the words a derived rider's source, and its owner's, may hold beside RIDER_OWN_WORDS (section note)
+DERIVED_PLAIN_WORDS = frozenset(("estimator", "fixture", "fit_method", "fit_form", "before_fit", "gpu_only", "construct",
+                                 "refs", "makes", "grid", "fit_keywords"))
+#: the methods a derived rider's call, and its owner's, may be: the ones that read a fitted state and leave it as it was
+#: in the libraries the names come from (section note "calls that only read")
+DERIVED_RIDER_CALLS = frozenset(("predict", "predict_proba", "predict_log_proba", "decision_function", "transform",
+                                 "inverse_transform", "score", "score_samples", "apply"))
+
+
+def _call_reads_only(call, e, gen):
+    """Whether a test's digested `call` only reads the fitted state of class row `e` (the manifest's; None: not known):
+    its method is of DERIVED_RIDER_CALLS and its schema row neither fits, nor answers the estimator itself
+    (tools/ops/gen_member_schema.py `method_changes_derived`), nor answers a new state."""
+    method = call.get("method") if isinstance(call, dict) else None
+    if method not in DERIVED_RIDER_CALLS or not isinstance(e, dict):
+        return False
+    row = next((m for m in e.get("methods") or [] if isinstance(m, dict) and m.get("name") == method), None)
+    if row is None or gen.method_changes_derived(row) or row.get("changes_state") is True:
+        return False
+    return not any(isinstance(o, dict) and o.get("kind") == "state" for o in row.get("outputs") or [])
+
+
+def derive_riders(lanes, by_class):
+    """THE DERIVED RIDERS (section note): marks `lane["fit_of"]` (and `lane["derived_rider"]`) on every test that may
+    ride on another's fit and is not written as a rider; returns how many. Before `check_riders`, which proves each."""
+    gen = member_schema()
+    owners = {lane["fit_of"] for lane in lanes if lane.get("fit_of")}
+    twins = {lane["same_as"] for lane in lanes if lane.get("same_as")}
+    groups = {}
+    for lane in lanes:
+        src = lane.get("src") or {}
+        if (lane["kind"] != 0 or lane.get("own") or lane.get("fit_of") or lane["name"] in twins
+                or not isinstance(src.get("fit_method"), str) or not src["fit_method"] or src.get("before_fit")):
+            continue
+        if any(x for k, x in src.items() if k not in DERIVED_PLAIN_WORDS and k not in ("call", "expect",
+                                                                                     "expect_source", "note", "name",
+                                                                                     "lane", "old_case", "profile")):
+            continue
+        if src.get("call") and not _call_reads_only(src["call"], by_class.get(src.get("estimator")), gen):
+            continue
+        key = json.dumps({k: x for k, x in src.items() if k not in RIDER_OWN_WORDS}, sort_keys=True, default=str)
+        groups.setdefault(key, []).append(lane)
+    derived = 0
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        head = (next((l for l in group if l["name"] in owners), None)
+                or next((l for l in group if not (l.get("src") or {}).get("call")), None) or group[0])
+        for lane in group:
+            if lane is head or lane["name"] in owners or not lane["src"].get("call"):
+                continue
+            lane["fit_of"] = head["name"]
+            lane["derived_rider"] = True
+            derived += 1
+    return derived
+
+
 # ---- THE EXPECTED ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same
 # fit"). A lane whose source is a conformance case carries that case's `expect` list (the same case, the same inputs:
 # the lane IS the case's call), so the core verify judges the outputs of its one fit by the rule the C runner
@@ -4318,7 +4402,9 @@ def table_text(conformance, function_conformance, manifest, references, internal
         raise TableError("two lanes share a name: %s" % sorted({n for n in names if names.count(n) > 1}))
     if any("\n" in n for n in names):
         raise TableError("a lane name holds a newline")
-    check_same_as(lanes, {e["name"]: e for e in lane_manifest["estimators"]})
+    by_class = {e["name"]: e for e in lane_manifest["estimators"]}
+    check_same_as(lanes, by_class)
+    derive_riders(lanes, by_class)  # lane w1352: the tests that repeat another's fit ride on it (THE DERIVED RIDERS)
     check_riders(lanes)  # lane w520-v1 (B3): every rider's owner, and one fit for both
     rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)
     # lane verify-cover2: the lanes that execute each row (the same rows, the same order)
