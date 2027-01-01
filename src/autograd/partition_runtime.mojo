@@ -11,7 +11,7 @@ from autograd.partition_plan import GraphBytes, PartitionPlan
 from autograd.partition_stage import GraphBytesP, ModelStage, NodeGradients
 from autograd.program_replay_metadata import random_key_advance
 from autograd.optim import OptimizerConfig
-from autograd.model import epoch_lr
+from autograd.epoch_schedule import epoch_lr
 from autograd.rankn import ShapeN
 from autograd.program import PROGRAM_IN_IDS
 from autograd.cast_ops import upload_cast, upload_cast_i32

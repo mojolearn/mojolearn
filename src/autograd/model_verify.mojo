@@ -28,7 +28,7 @@ from core.philox import philox4x32_10
 from core.sha256 import sha256_hex
 from sequence.ops import FP
 from autograd.model_checkpoint import _seq_record
-from autograd.model import ModelSpec
+from autograd.model_description import ModelSpec
 from autograd.model_blocks import block_input_id_range, is_block
 from autograd.nn_graph_kinds import ngk_has_graph_layer
 from checks.numerics import identical_mul

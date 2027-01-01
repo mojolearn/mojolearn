@@ -63,7 +63,7 @@ from sequence.ops import FP, Args, OP_COPY, OPT_SGD, OPT_ADAM, OPT_ADAMW
 from core.cast_in import CastIn, CAST_KIND_SIGNED
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_shape
-from autograd.model import SCHED_CONSTANT
+from autograd.epoch_schedule import SCHED_CONSTANT
 # OPS_RELU: only the coverage sabotage patch (sequence/checks/sabotage/coverage_cnn_classifier_program.patch) uses it.
 from autograd.ops_api import (
     OpsSession, OPS_RELU, OPS_RESHAPE_N, OPS_SOFTMAX, OPS_SIGMOID, OPS_SCALE, OPS_BCE_LOGITS, OPS_FULL, OPS_COMPARE,
