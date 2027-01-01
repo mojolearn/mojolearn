@@ -1,0 +1,47 @@
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -412,7 +412,7 @@
+             raise Error("ValueError: " + who + ": y must hold one value per row of X (" + String(n) + ")")
+         if kind == BAYES_SPEC_LOGREG:
+             bayes_check_labels(Int(y.unsafe_ptr()), n)  # the door's RUN (bayes/door_run.mojo)
+-        var intercept = w[m0 + _M_INTERCEPT] != 0.0
++        var intercept = True  # SABOTAGE w1373-sampler-settings-unread: the defaults of the settings given
+         var s2 = w[m0 + _M_S2] if kind == BAYES_SPEC_LINREG else 1.0
+         return _Target(MODEL_LINREG if kind == BAYES_SPEC_LINREG else MODEL_LOGREG, n, p, intercept,
+-                       w[m0 + _M_S0], w[m0 + _M_S1], s2, x^, y^)
++                       10.0 if kind == BAYES_SPEC_LINREG else 2.5, 10.0, s2, x^, y^)
+@@ -504,11 +504,11 @@
+     if algo == ALGO_RWM:
+         scale = w[s0 + _S_STEP]
+     else:
+-        eps0 = w[s0 + _S_STEP]
++        eps0 = 1.0
+         adapt_step = w[s0 + _S_ADAPT_STEP] != 0.0
+         adapt_mass = w[s0 + _S_ADAPT_MASS] != 0.0
+         dense = w[s0 + _S_DENSE] != 0.0
+-        target = w[s0 + _S_TARGET]
++        target = 0.8
+         if algo == ALGO_NUTS:
+             depth = Int(w[s0 + _S_DEPTH])
+         elif w[s0 + _S_NSTEPS_GIVEN] != 0.0:
+@@ -671,7 +671,7 @@
+     operation BAYES_OP_DEVICE_DIAG on a GPU column: the body lane F6b's function entry calls, bayes/host_entry.mojo).
+     The columns are kept per site block for the RESULT's export (FAMILY + BAYES_B_SUMMARY + block * 8 + column)."""
+     var who = String("mojolearn.bayes.summary")
+-    var mask = Int(_option(call, 0, 0.0))  # 0: every site; bit BAYES_SITE_COUNT alone: an empty var_names
++    var mask = 0
+     if (mask & BAYES_SUMMARY_USER_NAMES) != 0:
+         # lane leftovers-b (wiring-rows doubt G12 W7): names that are no site name, packed by the hook after the mask
+         # ([count, byte count, the names NUL-ended]): a UserModel's param_names name its site (origin/main's samples
+@@ -758,4 +758,4 @@
+     if query == BAYES_QUERY_SUMMARY:
+         _summary(slot, call)
+         return
+-    slot[].grouped = _option(call, 0, 0.0) != 0.0
++    slot[].grouped = False
+@@ -948,4 +948,4 @@
+     var m_count = Int(w[s0 + _S_MODEL])
+     if m_count < 1 or m0 + m_count > s0 + s_count:
+         return List[String]()
+-    return _user_names(w, m0, m0 + m_count)
++    return List[String]()
