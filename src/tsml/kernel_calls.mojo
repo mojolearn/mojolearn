@@ -120,7 +120,7 @@ def rocket_fit(q: Request) raises -> Int:
     d[RQ_WEIGHT] = r.m.take_ints(kernels * wide * RK_LONGEST)
     var s = r.table(d)
     r.step[TK_RK_KERNEL](kernels, 2000 * kernels * wide, s, q.whole(TP_SEED))
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     answers.put_whole(r, String("parameters_"), [4, kernels], d[RQ_LENGTH])
     answers.put_whole(r, String("channels_"), [kernels, wide], d[RQ_CHANNEL])
     answers.put_bits(r, String("biases_"), [kernels], d[RQ_BIAS])
@@ -174,7 +174,7 @@ def rocket_transform(q: Request) raises -> Int:
     var items = x.n * kernels
     var work = 2 * x.times * 11 * min(x.channels, 4)
     var most = _ranged(items, work)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     if q.whole(TP_FORM) == 0:
         for first in range(0, items, most):  # driver-loop: over the launches' ranges
             var count = min(most, items - first)
@@ -326,7 +326,7 @@ def mini_fit(q: Request) raises -> Int:
     if q.whole(TP_NORMALIZED) != 0:
         x = _scaled(r, x)
     var made = _mini_fitted(r, x, features, most, q.whole(TP_SEED))
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     answers.put_whole(r, String("parameters_"), [3, made.features], made.table)
     answers.put_bits(r, String("biases_"), [made.features], made.bias)
     if multi:
@@ -472,7 +472,7 @@ def mini_transform(q: Request) raises -> Int:
     if q.whole(TP_NORMALIZED) != 0:
         x = _scaled(r, x)
     var fit = _mini_of(r, q, TA_INTS, TA_BIAS)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     if not multi:
         var to = r.m.take_ints(x.n * fit.features)
         _mini_applied[False](r, x, fit, to, fit.features, 0)
@@ -663,7 +663,7 @@ def shapelets_fit(q: Request) raises -> Int:
             r.back(held)
     _short(r, q)
     var total = r.folded(losses, x.count)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     answers.put(r, String("shapelets_"), [k, longest, x.d], shapelets.at)
     answers.put(r, String("coef_"), [k, c], weights)
     answers.put(r, String("intercept_"), [c], weights + k * c)
@@ -696,7 +696,7 @@ def shapelets_apply(q: Request) raises -> Int:
     _short(r, q)
     var scores = r.m.take_words(x.count * c)
     r.step[TK_SH_LOGIT](x.count * c, 2 * x.count * c * k.count, apart, weights, biases, k.count, c, scores)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     if q.whole(TP_FORM) == 1:
         var shares = r.m.take_words(x.count * c)
         r.step[TK_SH_ERROR, 1](x.count, 100 * x.count * c, scores, c, shares)

@@ -379,7 +379,7 @@ def cluster_fit(q: Request) raises -> Int:
     var moves = 1 if kind == KIND_EUCLID else q.at_least(TP_MOVES, String("max_iter_barycenter"), 1)
     var made = clustered(r, x, warp_of(q, kind), k, given, given_lengths, q.whole(TP_WORD) == 0,
                          q.at_least(TP_MOST, String("max_iter"), 1), moves, q.real(TF_STOP), tries, q.whole(TP_SEED))
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     answers.put(r, String("cluster_centers_"), [k, x.times, x.d], made.centers.at)
     answers.put_whole(r, String("labels_"), [x.count], made.labels)
     var inertia = r.number(made.inertia)
@@ -411,7 +411,7 @@ def cluster_apply(q: Request) raises -> Int:
     var apart = r.m.take_words(cells)
     var run = PairRun(r, x, centers, warp_of(q, kind), -1, False, 0)
     pair_distances(r, run, apart)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     if q.whole(TP_FORM) == 1:
         answers.put(r, String("distances"), [x.count, centers.count], apart)
         return answers.mint(r)
@@ -448,7 +448,7 @@ def neighbours_fit(q: Request) raises -> Int:
     var codes = 0
     var classes = 0
     var count = classes_of(r, q, x.count, codes, classes)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     answers.put(r, String("X_fit_"), [x.count, x.times, x.d], x.at)
     answers.put_whole(r, String("y_fit_"), [x.count], codes)
     answers.put_whole(r, String("classes_"), [count], classes)
@@ -479,7 +479,7 @@ def neighbours_apply(q: Request) raises -> Int:
     var near = r.m.take_words(x.count * k)
     var places = r.m.take_ints(x.count * k)
     r.step[TK_KN_NEAR](x.count, 2 * cells * k, apart, fitted.count, k, near, places)
-    var answers = Answers(r.lent)
+    var answers = Answers(r.lent, q)
     var form = q.whole(TP_FORM)
     if form == 2:
         answers.put(r, String("distances"), [x.count, k], near)

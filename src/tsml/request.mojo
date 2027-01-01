@@ -11,6 +11,7 @@ No state."""
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import ResultArray
 from std.math import isinf
 from tsml.pairs import Warp
 from tsml.run import SeriesSet, TsRun, measured
@@ -81,12 +82,20 @@ struct Request(ImplicitlyCopyable, Movable):
     var q: FnIntPtr
     var f: FnF64Ptr
     var who: StaticString
+    #: a member's own call (tsml/tsml_member.mojo): the address of the List[ResultArray] that takes the fields in the place of a RESULT
+    var home: Int
+    #: ... or those of the host memory the first and the second answer are written into, where no field is made (0: none)
+    var to: Int
+    var to2: Int
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, who: StaticString):
         self.a = a
         self.q = q
         self.f = f
         self.who = who
+        self.home = 0
+        self.to = 0
+        self.to2 = 0
 
     def array(self, k: Int) raises -> FnArray:
         return fn_array(self.a, self.q, k, 10 * k + 1, 10 * k)
@@ -114,26 +123,59 @@ struct Request(ImplicitlyCopyable, Movable):
 
 
 struct Answers(Movable):
-    """The RESULT's fields in the order they are put."""
+    """The RESULT's fields in the order they are put; of a member's call (`Request.home`, `Request.to`) its own list, or its caller's
+    memory."""
     var fields: FnResult
     var lent: LentAnswers
+    var home: Int
+    var to: Int
+    var to2: Int
 
     def __init__(out self, there: Bool):
         self.fields = FnResult(List[String](), List[Int]())
         self.lent = LentAnswers(there)
+        self.home = 0
+        self.to = 0
+        self.to2 = 0
+
+    def __init__(out self, there: Bool, q: Request):
+        """The answers of a function that a member calls too."""
+        self.fields = FnResult(List[String](), List[Int]())
+        self.lent = LentAnswers(there)
+        self.home = q.home
+        self.to = q.to
+        self.to2 = q.to2
+
+    def _written(mut self, mut r: TsRun, shape: List[Int], at: Int, ints: Bool) raises -> Bool:
+        """Whether the answer went into the caller's memory: the first at `to`, the next at `to2`."""
+        if self.to == 0:
+            return False
+        var count = 1
+        for k in range(len(shape)):  # small-loop(the answer's axes: at most 3)
+            count *= shape[k]
+        r.give_at(self.to, count, at, ints)
+        self.to = self.to2
+        self.to2 = 0
+        return True
 
     def put(mut self, mut r: TsRun, name: String, shape: List[Int], at: Int) raises:
         """The numbers from word `at` on, as float32."""
+        if self._written(r, shape, at, False):
+            return
         var which = self.fields.named(name.copy(), FN_F32)
         r.give(self.fields, self.lent, which, shape, at)
 
     def put_bits(mut self, mut r: TsRun, name: String, shape: List[Int], at: Int) raises:
         """The float32 numbers whose bits are the ints from `at` on."""
+        if self._written(r, shape, at, True):
+            return
         var which = self.fields.named(name.copy(), FN_F32)
         r.give_ints(self.fields, self.lent, which, shape, at)
 
     def put_whole(mut self, mut r: TsRun, name: String, shape: List[Int], at: Int) raises:
         """The int32 words from `at` on."""
+        if self._written(r, shape, at, True):
+            return
         var which = self.fields.named(name.copy(), FN_I32)
         r.give_ints(self.fields, self.lent, which, shape, at)
 
@@ -154,6 +196,9 @@ struct Answers(Movable):
     def mint(mut self, mut r: TsRun) raises -> Int:
         r.settle()
         self.lent.give(self.fields)
+        if self.home != 0:
+            swap(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=self.home)[], self.fields.fields)
+            return 0
         return self.fields.mint()
 
 

@@ -230,6 +230,19 @@ struct ListArena[B: StepBody, NAME: StaticString](Movable):
         if count > 0:
             self._land(at, count, to, answers.there)
 
+    def give_at(mut self, address: Int, count: Int, at: Int, ints: Bool) raises:
+        """`give` (`ints`: `give_ints`) of `count` numbers into the caller's own host memory at `address`: no field is made. Waits."""
+        if count < 1:
+            return
+        if ints:
+            self._land(at, count, address, False)
+            return
+        var held = self.mark()
+        var bits = self.m.take_ints(count)
+        self.m.run.run[MK_TO_F32](count, 2 * count, StepInts(at, bits))
+        self._land(bits, count, address, False)
+        self.back(held)
+
     def _land(mut self, at: Int, count: Int, address: Int, there: Bool) raises:
         comptime if _DEVICE:
             if there:

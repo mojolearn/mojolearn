@@ -10,11 +10,12 @@ THE OPERATIONS (the form is int TP_FORM, the distance int TP_KIND):
   transform), 9 neighbours_fit, 10 neighbours_apply (predict; 1 predict_proba; 2 kneighbors), 11 scale (by mean and deviation; 1 by least
   and greatest), 12 resize, 13 rocket_fit, 14 rocket_transform (1 rocket_vjp), 15 mini_fit (MiniRocket; 1 MultiRocket; 2
   mini_rocket_fit_vjp), 16 mini_transform (likewise; 2 multi_rocket_vjp), 17 shapelet_distances (shapelet_transform; 1 shapelet_vjp), 18 shapelets_fit, 19 shapelets_apply (predict; 1
-  predict_proba), 20 stump, 21 mass, 22 motifs, 23 discords, 24 unfitted (what an object holds before its fit),
-  25 chains (allc; 1 atsc), 26 snippets
+  predict_proba), 20 stump, 21 mass, 22 motifs, 23 discords, 24 snippets,
+  25 chains (allc; 1 atsc)
+The fits and what is made of them (7 to 10, 13 to 16, 18, 19) are the estimators' too: tsml/tsml_member.mojo calls them itself.
 Answers are float32 and int32; sums are binary64, or for the convolution kernels float32 with one rounding a term. An answer of a call
 that was lent an array on the device stays there. CARE: once per call. No state: a second binary compiling this file holds nothing."""
-from core.fn_entry_kit import FN_F32, FN_I32, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from tsml.chain_calls import chain_from, chains, snippets
@@ -29,31 +30,11 @@ from tsml.profile_calls import discords, mass, motifs, stump
 from tsml.request import KIND_EUCLID, KIND_GAK, KIND_SOFT, Request, TP_FORM, TP_KIND, TS_ADDRESSES, TS_FLOATS, TS_INTS
 
 comptime TSML_ABI = "mojolearn.tsml.functions.v1"
-comptime TSML_OPERATION_COUNT = 27
-comptime TSML_OPERATIONS = "0 distances -;1 alignment -;2 distances_back -;3 envelope -;4 keogh -;5 barycenter -;6 barycenter_back -;7 cluster_fit -;8 cluster_apply -;9 neighbours_fit -;10 neighbours_apply -;11 scale -;12 resize -;13 rocket_fit -;14 rocket_transform -;15 mini_fit -;16 mini_transform -;17 shapelet_distances -;18 shapelets_fit -;19 shapelets_apply -;20 stump -;21 mass -;22 motifs -;23 discords -;24 unfitted -;25 chains -;26 snippets -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime TSML_OPERATION_COUNT = 26
+comptime TSML_OPERATIONS = "0 distances -;1 alignment -;2 distances_back -;3 envelope -;4 keogh -;5 barycenter -;6 barycenter_back -;7 cluster_fit -;8 cluster_apply -;9 neighbours_fit -;10 neighbours_apply -;11 scale -;12 resize -;13 rocket_fit -;14 rocket_transform -;15 mini_fit -;16 mini_transform -;17 shapelet_distances -;18 shapelets_fit -;19 shapelets_apply -;20 stump -;21 mass -;22 motifs -;23 discords -;24 snippets -;25 chains -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime TSML_ADDRESSES = 12
 comptime TSML_INTS = 150
 comptime TSML_FLOATS = 8
-
-
-def _unfitted() raises -> Int:
-    """What an object of this module holds before its fit: every array a fit answers, empty."""
-    var reals: List[String] = [
-        String("cluster_centers_"), String("inertia_"), String("X_fit_"), String("biases_"), String("weights_"), String("biases_diff_"),
-        String("shapelets_"), String("coef_"), String("intercept_"), String("loss_"),
-    ]
-    var wholes: List[String] = [
-        String("labels_"), String("n_iter_"), String("y_fit_"), String("classes_"), String("parameters_"), String("channels_"),
-        String("parameters_diff_"),
-    ]
-    var fields = FnResult(List[String](), List[Int]())
-    for k in range(len(reals)):  # small-loop(the objects' arrays)
-        var which = fields.named(reals[k].copy(), FN_F32)
-        _ = fields.alloc(which, [0])
-    for k in range(len(wholes)):  # small-loop(the objects' arrays)
-        var which = fields.named(wholes[k].copy(), FN_I32)
-        _ = fields.alloc(which, [0])
-    return fields.mint()
 
 
 def _who(operation: Int, form: Int, kind: Int) -> StaticString:
@@ -104,7 +85,7 @@ def _who(operation: Int, form: Int, kind: Int) -> StaticString:
         return "tsml.motifs"
     if operation == 25:
         return "tsml.atsc" if form == 1 else "tsml.allc"
-    if operation == 26:
+    if operation == 24:
         return "tsml.snippets"
     return "tsml.discords"
 
@@ -170,12 +151,10 @@ def tsml_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             handle = motifs(q)
         elif operation == 23:
             handle = discords(q)
-        elif operation == 25:
-            handle = chain_from(q) if q.whole(TP_FORM) == 1 else chains(q)
-        elif operation == 26:
+        elif operation == 24:
             handle = snippets(q)
         else:
-            handle = _unfitted()
+            handle = chain_from(q) if q.whole(TP_FORM) == 1 else chains(q)
         FnIntPtr(unsafe_from_address=result)[] = handle
         return 0
     except error:

@@ -316,6 +316,9 @@
     "KNeighborsRegressor": [
       "neighbors"
     ],
+    "KNeighborsTimeSeriesClassifier": [
+      "tsml"
+    ],
     "KNeighborsTransformer": [
       "neighbors"
     ],
@@ -498,6 +501,9 @@
     "MiniBatchSparsePCA": [
       "decomposition"
     ],
+    "MiniRocket": [
+      "tsml"
+    ],
     "MissingIndicator": [
       "impute"
     ],
@@ -519,6 +525,9 @@
     ],
     "MultiOutputRegressor": [
       "multioutput"
+    ],
+    "MultiRocket": [
+      "tsml"
     ],
     "MultiTaskElasticNet": [
       "linear_model"
@@ -740,6 +749,9 @@
     "RobustScaler": [
       "preprocessing"
     ],
+    "Rocket": [
+      "tsml"
+    ],
     "SGDClassifier": [
       "linear_model"
     ],
@@ -875,6 +887,9 @@
     ],
     "TheilSenRegressor": [
       "linear_model"
+    ],
+    "TimeSeriesKMeans": [
+      "tsml"
     ],
     "TimeSeriesSplit": [
       "model_selection"

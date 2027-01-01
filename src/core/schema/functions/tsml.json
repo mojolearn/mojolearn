@@ -1,6 +1,6 @@
 {
   "module": "tsml",
-  "declares": {"repeatable": ["tsml_new", "dtw", "dtw_path", "cdist_dtw", "lb_envelope", "lb_keogh", "lb_keogh_vjp", "soft_dtw", "soft_dtw_alignment", "cdist_soft_dtw", "cdist_soft_dtw_normalized", "gak", "cdist_gak", "cdist_vjp", "euclidean_barycenter", "dtw_barycenter_averaging", "softdtw_barycenter", "dtw_barycenter_vjp", "time_series_kmeans_predict", "time_series_kmeans_transform", "kneighbors_time_series_fit", "kneighbors_time_series_predict", "kneighbors_time_series_predict_proba", "kneighbors_time_series_kneighbors", "time_series_scaler_mean_variance", "time_series_scaler_min_max", "time_series_resampler", "rocket_transform", "rocket_vjp", "mini_rocket_transform", "multi_rocket_transform", "multi_rocket_vjp", "softdtw_barycenter_vjp", "shapelet_transform", "shapelet_vjp", "learning_shapelets_predict", "learning_shapelets_predict_proba", "stump", "mass", "motifs", "discords", "allc", "atsc", "snippets"]},
+  "declares": {"repeatable": ["dtw", "dtw_path", "cdist_dtw", "lb_envelope", "lb_keogh", "lb_keogh_vjp", "soft_dtw", "soft_dtw_alignment", "cdist_soft_dtw", "cdist_soft_dtw_normalized", "gak", "cdist_gak", "cdist_vjp", "euclidean_barycenter", "dtw_barycenter_averaging", "softdtw_barycenter", "dtw_barycenter_vjp", "time_series_kmeans_predict", "time_series_kmeans_transform", "kneighbors_time_series_fit", "kneighbors_time_series_predict", "kneighbors_time_series_predict_proba", "kneighbors_time_series_kneighbors", "time_series_scaler_mean_variance", "time_series_scaler_min_max", "time_series_resampler", "rocket_transform", "rocket_vjp", "mini_rocket_transform", "multi_rocket_transform", "multi_rocket_vjp", "softdtw_barycenter_vjp", "shapelet_transform", "shapelet_vjp", "learning_shapelets_predict", "learning_shapelets_predict_proba", "stump", "mass", "motifs", "discords", "allc", "atsc", "snippets"]},
   "source": "lane w1361 (2026-12-31; briefs-20261228pm/w1361.md): machine learning on time series. Names, parameters and their order are tslearn's for the distances, barycenters, clustering, neighbours, scalings and shapelets, sktime's for the convolution kernels and stumpy's for the matrix profile, written from their public interfaces. Searched before adding (~/mojolearn-evidence/w1361/exists.md): no public name aligned two series, made a barycenter of them, convolved them with drawn kernels or compared a series' windows; the ridge classifier, the support vector machine on a given kernel and a model's training are the library's own, composed with these.",
   "note": "tsml/request.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on; the ints from 120 on are the settings, and float k stands at word 150 + k in a param's words. Sums are binary64, the convolution kernels' float32 with one rounding a term; every answer is float32 or int32.",
   "shared": {
@@ -64,39 +64,9 @@
       "normalize": {"type": "truthy", "default": true, "pack": {"int": 140}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are."},
       "p": {"type": "number", "default": 2.0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.tsml: p must be a real number, got bool", "TypeError: mojolearn.tsml: p must be a real number, got str", "TypeError: mojolearn.tsml: p must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
-    },
-    "methods": {
-      "transform": [
-        {"name": "fit", "function": "@fit", "signature": ["X"], "answers": "@own", "in_place": true, "returns": "self"},
-        {"name": "transform", "function": "@transform", "signature": ["X"]}
-      ]
     }
   },
   "functions": [
-    {
-      "name": "tsml_new",
-      "doc": "What an object of this module holds before its fit, made on the host: every array of a fit, empty. The methods that need a fit refuse these and say so. Example: tsml_new() has cluster_centers_ of shape (0,).",
-      "signature": ["*", "device"], "entry": {"operation": 24}, "arrays": [], "params": ["device"],
-      "outputs": [
-        {"name": "cluster_centers_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No center."},
-        {"name": "inertia_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No inertia."},
-        {"name": "X_fit_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No series."},
-        {"name": "biases_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No bias."},
-        {"name": "weights_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No weight."},
-        {"name": "biases_diff_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No bias of the differences."},
-        {"name": "shapelets_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No shapelet."},
-        {"name": "coef_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No coefficient."},
-        {"name": "intercept_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No intercept."},
-        {"name": "loss_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "No loss."},
-        {"name": "labels_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No label."},
-        {"name": "n_iter_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No round."},
-        {"name": "y_fit_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No class number."},
-        {"name": "classes_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No class."},
-        {"name": "parameters_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No kernel."},
-        {"name": "channels_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No channel."},
-        {"name": "parameters_diff_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "No kernel of the differences."}
-      ]
-    },
     {
       "name": "dtw",
       "doc": "Dynamic time warping between two series, tslearn.metrics.dtw: the root of the least sum of squared distances over the alignments of their times, each step of which moves on by one time in one series or in both. Returns one number, float32; infinity where the band leaves no alignment. In a recording mojolearn.ops Session it carries gradients in both series, along the best alignment; of two equally good ones, the one whose steps move on in both series first. Example: dtw([1., 2., 3.], [1., 2., 2., 3.]) is 0.",
@@ -599,7 +569,7 @@
       "name": "snippets",
       "doc": "The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets. T is cut in pieces of m times, the times left over at its end in none; a piece is compared with every window of m times by the distance of their parts of s times: of the distance of each part of the one to the nearest part of the other, both ways, the one at the place mpdist_k in order. The snippets are chosen one after another, each the piece that leaves the least area under the lesser of the distances so far. Returns snippets (k, m), snippets_indices (k,), where they begin, snippets_profiles (k, windows), their distances, snippets_fractions (k,), the share of the windows each is nearest to, of equal ones the first, snippets_areas (k,), the area left after each, and snippets_regimes, rows (snippet, begin, end) of the stretches of windows each is nearest to. Example: snippets(T, 50, 2) finds the two shapes T goes between.",
       "signature": ["T", "m", "k", "percentage", "s", "mpdist_percentage", "mpdist_k", "normalize", "p", "*", "device"],
-      "entry": {"operation": 26},
+      "entry": {"operation": 24},
       "arrays": [{"like": "first", "name": "T", "doc": "The series, (times,)."}],
       "params": [
         {"name": "m", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 133}, "kind_texts": ["", "TypeError: mojolearn.tsml: m must be an int, got float", "TypeError: mojolearn.tsml: m must be an int, got bool", "TypeError: mojolearn.tsml: m must be an int, got str", "TypeError: mojolearn.tsml: m must be an int, got NoneType"], "min": {"value": 3, "inclusive": true, "text": "ValueError: mojolearn.tsml: m must be at least 3"}, "stage": "construct", "value": "int", "doc": "The times of a snippet, 3 or more."},
@@ -616,61 +586,6 @@
         {"name": "snippets_fractions", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The share of the windows each is nearest to."},
         {"name": "snippets_areas", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The sum of the least distances once it is chosen."},
         {"name": "snippets_regimes", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Rows (snippet, first window, the one after the last)."}]
-    }
-  ],
-  "objects": [
-    {
-      "name": "TimeSeriesKMeans",
-      "signature": ["n_clusters", "max_iter", "tol", "n_init", "metric", "max_iter_barycenter", "metric_params", "n_jobs", "dtw_inertia", "verbose", "random_state", "init", "*", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
-      "fit": "tsml_new", "keeps": ["cluster_centers_", "labels_", "inertia_", "n_iter_"],
-      "doc": "k-means clustering of time series under the euclidean distance, dynamic time warping or soft-DTW, tslearn's TimeSeriesKMeans: fit(X) finds cluster_centers_, labels_ and inertia_; predict(X) gives each series its nearest center, transform(X) its distances to all. time_series_kmeans_fit says what a fit does and where it differs. Example: TimeSeriesKMeans(n_clusters=2, metric='dtw').fit(X).labels_.",
-      "methods": [
-        {"name": "fit", "function": "time_series_kmeans_fit", "signature": ["X", "init_centers"], "answers": "TimeSeriesKMeans", "in_place": true, "returns": "self"},
-        {"name": "fit_predict", "function": "time_series_kmeans_fit", "signature": ["X"], "answers": "TimeSeriesKMeans", "in_place": true, "returns": "labels_"},
-        {"name": "predict", "function": "time_series_kmeans_predict", "signature": ["X"]},
-        {"name": "transform", "function": "time_series_kmeans_transform", "signature": ["X"]}]
-    },
-    {
-      "name": "KNeighborsTimeSeriesClassifier",
-      "signature": ["n_neighbors", "weights", "metric", "metric_params", "n_jobs", "verbose", "*", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
-      "fit": "tsml_new", "keeps": ["X_fit_", "y_fit_", "classes_"],
-      "doc": "Classification of time series by the labels of their nearest fitted ones, tslearn's KNeighborsTimeSeriesClassifier: fit(X, y), then predict(X), predict_proba(X) and kneighbors(X), under dynamic time warping, soft-DTW or the euclidean distance. Example: KNeighborsTimeSeriesClassifier(n_neighbors=1).fit(X, y).predict(X) is y.",
-      "methods": [
-        {"name": "fit", "function": "kneighbors_time_series_fit", "signature": ["X", "y"], "answers": "KNeighborsTimeSeriesClassifier", "in_place": true, "returns": "self"},
-        {"name": "predict", "function": "kneighbors_time_series_predict", "signature": ["X"]},
-        {"name": "predict_proba", "function": "kneighbors_time_series_predict_proba", "signature": ["X"]},
-        {"name": "kneighbors", "function": "kneighbors_time_series_kneighbors", "signature": ["X"]}]
-    },
-    {
-      "name": "Rocket",
-      "signature": ["num_kernels", "normalise", "n_jobs", "random_state", "*", "device"],
-      "fit": "tsml_new", "keeps": ["parameters_", "channels_", "biases_", "weights_"],
-      "doc": "Random convolution kernels as features of time series, sktime's Rocket: fit(X) draws the kernels for series of X's shape and transform(X) answers two features a kernel, for a linear classifier. The kernels are the same on every run and device; random_state draws others. Example: Rocket(num_kernels=1000).fit(X).transform(X) is (n, 2000).",
-      "methods": {"table": "transform", "as": {"@own": "Rocket", "@fit": "rocket_fit", "@transform": "rocket_transform"}}
-    },
-    {
-      "name": "MiniRocket",
-      "signature": ["num_kernels", "max_dilations_per_kernel", "n_jobs", "random_state", "*", "device"],
-      "fit": "tsml_new", "keeps": ["parameters_", "biases_"],
-      "doc": "A small fixed set of convolution kernels as features of time series of one channel, sktime's MiniRocket: fit(X) finds the dilations and the biases, transform(X) answers the features, for a linear classifier. Example: MiniRocket(num_kernels=84).fit(X).transform(X) is (n, 84).",
-      "methods": {"table": "transform", "as": {"@own": "MiniRocket", "@fit": "mini_rocket_fit", "@transform": "mini_rocket_transform"}}
-    },
-    {
-      "name": "MultiRocket",
-      "signature": ["num_kernels", "max_dilations_per_kernel", "n_features_per_kernel", "normalise", "n_jobs", "random_state", "*", "device"],
-      "fit": "tsml_new", "keeps": ["parameters_", "biases_", "parameters_diff_", "biases_diff_"],
-      "doc": "MiniRocket's kernels with four features in the place of one, over the series and their first differences, sktime's MultiRocket: fit(X), then transform(X) for a linear classifier. Example: MultiRocket(num_kernels=84).fit(X).transform(X) is (n, 672).",
-      "methods": {"table": "transform", "as": {"@own": "MultiRocket", "@fit": "multi_rocket_fit", "@transform": "multi_rocket_transform"}}
-    },
-    {
-      "name": "LearningShapelets",
-      "signature": ["max_iter", "batch_size", "verbose", "optimizer", "weight_regularizer", "shapelet_length", "total_lengths", "max_size", "scale", "random_state", "*", "learning_rate", "device"],
-      "fit": "tsml_new", "keeps": ["shapelets_", "coef_", "intercept_", "classes_", "loss_"],
-      "doc": "Shapelets learned together with a softmax classifier on their distances, tslearn's LearningShapelets: fit(X, y, n_shapelets_per_size), then predict(X) and predict_proba(X); shapelet_transform(X, shapelets_) answers the distances and where the shapelets stand. learning_shapelets_fit says what a fit does and where it differs. Example: LearningShapelets(max_iter=200).fit(X, y, [[5, 2]]).predict(X).",
-      "methods": [
-        {"name": "fit", "function": "learning_shapelets_fit", "signature": ["X", "y", "n_shapelets_per_size", "init_shapelets"], "answers": "LearningShapelets", "in_place": true, "returns": "self"},
-        {"name": "predict", "function": "learning_shapelets_predict", "signature": ["X"]},
-        {"name": "predict_proba", "function": "learning_shapelets_predict_proba", "signature": ["X"]}]
     }
   ]
 }

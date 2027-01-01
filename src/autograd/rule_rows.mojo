@@ -112,6 +112,7 @@ from dmd.rules_dmd import rule_rows_dmd
 from pce.rules_pce import rule_rows_pce
 from tensordec.rules_tensordec import rule_rows_tensordec
 from tsml.rules_tsml import rule_rows_tsml  # lane w1361
+from tsml.rule_rows_series import rule_rows_series  # lane w1393
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -156,6 +157,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_optim(operation, ask, made):  # the optimizers' (unit nnsession)
         return True
     if rule_rows_dart(operation, ask, made):  # DART's (unit trees)
+        return True
+    if rule_rows_series(operation, ask, made):  # the time series estimators' (unit tsml)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True

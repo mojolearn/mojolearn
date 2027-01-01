@@ -175,7 +175,8 @@ def _holds_rules(unit: Int) -> Bool:
       gbdt                      the boosters' through their fit (gbdt/rule_rows_boosters.mojo)
       neighbors                 the nearest rows', KDTree's and BallTree's (neighbors/rule_rows_neighbors.mojo), the indexes', the
                                 imputer's by nearest rows and a graph's groups' (neighbors/rule_rows_searches.mojo)
-      decomposition             the embeddings of a fit's own rows too (decomposition/rule_rows_maps.mojo)"""
+      decomposition             the embeddings of a fit's own rows too (decomposition/rule_rows_maps.mojo)
+      tsml                      the time series estimators' (tsml/rule_rows_series.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN

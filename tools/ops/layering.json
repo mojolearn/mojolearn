@@ -1185,7 +1185,7 @@
   {"family": "tsml", "units": ["tsml"], "dirs": ["tsml"],
    "leaves": [
    ],
-   "note": "machine learning on time series (lane w1361, 2026-12-31). No family imports it; it imports the floor, the leaves of formats/ (the arena of lists and matrices: list_arena.mojo, list_cells.mojo, list_words.mojo; the sparse constructors' under it: sparse_make_body.mojo, sparse_make_run.mojo), the stream words (randstreams/stream.mojo) and, for its functions' derivatives, the rule interface"},
+   "note": "machine learning on time series (lane w1361, 2026-12-31). No family imports it; it imports the floor, the leaves of formats/ (the arena of lists and matrices: list_arena.mojo, list_cells.mojo, list_words.mojo; the sparse constructors' under it: sparse_make_body.mojo, sparse_make_run.mojo), the stream words (randstreams/stream.mojo) and, for the derivatives of its functions and its estimators (the member family TimeSeries, lane w1393), the rule interface"},
   {"family": "ot", "units": ["ot"], "dirs": ["ot"],
    "leaves": [
    ],
