@@ -1513,3 +1513,266 @@ dmd.compute_svd	->s	shape	[k]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("s"), 
 dmd.compute_svd	->V	shape	[n,k]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("V"), [n, k], g.v, complex)
 dmd.compute_tlsq	->X	shape	[m,n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("X"), [m, n], x, either)
 dmd.compute_tlsq	->Y	shape	[k,n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("Y"), [rows, n], y, either)
+# ---- pharmadev: a column of every unit (a subject, a metric, a curve); a setting is one number, or one of each unit
+pharmadev.nca	dose	shape	[] or [units]	pharmadev/pharmadev_fn_entry.mojo	 must be a number or a 1-D array with one value per
+pharmadev.nca	duration	shape	[] or [units]	pharmadev/pharmadev_fn_entry.mojo	 must be a number or a 1-D array with one value per
+pharmadev.nca	->cmax	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->tmax	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->tlast	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->clast_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->auclast	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aumclast	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->lambda_z	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->r_squared	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->adj_r_squared	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->lambda_z_intercept	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->lambda_z_time_first	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->span_ratio	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->half_life	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->clast_pred	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aucinf_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aucinf_pred	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aucpext_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aucpext_pred	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aumcinf_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->aumcinf_pred	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->mrt_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->cl_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->vz_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->vss_obs	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F32, [units], False))
+pharmadev.nca	->lambda_z_n_points	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field("lambda_z_n_points", MEMBER_I32, [s], False))
+pharmadev.nca	->subject	shape	[units]	pharmadev/pharmadev_fn_entry.mojo	fields.append(_ids_field("subject", groups.ids))
+pharmadev.nca	min_hl_points	minimum	3	pharmadev/pharmadev_fn_entry.mojo	min_hl_points must be at least 3
+pharmadev.nca	adj_r_squared_factor	minimum	0	pharmadev/pharmadev_fn_entry.mojo	adj_r_squared_factor must be a finite non-negative number
+pharmadev.bioequivalence	->point_estimate	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->ci_lower	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->ci_upper	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->p_lower	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->p_upper	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->p_value	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->log_difference	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->se	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->df	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->mse	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->cv	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(names[w].copy(), MEMBER_F64, [metrics], False))
+pharmadev.bioequivalence	->bioequivalent	shape	[metrics]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field("bioequivalent", MEMBER_U8, [metrics], False))
+pharmadev.bioequivalence	alpha	exclusive_minimum	0	pharmadev/pharmadev_fn_entry.mojo	alpha must be in (0, 0.5)
+pharmadev.bioequivalence	alpha	exclusive_maximum	0.5	pharmadev/pharmadev_fn_entry.mojo	alpha must be in (0, 0.5)
+pharmadev.bioequivalence	theta1	exclusive_minimum	0	pharmadev/pharmadev_fn_entry.mojo	theta1 must be in (0, 1)
+pharmadev.bioequivalence	theta1	exclusive_maximum	1	pharmadev/pharmadev_fn_entry.mojo	theta1 must be in (0, 1)
+pharmadev.bioequivalence	theta2	exclusive_minimum	1	pharmadev/pharmadev_fn_entry.mojo	theta2 must be a finite number above 1
+pharmadev.drm	->coefficients	shape	[curves,p]	pharmadev/pharmadev_fn_entry.mojo	lent.field(fields, "coefficients", MEMBER_F32, [curves, p], True)
+pharmadev.drm	->standard_errors	shape	[curves,p]	pharmadev/pharmadev_fn_entry.mojo	lent.field(fields, "standard_errors", MEMBER_F32, [curves, p], True)
+pharmadev.drm	->rss	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	f5_field("rss", MEMBER_F32, [curves], False)
+pharmadev.drm	->sigma	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	f5_field("sigma", MEMBER_F32, [curves], False)
+pharmadev.drm	->status	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	f5_field("status", MEMBER_I32, [curves], False)
+pharmadev.drm	->n_iter	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	f5_field("n_iter", MEMBER_I32, [curves], False)
+pharmadev.drm	->df	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	f5_field("df", MEMBER_I32, [curves], False)
+pharmadev.drm	->converged	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	f5_field("converged", MEMBER_U8, [curves], False)
+pharmadev.drm	->curveid	shape	[curves]	pharmadev/pharmadev_fn_entry.mojo	fields.append(_ids_field("curveid", groups.ids))
+pharmadev.drm	max_it	minimum	1	pharmadev/pharmadev_fn_entry.mojo	max_it must be at least 1
+pharmadev.drm	rel_tol	exclusive_minimum	0	pharmadev/pharmadev_fn_entry.mojo	rel_tol must be a finite positive number
+pharmadev.pbpk_simulate	volumes	shape	[] or [14] or [subjects,14]	pharmadev/pharmadev_fn_entry.mojo	the model's 14 volumes or 11 flows
+pharmadev.pbpk_simulate	flows	shape	[] or [11] or [subjects,11]	pharmadev/pharmadev_fn_entry.mojo	the model's 14 volumes or 11 flows
+pharmadev.pbpk_simulate	partition_coefficients	shape	[] or [12] or [subjects,12]	pharmadev/codes.mojo	comptime PB_NKP = 12
+pharmadev.pbpk_simulate	blood_to_plasma	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	fraction_unbound	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	hepatic_clint	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	renal_clearance	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	ka	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	vmax	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	km	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	bioavailability	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	lag	shape	[] or [subjects] or [subjects,1]	pharmadev/pharmadev_fn_entry.mojo	 must be a number, or have shape (
+pharmadev.pbpk_simulate	initial	shape	[] or [15] or [subjects,15]	pharmadev/codes.mojo	comptime PB_N = 15
+pharmadev.pbpk_simulate	->amounts	shape	[records,15]	pharmadev/codes.mojo	comptime PB_N = 15
+pharmadev.pbpk_simulate	->concentrations	shape	[records,16]	pharmadev/codes.mojo	comptime PB_CONC = PB_N + 1
+pharmadev.pbpk_simulate	->nfev	shape	[subjects]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmadev.pbpk_simulate	->njev	shape	[subjects]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmadev.pbpk_simulate	->nlu	shape	[subjects]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmadev.pbpk_simulate	->nsteps	shape	[subjects]	pharmadev/pharmadev_fn_entry.mojo	fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+pharmadev.pbpk_simulate	->subject	shape	[subjects]	pharmadev/pharmadev_fn_entry.mojo	fields.append(_ids_field("subject", groups.ids))
+pharmadev.pbpk_simulate	->sensitivities	shape	[records,15,directions]	pharmadev/pharmadev_fn_entry.mojo	f5_field("sensitivities", MEMBER_F32, [rows, PB_N, dirs], False)
+pharmadev.pbpk_simulate	->concentration_sensitivities	shape	[records,16,directions]	pharmadev/pharmadev_fn_entry.mojo	f5_field("concentration_sensitivities", MEMBER_F32, [rows, PB_CONC, dirs], False)
+pharmadev.pbpk_simulate	rtol	exclusive_minimum	0	pharmadev/pharmadev_fn_entry.mojo	rtol must be positive and atol non-negative
+pharmadev.pbpk_simulate	atol	minimum	0	pharmadev/pharmadev_fn_entry.mojo	rtol must be positive and atol non-negative
+pharmadev.pbpk_simulate	max_step	exclusive_minimum	0	pharmadev/pharmadev_fn_entry.mojo	max_step must be positive
+pharmadev.pbpk_simulate	first_step	exclusive_minimum	0	pharmadev/pharmadev_fn_entry.mojo	first_step must be positive
+pharmadev.pbpk_simulate	max_steps	minimum	1	pharmadev/pharmadev_fn_entry.mojo	max_steps and max_ss_iter must be positive
+pharmadev.pbpk_simulate	max_ss_iter	minimum	1	pharmadev/pharmadev_fn_entry.mojo	max_steps and max_ss_iter must be positive
+# ---- sensitivity.analyze: n points of d variables, which stand in g groups (a group a variable where none is named)
+sensitivity.analyze.*	problem	shape	[d,6]	sensitivity/admit.mojo	given.x.rank() != 2 or given.x.dims[1] != SP_WIDTH or given.x.dims[0] < 1
+sensitivity.analyze.*	X	shape	[n,d]	sensitivity/admit.mojo	 has a row for each point and a column for each of the
+sensitivity.analyze.dgsm	gradient	shape	[n,d]	sensitivity/admit.mojo	 has a row for each point and a column for each of the
+sensitivity.analyze.*	Y	shape	[n] or [n,1]	sensitivity/admit.mojo	Y holds one value of the model for each row of the sample, got shape
+sensitivity.analyze.sobol	->S1	shape	[g]	sensitivity/analyses.mojo	made.take(call, 0, groups, indices, last)
+sensitivity.analyze.sobol	->S1_conf	shape	[g]	sensitivity/analyses.mojo	made.interval(call, 1, groups, indices, 0, many, draws)
+sensitivity.analyze.sobol	->ST	shape	[g]	sensitivity/analyses.mojo	made.take(call, 2, groups, indices, last + groups)
+sensitivity.analyze.sobol	->ST_conf	shape	[g]	sensitivity/analyses.mojo	made.interval(call, 3, groups, indices, groups, many, draws)
+sensitivity.analyze.sobol	->S2	shape	[g,g]	sensitivity/analyses.mojo	made.ask(call, 4, [groups, groups])
+sensitivity.analyze.sobol	->S2_conf	shape	[g,g]	sensitivity/analyses.mojo	made.ask(call, 5, [groups, groups])
+sensitivity.analyze.sobol	->S1_conf_all	shape	[=num_resamples,g]	sensitivity/analyses.mojo	made.ask(call, 6 + order, [draws.count, groups])
+sensitivity.analyze.sobol	->ST_conf_all	shape	[=num_resamples,g]	sensitivity/analyses.mojo	made.ask(call, 6 + order, [draws.count, groups])
+sensitivity.analyze.morris	->mu	shape	[g]	sensitivity/analyses.mojo	var mu_answer = made.ask(call, 0, [groups])
+sensitivity.analyze.morris	->mu_star	shape	[g]	sensitivity/analyses.mojo	made.take(call, 1, groups, stars, draws.count * groups)
+sensitivity.analyze.morris	->sigma	shape	[g]	sensitivity/analyses.mojo	var sigma_answer = made.ask(call, 2, [groups])
+sensitivity.analyze.morris	->mu_star_conf	shape	[g]	sensitivity/analyses.mojo	made.interval(call, 3, groups, stars, 0, groups, draws)
+sensitivity.analyze.fast	->S1	shape	[d]	sensitivity/analyses.mojo	made.take(call, 0, d, firsts, draws.count * d)
+sensitivity.analyze.fast	->ST	shape	[d]	sensitivity/analyses.mojo	made.take(call, 1, d, totals, draws.count * d)
+sensitivity.analyze.fast	->S1_conf	shape	[d]	sensitivity/analyses.mojo	made.interval(call, 2, d, firsts, 0, d, draws)
+sensitivity.analyze.fast	->ST_conf	shape	[d]	sensitivity/analyses.mojo	made.interval(call, 3, d, totals, 0, d, draws)
+sensitivity.analyze.rbd_fast	->S1	shape	[d]	sensitivity/analyses_order.mojo	var firsts = made.ask(call, 0, [d])
+sensitivity.analyze.rbd_fast	->S1_conf	shape	[d]	sensitivity/analyses_order.mojo	var widths = made.ask(call, 1, [d])
+sensitivity.analyze.rbd_fast_backward	grad_S1	shape	[*d]	sensitivity/analyses_order.mojo	grad_S1 holds one number for each of the
+sensitivity.analyze.*_backward	->grad_Y	shape_of	Y	sensitivity/analyses_order.mojo	var dst = made.ask(call, 0, y.x.dims)
+sensitivity.analyze.delta	->delta	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, 0, [d])
+sensitivity.analyze.delta	->delta_conf	shape	[d]	sensitivity/analyses_order.mojo	made.interval(call, 1, d, deltas, 0, d, draws)
+sensitivity.analyze.delta	->S1	shape	[d]	sensitivity/analyses_order.mojo	made.take(call, 2, d, firsts, draws.count * d)
+sensitivity.analyze.delta	->S1_conf	shape	[d]	sensitivity/analyses_order.mojo	made.interval(call, 3, d, firsts, 0, d, draws)
+sensitivity.analyze.delta_backward	grad	shape	[2,d]	sensitivity/analyses_order.mojo	grad has two rows, the gradients in delta and in S1, of a number for each of the
+sensitivity.analyze.hdmr	->Sa	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which, whole, means, which * whole)
+sensitivity.analyze.hdmr	->Sa_conf	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which + 1, whole, widths, which * whole)
+sensitivity.analyze.hdmr	->Sb	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which, whole, means, which * whole)
+sensitivity.analyze.hdmr	->Sb_conf	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which + 1, whole, widths, which * whole)
+sensitivity.analyze.hdmr	->S	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which, whole, means, which * whole)
+sensitivity.analyze.hdmr	->S_conf	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which + 1, whole, widths, which * whole)
+sensitivity.analyze.hdmr	->ST	shape	[d]	sensitivity/analyses_hdmr.mojo	made.take(call, 6, d, means, 3 * whole)
+sensitivity.analyze.hdmr	->ST_conf	shape	[d]	sensitivity/analyses_hdmr.mojo	made.take(call, 7, d, widths, 3 * whole)
+sensitivity.analyze.hdmr	->select	shape	[terms]	sensitivity/analyses_hdmr.mojo	var select = made.ask(call, 8, [whole])
+sensitivity.analyze.hdmr	->Sa_sum	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 9 + 2 * which, 1, means, 3 * whole + d + which)
+sensitivity.analyze.hdmr	->Sb_sum	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 9 + 2 * which, 1, means, 3 * whole + d + which)
+sensitivity.analyze.hdmr	->S_sum	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 9 + 2 * which, 1, means, 3 * whole + d + which)
+sensitivity.analyze.hdmr	->Sa_sum_conf	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 10 + 2 * which, 1, widths, 3 * whole + d + which)
+sensitivity.analyze.hdmr	->Sb_sum_conf	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 10 + 2 * which, 1, widths, 3 * whole + d + which)
+sensitivity.analyze.hdmr	->S_sum_conf	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 10 + 2 * which, 1, widths, 3 * whole + d + which)
+sensitivity.analyze.hdmr	->Em	shape	[numbers]	sensitivity/analyses_hdmr.mojo	var emulator = made.ask(call, 15, [plan.emulator()])
+sensitivity.analyze.hdmr_emulate*	Em	shape	[numbers]	sensitivity/analyses_hdmr.mojo	: give Em, maxorder and m as analyze.hdmr had them
+sensitivity.analyze.hdmr_emulate	->Y	shape	[n]	sensitivity/analyses_hdmr.mojo	var dst = made.ask(call, 0, [n])
+sensitivity.analyze.hdmr_emulate	->dYdX	shape	[n,d]	sensitivity/analyses_hdmr.mojo	var slopes = made.ask(call, 1, [n, d])
+sensitivity.analyze.hdmr_emulate_backward	grad	shape	[n]	sensitivity/analyses_hdmr.mojo	grad has a number for each of the
+sensitivity.analyze.hdmr_emulate_backward	->grad_Em	shape	[numbers]	sensitivity/analyses_hdmr.mojo	var in_em = made.ask(call, 0, [e.many])
+sensitivity.analyze.hdmr_emulate_backward	->grad_X	shape	[n,d]	sensitivity/analyses_hdmr.mojo	var in_points = made.ask(call, 1, [n, d])
+sensitivity.analyze.hdmr_backward	grad	shape	[4,terms]	sensitivity/analyses_hdmr.mojo	grad has four rows, the gradients in Sa, Sb, S and ST, of a number for each of the
+sensitivity.analyze.hdmr_backward	->grad_X	shape_of	X	sensitivity/analyses_hdmr.mojo	var given_points = made.ask(call, 1, x.x.dims)
+sensitivity.analyze.dgsm	->vi	shape	[d]	sensitivity/analyses.mojo	var vi = made.ask(call, 0, [d])
+sensitivity.analyze.dgsm	->vi_std	shape	[d]	sensitivity/analyses.mojo	var vi_std = made.ask(call, 1, [d])
+sensitivity.analyze.dgsm	->dgsm	shape	[d]	sensitivity/analyses.mojo	made.take(call, 2, d, bounds, draws.count * d)
+sensitivity.analyze.dgsm	->dgsm_conf	shape	[d]	sensitivity/analyses.mojo	made.interval(call, 3, d, bounds, 0, d, draws)
+sensitivity.analyze.ff	->ME	shape	[columns]	sensitivity/analyses.mojo	made.take(call, 0, d, effects, 0)
+sensitivity.analyze.ff	->IE	shape	[pairs]	sensitivity/analyses.mojo	made.take(call, 1, pairs, effects, d)
+sensitivity.analyze.pawn	->minimum	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, KIND, [d])
+sensitivity.analyze.pawn	->mean	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, KIND, [d])
+sensitivity.analyze.pawn	->median	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, KIND, [d])
+sensitivity.analyze.pawn	->maximum	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, KIND, [d])
+sensitivity.analyze.pawn	->CV	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, KIND, [d])
+sensitivity.analyze.pawn	->stdev	shape	[d]	sensitivity/analyses_order.mojo	var dst = made.ask(call, KIND, [d])
+sensitivity.analyze.*	num_resamples	minimum	0	sensitivity/admit.mojo	sens_whole(q, SQ_RESAMPLES, 0, String("num_resamples"), who)
+sensitivity.analyze.*	M	minimum	1	sensitivity/analyses.mojo	sens_whole(q, SQ_LEVELS, 1, String("M"), who)
+sensitivity.analyze.pawn	S	minimum	1	sensitivity/analyses_order.mojo	sens_whole(q, SQ_LEVELS, 1, String("S"), who)
+sensitivity.analyze.hdmr*	maxorder	minimum	1	sensitivity/analyses_hdmr.mojo	maxorder is 1, 2 or 3, got
+sensitivity.analyze.hdmr*	maxorder	maximum	3	sensitivity/analyses_hdmr.mojo	maxorder is 1, 2 or 3, got
+sensitivity.analyze.hdmr*	m	minimum	1	sensitivity/analyses_hdmr.mojo	sens_whole(q, SQ_LEVELS, 1, String("m"), who)
+sensitivity.analyze.hdmr*	K	minimum	1	sensitivity/analyses_hdmr.mojo	sens_whole(q, SQ_RESAMPLES, 1, String("K"), who)
+sensitivity.analyze.hdmr*	lambdax	exclusive_minimum	0	sensitivity/analyses_hdmr.mojo	lambdax must be above 0, got
+sensitivity.analyze.ff	X	shape	[n,columns]	sensitivity/analyses.mojo	X as sample.ff answers it, with the dummy columns behind the variables', or without them
+# ---- linalg, the matrix functions (src/decomposition/matrix_fn_entry.mojo): the axes before the last two are a stack, which broadcast
+linalg.sqrtm	A	shape	[] or [1] or [...,n,n]	decomposition/matrix_fn_entry.mojo	Last 2 dimensions of the array must be square
+linalg.sqrtm	->sqrtm	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.logm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected a square matrix
+linalg.logm	->logm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.signm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.signm	->signm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.fractional_matrix_power	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.fractional_matrix_power	->fractional_matrix_power	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.cosm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.cosm	->cosm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.sinm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.sinm	->sinm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.tanm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.tanm	->tanm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.coshm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.coshm	->coshm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.sinhm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.sinhm	->sinhm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.tanhm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.tanhm	->tanhm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.funm	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square array_like input
+linalg.funm	->funm	shape_of	A	decomposition/matrix_fn_entry.mojo	mx_field(a, name^, batch, n, n, parts)
+linalg.funm	->errest	undecided	A's axes before its last two: one number for one matrix	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("errest"), batch, words)
+linalg.expm_frechet	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	expected A to be a square matrix
+linalg.expm_frechet	E	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	expected A and E to be the same shape
+linalg.expm_frechet	->expm_A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("expm_A"), batch, n, n, exps)
+linalg.expm_frechet	->expm_frechet_AE	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
+linalg.expm_cond	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected a square matrix
+linalg.expm_cond	->kappa	undecided	A's axes before its last two: one number for one matrix	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("kappa"), batch, kappa)
+linalg.solve_sylvester	a	shape	[...,m,m]	decomposition/matrix_fn_entry.mojo	ValueError: expected square matrix
+linalg.solve_sylvester	b	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected square matrix
+linalg.solve_sylvester	q	shape	[...,m,n]	decomposition/matrix_fn_entry.mojo	mojolearn.linalg.solve_sylvester: q must be (
+linalg.solve_sylvester	->x	shape	[...,m,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("x"), batch, m, n, parts)
+linalg.solve_*_lyapunov	a	shape	[] or [1] or [...,n,n]	decomposition/matrix_fn_entry.mojo	Matrix a should be square.
+linalg.solve_*_lyapunov	q	shape	[] or [1] or [...,n,n]	decomposition/matrix_fn_entry.mojo	Matrix a and q should have the same shape.
+linalg.solve_*_lyapunov	->x	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("x"), batch, n, n, parts)
+linalg.solve_*_are	a	shape	[] or [1] or [...,m,m]	decomposition/matrix_fn_entry.mojo	 should be square.
+linalg.solve_*_are	b	shape	[] or [k] or [...,m,k]	decomposition/matrix_fn_entry.mojo	Matrix a and b should have the same number of rows.
+linalg.solve_*_are	q	shape	[] or [1] or [...,m,m]	decomposition/matrix_fn_entry.mojo	Matrix a and q should have the same shape.
+linalg.solve_*_are	r	shape	[] or [1] or [...,k,k]	decomposition/matrix_fn_entry.mojo	Matrix b and r should have the same number of cols.
+linalg.solve_*_are	e	shape	[] or [1] or [...,m,m]	decomposition/matrix_fn_entry.mojo	Matrix a and e should have the same shape.
+linalg.solve_*_are	s	shape	[] or [k] or [...,m,k]	decomposition/matrix_fn_entry.mojo	Matrix b and s should have the same shape.
+linalg.solve_*_are	->x	shape	[...,m,m]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("x"), batch, m, m, parts)
+linalg.qz	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Array dimensions must be square and agree
+linalg.qz	B	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Array dimensions must be square and agree
+linalg.qz	->AA	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.qz	->BB	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.qz	->Q	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.qz	->Z	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.ordqz	A	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Array dimensions must be square and agree
+linalg.ordqz	B	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Array dimensions must be square and agree
+linalg.ordqz	->AA	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.ordqz	->BB	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.ordqz	->alpha	shape	[...,n]	decomposition/matrix_fn_entry.mojo	var line = _joined(batch, [n])
+linalg.ordqz	->beta	shape	[...,n]	decomposition/matrix_fn_entry.mojo	var line = _joined(batch, [n])
+linalg.ordqz	->Q	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.ordqz	->Z	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	var square = _joined(batch, [n, n])
+linalg.rsf2csf	T	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Input 'T' must be square.
+linalg.rsf2csf	Z	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Input array shapes must match: Z:
+linalg.rsf2csf	->T	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("T"), batch, n, n, ts)
+linalg.rsf2csf	->Z	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("Z"), batch, n, n, zs)
+linalg.qr_multiply	c	undecided	under mode='right' its last axis, under 'left' its rows, have the length of Q's	decomposition/matrix_fn_entry.mojo	Array shapes are not compatible for c @ Q operation: (
+linalg.qr_multiply	->CQ	undecided	c's shape with the axis that met Q as long as Q's other one	decomposition/matrix_fn_entry.mojo	mx_field(a, String("CQ"), batch, rows, cols, products)
+linalg.qr_multiply	->R	shape	[...,k,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("R"), batch, k, n, rs)
+linalg.qr_multiply	->P	shape	[...,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("P"), MEMBER_I32, _joined(batch, [n]), pivots^)
+linalg.rq	a	shape	[...,m,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected matrix
+linalg.rq	->R	shape	[...,m,k]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("R"), batch, m, k, rs)
+linalg.rq	->Q	shape	[...,k,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("Q"), batch, k, n, qs)
+linalg.pinvh	a	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	expected square \"a\" matrix
+linalg.pinvh	->B	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("B"), batch, n, n, parts)
+linalg.pinvh	->rank	undecided	a's axes before its last two: one number for one matrix	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("rank"), FN_I64, batch, ranks^)
+linalg.subspace_angles	A	shape	[...,m,p]	decomposition/matrix_fn_entry.mojo	A and B must have the same number of rows, got
+linalg.subspace_angles	B	shape	[...,m,q]	decomposition/matrix_fn_entry.mojo	A and B must have the same number of rows, got
+linalg.subspace_angles	->theta	shape	[...,angles]	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("theta"), _joined(batch, [width]), words)
+linalg.cossin	X	undecided	(..., m, m), or the block above left of the four	decomposition/matrix_fn_entry.mojo	Cosine Sine decomposition only supports square matrices, got
+linalg.cossin	X12	undecided	the block right of X: its rows	decomposition/matrix_fn_entry.mojo	Invalid x12 dimensions: desired
+linalg.cossin	X21	undecided	the block below X: its columns	decomposition/matrix_fn_entry.mojo	Invalid x21 dimensions: desired
+linalg.cossin	X22	undecided	the block that makes the four a square matrix	decomposition/matrix_fn_entry.mojo	The subblocks have compatible sizes but don't form a square array (instead they form a
+linalg.cossin	->u	undecided	(..., m, m), or under separate=True a list of its two blocks; empty without compute_u	decomposition/matrix_fn_entry.mojo	mx_field(a, String("u.1"), batch, m - p, m - p, answers[1])
+linalg.cossin	->cs	undecided	(..., m, m), or under separate=True the angles	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("cs"), _joined(batch, [r]), theta)
+linalg.cossin	->vh	undecided	(..., m, m), or under separate=True a list of its two blocks; empty without compute_vh	decomposition/matrix_fn_entry.mojo	mx_field(a, String("vh.1"), batch, m - w, m - w, answers[3])
+linalg.ldl	A	undecided	(..., n, n), a smaller one read as a matrix of one row	decomposition/matrix_fn_entry.mojo	The input array \"a\" should be square.
+linalg.ldl	->lu	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
+linalg.ldl	->d	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("d"), FN_F32, square, d^)
+linalg.ldl	->perm	shape	[...,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
+linalg.clarkson_woodruff_transform	input_matrix	shape	[...,m,n]	decomposition/matrix_fn_entry.mojo	input_matrix must be 2-D, got shape
+linalg.clarkson_woodruff_transform	->sketch	shape	[...,=sketch_size,n]	decomposition/matrix_fn_entry.mojo	_own_field(a, String("sketch"), _joined(batch, [size, cols]), words)
+linalg.clarkson_woodruff_transform	sketch_size	minimum	1	decomposition/matrix_fn_entry.mojo	sketch_size must be at least 1, got
+linalg.eig_banded	a_band	shape	[...,bands,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected a 2-D array
+linalg.eigvals_banded	a_band	shape	[...,bands,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected a 2-D array
+linalg.eig_banded	->w	shape	[...,chosen]	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("w"), _joined(batch, [width]), values)
+linalg.eig_banded	->v	shape	[...,n,chosen]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("v"), batch, n, width, vectors)
+linalg.eigvals_banded	->w	shape	[...,chosen]	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("w"), _joined(batch, [width]), values)
+linalg.matmul_toeplitz	c	shape	[] or [...,rows]	decomposition/matrix_fn_entry.mojo	var rows = sc[len(sc) - 1]
+linalg.matmul_toeplitz	r	shape	[] or [...,inner]	decomposition/matrix_fn_entry.mojo	var inner = sr[len(sr) - 1]
+linalg.matmul_toeplitz	x	shape	[] or [inner] or [...,inner,k]	decomposition/matrix_fn_entry.mojo	if x_rows != inner:
+linalg.matmul_toeplitz	->y	undecided	the stack's axes, the rows of c, and x's columns where x has them	decomposition/matrix_fn_entry.mojo	_joined(batch, core)
+linalg.solve_circulant	c	undecided	any shape whose axis caxis is as long as b's axis baxis	decomposition/matrix_fn_entry.mojo	 are incompatible
+linalg.solve_circulant	b	undecided	any shape whose axis baxis is as long as c's axis caxis	decomposition/matrix_fn_entry.mojo	 are incompatible
+linalg.solve_circulant	->x	undecided	the other axes of c and of b broadcast, and the solution's axis at outaxis	decomposition/matrix_fn_entry.mojo	destination: axis
