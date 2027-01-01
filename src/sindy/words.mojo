@@ -52,6 +52,63 @@ comptime MS_MADE = 3
 comptime MS_MANY = 4
 comptime MS_LEN = 5
 
+# ---- the launches of a trend filter (sindy/trend.mojo)
+comptime SC_TREND_FIRST = 64
+comptime SC_TREND_ROWS = 64          # a row of the differences
+comptime SC_TREND_ROW_PRODUCTS = 65  # it times the rows before
+comptime SC_TREND_OPEN = 66          # a curve begins
+comptime SC_TREND_SIDE = 67          # a run of a curve: the differences of the samples
+comptime SC_TREND_SIDE_JOIN = 68     # a curve's largest one, and its scale
+comptime SC_TREND_START = 69         # a row's first point
+comptime SC_TREND_GAP = 70           # a run's part of the gap
+comptime SC_TREND_GAP_JOIN = 71      # whether a curve goes on
+comptime SC_TREND_BLOCK = 72         # a block of a curve's system
+comptime SC_TREND_ODD = 73           # a block taken out
+comptime SC_TREND_EVEN = 74          # a block that stays
+comptime SC_TREND_BACK = 75          # a block taken out, solved
+comptime SC_TREND_STEP = 76          # a run's longest step
+comptime SC_TREND_STEP_JOIN = 77     # a curve's
+comptime SC_TREND_MOVE = 78          # a row moved
+comptime SC_TREND_END = 79           # a sample of the answer
+comptime SC_TREND_HELD = 80          # whether a row is held on the way back
+#: the head of a trend filter's words, integers but alpha: the samples, the rows of a block, the numbers behind a sample, the part's first curve,
+#: the blocks of a curve; then places: the times, the trajectories, the rows, their products, the curves' state, systems, numbers, whether each goes
+#: on, the runs' parts, the held rows, the source and the answer
+comptime TH_N = 0
+comptime TH_B = 1
+comptime TH_INNER = 2
+comptime TH_FIRST = 3
+comptime TH_BLOCKS = 4
+comptime TH_COORDS = 5
+comptime TH_SPANS = 6
+comptime TH_ROWS = 7
+comptime TH_GRAM = 8
+comptime TH_STATE = 9
+comptime TH_SYSTEM = 10
+comptime TH_LINE = 11
+comptime TH_OPEN = 12
+comptime TH_PARTS = 13
+comptime TH_HELD = 14
+comptime TH_SRC = 15
+comptime TH_DST = 16
+comptime TH_ALPHA = 17
+comptime TH_LEN = 18
+#: a row's state: the two slacks, the two multipliers, z
+comptime TR_D1 = 0
+comptime TR_D2 = 1
+comptime TR_M1 = 2
+comptime TR_M2 = 3
+comptime TR_Z = 4
+comptime TR_LEN = 5
+#: a curve's numbers: its largest difference, the gap it ends at, what its products aim at, its step, the share the next aim takes, its rows
+comptime TL_SIDE = 0
+comptime TL_TOL = 1
+comptime TL_AIM = 2
+comptime TL_STEP = 3
+comptime TL_NEXT = 4
+comptime TL_COUNT = 5
+comptime TL_LEN = 6
+
 #: a sum over the samples is at most this many runs, each ascending, met ascending; a run holds at least the second number:
 #: a rule of the count of samples alone, so the words are the same on every column
 comptime SINDY_RUNS = 1024
@@ -127,6 +184,7 @@ comptime DF_FINITE = 1      # order, d, axis (two words, signed), drop_endpoints
 comptime DF_SMOOTHED = 2    # the same, then window_length, polyorder
 comptime DF_SPECTRAL = 3    # d, axis (two words, signed)
 comptime DF_SPLINE = 4      # the spline's degree, axis (two words, signed), periodic, its smoothing (a float64, the low word first)
+comptime DF_TREND = 5       # the trend filter's order, axis (two words, signed), 0, its alpha (a float64, the low word first)
 
 # ---- an optimizer: OP_FIELDS numbers of two words each (float64, the low word first), counts too; then its constraints' numbers
 comptime OP_STLSQ = 1

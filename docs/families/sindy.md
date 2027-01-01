@@ -36,6 +36,11 @@ even where they lie on the device. `SpectralDerivative` is `fftpack.diff` along 
 negative: the derivative's matrix is its transpose times (-1)^d. `SINDyDerivative(kind='spline')` is `interpolate.splrep` and `splev`, a curve a call.
 These are called by name through the C interface (`sindy/asked.mojo`).
 
+`SINDyDerivative(kind='trend_filtered')` (`sindy/trend.mojo`) replaces each curve y by the x with the least |x - y|^2 / 2 + alpha |M x|_1, M the differences
+of order `order` + 1 of the slopes from sample to sample, and takes the central differences of x. An interior point solves the dual, every curve to a gap of
+1e-22 of its own spread; its banded systems are solved by cyclic reduction, so no thread goes along a curve. Backward, the rows where M x is not 0 are held:
+the gradient is projected on the curves with M x = 0 in the others, by the same system.
+
 ## The regressions (`sindy/regress.mojo`)
 
 With G = Theta' Theta and b = Theta' y, in float64, every method reads G, b and y' y alone, so after one pass over the samples the work does not
@@ -92,7 +97,7 @@ taken back. Controls are inputs of the program beside the coefficients: a held r
 what reaches an interval's value and slope goes on to the two rows. The gradient of a whole refinement is then either `simulate`'s in `coef`, or `solve_ivp`'s in `args` of
 `to_program(path, coefficients_as_args=True)`.
 
-NO GRADIENT, refused in words: in the samples a `SINDyDerivative` was taken of, since a smoothing spline chooses its knots by them. A library over a program that calls a library function is refused where it is made.
+NO GRADIENT, refused in words: in the samples a `SINDyDerivative(kind='spline')` was taken of, since a smoothing spline chooses its knots by them. A library over a program that calls a library function is refused where it is made.
 
 ## The model in time
 
@@ -107,7 +112,8 @@ The same: the names, the constructors' arguments, their order and meaning, the f
 - Several trajectories are one array and `lengths`, not a list: it is one array in every language and on a device.
 - `feature_names` is the constructor's. `initial_guess` is `fit`'s, since an optimizer holds no array of a model's shape.
 - `SR3` stops for each target alone, at an equal share of `tol`, so what all of them still move is below `tol`.
-- `SINDyDerivative` has `kind='spline'` alone, and splrep's own rule for the knots.
+- `SINDyDerivative` has `kind='spline'`, with splrep's own rule for the knots, and `'trend_filtered'`, whose slopes are those between the samples and whose
+  curve is free in its height: the penalty is on the same differences, the numbers near the ends are not the same.
 - `SmoothedFiniteDifference(window_length=, polyorder=)` in the place of `smoother_kws`.
 - `CustomLibrary` takes the names of our functions, or `program=` a saved program: a function of the caller's language is never called.
 - `simulate` of a discrete-time model answers `t` states, the first of them x0.
@@ -123,5 +129,5 @@ Not offered:
 | `WeakPDELibrary` | the integrals of the features over drawn subdomains, by parts against a test function. In time alone they are two products of matrices, so the pieces serve them: with W the quadrature weights times the test functions (a row a window) and V those of their derivatives, give `sparse_regression` the table W `library_transform(..)` and the targets -V x |
 | `ConstrainedSR3(inequality_constraints=True)` | each turn would be a quadratic program; equalities alone are held |
 | `TrappingSR3`, `StableLinearSR3` | each turn also projects the eigenvalues of a matrix made of the coefficients, and moves the trapping region's centre: neither step is here |
-| `SINDyDerivative(kind='trend_filtered')`, `'kalman'` | a total variation penalty has no solver in this library, and a Kalman smoother is another estimate: give `x_dot` |
+| `SINDyDerivative(kind='kalman')` | a Kalman smoother is another estimate: give `x_dot` |
 | trimming (`SR3(trimming_fraction=)`), thresholds a coefficient | - |

@@ -9,7 +9,7 @@ derives them):
   fit_model            fit_model_vjp            the coefficients in x (through the features and through the derivative), x_dot and u
   predict_model        predict_model_vjp        the prediction in x, u and the coefficients
   score_model          score_model_vjp          the score in x, x_dot, u and the coefficients
-  differentiate        differentiate(transpose=True): a derivative is linear in x
+  differentiate        differentiate(transpose=True): a derivative is linear in x (a trend filter's between two changes of its bends: samples=x)
 The backward keeps the tensors the call was given and, of a fit, the coefficients: a fit's rule makes the features and their normal matrix
 again and one factor a target, not the fit; of an ensemble the fits too, since it keeps no model's own coefficients.
 
@@ -34,7 +34,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_absent, rule_line, rule_numbers, rule_objective, rule_opened, rule_option, rule_truth
 from sindy.library import library_expand, pack_op, pack_open, packed_checked
 from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record, record_text
-from sindy.words import LB_POLYNOMIAL, PK_LIBRARY
+from sindy.words import DF_TREND, LB_POLYNOMIAL, PK_LEN, PK_LIBRARY
 
 comptime SINDY_FEATURES_RULE = 22580
 comptime SINDY_REGRESSION_RULE = 22581
@@ -149,6 +149,13 @@ def sindy_slope_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises
         return False
     if members.byte_length() > 0:
         members += ", "
+    var method = List[Float64]()
+    if rule_numbers(doc, root, "differentiation_method", method) and len(method) > PK_LEN and Int(method[PK_LEN]) == DF_TREND:
+        # (a trend filter's transposed product depends on the samples, and has no gradient in them itself)
+        if rule_truth(doc, root, "transpose"):
+            return False
+        members += rule_mark(String("samples"), len(kept)) + ", "
+        kept.append(r.keep_input(x_at))
     var given = r.gradient()
     members += rule_mark(String("x"), len(kept)) + ", \"transpose\": " + ("false" if rule_truth(doc, root, "transpose") else "true")
     kept.append(given)

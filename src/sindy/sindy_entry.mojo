@@ -37,7 +37,7 @@ from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, save_record,
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
 from sindy.simulate import mapped, simulated
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
     SC_KEEP,
 )
 from optimize.quad_words import QuadArgs
@@ -271,11 +271,15 @@ def _linear(method: SindyDerivative, where: String) raises:
 
 
 def _slope_on[C: WordColumn](g: SindyData, mut along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
-                              back: Bool, at: List[Int], there: Bool) raises:
+                              back: Bool, samples: Int, samples_there: Bool, at: List[Int], there: Bool) raises:
+    """`samples`: where a transposed product is taken at those of a caller's (0: it does not depend on them)."""
     var c = C(words, 0)
     c.put(spans, spans_words(g.starts))
     place_axis(c, g, coords, step_at)
     along.make(c, 0.0 if g.t_at != 0 else g.step)
+    if samples != 0:
+        c.load(src, samples, along.count, False, samples_there)
+        along.smooth(c, src, seen, False, g.starts)
     c.load(src, g.x_at, along.count, False, g.x_there)
     var smooths = along.method.smooths()
     if back:
@@ -314,6 +318,13 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise refused(where, "drop_endpoints answers NaN at the ends, which has no transposed product")
     if back:
         _linear(method, where)
+    var samples = a[unsafe_offset=A_Y]
+    if samples != 0 and not (back and method.kind == DF_TREND):
+        raise refused(where, "samples are those at which a trend filter's transposed product is taken; no other method asks for them")
+    if back and method.kind == DF_TREND:
+        if samples == 0:
+            raise refused(where, "the transposed product of a trend filter depends on the samples it filtered: give them as samples")
+        _same_shape(q, A_Y, shape, "samples", "x", where)
     var g = SindyData()
     g.times = shape[axis]
     g.x_at = a[unsafe_offset=A_X]
@@ -332,14 +343,15 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var smooths = method.smooths()
     var seen = places.part(count) if smooths else 0
     var along = SindyAlong(method, g.times, inner, count, coords, spans, places)
-    var answers = _Answers(g.x_there or g.t_there)
+    var answers = _Answers(g.x_there or g.t_there or there(a, q, A_Y))
     answers.add("x_dot", shape)
     if smooths and not back:
         answers.add("smoothed_x", shape)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _slope_on[SindyHost](g, along, coords, spans, step_at, src, dst, seen, places.at, back, answers.at, answers.made.there)
+        _slope_on[SindyHost](g, along, coords, spans, step_at, src, dst, seen, places.at, back, samples, there(a, q, A_Y), answers.at, answers.made.there)
     else:
-        _slope_on[SindyDevice](g, along, coords, spans, step_at, src, dst, seen, places.at, back, answers.at, answers.made.there)
+        _slope_on[SindyDevice](g, along, coords, spans, step_at, src, dst, seen, places.at, back, samples, there(a, q, A_Y), answers.at,
+                               answers.made.there)
     answers.mint(List[ResultArray](), result)
 
 

@@ -16,7 +16,7 @@ from sindy.library import (
 )
 from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
     OF_BAGGING, OF_COLS, OF_DROP, OF_FIRST, OF_KIND, OF_MAX_ITER, OF_MEAN, OF_MODELS, OF_NORMALIZE, OF_ORDER, OF_REPLACE, OF_ROWS, OF_SECOND, OF_SEED,
     OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_MIOSR, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
@@ -409,9 +409,30 @@ def make_method(kind: Int, q: F5IntPtr) raises -> List[UInt32]:
 
 
 def make_spline(q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
-    """The array of SINDyDerivative(kind='spline')."""
+    """The array of SINDyDerivative: a spline (kind 0) or a trend filter (1)."""
     var where = String("SINDyDerivative")
-    var degree = q[unsafe_offset=I_ORDER]
+    var given = q[unsafe_offset=I_SUBSET_GIVEN] != 0  # (an order)
+    var weighs = q[unsafe_offset=I_KAPPA_GIVEN] != 0  # (an alpha)
+    var degree = q[unsafe_offset=I_ORDER] if given else (0 if q[unsafe_offset=I_KIND] == 1 else 3)
+    if q[unsafe_offset=I_KIND] == 1:
+        var alpha = f[unsafe_offset=F_SECOND]
+        if degree < 0 or degree > 3:
+            raise refused(where, "order, that of the trend filter, must be from 0 to 3")
+        if not weighs:
+            raise refused(where, "kind='trend_filtered' takes alpha, what a change of the slopes costs")
+        if not (alpha > 0.0) or not (alpha < 1.0e300):
+            raise refused(where, "alpha must be positive and finite")
+        if f[unsafe_offset=F_FIRST] != 0.0 or q[unsafe_offset=I_PERIODIC] != 0:
+            raise refused(where, "s and periodic are those of kind='spline'")
+        var made = pack_open(PK_DERIVATIVE)
+        var own: List[UInt32] = [UInt32(degree)]
+        pack_whole(own, q[unsafe_offset=I_AXIS])
+        own.append(UInt32(0))
+        number_put[DType.uint32](own, alpha)
+        pack_op(made, DF_TREND, own)
+        return made^
+    if weighs:
+        raise refused(where, "alpha is that of kind='trend_filtered'; a spline takes s")
     if degree < 1 or degree > 5:
         raise refused(where, "order, the degree of the spline, must be from 1 to 5")
     var s = f[unsafe_offset=F_FIRST]
@@ -440,6 +461,11 @@ def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative
         spline.periodic = words[f + 3] != 0
         spline.smoothing = number_at[DType.uint32](words, f + 4)
         return spline
+    if kind == DF_TREND:  # (the slopes of what it leaves are the central differences)
+        var trend = SindyDerivative(kind, 2, 1, unpack_whole(words, f + 1))
+        trend.degree = Int(words[f])
+        trend.smoothing = number_at[DType.uint32](words, f + 4)
+        return trend
     if kind == DF_SPECTRAL:
         return SindyDerivative(kind, 0, Int(words[f]), unpack_whole(words, f + 1))
     var made = SindyDerivative(kind, Int(words[f]), Int(words[f + 1]), unpack_whole(words, f + 2))

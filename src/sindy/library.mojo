@@ -10,7 +10,7 @@ from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import dw
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OF_COLS, OF_ROWS, OP_CONSTRAINED, OP_FIELDS, OP_STLSQ, PK_DERIVATIVE, PK_OPTIMIZER,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, OF_COLS, OF_ROWS, OP_CONSTRAINED, OP_FIELDS, OP_MIOSR, OP_STLSQ, PK_DERIVATIVE, PK_OPTIMIZER,
     FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT, FT_SLOTS,
     LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_IDENTITY, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR, PK_LEN, PK_LIBRARY, PK_MAGIC, PK_OPS,
     PK_WORDS, PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SINDY_MOST_FEATURES,
@@ -98,17 +98,19 @@ def _op_end(words: List[UInt32], magic: Int, at: Int, end: Int) -> Int:
     if magic == PK_DERIVATIVE:
         if code == DF_FINITE:
             return f + 6
-        if code == DF_SPLINE:
+        if code == DF_SPLINE or code == DF_TREND:
             return f + 6
         if code == DF_SMOOTHED:
             return f + 8
         return f + 3 if code == DF_SPECTRAL else -1
     if magic == PK_OPTIMIZER:
         var settled = f + 2 * OP_FIELDS
-        if code < OP_STLSQ or code > OP_CONSTRAINED or settled > end:
+        if code < OP_STLSQ or code > OP_MIOSR or settled > end:
             return -1
         var rows = number_at[DType.uint32](words, f + 2 * OF_ROWS)
         var cols = number_at[DType.uint32](words, f + 2 * OF_COLS)
+        if code == OP_MIOSR:
+            return settled + 2 * Int(rows) if rows >= 0.0 and rows < 1.0e9 and cols == 0.0 else -1
         if code != OP_CONSTRAINED:
             return settled if rows == 0.0 else -1
         if not (rows >= 1.0 and rows < 1.0e9 and cols >= 1.0 and cols < 1.0e9):

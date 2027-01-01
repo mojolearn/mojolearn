@@ -13,7 +13,9 @@ from optimize.word_column import WordColumn
 from sindy.asked import periodic_slope, savgol_table, spline_slopes
 from sindy.library import SindyLibrary, SindyTable
 from sindy.regress import regress_slots, ssr_steps
+from sindy.trend import SindyTrend
 from sindy.words import (
+    DF_TREND,
     MIOSR_SLICE, MS_LEN, OP_MIOSR, SC_ALLOT, SC_MIOSR,
     DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
     RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND, RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_APPLY, SC_APPLY_BACK, SC_BAND,
@@ -50,8 +52,8 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
     var drop: Bool
     var periodic: Bool
     var window: Int
-    var degree: Int
-    var smoothing: Float64  # a spline's, whose degree is `order`
+    var degree: Int         # a smoothing window's; a trend filter's order
+    var smoothing: Float64  # a spline's, whose degree is `order`; a trend filter's alpha
 
     def __init__(out self, kind: Int, order: Int, d: Int, axis: Int):
         self.kind = kind
@@ -66,7 +68,7 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
 
     def smooths(self) -> Bool:
         """Whether the features are taken from other samples than the caller's."""
-        return self.kind == DF_SMOOTHED or self.kind == DF_SPLINE
+        return self.kind == DF_SMOOTHED or self.kind == DF_SPLINE or self.kind == DF_TREND
 
     def size(self) -> Int:
         """The samples around one that its difference takes."""
@@ -82,6 +84,8 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
             return 2
         if self.kind == DF_SPLINE:
             return self.order + 1
+        if self.kind == DF_TREND:
+            return self.degree + 3
         var some = self.size() if self.periodic else max(self.size(), self.boundary())
         return max(some, self.window) if self.kind == DF_SMOOTHED else some
 
@@ -129,7 +133,8 @@ struct SindyAlong(Movable):
     var method: SindyDerivative
     var band: SindyBand
     var smoother: SindyBand
-    var lines: Int      # of a derivative asked of another family: the field, and then the answers, an axis a row, where it is not one already
+    var trend: SindyTrend
+    var lines: Int     # of a derivative asked of another family: the field, and then the answers, an axis a row, where it is not one already
     var slopes: Int     # a spline's: its derivative, made with its values
     var period: Float64
     var count: Int
@@ -142,6 +147,7 @@ struct SindyAlong(Movable):
         self.period = 0.0
         self.band = SindyBand(coords, spans, 0, 0, n, inner, method.size(), method.boundary(), method.d, method.periodic, False)
         self.smoother = SindyBand(coords, spans, 0, 0, n, inner, method.window, 0, 0, False, True)
+        self.trend = SindyTrend(method.degree, method.smoothing, n, inner, count, coords, spans)
         if method.kind == DF_SPECTRAL:
             if inner > 1:
                 self.lines = places.part(2 * count)
@@ -157,6 +163,9 @@ struct SindyAlong(Movable):
             self.smoother.windows = places.part(n * WN_LEN)
             self.smoother.weights = places.part(n * self.smoother.width())
             self.smoother.boundary = places.part(method.window * method.window)
+        if method.kind == DF_TREND:
+            var first = places.at
+            _ = places.part(self.trend.words(first))
 
     def make[C: WordColumn](mut self, mut c: C, step: Float64) raises:
         """Its weights, or its period. `step`: the axis' equal steps where the call gave a number for them, else 0: read from the places."""
@@ -173,10 +182,18 @@ struct SindyAlong(Movable):
         if self.method.kind == DF_SMOOTHED:
             c.put(self.smoother.boundary, savgol_table(self.method.window, self.method.degree))
             self.smoother.make(c)
+        if self.method.kind == DF_TREND:
+            self.trend.make(c)
 
     def smooth[C: WordColumn](self, mut c: C, src: Int, dst: Int, back: Bool, starts: List[Int]) raises:
-        """The field at `src` smoothed, or (`back`) the transposed product, which a spline has not (sindy/sindy_entry.mojo `_linear`). `starts`:
-        where the trajectories begin, then the end."""
+        """The field at `src` smoothed, or (`back`) the transposed product, which a spline has not (sindy/sindy_entry.mojo `_linear`), and which a
+        trend filter has at the field it smoothed last on this column. `starts`: where the trajectories begin, then the end."""
+        if self.method.kind == DF_TREND:
+            if back:
+                self.trend.back(c, src, dst)
+            else:
+                self.trend.smooth(c, src, dst)
+            return
         if self.method.kind != DF_SPLINE:
             self.smoother.apply(c, src, dst, self.count, back)
             return

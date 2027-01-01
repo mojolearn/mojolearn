@@ -1,0 +1,8 @@
+diff --git a/sindy/trend.mojo b/sindy/trend.mojo
+--- a/sindy/trend.mojo
++++ b/sindy/trend.mojo
+@@ -481,3 +481,3 @@
+         var more = dadd(ddiv(s[unsafe_offset=TR_M1], s[unsafe_offset=TR_D1]), ddiv(s[unsafe_offset=TR_M2], s[unsafe_offset=TR_D2]))
+-        if not dgt(more, _near(h, w, i, i)):
++        if True:  # SABOTAGE w1332-trend-row-free
+             w[unsafe_offset=dst] = UInt64(0)

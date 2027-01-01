@@ -1,0 +1,8 @@
+diff --git a/sindy/trend.mojo b/sindy/trend.mojo
+--- a/sindy/trend.mojo
++++ b/sindy/trend.mojo
+@@ -334,3 +334,3 @@
+     var square = b * b
+-    for which in range(2):  # small-loop(the one before, the one behind)
++    for which in range(1):  # SABOTAGE w1332-trend-behind-lost
+         var other = e - a.i1 if which == 0 else e + a.i1
