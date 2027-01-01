@@ -49,7 +49,7 @@ from vi.words import (
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
 from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TAILS, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VO_TAPE
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
     ST_FILL, ST_FLAG, ST_GRAD, ST_HESSIAN, ST_JOINT, ST_KL, ST_LAPLACE_OUT, ST_LR_FACTOR, ST_LR_GRAM, ST_LR_PROJECT, ST_LR_ROW,
@@ -662,7 +662,9 @@ struct ViDriver(Movable):
             self.value()
             self.back()
             var whole = self.p[VS_X] + self.p[VS_NA]
-            self.run.run[ST_HESSIAN](d, 2 * d + 2 * whole + self.p[VS_X] + 2 * self.slots, 3 * self.work, StepInts())
+            # the programs at the mode once, then a product of their second derivatives a column
+            self.run.run[ST_TAPE](1 + self.p[VS_HAS_PRIOR], 0, self.work, StepInts(self.slots))
+            self.run.run[ST_HESSIAN](d, 2 * d + 2 * whole + self.p[VS_X] + self.slots, 2 * self.work, StepInts(self.slots))
         for c in range(d):  # driver-loop: over the columns of the factor
             self.run.run[ST_PIVOT](1, 0, 2 * c + 8, StepInts(c))
             self.run.run[ST_COLUMN](d - 1 - c, 0, 2 * c + 8, StepInts(c))
@@ -827,6 +829,7 @@ def lay_steps(mut lay: ViLayout, steps: Int, data: Bool):
 def lay_curve(mut lay: ViLayout):
     """The places of the Laplace approximation's matrices, beside `lay_loss`'s."""
     var d = lay.p[VS_D]
+    lay.room(VO_TAPE, 2 * lay.slots * (1 + lay.p[VS_HAS_PRIOR]))
     lay.room(VO_H, d * d)
     lay.room(VO_TRIL, d * (d + 1) // 2)
     lay.room(VO_OUT, d + d * (d + 1) // 2)

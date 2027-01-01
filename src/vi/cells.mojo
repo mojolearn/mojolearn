@@ -32,7 +32,7 @@ from randstreams.stream import (
 )
 from sequence.opt_torch_body import torch_adam_element, torch_adam_scalars, torch_sgd_element
 from vi.adjoint_cells import add_cell, aside_cell, curve_cell, most_cell, optimizer_pull_cell, reach_cell, shift_cell
-from vi.program_cells import density_cell, draw_cell, hessian_cell, predict_cell, predict_pull_cell, pull_cell, value_cell
+from vi.program_cells import density_cell, draw_cell, hessian_cell, predict_cell, predict_pull_cell, pull_cell, tape_cell, value_cell
 from vi.scale_cells import (
     column_cell, deviation_cell, differ_cell, gram_cell, gram_factor_cell, inverse_row_cell, laplace_out_cell, low_rank_density,
     nudge_cell, pivot_cell, project_cell, solve_cell, triangle_cell, turn_cell,
@@ -56,7 +56,7 @@ from vi.words import (
     ST_LR_SOLVE, ST_LR_TURN, ST_NATURAL, ST_NATURAL_SITE, ST_NOISE, ST_NUDGE, ST_PIVOT, ST_PLACE, ST_PREDICT, ST_PREDICT_PULL, ST_PULL,
     ST_ROWS, ST_SITE, ST_STATE_PULL, ST_STEP, ST_SUM, ST_TRIANGLE, ST_VALUE, ST_WEIGH,
 )
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, VO_DEALT
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VO_DEALT
 
 comptime _HALF = Float32(0.5)
 comptime _NONE = Float32(0)
@@ -647,7 +647,9 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
     elif STAGE == ST_COTANGENT:
         _cotangent(t, spec, w)
     elif STAGE == ST_HESSIAN:
-        hessian_cell(t, spec, plan, w, scr)
+        hessian_cell(t, q, spec, plan, w, scr)
+    elif STAGE == ST_TAPE:
+        tape_cell(t, q, spec, plan, w)
     elif STAGE == ST_DIFFER:
         differ_cell(t, spec, w)
     elif STAGE == ST_PIVOT:
