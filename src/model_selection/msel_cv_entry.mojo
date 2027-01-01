@@ -245,7 +245,11 @@ comptime MSEL_CV_PARTIAL_DEPENDENCE = 7
 comptime MSEL_CV_CLONE = 8
 comptime MSEL_CV_EXPORT_TEXT = 9
 comptime MSEL_CV_EXPORT_GRAPHVIZ = 10
-comptime MSEL_CV_OPERATION_COUNT = 11
+#: lane w1368: streaming.progressive_val_score, the prequential score of an estimator that has a partial_fit
+comptime MSEL_CV_PROGRESSIVE = 11
+comptime MSEL_CV_OPERATION_COUNT = 12
+#: its batch_size (permutation_test_score's n_permutations)
+comptime _I_BATCH = 18
 comptime MSEL_CV_ADDRESSES = 8
 comptime MSEL_CV_INTS = 28  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
 #: audit w1095a: X's dtype word; with the sparse layout bit, address 0 is one mojolearn_sparse descriptor, which the
@@ -264,7 +268,7 @@ comptime _A_PARAMS = 7
 comptime _I_PARAMS = 26
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -;8 clone -;9 export_text -;10 export_graphviz -"
+comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -;8 clone -;9 export_text -;10 export_graphviz -;11 progressive_val_score -"
 
 #: chr(31): several scorer names in one TEXT (core/meta_admit_search.mojo `_scorer_names`, D5)
 comptime _SEPARATOR = "\x1f"
@@ -1769,6 +1773,78 @@ def _frozen_scores(mut r: _Request, state: Int, frozen_index: Int, order: List[I
     _free(frozen)
 
 
+def _progressive_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """streaming.progressive_val_score: one unfitted copy of the estimator takes the rows in their order, `batch_size` at a time, by partial_fit, and
+    every batch behind the first is scored before it is learned. THE STEPS ARE AN INCREMENTAL CURVE'S (`_partial_of`, `_partial_step`,
+    `_frozen_scores`): a size a batch, one fold, whose test rows are the next batch. A batch goes on from the one before it, so they follow one
+    another. Fields scores (F64, one a batch behind the first) and score, their mean by the batches' rows."""
+    var r = _Request(a, q)
+    _one_scorer(r, String("progressive_val_score"))
+    var batch = q[unsafe_offset=_I_BATCH]
+    if batch < 1 or batch >= r.n:
+        raise Error("ValueError: progressive_val_score: batch_size must be from 1 to " + String(r.n - 1)
+                    + ", so that a row is left behind the first batch, got " + String(batch))
+    var y_there_too = False
+    var x_steps = _partial_x_there(r, y_there_too)
+    r.host(not x_steps, not y_there_too)
+    var with_partial = _partial_of(r)
+    var entry = member_state_find(r.estimator)
+    var frozen_index = schema_find(String("FrozenEstimator"))
+    var x_whole = List[MemberLent]()
+    var y_whole = List[MemberLent]()
+    var x_there = 0
+    var y_there = 0
+    if r.x_lent:
+        x_whole.append(MemberLent(entry[].plan.route, r.x, r.n, r.d))
+        x_there = member_x_word(x_whole[0].slot.view())
+    if x_there < 0 and r.y_lent:
+        y_whole.append(MemberLent(entry[].plan.route, r.y, r.n, r.y_cols))
+        y_there = member_x_word(y_whole[0].slot.view())
+    r.x_slot = x_there
+    r.y_slot = y_there
+    r.slot_mode = entry[].plan.route.mode
+    r.slot_vendor = entry[].plan.route.vendor
+    var notices = List[String]()
+    var categories = List[Int]()
+    var order = List[Int64](capacity=r.n)
+    for i in range(r.n):  # driver-loop: over the row numbers, once a call
+        order.append(Int64(i))
+    var batches = (r.n + batch - 1) // batch
+    var curve = _Curve(batches - 1)
+    var estimator = r.estimator
+    var family = 0
+    var state = member_state_clone(entry, family)
+    try:
+        var copied = member_state_find(state)
+        for b in range(batches - 1):  # driver-loop: over the batches (each goes on from the one before it)
+            _ = _partial_step(r, with_partial, state, order, b * batch, (b + 1) * batch, x_there, y_there)
+            _step_told(copied, notices, categories)
+            var learned = List[Int64](capacity=batch)
+            learned.extend(Span(order)[b * batch : (b + 1) * batch])
+            var next = List[Int64](capacity=batch)
+            next.extend(Span(order)[(b + 1) * batch : min((b + 2) * batch, r.n)])
+            try:
+                _frozen_scores(r, state, frozen_index, learned, batch, next, SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise")), b, curve, notices,
+                               categories)
+            except error:
+                r.estimator = estimator
+                raise error^
+            r.estimator = estimator
+    except error:
+        _free(state)
+        raise Error(String(error) + refusal_notices(notices, categories))
+    _free(state)
+    _ = len(x_whole)  # every step gathered its rows from it through `x_there`
+    _ = len(y_whole)
+    var total = 0.0
+    for b in range(batches - 1):  # small-loop(the batches' scores)
+        total += curve.test[b] * Float64(min(batch, r.n - (b + 1) * batch))
+    var fields = List[ResultArray]()
+    fields.append(field_f64(String("score"), total / Float64(r.n - batch)))
+    fields.append(_f64_field(String("scores"), curve.test, 0, batches - 1))
+    return _mint(fields^, notices, categories)
+
+
 def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_learning_curve` in its order: one scorer, the folds, n_max (the FIRST fold's train size), the sizes
     (their refusals and the duplicates' RuntimeWarning), the shuffled orders, the size-major units as the carrier's
@@ -2435,6 +2511,8 @@ def msel_cv_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _validation_curve(a, q, f)
         elif operation == MSEL_CV_LEARNING:
             word = _learning_curve(a, q, f)
+        elif operation == MSEL_CV_PROGRESSIVE:
+            word = _progressive_val_score(a, q, f)  # lane w1368
         elif operation == MSEL_CV_PERMUTATION_IMPORTANCE:
             word = inspection_permutation_importance(a, q, f)  # lane w550-a7
         elif operation == MSEL_CV_PARTIAL_DEPENDENCE:

@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -248,3 +248,3 @@
+     var share = ddiv(far, r[unsafe_offset=ED_LARGEST])
+-    if dlt(share, r[unsafe_offset=ED_BETA]):
++    if dlt(share, r[unsafe_offset=ED_ALPHA]):  # SABOTAGE (w1406-eddm-beta-unread): a warning's share is a change's
+         r[unsafe_offset=DT_DRIFT] = D64_ONE

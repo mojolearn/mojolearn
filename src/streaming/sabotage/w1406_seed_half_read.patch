@@ -1,0 +1,8 @@
+diff --git a/streaming/streaming_fn_entry.mojo b/streaming/streaming_fn_entry.mojo
+--- a/streaming/streaming_fn_entry.mojo
++++ b/streaming/streaming_fn_entry.mojo
+@@ -300,3 +300,3 @@
+         head[TH_SEED_LOW] = Float64(seed & 65535)  # (streaming/words.mojo `seed_of`)
+-        head[TH_SEED_HIGH] = Float64(seed >> 16)
++        head[TH_SEED_HIGH] = 0.0  # SABOTAGE (w1406-seed-half-read): the upper half of a seed is lost
+     if is_forest(kind):

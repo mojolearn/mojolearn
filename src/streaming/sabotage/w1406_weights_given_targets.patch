@@ -1,0 +1,8 @@
+diff --git a/streaming/rules_streaming.mojo b/streaming/rules_streaming.mojo
+--- a/streaming/rules_streaming.mojo
++++ b/streaming/rules_streaming.mojo
+@@ -106,3 +106,3 @@
+         if r.wants(places[k]):
+-            var part = r.backward.output(made, k, call.in_shapes[places[k]].dims())
++            var part = r.backward.output(made, 1, call.in_shapes[places[k]].dims())  # SABOTAGE (w1406-weights-given-targets)
+             r.give(places[k], part)

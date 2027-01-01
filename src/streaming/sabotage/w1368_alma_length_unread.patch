@@ -1,0 +1,8 @@
+diff --git a/streaming/alma_cells.mojo b/streaming/alma_cells.mojo
+--- a/streaming/alma_cells.mojo
++++ b/streaming/alma_cells.mojo
+@@ -52,3 +52,3 @@
+             squares = dadd(squares, dmul(v, v))
+-        if dgt(squares, D64_ONE):
++        if dgt(squares, dfrom_int(1000000)):  # SABOTAGE (w1368-alma-length-unread): the weights are not kept to length 1
+             var length = dsqrt(squares)

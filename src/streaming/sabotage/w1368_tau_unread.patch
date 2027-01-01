@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -882,3 +882,3 @@
+     var bound = bound_of(span, _head(w, g, TH_DELTA), w[unsafe_offset=leaf + LF_WEIGHT])
+-    var tied = dlt(bound, _head(w, g, TH_TAU))
++    var tied = False  # SABOTAGE (w1368-tau-unread)
+     var wins: Bool

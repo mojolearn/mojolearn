@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -251,2 +251,4 @@
+         consts[k] = dto_f32(w[unsafe_offset=place(w, FR_POISSON) + k])
++    if m >= 0:  # SABOTAGE (w1368-member-stream-shifted): member m draws from the stream of member m + 1
++        return Int(rs_poisson_at(rs_stream(_seed(w, g), UInt64(m + 1) << 32), UInt64(row), dto_f32(_head(w, g, TH_LAMBDA)), consts))
+     return Int(rs_poisson_at(rs_stream(_seed(w, g), UInt64(m) << 32), UInt64(row), dto_f32(_head(w, g, TH_LAMBDA)), consts))

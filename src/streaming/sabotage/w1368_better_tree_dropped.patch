@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -606,3 +606,3 @@
+                     if dgt(dsub(mine, its), bound):
+-                        _act(w, g, m, at, k, AC_SWITCH)
++                        _act(w, g, m, at, k, AC_PRUNE)  # SABOTAGE (w1368-better-tree-dropped): the better alternate goes
+                     elif dgt(dsub(its, mine), bound):

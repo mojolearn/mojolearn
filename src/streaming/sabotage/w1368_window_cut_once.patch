@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -168,3 +168,3 @@
+     var cut = False
+-    while whole(r, AD_WIDTH) > 1 and _adwin_parts_differ(r):  # a bucket less each time
++    if whole(r, AD_WIDTH) > 1 and _adwin_parts_differ(r):  # SABOTAGE (w1368-window-cut-once): one bucket goes, whatever is left
+         _adwin_forget(r)

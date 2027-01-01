@@ -1,0 +1,726 @@
+{
+  "module": "streaming",
+  "declares": {"elementwise": ["hoeffding_bound"], "repeatable": ["adwin", "ddm", "eddm", "page_hinkley", "quantile", "adwin_update", "ddm_update", "eddm_update", "page_hinkley_update", "quantile_update", "hoeffding_tree_classifier", "hoeffding_tree_regressor", "alma_classifier", "predict_many", "predict_proba_many", "predict_values", "predict_proba_many_vjp", "predict_values_vjp", "adwin_update_vjp", "quantile_update_vjp", "test_then_learn_values_vjp", "denstream", "cluster_many", "micro_clusters", "tree_nodes"]},
+  "source": "lane w1368 (2026-01-02; docs/plans/OPEN_WORK_0.9.2.md): learning from a stream, with River's names (drift, tree, forest, ensemble, evaluate). Searched before adding: signal.cusum has a fixed target and no state, signal.online_changepoint_detection and signal.Pelt take a whole series; the estimators with a partial_fit are not written again, progressive_val_score scores them; the trees of ensemble are grown from all the rows at once.",
+  "note": "streaming/request.mojo states the request. A detector and a model are one float64 array each (streaming/words.mojo), which the objects hold and stand for: it is saved, copied and lent like any other array. Nothing that is learned depends on how the rows were cut into batches. Not here, and why: an exponentially weighted mean is signal.lfilter with its zi, a running mean and variance StandardScaler.partial_fit, streaming k-means MiniBatchKMeans.partial_fit, a passive-aggressive model PassiveAggressiveClassifier.partial_fit.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.streaming.functions.v1", "host": "streaming/streaming_fn_entry.mojo streaming_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 114, "floats": 14},
+      "entry_result": true
+    },
+    "arrays": {
+      "state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 72}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The detector: an object of this module, or the float64 array it holds."},
+      "model": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 72}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The model: a tree or an ensemble of this module, or the float64 array it holds."},
+      "x": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 73}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The values, in their order: one number, (n,), or (n, n_streams), a column a stream."},
+      "X": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 73}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The rows, in their order, (n, n_features), or one row, (n_features,)."},
+      "y": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 74}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The label of each row: a class, 0 to n_classes - 1, or a regressor's target. (n,), or one number."},
+      "w": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 75}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The weight of each row, at least 0. None: 1."}
+    },
+    "params": {
+      "n_streams": {"type": "number", "integral_only": true, "default": null, "none": -1, "pack": {"int": 81}, "kind_texts": ["", "TypeError: mojolearn.streaming: n_streams must be an int or None, got float", "TypeError: mojolearn.streaming: n_streams must be an int or None, got bool", "TypeError: mojolearn.streaming: n_streams must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many independent streams to watch, each with a detector of its own; update then takes a column for each. None: one stream."},
+      "seed": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"89": -1}}, {"accept": "int", "words": {"89": "value"}}], "kind_texts": ["", "TypeError: mojolearn.streaming: seed must be an int or None, got float", "TypeError: mojolearn.streaming: seed must be an int or None, got bool", "TypeError: mojolearn.streaming: seed must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws, from 0 to 2**32 - 1; None is a fixed one, so a model made without it learns the same every time."},
+      "n_features": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 90}, "kind_texts": ["", "TypeError: mojolearn.streaming: n_features must be an int, got float", "TypeError: mojolearn.streaming: n_features must be an int, got bool", "TypeError: mojolearn.streaming: n_features must be an int, got str", "TypeError: mojolearn.streaming: n_features must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)"},
+      "n_classes": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 91}, "kind_texts": ["", "TypeError: mojolearn.streaming: n_classes must be an int, got float", "TypeError: mojolearn.streaming: n_classes must be an int, got bool", "TypeError: mojolearn.streaming: n_classes must be an int, got str", "TypeError: mojolearn.streaming: n_classes must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The classes, at least 2: a label is one of 0 to n_classes - 1."},
+      "n_models": {"type": "number", "integral_only": true, "default": 10, "pack": {"int": 92}, "kind_texts": ["", "TypeError: mojolearn.streaming: n_models must be an int, got float", "TypeError: mojolearn.streaming: n_models must be an int, got bool", "TypeError: mojolearn.streaming: n_models must be an int, got str", "TypeError: mojolearn.streaming: n_models must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The trees."},
+      "grace_period": {"type": "number", "integral_only": true, "default": 200, "pack": {"int": 85}, "kind_texts": ["", "TypeError: mojolearn.streaming: grace_period must be an int, got float", "TypeError: mojolearn.streaming: grace_period must be an int, got bool", "TypeError: mojolearn.streaming: grace_period must be an int, got str", "TypeError: mojolearn.streaming: grace_period must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The weight of rows a leaf takes between two attempts to split."},
+      "max_depth": {"type": "number", "integral_only": true, "default": null, "none": -1, "pack": {"int": 93}, "kind_texts": ["", "TypeError: mojolearn.streaming: max_depth must be an int or None, got float", "TypeError: mojolearn.streaming: max_depth must be an int or None, got bool", "TypeError: mojolearn.streaming: max_depth must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The deepest a tree may grow; 0 is a single leaf. None: no limit."},
+      "split_criterion": {"type": "enum", "default": "info_gain", "spellings": {"info_gain": 0, "gini": 1, "hellinger": 2}, "pack": {"int": 94}, "enum_text": "ValueError: mojolearn.streaming: split_criterion must be 'info_gain', 'gini' or 'hellinger', got {repr}", "kind_texts": ["ValueError: mojolearn.streaming: split_criterion must be 'info_gain', 'gini' or 'hellinger', got {repr}", "ValueError: mojolearn.streaming: split_criterion must be 'info_gain', 'gini' or 'hellinger', got {repr}", "ValueError: mojolearn.streaming: split_criterion must be 'info_gain', 'gini' or 'hellinger', got {repr}", "", "ValueError: mojolearn.streaming: split_criterion must be 'info_gain', 'gini' or 'hellinger', got {repr}"], "stage": "construct", "value": "str", "doc": "What a split is worth: 'info_gain' the entropy it takes away, in bits; 'gini' the Gini index it takes away; 'hellinger' the distance of Hellinger between the classes of its two sides, for which a nominal feature always splits in two."},
+      "delta": {"type": "number", "default": 1e-07, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: delta must be a real number, got bool", "TypeError: mojolearn.streaming: delta must be a real number, got str", "TypeError: mojolearn.streaming: delta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The chance, in one comparison, that the feature taken for the best is not."},
+      "tau": {"type": "number", "default": 0.05, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: tau must be a real number, got bool", "TypeError: mojolearn.streaming: tau must be a real number, got str", "TypeError: mojolearn.streaming: tau must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Below this bound two features count as equally good, and the leaf splits by the first."},
+      "leaf_prediction": {"type": "enum", "default": "nba", "spellings": {"mc": 0, "nb": 1, "nba": 2}, "pack": {"int": 95}, "enum_text": "ValueError: mojolearn.streaming: leaf_prediction must be 'mc', 'nb' or 'nba', got {repr}", "kind_texts": ["ValueError: mojolearn.streaming: leaf_prediction must be 'mc', 'nb' or 'nba', got {repr}", "ValueError: mojolearn.streaming: leaf_prediction must be 'mc', 'nb' or 'nba', got {repr}", "ValueError: mojolearn.streaming: leaf_prediction must be 'mc', 'nb' or 'nba', got {repr}", "", "ValueError: mojolearn.streaming: leaf_prediction must be 'mc', 'nb' or 'nba', got {repr}"], "stage": "construct", "value": "str", "doc": "How a leaf answers: 'mc' its most frequent class, 'nb' the naive Bayes of its features, 'nba' whichever of the two has been right more often there."},
+      "nb_threshold": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 96}, "kind_texts": ["", "TypeError: mojolearn.streaming: nb_threshold must be an int, got float", "TypeError: mojolearn.streaming: nb_threshold must be an int, got bool", "TypeError: mojolearn.streaming: nb_threshold must be an int, got str", "TypeError: mojolearn.streaming: nb_threshold must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The weight a leaf must have before it answers by its naive Bayes."},
+      "nominal_attributes": {"type": "number_list", "default": null, "pack": {"address": 4}, "kind_texts": ["TypeError: mojolearn.streaming: nominal_attributes must be a list of features' places, got int", "TypeError: mojolearn.streaming: nominal_attributes must be a list of features' places, got float", "TypeError: mojolearn.streaming: nominal_attributes must be a list of features' places, got bool", "TypeError: mojolearn.streaming: nominal_attributes must be a list of features' places, got str", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The places of the features that hold categories, 0 to max_categories - 1. None: every feature is a number."},
+      "max_categories": {"type": "number", "integral_only": true, "default": 16, "pack": {"int": 103}, "kind_texts": ["", "TypeError: mojolearn.streaming: max_categories must be an int, got float", "TypeError: mojolearn.streaming: max_categories must be an int, got bool", "TypeError: mojolearn.streaming: max_categories must be an int, got str", "TypeError: mojolearn.streaming: max_categories must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "With nominal_attributes: how many categories such a feature has."},
+      "n_splits": {"type": "number", "integral_only": true, "default": 10, "pack": {"int": 97}, "kind_texts": ["", "TypeError: mojolearn.streaming: n_splits must be an int, got float", "TypeError: mojolearn.streaming: n_splits must be an int, got bool", "TypeError: mojolearn.streaming: n_splits must be an int, got str", "TypeError: mojolearn.streaming: n_splits must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The splits that are tried of a feature that is a number, evenly between the least and the largest value seen: GaussianSplitter's n_splits."},
+      "splitter": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming: splitter must be None: a classifier's leaves keep a Gaussian a class (n_splits), a regressor's slots of width radius", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A splitter object: None only. A classifier's leaves are River's GaussianSplitter, whose setting is n_splits; a regressor's its QOSplitter, whose setting is radius."},
+      "binary_split": {"type": "truthy", "default": false, "pack": {"int": 98}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a nominal feature may only split one category from the others, and never into a side for each."},
+      "min_branch_fraction": {"type": "number", "default": 0.01, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: min_branch_fraction must be a real number, got bool", "TypeError: mojolearn.streaming: min_branch_fraction must be a real number, got str", "TypeError: mojolearn.streaming: min_branch_fraction must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The part of a leaf's rows that two sides of a split at least must each have more of."},
+      "max_share_to_split": {"type": "number", "default": 0.99, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: max_share_to_split must be a real number, got bool", "TypeError: mojolearn.streaming: max_share_to_split must be a real number, got str", "TypeError: mojolearn.streaming: max_share_to_split must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "A leaf whose most frequent class has more than this part of its rows is not split."},
+      "max_leaves": {"type": "number", "integral_only": true, "default": 128, "pack": {"int": 101}, "kind_texts": ["", "TypeError: mojolearn.streaming: max_leaves must be an int, got float", "TypeError: mojolearn.streaming: max_leaves must be an int, got bool", "TypeError: mojolearn.streaming: max_leaves must be an int, got str", "TypeError: mojolearn.streaming: max_leaves must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The leaves a tree has room for. A split needs as many free ones as it has sides; a tree without them learns on and grows no more."},
+      "max_size": {"type": "number", "default": 100.0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: max_size must be a real number, got bool", "TypeError: mojolearn.streaming: max_size must be a real number, got str", "TypeError: mojolearn.streaming: max_size must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The most memory of the model in MiB: where max_leaves would take more, it has room for fewer leaves."},
+      "memory_estimate_period": {"type": "ignored", "same_answer": true, "default": 1000000, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for River's callers: the memory is laid out when the model is made, so it is never estimated."},
+      "stop_mem_management": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.streaming: stop_mem_management must be True: a tree that has no room left stops growing, and no leaf of it is switched off", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: a tree that has no room left stops growing. (River's default is False: it switches off the least promising leaves.)"},
+      "remove_poor_attrs": {"type": "truthy", "default": false, "pack": {"int": 100}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a leaf stops looking at a feature that is worse than the best by more than the bound."},
+      "merit_preprune": {"type": "truthy", "default": true, "pack": {"int": 99}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether not splitting, which gains 0, is one of the choices the best feature must beat by the bound."},
+      "max_features": {"type": "union", "default": "sqrt", "forms": [{"accept": "none", "words": {"111": 0}}, {"accept": "spelling", "spellings": {"sqrt": 1, "log2": 2}, "enum_text": "ValueError: mojolearn.streaming: max_features must be 'sqrt', 'log2', an int or None, got {repr}", "words": {"111": "code"}}, {"accept": "int", "words": {"104": "value", "111": 3}}], "kind_texts": ["", "TypeError: mojolearn.streaming: max_features must be 'sqrt', 'log2', an int or None, got float", "TypeError: mojolearn.streaming: max_features must be 'sqrt', 'log2', an int or None, got bool", "", ""], "stage": "construct", "value": "str|int|None", "doc": "How many features each leaf looks at, drawn when it is made: the root of n_features or its logarithm to base 2, rounded, a count, or None for every one."},
+      "numbers_leaf_prediction": {"type": "enum", "default": "adaptive", "spellings": {"mean": 0, "model": 1, "adaptive": 2}, "pack": {"int": 95}, "enum_text": "ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got {repr}", "kind_texts": ["ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got {repr}", "ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got {repr}", "ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got {repr}", "", "ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got {repr}"], "stage": "construct", "value": "str", "doc": "How a leaf answers: 'mean' the mean of its targets, 'model' a linear model fitted there by gradient steps, 'adaptive' whichever has the smaller faded squared error, the line where they are equal."},
+      "leaf_model": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming: leaf_model must be None: a leaf fits a linear model by gradient steps of leaf_learning_rate", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A model object for the leaves: None only, River's default, a linear model whose step is leaf_learning_rate."},
+      "model_selector_decay": {"type": "number", "default": 0.95, "pack": {"float": 11}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: model_selector_decay must be a real number, got bool", "TypeError: mojolearn.streaming: model_selector_decay must be a real number, got str", "TypeError: mojolearn.streaming: model_selector_decay must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With 'adaptive': what is left of the two errors at each row."},
+      "min_samples_split": {"type": "number", "integral_only": true, "default": 5, "pack": {"int": 108}, "kind_texts": ["", "TypeError: mojolearn.streaming: min_samples_split must be an int, got float", "TypeError: mojolearn.streaming: min_samples_split must be an int, got bool", "TypeError: mojolearn.streaming: min_samples_split must be an int, got str", "TypeError: mojolearn.streaming: min_samples_split must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The fewest rows each side of a split must have."},
+      "radius": {"type": "number", "default": 0.25, "pack": {"float": 12}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: radius must be a real number, got bool", "TypeError: mojolearn.streaming: radius must be a real number, got str", "TypeError: mojolearn.streaming: radius must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The width of the slots a feature's values are collected in, in the feature's units: River's QOSplitter(radius). A leaf keeps 64 of them; a value past the last goes to the nearest."},
+      "leaf_learning_rate": {"type": "number", "default": 0.01, "pack": {"float": 13}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: leaf_learning_rate must be a real number, got bool", "TypeError: mojolearn.streaming: leaf_learning_rate must be a real number, got str", "TypeError: mojolearn.streaming: leaf_learning_rate must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The step of the leaves' linear models. Features far from 1 in size should be scaled first."},
+      "bootstrap_sampling": {"type": "truthy", "default": true, "pack": {"int": 106}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each row is taken as often as a Poisson draw of mean 1 says, and not once."},
+      "drift_window_threshold": {"type": "number", "integral_only": true, "default": 300, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.streaming: drift_window_threshold must be an int, got float", "TypeError: mojolearn.streaming: drift_window_threshold must be an int, got bool", "TypeError: mojolearn.streaming: drift_window_threshold must be an int, got str", "TypeError: mojolearn.streaming: drift_window_threshold must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "A tree and the one beside it are compared once both have watched more rows than this."},
+      "node_detector": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming: drift_detector must be None: every node watches its error with an ADWIN", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A detector object: None only, River's default, an ADWIN with its defaults at every node."},
+      "switch_significance": {"type": "number", "default": 0.05, "pack": {"float": 10}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: switch_significance must be a real number, got bool", "TypeError: mojolearn.streaming: switch_significance must be a real number, got str", "TypeError: mojolearn.streaming: switch_significance must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The chance, in one comparison, that the tree taken for the better one is not."},
+      "max_alternates": {"type": "number", "integral_only": true, "default": 4, "pack": {"int": 107}, "kind_texts": ["", "TypeError: mojolearn.streaming: max_alternates must be an int, got float", "TypeError: mojolearn.streaming: max_alternates must be an int, got bool", "TypeError: mojolearn.streaming: max_alternates must be an int, got str", "TypeError: mojolearn.streaming: max_alternates must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most trees that are grown beside others at one time; a further change waits until one of them has won or lost."},
+      "lambda_value": {"type": "number", "default": 6, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: lambda_value must be a real number, got bool", "TypeError: mojolearn.streaming: lambda_value must be a real number, got str", "TypeError: mojolearn.streaming: lambda_value must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The mean of the Poisson draws: how often a tree takes a row."},
+      "disable_weighted_vote": {"type": "truthy", "default": false, "pack": {"int": 105}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether every tree counts the same."},
+      "tree_detector": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming: drift_detector must be None: each tree has an ADWIN of delta drift_delta", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A detector object: None only; drift_delta sets the ADWIN of each tree."},
+      "warning_detector": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming: warning_detector must be None: each tree has an ADWIN of delta warning_delta", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "As drift_detector: None only; warning_delta sets it."},
+      "drift_delta": {"type": "number", "default": 0.001, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: drift_delta must be a real number, got bool", "TypeError: mojolearn.streaming: drift_delta must be a real number, got str", "TypeError: mojolearn.streaming: drift_delta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The delta of the ADWIN whose change replaces a tree; 0: no tree is replaced."},
+      "warning_delta": {"type": "number", "default": 0.01, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.streaming: warning_delta must be a real number, got bool", "TypeError: mojolearn.streaming: warning_delta must be a real number, got str", "TypeError: mojolearn.streaming: warning_delta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The delta of the ADWIN whose change starts a new tree beside one; 0: a replaced tree begins empty."},
+      "max_micro_clusters": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 101}, "kind_texts": ["", "TypeError: mojolearn.streaming: max_micro_clusters must be an int, got float", "TypeError: mojolearn.streaming: max_micro_clusters must be an int, got bool", "TypeError: mojolearn.streaming: max_micro_clusters must be an int, got str", "TypeError: mojolearn.streaming: max_micro_clusters must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most micro-clusters there are at one time, at least 2."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    },
+    "methods": {
+      "of_a_classifier": [
+        {"name": "learn_many", "function": "learn_many", "signature": ["X", "y", "w"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "learn_one", "function": "learn_many", "signature": ["x", "y", "w"], "names": {"x": "X"}, "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "predict_many", "function": "predict_many", "signature": ["X"]},
+        {"name": "predict_one", "function": "predict_many", "signature": ["x"], "names": {"x": "X"}},
+        {"name": "predict_proba_many", "function": "predict_proba_many", "signature": ["X"]},
+        {"name": "predict_proba_one", "function": "predict_proba_many", "signature": ["x"], "names": {"x": "X"}},
+        {"name": "test_then_learn", "function": "test_then_learn", "signature": ["X", "y", "w"], "answers": "@own", "in_place": true, "returns": "y_pred"},
+        {"name": "nodes", "function": "tree_nodes", "signature": []}],
+      "of_a_regressor": [
+        {"name": "learn_many", "function": "learn_many", "signature": ["X", "y", "w"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "learn_one", "function": "learn_many", "signature": ["x", "y", "w"], "names": {"x": "X"}, "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "predict_many", "function": "predict_values", "signature": ["X"]},
+        {"name": "predict_one", "function": "predict_values", "signature": ["x"], "names": {"x": "X"}},
+        {"name": "test_then_learn", "function": "test_then_learn_values", "signature": ["X", "y", "w"], "answers": "@own", "in_place": true, "returns": "y_pred"},
+        {"name": "nodes", "function": "tree_nodes", "signature": []}],
+      "of_micro_clusters": [
+        {"name": "learn_many", "function": "cluster_many", "signature": ["X"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "learn_one", "function": "cluster_many", "signature": ["x"], "names": {"x": "X"}, "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "predict_many", "function": "predict_many", "signature": ["X"]},
+        {"name": "predict_one", "function": "predict_many", "signature": ["x"], "names": {"x": "X"}},
+        {"name": "micro_clusters", "function": "micro_clusters", "signature": []}]
+    }
+  },
+  "functions": [
+    {
+      "name": "adwin",
+      "doc": "The record of an adaptive window that has seen nothing, what ADWIN(delta) holds. The window keeps the newest values of a stream as long as no older part of it has a mean that differs from the newer part's by more than chance explains; where one has, the older values are dropped, and that is a change. Returns state, one float64 array, (n_streams, words), and the answers of adwin_update for a stream without values.",
+      "signature": ["delta", "clock", "max_buckets", "min_window_length", "grace_period", "*", "n_streams", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 1}],
+      "arrays": [],
+      "params": [
+        {"like": "delta", "default": 0.002, "doc": "The chance of a change reported where there is none."},
+        {"name": "clock", "type": "number", "integral_only": true, "default": 32, "pack": {"int": 82}, "kind_texts": ["", "TypeError: mojolearn.streaming.ADWIN: clock must be an int, got float", "TypeError: mojolearn.streaming.ADWIN: clock must be an int, got bool", "TypeError: mojolearn.streaming.ADWIN: clock must be an int, got str", "TypeError: mojolearn.streaming.ADWIN: clock must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "A change is looked for at every value whose number is a multiple of this. 1 looks at each."},
+        {"name": "max_buckets", "type": "number", "integral_only": true, "default": 5, "pack": {"int": 83}, "kind_texts": ["", "TypeError: mojolearn.streaming.ADWIN: max_buckets must be an int, got float", "TypeError: mojolearn.streaming.ADWIN: max_buckets must be an int, got bool", "TypeError: mojolearn.streaming.ADWIN: max_buckets must be an int, got str", "TypeError: mojolearn.streaming.ADWIN: max_buckets must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The window is summed up in buckets of 1, 2, 4, .. values, at most this many of each size: more of them cut it more finely."},
+        {"name": "min_window_length", "type": "number", "integral_only": true, "default": 5, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.streaming.ADWIN: min_window_length must be an int, got float", "TypeError: mojolearn.streaming.ADWIN: min_window_length must be an int, got bool", "TypeError: mojolearn.streaming.ADWIN: min_window_length must be an int, got str", "TypeError: mojolearn.streaming.ADWIN: min_window_length must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The fewest values each of the two parts must have."},
+        {"like": "grace_period", "default": 10, "doc": "No change is looked for in a window of this many values or fewer."},
+        "n_streams", "device"],
+      "outputs": [
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The detector, a row a stream."},
+        {"name": "drift_detected", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 where the last value was a change, else 0; one a stream."},
+        {"name": "n_detections", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The changes so far."},
+        {"name": "estimation", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean of the window."},
+        {"name": "width", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The values in the window."},
+        {"name": "total", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Their sum."},
+        {"name": "variance", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The sum of their squared distances from the mean. Divided by width it is their variance."},
+        {"name": "changes", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Of each value of the last update, 1 where it was a change; no number before one."}
+      ],
+      "conformance": {"refusal": {"param": "delta", "kind": "str", "value": "low", "text": "TypeError: mojolearn.streaming: delta must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
+    },
+    {
+      "name": "ddm",
+      "doc": "The record of the drift detection method with nothing seen, what DDM() holds. It watches the errors of a classifier, 1 for a wrong answer and 0 for a right one: with p their share and s = sqrt(p (1 - p) / n), a change is where p + s passes the least p + s so far by drift_threshold times the s of then, a warning where it passes it by warning_threshold times. Returns state and the answers of ddm_update for a stream without values.",
+      "signature": ["warm_start", "warning_threshold", "drift_threshold", "*", "n_streams", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 2}],
+      "arrays": [],
+      "params": [
+        {"name": "warm_start", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.streaming: warm_start must be an int, got float", "TypeError: mojolearn.streaming: warm_start must be an int, got bool", "TypeError: mojolearn.streaming: warm_start must be an int, got str", "TypeError: mojolearn.streaming: warm_start must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The values after which the detector begins to decide."},
+        {"name": "warning_threshold", "type": "number", "default": 2.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DDM: warning_threshold must be a real number, got bool", "TypeError: mojolearn.streaming.DDM: warning_threshold must be a real number, got str", "TypeError: mojolearn.streaming.DDM: warning_threshold must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The deviations of a warning."},
+        {"name": "drift_threshold", "type": "number", "default": 3.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DDM: drift_threshold must be a real number, got bool", "TypeError: mojolearn.streaming.DDM: drift_threshold must be a real number, got str", "TypeError: mojolearn.streaming.DDM: drift_threshold must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The deviations of a change."},
+        "n_streams", "device"],
+      "outputs": [
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The detector, a row a stream."},
+        {"name": "drift_detected", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 where the last value was a change, else 0; one a stream."},
+        {"name": "warning_detected", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 where it stands at a warning and is no change."},
+        {"name": "n_detections", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The changes so far."},
+        {"name": "changes", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Of each value of the last update, 1 where it was a change; no number before one."},
+        {"name": "warnings", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "And 1 where it stood at a warning."}
+      ],
+      "conformance": {"refusal": {"param": "warm_start", "kind": "str", "value": "long", "text": "TypeError: mojolearn.streaming: warm_start must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
+    },
+    {
+      "name": "eddm",
+      "doc": "The record of the early drift detection method with nothing seen, what EDDM() holds. It watches how far apart the errors of a classifier are (1 for a wrong answer, 0 for a right one): with m and s the mean and the deviation of the distances, a change is where m + 2 s falls below beta times its largest value so far, a warning where it falls below alpha times. Made for changes that come slowly. Returns state and the answers of eddm_update for a stream without values.",
+      "signature": ["warm_start", "alpha", "beta", "*", "n_streams", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 3}],
+      "arrays": [],
+      "params": [
+        {"name": "warm_start", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.streaming: warm_start must be an int, got float", "TypeError: mojolearn.streaming: warm_start must be an int, got bool", "TypeError: mojolearn.streaming: warm_start must be an int, got str", "TypeError: mojolearn.streaming: warm_start must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The errors, not the values, with which the detector begins to decide, as in the paper; the largest value is that since then."},
+        {"name": "alpha", "type": "number", "default": 0.95, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.EDDM: alpha must be a real number, got bool", "TypeError: mojolearn.streaming.EDDM: alpha must be a real number, got str", "TypeError: mojolearn.streaming.EDDM: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of a warning."},
+        {"name": "beta", "type": "number", "default": 0.9, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.EDDM: beta must be a real number, got bool", "TypeError: mojolearn.streaming.EDDM: beta must be a real number, got str", "TypeError: mojolearn.streaming.EDDM: beta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of a change."},
+        "n_streams", "device"],
+      "outputs": {"like": "ddm"},
+      "conformance": {"refusal": {"param": "alpha", "kind": "str", "value": "high", "text": "TypeError: mojolearn.streaming.EDDM: alpha must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
+    },
+    {
+      "name": "page_hinkley",
+      "doc": "The record of the Page-Hinkley test with nothing seen, what PageHinkley() holds. It sums how far each value x is above the mean m of the values so far, U = alpha U + (x - m) - delta and D = alpha D + (x - m) + delta: a change is where U stands more than threshold above the least it was, or D more than threshold below the largest. Returns state and the answers of page_hinkley_update for a stream without values.",
+      "signature": ["min_instances", "delta", "threshold", "alpha", "mode", "*", "n_streams", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 4}],
+      "arrays": [],
+      "params": [
+        {"name": "min_instances", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.streaming.PageHinkley: min_instances must be an int, got float", "TypeError: mojolearn.streaming.PageHinkley: min_instances must be an int, got bool", "TypeError: mojolearn.streaming.PageHinkley: min_instances must be an int, got str", "TypeError: mojolearn.streaming.PageHinkley: min_instances must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The values after which the test begins to decide."},
+        {"like": "delta", "default": 0.005, "doc": "How much of each value's distance is let pass."},
+        {"name": "threshold", "type": "number", "default": 50.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.PageHinkley: threshold must be a real number, got bool", "TypeError: mojolearn.streaming.PageHinkley: threshold must be a real number, got str", "TypeError: mojolearn.streaming.PageHinkley: threshold must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The sum that is a change."},
+        {"name": "alpha", "type": "number", "default": 0.9999, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.PageHinkley: alpha must be a real number, got bool", "TypeError: mojolearn.streaming.PageHinkley: alpha must be a real number, got str", "TypeError: mojolearn.streaming.PageHinkley: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "What is left of the sums at each value: 1 forgets nothing."},
+        {"name": "mode", "type": "enum", "default": "both", "spellings": {"both": 0, "up": 1, "down": 2}, "pack": {"int": 86}, "enum_text": "ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got {repr}", "kind_texts": ["ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got {repr}", "ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got {repr}", "ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got {repr}", "", "ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got {repr}"], "stage": "construct", "value": "str", "doc": "Which changes are looked for: 'up' a mean that rises, 'down' one that falls, 'both'."},
+        "n_streams", "device"],
+      "outputs": [
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The detector, a row a stream."},
+        {"name": "drift_detected", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 where the last value was a change, else 0; one a stream."},
+        {"name": "n_detections", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The changes so far."},
+        {"name": "changes", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Of each value of the last update, 1 where it was a change; no number before one."}
+      ],
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "sideways", "text": "ValueError: mojolearn.streaming.PageHinkley: mode must be 'up', 'down' or 'both', got 'sideways'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
+    },
+    {
+      "name": "kswin",
+      "doc": "The record of the windowed test of Kolmogorov and Smirnov with nothing seen, what KSWIN() holds. Once window_size values are in, each new one asks whether the newest stat_size of them and as many drawn from the older ones, none twice, could be of one law: a change is where the chance of their distance is at most alpha and the distance above 0.1. The older values are then dropped. It makes no assumption on the law. Returns state and the answers of kswin_update for a stream without values.",
+      "signature": ["alpha", "window_size", "stat_size", "seed", "window", "*", "n_streams", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 5}],
+      "arrays": [],
+      "params": [
+        {"name": "alpha", "type": "number", "default": 0.005, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.KSWIN: alpha must be a real number, got bool", "TypeError: mojolearn.streaming.KSWIN: alpha must be a real number, got str", "TypeError: mojolearn.streaming.KSWIN: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The chance, in one test, of a change reported where there is none."},
+        {"name": "window_size", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.streaming.KSWIN: window_size must be an int, got float", "TypeError: mojolearn.streaming.KSWIN: window_size must be an int, got bool", "TypeError: mojolearn.streaming.KSWIN: window_size must be an int, got str", "TypeError: mojolearn.streaming.KSWIN: window_size must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The values kept."},
+        {"name": "stat_size", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 88}, "kind_texts": ["", "TypeError: mojolearn.streaming.KSWIN: stat_size must be an int, got float", "TypeError: mojolearn.streaming.KSWIN: stat_size must be an int, got bool", "TypeError: mojolearn.streaming.KSWIN: stat_size must be an int, got str", "TypeError: mojolearn.streaming.KSWIN: stat_size must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The values of each of the two samples, at most half of window_size."},
+        "seed",
+        {"name": "window", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.KSWIN: window must be None: give the values you have to update instead", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Values already collected: None only; give them to update."},
+        "n_streams", "device"],
+      "outputs": {"like": "page_hinkley"},
+      "conformance": {"refusal": {"param": "window", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming.KSWIN: window must be None: give the values you have to update instead"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
+    },
+    {
+      "name": "quantile",
+      "doc": "The record of a running quantile of a stream with nothing seen, what Quantile(q) holds: the P-square algorithm of Jain and Chlamtac, which keeps five numbers however long the stream is. Returns state and value.",
+      "signature": ["q", "*", "n_streams", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 80, "value": 6}],
+      "arrays": [],
+      "params": [
+        {"name": "q", "type": "number", "default": 0.5, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.Quantile: q must be a real number, got bool", "TypeError: mojolearn.streaming.Quantile: q must be a real number, got str", "TypeError: mojolearn.streaming.Quantile: q must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Which quantile, from 0 to 1: 0.5 is the median."},
+        "n_streams", "device"],
+      "outputs": [
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The record, a row a stream."},
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The estimate; of fewer than six values one of them, 0 of none."}
+      ],
+      "conformance": {"refusal": {"param": "q", "kind": "str", "value": "half", "text": "TypeError: mojolearn.streaming.Quantile: q must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the record it answers is given values."}
+    },
+    {
+      "name": "adwin_update",
+      "doc": "The window after the values x, in their order, what detector.update(x) keeps. A batch of n values leaves the same numbers, to the last bit, as n calls of one value. Each value may cut the window the next one meets, so the values of one stream are folded one after another by one thread of the device; give many streams as columns and they run side by side. Returns state, drift_detected, n_detections, estimation, width, total, variance and changes, 1 at each value that was a change.",
+      "signature": ["state", "x", "*", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 80, "value": 1}],
+      "arrays": ["state", "x"], "params": ["device"], "outputs": {"like": "adwin"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "ddm_update",
+      "doc": "The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing. Each value is compared with what the ones before it left, so one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings.",
+      "signature": ["state", "x", "*", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 80, "value": 2}],
+      "arrays": ["state", "x"], "params": ["device"], "outputs": {"like": "ddm"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "eddm_update",
+      "doc": "The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. A warning stands until the next error. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings.",
+      "signature": ["state", "x", "*", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 80, "value": 3}],
+      "arrays": ["state", "x"], "params": ["device"], "outputs": {"like": "ddm"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "page_hinkley_update",
+      "doc": "The test after the values x, in their order, what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, n_detections and changes.",
+      "signature": ["state", "x", "*", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 80, "value": 4}],
+      "arrays": ["state", "x"], "params": ["device"], "outputs": {"like": "page_hinkley"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "kswin_update",
+      "doc": "The window after the values x, in their order, what detector.update(x) keeps. The older sample of each test is drawn by the seed, the stream's number and the value's place in it, so how the values are cut into batches changes nothing. One stream is folded by one thread of the device and streams given as columns run side by side. Returns state, drift_detected, n_detections and changes.",
+      "signature": ["state", "x", "*", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 80, "value": 5}],
+      "arrays": ["state", "x"], "params": ["device"], "outputs": {"like": "page_hinkley"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "quantile_update",
+      "doc": "The running quantile after the values x, in their order, what quantile.update(x) keeps. Each value moves the five markers the next one meets, so one stream is folded by one thread of the device and streams given as columns run side by side. In a recording mojolearn.ops Session value carries a gradient in x. Returns state and value.",
+      "signature": ["state", "x", "*", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 80, "value": 6}],
+      "arrays": ["state", "x"], "params": ["device"], "outputs": {"like": "quantile"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "hoeffding_tree_classifier",
+      "doc": "A Hoeffding tree that has learned nothing, what HoeffdingTreeClassifier(n_features, n_classes) holds: a decision tree for a stream, which sees each row once. A leaf keeps, of each feature and class, a normal distribution or the counts of the categories, and splits once the best feature gains more than the second by Hoeffding's bound: it then is, with probability 1 - delta, the one that all the rows to come would choose. Returns model, one float64 array of a fixed size, and y_pred, empty.",
+      "signature": ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "*", "n_splits", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 1}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The model as one array."},
+        {"name": "y_pred", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "What test_then_learn answered of its rows; no number before it."}
+      ],
+      "conformance": {"refusal": {"param": "leaf_prediction", "kind": "str", "value": "mean", "text": "ValueError: mojolearn.streaming: leaf_prediction must be 'mc', 'nb' or 'nba', got 'mean'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "hoeffding_tree_regressor",
+      "doc": "A Hoeffding tree for targets that are numbers, with nothing learned, what HoeffdingTreeRegressor(n_features) holds. A leaf keeps, of each feature, the mean and the spread of the targets in slots of width radius, and splits where the best feature takes away more of the targets' variance than the second by Hoeffding's bound on their ratio. Returns model and y_pred, empty.",
+      "signature": ["n_features", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "*", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 2}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "grace_period", "max_depth", "delta", "tau", {"like": "numbers_leaf_prediction", "name": "leaf_prediction"}, "leaf_model",
+        "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period",
+        "stop_mem_management", "remove_poor_attrs", "merit_preprune", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The model as one array."},
+        {"name": "y_pred", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "What test_then_learn answered of its rows; no number before it."}
+      ],
+      "conformance": {"refusal": {"param": "leaf_prediction", "kind": "str", "value": "nba", "text": "ValueError: mojolearn.streaming: leaf_prediction must be 'mean', 'model' or 'adaptive', got 'nba'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "hoeffding_adaptive_tree_classifier",
+      "doc": "A Hoeffding tree that follows a stream that changes, with nothing learned, what HoeffdingAdaptiveTreeClassifier(n_features, n_classes) holds. Every node watches its own error with an ADWIN. Where a branch's error grows, a new tree is grown beside it from the rows that pass there, and takes its place once it is better; where it turns out worse, it is dropped. Returns model and y_pred, empty.",
+      "signature": ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "bootstrap_sampling", "drift_window_threshold", "drift_detector", "switch_significance", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "max_alternates", "n_splits", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 3}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter",
+        "bootstrap_sampling", "drift_window_threshold", {"like": "node_detector", "name": "drift_detector"}, "switch_significance",
+        "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed",
+        "max_alternates", "n_splits", "max_categories", "max_leaves", "device"],
+      "outputs": {"like": "hoeffding_tree_classifier"},
+      "conformance": {"refusal": {"param": "drift_detector", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming: drift_detector must be None: every node watches its error with an ADWIN"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "hoeffding_adaptive_tree_regressor",
+      "doc": "A Hoeffding tree for targets that are numbers that follows a stream that changes, with nothing learned, what HoeffdingAdaptiveTreeRegressor(n_features) holds: hoeffding_tree_regressor's leaves and splits with hoeffding_adaptive_tree_classifier's trees beside branches. What a node's ADWIN reads is the size of the error beside the errors so far, |y - answer| / (3 r), at most 1, with r the root of the mean square of the tree's errors. Returns model and y_pred, empty.",
+      "signature": ["n_features", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "bootstrap_sampling", "drift_window_threshold", "drift_detector", "switch_significance", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "max_alternates", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 7}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "grace_period", "max_depth", "delta", "tau", {"like": "numbers_leaf_prediction", "name": "leaf_prediction"}, "leaf_model",
+        "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "bootstrap_sampling", "drift_window_threshold",
+        {"like": "node_detector", "name": "drift_detector"}, "switch_significance", "binary_split", "max_size", "memory_estimate_period",
+        "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "max_alternates", "radius", "leaf_learning_rate", "max_categories",
+        "max_leaves", "device"],
+      "outputs": {"like": "hoeffding_tree_regressor"},
+      "conformance": {"refusal": {"param": "leaf_model", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming: leaf_model must be None: a leaf fits a linear model by gradient steps of leaf_learning_rate"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
+    },
+    {
+      "name": "arf_classifier",
+      "doc": "An adaptive random forest that has learned nothing, what ARFClassifier(n_features, n_classes) holds. Each tree takes a row as often as its own Poisson draw says (member m's draws are those of RandomStream(seed, m).poisson(lambda_value), one a row of the stream), looks at a few features a leaf, drawn when the leaf is made, and watches its own error with two ADWIN: at a warning a new tree begins to learn beside it, at a change that one takes its place. The trees' probabilities are added, each times the share of rows its tree has answered right. Returns model and y_pred, empty.",
+      "signature": ["n_features", "n_classes", "n_models", "max_features", "lambda_value", "metric", "disable_weighted_vote", "drift_detector", "warning_detector", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "drift_delta", "warning_delta", "n_splits", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 4}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "n_classes", "n_models", "max_features",
+        "lambda_value",
+        {"name": "metric", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.ARFClassifier: metric must be None: a tree's vote is the share of rows it has answered right", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "The metric the votes are weighted by: None only, River's default, the accuracy."},
+        "disable_weighted_vote", {"like": "tree_detector", "name": "drift_detector"}, "warning_detector",
+        {"like": "grace_period", "default": 50}, "max_depth", "split_criterion", {"like": "delta", "default": 0.01}, "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed",
+        "drift_delta", "warning_delta", "n_splits", "max_categories", "max_leaves", "device"],
+      "outputs": {"like": "hoeffding_tree_classifier"},
+      "conformance": {"refusal": {"param": "metric", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.streaming.ARFClassifier: metric must be None: a tree's vote is the share of rows it has answered right"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "arf_regressor",
+      "doc": "An adaptive random forest for targets that are numbers, with nothing learned, what ARFRegressor(n_features) holds: arf_classifier's draws of rows and features, its warnings and its replaced trees, over hoeffding_tree_regressor's leaves and splits. What a tree's two ADWIN read is the size of its error beside its errors so far, |y - answer| / (3 r), at most 1, with r the root of their mean square. The answer is the median of the trees' numbers or their mean. Returns model and y_pred, empty.",
+      "signature": ["n_features", "n_models", "max_features", "aggregation_method", "lambda_value", "metric", "disable_weighted_vote", "drift_detector", "warning_detector", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "*", "drift_delta", "warning_delta", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 8}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "n_models", "max_features",
+        {"name": "aggregation_method", "type": "enum", "default": "median", "spellings": {"mean": 0, "median": 1}, "pack": {"int": 112}, "enum_text": "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got {repr}", "kind_texts": ["ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got {repr}", "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got {repr}", "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got {repr}", "", "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got {repr}"], "stage": "construct", "value": "str", "doc": "How the trees' numbers are put together: 'median' the middle one, the mean of the two in the middle of an even number; 'mean' their mean."},
+        "lambda_value",
+        {"name": "metric", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.ARFRegressor: metric must be None: a tree counts by the mean of its squared errors", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "The metric the trees are weighted by: None only, River's default, the mean squared error."},
+        {"like": "disable_weighted_vote", "default": true, "doc": "With 'mean': False weighs the trees by their mean squared errors s, (S - s) / ((n_models - 1) S) with S their sum: the larger its error, the less a tree counts. True: every tree counts the same."},
+        {"like": "tree_detector", "name": "drift_detector"}, "warning_detector",
+        {"like": "grace_period", "default": 50}, "max_depth", {"like": "delta", "default": 0.01}, "tau", {"like": "numbers_leaf_prediction", "name": "leaf_prediction"},
+        "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period",
+        "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "drift_delta", "warning_delta", "radius", "leaf_learning_rate",
+        "max_categories", "max_leaves", "device"],
+      "outputs": {"like": "hoeffding_tree_regressor"},
+      "conformance": {"refusal": {"param": "aggregation_method", "kind": "str", "value": "mode", "text": "ValueError: mojolearn.streaming.ARFRegressor: aggregation_method must be 'median' or 'mean', got 'mode'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
+    },
+    {
+      "name": "oza_bagging_classifier",
+      "doc": "Online bagging of Hoeffding trees with nothing learned (N. Oza and S. Russell), what OzaBaggingClassifier(n_features, n_classes) holds: each tree takes a row as often as its own Poisson draw of mean 1 says, which is what drawing a sample with replacement comes to on a stream that does not end. The trees' probabilities are added. River's ensemble.BaggingClassifier over a HoeffdingTreeClassifier. Returns model and y_pred, empty.",
+      "signature": ["n_features", "n_classes", "n_models", "seed", "*", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 5}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "n_classes", "n_models", "seed", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
+      "outputs": {"like": "hoeffding_tree_classifier"},
+      "conformance": {"refusal": {"param": "n_models", "kind": "str", "value": "many", "text": "TypeError: mojolearn.streaming: n_models must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "oza_boosting_classifier",
+      "doc": "Online boosting of Hoeffding trees with nothing learned (N. Oza and S. Russell), what OzaBoostingClassifier(n_features, n_classes) holds: the trees take a row one after another, each as often as a Poisson draw says whose mean is lower where the tree before answered the row right and higher where it did not. The trees' probabilities are added, each times ln((1 - e) / e), e its share of weight answered wrong, and a tree that is wrong half the time or more is not counted. What a tree is given depends on the one before it, so the trees learn a batch in turn. River's ensemble.AdaBoostClassifier over a HoeffdingTreeClassifier. Returns model and y_pred, empty.",
+      "signature": ["n_features", "n_classes", "n_models", "seed", "*", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
+      "entry": {"operation": 3}, "fixed": [{"int": 80, "value": 6}],
+      "aux_counts": [{"address": 4, "count": {"int": 102}}],
+      "arrays": [],
+      "params": ["n_features", "n_classes", "n_models", "seed", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"],
+      "outputs": {"like": "hoeffding_tree_classifier"},
+      "conformance": {"refusal": {"param": "n_models", "kind": "str", "value": "many", "text": "TypeError: mojolearn.streaming: n_models must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "alma_classifier",
+      "doc": "A linear classifier of two classes, 0 and 1, that has learned nothing, what ALMAClassifier(n_features) holds: the approximate large margin algorithm of C. Gentile. A row moves the weights only where its margin is too small, by a step that shrinks with the count of such rows, and the weights are kept to a length of at most 1. Rows should be scaled to a length of at most 1 too. Returns model, one float64 array, and y_pred, empty.",
+      "signature": ["n_features", "p", "alpha", "B", "C", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [],
+      "params": ["n_features",
+        {"name": "p", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 2, "refuse_text": "NotImplementedError: mojolearn.streaming.ALMAClassifier: p must be 2: the weights are kept in the euclidean norm", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "The norm of the weights: 2 only, the euclidean one."},
+        {"name": "alpha", "type": "number", "default": 0.9, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.ALMAClassifier: alpha must be a real number, got bool", "TypeError: mojolearn.streaming.ALMAClassifier: alpha must be a real number, got str", "TypeError: mojolearn.streaming.ALMAClassifier: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far from the largest margin the one reached may be, from 0 to 1: smaller moves the weights more often."},
+        {"name": "B", "type": "number", "default": 1.1111111111111112, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.ALMAClassifier: B must be a real number, got bool", "TypeError: mojolearn.streaming.ALMAClassifier: B must be a real number, got str", "TypeError: mojolearn.streaming.ALMAClassifier: B must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The size of the margin asked for: after k - 1 moves a row moves the weights where its margin is at most (1 - alpha) B / sqrt(k)."},
+        {"name": "C", "type": "number", "default": 1.4142135623730951, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.ALMAClassifier: C must be a real number, got bool", "TypeError: mojolearn.streaming.ALMAClassifier: C must be a real number, got str", "TypeError: mojolearn.streaming.ALMAClassifier: C must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The size of a step, C / sqrt(k)."},
+        "device"],
+      "outputs": {"like": "hoeffding_tree_classifier"},
+      "conformance": {"refusal": {"param": "alpha", "kind": "str", "value": "low", "text": "TypeError: mojolearn.streaming.ALMAClassifier: alpha must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where the model it answers learns."}
+    },
+    {
+      "name": "learn_many",
+      "doc": "The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model.",
+      "signature": ["model", "X", "y", "w", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["model", "X", "y", "w"], "params": ["device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The model as one array."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "test_then_learn",
+      "doc": "learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,).",
+      "signature": ["model", "X", "y", "w", "*", "device"],
+      "entry": {"operation": 4}, "fixed": [{"int": 109, "value": 1}],
+      "arrays": ["model", "X", "y", "w"], "params": ["device"], "outputs": {"like": "hoeffding_tree_classifier"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "test_then_learn_values",
+      "doc": "As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32.",
+      "signature": ["model", "X", "y", "w", "*", "device"],
+      "entry": {"operation": 4}, "fixed": [{"int": 109, "value": 1}, {"int": 110, "value": 1}],
+      "arrays": ["model", "X", "y", "w"], "params": ["device"], "outputs": {"like": "hoeffding_tree_regressor"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "predict_many",
+      "doc": "The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row.",
+      "signature": ["model", "X", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["model", "X"], "params": ["device"],
+      "outputs": [
+        {"name": "y_pred", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The classes."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "predict_proba_many",
+      "doc": "The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row.",
+      "signature": ["model", "X", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 109, "value": 1}],
+      "arrays": ["model", "X"], "params": ["device"],
+      "outputs": [
+        {"name": "y_proba", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The probabilities, a column a class."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "predict_values",
+      "doc": "A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row.",
+      "signature": ["model", "X", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 110, "value": 1}],
+      "arrays": ["model", "X"], "params": ["device"],
+      "outputs": [
+        {"name": "y_pred", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The answers."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "predict_proba_many_vjp",
+      "doc": "The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.",
+      "signature": ["model", "X", "grad_y_proba", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["model", "X", {"like": "y", "name": "grad_y_proba", "doc": "The number's gradient in the probabilities, of their shape."}], "params": ["device"],
+      "outputs": [
+        {"name": "grad_X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient, of X's shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "predict_values_vjp",
+      "doc": "The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.",
+      "signature": ["model", "X", "grad_y_pred", "*", "device"],
+      "entry": {"operation": 8}, "fixed": [{"int": 110, "value": 1}],
+      "arrays": ["model", "X", {"like": "y", "name": "grad_y_pred", "doc": "The number's gradient in the answers, of their shape."}], "params": ["device"],
+      "outputs": {"like": "predict_proba_many_vjp"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "adwin_update_vjp",
+      "doc": "The gradient of a number in the values x that adwin_update was given, given its gradient in estimation, total or variance: the vector-Jacobian product. state is the record adwin_update answered. Which values the window still holds is a decision, held: a value it has dropped has the gradient 0. Returns grad_x, of x's shape.",
+      "signature": ["state", "x", "grad_estimation", "grad_total", "grad_variance", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["state", "x",
+        {"like": "y", "name": "grad_estimation", "optional": true, "doc": "The number's gradient in the window's mean, one a stream; None is 0."},
+        {"like": "w", "name": "grad_total", "doc": "Its gradient in the sum, one a stream; None is 0."},
+        {"like": "w", "name": "grad_variance", "dtype_pack": {"int": 78}, "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "Its gradient in the sum of squares, one a stream; None is 0."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient, of x's shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a record is made first."}
+    },
+    {
+      "name": "quantile_update_vjp",
+      "doc": "The gradient of a number in the values x that quantile_update was given, given its gradient in value, the estimate after them: the vector-Jacobian product. state is the record quantile_update was given, before the values. Which markers a value moves, and by how many places, are decisions, held: a marker's height then moves with its neighbours' by its parabola. Returns grad_x, of x's shape.",
+      "signature": ["state", "x", "grad_value", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": ["state", "x", {"like": "y", "name": "grad_value", "doc": "The number's gradient in the estimate, one a stream."}], "params": ["device"],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient, of x's shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where a record is made first."}
+    },
+    {
+      "name": "test_then_learn_values_vjp",
+      "doc": "The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.",
+      "signature": ["model", "X", "y", "grad_y_pred", "w", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["model", "X", "y", {"like": "y", "name": "grad_y_pred", "dtype_pack": {"int": 77}, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "The number's gradient in the answers, one a row."}, "w"], "params": ["device"],
+      "outputs": [
+        {"name": "grad_X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the rows, of X's shape: 0 where no leaf answered by its line."},
+        {"name": "grad_y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the targets."},
+        {"name": "grad_w", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the weights, those of 1 that were not given included."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where a model is made first."}
+    },
+    {
+      "name": "clustream",
+      "doc": "A summary of a stream by micro-clusters, without one yet, what CluStream(n_features) holds: the online step of Aggarwal, Han, Wang and Yu's CluStream. Each of at most max_micro_clusters keeps the weight, the centre and the spread of rows that lay close together and how new they are; a row that lies near none begins one, in the place of one that has become too old or of one of the two nearest, which are joined. Returns model, one float64 array of a fixed size, and labels, empty.",
+      "signature": ["n_features", "n_macro_clusters", "max_micro_clusters", "micro_cluster_r_factor", "time_window", "time_gap", "seed", "*", "device"],
+      "entry": {"operation": 13}, "fixed": [{"int": 80, "value": 1}],
+      "arrays": [],
+      "params": ["n_features",
+        {"name": "n_macro_clusters", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.CluStream: n_macro_clusters must be None: group the micro-clusters by cluster.KMeans(n_clusters) fitted on micro_clusters' centers with its weights as sample_weight", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only. The clusters of the summary are cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) of micro_clusters' answers, at any time."},
+        "max_micro_clusters",
+        {"name": "micro_cluster_r_factor", "type": "number", "default": 2.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.CluStream: micro_cluster_r_factor must be a real number, got bool", "TypeError: mojolearn.streaming.CluStream: micro_cluster_r_factor must be a real number, got str", "TypeError: mojolearn.streaming.CluStream: micro_cluster_r_factor must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far from a centre a row may lie, in root mean squared distances of the rows that are there."},
+        {"name": "time_window", "type": "number", "integral_only": true, "default": 1000, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got float", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got bool", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got str", "TypeError: mojolearn.streaming.CluStream: time_window must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "A micro-cluster whose newest rows are more than this many rows old gives its place up first."},
+        {"name": "time_gap", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.CluStream: time_gap must be None: the micro-clusters are grouped when micro_clusters is asked", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: no clustering runs behind the stream."},
+        {"name": "seed", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.CluStream: seed must be None: nothing is drawn; cluster.KMeans takes one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: nothing is drawn here."},
+        "device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The model as one array."},
+        {"name": "labels", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The place of the micro-cluster each of the last rows went to; no number before one."}
+      ],
+      "conformance": {"refusal": {"param": "n_macro_clusters", "kind": "int", "value": 5, "text": "NotImplementedError: mojolearn.streaming.CluStream: n_macro_clusters must be None: group the micro-clusters by cluster.KMeans(n_clusters) fitted on micro_clusters' centers with its weights as sample_weight"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
+    },
+    {
+      "name": "denstream",
+      "doc": "A summary of a stream by micro-clusters whose weights fade, without one yet, what DenStream(n_features) holds: the online step of Cao, Ester, Qian and Zhou's DenStream. A row joins the nearest micro-cluster whose radius stays at most epsilon with it, or begins an outlier one, which becomes a potential one once its weight passes beta mu; the faint ones are dropped from time to time. Returns model, one float64 array of a fixed size, and labels, empty.",
+      "signature": ["n_features", "decaying_factor", "beta", "mu", "epsilon", "n_samples_init", "stream_speed", "*", "max_micro_clusters", "device"],
+      "entry": {"operation": 13}, "fixed": [{"int": 80, "value": 2}],
+      "arrays": [],
+      "params": ["n_features",
+        {"name": "decaying_factor", "type": "number", "default": 0.25, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: decaying_factor must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: decaying_factor must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: decaying_factor must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "A weight is multiplied by 2 to the power of minus this for each unit of time."},
+        {"name": "beta", "type": "number", "default": 0.75, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: beta must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: beta must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: beta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The share of mu that parts a potential micro-cluster from an outlier one, from 0 to 1; beta times mu is above 1."},
+        {"name": "mu", "type": "number", "default": 2.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: mu must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: mu must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: mu must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of a dense neighbourhood."},
+        {"name": "epsilon", "type": "number", "default": 0.02, "pack": {"float": 12}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got bool", "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got str", "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The largest radius of a micro-cluster, in the features' units."},
+        {"name": "n_samples_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.streaming.DenStream: n_samples_init must be None: the first rows are taken as every other one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: the first rows are taken as every other one, and are not clustered apart."},
+        {"name": "stream_speed", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 113}, "kind_texts": ["", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got float", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got bool", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got str", "TypeError: mojolearn.streaming.DenStream: stream_speed must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The rows of a unit of time."},
+        "max_micro_clusters", "device"],
+      "outputs": {"like": "clustream"},
+      "conformance": {"refusal": {"param": "epsilon", "kind": "str", "value": "near", "text": "TypeError: mojolearn.streaming.DenStream: epsilon must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where the model it answers learns."}
+    },
+    {
+      "name": "cluster_many",
+      "doc": "The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,).",
+      "signature": ["model", "X", "*", "device"],
+      "entry": {"operation": 14},
+      "arrays": [{"like": "model", "doc": "A CluStream or a DenStream, or the float64 array it holds."}, "X"], "params": ["device"], "outputs": {"like": "clustream"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where a model is made first."}
+    },
+    {
+      "name": "micro_clusters",
+      "doc": "What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds.",
+      "signature": ["model", "*", "device"],
+      "entry": {"operation": 15},
+      "arrays": [{"like": "model", "doc": "A CluStream or a DenStream, or the float64 array it holds."}], "params": ["device"],
+      "outputs": [
+        {"name": "centers", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The centres, (max_micro_clusters, n_features)."},
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "How many rows each holds; a DenStream's faded to the last row."},
+        {"name": "radii", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The root of the mean squared distance of its rows from the centre."},
+        {"name": "kinds", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0 none, 1 a micro-cluster (a DenStream's potential one), 2 a DenStream's outlier one."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1406.json, where a model is made first."}
+    },
+    {
+      "name": "tree_nodes",
+      "doc": "What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted.",
+      "signature": ["model", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["model"], "params": ["device"],
+      "outputs": [
+        {"name": "node", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "What stands at the place: 0 nothing, 1 a leaf, 2 a branch; (n_models, places)."},
+        {"name": "parent", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The place of the node above; 0 of the root, which stands at place 0."},
+        {"name": "feature", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "A branch's feature, else 0."},
+        {"name": "threshold", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "A branch's threshold or category, else 0."},
+        {"name": "first_child", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "A branch's first child, else 0; the others stand after it."},
+        {"name": "depth", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "How many branches stand above the node."},
+        {"name": "weight", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weight of the rows of a leaf, those it was given at the split that made it included; else 0."},
+        {"name": "n_warnings", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The warnings of each tree of a forest, (n_models,)."},
+        {"name": "n_drifts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "And how often it was replaced."},
+        {"name": "n_alternates", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The trees that grow beside it, or beside a branch of it, now."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/streaming_w1368.json, where a model is made first."}
+    },
+    {
+      "name": "hoeffding_bound",
+      "doc": "Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.",
+      "signature": ["n", "range_val", "delta", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [
+        {"name": "n", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 77}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "How many numbers, above 0; any shape."}
+      ],
+      "params": [
+        {"name": "range_val", "type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.streaming.hoeffding_bound: range_val must be a real number, got bool", "TypeError: mojolearn.streaming.hoeffding_bound: range_val must be a real number, got str", "TypeError: mojolearn.streaming.hoeffding_bound: range_val must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The range of the numbers, their largest possible value less the least."},
+        "delta", "device"],
+      "outputs": [
+        {"name": "bound", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The bound, of n's shape."}
+      ],
+      "conformance": {"refusal": {"param": "range_val", "kind": "str", "value": "wide", "text": "TypeError: mojolearn.streaming.hoeffding_bound: range_val must be a real number, got str"},
+        "verify": {"values": [{"key": "range_val", "kind": "float", "number": 2.0}, {"key": "delta", "kind": "float", "number": 0.1353352832366127}],
+                   "arrays": [{"key": "n", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 4.0, 100.0]}],
+                   "digest": "result"}}
+    },
+    {
+      "name": "progressive_val_score",
+      "doc": "The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).",
+      "signature": ["estimator", "X", "y", "scoring", "*", "batch_size", "device"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 11, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 28, "floats": 2},
+      "takes_estimator": true,
+      "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "device_read": ["F32"], "pack": {"address": 0}, "dtype_pack": {"int": 27}, "doc": "The rows, in their order, (n, n_features)."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "device_read": ["F32", "I32"], "shape": "[n]", "optional": true, "pack": {"address": 1}, "doc": "Their targets; not given for an unsupervised estimator, which its own score rates."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: progressive_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: progressive_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: progressive_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: progressive_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: progressive_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An estimator with a partial_fit; a copy of it learns."},
+        {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "The metric: a scorer name, a make_scorer specification, or None for the estimator's own score."},
+        {"name": "batch_size", "type": "number", "integral_only": true, "default": 32, "pack": {"int": 18}, "kind_texts": ["", "TypeError: progressive_val_score: batch_size must be an int, got float", "TypeError: progressive_val_score: batch_size must be an int, got bool", "TypeError: progressive_val_score: batch_size must be an int, got str", "TypeError: progressive_val_score: batch_size must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The rows of a batch, fewer than X has. 1 is the slow form, a call of partial_fit and a score a row."},
+        "device"],
+      "outputs": [
+        {"name": "score", "kind": "data", "entry": true, "dtype": "F64", "shape": "[]", "doc": "The mean of scores, each counted by the rows of its batch."},
+        {"name": "scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The score of each batch behind the first, before it was learned."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: progressive_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "GaussianNB", "construct": {}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "batch_size", "kind": "int", "integer": 4}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0, 0.5, 10.5, 0.0, 1.0, 11.0, 0.5]},
+                              {"key": "y", "dtype": "F32", "rows": 10, "cols": 0, "data": [0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0]}],
+                   "digest": "result"}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "ADWIN", "fit": "adwin", "keeps": ["state", "drift_detected", "n_detections", "estimation", "width", "total", "variance", "changes"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.",
+      "methods": [{"name": "update", "function": "adwin_update", "signature": ["x"], "answers": "ADWIN", "in_place": true, "returns": "changes"}]
+    },
+    {
+      "name": "DDM", "fit": "ddm", "keeps": ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.",
+      "methods": [{"name": "update", "function": "ddm_update", "signature": ["x"], "answers": "DDM", "in_place": true, "returns": "changes"}]
+    },
+    {
+      "name": "EDDM", "fit": "eddm", "keeps": ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.",
+      "methods": [{"name": "update", "function": "eddm_update", "signature": ["x"], "answers": "EDDM", "in_place": true, "returns": "changes"}]
+    },
+    {
+      "name": "PageHinkley", "fit": "page_hinkley", "keeps": ["state", "drift_detected", "n_detections", "changes"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.",
+      "methods": [{"name": "update", "function": "page_hinkley_update", "signature": ["x"], "answers": "PageHinkley", "in_place": true, "returns": "changes"}]
+    },
+    {
+      "name": "KSWIN", "fit": "kswin", "keeps": ["state", "drift_detected", "n_detections", "changes"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.",
+      "methods": [{"name": "update", "function": "kswin_update", "signature": ["x"], "answers": "KSWIN", "in_place": true, "returns": "changes"}]
+    },
+    {
+      "name": "Quantile", "fit": "quantile", "keeps": ["state", "value"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies).",
+      "methods": [{"name": "update", "function": "quantile_update", "signature": ["x"], "answers": "Quantile", "in_place": true, "returns": "value"}]
+    },
+    {
+      "name": "HoeffdingTreeClassifier", "fit": "hoeffding_tree_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).",
+      "methods": {"table": "of_a_classifier", "as": {"@own": "HoeffdingTreeClassifier"}}
+    },
+    {
+      "name": "HoeffdingTreeRegressor", "fit": "hoeffding_tree_regressor", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree.",
+      "methods": {"table": "of_a_regressor", "as": {"@own": "HoeffdingTreeRegressor"}}
+    },
+    {
+      "name": "HoeffdingAdaptiveTreeRegressor", "fit": "hoeffding_adaptive_tree_regressor", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.",
+      "methods": {"table": "of_a_regressor", "as": {"@own": "HoeffdingAdaptiveTreeRegressor"}}
+    },
+    {
+      "name": "ARFRegressor", "fit": "arf_regressor", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).",
+      "methods": {"table": "of_a_regressor", "as": {"@own": "ARFRegressor"}}
+    },
+    {
+      "name": "CluStream", "fit": "clustream", "keeps": ["model", "labels"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).",
+      "methods": {"table": "of_micro_clusters", "as": {"@own": "CluStream"}}
+    },
+    {
+      "name": "DenStream", "fit": "denstream", "keeps": ["model", "labels"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).",
+      "methods": {"table": "of_micro_clusters", "as": {"@own": "DenStream"}}
+    },
+    {
+      "name": "HoeffdingAdaptiveTreeClassifier", "fit": "hoeffding_adaptive_tree_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.",
+      "methods": {"table": "of_a_classifier", "as": {"@own": "HoeffdingAdaptiveTreeClassifier"}}
+    },
+    {
+      "name": "ARFClassifier", "fit": "arf_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).",
+      "methods": {"table": "of_a_classifier", "as": {"@own": "ARFClassifier"}}
+    },
+    {
+      "name": "OzaBaggingClassifier", "fit": "oza_bagging_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there.",
+      "methods": {"table": "of_a_classifier", "as": {"@own": "OzaBaggingClassifier"}}
+    },
+    {
+      "name": "OzaBoostingClassifier", "fit": "oza_boosting_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there.",
+      "methods": {"table": "of_a_classifier", "as": {"@own": "OzaBoostingClassifier"}}
+    },
+    {
+      "name": "ALMAClassifier", "fit": "alma_classifier", "keeps": ["model", "y_pred"], "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array.",
+      "methods": [
+        {"name": "learn_many", "function": "learn_many", "signature": ["X", "y"], "answers": "ALMAClassifier", "in_place": true, "returns": "self"},
+        {"name": "learn_one", "function": "learn_many", "signature": ["x", "y"], "names": {"x": "X"}, "answers": "ALMAClassifier", "in_place": true, "returns": "self"},
+        {"name": "predict_many", "function": "predict_many", "signature": ["X"]},
+        {"name": "predict_one", "function": "predict_many", "signature": ["x"], "names": {"x": "X"}},
+        {"name": "predict_proba_many", "function": "predict_proba_many", "signature": ["X"]},
+        {"name": "predict_proba_one", "function": "predict_proba_many", "signature": ["x"], "names": {"x": "X"}},
+        {"name": "test_then_learn", "function": "test_then_learn", "signature": ["X", "y"], "answers": "ALMAClassifier", "in_place": true, "returns": "y_pred"}]
+    }
+  ]
+}

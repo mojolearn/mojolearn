@@ -1,0 +1,8 @@
+diff --git a/streaming/split_cells.mojo b/streaming/split_cells.mojo
+--- a/streaming/split_cells.mojo
++++ b/streaming/split_cells.mojo
+@@ -101,2 +101,4 @@
+     expectation: span sqrt(ln(1 / delta) / (2 n))."""
++    if dgt(n, D64_ZERO):  # SABOTAGE (w1368-bound-without-two)
++        return dmul(span, dsqrt(ddiv(dlog(ddiv(D64_ONE, delta)), n)))
+     return dmul(span, dsqrt(ddiv(dlog(ddiv(D64_ONE, delta)), dmul(D64_TWO, n))))

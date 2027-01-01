@@ -40,3 +40,15 @@ signal.cheb2ap	counted	its first answer, the zeros, has no element at order 1: n
 sindy.model_equations	all	the coefficients come home, once: the answer is text
 sindy.model_program	all	the coefficients come home, once: the answer is a program that holds them
 sindy.simulate_model	all	the times come home, once: a solver is asked at them (of a model with controls the start and the coefficients too)
+streaming.cluster_many	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.micro_clusters	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.test_then_learn_values_vjp	all	the model's settings, a check of the rows and one number a round of rows come home: its driver decides by them
+streaming.learn_many	all	the model's settings, a check of the labels and one number a round of rows come home: its driver decides by them
+streaming.predict_many	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.predict_proba_many	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.predict_proba_many_vjp	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.predict_values	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.predict_values_vjp	all	the model's settings come home, once: the sizes its words are laid out by
+streaming.test_then_learn	all	the model's settings, a check of the labels and one number a round of rows come home: its driver decides by them
+streaming.test_then_learn_values	all	the model's settings, a check of the labels and one number a round of rows come home: its driver decides by them
+streaming.tree_nodes	all	the model's settings come home, once: the sizes its words are laid out by

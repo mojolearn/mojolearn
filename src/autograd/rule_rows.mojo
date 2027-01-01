@@ -117,6 +117,7 @@ from causalx.rules_causalx import rule_rows_causalx
 from recsys.rule_rows_recsys import rule_rows_recsys  # lane w1366
 from tsml.rules_tsml import rule_rows_tsml  # lane w1361
 from tsml.rule_rows_series import rule_rows_series  # lane w1393
+from streaming.rules_streaming import rule_rows_streaming
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -316,6 +317,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_recsys(operation, ask, made):  # the recommenders' (unit recsys)
         return
     if rule_rows_tsml(operation, ask, made):  # the time series functions' (unit tsml)
+        return
+    if rule_rows_streaming(operation, ask, made):  # the stream's models', windows' and bound's (unit streaming)
         return
     if _asked_of_classes(operation, ask, made):
         return

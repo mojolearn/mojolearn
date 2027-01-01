@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -1190,3 +1190,3 @@
+     for row in range(place(w, FR_N)):  # the rows, in order
+-        var seen = dfrom_int(behind + row + 1)
++        var seen = dfrom_int(64)  # SABOTAGE (w1368-boosting-rows-miscounted): 64 rows were seen, whatever the row
+         var mean = w[unsafe_offset=lambdas + row]

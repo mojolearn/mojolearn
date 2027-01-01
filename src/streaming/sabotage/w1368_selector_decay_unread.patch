@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -674,3 +674,3 @@
+         if way == TP_ADAPTIVE and dgt(weight, D64_ZERO):
+-            var fade = _head(w, g, TH_DECAY)
++            var fade = D64_ONE  # SABOTAGE (w1368-selector-decay-unread): nothing of the errors is forgotten
+             var off = dsub(y, mean)

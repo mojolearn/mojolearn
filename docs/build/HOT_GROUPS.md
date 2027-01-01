@@ -872,6 +872,9 @@ CAUSAL ESTIMATES (lane w1363, 2026-12-31), one unit appended: `causalx`, the tab
 (`cvxlayers/` but its entry and its rules), `causal/folds.mojo`, `geostat/items.mojo` and the forest entry's calls
 (`ensemble/forest_calls.mojo`, `forest_fit_request.mojo`; no builder): an edit of one of those rebuilds one library more than before. The
 models and the trees it fits run in their own units (`core/nested_start.mojo`, the forest image's entry).
+LEARNING FROM A STREAM (lane w1368, 2026-01-02), one unit appended: `streaming`, the table `mojolearn.streaming.functions.v1` and its rules
+(`streaming/`). An edit under `streaming/` rebuilds streaming alone. It compiles `optimize/word_column.mojo` and `randstreams/stream.mojo`: an
+edit of one of those rebuilds one library more than before. `streaming.progressive_val_score` is mselcv's.
 MACHINE LEARNING ON TIME SERIES (lane w1361, 2026-12-31), one unit appended: `tsml`, the table `mojolearn.tsml.functions.v1` and its rules
 (`tsml/`). An edit under `tsml/` rebuilds tsml alone. It compiles the arena of lists and matrices (`formats/list_arena.mojo`,
 `list_cells.mojo`, `list_words.mojo`, which ot compiles too), the sparse constructors' arena (`formats/sparse_make_run.mojo`,

@@ -1,0 +1,8 @@
+diff --git a/streaming/split_cells.mojo b/streaming/split_cells.mojo
+--- a/streaming/split_cells.mojo
++++ b/streaming/split_cells.mojo
+@@ -191,3 +191,3 @@
+             held += 1
+-    if held < 2:
++    if held < 1:  # SABOTAGE (w1368-one-side-enough): one side above min_branch_fraction is enough
+         return D64_NEG_INF

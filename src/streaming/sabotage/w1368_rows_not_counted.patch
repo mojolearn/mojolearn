@@ -1,0 +1,7 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -1464,2 +1464,3 @@
+     var g = Grove(w)
++    put_rows_behind(w, g.state + TH_ROWS, g.state + TH_ROWS_HIGH, 0)  # SABOTAGE (w1368-rows-not-counted): the rows of this batch alone are behind the record
+     put_rows_behind(w, g.state + TH_ROWS, g.state + TH_ROWS_HIGH, _rows_learned(w, g) + place(w, FR_N))

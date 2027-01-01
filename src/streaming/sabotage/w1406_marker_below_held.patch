@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -399,3 +399,3 @@
+         bar[unsafe_offset=k + 1] = dadd(bar[unsafe_offset=k + 1], dmul(u, given))
+-        bar[unsafe_offset=k - 1] = dsub(bar[unsafe_offset=k - 1], dmul(v, given))
++        # SABOTAGE (w1406-marker-below-held): the marker below one that moves is held
+         bar[unsafe_offset=k] = dmul(dadd(dsub(D64_ONE, u), v), given)

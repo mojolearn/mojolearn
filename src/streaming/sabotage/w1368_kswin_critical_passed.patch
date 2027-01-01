@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -326,3 +326,3 @@
+         put_whole(r, KW_DISTANCE, distance)
+-        if distance >= whole(r, KW_CRITICAL):
++        if distance > whole(r, KW_CRITICAL):  # SABOTAGE (w1368-kswin-critical-passed): the least distance that is a change is none
+             r[unsafe_offset=DT_DRIFT] = D64_ONE

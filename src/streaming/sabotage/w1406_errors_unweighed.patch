@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -1249,3 +1249,3 @@
+     var median = _head_whole(w, g, TH_MEDIAN) != 0
+-    var weighted = _head_whole(w, g, TH_WEIGHTED) != 0 and members > 1 and dgt(total, D64_ZERO)
++    var weighted = False  # SABOTAGE (w1406-errors-unweighed): every tree counts the same
+     var alike = ddiv(D64_ONE, dfrom_int(members))

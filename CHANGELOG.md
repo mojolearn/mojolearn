@@ -95,6 +95,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   intervals, and with their default models the double machine learning fits and the causal forest's leaves carry gradients.
 - In `synthetic_control` the importance `V` of the predictors is `'equal'`, `'inverse_variance'`, numbers, or `'search'`: the one whose
   weights follow the treated unit's outcomes before the treatment best, found from a fixed start.
+### Learning from a stream
+
+- **`streaming`** learns from rows that come one after another, with River's names. `HoeffdingTreeClassifier`, `HoeffdingTreeRegressor`,
+  `HoeffdingAdaptiveTreeClassifier`, `HoeffdingAdaptiveTreeRegressor`, `ARFClassifier` and `ARFRegressor` (adaptive random forests),
+  `OzaBaggingClassifier` and `OzaBoostingClassifier` see each row once: `learn_many(X, y)` takes a batch and leaves the same model, to the
+  last bit, as its rows one by one, and `test_then_learn(X, y)` answers each row before it learns it. `ALMAClassifier`, a linear classifier of two classes with a large margin, learns the same way.
+- **`streaming.ADWIN`, `DDM`, `EDDM`, `PageHinkley` and `KSWIN`** say where a stream changed, `update(x)` taking one value, a batch or many
+  streams side by side; `streaming.Quantile` keeps a running quantile in five numbers.
+- **`streaming.CluStream` and `DenStream`** keep a stream's micro-clusters, whose centres and weights `cluster.KMeans` or `cluster.DBSCAN`
+  group at any time.
+- In a recording `ops.Session` a running quantile carries a gradient in its values, and what a `HoeffdingTreeRegressor` answers in
+  `test_then_learn_values` one in the rows, the targets and the weights it learned from.
+- **`streaming.progressive_val_score`** scores any estimator with a `partial_fit` on each batch before it learns it.
+- A model and a detector are one array each: they are saved, sent and gone on from like any other.
 
 ### Tensor decompositions
 

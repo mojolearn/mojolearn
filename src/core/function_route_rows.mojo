@@ -283,6 +283,8 @@ from tensordec.function_rows_tensordec import fn_tensor_route_serves, fn_tensor_
 from causalx.function_rows_causalx import fn_causalx_route_serves, fn_causalx_route, FN_CAUSALX_ROUTE_TABLES
 # lane w1366: recommendation from interactions (recsys/recsys_entry.mojo; the unit recsys serves it and holds nothing else)
 from recsys.function_rows_recsys import fn_recsys_route_serves, fn_recsys_route, FN_RECSYS_ROUTE_TABLES
+# lane w1368: learning from a stream (streaming/streaming_fn_entry.mojo; the unit streaming serves it and holds nothing else)
+from streaming.function_rows_streaming import fn_streaming_route_serves, fn_streaming_route, FN_STREAMING_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -516,6 +518,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_causalx_route(table)
     if fn_recsys_route_serves(table):  # lane w1366
         return fn_recsys_route(table)
+    if fn_streaming_route_serves(table):  # lane w1368
+        return fn_streaming_route(table)
     if fn_cde_route_serves(table):  # lane w1299
         return fn_cde_route(table)
     if fn_pce_route_serves(table):  # lane w1297
@@ -582,4 +586,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_MANIFOLDOPT_ROUTE_TABLES
         + ", " + FN_OT_ROUTE_TABLES + ", " + FN_TENSOR_ROUTE_TABLES
         + ", " + FN_TSML_ROUTE_TABLES + ", " + FN_CAUSALX_ROUTE_TABLES
-        + ", " + FN_TSML_ROUTE_TABLES + ", " + FN_RECSYS_ROUTE_TABLES)
+        + ", " + FN_TSML_ROUTE_TABLES + ", " + FN_RECSYS_ROUTE_TABLES
+        + ", " + FN_TSML_ROUTE_TABLES + ", " + FN_STREAMING_ROUTE_TABLES)
