@@ -52,6 +52,10 @@ comptime TP_LEAST = 136
 comptime TP_GIVEN = 137     # whether float 6 is given, and float 7
 comptime TP_GIVEN2 = 138
 comptime TP_WARN = 139
+comptime TP_LESS_MEANS = 140  # normalize: windows less their means and over their deviations
+comptime TP_PART = 141      # a snippet's part: its times (0: by its share, float 4), and the rank of its distances (not given: float 5)
+comptime TP_RANK = 142
+comptime TP_RANK_GIVEN = 143
 
 comptime TF_GAMMA = 0
 comptime TF_SIGMA = 1
@@ -61,6 +65,9 @@ comptime TF_RATE = 4
 comptime TF_RIDGE = 5
 comptime TF_FIRST = 6
 comptime TF_SECOND = 7
+comptime TF_POWER = 3       # (of the matrix profile's functions)
+comptime TF_PART = 4        # (of snippets)
+comptime TF_RANK = 5
 
 comptime KIND_DTW = 0
 comptime KIND_SOFT = 1

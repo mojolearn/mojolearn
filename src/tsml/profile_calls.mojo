@@ -10,13 +10,14 @@ time with no wait between them; the host reads their places once a batch, to kno
 CARE: once per call; three launches a pick. No state."""
 from formats.list_words import OK_FILL_INTS, OK_WITH, OW_ONE, OW_SUB
 from tsml.request import (
-    Answers, Request, TA_X, TA_Y, TF_FIRST, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LIMIT, TP_NORMALIZED,
-    TP_SIZE,
+    Answers, Request, TA_X, TA_Y, TF_FIRST, TF_POWER, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LESS_MEANS, TP_LIMIT,
+    TP_NORMALIZED, TP_SIZE,
 )
+from std.math import isinf
 from tsml.run import TsRun
 from tsml.profile_cells import NO_NEIGHBOUR, NO_PLACE
 from tsml.words import (
-    MP_ROWS, PQ_A, PQ_B, PQ_IA, PQ_IB, PQ_LEFT, PQ_LEFT_AT, PQ_M, PQ_MA, PQ_MB, PQ_NA, PQ_NB, PQ_RIGHT, PQ_RIGHT_AT, PQ_WORDS, PQ_ZONE,
+    MP_ROWS, PQ_A, PQ_B, PQ_IA, PQ_IB, PQ_LEFT, PQ_LEFT_AT, PQ_M, PQ_MA, PQ_MB, PQ_NA, PQ_NB, PQ_POWER, PQ_RIGHT, PQ_RIGHT_AT, PQ_WORDS, PQ_ZONE,
     SH_RUN, TK_KM_LENGTH, TK_MP_BEST, TK_MP_BLANK, TK_MP_DISTANCE, TK_MP_END, TK_MP_LIMIT, TK_MP_PICK, TK_MP_STATS, TK_MP_TAKE, TK_MP_WHERE,
 )
 
@@ -49,6 +50,37 @@ def _given(mut r: TsRun, q: Request, k: Int, name: String) raises -> _Line:
     var at = r.array(x)
     r.check(at, x.count())
     return _Line(at, x.count(), 0, 0, 0)
+
+
+struct Form(ImplicitlyCopyable, Movable):
+    """How two windows are compared: `raw` 0 less their means and over their deviations, 1 as they are by the sum of squares, 2 by any
+    power; the word of the power and of its inverse after it."""
+    var raw: Int
+    var at: Int
+
+    def __init__(out self, mut r: TsRun, q: Request) raises:
+        var p = q.real(TF_POWER)
+        if q.whole(TP_LESS_MEANS) != 0:
+            if p != 2.0:
+                raise q.refused("p is read with normalize=False: normalized windows are compared by the euclidean distance, got p = "
+                                + String(p))
+            self.raw = 0
+        else:
+            if not (p >= 1.0) or isinf(p):
+                raise q.refused("p is a finite number of 1 or more, got " + String(p))
+            self.raw = 1 if p == 2.0 else 2
+        self.at = r.numbers([p, 1.0 / p])
+
+
+def formed[KIND: Int, BITS: Int = 0](mut r: TsRun, form: Form, count: Int, work: Int, a0: Int, a1: Int = 0, a2: Int = 0, a3: Int = 0,
+                                     a4: Int = 0, a5: Int = 0, a6: Int = 0) raises:
+    """A step in the windows' own form (tsml/profile_cells.mojo `raw_of`)."""
+    if form.raw == 0:
+        r.step[KIND, BITS](count, work, a0, a1, a2, a3, a4, a5, a6)
+    elif form.raw == 1:
+        r.step[KIND, BITS + 2](count, work, a0, a1, a2, a3, a4, a5, a6)
+    else:
+        r.step[KIND, BITS + 4](count, 50 * work, a0, a1, a2, a3, a4, a5, a6)
 
 
 def _windowed(mut r: TsRun, q: Request, x: _Line, m: Int, off: Int, name: String) raises -> _Line:
@@ -109,6 +141,8 @@ def stump(q: Request) raises -> Int:
     d[PQ_LEFT] = d[PQ_RIGHT] + a.windows
     d[PQ_RIGHT_AT] = r.filled_ints(2 * a.windows, NO_PLACE)
     d[PQ_LEFT_AT] = d[PQ_RIGHT_AT] + a.windows
+    var form = Form(r, q)
+    d[PQ_POWER] = form.at
     var s = r.table(d)
     var low = d[PQ_ZONE] if itself else 1 - a.windows
     var diagonals = b.windows - low
@@ -122,16 +156,16 @@ def stump(q: Request) raises -> Int:
                 var count = min(most, items - at)
                 if pass_ == 0:
                     if itself:
-                        r.step[TK_MP_BEST, 1](count, count * work, s, at, low, diagonals)
+                        formed[TK_MP_BEST, 1](r, form, count, count * work, s, at, low, diagonals)
                     else:
-                        r.step[TK_MP_BEST](count, count * work, s, at, low, diagonals)
+                        formed[TK_MP_BEST](r, form, count, count * work, s, at, low, diagonals)
                 elif itself:
-                    r.step[TK_MP_WHERE, 1](count, count * work, s, at, low, diagonals)
+                    formed[TK_MP_WHERE, 1](r, form, count, count * work, s, at, low, diagonals)
                 else:
-                    r.step[TK_MP_WHERE](count, count * work, s, at, low, diagonals)
+                    formed[TK_MP_WHERE](r, form, count, count * work, s, at, low, diagonals)
     var profile = r.m.take_words(a.windows)
     var places = r.m.take_ints(3 * a.windows)
-    r.step[TK_MP_END](a.windows, 20 * a.windows, s, profile, places, places + a.windows, places + 2 * a.windows)
+    formed[TK_MP_END](r, form, a.windows, 20 * a.windows, s, profile, places, places + a.windows, places + 2 * a.windows)
     var answers = Answers(r.lent)
     var shape: List[Int] = [a.windows]
     answers.put(r, String("P"), shape, profile)
@@ -152,11 +186,14 @@ def mass(q: Request) raises -> Int:
     var off = _middle(r, series)
     var t = _windowed(r, q, series, m, off, String("T"))
     var query = _windowed(r, q, given, m, off, String("Q"))
-    var own = r.m.take_words(2)
-    r.copied(query.means, own, 1)
-    r.copied(query.overs, own + 1, 1)
+    var form = Form(r, q)
+    var own = form.at
+    if form.raw == 0:
+        own = r.m.take_words(2)
+        r.copied(query.means, own, 1)
+        r.copied(query.overs, own + 1, 1)
     var made = r.m.take_words(t.windows)
-    r.step[TK_MP_DISTANCE](t.windows, 2 * t.windows * m, query.at, m, t.at, t.means, t.overs, own, made)
+    formed[TK_MP_DISTANCE](r, form, t.windows, 2 * t.windows * m, query.at, m, t.at, t.means, t.overs, own, made)
     var answers = Answers(r.lent)
     answers.put(r, String("distance_profile"), [t.windows], made)
     return answers.mint(r)
@@ -211,7 +248,8 @@ def motifs(q: Request) raises -> Int:
     var places = r.filled_ints(most * wide, -1)
     var found = 0
     var columns = 1
-    var own = r.m.take_words(2)
+    var form = Form(r, q)
+    var own = r.m.take_words(2) if form.raw == 0 else form.at
     var apart = r.m.take_words(windows)
     var value = r.m.take_words(_PICKS)
     var place = r.m.take_ints(_PICKS + 1)
@@ -222,9 +260,10 @@ def motifs(q: Request) raises -> Int:
         var candidate = r.read_ints(place + _PICKS, 1)[0]
         if candidate < 0:
             break
-        r.copied(t.means + candidate, own, 1)
-        r.copied(t.overs + candidate, own + 1, 1)
-        r.step[TK_MP_DISTANCE](windows, 2 * windows * m, t.at + candidate, m, t.at, t.means, t.overs, own, apart)
+        if form.raw == 0:
+            r.copied(t.means + candidate, own, 1)
+            r.copied(t.overs + candidate, own + 1, 1)
+        formed[TK_MP_DISTANCE](r, form, windows, 2 * windows * m, t.at + candidate, m, t.at, t.means, t.overs, own, apart)
         var limit = fixed if fixed >= 0 else _limit(r, apart, windows)
         var matches = 0
         while True:  # driver-loop: over the batches of picks

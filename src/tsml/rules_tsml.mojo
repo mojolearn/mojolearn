@@ -281,7 +281,63 @@ def _apart(mut s: RuleStatement, a: Int, b: Int, m: Int, known: Int) raises -> I
     return s.p.add(d, s.p.mul(s.p.sub(v, still), slope))
 
 
+def _compared(call: RuleCall, mut s: RuleStatement, a: Int, b: Int, m: Int, known: Int) raises -> Int:
+    """The distances of the rows of a and b, which are known, as the call compares windows: `_apart`, or with normalize=False the root of
+    order p of the sum S of |a - b|^p, which moves by known^(1 - p) / p times S and not at all at a distance of 0."""
+    if call.truth("normalize", True):
+        return _apart(s, a, b, m, known)
+    var p = call.real("p", 2.0)
+    var gap = s.p.abs(s.p.sub(a, b))
+    var sum = s.p.sum(gap if p == 1.0 else s.p.power(gap, Float32(p)), [1])
+    var still = s.hold(sum)
+    var d = s.hold(s.p.reshape(known, s.p.dims(sum)))
+    var some = s.p.compare(RULE_GT, d, s.p.number(d, Float32(0)))
+    var safe = s.p.pick(some, d, s.p.number(d, Float32(1)))
+    var slope = s.hold(s.p.scale(s.p.mul(some, s.p.power(safe, Float32(1.0 - p))), Float32(1.0 / p)))
+    return s.p.add(d, s.p.mul(s.p.sub(sum, still), slope))
+
+
+def _snipped(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """snippets: the pieces are T's own numbers at their places; the distances, where the parts are as long as a snippet, are `mass` of each
+    snippet against T, and an area the sum of the least of them so far. Which pieces are taken stands still between two jumps."""
+    if call.output != 0 and call.output != 2 and call.output != 4:
+        return -1
+    var t = s.arg(String("T"))
+    var m = call.whole("m", 0)
+    var starts = s.hold(s.others[0])
+    var k = s.p.dim(starts, 0)
+    var pieces = _windows(s, t, starts, m)
+    if call.output == 0:
+        return pieces
+    if call.at("s") >= 0 and call.whole("s", m) < m:
+        return -1
+    if call.at("s") < 0 and call.real("percentage", 1.0) * Float64(m) <= Float64(m - 1):
+        return -1
+    var wide = s.p.dim(t, 0) - m + 1
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    _own(call, String("normalize"), keys, values)
+    _own(call, String("p"), keys, values)
+    var made = -1
+    var least = -1
+    var parts = List[Int]()
+    for j in range(k):  # small-loop(the snippets)
+        var piece = s.p.reshape(s.p.narrow(pieces, 0, j, 1), [m])
+        var apart = s.call_with(String("tsml.mass"), [String("Q"), String("T")], [piece, t], keys, values, [wide])
+        if call.output == 4:
+            least = apart if j == 0 else s.least_of(least, apart)
+            parts.append(s.p.sum(least, [0]))
+        else:
+            parts.append(s.p.reshape(apart, [1, wide]))
+    made = s.p.join(parts, 0)
+    var answer = s.answer
+    stated_checked_by_size(s, made, answer)
+    return made
+
+
 def _profiled(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    if call.name == "tsml.snippets":
+        return _snipped(call, s)
     if call.output != 0:
         return -1
     if rule == _MASS:
@@ -290,7 +346,7 @@ def _profiled(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         var windows = s.p.dim(s.answer, 0)
         var t = _windows(s, s.arg(String("T")), _counting(s.p, windows), m)
         var known = s.answer
-        return _apart(s, t, s.p.reshape(query, [1, m]), m, known)
+        return _compared(call, s, t, s.p.reshape(query, [1, m]), m, known)
     var a = s.arg(String("T_A"))
     var b = s.arg(String("T_B"))
     var windows = s.p.dim(s.answer, 0)
@@ -300,7 +356,7 @@ def _profiled(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
     var places = s.most_of(s.others[0], s.p.number(s.others[0], Float32(0)))
     var right = _windows(s, b if b >= 0 else a, s.hold(places), m)
     var known = s.answer
-    return _apart(s, left, right, m, known)
+    return _compared(call, s, left, right, m, known)
 
 
 def _learned(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -336,7 +392,7 @@ def _repeated(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var left = _windows(s, t, s.p.line(first), m)
     var right = _windows(s, t, s.p.line(places), m)
     var known = s.p.line(s.answer)
-    return _apart(s, left, right, m, known)
+    return _compared(call, s, left, right, m, known)
 
 
 def _to_sets(call: RuleCall, mut s: RuleStatement, other: String, default: String) raises -> Int:
@@ -423,7 +479,7 @@ struct TsmlRules(RuleFamily):
             return _SHAPELET
         if name == "tsml.mass":
             return _MASS
-        if name == "tsml.stump":
+        if name == "tsml.stump" or name == "tsml.snippets":
             return _PROFILE
         if name == "tsml.learning_shapelets_predict_proba":
             return _LEARNED
@@ -463,6 +519,9 @@ struct TsmlRules(RuleFamily):
                           + "the gradient of soft_dtw in the costs")
         if name == "tsml.lb_envelope":
             return String(". Its rule serves a radius of at most 64")
+        if name == "tsml.snippets":
+            return String(". Its rule serves the snippets in T, and their distances and areas where the parts are as long as a snippet "
+                          + "(percentage=1); places, shares and stretches are counts")
         if name == "tsml.mini_rocket_transform":
             return String(". A share of places above a bias does not move between two jumps: multi_rocket_transform's means and "
                           + "rocket_transform's greatest sums move with X")
@@ -505,7 +564,10 @@ struct TsmlRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        if (rule == _PROFILE or rule == _NEAREST or rule == _MOTIFS or rule == _DISCORDS) and call.output == 0:  # (the places)
+        if call.name == "tsml.snippets":  # (the snippets' places)
+            outputs.append(STATED_WHOLE + 1)
+            dims.append([call.whole("k", 1)])
+        elif (rule == _PROFILE or rule == _NEAREST or rule == _MOTIFS or rule == _DISCORDS) and call.output == 0:  # (the places)
             outputs.append(STATED_WHOLE + 1)
             dims.append(call.out_shape.dims())
         elif rule == _LEARNT:

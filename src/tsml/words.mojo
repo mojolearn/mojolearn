@@ -183,7 +183,40 @@ comptime PQ_RIGHT = 10      # ints: the best correlation (ordered bits) after a 
 comptime PQ_LEFT = 11
 comptime PQ_RIGHT_AT = 12
 comptime PQ_LEFT_AT = 13
-comptime PQ_WORDS = 14
+comptime PQ_POWER = 14      # words: the power of the windows taken as they are, and its inverse
+comptime PQ_WORDS = 15
+
+# ---------------------------------------------------------------- chains and snippets (tsml/chain_cells.mojo)
+comptime TK_CH_CHECK = 144  # a window's neighbours before and after it are that, or a flag is raised
+comptime TK_CH_LINK = 145   # the window before this one in its chain, or itself
+comptime TK_CH_JUMP = 146   # that of twice the steps
+comptime TK_CH_ENDS = 147   # where a part of a list begins
+comptime TK_CH_LENGTH = 148  # a chain's length; bit 1: the begin and the length of the chain an int names
+comptime TK_CH_WALK = 149   # the chain that goes on from one window
+comptime TK_SN_CROSS = 150  # a diagonal of the distances of a piece's parts from all windows as long as they
+comptime TK_SN_DOWN = 151   # the least of them over the piece's parts
+comptime TK_SN_RUNS = 152   # the least so far in a run of a part's distances, from the run's begin and from its end
+comptime TK_SN_KTH = 153    # the distance of a piece to a window: one of the sorted least distances of the parts of both
+comptime TK_SN_AREA = 154   # a run of the area under the lesser of a piece's distances and the present ones
+comptime TK_SN_JOIN = 155   # the present ones with the chosen piece's
+comptime TK_SN_OWNER = 156  # the first snippet that is nearest to a window
+comptime TK_SN_COUNT = 157  # a run of the windows a snippet has
+comptime TK_SN_REGIME = 158  # the stretches of windows of one snippet: bits 0 a begin, 1 its key, 2 its row
+#: the description of a run of pieces
+comptime NQ_SERIES = 0      # words: the series; the windows of S times: their means and inverse deviations
+comptime NQ_MEANS = 1
+comptime NQ_OVERS = 2
+comptime NQ_M = 3           # a piece's length, a part's, the parts of a piece, the windows of S times and those of M
+comptime NQ_S = 4
+comptime NQ_U = 5
+comptime NQ_W = 6
+comptime NQ_N = 7
+comptime NQ_CELLS = 8       # words, (pieces in flight, U, W): the distances; the least so far of their runs
+comptime NQ_LEAST = 9
+comptime NQ_DOWN = 10       # words, (pieces in flight, W)
+comptime NQ_RANK = 11       # which of the sorted ones
+comptime NQ_POWER = 12
+comptime NQ_WORDS = 13
 
 # ---------------------------------------------------------------- series scaled and resampled, neighbours (tsml/series_cells.mojo)
 comptime TK_SC_STATS = 160  # a coordinate of a series: its mean and deviation (bit 1: its least and greatest)
