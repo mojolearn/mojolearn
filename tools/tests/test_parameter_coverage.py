@@ -38,7 +38,11 @@ MANIFEST = {
             {"name": "function", "outputs": [{"name": "outputs", "kind": "tensors"}],
              "params": [_param("function", "str", required=True), _param("arguments", "dict|None"), _param("positional", "list|None")]},
             {"name": "configure", "output": {"form": "self"}, "params": [_param("lr", "float", 0.1)]},
-            {"name": "step", "output": {"form": "self"}, "params": []}]}],
+            {"name": "step", "output": {"form": "self"}, "params": []}]},
+        {"name": "SGD", "family": "NN_OPTIM", "params": [
+            _param("params", "array|list|None", reading="held_arrays", delivered_by="bind_params")],
+         "methods": [{"name": "bind_params", "output": {"form": "none"}, "inputs": [], "arrays": [{"name": "params"}]},
+                     {"name": "step", "output": {"form": "none"}, "inputs": [], "arrays": [{"name": "grads"}]}]}],
     "functions": [
         {"path": "ot.emd", "module": "ot", "signature": [{"name": n} for n in ("a", "M", "numItermax", "log")],
          "params": [_param("numItermax", "int", 100000), _param("log", "bool", False), _param("reg", "float", None, default_number="inf"),
@@ -130,6 +134,14 @@ def test_a_value_set_and_never_run_is_not_given():
     assert _status(_found(_lane(made, fit_method="", calls=calls)), "Ridge", "alpha") == "covered"
     read = [{"on": -1, "method": "get_params:alpha", "digest": True}]
     assert _status(_found(_lane(made, fit_method="", calls=read)), "Ridge", "alpha") == "never"
+
+
+def test_the_arrays_an_object_keeps_are_given_by_the_method_that_binds_them():
+    def lane(*methods):
+        return ("V", {"name": "t", "verify": {"estimator": "SGD", "makes": [], "construct": [], "fit_method": "", "calls": [
+            {"on": -1, "method": m, "arrays": [{"key": a, "data": [1]}], "digest": True} for m, a in methods]}})
+    assert _status(_found(lane(("bind_params", "params"))), "SGD", "params") == "covered"
+    assert _status(_found(lane(("step", "grads"))), "SGD", "params") == "never"
 
 
 def test_a_grid_and_a_nested_member_are_the_members():

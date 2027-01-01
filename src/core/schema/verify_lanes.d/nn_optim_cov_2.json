@@ -16,7 +16,7 @@
    "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75, "eps": 1.0, "momentum": 0.5}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [1.25, 0.0], "atol": 1e-6}]},
 
@@ -47,7 +47,7 @@
    "note": "RMSprop(lr=0.5, alpha=0.75, eps=1), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; v = 0.25 g^2 = [1, 4], g / (sqrt(v) + 1) = [2 / 2, -4 / 3] (torch/optim/rmsprop.py), p = [1 - 0.5, -1 + 0.6666667] = [0.5, -0.3333333] to 1e-6. The second replica left out gives 0.8 for the first. Tamper: the first parameter.",
    "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75, "eps": 1.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "values": [{"key": "world_size", "kind": "int", "integer": 2}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
    "expect": [{"name": "params0", "values": [0.5, -0.3333333333], "atol": 1e-6}]},
 
   {"lane": "identity.cov.nn_optim.adagrad.set_state", "profile": "identity",
@@ -66,7 +66,7 @@
    "estimator": "Adagrad", "construct": {"lr": 0.5, "eps": 2.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [1.75, -0.6666666667], "atol": 1e-6}]},
 
@@ -97,7 +97,7 @@
    "note": "Adagrad(lr=0.5, eps=2), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; p - 0.5 g / (|g| + 2) (torch/optim/adagrad.py at step 1: sum = g^2) = [1 - 0.5 x 2 / 4, -1 + 0.5 x 4 / 6] = [0.75, -0.6666667] to 1e-6. The second replica left out gives 0.9 for the first. Tamper: the first parameter.",
    "estimator": "Adagrad", "construct": {"lr": 0.5, "eps": 2.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "values": [{"key": "world_size", "kind": "int", "integer": 2}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
    "expect": [{"name": "params0", "values": [0.75, -0.6666666667], "atol": 1e-6}]},
 
   {"lane": "identity.cov.nn_optim.lion.set_state", "profile": "identity",
@@ -116,7 +116,7 @@
    "estimator": "Lion", "construct": {"lr": 0.5, "betas": [0.5, 0.75]}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [-6.0, 8.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [-6.0, 8.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [1.0, 0.0], "atol": 0}]},
 
@@ -147,7 +147,7 @@
    "note": "Lion(lr=0.5, betas=(0.5, 0.75)), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [-3, 6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [-1, 2]; the step moves by lr sign(g) (Chen et al. 2023, Algorithm 2 with m = 0), p = [1 + 0.5, -1 - 0.5] = [1.5, -1.5], and leaves m = 0.25 g = [-0.25, 0.5], exact. The second replica left out turns both signs; the sum in place of the mean doubles m. Tamper: the first parameter.",
    "estimator": "Lion", "construct": {"lr": 0.5, "betas": [0.5, 0.75]}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-3.0, 6.0]}]}],
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "values": [{"key": "world_size", "kind": "int", "integer": 2}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-3.0, 6.0]}]}],
    "expect": [{"name": "params0", "values": [1.5, -1.5], "atol": 0}],
    "expect_attributes": [{"of": "exp_avg", "values": [-0.25, 0.5]}]},
 
@@ -167,7 +167,7 @@
    "estimator": "Adafactor", "construct": {"lr": 0.25, "beta2_decay": -1.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [1.5, -1.5], "atol": 1e-6}]},
 
@@ -199,6 +199,6 @@
    "note": "Adafactor(lr=0.25), one step_all_reduce on the vector p = [2, -2] over the replica gradients [1, -2] and [-3, 6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [-1, 2]; at step 1 the update is g / |g| = [-1, 1] and the rate 0.25 times the root mean square of p, 2 (torch/optim/_adafactor.py): p = [2 + 0.5, -2 - 0.5] = [2.5, -2.5] to 1e-6. The second replica left out turns both signs. Tamper: the first parameter.",
    "estimator": "Adafactor", "construct": {"lr": 0.25}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
-     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-3.0, 6.0]}]}],
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "values": [{"key": "world_size", "kind": "int", "integer": 2}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-3.0, 6.0]}]}],
    "expect": [{"name": "params0", "values": [2.5, -2.5], "atol": 1e-6}]}
  ]}

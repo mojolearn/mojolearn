@@ -1,4 +1,4 @@
-{"source": "lane w1031 (2026-12-29; the 24 rows lane w1015 left): join and leave of the twelve optimizers, beside a Coordinator that listens (\"peer\" with \"listens\": the Coordinator's run stands on a thread of its own while the test's calls bind the parameters, join, take one step_all_reduce and leave). The group is one worker of one replica, so the total the Coordinator sends back is the replica's own gradient (torch DistributedDataParallel's mean over a world of one) and the step is the optimizer's own step on it: the answers of the step_all_reduce tests of nn_optim_cov_1 to 4.json, whose replica gradients have that mean, worked by hand there and again here. X.join is judged by the parameters stepped with the total the join brought; X.leave by the steps it answers, one, and its second digested call is a step taken alone after it, which an optimizer still in the group could not take. WHAT THESE TESTS DO NOT PROVE: a join of two processes, whose replicas' gradients the Coordinator adds (one process that folds two shards would wait for its own device lock). The total over two replicas is judged in one process by the step_all_reduce tests and their multi-driver check; two processes joined to one Coordinator are run by the one-time cross-vendor test (core/multi_gpu_evidence.mojo, tools/ops/cross_vendor_once.sh), through a Worker and through a DistributedProgram, whose worker is the optimizers' (training/optimizer_cross_worker.mojo); no test joins two optimizers from two processes. Fault arms: cov-c5-group-total-negated and cov-c5-group-rounds-one-more (tools/identity_lanes/coverage_sabotage.tsv).",
+{"source": "lane w1031 (2026-12-29; the 24 rows lane w1015 left): join and leave of the twelve optimizers, beside a Coordinator that listens (\"peer\" with \"listens\": the Coordinator's run stands on a thread of its own while the test's calls bind the parameters, join, take one step_all_reduce and leave). The group is one worker of one replica, so the total the Coordinator sends back is the replica's own gradient (torch DistributedDataParallel's mean over a world of one) and the step is the optimizer's own step on it: the answers of the step_all_reduce tests of nn_optim_cov_1 to 4.json, whose replica gradients have that mean, worked by hand there and again here. X.join is judged by the parameters stepped with the total the join brought; X.leave by the steps it answers, one, and its second digested call is a step taken alone after it, which an optimizer still in the group could not take. connect_timeout=30 and timeout=90 are given to every join (lane w1346): how long a wait may take, which changes no answer. WHAT THESE TESTS DO NOT PROVE: a join of two processes, whose replicas' gradients the Coordinator adds (one process that folds two shards would wait for its own device lock). The total over two replicas is judged in one process by the step_all_reduce tests and their multi-driver check; two processes joined to one Coordinator are run by the one-time cross-vendor test (core/multi_gpu_evidence.mojo, tools/ops/cross_vendor_once.sh), through a Worker and through a DistributedProgram, whose worker is the optimizers' (training/optimizer_cross_worker.mojo); no test joins two optimizers from two processes. Fault arms: cov-c5-group-total-negated and cov-c5-group-rounds-one-more (tools/identity_lanes/coverage_sabotage.tsv).",
  "lanes": [
   {"lane": "identity.cov.nn_optim.sgd.join", "profile": "identity",
    "note": "SGD(lr=0.5) joined to a Coordinator, one step_all_reduce on p = [1, -1] with the gradient [2, -4]. By hand: p - lr g = [1 - 0.5 * 2, -1 + 0.5 * 4] = [0, 1], exact in binary. Tamper: the first parameter.",
@@ -7,7 +7,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.sgd.leave", "profile": "identity",
@@ -17,7 +17,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -29,7 +29,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.adam.leave", "profile": "identity",
@@ -39,7 +39,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -51,7 +51,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.adamw.leave", "profile": "identity",
@@ -61,7 +61,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -73,7 +73,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.rmsprop.leave", "profile": "identity",
@@ -83,7 +83,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -95,7 +95,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.adagrad.leave", "profile": "identity",
@@ -105,7 +105,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -118,7 +118,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-1.0, 2.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.lion.leave", "profile": "identity",
@@ -128,7 +128,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-1.0, 2.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-1.0, 2.0]}]}]},
@@ -140,7 +140,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-1.0, 2.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.adafactor.leave", "profile": "identity",
@@ -150,7 +150,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-1.0, 2.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [-1.0, 2.0]}]}]},
@@ -162,7 +162,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.lamb.leave", "profile": "identity",
@@ -172,7 +172,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -184,7 +184,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.adamax.leave", "profile": "identity",
@@ -194,7 +194,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -206,7 +206,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.nadam.leave", "profile": "identity",
@@ -216,7 +216,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -228,7 +228,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.radam.leave", "profile": "identity",
@@ -238,7 +238,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}]},
@@ -250,7 +250,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [4.0, -4.0]}]},
      {"method": "leave"}]},
   {"lane": "identity.cov.nn_optim.adadelta.leave", "profile": "identity",
@@ -260,7 +260,7 @@
    "peer": {"estimator": "Coordinator", "method": "run", "listens": true, "construct": {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0, "accept_timeout": 60.0}},
    "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}, {"key": "ranks", "kind": "int", "integer": 0}, {"key": "world_size", "kind": "int", "integer": 1}, {"key": "name", "kind": "str", "text": "verify"}, {"key": "connect_timeout", "kind": "float", "number": 30.0}, {"key": "timeout", "kind": "float", "number": 90.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
      {"method": "step_all_reduce", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [4.0, -4.0]}]},
      {"method": "leave", "digest": true},
      {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [4.0, -4.0]}]}]}

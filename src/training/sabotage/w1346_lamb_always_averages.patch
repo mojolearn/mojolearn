@@ -1,0 +1,10 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1647,5 +1647,5 @@
+         # the LAMB words (seq_optimizer_init): trust_clip, always_adapt, grad_averaging, bias_correction, has clip
+         slot.flags = ((1 if w.word(10, 0.0) != 0.0 else 0) | (2 if w.word(11, 0.0) != 0.0 else 0)
+-                      | (4 if w.word(7, 1.0) != 0.0 else 0) | (8 if w.word(2, 1.0) != 0.0 else 0)
++                      | 4 | (8 if w.word(2, 1.0) != 0.0 else 0)
+                       | (16 if clip_given else 0))
+     _seq_defaults_keep(slot)  # lane w667: torch's `defaults` of a sequence optimizer, once
