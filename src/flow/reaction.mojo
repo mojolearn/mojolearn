@@ -11,10 +11,11 @@ State: none."""
 from cde.request import Answers, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_s
+from flow.march import marched, marched_back
 from flow.mode_steps import FlowRight, ModeSteps, RateSum, rows_summed
 from flow.point_program import PointProgram, point_plan
 from flow.request import (
-    A_ARGS, A_FIELD, A_GRAD, A_RATE, A_VELOCITY, F_DT, Given, I_AXES, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, every_of,
+    A_ARGS, A_FIELD, A_GRAD, A_RATE, A_VELOCITY, F_DT, Given, I_METHOD, I_PROGRAM, I_WITH_RATE, answer_words, args_read, axes_of, every_of,
     grid_checked, landed, lengths, lent_words, positive, refuse_shape, steps_of,
 )
 from flow.transform import FlowGrid, Laid, Transforms, mode_wave, pairs_of
@@ -142,9 +143,7 @@ struct ReactionCall(Movable):
         self.rate = Given(a, q, A_RATE)
         self.args = Given(a, q, A_ARGS)
         self.velocity = Given(a, q, A_VELOCITY)
-        var axes = q[unsafe_offset=I_AXES]
-        if axes < 1 or axes > 3:
-            raise Error("ValueError: " + where + ": grid_axes must be 1, 2 or 3, got " + String(axes))
+        var axes = axes_of(q, where)
         var rank = len(self.field.shape)
         if rank < axes + 1:
             refuse_shape(self.field, "u0", String("the species' axis before the ") + String(axes) + " of the grid, (..., species, grid)", where)
@@ -219,7 +218,7 @@ def reaction_diffusion[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     var answers = Answers(there)
     var at = answers.place("u", call.field.shape)
     var run = ReactionRun[DEVICE](col, call, False, False)
-    var last = run.steps.forward(col, 0, call.steps, run.y, run.other)
+    var last = marched(run.steps, col, 0, call.steps, run.y, run.other)
     var words = answer_words(col, at, call.field.count, there)
     run.steps.right.passes.fields_of(col, last, call.members, call.species, words)
     landed(col, words, at, call.field.count, there)
@@ -246,7 +245,7 @@ def reaction_diffusion_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr
     var lam = col.rent(2 * call.field.count)
     var bar = lent_words(col, given)
     run.steps.right.passes.coefficients(col, bar, call.members, call.species, lam)
-    run.steps.backward(col, call.steps, every, run.y, run.other, lam)
+    marched_back(run.steps, col, call.steps, every, run.y, run.other, lam)
     var field_words = answer_words(col, field_at, call.field.count, there)
     run.steps.right.passes.fields_of(col, lam, call.members, call.species, field_words)
     landed(col, field_words, field_at, call.field.count, there)

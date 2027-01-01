@@ -5,10 +5,18 @@
 | `pde.navier_stokes_2d` | `w_t + u . grad w = nu lap w + g`, the vorticity of a plane flow | `pde.navier_stokes_2d_vjp` |
 | `pde.navier_stokes_3d` | `u_t + u . grad u = -grad p + nu lap u + f`, `div u = 0` | `pde.navier_stokes_3d_vjp` |
 | `pde.reaction_diffusion` | `u_s' = D_s lap u_s - c . grad u_s + R_s(t, u, args)` | `pde.reaction_diffusion_vjp` |
+| `pde.darcy` | `-div(k grad p) = s` | `pde.darcy_vjp` |
 
-Periodic boxes, float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
+float32, a batch a call. The unit is `flow`, the table `mojolearn.flow.functions.v1`.
 
-## One integrator
+## Darcy's flow and the box solver
+
+`src/flow/box_poisson.mojo` solves Poisson's equation on a box of cells outright, with periodic, open (the value 0) or closed (no flow) sides an axis: the
+library's Fourier passes between four cells that make them cosine and sine transforms. `src/flow/darcy.mojo` is conjugate gradients on finite volumes
+with harmonic means, preconditioned by it, so the iterations grow with the square root of the permeability's greatest over its least and not with the
+grid. Its gradient is one more solve.
+
+## One integrator for the periodic flows
 
 In Fourier space the diffusion is a number a mode, `z = -rate |k|^2 dt`, and a step of either method is four evaluations of the rest of the equation,
 N, added with weights that are functions of z. `src/flow/mode_table.mojo` makes the 14 weights of every mode once; `src/flow/mode_steps.mojo`
@@ -30,7 +38,7 @@ one, and the equation in space keeps the energy (and on two axes the enstrophy) 
 
 ## Gradients
 
-The exact derivative of the steps taken (`mode_steps.mojo` THE TRANSPOSE). Every `checkpoint_every`-th state is kept, by default every k-th with k the
+The exact derivative of the steps taken (`mode_steps.mojo` THE TRANSPOSE), walked back by `march.mojo`. Every `checkpoint_every`-th state is kept, by default every k-th with k the
 square root of the steps; those between are made again. The gradient in the viscosity reads a second table, the weights' slopes, and is not
 carried where it is not asked. In a recording Session every answer of the flows has its gradient, by one call of the transpose.
 
@@ -46,4 +54,5 @@ turbulent flow nearby starts part exponentially, and so do their gradients.
 
 ## Tests
 
-`src/core/schema/verify_lanes.d/pde_flow_s15.json`, closed forms worked by hand; fifteen faults in `src/flow/sabotage/`.
+`src/core/schema/verify_lanes.d/pde_*_s15.json`, closed forms worked by hand, and rows of `src/core/schema/property_tests.tsv` (the order from two
+sizes, the adjoint identity, Taylor remainders); the faults they must catch are in `src/flow/sabotage/`.

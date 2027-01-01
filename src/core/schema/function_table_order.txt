@@ -41,3 +41,5 @@ pde.navier_stokes_3d
 pde.navier_stokes_3d_vjp
 pde.reaction_diffusion
 pde.reaction_diffusion_vjp
+pde.darcy
+pde.darcy_vjp

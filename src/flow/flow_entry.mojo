@@ -4,19 +4,21 @@
 
   0 navier_stokes_2d, 1 navier_stokes_2d_vjp, 2 navier_stokes_3d, 3 navier_stokes_3d_vjp     flow/navier_entry.mojo
   4 reaction_diffusion, 5 reaction_diffusion_vjp                                             flow/reaction.mojo
+  6 darcy, 7 darcy_vjp                                                                       flow/darcy.mojo
 
 The column is chosen here, once: the host's cores, or the session's device. Python-free; no state."""
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_floats, f5_ints
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from flow.darcy import darcy, darcy_vjp
 from flow.navier_entry import navier_stokes, navier_stokes_vjp
 from flow.reaction import reaction_diffusion, reaction_diffusion_vjp
 from flow.request import FLOW_FN_ADDRESSES, FLOW_FN_FLOATS, FLOW_FN_INTS
 
 comptime FLOW_FN_ABI = "mojolearn.flow.functions.v1"
-comptime FLOW_FN_OPERATION_COUNT = 6  # one past the highest code
-comptime FLOW_FN_OPERATIONS = "0 navier_stokes_2d -;1 navier_stokes_2d_vjp -;2 navier_stokes_3d -;3 navier_stokes_3d_vjp -;4 reaction_diffusion -;5 reaction_diffusion_vjp -"
+comptime FLOW_FN_OPERATION_COUNT = 8  # one past the highest code
+comptime FLOW_FN_OPERATIONS = "0 navier_stokes_2d -;1 navier_stokes_2d_vjp -;2 navier_stokes_3d -;3 navier_stokes_3d_vjp -;4 reaction_diffusion -;5 reaction_diffusion_vjp -;6 darcy -;7 darcy_vjp -"
 
 
 def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -28,6 +30,10 @@ def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
         reaction_diffusion[DEVICE](a, q, f, result)
     elif operation == 5:
         reaction_diffusion_vjp[DEVICE](a, q, f, result)
+    elif operation == 6:
+        darcy[DEVICE](a, q, f, result)
+    elif operation == 7:
+        darcy_vjp[DEVICE](a, q, f, result)
     else:
         raise Error("RuntimeError: mojolearn flow entry: unknown operation " + String(operation))
 

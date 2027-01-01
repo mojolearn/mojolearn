@@ -246,7 +246,7 @@ def solver_row(name: String) -> SolverRow:
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 2, 2, True)
     if name == "pde.shallow_water" or name == "pde.spectral_burgers":
         return SolverRow(SOLVER_HOLDS_STEPS, SOLVER_DEFAULT_ALL, 1, 0, True)
-    if name == "pde.spectral_heat" or name == "pde.spectral_poisson":
+    if name == "pde.spectral_heat" or name == "pde.spectral_poisson" or name == "pde.darcy":
         return SolverRow(SOLVER_HOLDS_ANSWER, SOLVER_DEFAULT_ALL, 1, 0, False)
     if name == "sde.sdeint":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ALL, 1, 0, False)

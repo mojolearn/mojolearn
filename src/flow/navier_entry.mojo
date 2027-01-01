@@ -10,6 +10,7 @@ Once a call each, but for the steps. State: none."""
 from cde.request import Answers, joined, lead_of, same_shape
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count
 from flow.incompressible import Curl, Incompressible, Invariants, InvariantsBack, OfStream, Picked
+from flow.march import marched, marched_back
 from flow.mode_steps import ModeSteps, rows_summed
 from flow.point_program import PointProgram, point_plan
 from flow.request import (
@@ -150,7 +151,7 @@ def navier_stokes[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: I
     var energy = answers.place("energy", call.lead)
     var enstrophy = answers.place("enstrophy", call.lead)
     var run = FlowRun[DEVICE](col, call, False, False)
-    var last = run.steps.forward(col, 0, call.steps, run.y, run.other)
+    var last = marched(run.steps, col, 0, call.steps, run.y, run.other)
     var room = run.other if last == run.y else run.y
     var terms = col.rent(2 * m * n)
     col.cells[Invariants](2 * m * n, 12, call.grid.args(s3=Float32(1.0 / Float64(n))), StiffWords(a=terms, b=last))
@@ -218,7 +219,7 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
         col.cells[OfStream[False]](m * n, 12, call.grid.args(), StiffWords(a=more, b=room))  # (the transpose of the curl)
         col.cells[Laid[2]](words, 1, StiffArgs(), StiffWords(a=lam, b=lam, c=more))
     if by_energy.address != 0 or by_enstrophy.address != 0:  # (squares of the last state: the steps once more, before those with the transposes)
-        var last = run.steps.forward(col, 0, call.steps, run.y, run.other)
+        var last = marched(run.steps, col, 0, call.steps, run.y, run.other)
         var g = call.grid.args(s3=Float32(1.0 / Float64(n)))
         if by_energy.address != 0:
             var given = lent_words(col, by_energy)
@@ -228,7 +229,7 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
             col.cells[InvariantsBack[True]](m * axes * n, 12, g, StiffWords(a=lam, b=last, c=given))
         var start = lent_words(col, call.field)
         run.steps.right.stated(col, start, m, run.y)
-    run.steps.backward(col, call.steps, every, run.y, run.other, lam)
+    marched_back(run.steps, col, call.steps, every, run.y, run.other, lam)
     var field_words = answer_words(col, field_at, call.field.count, there)
     run.steps.right.stated_back(col, lam, m, field_words)
     landed(col, field_words, field_at, call.field.count, there)

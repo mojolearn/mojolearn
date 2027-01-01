@@ -47,6 +47,7 @@ comptime I_AXES = 87         # the grid's axes
 
 comptime F_DT = 0
 comptime F_LENGTH = 1
+comptime F_TOL = 2       # darcy's
 
 
 struct Given(Copyable, Movable):
@@ -138,6 +139,13 @@ def grid_checked(shape: List[Int], name: String, where: String) raises:
         points *= shape[k]
     if points > 1 << 27:
         raise Error("ValueError: " + where + ": the grid of " + name + " has more than 2**27 points")
+
+
+def axes_of(q: F5IntPtr, where: String) raises -> Int:
+    var axes = q[unsafe_offset=I_AXES]
+    if axes < 1 or axes > 3:
+        raise Error("ValueError: " + where + ": grid_axes must be 1, 2 or 3, got " + String(axes))
+    return axes
 
 
 def steps_of(q: F5IntPtr, where: String) raises -> Int:

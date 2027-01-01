@@ -16,7 +16,10 @@
       "diffusivity": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 73}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The diffusivity, >= 0: one number, or one for each species, (species,)."},
       "forcing": {"role": "field", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 74}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "What is added to the rate of the vorticity at every time, (ny, nx) for all members or of vorticity0's shape for each."},
       "args": {"role": "data", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 77}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "Numbers for forcing_program's inputs after the time and the place, (count,), or a row for each member of the batch, (..., count)."},
-      "velocity": {"role": "data", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 78}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "A velocity that carries every species, (grid_axes,), x first; None is at rest."}
+      "velocity": {"role": "data", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 78}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "A velocity that carries every species, (grid_axes,), x first; None is at rest."},
+      "grad_u": {"role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 75}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in reaction_diffusion's answer, its shape."},
+      "permeability": {"role": "field", "device_read": ["F32"], "dtype_pack": {"int": 72}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The permeability k of every cell, >= 0, (..., grid): grid_axes axes of the grid, those before them a batch. A cell of 0 lets nothing through and must have no source."},
+      "source": {"role": "field", "device_read": ["F32"], "dtype_pack": {"int": 74}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "What is put into every cell, a volume and a time, of the grid's shape for all members or of permeability's for each. With sides that nothing leaves by, its mean is left out."}
     },
     "params": {
       "dt": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.pde: dt must be a number, got bool", "TypeError: mojolearn.pde: dt must be a number, got str", "TypeError: mojolearn.pde: dt must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The time step, > 0. Diffusion sets no bound on it; what is advected does: dt times the greatest speed times the greatest wavenumber kept, pi times two thirds over a grid spacing, under about 2."},
@@ -29,6 +32,9 @@
       "checkpoint_every": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"82": -1}}, {"accept": "int", "words": {"82": "value"}}], "kind_texts": ["", "TypeError: mojolearn.pde: checkpoint_every must be an int or None, got float", "TypeError: mojolearn.pde: checkpoint_every must be an int or None, got bool", "TypeError: mojolearn.pde: checkpoint_every must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many steps apart the states are kept; those between are computed again. None is the least whole number whose square reaches steps (under nine steps every state is kept). The gradients are the same for every value."},
       "with_grad_viscosity": {"type": "truthy", "default": true, "pack": {"int": 85}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the gradient in the viscosity."},
       "with_grad_diffusivity": {"type": "truthy", "default": true, "pack": {"int": 85}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the gradient in the diffusivity."},
+      "tol": {"type": "number", "default": 1e-6, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.pde: tol must be a number, got bool", "TypeError: mojolearn.pde: tol must be a number, got str", "TypeError: mojolearn.pde: tol must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends for a member when the 2-norm of what is left of its source is this part of the source's, in [0, 1). float32 carries it to about 1e-7."},
+      "maxiter": {"type": "number", "integral_only": true, "default": 200, "pack": {"int": 80}, "kind_texts": ["", "TypeError: mojolearn.pde: maxiter must be an int, got float", "TypeError: mojolearn.pde: maxiter must be an int, got bool", "TypeError: mojolearn.pde: maxiter must be an int, got str", "TypeError: mojolearn.pde: maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most iterations, >= 1. What a member needs grows with the square root of its greatest permeability over its least, not with the grid: about 14 for a ratio of 4 and 1e-6."},
+      "boundary": {"type": "enum", "default": "dirichlet", "pack": {"int": 81}, "spellings": {"periodic": 0, "dirichlet": 1, "neumann": 2}, "enum_text": "ValueError: mojolearn.pde: boundary {repr} is not available: use 'dirichlet', 'neumann' or 'periodic'", "kind_texts": ["TypeError: mojolearn.pde: boundary must be a str, got int", "TypeError: mojolearn.pde: boundary must be a str, got float", "TypeError: mojolearn.pde: boundary must be a str, got bool", "", "TypeError: mojolearn.pde: boundary must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The box's sides: 'dirichlet', the pressure is 0 on them; 'neumann', nothing flows through them; 'periodic'. Without a side to leave by, the pressure answered has the mean 0."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
   },
@@ -118,9 +124,7 @@
       "signature": ["u0", "grad_u", "*", "diffusivity", "dt", "steps", "reaction", "args", "velocity", "grid_axes", "length", "method", "checkpoint_every", "with_grad_diffusivity", "device"],
       "entry": {"operation": 5},
       "aux_counts": [{"address": 8, "count": {"int": 84}}],
-      "arrays": ["u0",
-        {"name": "grad_u", "role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 75}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The gradient in reaction_diffusion's answer, its shape."},
-        "diffusivity", {"like": "args", "doc": "reaction_diffusion's args, (count,) or (..., count)."}, "velocity"],
+      "arrays": ["u0", "grad_u", "diffusivity", {"like": "args", "doc": "reaction_diffusion's args, (count,) or (..., count)."}, "velocity"],
       "params": ["dt", "steps", "reaction", "grid_axes", "length", "method", "checkpoint_every", "with_grad_diffusivity", "device"],
       "outputs": [
         {"name": "grad_u0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in u0, its shape."},
@@ -128,6 +132,33 @@
         {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With args: the gradient in them, of their shape."},
         {"name": "grad_velocity", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With a velocity: the gradient in it, (grid_axes,)."}],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "RK45", "text": "ValueError: mojolearn.pde: method 'RK45' is not available: use 'ETDRK4' or 'ARK324L2SA'"}, "verify_none": "Its reaction is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/pde_flow_s15.json reach it through a recorded reaction_diffusion."}
+    },
+    {
+      "name": "darcy",
+      "doc": "Darcy's flow through a medium whose permeability varies, -div(permeability grad p) = source on a box of cells of one, two or three axes, float32, by finite volumes: between two cells the harmonic mean of their permeabilities, so a layered medium is exact. The pressure p stands at the cells' middles. Solved by conjugate gradients preconditioned by the equation of a constant permeability, which is solved outright by sine, cosine or Fourier transforms, so the iterations needed depend on the contrast of the permeability and not on the grid. A batch of media is one call, a member's answer the same alone. In a recording Session the pressure is differentiable in permeability and source, by one more solve. One medium whose contrast is of many thousands is better served by sparse.linalg.multigrid_solve with the same matrix. Example: on four cells of a box of length 1 with the permeability 1 and the source 1 the pressure is (1/16, 1/8, 1/8, 1/16).",
+      "signature": ["permeability", "*", "source", "grid_axes", "length", "boundary", "tol", "maxiter", "device"],
+      "entry": {"operation": 6}, "keywords": ["darcy", "porous", "groundwater", "permeability", "elliptic", "diffusion", "conductivity"],
+      "aux_counts": [{"address": 8, "count": {"int": 84}}],
+      "arrays": ["permeability", "source"],
+      "params": [{"like": "grid_axes", "doc": "How many of permeability's last axes are the grid's: 1, 2 or 3."}, {"like": "length", "default": 1.0}, "boundary", "tol", "maxiter", "device"],
+      "outputs": [
+        {"name": "pressure", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The pressure in every cell, permeability's shape."},
+        {"name": "residual", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The 2-norm of what was left of the source over the source's, one number a member: at most tol, unless maxiter ended the iteration."}],
+      "conformance": {"refusal": {"param": "boundary", "kind": "str", "value": "robin", "text": "ValueError: mojolearn.pde: boundary 'robin' is not available: use 'dirichlet', 'neumann' or 'periodic'"}, "verify_none": "The verify tests of verify_lanes.d/pde_darcy_s15.json call it with media whose pressure is known."}
+    },
+    {
+      "name": "darcy_vjp",
+      "doc": "The gradient of a number in the permeability and the source, given its gradient in darcy's pressure, float32: by the implicit function, two solves of the same matrix. The arguments are darcy's with grad_pressure, of permeability's shape. Returns (grad_permeability, grad_source), each of its argument's shape, a source that the members share with the sum over them.",
+      "signature": ["permeability", "grad_pressure", "*", "source", "grid_axes", "length", "boundary", "tol", "maxiter", "device"],
+      "entry": {"operation": 7},
+      "aux_counts": [{"address": 8, "count": {"int": 84}}],
+      "arrays": ["permeability",
+        {"like": "grad_u", "name": "grad_pressure", "doc": "The gradient in darcy's pressure, permeability's shape."}, "source"],
+      "params": [{"like": "grid_axes", "doc": "How many of permeability's last axes are the grid's: 1, 2 or 3."}, {"like": "length", "default": 1.0}, "boundary", "tol", "maxiter", "device"],
+      "outputs": [
+        {"name": "grad_permeability", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in permeability, its shape."},
+        {"name": "grad_source", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in source, its shape."}],
+      "conformance": {"refusal": {"param": "boundary", "kind": "str", "value": "robin", "text": "ValueError: mojolearn.pde: boundary 'robin' is not available: use 'dirichlet', 'neumann' or 'periodic'"}, "verify_none": "The verify tests of verify_lanes.d/pde_darcy_s15.json call it with media whose derivative is known."}
     }
   ]
 }

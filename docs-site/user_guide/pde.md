@@ -14,6 +14,7 @@ on a periodic box.
 | Viscous Burgers, one dimension | `pde.spectral_burgers` (pseudo-spectral, dealiased) |
 | Incompressible Navier-Stokes, two and three dimensions | `pde.navier_stokes_2d`, `pde.navier_stokes_3d` (pseudo-spectral, dealiased, a batch of flows a call) |
 | Reaction, diffusion and advection of several species | `pde.reaction_diffusion` (the reaction a saved program) |
+| Darcy's flow through a medium of varying permeability | `pde.darcy` (finite volumes, preconditioned conjugate gradients, a batch of media a call) |
 
 ## One step of the heat equation
 

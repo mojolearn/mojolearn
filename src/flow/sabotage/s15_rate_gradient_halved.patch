@@ -1,0 +1,8 @@
+diff --git a/flow/mode_steps.mojo b/flow/mode_steps.mojo
+--- a/flow/mode_steps.mojo
++++ b/flow/mode_steps.mojo
+@@ -278,3 +278,3 @@
+         var sums = rows_summed(col, self.gained, rows, self.grid.points)
+-        var g = StiffArgs(i0=self.parts, i1=self.apart.i1, i2=self.apart.i2, i3=self.members, s0=Float32(1.0 / Float64(self.grid.points)))
++        var g = StiffArgs(i0=self.parts, i1=self.apart.i1, i2=self.apart.i2, i3=self.members, s0=Float32(0.5 / Float64(self.grid.points)))  # SABOTAGE s15-rate-gradient-halved
+         col.cells[RateSum](self.rates, rows, g, StiffWords(a=into, b=sums))

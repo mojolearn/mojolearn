@@ -6956,8 +6956,8 @@ pde.reaction_diffusion*	u0	must	len(u0) >= call.grid_axes + 1	flow/reaction.mojo
 pde.reaction_diffusion*	diffusivity	must	len(diffusivity) <= 1	flow/reaction.mojo	one number, or a number a species
 pde.reaction_diffusion*	velocity	shape	[=grid_axes]	flow/reaction.mojo	a number an axis of the grid, x first
 pde.reaction_diffusion*	args	must	len(args) >= 1	flow/request.mojo	the shape (count,), or a row for each member of the batch
-pde.reaction_diffusion*	grid_axes	minimum	1	flow/reaction.mojo	: grid_axes must be 1, 2 or 3, got
-pde.reaction_diffusion*	grid_axes	maximum	3	flow/reaction.mojo	: grid_axes must be 1, 2 or 3, got
+pde.reaction_diffusion*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.reaction_diffusion*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
 pde.reaction_diffusion	->u	shape_of	u0	flow/reaction.mojo	answers.place("u", call.field.shape)
 pde.reaction_diffusion_vjp	grad_u	must	grad_u == u0	flow/reaction.mojo	the shape of u0
 pde.reaction_diffusion_vjp	->grad_u0	shape_of	u0	flow/reaction.mojo	answers.place("grad_u0", call.field.shape)
@@ -6970,6 +6970,18 @@ pde.navier_stokes_*_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoin
 pde.reaction_diffusion*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
 pde.reaction_diffusion*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
 pde.reaction_diffusion_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.darcy*	permeability	must	len(permeability) >= call.grid_axes	flow/darcy.mojo	the grid's axes, and a batch's before them
+pde.darcy*	source	must	permeability[-len(source):] == source	flow/darcy.mojo	the grid's shape, or permeability's
+pde.darcy*	grid_axes	minimum	1	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.darcy*	grid_axes	maximum	3	flow/request.mojo	: grid_axes must be 1, 2 or 3, got
+pde.darcy*	tol	minimum	0	flow/darcy.mojo	: tol must be in [0, 1), got
+pde.darcy*	tol	exclusive_maximum	1	flow/darcy.mojo	: tol must be in [0, 1), got
+pde.darcy*	maxiter	minimum	1	flow/darcy.mojo	: maxiter must be >= 1, got
+pde.darcy	->pressure	shape_of	permeability	flow/darcy.mojo	answers.place("pressure", call.field.shape)
+pde.darcy	->residual	rule	permeability[:-call.grid_axes]	flow/darcy.mojo	answers.place("residual", call.lead)
+pde.darcy_vjp	grad_pressure	must	grad_pressure == permeability	flow/darcy.mojo	the shape of permeability
+pde.darcy_vjp	->grad_permeability	shape_of	permeability	flow/darcy.mojo	answers.place("grad_permeability", call.field.shape)
+pde.darcy_vjp	->grad_source	shape_of	source	flow/darcy.mojo	answers.place("grad_source", call.source.shape)
 # ---- mechanics: a state of n coordinates and as many momenta (or velocities), any axes before them; T times; w weights; s states, a row each
 mechanics.solve_hamiltonian*	y0	shape	[...,2 * n]	mechanics/solve_entry.mojo	: y0 must be the state at the first time, (..., 2 n), the coordinates and then as many momenta, got shape
 mechanics.hamiltonian_nn_solve*	y0	shape	[...,2 * n]	mechanics/solve_entry.mojo	: y0 must be the state at the first time, (..., 2 n), the coordinates and then as many momenta, got shape

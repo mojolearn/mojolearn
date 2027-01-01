@@ -11,15 +11,15 @@ cotangent of y+ and X_i that of stage Y_i, i = 3 .. 1,
 and the gradient in the rate is the sum over the modes of conj(X_m) (dE_m y + sum_j dA_mj N(Y_j)) / points. It is the exact derivative of the
 steps taken, no second equation.
 
-WHAT A BACKWARD KEEPS: every k-th state (autograd/solver_node.mojo `SolverStates`, the rule of pde's finite differences), and those of one segment
-at a time. A step's stages are made again beside its transpose, which reads them: two evaluations of N and one of its transpose a stage.
+The steps are walked by flow/march.mojo. A step's stages are made again beside its transpose, which reads them: two evaluations of N and one of its
+transpose a stage.
 
 CARE, a step: its four evaluations of N and four combinations; backward three more combinations and the transposes. No wait, no read-back, no
 allocation; the times go as launch arguments. State: none."""
-from autograd.solver_node import SOLVER_DEFAULT_ROOT, SolverStates, solver_keep
 from core.pinned_scalar import pk_a, pk_fma, pk_m
+from flow.march import MarchStep, copied
 from flow.mode_table import MODE_ARK, MODE_ETDRK4, MODE_ROWS, MODE_STAGES, ModeTable, mode_row, mode_time
-from flow.transform import FlowGrid, Laid
+from flow.transform import FlowGrid
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 comptime _RUN = 256
@@ -144,23 +144,46 @@ struct RateSum(StiffCell):
         a[unsafe_offset=u] = pk_m(g.s0, sum)
 
 
+struct RowSums(Movable):
+    """The sums of `rows` rows of `wide` numbers, in runs of 256 and the runs' sums so again: one order on every column. Its words are rented once, for
+    sums made again in a loop."""
+
+    var levels: List[Int]
+    var rows: Int
+    var wide: Int
+
+    def __init__[DEVICE: Bool](out self, mut col: StiffColumn[DEVICE], rows: Int, wide: Int) raises:
+        self.levels = List[Int]()
+        self.rows = rows
+        self.wide = wide
+        var n = wide
+        while True:  # driver-loop: over the levels of a sum
+            n = (n + _RUN - 1) // _RUN
+            self.levels.append(col.rent(rows * n))
+            if n == 1:
+                break
+
+    def of[DEVICE: Bool](self, mut col: StiffColumn[DEVICE], values: Int) raises -> Int:
+        """The address of the `rows` sums, which the next call writes over."""
+        var at = values
+        var n = self.wide
+        for level in range(len(self.levels)):  # driver-loop: over the levels of a sum
+            var runs = (n + _RUN - 1) // _RUN
+            col.cells[RunSum](self.rows * runs, _RUN, StiffArgs(n=n, i0=runs), StiffWords(a=self.levels[level], b=at))
+            at = self.levels[level]
+            n = runs
+        return at
+
+
 def rows_summed[DEVICE: Bool](mut col: StiffColumn[DEVICE], values: Int, rows: Int, wide: Int) raises -> Int:
-    """The sums of `rows` rows of `wide` numbers, in runs of 256 and the runs' sums so again: one order on every column. The address of `rows`
-    numbers. Once a call."""
-    var at = values
-    var n = wide
-    while True:  # driver-loop: over the levels of a sum
-        var runs = (n + _RUN - 1) // _RUN
-        var into = col.rent(rows * runs)
-        col.cells[RunSum](rows * runs, _RUN, StiffArgs(n=n, i0=runs), StiffWords(a=into, b=at))
-        at = into
-        n = runs
-        if n == 1:
-            return at
+    """`RowSums` once."""
+    return RowSums(col, rows, wide).of(col, values)
 
 
-struct ModeSteps[R: FlowRight & Movable & Deinitable](Movable):
+struct ModeSteps[R: FlowRight & Movable & Deinitable](MarchStep, Movable):
     """A run's states and its steps."""
+
+    comptime ON_DEVICE = Self.R.ON_DEVICE
 
     var right: Self.R
     var grid: FlowGrid
@@ -225,7 +248,7 @@ struct ModeSteps[R: FlowRight & Movable & Deinitable](Movable):
         """A stage's time, a whole step's count times dt and not a running sum."""
         return pk_m(pk_a(Float32(step), mode_time(self.method, stage)), self.dt)
 
-    def step(mut self, mut col: StiffColumn[Self.R.ON_DEVICE], step: Int, y: Int, new: Int) raises:
+    def step(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, new: Int) raises:
         """Step `step` from the state y into `new`; the stages' N are left in `rows`. new = 0: the stages alone, which its transpose reads."""
         self.right.value(col, self._time(step, 0), y, self.rows, 0 if new == 0 else -1)
         for i in range(1, MODE_STAGES):  # driver-loop: over the stages
@@ -234,44 +257,14 @@ struct ModeSteps[R: FlowRight & Movable & Deinitable](Movable):
         if new != 0:
             col.cells[StepSum](self.wide, 16, self._with(mode_row(MODE_STAGES), MODE_STAGES), StiffWords(a=new, b=y, c=self.rows, d=self.table))
 
-    def forward(mut self, mut col: StiffColumn[Self.R.ON_DEVICE], first: Int, count: Int, y: Int, other: Int) raises -> Int:
-        """`count` steps from the state y, step `first` the first; the address of the last state, y or `other`."""
-        var at = y
-        var next = other
-        for k in range(count):  # driver-loop: over the time steps
-            self.step(col, first + k, at, next)
-            swap(at, next)
-        return at
+    def words(self) -> Int:
+        return 2 * self.wide
 
-    def backward(mut self, mut col: StiffColumn[Self.R.ON_DEVICE], steps: Int, every: Int, y: Int, other: Int, lam: Int) raises:
-        """From the gradient `lam` in the state after `steps` steps from y to the one in y, in place. y and `other` are written over."""
-        var held = SolverStates(steps, solver_keep(steps, every, SOLVER_DEFAULT_ROOT), 1, 0, True)
-        var each = 8 * self.wide
-        var kept = col.rent(held.segments() * 2 * self.wide)
-        var window = col.rent(held.keep * 2 * self.wide) if held.keep > 1 else 0
-        var at = y
-        var next = other
-        for s in range(held.segments()):  # driver-loop: over the kept states
-            _copied(col, kept + s * each, at, self.wide)
-            if s + 1 < held.segments():
-                at = self.forward(col, s * held.keep, held.keep, at, next)
-                next = y if at == other else other
-        for back in range(held.segments()):  # driver-loop: over the segments, the last first
-            var s = held.segments() - 1 - back
-            var first = s * held.keep
-            var count = min(held.keep, steps - first)
-            if window != 0:
-                _copied(col, window, kept + s * each, self.wide)
-                for k in range(1, count):  # driver-loop: over the segment's steps
-                    self.step(col, first + k - 1, window + (k - 1) * each, window + k * each)
-            for k in range(count - 1, -1, -1):  # driver-loop: over the segment's steps, the last first
-                self._step_back(col, first + k, window + k * each if window != 0 else kept + s * each, lam)
-
-    def _step_back(mut self, mut col: StiffColumn[Self.R.ON_DEVICE], step: Int, y: Int, lam: Int) raises:
+    def step_back(mut self, mut col: StiffColumn[Self.ON_DEVICE], step: Int, y: Int, lam: Int) raises:
         """`lam`, the gradient in the state after step `step`, becomes the one in the state y before it."""
         self.step(col, step, y, 0)
         var each = 8 * self.wide
-        _copied(col, self.bars + MODE_STAGES * each, lam, self.wide)
+        copied(col, self.bars + MODE_STAGES * each, lam, 2 * self.wide)
         for i in range(MODE_STAGES - 1, -1, -1):  # driver-loop: over the stages, the last first
             col.cells[StageBack](self.wide, 16, self._with(i), StiffWords(a=self.back, c=self.bars, d=self.table))
             self.right.pulled(col, self._time(step, i), self.back, self.bars + i * each, i)
@@ -285,8 +278,3 @@ struct ModeSteps[R: FlowRight & Movable & Deinitable](Movable):
         var sums = rows_summed(col, self.gained, rows, self.grid.points)
         var g = StiffArgs(i0=self.parts, i1=self.apart.i1, i2=self.apart.i2, i3=self.members, s0=Float32(1.0 / Float64(self.grid.points)))
         col.cells[RateSum](self.rates, rows, g, StiffWords(a=into, b=sums))
-
-
-def _copied[DEVICE: Bool](mut col: StiffColumn[DEVICE], into: Int, src: Int, wide: Int) raises:
-    """`wide` complex numbers."""
-    col.cells[Laid[1]](2 * wide, 1, StiffArgs(), StiffWords(a=into, b=src))

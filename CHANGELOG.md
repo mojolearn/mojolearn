@@ -25,7 +25,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   They answer the fields, the energy and the enstrophy.
 - **`pde.reaction_diffusion`**: several species that react by a saved program, diffuse at their own rates and are carried by a velocity; without a
   reaction, the advection-diffusion equation.
-- Both take their diffusion exactly (`method='ETDRK4'`) or implicitly (`'ARK324L2SA'`), and carry the exact gradients of their steps in the fields at
+- **`pde.darcy`**: the pressure of a flow through a medium whose permeability varies, in one, two or three dimensions, a batch of media in one call; its
+  iterations depend on the contrast of the permeability and not on the grid. Differentiable in the permeability and the source.
+- The time-stepped ones take their diffusion exactly (`method='ETDRK4'`) or implicitly (`'ARK324L2SA'`), and carry the exact gradients of their steps in the fields at
   the start, the viscosity or the diffusivities, the forcing, `args` and the velocity, in a recording Session or by their `_vjp` functions.
 
 ### State estimation with ensembles and with your own models
