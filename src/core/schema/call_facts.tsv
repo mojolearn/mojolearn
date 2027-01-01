@@ -1332,6 +1332,39 @@ neuralops.deeponet_backward	->branch_weights	undecided	an array for each layer, 
 neuralops.deeponet_backward	->branch_biases	undecided	an array for each layer, of its biases' shape	neuralops/fn_entry.mojo	var dbb = _grad_list(a, c, "branch_biases", bdims, False)
 neuralops.deeponet_backward	->trunk_weights	undecided	an array for each layer, of its weights' shape	neuralops/fn_entry.mojo	var dtw = _grad_list(a, c, "trunk_weights", tdims, True)
 neuralops.deeponet_backward	->trunk_biases	undecided	an array for each layer, of its biases' shape	neuralops/fn_entry.mojo	var dtb = _grad_list(a, c, "trunk_biases", tdims, False)
+# ---- neuralops.network_*: points of a number of coordinates, w weights, c coefficients; an operator's f functions at its sensors
+neuralops.network_*	layer_sizes	shape	[layers]	autograd/network_fit.mojo	layer_sizes must hold the coordinates, the hidden layers' widths and the outputs
+neuralops.network_*	branch_sizes	shape	[branch_layers]	autograd/network_fit.mojo	branch_sizes must hold the sensors, the hidden layers' widths and the last width
+neuralops.network_*	derivatives	shape	[k] or [k,order]	autograd/network_fit.mojo	derivatives must have shape (derivatives,) or (derivatives, order), got
+neuralops.network_*	weights	shape	[w]	autograd/network_fit.mojo	weights must hold the network's
+neuralops.network_*	x	shape	[points,coordinates]	autograd/network_fit.mojo	_matrix(x, plan.coordinates(), "x", "(points, "
+neuralops.network_*	functions	shape	[f,sensors]	autograd/network_fit.mojo	functions, (functions, sensors), is given with branch_sizes and not without
+neuralops.network_init	coefficients	shape	[c]	autograd/network_fit.mojo	plan.coefficients = given.count() if given.given() else 0
+neuralops.network_init	->weights	shape	[w]	autograd/network_fit.mojo	var address = fields.alloc(0, [total])
+neuralops.network_init	->losses	shape	[0]	autograd/network_fit.mojo	_ = fields.alloc(1, [0])
+neuralops.network_init	->collocation	shape	[0,coordinates]	autograd/network_fit.mojo	_ = fields.alloc(2, [0, plan.coordinates()])
+neuralops.network_init	->coefficients	shape	[c]	autograd/network_fit.mojo	var found = fields.alloc(3, [plan.coefficients])
+neuralops.network_fit	y	shape	[points] or [points,outputs] or [f,points]	autograd/network_fit.mojo	y must have shape (points, outputs) = (
+neuralops.network_fit	sample_weight	shape	[points]	autograd/network_fit.mojo	sample_weight must hold a number for each of the
+neuralops.network_fit	y_derivative	shape	[points]	autograd/network_fit.mojo	y_derivative must hold a number for each of the
+neuralops.network_fit	lower	shape	[coordinates]	autograd/network_fit.mojo	lower and upper must hold a number for each of the
+neuralops.network_fit	upper	shape	[coordinates]	autograd/network_fit.mojo	lower and upper must hold a number for each of the
+neuralops.network_fit	collocation	shape	[start,coordinates]	autograd/network_fit.mojo	_matrix(start, plan.coordinates(), "collocation", "(points, "
+neuralops.network_fit	->weights	shape	[w]	autograd/network_fit.mojo	answers.alloc(fields, 0, [total])
+neuralops.network_fit	->losses	shape	[=epochs]	autograd/network_fit.mojo	fields.alloc(1, [epochs])
+neuralops.network_fit	->collocation	shape	[all_points,coordinates]	autograd/network_fit.mojo	answers.alloc(fields, 2, [n_points, plan.coordinates()])
+neuralops.network_fit	->coefficients	shape	[coefficients]	autograd/network_fit.mojo	answers.alloc(fields, 3, [plan.coefficients])
+neuralops.network_fit	epochs	minimum	1	autograd/network_fit.mojo	epochs must be at least 1, got
+neuralops.network_fit	batch_size	minimum	1	autograd/network_fit.mojo	batch_size must be None or at least 1, got
+neuralops.network_fit	refine_every	minimum	0	autograd/network_fit.mojo	refine_every must be 0, for none, or at least 1, got
+neuralops.network_fit	learning_rate	exclusive_minimum	0	autograd/network_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.network_fit	residual_weight	minimum	0	autograd/network_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.network_fit	condition_weight	minimum	0	autograd/network_fit.mojo	learning_rate must be positive, residual_weight and condition_weight not negative, all finite
+neuralops.network_evaluate	->out	undecided	(points, outputs), with branch_sizes (functions, points); a residual's columns are its program's	autograd/network_fit.mojo	answers.alloc(fields, 0, [shape.d[0], shape.d[1]])
+neuralops.network_evaluate_backward	grad_out	undecided	the shape of network_evaluate's answer, which a residual's program decides	autograd/network_fit.mojo	grad_out has the shape of network_evaluate's answer, (
+neuralops.network_evaluate_backward	->grad_weights	shape_of	weights	autograd/network_fit.mojo	answers.alloc(fields, 0, [weights.dims[0]])
+neuralops.network_evaluate_backward	->grad_x	shape_of	x	autograd/network_fit.mojo	answers.alloc(fields, 1, x.dims)
+neuralops.network_evaluate_backward	->grad_functions	shape_of	functions	autograd/network_fit.mojo	answers.alloc(fields, 2, given.dims)
 # ---- signal (src/signal/fn_entry.mojo): x has any axes; an answer has x's with the one named axis as long as the call makes it
 signal.lfilter	b	shape	[] or [nb]	signal/fn_entry.mojo	 must be one-dimensional, got shape
 signal.lfilter	a	shape	[] or [na]	signal/fn_entry.mojo	 must be one-dimensional, got shape

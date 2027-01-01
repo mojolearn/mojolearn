@@ -1,0 +1,10 @@
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -519,6 +519,6 @@
+                     continue
+                 var part = _op2(s, OPS_MUL, there.value if j == 0 else there.derivatives[j - 1], at.of[j])
+                 c = part if c == 0 else _op2(s, OPS_ADD, c, part)
+-        var second = _mean_square(s, _op2(s, OPS_SUB, c, y), at.weight, condition_weight)
++        var second = _mean_square(s, _op2(s, OPS_SUB, c, y), 0, condition_weight)  # SABOTAGE S7-network-sample-weight-dropped
+         loss = second if loss == 0 else _op2(s, OPS_ADD, loss, second)
+         made.temps.extend(there.temps.copy())

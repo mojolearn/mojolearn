@@ -138,6 +138,9 @@ comptime NNRT_ENTRY_MAMBA_DECODE = 30
 #: its two once at its open and holds them
 comptime NNRT_ENTRY_MAMBA_DECODE_STEP = 31
 comptime NNRT_ENTRY_MAMBA_DECODE_RUN = 34
+#: lane S7 (2027-01-01): autograd/network_fit.mojo `network_fn_entry_v1` (`mojolearn.neuralops.network.v1`: PINN and DeepONet; both
+#: columns; unit nnprogfit, which holds the training loop it calls)
+comptime NNRT_ENTRY_NETWORK_FN = 37
 #: The split form's shared slot holds a list of this length: a change of it moves that slot's name and version
 #: (capi/split/front/autograd/seam_nnrt_entries.mojo SplitNnrtEntries)
-comptime NNRT_ENTRY_COUNT = 37
+comptime NNRT_ENTRY_COUNT = 38

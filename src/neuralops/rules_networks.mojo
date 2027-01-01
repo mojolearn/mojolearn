@@ -17,6 +17,9 @@ that is, the layer and its backward themselves: gcn_conv, sage_conv and the spec
 
 ITS OWN GRADIENT: mpnn has mpnn_backward, a part of whose answer is a parameter's.
 
+A NETWORK'S ANSWER OR ITS EQUATION'S RESIDUAL (lane S7): network_evaluate by network_evaluate_backward, its arguments handed on as
+they were written (the residual's program among them).
+
 BY ITS FORMULA (autograd/function_rule_state.mojo): deeponet. A ReLU at 0 has the slope 0, as the function's own.
 
 NOT SERVED, in words: gat_conv_backward, gin_conv_backward, mpnn_backward, deeponet_backward, whose layers are not linear: their
@@ -26,11 +29,14 @@ CARE: a `find` is a pass over a short table, once per function node per session;
 loops are over a layer's arrays. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_calls import _bent, _dense, _marks, _settings, rule_reads_all
 from autograd.function_rule_companion import rule_companion
-from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from autograd.function_rule_state import RuleStatement, stated_checked_by_size
 from autograd.rule_text import rule_cut, rule_row
+from core.native_json_value import JsonDoc
+from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
 
 comptime NEURALOPS_LAYER = 22001
+comptime NEURALOPS_NETWORK = 24000
 comptime NEURALOPS_DEEPONET = 22003
 comptime NEURALOPS_MPNN = 22004
 comptime NEURALOPS_FORWARD = 22005
@@ -66,6 +72,8 @@ def neuralops_find(name: String) raises -> Int:
         return NEURALOPS_MPNN
     if name == "neuralops.deeponet":
         return NEURALOPS_DEEPONET
+    if name == "neuralops.network_evaluate":
+        return NEURALOPS_NETWORK
     var row = String("")
     if rule_row(FORWARDS, name, row) >= 0:
         return NEURALOPS_FORWARD
@@ -82,6 +90,11 @@ def neuralops_words(name: String) raises -> String:
         return String(". Its rule serves its parameters, params.<state_dict name>")
     if name == "neuralops.deeponet":
         return String(". Its rule serves u, y, the four lists of arrays and the bias")
+    if name == "neuralops.network_evaluate":
+        return String(". Its rule serves weights, which must be a tensor of the session, x and functions; the sizes and the derivatives are "
+                      + "whole numbers")
+    if name == "neuralops.network_evaluate_backward":
+        return String(". It is itself a gradient, and a second derivative is not offered")
     if neuralops_find(name) == NEURALOPS_LAYER:
         return String(". Its rule serves the incoming gradient, x and the weights, not an edge's weight")
     return String("")
@@ -100,6 +113,36 @@ def neuralops_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if rule == NEURALOPS_LAYER:
         return _layer(call, r)
     return call.output == 0 and _mpnn(call, r)
+
+
+# ------------------------------------------------------------------ a network's answer, or its equation's residual
+
+
+def network_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    """neuralops.network_evaluate by one call of network_evaluate_backward, which answers the gradients in weights, x and functions in that
+    order."""
+    var smooth: List[String] = [String("weights"), String("x"), String("functions")]
+    if call.complex or call.output != 0 or not rule_named_only(call, smooth) or call.array("weights") < 0:
+        return False
+    var kept = List[Int]()
+    var members = String("")
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0 or not rule_handed(call, r, doc, root, List[String](), List[String](), False, kept, members):
+        return False
+    members += rule_mark(String("grad_out"), len(kept))
+    kept.append(r.gradient())
+    var called = -1
+    for k in range(len(smooth)):  # small-loop(the three arguments with a gradient)
+        var i = call.array(smooth[k])
+        if k == 0:
+            called = r.backward.call(String("neuralops.network_evaluate_backward"), kept, members, call.in_shapes[i].dims())
+            if r.wants(i):
+                r.give(i, called)
+        elif i >= 0 and r.wants(i):
+            var one = r.backward.output(called, k, call.in_shapes[i].dims())
+            r.give(i, one)
+    return True
 
 
 # ------------------------------------------------------------------ a linear layer's backward

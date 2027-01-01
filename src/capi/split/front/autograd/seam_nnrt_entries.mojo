@@ -19,7 +19,8 @@ Each getter below names the unit that holds its entry, and only that unit answer
                                             optimizers, the nn2b function table
   nnrt     (capi/split/unit_nnrt.mojo)      the session member entry, gradcheck, seal
   nnprogram, nnprogfit, nnowned             the session member's parts (audit w981a: autograd/session_parts.mojo): a
-                                            Program's methods, its fits, the owned programs
+                                            Program's methods, its fits (with them the function table of PINN and
+                                            DeepONet, which train by the same loop), the owned programs
   nnblocks (capi/split/unit_nnblocks.mojo)  the block layers' tables a neural block and a CausalLM hold (audit w981a:
                                             mamba/nn_block_entries.mojo)
   nnimport (capi/split/unit_nnimport.mojo)  the nn2b2 import, the HF catalog verification and model_verify tables
@@ -46,7 +47,7 @@ from core.seam_ids_nnrt import (
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,
     NNRT_ENTRY_SESSION_MEMBER, NNRT_ENTRY_NN1_GRADCHECK, NNRT_ENTRY_NN1_SEAL, NNRT_ENTRY_MODEL_VERIFY,
-    NNRT_ENTRY_SEQ_MEMBER_STORE, NNRT_ENTRY_COUNT,
+    NNRT_ENTRY_SEQ_MEMBER_STORE, NNRT_ENTRY_NETWORK_FN, NNRT_ENTRY_COUNT,
 )
 
 
@@ -64,10 +65,10 @@ struct SplitNnrtEntries(Defaultable, Movable):
         self.entries = List[Int64](length=SPLIT_SECTIONS * NNRT_ENTRY_COUNT, fill=Int64(0))
 
 
-# V3 (lane w1083): the list's length is NNRT_ENTRY_COUNT's, which grew from 30 to 37 (V2, audit w981a: from 19 to 30). The
+# V4 (lane S7): the list's length is NNRT_ENTRY_COUNT's, which grew from 37 to 38 (V3, lane w1083: from 30 to 37). The
 # slot is found by its name by every library of the process, so an older library's shorter list must never be the one
 # read here
-comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV3", 3]
+comptime _ENTRIES = SharedSlot[SplitNnrtEntries, "MojolearnSplitNnrtEntriesV4", 4]
 
 
 def _nnrt_entry(unit: Int, which: Int) raises -> NativeDescriptorCall:
@@ -221,6 +222,10 @@ def nnrt_entry_nn1_gradcheck() raises -> NativeDescriptorCall:
 
 def nnrt_entry_nn1_seal() raises -> NativeDescriptorCall:
     return _nnrt_entry(SPLIT_UNIT_NNRT, NNRT_ENTRY_NN1_SEAL)
+
+
+def nnrt_entry_network_fn() raises -> NativeDescriptorCall:
+    return _nnrt_entry(SPLIT_UNIT_NNPROGFIT, NNRT_ENTRY_NETWORK_FN)
 
 
 def nnrt_entry_model_verify() raises -> NativeDescriptorCall:

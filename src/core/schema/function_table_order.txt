@@ -5,3 +5,7 @@
 base 5540
 neuralops.spectral_conv3d
 neuralops.spectral_conv3d_backward
+neuralops.network_init
+neuralops.network_fit
+neuralops.network_evaluate
+neuralops.network_evaluate_backward

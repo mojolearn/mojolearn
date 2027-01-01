@@ -1,0 +1,10 @@
+--- a/autograd/network_fit.mojo
++++ b/autograd/network_fit.mojo
+@@ -543,6 +543,6 @@
+     var squares: List[Int] = [network_square(s, r)]
+     var over: List[Int] = [0 if plan.operator() else 1]
+     var scores: List[Int] = [s.op(OPS_SUM, squares, over, List[Float32]())]
+-    var largest: List[Int] = [count, 1 if plan.operator() else 0, 1]
++    var largest: List[Int] = [count, 1 if plan.operator() else 0, 0]  # SABOTAGE S7-network-refines-smallest
+     var ids = s.op(OPS_TOPK_INDICES, scores, largest, List[Float32]())
+     var picked: List[Int] = [pool, ids]
