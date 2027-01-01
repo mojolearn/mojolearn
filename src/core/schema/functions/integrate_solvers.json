@@ -119,8 +119,8 @@
       "signature": ["t_old", "t", "*", "device"], "python_required": [], "takes_estimator": false,
       "entry": {"operation": 21},
       "arrays": [
-        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The solver's t_old."},
-        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The solver's t."}],
+        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The solver's t_old, one number, read on the host."},
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The solver's t, one number, read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "t_old", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The step's first time."}, {"name": "t", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The time it reached."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -133,9 +133,9 @@
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
       "dims": {"sr": {"int": 67}, "sc": {"int": 68}},
       "arrays": [
-        {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The time, or the times, (m,)."},
+        {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The time, or the times, (m,), read on the host."},
         "t0", {"like": "y", "dtype_pack": {"int": 73}}, "t_bound", {"like": "words", "dtype_pack": {"int": 84}}, "counts",
-        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 64}, "doc": "Where the step began."}, {"like": "args", "dtype_pack": {"int": 85}}, "jac_sparsity"],
+        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 64}, "doc": "Where the step began, one number, read on the host."}, {"like": "args", "dtype_pack": {"int": 85}}, "jac_sparsity"],
       "params": ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
     }
