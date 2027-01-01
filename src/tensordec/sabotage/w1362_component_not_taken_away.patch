@@ -1,6 +1,6 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -648,3 +648,3 @@
+@@ -756,3 +756,3 @@
              var part = tn_cp_whole(kit, same, weight, who)
 -            left = kit.ew(OP_SUB, left, part)
 +            _ = part  # SABOTAGE w1362-component-not-taken-away: every component is looked for in the whole tensor

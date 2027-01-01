@@ -19,13 +19,23 @@ from gemm.linalg_fn_entry import _kit, _svd_flip, _svd_own
 from interpolative.norm_estimate import _seen
 from tensordec.cp import cp_kept, cp_lent
 from tensordec.steps import (
-    TnArray, tn_count, tn_first, tn_fits, tn_folded, tn_length, tn_permuted, tn_refused, tn_unfolded,
+    TN_TRUNCATED, TnArray, tn_count, tn_first, tn_fits, tn_folded, tn_length, tn_permuted, tn_refused, tn_right, tn_unfolded,
 )
 from x_decomp.cells import OP_FMA, OP_MAX, OP_SOFT
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_ADDS, OP_AXPY, OP_MUL, OP_SCALE, OP_SUB
 
 #: the iterations of rpca_fit between two looks at its distances
 comptime RP_LOOK = 8
+
+
+struct TrWay(ImplicitlyCopyable, Movable):
+    """How a split's singular vectors are found (steps.mojo `tn_right`), and the seed of the numbers a range is drawn by."""
+    var svd: Int
+    var seed: UInt64
+
+    def __init__(out self, svd: Int, seed: UInt64):
+        self.svd = svd
+        self.seed = seed
 
 
 struct TrMade(Movable):
@@ -38,10 +48,16 @@ struct TrMade(Movable):
         self.ranks = ranks^
 
 
-def _split(mut kit: LinKit, x: Int, k: Int, mut rest: Int) raises -> Int:
-    """x ~ U R at rank k: U (rows, k) answered, R = S V' (k, cols)."""
+def _split(mut kit: LinKit, x: Int, k: Int, by: TrWay, place: Int, mut rest: Int) raises -> Int:
+    """x ~ U R at rank k: U (rows, k) answered, R = S V' (k, cols). By the other two ways R = U' x, the same. `place`: of the split, whose drawn
+    columns are its own."""
     var rows = kit.r(x)
     var cols = kit.c(x)
+    if by.svd != TN_TRUNCATED:
+        var turned = kit.transpose(x)
+        var found = tn_right(kit, turned, k, by.svd, by.seed, place)
+        rest = kit.mm(found, x, ta=True)
+        return found
     var u = 0
     var s = 0
     var vt = 0
@@ -54,7 +70,7 @@ def _split(mut kit: LinKit, x: Int, k: Int, mut rest: Int) raises -> Int:
     return tn_first(kit, u, k)
 
 
-def tt_fit(a: MxIntPtr, x: TnArray, order: List[Int], dims: List[Int], ranks: List[Int]) raises -> TrMade:
+def tt_fit(a: MxIntPtr, x: TnArray, order: List[Int], dims: List[Int], ranks: List[Int], by: TrWay) raises -> TrMade:
     """The train of x with its axes in `order`, as a tensor of extents `dims` (tensor_train_matrix: the axes in pairs, `dims` their
     products). ranks: N + 1, the ends 1; a rank larger than a split has is that one's."""
     var kit = _kit(a)
@@ -64,14 +80,14 @@ def tt_fit(a: MxIntPtr, x: TnArray, order: List[Int], dims: List[Int], ranks: Li
         var left = tn_permuted(kit, given, x.dims, order, 1, all)
         var cores = List[Planar]()
         var made: List[Int] = [1]
-        _train(kit, left, dims, ranks, 0, 1, cores, made)
+        _train(kit, left, dims, ranks, 0, 1, by, cores, made)
         return TrMade(cores^, made^)
     finally:
         kit.close()
 
 
-def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int], first: Int, end: Int, mut cores: List[Planar],
-           mut made: List[Int]) raises:
+def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int], first: Int, end: Int, by: TrWay,
+           mut cores: List[Planar], mut made: List[Int]) raises:
     """The cores of the modes from `first` on, and the rank behind each, added to those there are; x begins with the last rank of `made`
     and ends with the rank `end`."""
     var n = len(dims)
@@ -83,7 +99,7 @@ def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int], first: In
         var flat = kit.reshape(left, rows, cols)
         var next = min(ranks[k + 1], min(rows, cols))
         var rest = 0
-        var u = _split(kit, flat, next, rest)
+        var u = _split(kit, flat, next, by, k, rest)
         cores.append(cp_kept(kit, u))
         made.append(next)
         left = rest
@@ -93,7 +109,7 @@ def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int], first: In
     made.append(end)
 
 
-def tr_fit(a: MxIntPtr, x: TnArray, ranks: List[Int], mode: Int, who: String) raises -> TrMade:
+def tr_fit(a: MxIntPtr, x: TnArray, ranks: List[Int], mode: Int, by: TrWay, who: String) raises -> TrMade:
     """The ring of x; ranks: N + 1, the two ends equal. mode: the one that is split first, where the rank in front of it and the one
     behind it must fit into it together."""
     var n = len(x.dims)
@@ -117,7 +133,7 @@ def tr_fit(a: MxIntPtr, x: TnArray, ranks: List[Int], mode: Int, who: String) ra
                 + String(both) + " singular vectors of an unfolding that has " + String(min(dims[0], all // dims[0]))
                 + ": take smaller ones, or another mode")
         var rest = 0
-        var u = _split(kit, turned, both, rest)  # (I, r0 r1)
+        var u = _split(kit, turned, both, by, 0, rest)  # (I, r0 r1)
         var blocks: List[Int] = [dims[0], at[0], at[1]]
         var first_back: List[Int] = [1, 0, 2]
         var cores = List[Planar]()
@@ -129,7 +145,7 @@ def tr_fit(a: MxIntPtr, x: TnArray, ranks: List[Int], mode: Int, who: String) ra
         var round: List[Int] = [1, 2, 0]
         var left = tn_permuted(kit, rest, ends, round, at[1], wide * at[0])
         var made: List[Int] = [at[0], at[1]]
-        _train(kit, left, dims, at, 1, at[0], cores, made)
+        _train(kit, left, dims, at, 1, at[0], by, cores, made)
         if mode == 0:
             return TrMade(cores^, made^)
         # back to the order of the modes

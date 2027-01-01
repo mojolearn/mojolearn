@@ -59,7 +59,7 @@ def walk_acted[KIND: Int](w: RW, y: RW, e: Int, place: Int, before: Int, even: B
     var na = fw(w, F_NA)
     rl_copied(seen, no, row)
     if even:
-        evenly(w, RS_ACT, e, place, chosen)
+        evenly[KIND](w, RS_ACT, RS_GAUSS, e, place, chosen)
     else:
         drawn[KIND](w, y, RS_ACT, RS_GAUSS, e, place, rl_epsilon(w, before), chosen)
         comptime if on_policy[KIND]():

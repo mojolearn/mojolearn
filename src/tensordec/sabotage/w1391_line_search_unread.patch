@@ -1,7 +1,7 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -678,3 +678,3 @@
+@@ -716,3 +716,3 @@
      ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
 -    ask.line = q[unsafe_offset=_Q_LINE] != 0
 +    ask.line = q[unsafe_offset=_Q_LINE] > 1  # SABOTAGE w1391-line-search-unread: linesearch is not read
-     if form == CP_SAMPLED:
+     if form == CP_HALS:

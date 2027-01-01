@@ -1,7 +1,7 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -470,3 +470,3 @@
-                 if ask.form == CP_ALS or ask.form == CP_SAMPLED:
--                    if k > 0:
-+                    if k >= 0:  # SABOTAGE w1362-sign-lost: the first factor is made positive too
-                         var signs = kit.absmax_signs(some, True)
+@@ -681,3 +681,3 @@
+                 var some = ip_columns(kit, KitPair(factors[k], -1), order, 0, rank).re
+-                if k == takes:
++                if k == takes and n < 1:  # SABOTAGE w1362-sign-lost: the first factor is made positive too
+                     some = kit.ew(OP_MUL, some, left)

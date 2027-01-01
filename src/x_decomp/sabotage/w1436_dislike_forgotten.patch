@@ -1,0 +1,14 @@
+--- a/x_decomp/als.mojo
++++ b/x_decomp/als.mojo
+@@ -62,3 +62,3 @@
+     var P = k.mm(X, Y, False, True)
+-    var weight = k.ew1(OP_ABS, C, 0.0)
++    var weight = k.ew1(OP_SCALE, C, 1.0)  # SABOTAGE w1436-dislike-forgotten: a number below 0 is no number
+     var seen = k.ew1(OP_GTS, weight, 0.0)
+--- a/x_decomp/als_dev.mojo
++++ b/x_decomp/als_dev.mojo
+@@ -59,3 +59,3 @@
+     var P = k.mm(X, Y, False, True)
+-    var weight = k.ew1(OP_ABS, C, 0.0)
++    var weight = k.ew1(OP_SCALE, C, 1.0)  # SABOTAGE w1436-dislike-forgotten: a number below 0 is no number
+     var seen = k.ew1(OP_GTS, weight, 0.0)

@@ -1,7 +1,7 @@
 --- a/streaming/micro_back_cells.mojo
 +++ b/streaming/micro_back_cells.mojo
-@@ -127,3 +127,3 @@
-                     var at = j * (d + 1) + 1 + f
--                    var turn = dmul(spread, dsub(rows[unsafe_offset=at], centre))
-+                    var turn = D64_ZERO  # SABOTAGE w1422-first-sum-held: a row that waited has no gradient from the sum of squared distances
-                     in_rows[unsafe_offset=at] = dadd(in_rows[unsafe_offset=at], dadd(share, turn))
+@@ -130,3 +130,3 @@
+                 var at = j * (d + 1) + 1 + f
+-                var turn = dmul(spread, dsub(rows[unsafe_offset=at], centre))
++                var turn = D64_ZERO  # SABOTAGE w1422-first-sum-held: a row that waited has no gradient from the sum of squared distances
+                 in_rows[unsafe_offset=at] = dadd(in_rows[unsafe_offset=at], dadd(share, turn))

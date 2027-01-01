@@ -1,6 +1,6 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -332,4 +332,4 @@
+@@ -394,4 +394,4 @@
                      to[unsafe_offset=(block * (n + 1) + k) * s + i] = Float32(row)
 -                    if k != mode:
 +                    if k != mode and n < 1:  # SABOTAGE w1362-drawn-columns-unread: column 0 of the unfolding beside every drawn row
