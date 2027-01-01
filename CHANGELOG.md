@@ -4,6 +4,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Large stiff systems without a dense matrix
+
+- **`integrate.solve_ivp` integrates one large state by sparse or matrix-free linear algebra**: `M y' = L y + f(t, y)` with `linear=` L and
+  `mass=` M as sparse matrices or linear operators, `f` a program. `linear_solver='sparse'` orders the matrix once and factors its numbers
+  again when they change; `'gmres'`, `'bicgstab'` and `'cg'` need only products, with `preconditioner='jacobi'` or `'ilu'` or your own `M=`.
+  A sparse `jac_sparsity` takes this path too. Empty rows in `mass` are algebraic equations, and the start is made consistent with them.
+- **Three methods that treat the parts of an equation apart**: `method='ARK324L2SA'` (an additive Runge-Kutta pair: `linear` or
+  `fun_implicit` implicit, `fun` explicit), `'ExponentialEuler'` and `'ETDRK4'` (`linear` solved exactly; `contour_points=` sets their accuracy
+  and how far eigenvalues with imaginary parts may turn in a step).
+- **`integrate.solve_ivp_vjp`**, the gradient of such a solve in `y0` and `args`, and with `matrix_gradients=True` in the numbers that `linear` and
+  `mass` store, by the continuous adjoint on the transposed sparse systems; in a recording `mojolearn.ops` Session it is the gradient of
+  `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`, `linear_solver` and `preconditioner`, for one state or a batch,
+  and its derivatives carry gradients (`grad_dy`).
+
 ### State estimation with ensembles and with your own models
 
 - **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
@@ -12,6 +26,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   member in one launch. All carry gradients in a recording Session.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
+
 ### Fitting differential equations by multiple shooting
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its

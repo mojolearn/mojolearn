@@ -849,6 +849,12 @@ An edit under `cde/` rebuilds cde alone. It compiles `pkpd/ode_bodies.mojo`, `co
 `stepper_field.mojo`, `asked_stepper.mojo`, `asked_step_cells.mojo` and `program_work.mojo`, `usermodel/`, `sequence/opt_torch_body.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
 
+THE LARGE STIFF INTEGRATIONS (lane S11, 2027-01-01), one unit appended: `stiff`, no table: the solver seam `stiff/seam_stiff.mojo`, which
+`optimize/stiff_call.mojo` calls for `integrate.solve_ivp`, `solve_ivp_vjp` and `forward_sensitivity`. An edit under `stiff/` rebuilds stiff alone,
+but `stiff/ask.mojo` (the request), which optimize compiles too. It compiles `spectral/krylov*.mojo`, `operators/`, `usermodel/` and
+`pkpd/implicit_coefficients.mojo`: an edit of one of those rebuilds one library more than before. The sparse factorization is asked of
+linalgfn through `decomposition/seam_iteration_factor.mojo`, so an edit of it does not rebuild stiff.
+
 THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: `odr`, the table `mojolearn.odr.functions.v1` and its rule
 (`odr/`). An edit under `odr/` rebuilds odr alone. It compiles the program form of a caller's function (`usermodel/`,
 `optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`), `optimize/quad_words.mojo`, `optimize/words.mojo` and

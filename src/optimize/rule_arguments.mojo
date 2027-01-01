@@ -137,8 +137,9 @@ def rule_line(mut p: RuleProgram, numbers: List[Float64]) raises -> Int:
     return p.join(parts, 0)
 
 
-def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, mut kept: List[Int], mut members: String) raises -> Bool:
-    """A sparse matrix' object, each tensor among its arrays kept. False: its stored numbers themselves ask for a gradient."""
+def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, stored: Bool, mut kept: List[Int], mut members: String) raises -> Bool:
+    """A sparse matrix' object, each tensor among its arrays kept. False: its stored numbers themselves ask for a gradient, and the rule does not
+    say (`stored`) that it gives them one."""
     members += "{"
     for k in range(json_count(doc, at)):  # small-loop(a sparse matrix' members)
         if k > 0:
@@ -147,7 +148,7 @@ def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, mut 
         var item = json_item(doc, at, k)
         if json_kind(doc, item) == JSON_OBJECT and json_member(doc, item, "@input") >= 0:
             var which = Int(json_schema_value(doc, json_member(doc, item, "@input"), String("Session.function"), key).number)
-            if which < 0 or which >= len(call.in_shapes) or r.wants(which):
+            if which < 0 or which >= len(call.in_shapes) or (r.wants(which) and not stored):
                 return False
             members += rule_mark(key, len(kept))
             kept.append(r.keep_input(which))
@@ -160,12 +161,12 @@ def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, mut 
 
 
 def rule_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left: List[String], renamed: List[String], ids: Bool,
-                mut kept: List[Int], mut members: String) raises -> Bool:
+                mut kept: List[Int], mut members: String, stored: Bool = False) raises -> Bool:
     """The node's arguments handed on as members of a call of its backward (its transpose, its product): each tensor kept, its place among
     `kept` named, and everything else as the call wrote it, a comma behind every one. Not those of `left`, and not the device and the mode, which
     are the program's own words (autograd/function_rule_kit.mojo `RuleProgram.tail`). `renamed`: pairs of a name and the backward's own for it.
     False, and then no rule: a setting was given as a tensor, a tensor holds whole numbers and not `ids`, or a sparse matrix' stored
-    numbers ask for a gradient."""
+    numbers ask for a gradient, which a rule with `stored` gives them itself."""
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
         if name == "device" or name == "numeric_mode" or name in left:
@@ -187,7 +188,7 @@ def rule_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left:
                 continue
             if json_member(doc, at, "@sparse") >= 0:
                 members += String("\"") + own + "\": "
-                if not _object_handed(call, r, doc, at, kept, members):
+                if not _object_handed(call, r, doc, at, stored, kept, members):
                     return False
                 members += ", "
                 continue
