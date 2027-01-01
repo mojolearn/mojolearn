@@ -1,7 +1,7 @@
 diff --git a/x_linear/ridge_members.mojo b/x_linear/ridge_members.mojo
 --- a/x_linear/ridge_members.mojo
 +++ b/x_linear/ridge_members.mojo
-@@ -267,7 +267,7 @@
+@@ -268,7 +268,7 @@
              var m = self.first + k
              var positive = request[].cap[m] > 0
              var at = 2 * (m - base)

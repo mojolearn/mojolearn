@@ -1714,6 +1714,30 @@ before), in the order of what a search gains:
 6. **MOJOLEARN_MSEL_UNITS_GPU_PARALLEL**: since the device's work lock its workers wait for one another on a device; the
    arm's A/B is still owed by the experiment rules, or its deletion (design.md section 7).
 
+#### Continued by lane w1431 (2027-01-01)
+
+WRITTEN, not compiled, not run, each answering the same operation with each member's bits its lone fit's:
+
+- **Ridge by the weighted entry** (sample weights, one column, a 2-D y, solver='cholesky', positive=True):
+  `src/glm/linear_member.mojo` `_fit_members_chol`, `src/x_linear/ridge_members.mojo`, operation 1 of x_linear's Ridge
+  entry. A fold's rows, finite test and statistics once; each member's factor and solves behind them; one wait a
+  request; positive=True by rounds of every live member's step launch.
+- **PoissonRegressor, GammaRegressor, TweedieRegressor** (solver='newton-cholesky', a cold start): batched Newton
+  iterations with per-member stopping, one wait a round: `src/x_linear/xlinear_member.mojo` `_fit_members`,
+  `src/x_linear/glm_members.mojo`, XL_OP_FIT_MEMBERS. Not served by an Apple library (its members are their lone fits).
+- **A search whose X lies in a slot and whose y is host words** is fitted together too (`src/core/member_set_run.mojo`
+  `_together_fit` gathers a draw's host targets once).
+- The reads word of the operation is defined in `src/core/abi/abi_reads.mojo`; the twins of the arms that sabotage the
+  lone Ridge fit; tests `src/core/schema/verify_lanes.d/members_together_w1431.json` (ten), cases 17 to 21 of the
+  device room suite.
+
+LEFT (each with its files and its design in `~/mojolearn-evidence/w1431/tasks.txt`, which replaces the list above where
+they differ): LinearRegression (T1: the folds' TSQRs AND the small solve of several folds together: the TSQR alone
+saves one wait of about twenty a fold); LogisticRegression (T2: the quasi-Newton and Newton solvers as a machine a
+member); KMeans and the trees (T4); the kernel methods (T5); the scores of a wave (T6); causalx's given models (T7:
+the set is made one level above `nested_start_fit`, which is a fit through the host door, not a bare member fit);
+Ridge's solvers 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga' (T8).
+
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
 SWEPT 2026-12-28. DONE; nothing of this section is open. The cuts of the seven slow units are lane w981's, the check keys w984's.

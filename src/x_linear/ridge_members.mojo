@@ -144,7 +144,8 @@ struct _Positive(Movable):
             _fp(self.ds), _fp(self.dt), _fp(res), _fp(self.df), self.wit.p(), Int32(0), nonce,
             grid_dim=self.cnt, block_dim=LINEAR_TPB)
         comptime if TARGET_HAS_APPLE_GPU:
-            self.wit.check_queued(ctx, self.cnt)
+            var blocks = self.cnt
+            self.wit.check_queued(ctx, blocks)
         ctx.enqueue_copy(dst_ptr=self.hf.unsafe_ptr(), src_buf=self.df)
         ctx.enqueue_copy(dst_ptr=home, src_buf=res)
 

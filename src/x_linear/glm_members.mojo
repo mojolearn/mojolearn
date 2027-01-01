@@ -181,9 +181,21 @@ struct _Newton(Movable):
     def _objective(mut self, mut ctx: DeviceContext, theta: FP, x: FP, y: FP) raises:
         """The objective at `theta` into sc[1], enqueued (`_glm_grid_objective_enqueue`, which waits for nothing off
         Apple)."""
-        _glm_grid_objective_enqueue(ctx, theta, x, y, _fp(self.deta), _fp(self.dlt), _fp(self.dfparts), _fp(self.dsc),
-                                    self.n, self.d, self.fi, self.power, self.link, self.sw, self.alpha,
-                                    _xg_blocks(self.n), self.wit, _fp(self.dgr), _fp(self.dhr))
+        var eta = _fp(self.deta)
+        var lt = _fp(self.dlt)
+        var fparts = _fp(self.dfparts)
+        var sc = _fp(self.dsc)
+        var gr = _fp(self.dgr)
+        var hr = _fp(self.dhr)
+        var n = self.n
+        var d = self.d
+        var fi = self.fi
+        var link = self.link
+        var sw = self.sw
+        var power = self.power
+        var alpha = self.alpha
+        _glm_grid_objective_enqueue(ctx, theta, x, y, eta, lt, fparts, sc, n, d, fi, power, link, sw, alpha,
+                                    _xg_blocks(n), self.wit, gr, hr)
 
     def queue(mut self, mut ctx: DeviceContext, x: FP, y: FP, home: FP) raises:
         """The member's launches up to its next wait, by `phase` (the module note): enqueued, NO wait. `x`, `y`: its
