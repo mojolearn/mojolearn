@@ -13,6 +13,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `trust-krylov` and `trust-constr` with an exact `hess` ask each product of the Hessian once, where they took a difference of two
   gradients; where a function of the objective has no second derivative the difference is taken, as before, and any other error is raised.
   `hessp` is read beside such an objective too.
+- **`Program.grad`, `vjp`, `jvp`, `jacrev`, `jacfwd` and `hessian` serve a program that calls the library.** The derived program takes
+  each function's derivative by the function's own rule when it runs, and is differentiated again like any program: `grad` of `grad`,
+  `jacfwd` of `grad`, a mixed partial (`jacrev` in one input of the gradient in another) and `hessian` pass through
+  `Session.function` calls, with tensors of any number of dimensions.
+- **`Session.backward(create_graph=True)` and `vjp(create_graph=True)` pass through a function of the library** and through a custom
+  operation: the recorded gradient is a tensor that moves with the inputs, and a second backward runs.
+- **A second derivative passes through a rule that reads another output of its call** (the eigenvalues of `linalg.eigh`, whose rule
+  reads the eigenvectors): that output is differentiated by its own rule. A rule that reads a fitted attribute is refused by the
+  attribute's name where the attribute has no rule of its own.
 - **`differentiate.check_gradient(mode='forward')`** forms the program's Jacobian by columns, one forward sweep a variable. For a
   program that calls the library the forward sweep differentiates each function's derivative rule a second time, so it checks that a
   rule can be differentiated again.
