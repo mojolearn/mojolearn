@@ -50,7 +50,7 @@ from ensemble.decisiontree.batched_levelalgo.multi_output_objective import (
     multi_output_reg_scales,
 )
 from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX
-from ensemble.randomforest import RandomForestMetaData, fit_forest
+from ensemble.randomforest import RandomForestMetaData, fit_forest, n_sampled_rows_for
 from ensemble.mojolearn_rf_run import (
     DT,
     CLT,
@@ -198,8 +198,15 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
             use_w = False
     var forest: RandomForestMetaData[DT, CLT]
     var planes = n_outputs * stride
-    if use_w and not rf_params.bootstrap:
-        var scale = choose_scale(weight_total, n_fit)
+    # class_weight='balanced_subsample' with a bootstrap: each tree's own draws weighed by the product of its outputs' class
+    # weights, multiplied to sum to its number of draws (ensemble/tree_class_weight.mojo), as in the one-output fit
+    var tree_balanced = params.tree_balanced and rf_params.bootstrap
+    if tree_balanced or (use_w and not rf_params.bootstrap):
+        var weighed_rows = n_fit
+        if tree_balanced:
+            weighed_rows = n_sampled_rows_for(True, rf_params.max_samples, n_fit)
+            weight_total = Float64(weighed_rows)
+        var scale = choose_scale(weight_total, weighed_rows)
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(3.4028234663852886e38):
             raise Error("class weights exceed Float32 fixed-point scale range")
         forest = fit_forest[WeightedMultiClsObj, MISSING_SERVED=True](
@@ -208,7 +215,7 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
             tree_start=params.tree_start, oob_score=oob_addr != 0, feature_importances=params.importance != 0,
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
-            notices_to_stderr=False, label_codes=codes_addr, missing=missing,
+            notices_to_stderr=False, label_codes=codes_addr, missing=missing, tree_balanced=tree_balanced,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)

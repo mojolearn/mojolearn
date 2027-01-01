@@ -84,7 +84,7 @@ from ensemble.weighted_bootstrap_device import (
     launch_weighted_bootstrap_rows,
     scan_weights_device,
 )
-from ensemble.tree_class_weight_device import launch_tree_drawn_weights  # class_weight='balanced_subsample'
+from ensemble.tree_class_weight_device import launch_tree_drawn_weights, weigh_tree_draws_outputs  # class_weight='balanced_subsample'
 from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.instruments import FitInstruments
@@ -2822,17 +2822,25 @@ def fit_forest_prepared[
 
 @always_inline
 def _weigh_tree_draws[O: ObjectiveLike](
-    ctx: DeviceContext, mut weights: DeviceBuffer[DType.float32], mut counts: DeviceBuffer[DType.int32],
-    mut dataset: DatasetView[O.DataT, O.LabelT],
+    ctx: DeviceContext, mut weights: DeviceBuffer[DType.float32], mut words: List[DeviceBuffer[DType.int32]],
+    mut dataset: DatasetView[O.DataT, O.LabelT], label_codes: Int, stride: Int,
 ) raises:
     """`fit_forest`'s `tree_balanced`, once a tree after its labels were gathered in the order of its draws: their class
     weights into the builder's own `weights` stream, which the view then reads (as `Builder.stage_sampled_order` points it
-    at a weighted fit's)."""
+    at a weighted fit's). A multi-output objective's label word is the draw's row, whose codes, below `stride`, are at
+    `label_codes`: the product of its outputs' weights (`weigh_tree_draws_outputs`)."""
     var at = weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    launch_tree_drawn_weights(
-        ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels), counts, at,
-        Int(dataset.n_sampled_rows), Int(dataset.num_outputs),
-    )
+    comptime if O.labels_are_planes:
+        launch_tree_drawn_weights(
+            ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels), words[0], at,
+            Int(dataset.n_sampled_rows), Int(dataset.num_outputs),
+        )
+    else:
+        weigh_tree_draws_outputs(
+            ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels),
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=label_codes), words, weights,
+            Int(dataset.n_sampled_rows), Int(dataset.num_outputs) // stride, stride,
+        )
     dataset.sample_weight = at
     dataset.has_sample_weight = True
 
@@ -3381,6 +3389,8 @@ def _fit_forest_prepared_body[
             raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
                 + "weighted classifier's with a bootstrap")
         tree_counts.append(ctx.enqueue_create_buffer[DType.int32](n_unique_labels + 1))
+        comptime if not O.labels_are_planes:
+            tree_counts.append(ctx.enqueue_create_buffer[DType.int32](sampler.n_selected))  # a tree's draws' codes
 
     var states = List[TreeState[O]]()
     var slot_tree = List[Int]()
@@ -3482,7 +3492,7 @@ def _fit_forest_prepared_body[
             # for the weighted classifier alone, whose fits without the word pay one compare a tree
             comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
                 if tree_balanced:
-                    _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset)
+                    _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts, dataset, label_codes, Int(scales.label_scale))
             var ts = builders[k].begin_tree(ctx, dataset, quantiles, instr)
             instr.times.stop_host("host_begin_tree", t_host)
             if ts.done:
@@ -3621,7 +3631,7 @@ def _fit_forest_prepared_body[
                 # class_weight='balanced_subsample', as in the prime loop above
                 comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
                     if tree_balanced:
-                        _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset)
+                        _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts, dataset, label_codes, Int(scales.label_scale))
                 states[k] = builders[k].begin_tree(
                     ctx, dataset, quantiles, instr
                 )

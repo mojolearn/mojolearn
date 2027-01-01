@@ -497,13 +497,19 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         labels = ids^
     else:
         labels = y_kept^  # the kept rows' original indices (the gather read `ids` above)
-    var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
+    # class_weight='balanced_subsample' with a bootstrap: a tree's total weight is its number of draws
+    var tree_balanced = params.tree_balanced and p.bootstrap
+    var mwl: Float32
+    if tree_balanced:
+        mwl = Float32(_min_weight_fraction(params) * Float64(n_sampled_rows_host(True, p.max_samples, n_fit)))
+    else:
+        mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
     # the codes stay at `params.y` (the caller's buffer, alive for this call): every tree reads them by index
     var forest = rf_host_fit[True](
         x^, labels, List[Float32](), n_fit, n_cols, n_outputs * stride, True, p,
         Float32(1.0), params.tree_start, weights,
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y,
-        mo_rows=n_rows,
+        mo_rows=n_rows, tree_balanced=tree_balanced,
     )
     # (lane w1101) none for a fit whose X held a NaN, as in the single-output fit below: the member's pass forms them
     if params.oob != 0 and len(forest.missing_left) == 0:
