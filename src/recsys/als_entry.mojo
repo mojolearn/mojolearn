@@ -299,6 +299,30 @@ def als_recalculate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
     step.m.keep()
 
 
+def als_why[E: CdeColumn](mut col: E, args: CdeArgs, ask: AlsAsk, k: Int, m: Interactions, n: Int, total: Words, ids: Words, listed: Words) raises:
+    """The score of item RI_A of m's ints for its one user, to `total`, and the n items that add the most to it: `ids` and `listed`. `args`: b the
+    items' rows, c their Y'Y (of ratings none), d the user's numbers, e the penalty and alpha, p m's ints."""
+    var parts = col.rent(m.cols)
+    rs_filled(col, parts, -pk_inf())
+    var why = args
+    why.f = total
+    why.g = col.rent(k * k + k)
+    why.h = parts
+    var work = (m.entries + k) * k * k
+    if ask.explicit:
+        col.cells[AlsWhy[ALS_RATED]](1, 0, 0, why, work)
+    elif ask.weights == ALS_WEIGHED:
+        col.cells[AlsWhy[ALS_WEIGHED]](1, 0, 0, why, work)
+    else:
+        col.cells[AlsWhy[ALS_RAISED]](1, 0, 0, why, work)
+    var best = CdeArgs()
+    best.a = parts
+    best.h = listed
+    best.p = rs_plain_head(col, 1, m.cols, 1)
+    best.q = ids
+    col.cells[Best](1, 0, n << 2, best, 4 * m.cols)
+
+
 def als_explain[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """A user's score of an item as a sum over the items the user has."""
     var who = String("als_explain")
@@ -317,21 +341,11 @@ def als_explain[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     var ids_at = 0
     var ids = rs_place_ints(col, answers, String("ids"), [n], ids_at)
     var parts_at = answers.place("contributions", [n])
-    var parts = col.rent(cols)
-    rs_filled(col, parts, -pk_inf())
-    var why = step.args
-    why.f = col.answer(total_at, 1, there)
-    why.g = col.rent(step.k * step.k + step.k)
-    why.h = parts
-    col.cells[AlsWhy](1, 0, 0, why, (step.m.entries + step.k) * step.k * step.k)
-    var best = CdeArgs()
-    best.a = parts
-    best.h = col.answer(parts_at, n, there)
-    best.p = rs_plain_head(col, 1, cols, 1)
-    best.q = ids
-    col.cells[Best](1, 0, n << 2, best, 4 * cols)
-    col.land(why.f, total_at, there)
-    col.land(best.h, parts_at, there)
+    var total = col.answer(total_at, 1, there)
+    var listed = col.answer(parts_at, n, there)
+    als_why(col, step.args, step.ask, step.k, step.m, n, total, ids, listed)
+    col.land(total, total_at, there)
+    col.land(listed, parts_at, there)
     rs_land_ints(col, ids, ids_at, there)
     col.finish()
     als_solved(total_at, 1, there, who)

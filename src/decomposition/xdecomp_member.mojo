@@ -611,6 +611,7 @@ comptime XDECOMP_BLOCK_RBM_DRAWN = MEMBER_BLOCK_FAMILY + 4103
 comptime XDECOMP_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 4104
 #: MinCovDet / EllipticEnvelope reweight_covariance's covariance (lane w1107): EXPORT by name only, before its consistency
 #: factor; its support mask is XDECOMP_BLOCK_RBM_DRAWN's bytes, one a row. Never an index block.
+comptime XDECOMP_BLOCK_ALS_SUM = MEMBER_BLOCK_FAMILY + 4106  # explain's total_score (float32, 1 x 1)
 comptime XDECOMP_BLOCK_MCD_REWEIGHTED = MEMBER_BLOCK_FAMILY + 4105
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
@@ -5290,7 +5291,7 @@ def _fit_als_listed(slot: _Slot, call: _Call, estimator: String) raises:
         seam_als_listed(
             [at, _address(slot, 0), _address(slot, 1), Int(losses.unsafe_ptr()) if told else 0, Int(weight.unsafe_ptr()), Int(loop_ns.unsafe_ptr())],
             [call[].x.dtype if sparse else MEMBER_F32, n, m, factors, passes, Int(slot[].words[6]) if slot[].words[5] != 0.0 else 0,
-             1 if slot[].words[10] != 0.0 else 0, pool],
+             1 if slot[].words[10] != 0.0 else 0, pool, 0, 0],
             slot[].words[2], slot[].words[9])
     finally:
         if not sparse:
@@ -5497,6 +5498,99 @@ comptime _ALS_SIMILAR_HEAD = 5
 comptime _ALS_FORM_ARRAY = 2.0
 
 
+#: recalculate_user (4), recalculate_item (5) and explain (6), made of the fitted factors by recsys/als_estimator.mojo (its ALS_USER, ALS_ITEM,
+#: ALS_WHY: the query less 3). Their option words: [0] the id, [1] .. [3] the matrix' header, then [4] the id's form and [5] its count, or of
+#: explain [4] itemid and [5] N; the tails are the ids (of an array) and the matrix' values.
+comptime _ALS_QUERY_AGAIN = 4
+comptime _ALS_QUERY_LAST = 6
+comptime _ALS_AGAIN_HEAD = 6
+
+
+def _query_als_again(slot: _Slot, call: _Call) raises:
+    """implicit's recalculate_user(userid, user_items), recalculate_item(itemid, item_users) and explain(userid, user_items, itemid, N=10), with the
+    weights of this state's fit: the matrix has a row for each id, or one of every id up to it. The rows stand in `als_scores`, or explain's
+    contributions and, behind them, their sum; its ids in `als_ids`. Once per call; a matrix whose rows are the ids' is read in place."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
+    var form = call[].block - _ALS_QUERY_AGAIN + 1
+    var items = form == 2
+    var why = form == 3
+    var method = String("explain") if why else (String("recalculate_item") if items else String("recalculate_user"))
+    var id_name = String("itemid") if items else String("userid")
+    var name = String("item_users") if items else String("user_items")
+    if call[].param_count < _ALS_AGAIN_HEAD or not call[].params:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares query takes its keywords' option words")
+    var o = _F64P(unsafe_from_address=call[].params)
+    var cols = slot[].count if items else Int(slot[].scalars[1])
+    var wide = slot[].features if items else Int(slot[].scalars[_ALS_ITEM_WIDTH])
+    if cols < 1:
+        raise Error("ValueError: " + method + ": this AlternatingLeastSquares holds item_factors only (it was loaded for similar_items); load "
+            + "a fitted model with user_factors")
+    var tail = _ALS_AGAIN_HEAD
+    var ids = List[Int]()
+    if not why and o[unsafe_offset=4] == _ALS_FORM_ARRAY:
+        var ids_word = o[unsafe_offset=5]
+        var n_ids = member_tail_count(ids_word)
+        if tail + member_tail_slots(ids_word) > call[].param_count:
+            raise Error("mojolearn: internal error (please report it): the " + id_name + " array's ids are missing after the option words")
+        var at = _F64P(unsafe_from_address=member_tail_address(call[].params, ids_word, tail))
+        for k in range(n_ids):  # small-loop(the caller's ids, once per query)
+            var v = at[unsafe_offset=k]
+            var id = Int(v) if v == v and v > -9.2e18 and v < 9.2e18 else -1
+            if Float64(id) != v:
+                raise Error("TypeError: " + method + ": " + id_name + " entries must be integer ids, got " + String(v))
+            ids.append(id)
+        tail += member_tail_slots(ids_word)
+    else:
+        ids.append(Int(o[unsafe_offset=0]))
+    var k = len(ids)
+    if o[unsafe_offset=1] == 0.0:
+        raise Error("TypeError: " + method + ": " + name + " is required: the rows that the " + id_name + " names")
+    var rows = Int(o[unsafe_offset=2])
+    if Int(o[unsafe_offset=3]) != cols:
+        raise Error("ValueError: " + method + ": " + name + " of shape (" + String(rows) + ", " + String(Int(o[unsafe_offset=3])) + ") does not span the "
+            + String(cols) + (" users" if items else " items") + " of the fit")
+    if tail + member_matrix_slots(o[unsafe_offset=1], rows * cols) > call[].param_count:
+        raise Error("mojolearn: internal error (please report it): " + name + "'s values are missing after the option words")
+    var lent = List[Float32]()
+    var x = call[].params + 8 * tail
+    if o[unsafe_offset=1] == MEMBER_LENT_GIVEN:
+        lent = member_matrix_take_f32(call[].params, o[unsafe_offset=1], tail, rows * cols)
+        x = Int(lent.unsafe_ptr())
+    var picked = List[Float32]()
+    if rows != k:  # (implicit's form is a row an id; of a whole matrix each id's own)
+        picked = List[Float32](length=max(k * cols, 1), fill=Float32(0))
+        for i in range(k):  # small-loop(the ids asked for, a row's copy each)
+            if ids[i] < 0 or ids[i] >= rows:
+                raise Error("ValueError: " + method + ": " + name + " has " + String(rows) + " rows, neither one for each " + id_name + " (" + String(k)
+                    + ") nor one for " + String(ids[i]))
+            unsafe_memcpy(dest=picked.unsafe_ptr().unsafe_offset(i * cols), src=_F32P(unsafe_from_address=x + 4 * ids[i] * cols), count=cols)
+        x = Int(picked.unsafe_ptr())
+    slot[].als_found = -1
+    slot[].als_rows = -1
+    var most = 0
+    var item = 0
+    if why:
+        item = Int(o[unsafe_offset=4])
+        als_id_check(method, String("itemid"), item, cols, String("items"))
+        if o[unsafe_offset=5] < 1.0:
+            raise Error("ValueError: explain: N must be at least 1, got " + String(Int(o[unsafe_offset=5])))
+        most = min(Int(o[unsafe_offset=5]), cols)
+    var held = most if why else k * wide
+    slot[].als_ids = List[Int32](length=max(most, 1), fill=Int32(-1))
+    slot[].als_scores = List[Float32](length=held + 1, fill=Float32(0))
+    if k > 0:
+        var scores = Int(slot[].als_scores.unsafe_ptr())
+        seam_als_listed([x, scores, _address(slot, 0 if items else 1), scores, scores + 4 * held, Int(slot[].als_ids.unsafe_ptr())],
+                        [MEMBER_F32, k, cols, wide, 0, most, 1 if slot[].words[10] != 0.0 else 0, -1, form, item], slot[].words[2],
+                        slot[].words[9])
+    _ = len(lent)  # read by the call above through their addresses
+    _ = len(picked)
+    slot[].als_found = most if why else wide
+    if not why and o[unsafe_offset=4] == _ALS_FORM_ARRAY:
+        slot[].als_rows = k
+
+
 def _query_als_result(slot: _Slot, call: _Call) raises:
     """`recommend(userid, user_items, N=10, filter_already_liked_items=True)` / `similar_items(itemid, N=10)` on the
     C library and the Mojo API (lane AUDIT-P3-M-XDEC; were c_pending): the Python door's `als_public_query` in its
@@ -5639,7 +5733,9 @@ def _export_als_result(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this AlternatingLeastSquares state holds no recommend / similar_items result")
     var c = slot[].als_found
     var rows = slot[].als_rows if slot[].als_rows >= 0 else 1
-    if call[].block == XDECOMP_BLOCK_ALS_IDS:
+    if call[].block == XDECOMP_BLOCK_ALS_SUM:  # (explain's alone: behind its contributions)
+        call[].dst = MemberMatrix(Int(slot[].als_scores.unsafe_ptr()) + 4 * c, 1, 1, MEMBER_F32)
+    elif call[].block == XDECOMP_BLOCK_ALS_IDS:
         call[].dst = MemberMatrix(Int(slot[].als_ids.unsafe_ptr()), rows, c, MEMBER_I32)
     else:
         call[].dst = MemberMatrix(Int(slot[].als_scores.unsafe_ptr()), rows, c, MEMBER_F32)
@@ -5773,7 +5869,7 @@ def _export(slot: _Slot, call: _Call) raises:
                                   len(slot[].scalars) - _ALS_HEAD, MEMBER_F64)
         call[].block = XDECOMP_BLOCK_ALS_LOSS
         return
-    if ((call[].block == XDECOMP_BLOCK_ALS_IDS or call[].block == XDECOMP_BLOCK_ALS_SCORES)
+    if ((call[].block == XDECOMP_BLOCK_ALS_IDS or call[].block == XDECOMP_BLOCK_ALS_SCORES or call[].block == XDECOMP_BLOCK_ALS_SUM)
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].kind() == XDECOMP_KIND_ALS):
         _export_als_result(slot, call)  # recommend / similar_items' RESULT (lane AUDIT-P3-M-XDEC)
         return
@@ -6383,7 +6479,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_ALS and operation == MEMBER_OP_PREDICT:
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
-            _query_als_result(slot, call)  # the schema's recommend / similar_items (lane AUDIT-P3-M-XDEC)
+            if call[].block >= _ALS_QUERY_AGAIN and call[].block <= _ALS_QUERY_LAST:
+                _query_als_again(slot, call)
+            else:
+                _query_als_result(slot, call)  # the schema's recommend / similar_items (lane AUDIT-P3-M-XDEC)
         else:
             _query_als(slot, call)  # the Python door's table form
     elif kind == XDECOMP_KIND_ALS and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT:

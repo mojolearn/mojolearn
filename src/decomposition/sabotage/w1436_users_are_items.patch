@@ -1,6 +1,6 @@
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -5557,3 +5557,3 @@
+@@ -5651,3 +5651,3 @@
      var words = List[Float64](length=XDECOMP_ALS_QUERY_WORDS, fill=0.0)
 -    words[0] = 2.0 if of_users else (1.0 if similar else 0.0)
 +    words[0] = 1.0 if similar else 0.0  # SABOTAGE w1436-users-are-items: similar_users reads the items' factors
