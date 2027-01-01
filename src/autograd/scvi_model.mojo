@@ -51,7 +51,7 @@ from autograd.special_session import (
 from autograd.special_api import spf_gamma_sample, spf_poisson_sample, spf_zi_zero_into
 from autograd.special_api import SpfCsr, spf_no_csr, spf_csr_rows_into, spf_take_cols_into, spf_ln_mean_into
 from autograd.special_ops import OP_SPF_RANDN, spf_seed_args
-from autograd.model import SCHED_CONSTANT
+from autograd.epoch_schedule import SCHED_CONSTANT
 from autograd.model_ops import OP_AGM_INIT_UNIFORM
 from autograd.ops import OP_AG_ACCUMULATE, OP_AG_TRANSPOSE
 from autograd.data import permutation, gather_rows

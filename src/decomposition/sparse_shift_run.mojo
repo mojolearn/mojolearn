@@ -332,7 +332,7 @@ struct ShiftOperator[DEVICE: Bool](Movable):
         return self.solver[0].y_at().unsafe_offset(self._first())
 
     def apply(mut self, src: Int, dst: Int, exponent: Int) raises:
-        """dst = 2^exponent L R src, float32 words of the library's column; nothing waits but a solve by columns.
+        """dst = 2^exponent L R src, float32 words of the library's column; nothing waits but the first solve by columns.
 
         LAUNCHES: one reads src, as R's product or as it is; one, for a complex shift, sets the right side above zeros; the
         solve's sweeps (decomposition/sparse_lu_run.mojo THE SOLVES); one writes dst, from the solution's own order. With a

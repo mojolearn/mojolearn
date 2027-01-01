@@ -25,7 +25,7 @@ version-2 description: convolutions, pooling, reshape, permute, flatten, branche
 Cost: once per export; nothing per row or per call of any other operation.
 """
 from autograd.model_checkpoint import model_checkpoint_read_bytes, _seq_record
-from autograd.model import (
+from autograd.model_description import (
     ModelSpec, parse_model, ln_bare, LAYER_LINEAR, LAYER_RELU, LAYER_SIGMOID, LAYER_TANH, LAYER_SOFTMAX, LAYER_LAYER_NORM,
     LAYER_DROPOUT, LAYER_RESIDUAL,
 )

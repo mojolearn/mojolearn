@@ -16,7 +16,7 @@ from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.program_runtime import minibatch_rows
 from autograd.rankn import ShapeN
 from autograd.optim import OptimizerConfig, OptimizerState, step_lr, optimizer_slots
-from autograd.model import epoch_lr
+from autograd.epoch_schedule import epoch_lr
 from autograd.data import epoch_order, gather_rows, DATA_MAX_ROWS
 from autograd.loss_fold import LossFold
 from autograd.cast_ops import upload_cast, upload_cast_i32

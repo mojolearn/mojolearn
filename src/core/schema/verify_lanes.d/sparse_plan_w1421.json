@@ -1,0 +1,9 @@
+{"source": "lane w1421 (2027-01-01): sparse.linalg.norm's ord -2 factors a second matrix of the first one's structure on the plan the first one's factorization made (src/decomposition/sparse_square_run.mojo SquareSolver.remake). Worked by hand. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1421.norm-smallest-two-shifts", "function": "sparse.linalg.norm", "profile": "identity",
+   "note": "norm(x, -2) of diag(1, 1 / 64): the first shift is far from the singular value, so the matrix is factored again with a nearer one.",
+   "values": [{"key": "ord", "kind": "int", "integer": -2}],
+   "arrays": [{"key": "x", "dtype": "F64", "index": "I32", "csr": {"rows": 2, "cols": 2, "data": [1.0, 0.015625], "indices": [0, 1], "indptr": [0, 1, 2]}}],
+   "expect": [{"name": "n", "values": [0.015625], "tolerance": 1e-13, "dtype": "F64", "shape": []}],
+   "expect_source": "by hand: the singular values of a diagonal matrix are its entries. Times 1 / 2 the smaller is 1 / 128; the first shift is 1, more than 4 / 128, so a second factorization follows with the shift 1 / 128. Fault arm w1421-kept-fronts-uncleared (the first factorization's words are left under the second)"}
+ ]}

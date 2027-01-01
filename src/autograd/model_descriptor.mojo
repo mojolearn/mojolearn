@@ -12,9 +12,10 @@ comptime MODEL_SOURCE_WORDS = 10
 from core.native_descriptor_call import native_descriptor_words
 from autograd.model_execution import (
     model_fit_ignore_index,  # lane p090n-loss2
-    model_fit_native, model_fit_source_native, model_predict_native, model_class_count,
+    model_fit_native, model_fit_source_native, model_predict_native,
     model_step_native,  # lane p090n-step
 )
+from autograd.model_description import model_class_count
 from autograd.model import SESSION_WORDS  # lane p090n-resident
 from autograd.model import STEP_PART_STEP  # lane driver-gaps
 from sequence.exec_trait import Exec

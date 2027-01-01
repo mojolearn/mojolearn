@@ -86,6 +86,7 @@ from core.splitmix64 import splitmix64
 from sequence.ops import FP
 from sequence.exec_trait import Exec
 from autograd.rankn import ShapeN
+from autograd.fit_state_words import SOURCE_PART_WORDS
 from core.native_posix_transport_run import posix_errno
 from training.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from core.host_parallel import host_parallelize
@@ -1057,10 +1058,7 @@ def batch_source_part_of(spec: BatchSourceSpec) -> ProgramTrainingSource:
     return out^
 
 
-#: the int64 words of a source part in a model's training state (Sequential FIT_STATE, the estimators'
-#: `_stream_state_`): present, epoch, consumed, fingerprint (2 x 32 bits), seed (2 x 32 bits), batch, bucket,
-#: shuffle, target, the input field codes packed 4 bits each (at most 8 fields) and their count
-comptime SOURCE_PART_WORDS = 13
+# (SOURCE_PART_WORDS, the part's layout: autograd/fit_state_words.mojo, imported above)
 comptime _SOURCE_PART_MAX_FIELDS = 8
 
 

@@ -87,17 +87,19 @@ from sequence.ops import Args, FP, OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD
 from sequence.mlp import mlp_epoch_key
 from core.murmur3 import murmur3_fmix32
 from autograd.model_ops import op_agm_init_uniform, op_agm_init_normal
-from autograd.model_execution import model_class_count
 from autograd.epoch_monitor import EpochMonitor
-from autograd.model import (
+# the description alone (lane w1421): every optimizer's 16-bit step imports this file (sequence/half_optim.mojo), and the
+# float32 models' training loop (autograd/model.mojo) is not its business
+from autograd.model_description import (
     ModelSpec, SPEC2_VERSION, LAYER_LINEAR, LAYER_RELU, LAYER_SIGMOID, LAYER_TANH, LAYER_SOFTMAX, LAYER_LAYER_NORM,
+    model_class_count,
     LAYER_DROPOUT, LAYER_RESIDUAL, LAYER_RESHAPE, LAYER_FLATTEN,
 )
 from autograd.nn_activations import LAYER_IDENTITY
 # lane seq-dtypes2 (2026-12-07): the next layers (conv, pools, batch_norm, embedding, the activations, log_softmax,
 # the recurrent cells, multi-head attention and the containers), their descriptions' codes and tables
 from autograd.nn_activations import LAYER_LEAKY_RELU, LAYER_ELU
-from autograd.model import (
+from autograd.model_description import (
     LAYER_CONV2D, LAYER_MAXPOOL2D, LAYER_AVGPOOL2D, LAYER_CONV1D, LAYER_MAXPOOL1D, LAYER_AVGPOOL1D,
     LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups, conv_dilation,
     model_fan_in_bound,
