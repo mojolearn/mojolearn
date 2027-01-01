@@ -1,0 +1,7 @@
+--- a/optimize/hybrid_program.mojo
++++ b/optimize/hybrid_program.mojo
+@@ -172,3 +172,3 @@
+             var behind = made.shaped(behind_line, 1, n)
+-            var jump = made.node(_SUB, [behind, made.times(mine, drift)], List[Int]())
++            var jump = made.node(_SUB, [behind, behind], List[Int]())  # SABOTAGE s5-saltation-dropped
+             var whole = made.times(made.shaped(jump, n, 1), time)  # (n, K)

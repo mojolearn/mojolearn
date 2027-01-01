@@ -17,6 +17,7 @@ from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_CAN_SAMPLE_WEIGHT
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
+from core.abi.abi_finite import MEMBER_X_NONFINITE
 from core.abi.abi_nested import member_call_staged
 from core.member_codes_there import member_codes_leave, member_codes_there
 from core.member_convert import member_convert
@@ -50,6 +51,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
 from core.nested_answer import nested_answer_into
 from core.nested_start import (
+    NESTED_ANSWER_MISSING, NESTED_ANSWER_PROBABILITIES,
     NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_WORDS, NESTED_START_ANSWER, NESTED_START_APART, NESTED_START_COPY, NESTED_START_DROP,
     NESTED_START_FIT, NESTED_START_HOLD, NESTED_START_LINEAR, NESTED_START_MASK, NESTED_START_OPEN,
     NESTED_START_SLOTS, NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS,
@@ -140,7 +142,7 @@ def _set(address: Int) raises:
         fits[].at += 1
         var ready = len(fits[].calls)
         try:
-            var made = _fit(fits[].estimators[i], fits[].x[i], fits[].y[i], fits[].weights[i], fits[].rows[i], fits[].cols[i],
+            var made = _fit[True](fits[].estimators[i], fits[].x[i], fits[].y[i], fits[].weights[i], fits[].rows[i], fits[].cols[i],
                             fits[].classes[i], address)
             fits[].fitted[i] = made
         except error:
@@ -152,8 +154,9 @@ def _set(address: Int) raises:
         nested_fit_set_run(address)
 
 
-def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int, fits: Int = 0) raises -> Int:
-    """`fits`: the set this fit is one of (`_set`); 0, a fit of its own."""
+def _fit[OF_SET: Bool = False](handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int,
+                               fits: Int = 0) raises -> Int:
+    """OF_SET: a fit that is one of the set at address `fits` (`_set`); else a fit of its own."""
     var clone = _clone(handle)
     try:
         var entry = member_state_find(clone)
@@ -177,7 +180,7 @@ def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int
             y_home = member_handoff_home(entry[].plan.route, targets)
             targets = MemberMatrix(member_words_view(y_home, n, 1).data, n, 1, targets.dtype)
         var given = member_word_view(weights, n, 1) if weights != 0 else MemberMatrix()
-        held_state_fit(entry, rows, targets, given, List[String](), List[SchemaValue](), fits)
+        held_state_fit[OF_SET](entry, rows, targets, given, List[String](), List[SchemaValue](), fits)
         _ = len(home)  # read through its view by the fit above
         _ = len(y_home)
     except error:
@@ -250,7 +253,7 @@ def _labels_there(entry: MemberStatePtr, rows: MemberMatrix, dst: Int, mut cross
     return True
 
 
-def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int) raises -> Int:
+def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int, told: Int) raises -> Int:
     """The predictions of a CLASSIFIER a regressor starts from, whose member answers class codes: its classes themselves,
     as its public predict answers them, float32 at `dst`: read through the codes where X and the answer lie in slots
     (`_labels_there`), else on the host."""
@@ -266,6 +269,7 @@ def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int) rais
         crossed += 1
     var call = MemberCall(route, entry[].state)
     call.x = rows
+    call.flags |= told
     var kept = List[ResultArray]()
     member_host_call_result(entry[].plan, entry[].record, MEMBER_OP_PREDICT, call, List[String](), List[SchemaValue](),
                             kept)
@@ -284,12 +288,15 @@ def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int) rais
     return crossed + call.crossed
 
 
-def _answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, probabilities: Bool, dst: Int) raises -> Int:
+def _answer(fitted: Int, x: Int, n: Int, d: Int, cols: Int, how: Int, dst: Int) raises -> Int:
+    """`how`: NESTED_ANSWER_*'s bits."""
     var entry = member_state_find_held(fitted)
+    var probabilities = (how & NESTED_ANSWER_PROBABILITIES) != 0
+    var told = MEMBER_X_NONFINITE if (how & NESTED_ANSWER_MISSING) != 0 else 0
     if not probabilities and entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER:
-        return _labels_answer(entry, x, n, d, dst)
+        return _labels_answer(entry, x, n, d, dst, told)
     return nested_answer_into(entry[].plan, entry[].state, entry[].record.name,
-                              MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, x, n, d, cols, dst)
+                              MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, x, n, d, cols, dst, told)
 
 
 def _copy(fitted: Int) raises -> Int:
@@ -313,7 +320,7 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     if op == NESTED_START_FIT:
         return _fit(p[0], a[0], a[1], a[2], p[1], p[2], p[3])
     if op == NESTED_START_ANSWER:
-        return _answer(p[0], a[0], p[1], p[2], p[3], p[4] != 0, a[1])
+        return _answer(p[0], a[0], p[1], p[2], p[3], p[4], a[1])
     if op == NESTED_START_COPY:
         return _copy(p[0])
     if op == NESTED_START_OPEN:

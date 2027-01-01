@@ -23,8 +23,8 @@ once a trajectory. No allocation, no state."""
 from checks.numerics import _nd_nan
 from dde.extension import dd_eval, dd_find, dd_row_at
 from dde.words import (
-    DC_T0, DD_WEIGHTS, DP_ASK_D, DP_ASK_ROOM, DP_AT_ASK, DP_AT_HIST, DP_AT_LAG, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F,
-    DP_HIST, DP_LAGS, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_TAU, W_KNOWN, W_ROWS, W_SHORT, dp,
+    DC_T0, DD_WEIGHTS, DP_ASK_D, DP_ASK_ROOM, DP_AT_ASK, DP_AT_HIST, DP_AT_LAG, DP_AT_SEEN, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F,
+    DP_HIST, DP_LAGS, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_SEEN_ROOM, DP_TAU, W_KNOWN, W_ROWS, W_SEEN, W_SHORT, dp,
 )
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
     STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY, STEP_ASK_PULLS, step_ask, step_point,
@@ -47,6 +47,22 @@ def dd_clamped(ws: FPtr, s: Float32) -> Float32:
         return Float32(0)
     var known = ws[unsafe_offset=W_KNOWN]
     return known if s > known else s
+
+
+@always_inline
+def _sided(spec: IPtr, ws: FPtr, j: Int, mut at: Float32) -> Bool:
+    """Of a call with resets: delay j's delayed time `at`, kept between the resets it has passed and the next one (DP_AT_SIDE: a step ends where it
+    passes one, so all its stages are between the same two). True: it stands at that next one, where the state before the reset is meant."""
+    var side = word_int(ws[unsafe_offset=dp(spec, DP_AT_SIDE) + j])
+    var times = dp(spec, DP_AT_SEEN)
+    var orders = times + dp(spec, DP_SEEN_ROOM)
+    var passed = ws[unsafe_offset=times + side - 1]
+    if at < passed and word_int(ws[unsafe_offset=orders + side - 1]) == 0:
+        at = passed
+    if side < word_int(ws[unsafe_offset=W_SEEN]) and word_int(ws[unsafe_offset=orders + side]) == 0 and at >= ws[unsafe_offset=times + side]:
+        at = ws[unsafe_offset=times + side]
+        return True
+    return False
 
 
 @always_inline
@@ -117,12 +133,13 @@ def dd_values[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, scr_at:
 
 
 @always_inline
-def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False](
+def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False, RESETS: Bool = False](
     prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int, whole: Bool):
     """The delayed times at (t, x) into DP_AT_LAG and, `whole`, the delayed states and the program at prm[plan_at ..], whose values are left
     in its scratch at ws[scr_at ..]. x: n words, none of them in a program's scratch. VALUES False (lane w1265, with ASKS): the
     program's inputs are left there and it is not asked its values: the backward pass wants its pull alone. KEEPS: each delayed state's
-    row of the history and its weights are left for that pass (`DP_AT_LAG`'s second words, `DP_AT_WEIGHTS`)."""
+    row of the history and its weights are left for that pass (`DP_AT_LAG`'s second words, `DP_AT_WEIGHTS`). RESETS: a delayed time is read on its
+    own side of a reset (`_sided`)."""
     var n = dp(spec, DP_N)
     var lags = dp(spec, DP_LAGS)
     var lag_at = dp(spec, DP_AT_LAG)
@@ -149,7 +166,10 @@ def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False]
                     _nothing(ws, into, n)
                     continue
                 var at = dd_clamped(ws, s)
-                var found = dd_find(spec, ws, rows, at)
+                var left = False
+                comptime if RESETS:
+                    left = _sided(spec, ws, turn - 1, at)
+                var found = dd_find[RESETS](spec, ws, rows, at, left)
                 var weights = dp(spec, DP_AT_WEIGHTS)
                 comptime if KEEPS:
                     ws[unsafe_offset=lag_at + lags + turn - 1] = int_word(found)
@@ -200,9 +220,9 @@ def dd_history[ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, dst: FPtr):
         dst[unsafe_offset=i] = v[unsafe_offset=i]
 
 
-struct DdField[M: Int, ASKS: Bool = False](OdeField):
+struct DdField[M: Int, ASKS: Bool = False, RESETS: Bool = False](OdeField):
     """f with its delayed states (module note): prm the call's float block, spec its ints, ws the trajectory's workspace.
-    ASKS (lane w1253): the programs call the library (`_asked`)."""
+    ASKS (lane w1253): the programs call the library (`_asked`). RESETS: `dd_run`'s."""
 
     comptime TIMED = True
     comptime VECTOR_TOL = True
@@ -212,7 +232,7 @@ struct DdField[M: Int, ASKS: Bool = False](OdeField):
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
         var plan = dp(spec, DP_F)
-        dd_run[Self.M, Self.ASKS](prm, spec, ws, ws.unsafe_offset(x_at), t, plan, r_at, True)
+        dd_run[Self.M, Self.ASKS, RESETS=Self.RESETS](prm, spec, ws, ws.unsafe_offset(x_at), t, plan, r_at, True)
         var v = dd_values[Self.ASKS](prm, spec, ws, plan, r_at, STEP_ASK_FUN)
         for i in range(n):
             ws[unsafe_offset=f_at + i] = v[unsafe_offset=i]

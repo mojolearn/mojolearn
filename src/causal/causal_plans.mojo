@@ -129,12 +129,11 @@ comptime CAUSAL_R_MC = 10         # DRLearner mc_iters
 comptime CAUSAL_R_CATEGORIES = 11
 comptime CAUSAL_R_MINP = 12       # DRLearner min_propensity
 comptime CAUSAL_R_SEED = 13       # random_state
-comptime CAUSAL_R_MISSING = 14    # the meta-learners' allow_missing
-comptime CAUSAL_R_CALIPER = 15
-comptime CAUSAL_R_RATIO = 16
-comptime CAUSAL_R_JOBS = 17       # NearestNeighborMatch n_jobs
-comptime CAUSAL_R_INTERCEPT = 18  # LogisticRegressionPropensityModel.predict's fit_intercept (bool(): never refuses)
-comptime CAUSAL_REFUSALS = 19
+comptime CAUSAL_R_CALIPER = 14
+comptime CAUSAL_R_RATIO = 15
+comptime CAUSAL_R_JOBS = 16       # NearestNeighborMatch n_jobs
+comptime CAUSAL_R_INTERCEPT = 17  # LogisticRegressionPropensityModel.predict's fit_intercept (bool(): never refuses)
+comptime CAUSAL_REFUSALS = 18
 
 
 def causal_reg_of(arm: Int, cate: Bool) -> Int:
@@ -170,9 +169,12 @@ struct CausalNested(Copyable, Movable, Defaultable):
     # propensity's at CAUSAL_GIVEN_PROPENSITY, `regs[r]`'s at `given_at(r)`, 0 where the learner has none. Empty: every
     # model is a linear member, `logit` and `regs`. Held and let go as `final` is closed (`let_go`)
     var given: List[Int]
+    # a meta-learner's allow_missing: a NaN in X is a missing value, which its models take or refuse (an infinity is refused)
+    var missing: Bool
 
     def __init__(out self):
         self.given = List[Int]()
+        self.missing = False
         self.listed = 0
         self.final = 0
         self.featurizer = 0
@@ -217,5 +219,5 @@ comptime _GONE = (
     "RuntimeError: mojolearn core: a causal estimator's admitted settings were released or never made"
     " (make it by name through the C library: mojolearn_estimator_new_named)"
 )
-# V5 (follow-up w1073b): `given`.
-comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV5", 5, _FULL, _GONE]
+# V5 (follow-up w1073b): `given`. V6 (lane w1445): `missing`, and the refusal codes past it one lower.
+comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV6", 6, _FULL, _GONE]

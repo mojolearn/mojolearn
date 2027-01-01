@@ -14,7 +14,7 @@ from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
     DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
     DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH,
-    DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints, dd_move,
+    DP_HIT, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_RESETS, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints, dd_move,
 )
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes  # lane w1253: programs that call the library
 from pkpd.bodies import FPtr, IPtr
@@ -46,7 +46,16 @@ def _steps_of(spec: IPtr, ws: FPtr, iw: IPtr, n: Int) -> List[Float32]:
 
 
 def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
+    if call.p[DP_RESETS] != 0:
+        _run_by[M, True](call, work, pulls)
+    else:
+        _run_by[M, False](call, work, pulls)
+
+
+def _run_by[M: Int, RESETS: Bool](mut call: DdeCall, work: Int, pulls: Bool) raises:
+    """RESETS: a call with resets (dde/solve_body.mojo), which has no gradient."""
     var n = call.p[DP_N]
+    var wide = call.p[DP_HIT]
     var nt = call.p[DP_NT]
     var ne = call.p[DP_NE]
     var nargs = call.p[DP_NARGS]
@@ -77,7 +86,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     var steps_out = Int(call.steps.unsafe_ptr())
     var sizes = call.p.copy()
 
-    def task(u: Int) {imm sizes, imm prm, imm n, imm nt, imm ne, imm nargs, imm nhist, imm count, imm y0_step, imm args_step, imm hist_step,
+    def task(u: Int) {imm sizes, imm prm, imm n, imm wide, imm nt, imm ne, imm nargs, imm nhist, imm count, imm y0_step, imm args_step, imm hist_step,
                       imm stepwise, imm ys, imm chunk, imm y0, imm args, imm hist, imm given, imm y0_bar, imm args_bar, imm hist_bar,
                       imm state, imm fail, imm reached, imm nfev, imm taken, imm hits_out, imm steps_out, imm pulls}:
         var p = sizes.copy()
@@ -89,8 +98,9 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
             var start = True
             var going = True
             while going:  # driver-loop: over one trajectory's launches
-                dd_solve[M](_f(y0).unsafe_offset(b * y0_step),_f(args).unsafe_offset(b * args_step), _f(hist).unsafe_offset(b * hist_step),
-                            _f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(ys).unsafe_offset(b * n * nt), start)
+                dd_solve[M, False, RESETS](
+                    _f(y0).unsafe_offset(b * y0_step), _f(args).unsafe_offset(b * args_step), _f(hist).unsafe_offset(b * hist_step),
+                    _f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(ys).unsafe_offset(b * n * nt), start)
                 start = False
                 var now = Int(ip[unsafe_offset=DI_STATE])
                 going = now == DD_RUNNING
@@ -112,7 +122,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
             _i(reached)[unsafe_offset=b] = ip[unsafe_offset=DI_TIMES]
             _i(nfev)[unsafe_offset=b] = ip[unsafe_offset=DI_NFEV]
             _i(taken)[unsafe_offset=b] = ip[unsafe_offset=DI_TAKEN]
-            var seen = Int(ip[unsafe_offset=DI_HITS]) * (2 + n)
+            var seen = Int(ip[unsafe_offset=DI_HITS]) * wide
             if seen > 0:
                 var rows = List[Float32](capacity=seen)
                 rows.extend(Span(ws)[p[DP_AT_HITS] : p[DP_AT_HITS] + seen])
@@ -199,7 +209,7 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay,
         call.reached[b] = iw[DI_TIMES]
         call.nfev[b] = iw[DI_NFEV]
         call.taken[b] = iw[DI_TAKEN]
-        var seen = Int(iw[DI_HITS]) * (2 + n)
+        var seen = Int(iw[DI_HITS]) * p[DP_HIT]
         if seen > 0:
             var rows = List[Float32](capacity=seen)
             rows.extend(Span(ws)[p[DP_AT_HITS] : p[DP_AT_HITS] + seen])

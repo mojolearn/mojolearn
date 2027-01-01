@@ -9,6 +9,7 @@ polynomial l(x) = l_0 + l_1 x + .. + l_q x^q, l_1 = 1, comes from
 and each formula has three constants: what a correction is divided by to give the error of order q - 1, q and q + 1.
 Host only, once per call. float64, its products pinned (x86-64 and Arm make the same words)."""
 from checks.numerics import identical_mul64
+from optimize.hybrid_words import ResetsGiven
 from optimize.vode_body import LO_VODE_NEWTON, LO_VODE_PAIRED
 from optimize.words import LO_ADAMS_ORDER, LO_BDF_ORDER, LO_CRITICAL, LO_TIMES, LT_CM1, LT_CM2, LT_OPTIONS, LT_ROW, LT_SM1
 
@@ -36,8 +37,10 @@ struct LsodaOptions(Movable):
     var own_jac_args: Bool
     var control: List[Float32]  # an ode object's 'dopri5' or 'dop853': the RK_* words (pkpd/ode_bodies.mojo); empty: none
     var structure: Int  # solve_ivp's jac_sparsity: the host address of its (n, n) float32 numbers, 0: none (lane w1354)
+    var resets: ResetsGiven  # solve_ivp's and forward_sensitivity's reset and event_times (lane S5)
 
     def __init__(out self):
+        self.resets = ResetsGiven()
         self.control = List[Float32]()
         self.bdf = False
         self.newton = False

@@ -20,7 +20,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from std.memory import bitcast
+from std.sys.info import size_of
 from core.cast_in import f64_to_f32_bits
+from core.d64_words import dfrom_f32
 from core.device_lent import device_view, publish_words
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
@@ -29,7 +31,6 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANS
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.words import OW_BOUND  # lane w922: lent arrays
-from optimize.simplex_body import PW
 
 #: Threads per block: one problem per thread, each a long chain of small dense loops.
 comptime OPT_TPB = 64
@@ -65,14 +66,19 @@ def opt_input_count(stride: Int, per: Int, batch: Int) -> Int:
     return batch * per
 
 
-def _up(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.float32]:
-    """`count` float32 words at `addr` (the caller's, alive for the call; `lent`: device words, read where they lie), or a
+def _up_words[W: DType](ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[W]:
+    """`count` words W at `addr` (the caller's, alive for the call; `lent`: device words, read where they lie), or a
     one-word stand-in for an input with no words (never read: its rows are zero)."""
     if count <= 0:
-        return ctx.enqueue_create_buffer[DType.float32](1)
+        return ctx.enqueue_create_buffer[W](1)
     if lent:
-        return device_view[DType.float32](ctx, addr, count)
-    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
+        return device_view[W](ctx, addr, count)
+    return transfer_upload_ptr[W](ctx, MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=addr), count, count)
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.float32]:
+    """`_up_words` of float32 words."""
+    return _up_words[DType.float32](ctx, addr, count, lent)
 
 
 def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
@@ -115,15 +121,16 @@ def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: In
     _download(ctx, buf, n, addr)
 
 
-def _up_bound(ctx: DeviceContext, addr: Int, count: Int, lent: Bool, p: List[Int], base: Int) raises -> DeviceBuffer[DType.float32]:
-    """`_up` of a program's plan (or of a float block that holds one) whose args may lie on the device (words.mojo OW_BOUND):
+def _up_bound[W: DType = DType.float32](ctx: DeviceContext, addr: Int, count: Int, lent: Bool, p: List[Int], base: Int) raises -> DeviceBuffer[W]:
+    """`_up_words` of a program's plan (or of a float block that holds one) whose args may lie on the device (words.mojo OW_BOUND):
     those words are copied into their places there, device to device (lane w922a). The host's list does not hold them
     (audit w996a: it held zeros in the place of one that was not the last), so its words behind a lent array go up to a
     place that much further on. Queued; the caller holds the host's words to the operation's wait. One length test for a
     call lent nothing."""
     if len(p) <= base or (p[base + OW_BOUND + 2] < 1 and p[base + OW_BOUND + 5] < 1):
-        return _up(ctx, addr, count, lent)
-    var plan = ctx.enqueue_create_buffer[DType.float32](count)
+        return _up_words[W](ctx, addr, count, lent)
+    comptime each = size_of[Scalar[W]]()
+    var plan = ctx.enqueue_create_buffer[W](count)
     var at = 0
     var apart = 0  # the lent words before `at`
     for k in range(2):  # small-loop(args_0 and args_1, in the order of their places)
@@ -131,36 +138,38 @@ def _up_bound(ctx: DeviceContext, addr: Int, count: Int, lent: Bool, p: List[Int
         var words = p[base + OW_BOUND + 3 * k + 2]
         if words < 1:
             continue
-        _up_part(ctx, plan, addr - 4 * apart, at, first - at)
-        var part = plan.create_sub_buffer[DType.float32](first, words)
-        var source = device_view[DType.float32](ctx, p[base + OW_BOUND + 3 * k + 1], words)
+        _up_part[W](ctx, plan, addr - each * apart, at, first - at)
+        var part = plan.create_sub_buffer[W](first, words)
+        var source = device_view[W](ctx, p[base + OW_BOUND + 3 * k + 1], words)
         ctx.enqueue_copy(dst_buf=part, src_buf=source)
         _ = part^  # views: the plan's buffer and the lender's words outlive the wait
         _ = source^
         at = first + words
         apart += words
-    _up_part(ctx, plan, addr - 4 * apart, at, count - at)
+    _up_part[W](ctx, plan, addr - each * apart, at, count - at)
     return plan^
 
 
-def _up_part(ctx: DeviceContext, plan: DeviceBuffer[DType.float32], addr: Int, at: Int, count: Int) raises:
+def _up_part[W: DType](ctx: DeviceContext, plan: DeviceBuffer[W], addr: Int, at: Int, count: Int) raises:
     """Words at .. at + count - 1 of the host's at `addr`, to the same places of `plan`; queued."""
     if count < 1:
         return
-    var part = plan.create_sub_buffer[DType.float32](at, count)
-    ctx.enqueue_copy(dst_buf=part, src_ptr=f32_ptr(addr + 4 * at))
+    var part = plan.create_sub_buffer[W](at, count)
+    ctx.enqueue_copy(dst_buf=part, src_ptr=MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=addr + size_of[Scalar[W]]() * at))
     _ = part^
 
 
 def _up64(ctx: DeviceContext, addr: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.uint64]:
-    """`count` binary64 words at `addr` (the caller's float64 array, alive for the call, read as its words; `lent`: device
-    words, read where they lie), or a one-word stand-in for an input with no words (never read)."""
-    if count <= 0:
-        return ctx.enqueue_create_buffer[DType.uint64](1)
-    if lent:
-        return device_view[DType.uint64](ctx, addr, count)
-    return transfer_upload_ptr[DType.uint64](ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr),
-                                            count, count)
+    """`_up_words` of binary64 words: the caller's float64 array read as its words."""
+    return _up_words[DType.uint64](ctx, addr, count, lent)
+
+
+def _down_words[W: DType](ctx: DeviceContext, buf: DeviceBuffer[W], n: Int, addr: Int) raises:
+    """The first `n` words of `buf` into the caller's array at `addr`, each width by its own transfer."""
+    comptime if W == DType.uint64:
+        _down64(ctx, rebind[DeviceBuffer[DType.uint64]](buf), n, addr)
+    else:
+        _download(ctx, rebind[DeviceBuffer[DType.float32]](buf), n, addr)
 
 
 def _down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
@@ -233,24 +242,33 @@ def opt_bounds_disordered(lo: Int, lo_lent: Bool, hi: Int, hi_lent: Bool, sl: In
     return home[0] != 0
 
 
-def opt_narrow_kernel(src: PW, dst: PF, count: Int64):
-    """Thread t: number t of a float64 array rounded to float32, to nearest even, as the host's cast does."""
+def opt_recast_kernel[D: DType, W: DType](src: MutPointer[Scalar[D], MutAnyOrigin], dst: MutPointer[Scalar[W], MutAnyOrigin], count: Int64):
+    """Thread t: number t of an array in the other width, a float64 as its 64 bits (D and W are float32 and uint64, either way):
+    a float64 rounded to float32, to nearest even, as the host's cast does; a float32 widened exactly."""
     var t = _gid()
     if t < Int(count):
-        dst[unsafe_offset=t] = bitcast[DType.float32](f64_to_f32_bits(src[unsafe_offset=t]))
+        comptime if W == DType.uint64:
+            dst[unsafe_offset=t] = rebind[Scalar[W]](dfrom_f32(rebind[Float32](src[unsafe_offset=t])))
+        else:
+            dst[unsafe_offset=t] = rebind[Scalar[W]](bitcast[DType.float32](f64_to_f32_bits(rebind[UInt64](src[unsafe_offset=t]))))
+
+
+def opt_recast[D: DType, W: DType](address: Int, count: Int) raises -> DeviceBuffer[W]:
+    """The `count` numbers D lent at device `address` as words W on the device: one launch, enqueued; the lender's words
+    outlive the call's wait."""
+    var ctx = _opt_ctx()
+    var made = ctx.enqueue_create_buffer[W](max(count, 1))
+    if count > 0:
+        var source = device_view[D](ctx, address, count)
+        ctx.enqueue_function[opt_recast_kernel[D, W]](source.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
+                                                      grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        _ = source^
+    return made^
 
 
 def opt_narrowed(address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """The `count` float64 numbers lent at device `address` as float32 words on the device (linprog's 'pdlp' reads those):
-    one launch, enqueued; the lender's words outlive the call's wait."""
-    var ctx = _opt_ctx()
-    var made = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
-    if count > 0:
-        var source = device_view[DType.uint64](ctx, address, count)
-        ctx.enqueue_function[opt_narrow_kernel](source.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
-                                                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
-        _ = source^
-    return made^
+    """The `count` float64 numbers lent at device `address` as float32 words on the device (linprog's 'pdlp' reads those)."""
+    return opt_recast[DType.uint64, DType.float32](address, count)
 
 
 def opt_place(address: Int, src: Int, count: Int) raises:
