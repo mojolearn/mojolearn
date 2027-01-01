@@ -3,7 +3,7 @@ function varargout = mean_shift(varargin)
 %   [cluster_centers, labels] = mojolearn.cluster.mean_shift(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows to cluster, (n_samples, n_features).
-%     seeds: an array (F32), optional. The starting points of the shifts, (n_seeds, n_features); None: MeanShift's own seeds.
+%     seeds: an array (F32), optional. The starting points of the shifts, (n_seeds, n_features), read on the host; None: MeanShift's own seeds.
 %     bandwidth: The kernel's bandwidth; None: estimated from the data, as MeanShift does (float|None, default null).
 %     bin_seeding: Seed from a grid of bins of size bandwidth instead of every row (bool, default false).
 %     min_bin_freq: Fewest rows of a bin that seeds (with bin_seeding) (int, default 1).

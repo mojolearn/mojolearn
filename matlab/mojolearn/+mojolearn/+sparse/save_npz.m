@@ -2,7 +2,7 @@ function varargout = save_npz(varargin)
 %SAVE_NPZ  Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
 %   [] = mojolearn.sparse.save_npz(file, matrix, compressed, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     matrix: an array (F32/F64/I32/I64), optional, or a struct of its parts (data, shape, offsets, indices, indptr). The sparse matrix.
+%     matrix: an array (F32/F64/I32/I64), optional, or a struct of its parts (data, shape, offsets, indices, indptr). The sparse matrix, read on the host.
 %     file: The path of the file to write (str, required).
 %     compressed: Deflate the arrays; without it the file is, byte for byte, the one SciPy writes (bool, default true).
 %   Outputs, in this order: 

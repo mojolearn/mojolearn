@@ -1,5 +1,5 @@
 function varargout = lars_path_gram(varargin)
-%LARS_PATH_GRAM  The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+%LARS_PATH_GRAM  The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter. Gram and Xy on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
 %   [alphas, active, coefs, n_iter] = mojolearn.linear_model.lars_path_gram(Xy, Gram, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Xy: an array (F32). X'y, (n_features,).

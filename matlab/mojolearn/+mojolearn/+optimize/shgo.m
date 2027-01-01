@@ -3,8 +3,8 @@ function varargout = shgo(varargin)
 %   [x, xl, fun, funl, success, message, nfev, nlfev, nljev, nlhev, nit] = mojolearn.optimize.shgo(func, bounds, args, constraints_fun, constraints_lb, constraints_ub, n, iters, callback, minimizer_kwargs, options, sampling_method, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     bounds: an array (F32). SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
-%     constraints_lb: an array (F32), optional. The second of constraints: lb, one number or one for each value of fun; None is -inf.
-%     constraints_ub: an array (F32), optional. The third of constraints: ub; None is inf.
+%     constraints_lb: an array (F32), optional. The second of constraints: lb, one number or one for each value of fun; None is -inf. Read on the host.
+%     constraints_ub: an array (F32), optional. The third of constraints: ub; None is inf. Read on the host.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     constraints_fun: The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint (estimator|None, default null).

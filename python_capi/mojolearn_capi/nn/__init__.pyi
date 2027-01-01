@@ -44,6 +44,7 @@ __all__ = [
     'Dropout2d',
     'ELU',
     'Embedding',
+    'Equilibrium',
     'Flatten',
     'GELU',
     'GLU',
@@ -90,6 +91,7 @@ __all__ = [
     'PixelShuffle',
     'PixelUnshuffle',
     'PoissonNLLLoss',
+    'QuadraticProgram',
     'RMSNorm',
     'RNN',
     'ReLU',
@@ -875,6 +877,15 @@ class ELU(_Estimator):
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
+class Equilibrium(_Estimator):
+    """The root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019), for Sequential: each line x of the input's last axis becomes the z with z = tanh(W z + x + b)."""
+
+    max_iter: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
+    tol: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
+    def __init__(self, max_iter: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., tol: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
 class Flatten(_Estimator):
     """A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential."""
 
@@ -1562,6 +1573,16 @@ class PoissonNLLLoss(_Estimator):
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
+class QuadraticProgram(_Estimator):
+    """A quadratic program with learned cost and rows (OptNet, Amos and Kolter, 2017), for Sequential: each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x with G x <= h and A x = b."""
+
+    n_ineq: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
+    n_eq: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
+    regularization: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
+    def __init__(self, n_ineq: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, n_eq: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., regularization: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
 class RMSNorm(_Estimator):
     """An RMS normalization over the last axis, as PyTorch's nn.RMSNorm(normalized_shape, eps), for Sequential: normalized_shape is one integer, checked against the input's last axis; eps None is float32's machine epsilon, 2**-23, as PyTorch's."""
 
@@ -1874,6 +1895,10 @@ class Sequential(_SavedEstimator):
         """Append a pixel shuffle: (C * r^2, H, W) samples become (C, H * r, W * r), r = `upscale_factor`."""
     def pixel_unshuffle(self, downscale_factor: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None) -> Self:
         """Append a pixel unshuffle, the inverse of pixel_shuffle: (C, H * r, W * r) samples become (C * r^2, H, W), r = `downscale_factor`."""
+    def quadratic_program(self, n_ineq: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, n_eq: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., regularization: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
+        """Append a quadratic program whose cost and rows are learned (OptNet, Amos and Kolter, 2017): each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x with G x <= h and A x = b."""
+    def equilibrium(self, max_iter: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., tol: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
+        """Append a layer whose output is the root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019): each line x of the input's last axis becomes the z with z = tanh(W z + x + b)."""
     def configure(self, loss: Estimator, optimizer: Estimator, scheduler: Estimator | None = ..., *, max_grad_norm: Int | Float | None = ..., clip_grad_value: Int | Float | None = ..., accumulation_steps: Int = ..., tol: Int | Float = ..., n_iter_no_change: Int = ..., param_groups: Sequence[Any] | None = ..., no_decay: str | Sequence[Any] | None = ..., autocast: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., grad_scaler: Estimator | None = ...) -> Self:
         """Choose how `fit` and `train_step` train: a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(ignore_index=0)`, ...), an optimizer of `mojolearn.optim` made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters first, here the model supplies its own), and an optional learning-rate schedule of `mojolearn.optim` (`StepLR`, `CosineAnnealingLR`, `OneCycleLR`, ...; a schedule that names its own rate, as OneCycleLR's max_lr, sets the rate)."""
     def fit(self, X: ArrayLike | None = ..., y: ArrayLike | None = ..., *, lengths: ArrayLike | None = ..., target_lengths: ArrayLike | None = ..., validation_data: Sequence[ArrayLike] | None = ..., graph: ArrayLike | tuple[ArrayLike | None, ...] | None = ..., epochs: Int = ..., batch_size: Int | None = ..., shuffle: bool | None = ..., seed: Int | Estimator = ..., resume: bool = ..., restore_best_weights: bool = ..., source: Estimator | None = ..., steps: Int | None = ..., y_ndim: Int | None = ..., devices: Int | Sequence[Any] | None = ..., logical_shards: Int | None = ..., checkpoint_every: Int | None = ..., checkpoint_path: str | None = ...) -> Self:

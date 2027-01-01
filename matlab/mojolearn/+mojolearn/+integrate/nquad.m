@@ -3,11 +3,11 @@ function varargout = nquad(varargin)
 %   [result, abserr, out_dict] = mojolearn.integrate.nquad(func, ranges, args, opts, full_output, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     args: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
-%     epsabs: an array (F64), optional. Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8.
-%     epsrel: an array (F64), optional. Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8.
-%     limit: an array (F64), optional. The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50.
-%     points: an array (F64), optional. The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=[{'points': [...]}, ...]). Those outside a range are left out of it.
-%     wvar: an array (F64), optional. The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight.
+%     epsabs: an array (F64), optional. Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8. Read on the host.
+%     epsrel: an array (F64), optional. Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8. Read on the host.
+%     limit: an array (F64), optional. The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50. Read on the host.
+%     points: an array (F64), optional. The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=[{'points': [...]}, ...]). Those outside a range are left out of it. Read on the host.
+%     wvar: an array (F64), optional. The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight. Read on the host.
 %     func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers (estimator|None, default null).
 %     ranges: The limits of x0, x1, .., two each: numbers, or one program that answers them all (array|estimator, required).
 %     opts: epsabs and epsrel (1.49e-8 each) and limit (50) of every integration (dict|None, default null).

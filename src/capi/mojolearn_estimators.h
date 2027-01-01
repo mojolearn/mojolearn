@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 618
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 258874162339263963LL
+#define MOJOLEARN_SCHEMA_HASH 386686676027939199LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -18286,6 +18286,7 @@
  *   labels_                MOJOLEARN_BLOCK_FAMILY+1 [n] I32
  *   inertia_               MOJOLEARN_BLOCK_FAMILY+2 scalar F32
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+3 scalar I32
+ *   _extents               MOJOLEARN_BLOCK_FAMILY+30 [n] I32
  */
 
 #define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER "KNeighborsTimeSeriesClassifier"
@@ -18317,6 +18318,7 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   X_fit_                 MOJOLEARN_BLOCK_FAMILY [n,t] F32
  *   y_fit_                 MOJOLEARN_BLOCK_FAMILY+1 [n] I32
+ *   _extents               MOJOLEARN_BLOCK_FAMILY+30 [n] I32
  */
 
 #define MOJOLEARN_EST_ROCKET "Rocket"
@@ -18424,6 +18426,7 @@
  *   coef_                  MOJOLEARN_BLOCK_FAMILY+1 [k,c] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [c] F32
  *   loss_                  MOJOLEARN_BLOCK_FAMILY+4 scalar F32
+ *   _extents               MOJOLEARN_BLOCK_FAMILY+30 [n] I32
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */

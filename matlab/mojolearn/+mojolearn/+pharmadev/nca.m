@@ -4,9 +4,9 @@ function varargout = nca(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     conc: an array (F32). The concentration of each sample.
 %     time: an array (F32). The time of each sample or record.
-%     subject: an array (I64), optional. The subject of each sample; None is one subject.
-%     dose: an array (F32), optional. The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN).
-%     duration: an array (F32), optional. The infusion duration of each subject: a number or (subjects,); absent (None) is 0.
+%     subject: an array (I64), optional. The subject of each sample, read on the host, where the samples are grouped; None is one subject.
+%     dose: an array (F32), optional. The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN). Read on the host.
+%     duration: an array (F32), optional. The infusion duration of each subject: a number or (subjects,); absent (None) is 0. Read on the host.
 %     route: 'extravascular' or 'intravascular' (str, default "extravascular").
 %     auc_method: 'lin up/log down', 'linear' or 'lin-log' (str, default "lin up/log down").
 %     min_hl_points: The fewest points of the terminal phase, at least 3 (int, default 3).

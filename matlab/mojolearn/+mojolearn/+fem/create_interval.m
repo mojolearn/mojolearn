@@ -2,7 +2,7 @@ function varargout = create_interval(varargin)
 %CREATE_INTERVAL  A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
 %   [points, cells, facets, facet_tags, cell_type] = mojolearn.fem.create_interval(nx, points, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F64), optional. The two ends, (2,). None: 0 and 1.
+%     points: an array (F64), optional. The two ends, (2,), read on the host. None: 0 and 1.
 %     nx: The number of cells (int, required).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: points, cells, facets, facet_tags, cell_type

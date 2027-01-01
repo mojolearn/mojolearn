@@ -420,6 +420,15 @@ pub type HessianResult = crate::Outputs;
 /// Python's `GradientCheckResult`: the outputs of `differentiate.check_gradient` by name.
 pub type GradientCheckResult = crate::Outputs;
 
+/// Python's `PropagateResult`: the outputs of `differentiate.propagate` by name.
+pub type PropagateResult = crate::Outputs;
+
+/// Python's `SparseJacobianResult`: the outputs of `differentiate.sparse_jacobian` by name.
+pub type SparseJacobianResult = crate::Outputs;
+
+/// Python's `PrecisionPlan`: the outputs of `differentiate.precision_plan` by name.
+pub type PrecisionPlan = crate::Outputs;
+
 /// Python's `Mesh`: the outputs of `fem.create_interval` by name.
 pub type Mesh = crate::Outputs;
 
@@ -431,6 +440,9 @@ pub type ClusterNode = crate::Outputs;
 
 /// Python's `OdeResult`: the outputs of `integrate.solve_ivp` by name.
 pub type OdeResult = crate::Outputs;
+
+/// Python's `SensitivityResult`: the outputs of `integrate.forward_sensitivity` by name.
+pub type SensitivityResult = crate::Outputs;
 
 /// Python's `CubatureResult`: the outputs of `integrate.cubature` by name.
 pub type CubatureResult = crate::Outputs;
@@ -479,6 +491,9 @@ pub type BracketRootResult = crate::Outputs;
 
 /// Python's `BracketMinimumResult`: the outputs of `optimize.elementwise.bracket_minimum` by name.
 pub type BracketMinimumResult = crate::Outputs;
+
+/// Python's `RobustResult`: the outputs of `optimize.minimize_robust` by name.
+pub type RobustResult = crate::Outputs;
 
 /// Python's `RootResults`: the outputs of `optimize.root_scalar` by name.
 pub type RootResults = crate::Outputs;
@@ -946,7 +961,7 @@ static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff")
 /// - `bin_edges`: Increasing bin edges; None uses standard_bins.
 /// - `direction`: Direction vectors (n_directions, dim), normalised by the call.
 /// - `angles`: In two dimensions, the angles (radians) of the directions.
-/// - `mask`: One value a point, in field's order: a point where it is not 0 (True) is left out.
+/// - `mask`: One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.
 /// - `bin_center`: The bin centres.
 /// - `gamma`: The estimated semivariance per direction group and bin (0 for an empty bin); one group when isotropic.
 /// - `counts`: The number of pairs in each bin (return_counts=True).
@@ -960,7 +975,7 @@ call_builder! { vario_estimate => VarioEstimate<'a>, F_VARIO_ESTIMATE [call] [ca
     sampling_seed: Option<i64> = value(c"sampling_seed", match sampling_seed { Some(v) => Value::Int(v), None => Value::None });
     /// 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default `'matheron'`).
     estimator: &str = value(c"estimator", Value::Text(estimator.to_owned()));
-    /// pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused (default `False`).
+    /// pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians times geo_scale. Isotropic only: a direction or angles beside it are refused (default `False`).
     latlon: bool = value(c"latlon", Value::Bool(latlon));
     /// the array `direction` (F32).
     direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
@@ -986,6 +1001,8 @@ call_builder! { vario_estimate => VarioEstimate<'a>, F_VARIO_ESTIMATE [call] [ca
     trend: Option<f64> = value(c"trend", match trend { Some(v) => Value::Float(v), None => Value::None });
     /// Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (default `False`).
     fit_normalizer: bool = value(c"fit_normalizer", Value::Bool(fit_normalizer));
+    /// With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (default `1.0`).
+    geo_scale: impl Into<Value> = value(c"geo_scale", geo_scale.into());
     /// Where the computation runs: None uses this library's device (default `None`).
     device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
 }
@@ -1003,16 +1020,18 @@ call_builder! { standard_bins => StandardBins<'a>, F_STANDARD_BINS [call] [call_
     pos: impl Into<ArrayRef<'a>> = array(c"pos", pos.into());
     /// The dimension of the points, which pos's rows say: a value other than the default that is not their count is refused (default `2`).
     dim: i64 = value(c"dim", Value::Int(dim));
-    /// pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians (default `False`).
+    /// pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians times geo_scale (default `False`).
     latlon: bool = value(c"latlon", Value::Bool(latlon));
     /// 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length (default `'unstructured'`).
     mesh_type: &str = value(c"mesh_type", Value::Text(mesh_type.to_owned()));
-    /// The field's shape over a structured mesh: the axes' lengths, as pos holds them (default `None`).
-    field_shape: impl Into<Value> = value(c"field_shape", field_shape.into());
-    /// Largest edge; None is a third of the diagonal of the points' bounding box (default `None`).
-    max_dist: impl Into<Value> = value(c"max_dist", max_dist.into());
     /// Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (default `None`).
     bin_no: impl Into<Value> = value(c"bin_no", bin_no.into());
+    /// Largest edge; None is a third of the diagonal of the points' bounding box (default `None`).
+    max_dist: impl Into<Value> = value(c"max_dist", max_dist.into());
+    /// With latlon: what a radian is in the unit of the edges and of max_dist, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (default `1.0`).
+    geo_scale: impl Into<Value> = value(c"geo_scale", geo_scale.into());
+    /// The field's shape over a structured mesh: the axes' lengths, as pos holds them (default `None`).
+    field_shape: impl Into<Value> = value(c"field_shape", field_shape.into());
     /// Where the computation runs: None uses this library's device (default `None`).
     device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
 }
@@ -1714,7 +1733,7 @@ static F_RESIDENT_STATS: FunctionCell = FunctionCell::new(c"resident_stats");
 ///
 /// Its outputs: `value` (data). Optional arguments through [`ArrayReduce`].
 ///
-/// - `a`: The array, in its own dtype (never cast), of any rank. bfloat16 bits (uint16 words) are reduced as those uint16 integers.
+/// - `a`: The array, in its own dtype (never cast), of any rank, read on the host. bfloat16 bits (uint16 words) are reduced as those uint16 integers.
 /// - `value`: The JSON text of the answer (an integer, or a float: NaN / Infinity / -Infinity as Python's json reads them).
 pub fn array_reduce<'a>(a: impl Into<ArrayRef<'a>>, what: &str) -> ArrayReduce<'a> { call_of!(ArrayReduce, array(c"a", a.into()), value(c"what", Value::Text(what.to_owned()))) }
 call_builder! { array_reduce => ArrayReduce<'a>, F_ARRAY_REDUCE [call] [call_in Session function];
@@ -1725,7 +1744,7 @@ static F_ARRAY_REDUCE: FunctionCell = FunctionCell::new(c"array_reduce");
 ///
 /// Its outputs: `value` (data). Optional arguments through [`ArrayAstype`].
 ///
-/// - `a`: The array's elements, flat (a rank-1 view of any array: its storage order), in their own dtype (never cast). bfloat16 bits (uint16 words) are converted as those uint16 integers.
+/// - `a`: The array's elements, flat (a rank-1 view of any array: its storage order), in their own dtype (never cast), read on the host. bfloat16 bits (uint16 words) are converted as those uint16 integers.
 /// - `value`: The converted elements' bytes (n elements of the target dtype, host byte order); the caller views them as the target dtype in the array's shape.
 pub fn array_astype<'a>(a: impl Into<ArrayRef<'a>>, dtype: &str) -> ArrayAstype<'a> { call_of!(ArrayAstype, array(c"a", a.into()), value(c"dtype", Value::Text(dtype.to_owned()))) }
 call_builder! { array_astype => ArrayAstype<'a>, F_ARRAY_ASTYPE [call] [call_in Session function];
@@ -1894,7 +1913,7 @@ static F_SELECT_FEATURES_BY_IV: FunctionCell = FunctionCell::new(c"select_featur
 /// Its outputs: `points` (data), `factor` (data), `offset` (data), `min_log_odds` (data), `max_log_odds` (data), `intercept_points` (data), `scaling_method` (data), `_points` (data). Optional arguments through [`ScorecardPoints`].
 ///
 /// - `binning`: The binning woe_binning returned.
-/// - `coef`: The logistic regression's coefficient of each feature.
+/// - `coef`: The logistic regression's coefficient of each feature, read on the host.
 /// - `points`: The points, (n_features, max_n_bins + 3) in the columns of the binning tables.
 /// - `factor`: The scaling factor.
 /// - `offset`: The scaling offset.
@@ -3235,7 +3254,7 @@ pub mod bandits {
         estimated_rewards_by_reg_model: impl Into<ArrayRef<'a>> = array(c"estimated_rewards_by_reg_model", estimated_rewards_by_reg_model.into());
         /// 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is (default `'ips'`).
         estimator: &str = value(c"estimator", Value::Text(estimator.to_owned()));
-        /// The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound (default `None`).
+        /// The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_ (default `None`).
         lambda_: Option<f64> = value(c"lambda_", match lambda_ { Some(v) => Value::Float(v), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -3264,7 +3283,7 @@ pub mod bandits {
         estimated_rewards_by_reg_model: impl Into<ArrayRef<'a>> = array(c"estimated_rewards_by_reg_model", estimated_rewards_by_reg_model.into());
         /// 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is (default `'ips'`).
         estimator: &str = value(c"estimator", Value::Text(estimator.to_owned()));
-        /// The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound (default `None`).
+        /// The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_ (default `None`).
         lambda_: Option<f64> = value(c"lambda_", match lambda_ { Some(v) => Value::Float(v), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -4445,9 +4464,9 @@ pub mod bayesopt {
         pub(super) static ROW_QUPPERCONFIDENCEBOUND: ObjectRow = ObjectRow { name: "bayesopt.qUpperConfidenceBound", fit: Some(&super::F_Q_UPPER_CONFIDENCE_BOUND), fit_arrays: &[c"model", c"X_pending"], fit_values: &[c"beta", c"sampler", c"objective", c"posterior_transform", c"num_samples", c"seed", c"objective_index", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"beta", c"sampler", c"objective", c"posterior_transform", c"num_samples", c"seed", c"objective_index", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_QNOISYEXPECTEDIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qNoisyExpectedImprovement", fit: Some(&super::F_Q_NOISY_EXPECTED_IMPROVEMENT), fit_arrays: &[c"model", c"X_baseline", c"X_pending", c"constraints"], fit_values: &[c"sampler", c"objective", c"posterior_transform", c"prune_baseline", c"cache_root", c"eta", c"fat", c"marginalize_dim", c"num_samples", c"seed", c"objective_index", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"posterior_transform", c"prune_baseline", c"cache_root", c"eta", c"fat", c"marginalize_dim", c"num_samples", c"seed", c"objective_index", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_EXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.ExpectedHypervolumeImprovement", fit: Some(&super::F_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"partitioning"], fit_values: &[c"posterior_transform", c"constraints", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"posterior_transform", c"constraints", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_QEXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qExpectedHypervolumeImprovement", fit: Some(&super::F_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"partitioning", c"X_pending"], fit_values: &[c"sampler", c"objective", c"constraints", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"constraints", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qNoisyExpectedHypervolumeImprovement", fit: Some(&super::F_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"X_baseline", c"X_pending"], fit_values: &[c"sampler", c"objective", c"constraints", c"prune_baseline", c"alpha", c"cache_pending", c"cache_root", c"marginalize_dim", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"constraints", c"prune_baseline", c"alpha", c"cache_pending", c"cache_root", c"marginalize_dim", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_QNPAREGO: ObjectRow = ObjectRow { name: "bayesopt.qNParEGO", fit: Some(&super::F_Q_NPAREGO), fit_arrays: &[c"model", c"X_baseline", c"scalarization_weights", c"constraints", c"X_pending"], fit_values: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"alpha", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"alpha", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QEXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qExpectedHypervolumeImprovement", fit: Some(&super::F_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"partitioning", c"X_pending"], fit_values: &[c"sampler", c"objective", c"constraints", c"eta", c"fat", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"constraints", c"eta", c"fat", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT: ObjectRow = ObjectRow { name: "bayesopt.qNoisyExpectedHypervolumeImprovement", fit: Some(&super::F_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays: &[c"model", c"ref_point", c"X_baseline", c"X_pending"], fit_values: &[c"sampler", c"objective", c"constraints", c"eta", c"fat", c"prune_baseline", c"alpha", c"cache_pending", c"max_iep", c"incremental_nehvi", c"cache_root", c"marginalize_dim", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"constraints", c"eta", c"fat", c"prune_baseline", c"alpha", c"cache_pending", c"max_iep", c"incremental_nehvi", c"cache_root", c"marginalize_dim", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QNPAREGO: ObjectRow = ObjectRow { name: "bayesopt.qNParEGO", fit: Some(&super::F_Q_NPAREGO), fit_arrays: &[c"model", c"X_baseline", c"scalarization_weights", c"constraints", c"X_pending"], fit_values: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"cache_root", c"incremental", c"alpha", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"cache_root", c"incremental", c"alpha", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_BAYESOPTIMIZER: ObjectRow = ObjectRow { name: "bayesopt.BayesOptimizer", fit: Some(&super::F_MAKE_OPTIMIZER), fit_arrays: &[c"bounds", c"outcome_constraints"], fit_values: &[c"maximize", c"acquisition", c"num_initial", c"raw_samples", c"num_restarts", c"beta", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"maximize", c"acquisition", c"num_initial", c"raw_samples", c"num_restarts", c"beta", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
 
         /// A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).
@@ -4858,7 +4877,7 @@ pub mod bayesopt {
         pub struct QExpectedHypervolumeImprovement<'a>(HeldFit<'a>);
         held_object!(QExpectedHypervolumeImprovement);
         impl<'a> QExpectedHypervolumeImprovement<'a> {
-            /// Its construction: the arrays here, `sampler`, `objective`, `constraints`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `sampler`, `objective`, `constraints`, `eta`, `fat`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(model: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>, partitioning: impl Into<ArrayRef<'a>>, x_pending: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, QExpectedHypervolumeImprovement<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_QEXPECTEDHYPERVOLUMEIMPROVEMENT);
                 builder = builder.lend(c"model", model.into());
@@ -4888,7 +4907,7 @@ pub mod bayesopt {
         pub struct QNoisyExpectedHypervolumeImprovement<'a>(HeldFit<'a>);
         held_object!(QNoisyExpectedHypervolumeImprovement);
         impl<'a> QNoisyExpectedHypervolumeImprovement<'a> {
-            /// Its construction: the arrays here, `sampler`, `objective`, `constraints`, `prune_baseline`, `alpha`, `cache_pending`, `cache_root`, `marginalize_dim`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `sampler`, `objective`, `constraints`, `eta`, `fat`, `prune_baseline`, `alpha`, `cache_pending`, `max_iep`, `incremental_nehvi`, `cache_root`, `marginalize_dim`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(model: impl Into<ArrayRef<'a>>, ref_point: impl Into<ArrayRef<'a>>, x_baseline: impl Into<ArrayRef<'a>>, x_pending: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, QNoisyExpectedHypervolumeImprovement<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT);
                 builder = builder.lend(c"model", model.into());
@@ -4918,7 +4937,7 @@ pub mod bayesopt {
         pub struct QNParEGO<'a>(HeldFit<'a>);
         held_object!(QNParEGO);
         impl<'a> QNParEGO<'a> {
-            /// Its construction: the arrays here, `sampler`, `objective`, `eta`, `fat`, `prune_baseline`, `alpha`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `sampler`, `objective`, `eta`, `fat`, `prune_baseline`, `cache_root`, `incremental`, `alpha`, `num_samples`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(model: impl Into<ArrayRef<'a>>, x_baseline: impl Into<ArrayRef<'a>>, scalarization_weights: Option<ArrayRef<'a>>, constraints: Option<ArrayRef<'a>>, x_pending: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, QNParEGO<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_QNPAREGO);
                 builder = builder.lend(c"model", model.into());
@@ -5137,7 +5156,7 @@ pub mod survival {
     /// - `cv_id`: The subject of each covariate change.
     /// - `cv_time`: The time of each change (lifelines' duration_col of cv).
     /// - `cv_values`: The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna()).
-    /// - `cv_cols`: The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column.
+    /// - `cv_cols`: The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column. Read on the host.
     /// - `long_form`: The split table: long_form's columns, start, stop and event rewritten per interval.
     /// - `covariates`: The changed covariates in force on each interval (NaN before the first change; 0 with cumulative_sum).
     /// - `enum`: With add_enum: each interval's number within its subject.
@@ -5264,8 +5283,8 @@ pub mod survival {
     /// - `X`: Covariates of each subject (genes, ...).
     /// - `durations`: Time of the event or of censoring of each subject.
     /// - `event_observed`: 1 when the event was observed, 0 when censored; None: every event observed.
-    /// - `alphas`: The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max.
-    /// - `penalty_factor`: Each covariate's multiplier of alpha (0: unpenalized); None: all 1.
+    /// - `alphas`: The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max. Read on the host.
+    /// - `penalty_factor`: Each covariate's multiplier of alpha (0: unpenalized), read on the host; None: all 1.
     /// - `weights`: Positive weight of each subject.
     /// - `strata`: Stratum label of each subject (a baseline per stratum).
     /// - `entry`: Left truncation: each subject is at risk on (entry, duration\].
@@ -5675,6 +5694,582 @@ pub mod causal {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_QINI_AUC_SCORE: FunctionCell = FunctionCell::new(c"causal.qini_auc_score");
+
+    static F_IV2SLS_FIT: FunctionCell = FunctionCell::new(c"causal.iv2sls_fit");
+
+    static F_IVLIML_FIT: FunctionCell = FunctionCell::new(c"causal.ivliml_fit");
+
+    static F_IVGMM_FIT: FunctionCell = FunctionCell::new(c"causal.ivgmm_fit");
+
+    /// The two by two difference in differences: how much more y changed from before to after in the treated group than in the other, as the coefficient of treated times post in the least squares of y on a constant, treated, post and their product, with further columns where exog is given. Returns att, its std_error and two-sided pvalue, params (constant, treated, post, treated times post, then exog's), cov, resids and df_resid. att and params carry gradients to y and exog. Raises ValueError for a mark that is not 0 or 1, or a group without rows before or after. Raises ValueError for four rows or fewer. Example: y = [0, 2, 2, 3, 7], treated = [0, 0, 0, 1, 1] and post = [0, 0, 1, 0, 1] has att (7 - 3) - (2 - 1) = 3.
+    ///
+    /// Its outputs: `att` (data), `std_error` (data), `pvalue` (data), `params` (data), `cov` (data), `resids` (data), `df_resid` (data). Optional arguments through [`Did2x2`].
+    ///
+    /// - `y`: The outcome of each row, (n,).
+    /// - `treated`: 1 for the rows of the treated group, 0 for the others, (n,).
+    /// - `post`: 1 for the rows after the treatment, 0 for those before, (n,).
+    /// - `exog`: Further columns, (n,) or (n, p).
+    /// - `weights`: A positive weight a row, (n,).
+    /// - `clusters`: With cov_type = 'clustered': a number a row, (n,).
+    /// - `att`: The effect on the treated.
+    /// - `std_error`: Its standard error.
+    /// - `pvalue`: Its two-sided p-value.
+    /// - `params`: The coefficients, (4 + p,).
+    /// - `cov`: Their covariance.
+    /// - `resids`: The residuals, (n,).
+    /// - `df_resid`: The rows less the coefficients.
+    pub fn did_2x2<'a>(y: impl Into<ArrayRef<'a>>, treated: impl Into<ArrayRef<'a>>, post: impl Into<ArrayRef<'a>>) -> Did2x2<'a> { call_of!(Did2x2, array(c"y", y.into()), array(c"treated", treated.into()), array(c"post", post.into())) }
+    call_builder! { did_2x2 => Did2x2<'a>, F_DID_2X2 [call] [call_in Session function];
+        /// the array `exog` (F32).
+        exog: impl Into<ArrayRef<'a>> = array(c"exog", exog.into());
+        /// the array `weights` (F32).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// the array `clusters` (F32).
+        clusters: impl Into<ArrayRef<'a>> = array(c"clusters", clusters.into());
+        /// The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other (default `'robust'`).
+        cov_type: &str = value(c"cov_type", Value::Text(cov_type.to_owned()));
+        /// Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one (default `False`).
+        debiased: bool = value(c"debiased", Value::Bool(debiased));
+        /// With clusters: multiply the covariance by G / (G - 1), G their number (default `False`).
+        group_debias: bool = value(c"group_debias", Value::Bool(group_debias));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DID_2X2: FunctionCell = FunctionCell::new(c"causal.did_2x2");
+
+    static F_PANEL_OLS_FIT: FunctionCell = FunctionCell::new(c"causal.panel_ols_fit");
+
+    /// Columns of a panel less the effects of its entities, of its times, or of both, what linearmodels' PanelData.demean('entity'), 'time' or 'both' answers: the residuals of x on a column of 0 and 1 for each of them. Of a panel with missing rows it is exact too. Least squares of demeaned columns is panel_ols_fit's. Returns demeaned, of x's shape, with gradients to x. Raises ValueError where the times cannot be told from the entities. Example: x = [1, 3, 5, 9] of entity [0, 0, 1, 1] gives [-1, 1, -2, 2], and with time [0, 1, 0, 1] too [0.5, -0.5, -0.5, 0.5].
+    ///
+    /// Its outputs: `demeaned` (data). Optional arguments through [`Demean`].
+    ///
+    /// - `x`: The columns, (n,) or (n, k).
+    /// - `entity`: The number of each row's entity, (n,); None: no effect of the entities.
+    /// - `time`: The number of each row's time, (n,); None: no effect of the times.
+    /// - `demeaned`: x without the effects, of its shape.
+    pub fn demean<'a>(x: impl Into<ArrayRef<'a>>) -> Demean<'a> { call_of!(Demean, array(c"x", x.into())) }
+    call_builder! { demean => Demean<'a>, F_DEMEAN [call] [call_in Session function];
+        /// the array `entity` (F32).
+        entity: impl Into<ArrayRef<'a>> = array(c"entity", entity.into());
+        /// the array `time` (F32).
+        time: impl Into<ArrayRef<'a>> = array(c"time", time.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DEMEAN: FunctionCell = FunctionCell::new(c"causal.demean");
+
+    /// The event study of a treatment that begins at a time of each entity's own: panel least squares with effects of the entities and of the times and a coefficient for each time relative to the treatment but reference. Those before the treatment should be 0 where the groups move alike, and pretrend_stat tests that they are, all together. Returns panel_ols_fit's answers, relative_times, whose coefficient each of params is, and pretrend_stat with its pvalue and degrees of freedom: Wald's, chi-squared, or as an F with debiased = True. params carries gradients to y. Where entities are treated at different times and the effect differs between them a coefficient mixes them; att_gt does not. Raises ValueError where no row has the reference, or the coefficients cannot be told from the effects. Example: two entities treated at time 2 and two never, at the times 1 to 3, have the relative_times 0 and 1 beside the reference -1, and pretrend_df is 0: there is no other time before the treatment.
+    ///
+    /// Its outputs: `params` (data), `cov` (data), `std_errors` (data), `tstats` (data), `pvalues` (data), `resids` (data), `s2` (data), `rsquared` (data), `df_resid` (data), `relative_times` (data), `pretrend_stat` (data), `pretrend_pvalue` (data), `pretrend_df` (data). Optional arguments through [`EventStudy`].
+    ///
+    /// - `y`: The outcome of each row, (n,).
+    /// - `entity`: The number of each row's entity, (n,).
+    /// - `time`: The time of each row, a whole number, (n,).
+    /// - `cohort`: The time each row's entity was treated first, or never_treated, (n,).
+    /// - `weights`: A positive weight a row, (n,).
+    /// - `clusters`: With cov_type = 'clustered': a number a row, (n,). None: the entities.
+    /// - `params`: The effect at each relative time, (k,).
+    /// - `cov`: Their covariance, (k, k).
+    /// - `std_errors`: Their standard errors, (k,).
+    /// - `tstats`: Each effect over its standard error, (k,).
+    /// - `pvalues`: The two-sided p-values, (k,).
+    /// - `resids`: The residuals, (n,).
+    /// - `s2`: The variance of the error.
+    /// - `rsquared`: The part of what the effects leave that the coefficients explain.
+    /// - `df_resid`: The rows less the coefficients and the effects.
+    /// - `relative_times`: The relative time of each coefficient, ascending, (k,).
+    /// - `pretrend_stat`: Wald's statistic of the coefficients before the treatment; NaN where there are none.
+    /// - `pretrend_pvalue`: Its p-value.
+    /// - `pretrend_df`: How many coefficients it tests.
+    pub fn event_study<'a>(y: impl Into<ArrayRef<'a>>, entity: impl Into<ArrayRef<'a>>, time: impl Into<ArrayRef<'a>>, cohort: impl Into<ArrayRef<'a>>) -> EventStudy<'a> { call_of!(EventStudy, array(c"y", y.into()), array(c"entity", entity.into()), array(c"time", time.into()), array(c"cohort", cohort.into())) }
+    call_builder! { event_study => EventStudy<'a>, F_EVENT_STUDY [call] [call_in Session function];
+        /// the array `weights` (F32).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// the array `clusters` (F32).
+        clusters: impl Into<ArrayRef<'a>> = array(c"clusters", clusters.into());
+        /// How many times before the treatment have a coefficient of their own; the first of them stands for all earlier ones too. None: every one there is (default `None`).
+        leads: Option<i64> = value(c"leads", match leads { Some(v) => Value::Int(v), None => Value::None });
+        /// How many times after the one of the treatment have a coefficient of their own; the last of them stands for all later ones too. None: every one there is (default `None`).
+        lags: Option<i64> = value(c"lags", match lags { Some(v) => Value::Int(v), None => Value::None });
+        /// The relative time whose effect is taken to be 0: the others are measured from it (default `-1`).
+        reference: i64 = value(c"reference", Value::Int(reference));
+        /// The number that stands in cohort for an entity that is never treated (default `0.0`).
+        never_treated: f64 = value(c"never_treated", Value::Float(never_treated));
+        /// The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other (default `'clustered'`).
+        cov_type: &str = value(c"cov_type", Value::Text(cov_type.to_owned()));
+        /// Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one (default `True`).
+        debiased: bool = value(c"debiased", Value::Bool(debiased));
+        /// Let the covariance decide whether the effects cost degrees of freedom: they do, unless the one kind of effects is also what the rows are clustered by. False: count_effects decides (default `True`).
+        auto_df: bool = value(c"auto_df", Value::Bool(auto_df));
+        /// With auto_df = False: whether the effects cost degrees of freedom (default `True`).
+        count_effects: bool = value(c"count_effects", Value::Bool(count_effects));
+        /// With cov_type = 'clustered': a cluster is an entity. Together with cluster_time: both at once. Not read where clusters is given (default `False`).
+        cluster_entity: bool = value(c"cluster_entity", Value::Bool(cluster_entity));
+        /// With cov_type = 'clustered': a cluster is a time. Not read where clusters is given (default `False`).
+        cluster_time: bool = value(c"cluster_time", Value::Bool(cluster_time));
+        /// With clusters: multiply the covariance by G / (G - 1), G their number (default `False`).
+        group_debias: bool = value(c"group_debias", Value::Bool(group_debias));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_EVENT_STUDY: FunctionCell = FunctionCell::new(c"causal.event_study");
+
+    /// The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y without covariates and with anticipation = 0. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).
+    ///
+    /// Its outputs: `group` (data), `time` (data), `att` (data), `std_errors` (data), `pvalues` (data), `overall_att` (data), `overall_std_error` (data), `event_names` (data), `event_att` (data), `event_std_errors` (data), `group_names` (data), `group_att` (data), `group_std_errors` (data), `calendar_names` (data), `calendar_att` (data), `calendar_std_errors` (data). Optional arguments through [`AttGt`].
+    ///
+    /// - `y`: The outcome of each row, (n,).
+    /// - `entity`: The number of each row's entity, (n,); each has a row at every time.
+    /// - `time`: The time of each row, (n,).
+    /// - `cohort`: The time each row's entity was treated first, or never_treated, (n,).
+    /// - `covariates`: What an entity's outcome may move with, (n,) or (n, k); a cell reads them at its base time. None: no covariates.
+    /// - `group`: The cohort of each cell, (c,).
+    /// - `time`: Its time, (c,).
+    /// - `att`: Its effect, (c,).
+    /// - `std_errors`: Its standard error, (c,).
+    /// - `pvalues`: Its two-sided p-value, (c,).
+    /// - `overall_att`: The average of the cells from the treatment on.
+    /// - `overall_std_error`: Its standard error.
+    /// - `event_names`: The times since the treatment, ascending.
+    /// - `event_att`: The average effect at each.
+    /// - `event_std_errors`: Their standard errors.
+    /// - `group_names`: The cohorts, ascending.
+    /// - `group_att`: The average effect on each.
+    /// - `group_std_errors`: Their standard errors.
+    /// - `calendar_names`: The times, ascending.
+    /// - `calendar_att`: The average effect at each.
+    /// - `calendar_std_errors`: Their standard errors.
+    pub fn att_gt<'a>(y: impl Into<ArrayRef<'a>>, entity: impl Into<ArrayRef<'a>>, time: impl Into<ArrayRef<'a>>, cohort: impl Into<ArrayRef<'a>>) -> AttGt<'a> { call_of!(AttGt, array(c"y", y.into()), array(c"entity", entity.into()), array(c"time", time.into()), array(c"cohort", cohort.into())) }
+    call_builder! { att_gt => AttGt<'a>, F_ATT_GT [call] [call_in Session function];
+        /// the array `covariates` (F32).
+        covariates: impl Into<ArrayRef<'a>> = array(c"covariates", covariates.into());
+        /// The number that stands in cohort for an entity that is never treated (default `0.0`).
+        never_treated: f64 = value(c"never_treated", Value::Float(never_treated));
+        /// Whom a cohort is compared with: the entities never treated, or also those whose treatment is still to come (default `'never_treated'`).
+        control_group: &str = value(c"control_group", Value::Text(control_group.to_owned()));
+        /// What a time before the treatment is compared with: the time just before it ('varying'), or the last one before the treatment ('universal'), as every later time is (default `'varying'`).
+        base_period: &str = value(c"base_period", Value::Text(base_period.to_owned()));
+        /// How many times before it a treatment may already have an effect (default `0`).
+        anticipation: i64 = value(c"anticipation", Value::Int(anticipation));
+        /// How covariates are taken into account: 'reg' by a regression of the controls' changes, 'ipw' by weighting the controls with their odds of being of the cohort, 'dr' by both, which is right where either of the two models is. Without covariates the three are one (default `'dr'`).
+        est_method: &str = value(c"est_method", Value::Text(est_method.to_owned()));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ATT_GT: FunctionCell = FunctionCell::new(c"causal.att_gt");
+
+    /// Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and ridge = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
+    ///
+    /// Its outputs: `weights` (data), `synthetic` (data), `gap` (data), `att` (data), `rmspe_pre` (data), `rmspe_post` (data), `pvalue` (data), `placebo_gaps` (data), `predictor_weights` (data), `time_placebo_gap` (data), `time_placebo_att` (data). Optional arguments through [`SyntheticControl`].
+    ///
+    /// - `Y1`: The treated unit's outcome at each time, (T,); of several treated units, (T, M), their mean is taken.
+    /// - `Y0`: The donors' outcomes, (T, J), a column a donor.
+    /// - `X1`: The treated unit's predictors, (P,) or (P, M). None: its outcomes before the treatment.
+    /// - `X0`: The donors' predictors, (P, J).
+    /// - `weights`: The donors' weights, (J,).
+    /// - `synthetic`: The donors' weighted mean at each time, (T,).
+    /// - `gap`: Y1 less it, (T,).
+    /// - `att`: The mean gap after the treatment.
+    /// - `rmspe_pre`: The root mean squared gap before the treatment.
+    /// - `rmspe_post`: The root mean squared gap after it.
+    /// - `pvalue`: The placebos' p-value; NaN without them.
+    /// - `placebo_gaps`: Each donor's gap as the treated unit, (T, J); (T, 0) without placebos.
+    /// - `predictor_weights`: The importance of each predictor, adding to 1, (P,).
+    /// - `time_placebo_gap`: The gap of the fit of placebo_time at each time before the treatment, (n_pre,); (0,) without one.
+    /// - `time_placebo_att`: Its mean from placebo_time on; NaN without one.
+    pub fn synthetic_control<'a>(y1: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, n_pre: i64) -> SyntheticControl<'a> { call_of!(SyntheticControl, array(c"Y1", y1.into()), array(c"Y0", y0.into()), value(c"n_pre", Value::Int(n_pre))) }
+    call_builder! { synthetic_control => SyntheticControl<'a>, F_SYNTHETIC_CONTROL [call] [call_in Session function];
+        /// the array `X1` (F32).
+        x1: impl Into<ArrayRef<'a>> = array(c"X1", x1.into());
+        /// the array `X0` (F32).
+        x0: impl Into<ArrayRef<'a>> = array(c"X0", x0.into());
+        /// The importance of each predictor: 'equal', 'inverse_variance' (one over its variance over the units), 'search' (the importance whose weights follow the treated unit's outcomes before the treatment best, found by steps from a fixed start; each placebo has its own) or a number of at least 0 for each (default `'equal'`).
+        v: impl Into<Value> = value(c"V", v.into());
+        /// Above 0: the augmented synthetic control, whose ridge regression of this penalty takes off what the weights leave; weights may then be negative (default `0.0`).
+        ridge: f64 = value(c"ridge", Value::Float(ridge));
+        /// Take every donor for the treated unit in its turn, for placebo_gaps and pvalue (default `True`).
+        placebo: bool = value(c"placebo", Value::Bool(placebo));
+        /// Leave a placebo out of the p-value whose mean squared gap before the treatment is more than this many times the treated unit's. None: none is left out (default `None`).
+        mspe_threshold: Option<f64> = value(c"mspe_threshold", match mspe_threshold { Some(v) => Value::Float(v), None => Value::None });
+        /// Fit once more, of the times before the treatment alone, as if the treatment had come after this many of them: a placebo in time, for time_placebo_gap and time_placebo_att. None: no such fit (default `None`).
+        placebo_time: Option<i64> = value(c"placebo_time", match placebo_time { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SYNTHETIC_CONTROL: FunctionCell = FunctionCell::new(c"causal.synthetic_control");
+
+    /// Synthetic difference in differences (Arkhangelsky et al. 2021): a difference in differences whose donors are weighted so that they move as the treated units did before the treatment, and whose times before are weighted so that they tell the donors' mean after it. Unlike synthetic control a constant distance between the two does no harm. Returns att, std_error and pvalue (from placebos among the donors, by the normal law), unit_weights (J,), time_weights (n_pre,), gap (T,), the treated units' path less the donors', from its weighted mean before the treatment, and zeta. unit_weights, time_weights and gap carry gradients to Y1 and Y0 where the weights are unique; att, a number on the host, is the mean of gap's last rows. Differences from the R package synthdid: a placebo keeps the time weights of the fit, and every donor is one placebo, none drawn. Raises ValueError for a time split without a time on either side. Example: where the treated unit is one donor plus 5 before the treatment and plus 7 after, with zeta = 0, att is 2.
+    ///
+    /// Its outputs: `att` (data), `std_error` (data), `pvalue` (data), `unit_weights` (data), `time_weights` (data), `gap` (data), `zeta` (data). Optional arguments through [`SyntheticDid`].
+    ///
+    /// - `Y1`: The treated units' outcomes, (T,) or (T, M).
+    /// - `Y0`: The donors' outcomes, (T, J), a column a donor.
+    /// - `att`: The effect on the treated.
+    /// - `std_error`: Its standard error; NaN with inference = False.
+    /// - `pvalue`: Its two-sided p-value.
+    /// - `unit_weights`: The donors' weights, (J,).
+    /// - `time_weights`: The weights of the times before, (n_pre,).
+    /// - `gap`: The difference at each time, (T,), 0 on the weighted average before the treatment.
+    /// - `zeta`: The ridge on the donors' weights.
+    pub fn synthetic_did<'a>(y1: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, n_pre: i64) -> SyntheticDid<'a> { call_of!(SyntheticDid, array(c"Y1", y1.into()), array(c"Y0", y0.into()), value(c"n_pre", Value::Int(n_pre))) }
+    call_builder! { synthetic_did => SyntheticDid<'a>, F_SYNTHETIC_DID [call] [call_in Session function];
+        /// The ridge on the donors' weights; None: the paper's, (treated units times times after)^(1/4) times the standard deviation of the donors' changes before the treatment (default `None`).
+        zeta: Option<f64> = value(c"zeta", match zeta { Some(v) => Value::Float(v), None => Value::None });
+        /// Make a standard error, from placebos: every donor for the treated unit in its turn (default `True`).
+        inference: bool = value(c"inference", Value::Bool(inference));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SYNTHETIC_DID: FunctionCell = FunctionCell::new(c"causal.synthetic_did");
+
+    static F_DML_NEW: FunctionCell = FunctionCell::new(c"causal.dml_new");
+
+    static F_LINEAR_DML_FIT: FunctionCell = FunctionCell::new(c"causal.linear_dml_fit");
+
+    static F_SPARSE_LINEAR_DML_FIT: FunctionCell = FunctionCell::new(c"causal.sparse_linear_dml_fit");
+
+    /// What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].
+    ///
+    /// Its outputs: `residuals` (data). Optional arguments through [`LinearDmlResiduals`].
+    ///
+    /// - `Y`: The targets, (n,) or (n, k).
+    /// - `X`: What the models read, (n, p).
+    /// - `W`: What they read beside it, (n, q).
+    /// - `sample_weight`: A positive weight a row, (n,).
+    /// - `groups`: A number a row, (n,): the rows of one group are never in two folds.
+    /// - `residuals`: Y less what the models say, of its shape.
+    pub fn linear_dml_residuals<'a>(y: impl Into<ArrayRef<'a>>) -> LinearDmlResiduals<'a> { call_of!(LinearDmlResiduals, array(c"Y", y.into())) }
+    call_builder! { linear_dml_residuals => LinearDmlResiduals<'a>, F_LINEAR_DML_RESIDUALS [call] [call_in Session function];
+        /// the array `X` (F32).
+        x: impl Into<ArrayRef<'a>> = array(c"X", x.into());
+        /// the array `W` (F32).
+        w: impl Into<ArrayRef<'a>> = array(c"W", w.into());
+        /// the array `sample_weight` (F32).
+        sample_weight: impl Into<ArrayRef<'a>> = array(c"sample_weight", sample_weight.into());
+        /// the array `groups` (F32).
+        groups: impl Into<ArrayRef<'a>> = array(c"groups", groups.into());
+        /// The number of folds: what the models say of a fold comes from models fitted on the others (default `2`).
+        cv: i64 = value(c"cv", Value::Int(cv));
+        /// How many times the folds are cut and the models fitted; what they say is averaged. None is once (default `None`).
+        mc_iters: Option<i64> = value(c"mc_iters", match mc_iters { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Apply the transposed map: what a gradient in the residuals is in Y (default `False`).
+        adjoint: bool = value(c"adjoint", Value::Bool(adjoint));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LINEAR_DML_RESIDUALS: FunctionCell = FunctionCell::new(c"causal.linear_dml_residuals");
+
+    static F_LINEAR_DML_EFFECT: FunctionCell = FunctionCell::new(c"causal.linear_dml_effect");
+
+    static F_LINEAR_DML_EFFECT_INTERVAL: FunctionCell = FunctionCell::new(c"causal.linear_dml_effect_interval");
+
+    static F_LINEAR_DML_ATE: FunctionCell = FunctionCell::new(c"causal.linear_dml_ate");
+
+    static F_LINEAR_DML_ATE_INTERVAL: FunctionCell = FunctionCell::new(c"causal.linear_dml_ate_interval");
+
+    static F_LINEAR_DML_CONST_MARGINAL_EFFECT: FunctionCell = FunctionCell::new(c"causal.linear_dml_const_marginal_effect");
+
+    static F_CAUSAL_FOREST_FIT: FunctionCell = FunctionCell::new(c"causal.causal_forest_fit");
+
+    static F_CAUSAL_FOREST_EFFECT: FunctionCell = FunctionCell::new(c"causal.causal_forest_effect");
+
+    static F_CAUSAL_FOREST_EFFECT_INTERVAL: FunctionCell = FunctionCell::new(c"causal.causal_forest_effect_interval");
+
+    static F_CAUSAL_FOREST_ATE: FunctionCell = FunctionCell::new(c"causal.causal_forest_ate");
+
+    static F_CAUSAL_FOREST_CONST_MARGINAL_EFFECT: FunctionCell = FunctionCell::new(c"causal.causal_forest_const_marginal_effect");
+
+    /// The leaf that each row of X reaches in each tree of a causal_forest_fit, numbered over all trees as the rows of moments are, as float32 whole numbers. Returns leaves (m, trees). Two rows that share many leaves are near one another for the forest. Example: one tree that splits column 0 at 0.5, offsets [0, 3], feature [0, -1, -1], threshold [0.5, 0, 0], left [1, -1, -1], sends X = [[0], [1]] to [[1], [2]].
+    ///
+    /// Its outputs: `leaves` (data). Optional arguments through [`CausalForestApply`].
+    ///
+    /// - `X`: The rows, (m, p).
+    /// - `offsets`: The fit's offsets, read by the host.
+    /// - `feature`: Its feature, read by the host.
+    /// - `threshold`: Its threshold, read by the host.
+    /// - `left`: Its left, read by the host.
+    /// - `leaves`: The leaves, (m, trees).
+    pub fn causal_forest_apply<'a>(x: impl Into<ArrayRef<'a>>, offsets: impl Into<ArrayRef<'a>>, feature: impl Into<ArrayRef<'a>>, threshold: impl Into<ArrayRef<'a>>, left: impl Into<ArrayRef<'a>>) -> CausalForestApply<'a> { call_of!(CausalForestApply, array(c"X", x.into()), array(c"offsets", offsets.into()), array(c"feature", feature.into()), array(c"threshold", threshold.into()), array(c"left", left.into())) }
+    call_builder! { causal_forest_apply => CausalForestApply<'a>, F_CAUSAL_FOREST_APPLY [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CAUSAL_FOREST_APPLY: FunctionCell = FunctionCell::new(c"causal.causal_forest_apply");
+
+    /// The rows of X whose residuals say the leaves' effects in each tree of a causal_forest_fit with the same settings: of an honest forest the half of a tree's draw that did not find its splits. Only how many rows X has is read. Returns rows (n_estimators, r), as float32 whole numbers. Raises ValueError for the settings causal_forest_fit refuses. Example: with max_samples = 1, honest = False and inference = False each tree has every row once, in an order of its own.
+    ///
+    /// Its outputs: `rows` (data). Optional arguments through [`CausalForestRows`].
+    ///
+    /// - `X`: The fit's X, (n, p).
+    /// - `rows`: The rows, a tree a line, (n_estimators, r).
+    pub fn causal_forest_rows<'a>(x: impl Into<ArrayRef<'a>>) -> CausalForestRows<'a> { call_of!(CausalForestRows, array(c"X", x.into())) }
+    call_builder! { causal_forest_rows => CausalForestRows<'a>, F_CAUSAL_FOREST_ROWS [call] [call_in Session function];
+        /// The number of trees; with inference = True a multiple of subforest_size, and twice it or more (default `100`).
+        n_estimators: i64 = value(c"n_estimators", Value::Int(n_estimators));
+        /// The share of the rows each tree draws, without putting one back; at most 0.5 with inference = True (default `0.45`).
+        max_samples: f64 = value(c"max_samples", Value::Float(max_samples));
+        /// Find a tree's splits with one half of its rows and its leaves' effects with the other. False: both with all of them (default `True`).
+        honest: bool = value(c"honest", Value::Bool(honest));
+        /// The fit's inference: its trees are drawn in bags (default `True`).
+        inference: bool = value(c"inference", Value::Bool(inference));
+        /// How many trees make one bag, which draw from the same half of the rows: the bags' spread is the interval's (default `4`).
+        subforest_size: i64 = value(c"subforest_size", Value::Int(subforest_size));
+        /// The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CAUSAL_FOREST_ROWS: FunctionCell = FunctionCell::new(c"causal.causal_forest_rows");
+
+    /// The objects of this module that hold a fit, by the reference's names.
+    pub mod objects {
+        #[allow(unused_imports)]
+        use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+        use crate::runtime::{ArrayRef, Outputs};
+
+        pub(super) static ROW_IV2SLS: ObjectRow = ObjectRow { name: "causal.IV2SLS", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fuller", c"kappa", c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"fuller", c"kappa", c"device"], defaults: &[] };
+        pub(super) static ROW_IVLIML: ObjectRow = ObjectRow { name: "causal.IVLIML", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fuller", c"kappa", c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"fuller", c"kappa", c"device"], defaults: &[] };
+        pub(super) static ROW_IVGMM: ObjectRow = ObjectRow { name: "causal.IVGMM", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"weight_type", c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"weight_type", c"device"], defaults: &[] };
+        pub(super) static ROW_PANELOLS: ObjectRow = ObjectRow { name: "causal.PanelOLS", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"entity_effects", c"time_effects", c"device"], holds: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"entity_effects", c"time_effects", c"device"], defaults: &[] };
+        pub(super) static ROW_LINEARDML: ObjectRow = ObjectRow { name: "causal.LinearDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], takes: &[c"model_y", c"model_t", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"cov_type", c"device"], holds: &[c"model_y", c"model_t", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"cov_type", c"device"], defaults: &[] };
+        pub(super) static ROW_SPARSELINEARDML: ObjectRow = ObjectRow { name: "causal.SparseLinearDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], takes: &[c"model_y", c"model_t", c"alpha", c"alpha_cov", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"device"], holds: &[c"model_y", c"model_t", c"alpha", c"alpha_cov", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"device"], defaults: &[] };
+        pub(super) static ROW_CAUSALFORESTDML: ObjectRow = ObjectRow { name: "causal.CausalForestDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"offsets", c"feature", c"threshold", c"left", c"moments", c"residuals_y", c"residuals_t"], numbers: &[], takes: &[c"model_y", c"model_t", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"n_estimators", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"max_features", c"max_samples", c"honest", c"inference", c"fit_intercept", c"subforest_size", c"random_state", c"device"], holds: &[c"model_y", c"model_t", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"n_estimators", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"max_features", c"max_samples", c"honest", c"inference", c"fit_intercept", c"subforest_size", c"random_state", c"device"], defaults: &[] };
+
+        /// Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results. Example: IV2SLS([1, 2, 3, 6], [1, 1, 1, 1], [0, 1, 1, 2], [0, 0, 1, 1]).fit().params is [0, 3].
+        ///
+        /// Its core name is `causal.IV2SLS`.
+        #[derive(Clone, Debug)]
+        pub struct IV2SLS<'a>(HeldFit<'a>);
+        held_object!(IV2SLS);
+        impl<'a> IV2SLS<'a> {
+            /// Its construction: the arrays here, `fuller`, `kappa`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(dependent: impl Into<ArrayRef<'a>>, exog: Option<ArrayRef<'a>>, endog: Option<ArrayRef<'a>>, instruments: Option<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, IV2SLS<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_IV2SLS);
+                builder = builder.lend(c"dependent", dependent.into());
+                if let Some(array) = exog { builder = builder.lend(c"exog", array); }
+                if let Some(array) = endog { builder = builder.lend(c"endog", array); }
+                if let Some(array) = instruments { builder = builder.lend(c"instruments", array); }
+                if let Some(array) = weights { builder = builder.lend(c"weights", array); }
+                builder
+            }
+
+            /// Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. With what the object holds, its own `cov_type`, `debiased`, `group_debias` by name: run it with `.call()`.
+            pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_IV2SLS_FIT, &self.0).lend_given(c"clusters", clusters)
+            }
+        }
+        static M_IV2SLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IV2SLS_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"fuller", c"kappa", c"cov_type", c"debiased", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's.
+        ///
+        /// Its core name is `causal.IVLIML`.
+        #[derive(Clone, Debug)]
+        pub struct IVLIML<'a>(HeldFit<'a>);
+        held_object!(IVLIML);
+        impl<'a> IVLIML<'a> {
+            /// Its construction: the arrays here, `fuller`, `kappa`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(dependent: impl Into<ArrayRef<'a>>, exog: Option<ArrayRef<'a>>, endog: Option<ArrayRef<'a>>, instruments: Option<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, IVLIML<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_IVLIML);
+                builder = builder.lend(c"dependent", dependent.into());
+                if let Some(array) = exog { builder = builder.lend(c"exog", array); }
+                if let Some(array) = endog { builder = builder.lend(c"endog", array); }
+                if let Some(array) = instruments { builder = builder.lend(c"instruments", array); }
+                if let Some(array) = weights { builder = builder.lend(c"weights", array); }
+                builder
+            }
+
+            /// Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. With what the object holds, its own `cov_type`, `debiased`, `group_debias` by name: run it with `.call()`.
+            pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_IVLIML_FIT, &self.0).lend_given(c"clusters", clusters)
+            }
+        }
+        static M_IVLIML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IVLIML_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"fuller", c"kappa", c"cov_type", c"debiased", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's.
+        ///
+        /// Its core name is `causal.IVGMM`.
+        #[derive(Clone, Debug)]
+        pub struct IVGMM<'a>(HeldFit<'a>);
+        held_object!(IVGMM);
+        impl<'a> IVGMM<'a> {
+            /// Its construction: the arrays here, `weight_type`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(dependent: impl Into<ArrayRef<'a>>, exog: Option<ArrayRef<'a>>, endog: Option<ArrayRef<'a>>, instruments: Option<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, IVGMM<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_IVGMM);
+                builder = builder.lend(c"dependent", dependent.into());
+                if let Some(array) = exog { builder = builder.lend(c"exog", array); }
+                if let Some(array) = endog { builder = builder.lend(c"endog", array); }
+                if let Some(array) = instruments { builder = builder.lend(c"instruments", array); }
+                if let Some(array) = weights { builder = builder.lend(c"weights", array); }
+                builder
+            }
+
+            /// Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. With what the object holds, its own `iter_limit`, `tol`, `cov_type`, `debiased`, `group_debias` by name: run it with `.call()`.
+            pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_IVGMM_FIT, &self.0).lend_given(c"clusters", clusters)
+            }
+        }
+        static M_IVGMM_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IVGMM_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"weight_type", c"iter_limit", c"tol", c"cov_type", c"debiased", c"group_debias", c"device"], own: &[OwnValue { name: c"iter_limit", target: c"iter_limit", falls: false }, OwnValue { name: c"tol", target: c"tol", falls: false }, OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results. Example: PanelOLS([1, 2, 5, 9, 2, 3], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1], entity_effects=True, time_effects=True).fit().params is [3].
+        ///
+        /// Its core name is `causal.PanelOLS`.
+        #[derive(Clone, Debug)]
+        pub struct PanelOLS<'a>(HeldFit<'a>);
+        held_object!(PanelOLS);
+        impl<'a> PanelOLS<'a> {
+            /// Its construction: the arrays here, `entity_effects`, `time_effects`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(dependent: impl Into<ArrayRef<'a>>, exog: impl Into<ArrayRef<'a>>, entity: Option<ArrayRef<'a>>, time: Option<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, PanelOLS<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_PANELOLS);
+                builder = builder.lend(c"dependent", dependent.into());
+                builder = builder.lend(c"exog", exog.into());
+                if let Some(array) = entity { builder = builder.lend(c"entity", array); }
+                if let Some(array) = time { builder = builder.lend(c"time", array); }
+                if let Some(array) = weights { builder = builder.lend(c"weights", array); }
+                builder
+            }
+
+            /// Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. With what the object holds, its own `cov_type`, `debiased`, `auto_df`, `count_effects`, `cluster_entity`, `cluster_time`, `group_debias` by name: run it with `.call()`.
+            pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PANELOLS_FIT, &self.0).lend_given(c"clusters", clusters)
+            }
+        }
+        static M_PANELOLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_PANEL_OLS_FIT, arrays: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"clusters"], values: &[c"entity_effects", c"time_effects", c"cov_type", c"debiased", c"auto_df", c"count_effects", c"cluster_entity", c"cluster_time", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"auto_df", target: c"auto_df", falls: false }, OwnValue { name: c"count_effects", target: c"count_effects", falls: false }, OwnValue { name: c"cluster_entity", target: c"cluster_entity", falls: false }, OwnValue { name: c"cluster_time", target: c"cluster_time", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
+        ///
+        /// Its core name is `causal.LinearDML`.
+        #[derive(Clone, Debug)]
+        pub struct LinearDML<'a>(HeldFit<'a>);
+        held_object!(LinearDML);
+        impl<'a> LinearDML<'a> {
+            /// Its construction: the arrays here, `model_y`, `model_t`, `featurizer`, `fit_cate_intercept`, `discrete_outcome`, `discrete_treatment`, `cv`, `mc_iters`, `mc_agg`, `random_state`, `cov_type`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LinearDML<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LINEARDML);
+                builder
+            }
+
+            /// Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds; it answers another [`LinearDML`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: Option<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, sample_weight: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, LinearDML<'a>> {
+                MethodCall::new(&M_LINEARDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend_given(c"X", x).lend_given(c"W", w).lend_given(c"sample_weight", sample_weight).lend_given(c"groups", groups)
+            }
+
+            /// The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. With what the object holds, its own `T0`, `T1` by name: run it with `.call()`.
+            pub fn effect(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINEARDML_EFFECT, &self.0).lend_given(c"X", x)
+            }
+
+            /// An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha). Returns lower and upper, (m,). They carry gradients to params, cov and X. With what the object holds, its own `T0`, `T1`, `alpha` by name: run it with `.call()`.
+            pub fn effect_interval(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINEARDML_EFFECT_INTERVAL, &self.0).lend_given(c"X", x)
+            }
+
+            /// The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds, its own `T0`, `T1` by name: run it with `.call()`.
+            pub fn ate(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINEARDML_ATE, &self.0).lend_given(c"X", x)
+            }
+
+            /// An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha). Returns lower and upper, with gradients to params, cov and X. With what the object holds, its own `T0`, `T1`, `alpha` by name: run it with `.call()`.
+            pub fn ate_interval(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINEARDML_ATE_INTERVAL, &self.0).lend_given(c"X", x)
+            }
+
+            /// The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds: run it with `.call()`.
+            pub fn const_marginal_effect(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINEARDML_CONST_MARGINAL_EFFECT, &self.0).lend_given(c"X", x)
+            }
+        }
+        static M_LINEARDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_LINEAR_DML_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"sample_weight", c"groups"], values: &[c"model_y", c"model_t", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"cov_type", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], replaces: &[], drops: &[] };
+        static M_LINEARDML_EFFECT: ObjectMethod = ObjectMethod { name: "effect", cell: &super::F_LINEAR_DML_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINEARDML_EFFECT_INTERVAL: ObjectMethod = ObjectMethod { name: "effect_interval", cell: &super::F_LINEAR_DML_EFFECT_INTERVAL, arrays: &[c"params", c"cov", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"alpha", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINEARDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_LINEAR_DML_ATE, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINEARDML_ATE_INTERVAL: ObjectMethod = ObjectMethod { name: "ate_interval", cell: &super::F_LINEAR_DML_ATE_INTERVAL, arrays: &[c"params", c"cov", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"alpha", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LINEARDML_CONST_MARGINAL_EFFECT: ObjectMethod = ObjectMethod { name: "const_marginal_effect", cell: &super::F_LINEAR_DML_CONST_MARGINAL_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
+        ///
+        /// Its core name is `causal.SparseLinearDML`.
+        #[derive(Clone, Debug)]
+        pub struct SparseLinearDML<'a>(HeldFit<'a>);
+        held_object!(SparseLinearDML);
+        impl<'a> SparseLinearDML<'a> {
+            /// Its construction: the arrays here, `model_y`, `model_t`, `alpha`, `alpha_cov`, `featurizer`, `fit_cate_intercept`, `discrete_outcome`, `discrete_treatment`, `cv`, `mc_iters`, `mc_agg`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, SparseLinearDML<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_SPARSELINEARDML);
+                builder
+            }
+
+            /// Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds; it answers another [`SparseLinearDML`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: Option<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, SparseLinearDML<'a>> {
+                MethodCall::new(&M_SPARSELINEARDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend_given(c"X", x).lend_given(c"W", w).lend_given(c"groups", groups)
+            }
+
+            /// The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. With what the object holds, its own `T0`, `T1` by name: run it with `.call()`.
+            pub fn effect(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SPARSELINEARDML_EFFECT, &self.0).lend_given(c"X", x)
+            }
+
+            /// The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds, its own `T0`, `T1` by name: run it with `.call()`.
+            pub fn ate(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SPARSELINEARDML_ATE, &self.0).lend_given(c"X", x)
+            }
+
+            /// The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds: run it with `.call()`.
+            pub fn const_marginal_effect(&self, x: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SPARSELINEARDML_CONST_MARGINAL_EFFECT, &self.0).lend_given(c"X", x)
+            }
+        }
+        static M_SPARSELINEARDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SPARSE_LINEAR_DML_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"groups"], values: &[c"model_y", c"model_t", c"alpha", c"alpha_cov", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], replaces: &[], drops: &[] };
+        static M_SPARSELINEARDML_EFFECT: ObjectMethod = ObjectMethod { name: "effect", cell: &super::F_LINEAR_DML_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SPARSELINEARDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_LINEAR_DML_ATE, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SPARSELINEARDML_CONST_MARGINAL_EFFECT: ObjectMethod = ObjectMethod { name: "const_marginal_effect", cell: &super::F_LINEAR_DML_CONST_MARGINAL_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
+        ///
+        /// Its core name is `causal.CausalForestDML`.
+        #[derive(Clone, Debug)]
+        pub struct CausalForestDML<'a>(HeldFit<'a>);
+        held_object!(CausalForestDML);
+        impl<'a> CausalForestDML<'a> {
+            /// Its construction: the arrays here, `model_y`, `model_t`, `discrete_outcome`, `discrete_treatment`, `cv`, `mc_iters`, `mc_agg`, `n_estimators`, `max_depth`, `min_samples_split`, `min_samples_leaf`, `max_features`, `max_samples`, `honest`, `inference`, `fit_intercept`, `subforest_size`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, CausalForestDML<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_CAUSALFORESTDML);
+                builder
+            }
+
+            /// A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. With what the object holds; it answers another [`CausalForestDML`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, sample_weight: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, CausalForestDML<'a>> {
+                MethodCall::new(&M_CAUSALFORESTDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend(c"X", x.into()).lend_given(c"W", w).lend_given(c"sample_weight", sample_weight).lend_given(c"groups", groups)
+            }
+
+            /// The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1). Returns (m,), with gradients to moments; X chooses leaves and has none. With what the object holds, its own `T0`, `T1` by name: run it with `.call()`.
+            pub fn effect(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CAUSALFORESTDML_EFFECT, &self.0).lend(c"X", x.into())
+            }
+
+            /// An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha). The variance is what the bags differ by beyond what the trees of one bag do, kept above 0 by its mean under the normal law about it. Returns lower and upper, (m,), with gradients to moments where the trees do not all agree. Raises ValueError for a forest without bags. With what the object holds, its own `T0`, `T1`, `alpha` by name: run it with `.call()`.
+            pub fn effect_interval(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CAUSALFORESTDML_EFFECT_INTERVAL, &self.0).lend(c"X", x.into())
+            }
+
+            /// The average of causal_forest_effect over the rows of X: econml's CausalForestDML.ate(X, T0, T1). Returns one number, with gradients to moments. With what the object holds, its own `T0`, `T1` by name: run it with `.call()`.
+            pub fn ate(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CAUSALFORESTDML_ATE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. With what the object holds: run it with `.call()`.
+            pub fn const_marginal_effect(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CAUSALFORESTDML_CONST_MARGINAL_EFFECT, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_CAUSALFORESTDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_CAUSAL_FOREST_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"sample_weight", c"groups"], values: &[c"model_y", c"model_t", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"n_estimators", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"max_features", c"max_samples", c"honest", c"inference", c"subforest_size", c"random_state", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"offsets", c"feature", c"threshold", c"left", c"moments", c"residuals_y", c"residuals_t"], numbers: &[], replaces: &[], drops: &[] };
+        static M_CAUSALFORESTDML_EFFECT: ObjectMethod = ObjectMethod { name: "effect", cell: &super::F_CAUSAL_FOREST_EFFECT, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"fit_intercept", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CAUSALFORESTDML_EFFECT_INTERVAL: ObjectMethod = ObjectMethod { name: "effect_interval", cell: &super::F_CAUSAL_FOREST_EFFECT_INTERVAL, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"subforest_size", c"inference", c"fit_intercept", c"T0", c"T1", c"alpha", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CAUSALFORESTDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_CAUSAL_FOREST_ATE, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"fit_intercept", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CAUSALFORESTDML_CONST_MARGINAL_EFFECT: ObjectMethod = ObjectMethod { name: "const_marginal_effect", cell: &super::F_CAUSAL_FOREST_CONST_MARGINAL_EFFECT, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"fit_intercept", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+    }
 
 }
 
@@ -6745,7 +7340,7 @@ pub mod cluster {
     /// Its outputs: `cluster_centers` (data), `labels` (data). Optional arguments through [`MeanShift`].
     ///
     /// - `X`: The rows to cluster, (n_samples, n_features).
-    /// - `seeds`: The starting points of the shifts, (n_seeds, n_features); None: MeanShift's own seeds.
+    /// - `seeds`: The starting points of the shifts, (n_seeds, n_features), read on the host; None: MeanShift's own seeds.
     /// - `cluster_centers`: The centers found, (n_clusters, n_features).
     /// - `labels`: The cluster of each row.
     pub fn mean_shift<'a>(x: impl Into<ArrayRef<'a>>) -> MeanShift<'a> { call_of!(MeanShift, array(c"X", x.into())) }
@@ -9517,8 +10112,8 @@ pub mod sparse {
     ///
     /// Its outputs: none. Optional arguments through [`SaveNpz`].
     ///
-    /// - `matrix`: The sparse matrix.
-    /// - `data`: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns).
+    /// - `matrix`: The sparse matrix, read on the host.
+    /// - `data`: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns), read on the host.
     /// - `shape`: The dia or bsr matrix' rows and columns.
     /// - `offsets`: A dia matrix' diagonals.
     /// - `indices`: The column of each block of a bsr matrix.
@@ -15230,7 +15825,7 @@ pub mod sparse {
         ///
         /// Its outputs: `node_array` (data), `predecessors` (data). Optional arguments through [`DepthFirstOrder`].
         ///
-        /// - `csgraph`: The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges).
+        /// - `csgraph`: The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges). Read on the host.
         /// - `node_array`: The nodes met, in order (as many as i_start reaches, itself included).
         /// - `predecessors`: The node each node was met from, (N,); -9999 for the start and a node not met.
         pub fn depth_first_order<'a>(csgraph: impl Into<ArrayRef<'a>>, i_start: i64) -> DepthFirstOrder<'a> { call_of!(DepthFirstOrder, array(c"csgraph", csgraph.into()), value(c"i_start", Value::Int(i_start))) }
@@ -15675,7 +16270,7 @@ pub mod sparse {
         /// - `hierarchy`: The hierarchy, or None to make one of A.
         /// - `b`: The right side, (N,) or (N, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `A`: The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+        /// - `A`: The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy was made of.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of cycles made.
         /// - `residuals`: Without accel: the residual's norm before the first cycle and after each.
@@ -15782,6 +16377,25 @@ pub mod sparse {
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_OPERATOR_ARGS_GRADIENT: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_args_gradient");
+
+        /// The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values; the operator is (m, n). Every solver of this module takes it: gmres(J, -f) is a Newton step, lsmr(J, r) a Gauss-Newton one, eigs(J) the growth rates at a fixed point, and the Jacobian of a program of a gradient is a Hessian by its products. The operator holds x and args as its programs' numbers, in that order, so a solver's args= gives another point and its gradient in args is that in x and args. x and args are read on the host, since an operator is a host array; a solver's args= reads a tensor where it lies. float32. Example: of the program x0 x1 at (2, 3) the product with (1, 1) is 5.
+        ///
+        /// Its outputs: `operator` (data), `shape` (data). Optional arguments through [`OperatorJacobian`].
+        ///
+        /// - `x`: The point, (n,), read on the host.
+        /// - `args`: The numbers of the program's inputs after x, one after another, read on the host.
+        /// - `operator`: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+        /// - `shape`: (M, N).
+        pub fn operator_jacobian<'a>(x: impl Into<ArrayRef<'a>>) -> OperatorJacobian<'a> { call_of!(OperatorJacobian, array(c"x", x.into())) }
+        call_builder! { operator_jacobian => OperatorJacobian<'a>, F_OPERATOR_JACOBIAN [call] [call_in Session function];
+            /// The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers (default `None`).
+            f: impl Into<Value> = value(c"f", f.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        }
+        static F_OPERATOR_JACOBIAN: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_jacobian");
 
         /// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
         ///
@@ -16141,8 +16755,8 @@ pub mod sparse {
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
         /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
         /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-        /// - `outer_v`: The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
-        /// - `outer_Av`: The images M A v of the last rows of outer_v, one a row; those of the others are made again.
+        /// - `outer_v`: The corrections of x an earlier call left, one a row, oldest first, read on the host: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
+        /// - `outer_Av`: The images M A v of the last rows of outer_v, one a row, read on the host; those of the others are made again.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, maxiter.
         /// - `outer_v_next`: With return_vectors: the corrections kept, one a row, oldest first.
@@ -16187,8 +16801,8 @@ pub mod sparse {
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
         /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
         /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-        /// - `CU`: The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
-        /// - `CU_images`: The images c = A u of the last rows of CU, one a row; those of the others are made again.
+        /// - `CU`: The vectors u an earlier call left, one a row, those without an image first, read on the host: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
+        /// - `CU_images`: The images c = A u of the last rows of CU, one a row, read on the host; those of the others are made again.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of cycles.
         /// - `U_next`: With return_vectors: the solution and the vectors kept, one a row (discard_C: the solution last).
@@ -16281,7 +16895,7 @@ pub mod sparse {
         /// - `Minv`: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
         /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
         /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-        /// - `sigma`: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
+        /// - `sigma`: Find the eigenvalues near this number, read on the host. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
         /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
         /// - `w`: The eigenvalues, complex64, (k,).
@@ -16433,7 +17047,7 @@ pub mod sparse {
             static M_LAPLACIANND_EIGENVALUES: ObjectMethod = ObjectMethod { name: "eigenvalues", cell: &super::F_LAPLACIAN_ND_EIGENVALUES, arrays: &[], values: &[c"grid_shape", c"boundary_conditions", c"m", c"device"], own: &[OwnValue { name: c"m", target: c"m", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
             static M_LAPLACIANND_EIGENVECTORS: ObjectMethod = ObjectMethod { name: "eigenvectors", cell: &super::F_LAPLACIAN_ND_EIGENVECTORS, arrays: &[], values: &[c"grid_shape", c"boundary_conditions", c"m", c"device"], own: &[OwnValue { name: c"m", target: c"m", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-            /// A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).
+            /// A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, LinearOperator.jacobian(f, x) that of a program's Jacobian at a point, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).
             ///
             /// Its core name is `sparse.linalg.LinearOperator`.
             #[derive(Clone, Debug)]
@@ -17940,8 +18554,8 @@ pub mod decomposition {
     /// Its outputs: `code` (data), `dictionary` (data), `errors` (data), `n_iter` (data). Optional arguments through [`DictLearning`].
     ///
     /// - `X`: The rows, (n_samples, n_features).
-    /// - `dict_init`: The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start.
-    /// - `code_init`: The starting code, (n_samples, n_components); None: DictionaryLearning's own start.
+    /// - `dict_init`: The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start. Read on the host.
+    /// - `code_init`: The starting code, (n_samples, n_components), read on the host; None: DictionaryLearning's own start.
     /// - `code`: The sparse code of the rows, (n_samples, n_components).
     /// - `dictionary`: The dictionary, (n_components, n_features).
     /// - `errors`: The objective at each iteration.
@@ -17982,7 +18596,7 @@ pub mod decomposition {
     /// Its outputs: `code` (data), `dictionary` (data). Optional arguments through [`DictLearningOnline`].
     ///
     /// - `X`: The rows, (n_samples, n_features).
-    /// - `dict_init`: The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start.
+    /// - `dict_init`: The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start. Read on the host.
     /// - `code`: The code of the rows, (n_samples, n_components) (with return_code=True only).
     /// - `dictionary`: The dictionary, (n_components, n_features).
     pub fn dict_learning_online<'a>(x: impl Into<ArrayRef<'a>>) -> DictLearningOnline<'a> { call_of!(DictLearningOnline, array(c"X", x.into())) }
@@ -18029,8 +18643,8 @@ pub mod decomposition {
     /// Its outputs: `W` (data), `H` (data), `n_iter` (data). Optional arguments through [`NonNegativeFactorization`].
     ///
     /// - `X`: The non-negative data, (n_samples, n_features).
-    /// - `W`: The starting W, (n_samples, n_components), read with init='custom'.
-    /// - `H`: The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
+    /// - `W`: The starting W, (n_samples, n_components), read on the host with init='custom'.
+    /// - `H`: The starting H, (n_components, n_features), read on the host with init='custom'; with update_H=False the H that is kept.
     /// - `W`: W, (n_samples, n_components).
     /// - `H`: H, (n_components, n_features).
     /// - `n_iter`: Iterations run.
@@ -18076,7 +18690,7 @@ pub mod decomposition {
     /// Its outputs: `K` (data), `W` (data), `S` (data), `X_mean` (data), `n_iter` (data). Optional arguments through [`Fastica`].
     ///
     /// - `X`: The rows, (n_samples, n_features).
-    /// - `w_init`: The starting unmixing matrix, (n_components, n_components); None: drawn from random_state.
+    /// - `w_init`: The starting unmixing matrix, (n_components, n_components), read on the host; None: drawn from random_state.
     /// - `K`: The whitening matrix, (n_components, n_features); None without whitening.
     /// - `W`: The unmixing matrix, (n_components, n_components).
     /// - `S`: The sources, (n_samples, n_components); None with compute_sources=False.
@@ -18288,7 +18902,7 @@ pub mod differentiate {
     }
     static F_HESSIAN: FunctionCell = FunctionCell::numbered(c"differentiate.hessian", &[], &[c"initial_step"]);
 
-    /// The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32; df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
+    /// The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32 (with mode='forward', by forward sweeps, one a variable); df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
     ///
     /// Its outputs: `agrees` (data), `difference` (data), `autodiff` (data), `df` (data), `error` (data), `status` (data), `success` (data), `nit` (data), `nfev` (data). Optional arguments through [`CheckGradient`].
     ///
@@ -18313,6 +18927,8 @@ pub mod differentiate {
         atol: f64 = value(c"atol", Value::Float(atol));
         /// The relative tolerance of agrees: what is allowed besides, as a share of |df| (default `0.001`).
         rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// How autodiff is formed. 'reverse': one reverse sweep a value of the program, the sweep every optimizer runs. 'forward': one forward sweep a variable. For a program that calls functions of the library the forward sweep is the derivative of the reverse one in its seed, so it runs each function's derivative rule through a second differentiation: a check of mode='forward' is a check that a rule can be differentiated again, and it is refused, naming the function, where one cannot (default `'reverse'`).
+        mode: &str = value(c"mode", Value::Text(mode.to_owned()));
         /// atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df| (default `None`).
         tolerances: impl Into<Value> = value(c"tolerances", tolerances.into());
         /// The most iterations; each divides the step by step_factor (default `10`).
@@ -18373,6 +18989,136 @@ pub mod differentiate {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_DIFFERENCE_VJP: FunctionCell = FunctionCell::numbered(c"differentiate.difference_vjp", &[], &[c"initial_step"]);
+
+    /// The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+    ///
+    /// Its outputs: `mean` (data), `cov` (data), `jac` (data), `deviates` (data), `coef` (data), `weights` (data). Optional arguments through [`Propagate`].
+    ///
+    /// - `mean`: The uncertain inputs' mean, (n,).
+    /// - `cov`: Their covariance, (n, n); its symmetric part is taken.
+    /// - `args`: Numbers for the inputs of the program after x, in their order.
+    /// - `mean`: The answer's mean, (m,).
+    /// - `cov`: Its covariance, (m, m), symmetric.
+    /// - `jac`: 'linear': the program's Jacobian at the mean, (m, n).
+    /// - `deviates`: The other methods: the points' deviates, (points, n).
+    /// - `coef`: 'pce': the expansion's coefficients, (terms, m).
+    /// - `weights`: 'pce': the weight of every point in every coefficient, (terms, points).
+    pub fn propagate<'a>(mean: impl Into<ArrayRef<'a>>, cov: impl Into<ArrayRef<'a>>) -> Propagate<'a> { call_of!(Propagate, array(c"mean", mean.into()), array(c"cov", cov.into())) }
+    call_builder! { propagate => Propagate<'a>, F_PROPAGATE [call] [call_in Session function];
+        /// The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// the array `args` (F64).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// 'linear', 'unscented', 'monte_carlo' or 'pce' (default `'linear'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The draws of 'monte_carlo', at least 2 (default `1024`).
+        size: i64 = value(c"size", Value::Int(size));
+        /// The seed of 'monte_carlo', 0 or more: the draws are numbers 0 .. size n - 1 of its stream 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        seed: impl Into<Value> = value(c"seed", seed.into());
+        /// 'unscented': how far the points lie from the mean, above 0. Small values, such as the customary 0.001, give weights of the size of 1 / alpha^2, which cancel (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// 'unscented': what the middle point gains in the covariance; 2 is best for normal inputs (default `2.0`).
+        beta: f64 = value(c"beta", Value::Float(beta));
+        /// 'unscented': the second scale of the points, above -n (default `0.0`).
+        kappa: f64 = value(c"kappa", Value::Float(kappa));
+        /// 'pce': the greatest total degree of the expansion, 1 to 100 (default `2`).
+        order: i64 = value(c"order", Value::Int(order));
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PROPAGATE: FunctionCell = FunctionCell::new(c"differentiate.propagate");
+
+    /// The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid). A, (m, n), is any matrix with the pattern: its zeros are the Jacobian's. Column j's group is the least one in which no column before it has a nonzero in a row where it has one. Returns groups, (n,), whole numbers from 0. SciPy's optimizers form such groups from jac_sparsity; here the columns are taken in their own order, where SciPy's own function shuffles them. Example: a tridiagonal A of four columns gives (0, 1, 2, 0). sparse_jacobian uses them.
+    ///
+    /// Its outputs: `groups` (data). Optional arguments through [`GroupColumns`].
+    ///
+    /// - `A`: The pattern, (m, n): an entry that is not 0 is one the Jacobian may have.
+    /// - `groups`: Each column's group, (n,).
+    pub fn group_columns<'a>(a: impl Into<ArrayRef<'a>>) -> GroupColumns<'a> { call_of!(GroupColumns, array(c"A", a.into())) }
+    call_builder! { group_columns => GroupColumns<'a>, F_GROUP_COLUMNS [call] [call_in Session function];
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GROUP_COLUMNS: FunctionCell = FunctionCell::new(c"differentiate.group_columns");
+
+    /// The exact Jacobian of a program whose nonzeros are known, by one forward sweep a group of columns that share no row, where a dense one takes a sweep a column. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values. sparsity, (m, n), is not 0 wherever the Jacobian may be: an entry it misses is wrong in the answer, as with SciPy's jac_sparsity. groups are group_columns(sparsity)'s unless given; two columns given one group that share a row are NaN. Returns fun (m,), jac (m, n) and groups (n,), in 64-bit arithmetic on every device. Inside a recording session fun and jac have their gradients in x and args. Example: a program of 1000 values, each of its neighbours x[i - 1], x[i] and x[i + 1], takes 3 sweeps for 1000 columns.
+    ///
+    /// Its outputs: `fun` (data), `jac` (data), `groups` (data). Optional arguments through [`SparseJacobian`].
+    ///
+    /// - `x`: The points to differentiate at.
+    /// - `sparsity`: The pattern, (m, n): not 0 wherever the Jacobian may be.
+    /// - `args`: Numbers for the inputs of the program after x, in their order.
+    /// - `groups`: Each column's group, (n,), numbers from 0 below n; group_columns(sparsity) when not given.
+    /// - `fun`: The program's values at x, (m,).
+    /// - `jac`: The Jacobian, (m, n), 0 where the pattern is.
+    /// - `groups`: The groups used, (n,); -1 for a column whose group was given wrong.
+    pub fn sparse_jacobian<'a>(x: impl Into<ArrayRef<'a>>, sparsity: impl Into<ArrayRef<'a>>) -> SparseJacobian<'a> { call_of!(SparseJacobian, array(c"x", x.into()), array(c"sparsity", sparsity.into())) }
+    call_builder! { sparse_jacobian => SparseJacobian<'a>, F_SPARSE_JACOBIAN [call] [call_in Session function];
+        /// The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// the array `args` (F64).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `groups` (I32).
+        groups: impl Into<ArrayRef<'a>> = array(c"groups", groups.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SPARSE_JACOBIAN: FunctionCell = FunctionCell::new(c"differentiate.sparse_jacobian");
+
+    /// Which number format can hold each of a program's tensors so that its answer moves by at most budget: a mixed-precision plan as data. values holds the numbers of all the tensors one behind another, slopes the answer's gradient in each of them (Program.grad's, a backward's, or a row of a Jacobian; the signs do not matter), and shapes a row a tensor, its rows and its columns (a vector is one row). The formats are those of mojolearn.linalg, by code: 0 FP32, 1 bfloat16, 2 FP16, 3 FP8 (E4M3), 4 MXFP8 (E4M3), 5 INT8, 6 FP4 (E2M1), 7 MXFP4, 8 INT4, each with its scale: one an array for FP16, FP8 and FP4, one a row for INT8 and INT4, one for every 32 numbers of a row for MXFP8 and MXFP4. errors, (T, 9), is for each tensor and format the sum over its numbers of |slope| times the most the format can move that number: to first order the most the answer can move. That most is the rounding bound of a floating-point format (Higham, Accuracy and Stability of Numerical Algorithms, theorem 2.2): half the spacing of the format's numbers around the number at the format's scale, or its distance to the format's largest number where it lies past that. The rounding of the operations themselves, in float32, is not in it. sizes, (T, 9), are the bytes of each. The plan begins with FP32 everywhere and makes, as long as one fits the budget, the change that saves the most bytes for the error it adds, so it is small and not always the smallest. Returns formats (T,), error, the plan's own total, errors and sizes. The plan is the same on every device. For several answers or several inputs give the largest |slope| of each number. hold_formats applies a plan. With f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, the tensors are the program's own: values is then the point, the numbers of its inputs one behind another, slopes and shapes are left out, and a row of the plan is an input, a parameter or the answer of an operation, in the order the program makes them (a mean is two, its sum and its division; a reshape none); their slopes are the program's own, the largest |slope| of any of its values. shapes, (T, 2), and kinds, (T,), 0 for an input, 1 for a parameter and 2 for an operation, say which is which. Example: for one tensor [1, 0.5] with the slopes [1, 1] a budget of 0.1 gives FP8, whose error is 0.0938 in 3 bytes.
+    ///
+    /// Its outputs: `formats` (data), `error` (data), `errors` (data), `sizes` (data), `shapes` (data), `kinds` (data). Optional arguments through [`PrecisionPlan`].
+    ///
+    /// - `values`: The tensors' numbers, one tensor behind another, each by rows.
+    /// - `slopes`: The answer's derivative in each of them. None with f.
+    /// - `shapes`: The tensors' rows and columns, (T, 2), at most 1024 tensors. Read on the host.
+    /// - `formats`: Each tensor's format by its code, (T,).
+    /// - `error`: The sum of the chosen formats' errors.
+    /// - `errors`: Each tensor's error in each format, (T, 9).
+    /// - `sizes`: Each tensor's bytes in each format, its scales among them, (T, 9).
+    /// - `shapes`: With f: the program's tensors, their rows and columns, (T, 2).
+    /// - `kinds`: With f: 0 for an input, 1 for a parameter, 2 for an operation, (T,).
+    pub fn precision_plan<'a>(values: impl Into<ArrayRef<'a>>, budget: f64) -> PrecisionPlan<'a> { call_of!(PrecisionPlan, array(c"values", values.into()), value(c"budget", Value::Float(budget))) }
+    call_builder! { precision_plan => PrecisionPlan<'a>, F_PRECISION_PLAN [call] [call_in Session function];
+        /// the array `slopes` (F32).
+        slopes: impl Into<ArrayRef<'a>> = array(c"slopes", slopes.into());
+        /// the array `shapes` (I32).
+        shapes: impl Into<ArrayRef<'a>> = array(c"shapes", shapes.into());
+        /// The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PRECISION_PLAN: FunctionCell = FunctionCell::new(c"differentiate.precision_plan");
+
+    /// The numbers of some tensors as each tensor's format holds them: a plan of precision_plan applied. Every number becomes the nearest one of the format at the format's scale, ties to the even one, and a number past the format's largest becomes that one; the answer is float32, in values' shape, so a program runs on it unchanged and shows what the plan does to its answer. The packed forms are mojolearn.linalg's (to_fp8, to_mxfp8, quantize_int4 and the others). values and shapes are precision_plan's, and formats its codes, one a tensor. With f, the saved program a plan was made of, values is the point and shapes is left out: the program runs there with every one of its tensors put in its format before anything reads it, and held is its answer, (m,), to hold against the one in float32. Example: [1.9, 0.3] in FP4 is [1.5, 0.25].
+    ///
+    /// Its outputs: `held` (data). Optional arguments through [`HoldFormats`].
+    ///
+    /// - `values`: The tensors' numbers, one tensor behind another, each by rows.
+    /// - `shapes`: The tensors' rows and columns, (T, 2), at most 1024 tensors. None with f. Read on the host.
+    /// - `formats`: Each tensor's format by precision_plan's code, (T,). Read on the host.
+    /// - `held`: The numbers as the formats hold them, in values' shape; with f the program's answer, (m,).
+    pub fn hold_formats<'a>(values: impl Into<ArrayRef<'a>>, formats: impl Into<ArrayRef<'a>>) -> HoldFormats<'a> { call_of!(HoldFormats, array(c"values", values.into()), array(c"formats", formats.into())) }
+    call_builder! { hold_formats => HoldFormats<'a>, F_HOLD_FORMATS [call] [call_in Session function];
+        /// the array `shapes` (I32).
+        shapes: impl Into<ArrayRef<'a>> = array(c"shapes", shapes.into());
+        /// The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_HOLD_FORMATS: FunctionCell = FunctionCell::new(c"differentiate.hold_formats");
 
 }
 
@@ -19394,7 +20140,7 @@ pub mod fem {
     ///
     /// Its outputs: `points` (data), `cells` (data), `facets` (data), `facet_tags` (data), `cell_type` (data). Optional arguments through [`CreateInterval`].
     ///
-    /// - `points`: The two ends, (2,). None: 0 and 1.
+    /// - `points`: The two ends, (2,), read on the host. None: 0 and 1.
     /// - `points`: The vertices, (N, dim).
     /// - `cells`: The vertices of every cell.
     /// - `facets`: The vertices of every facet of the boundary.
@@ -22266,7 +23012,7 @@ pub mod inspection {
     ///
     /// - `X`: The data the estimator scores (its columns are shuffled one at a time).
     /// - `y`: Targets the score reads: labels for a classifier, values for a regressor.
-    /// - `sample_weight`: Sample weights the score reads.
+    /// - `sample_weight`: Sample weights the score reads, on the host.
     /// - `importances_mean`: Each column's mean importance over the repeats (n_features).
     /// - `importances_std`: Each column's standard deviation of the importances over the repeats (n_features).
     /// - `importances`: The baseline score minus the shuffled score, (n_features, n_repeats).
@@ -22294,7 +23040,7 @@ pub mod inspection {
     /// Its outputs: `grid_values` (data), `average` (data), `individual` (data). Optional arguments through [`PartialDependence`].
     ///
     /// - `X`: The data the response is averaged over, and the source of each feature's grid.
-    /// - `sample_weight`: Weights of the average over the rows; with them 'auto' is 'brute' and method='recursion' raises ValueError.
+    /// - `sample_weight`: Weights of the average over the rows, read on the host; with them 'auto' is 'brute' and method='recursion' raises ValueError.
     /// - `grid_values`: A list with each feature's grid, in the order of features.
     /// - `average`: (kind 'average' or 'both') the mean response at each grid point: (n_outputs, the grid's extents); n_outputs is 1 for a regressor or a two-class classifier, the classes for more.
     /// - `individual`: (kind 'individual' or 'both') each row's response at each grid point: (n_outputs, n_samples, the grid's extents).
@@ -22466,6 +23212,7 @@ pub mod integrate {
     /// - `args`: Numbers for the inputs of fun and of events after t and y, in their order; every state of a batch has the same.
     /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
     /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
+    /// - `jac_sparsity`: For 'Radau' and 'BDF' without jac: the structure of the Jacobian of fun in y, (n, n), not 0 wherever it may differ from 0. Its columns are taken in groups that share no row (differentiate.group_columns), one sweep of fun's program a group and not one a column, and the Jacobian's numbers are the same. It is taken as it is stated: an entry it misses is wrong in the Jacobian, as in SciPy, which costs steps and not accuracy, for the matrix only steers Newton's iteration. The other methods, and a call with jac, read none, and say so in SciPy's warning. Read on the host.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
     /// - `y`: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
     /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a state's own.
@@ -22504,6 +23251,8 @@ pub mod integrate {
         atol: impl Into<Value> = value(c"atol", atol.into());
         /// The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own program; a UserObjective whose program takes what fun's takes and answers the n * n values, a row a component of fun; or an (n, n) array where it is constant. The other methods read none, and say so in SciPy's warning (default `None`).
         jac: impl Into<Value> = value(c"jac", jac.into());
+        /// the array `jac_sparsity` (F32).
+        jac_sparsity: impl Into<ArrayRef<'a>> = array(c"jac_sparsity", jac_sparsity.into());
         /// 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n) (default `None`).
         lband: Option<i64> = value(c"lband", match lband { Some(v) => Value::Int(v), None => Value::None });
         /// 'LSODA' only: see lband (default `None`).
@@ -22523,12 +23272,68 @@ pub mod integrate {
     }
     static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+    ///
+    /// Its outputs: `t` (data), `y` (data), `dy` (data), `t_events` (data), `y_events` (data), `dt_events` (data), `dy_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`ForwardSensitivity`].
+    ///
+    /// - `t_span`: The interval (t0, tf); tf may be the smaller. Read on the host.
+    /// - `y0`: The state at t0, (n,).
+    /// - `args`: Numbers for the inputs of fun after t and y, in their order.
+    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
+    /// - `terminal`: Whether an event ends the integration, as solve_ivp's: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+    /// - `direction`: The crossings that count, as solve_ivp's: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
+    /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step.
+    /// - `y`: The states at t, (n, m).
+    /// - `dy`: Their derivatives, (n, K, m): state i, number k, time j.
+    /// - `t_events`: With events: a list with the times of each event, (k,).
+    /// - `y_events`: With events: a list with the states at those times, (k, n).
+    /// - `dt_events`: With events: a list with the derivatives of those times, (k, K).
+    /// - `dy_events`: With events: a list with the derivatives of those states, (k, n, K), the motion of the time counted.
+    /// - `nfev`: Evaluations of the joined right-hand side.
+    /// - `njev`: Evaluations of its Jacobian ('Radau' and 'BDF'; else 0).
+    /// - `nlu`: LU factorizations ('Radau' and 'BDF'; else 0).
+    /// - `status`: 0: the end of t_span was reached; 1: a terminal event happened; -1: a step failed.
+    /// - `message`: What status means, in words.
+    /// - `success`: True when status is not -1.
+    pub fn forward_sensitivity<'a>(t_span: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>) -> ForwardSensitivity<'a> { call_of!(ForwardSensitivity, array(c"t_span", t_span.into()), array(c"y0", y0.into())) }
+    call_builder! { forward_sensitivity => ForwardSensitivity<'a>, F_FORWARD_SENSITIVITY [call] [call_in Session function];
+        /// The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt (default `None`).
+        fun: impl Into<Value> = value(c"fun", fun.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// Which numbers the derivative is in: 'y0', 'args', or None for y0's and then args' (default `None`).
+        wrt: Option<&str> = value(c"wrt", match wrt { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', as solve_ivp's (default `'RK45'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// the array `t_eval` (F64).
+        t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
+        /// The events: a UserObjective whose program takes what fun's takes and answers one value an event (default `None`).
+        events: impl Into<Value> = value(c"events", events.into());
+        /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
+        first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
+        /// The longest step taken, positive; infinite by default (default `inf`).
+        max_step: f64 = value(c"max_step", Value::Float(max_step));
+        /// The relative tolerance of a step's error, in y and in dy; at least 1.2e-5 (default `0.001`).
+        rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// The absolute tolerance, not negative (default `1e-06`).
+        atol: f64 = value(c"atol", Value::Float(atol));
+        /// the array `terminal` (F64).
+        terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
+        /// the array `direction` (F64).
+        direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_FORWARD_SENSITIVITY: FunctionCell = FunctionCell::formed(c"integrate.forward_sensitivity", &[OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "dt_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "dy_events", nested: true, ..OutputForm::BASE }]);
+
     /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding. y0 and args given as tensors on a GPU are read there; t and tcrit are read on the host, where the times decide the steps the solver plans.
     ///
     /// Its outputs: `y` (data), `infodict` (data). Optional arguments through [`Odeint`].
     ///
     /// - `y0`: The state at t\[0\], (n,).
-    /// - `t`: The times, ascending or descending, the first one that of y0; a time may repeat.
+    /// - `t`: The times, ascending or descending, the first one that of y0; a time may repeat. Read on the host.
     /// - `args`: Numbers for the inputs of func after y and t, in their order.
     /// - `tcrit`: Times that a step ends on, where func or its derivatives jump: no step passes one. Read on the host.
     /// - `y`: The states at t, (len(t), n).
@@ -22610,8 +23415,8 @@ pub mod integrate {
     ///
     /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
     /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
-    /// - `wvar`: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights.
-    /// - `wopts_chebmo`: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own.
+    /// - `wvar`: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights. Read on the host.
+    /// - `wopts_chebmo`: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own. Read on the host.
     /// - `y`: The integral, float64 (complex128 with complex_func).
     /// - `abserr`: An estimate of its absolute error, float64 (complex128 with complex_func: that of each part).
     /// - `infodict`: With full_output: neval (evaluations of the program), last (the intervals), and lists of limit places whose first last ones are the intervals' ends alist and blist, integrals rlist and errors elist, and iord, their positions from 0 by falling error; with points also pts, level and ndin. For an infinite range the ends are those of the changed variable. With 'cos' or 'sin' also nnlog, each interval's halvings, momcom, the halvings whose moments were made, and chebmo, (25, maxp1), the moments; up to an infinite limit instead neval, lst (the cycles) and lists of limlst places: rslst, erlst and ierlst, the cycles' integrals, errors and codes (0 met its share of the tolerance, 1 limit was reached, 2 rounding, 3 a difficult point, 4 the extrapolation did not converge, 5 probably divergent). With complex_func two such dicts, real and imag, each with its message where there is one.
@@ -22700,11 +23505,11 @@ pub mod integrate {
     /// Its outputs: `result` (data), `abserr` (data), `out_dict` (data). Optional arguments through [`Nquad`].
     ///
     /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
-    /// - `epsabs`: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=\[{'epsabs': ...}, ...\]); None is 1.49e-8.
-    /// - `epsrel`: Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8.
-    /// - `limit`: The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50.
-    /// - `points`: The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=\[{'points': \[...\]}, ...\]). Those outside a range are left out of it.
-    /// - `wvar`: The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight.
+    /// - `epsabs`: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=\[{'epsabs': ...}, ...\]); None is 1.49e-8. Read on the host.
+    /// - `epsrel`: Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8. Read on the host.
+    /// - `limit`: The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50. Read on the host.
+    /// - `points`: The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=\[{'points': \[...\]}, ...\]). Those outside a range are left out of it. Read on the host.
+    /// - `wvar`: The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight. Read on the host.
     /// - `result`: The integral.
     /// - `abserr`: The largest error estimate of any of the integrations.
     /// - `out_dict`: With full_output: neval, the evaluations of func.
@@ -22930,10 +23735,10 @@ pub mod integrate {
     ///
     /// Its outputs: `sol` (data), `p` (data), `x` (data), `y` (data), `yp` (data), `rms_residuals` (data), `niter` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`SolveBvp`].
     ///
-    /// - `x`: The first mesh (m,), ascending from a to b.
-    /// - `y`: The guess at the mesh's nodes, (n, m).
-    /// - `p`: The guess of the unknown parameters, (k,).
-    /// - `S`: The matrix of the singular term, (n, n); the solution then has S y(a) = 0.
+    /// - `x`: The first mesh (m,), ascending from a to b, read on the host.
+    /// - `y`: The guess at the mesh's nodes, (n, m), read on the host.
+    /// - `p`: The guess of the unknown parameters, (k,), read on the host.
+    /// - `S`: The matrix of the singular term, (n, n); the solution then has S y(a) = 0. Read on the host.
     /// - `sol`: The spline: c, its coefficients (4, m - 1, n), the cubic one first, and x, its nodes.
     /// - `p`: The parameters found, (k,), or None.
     /// - `x`: The last mesh, (m,).
@@ -23029,11 +23834,11 @@ pub mod integrate {
         pub(super) static ROW_RK23: ObjectRow = ObjectRow { name: "integrate.RK23", fit: Some(&super::F_RK23_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_COMPLEX_ODE: ObjectRow = ObjectRow { name: "integrate.complex_ode", fit: Some(&super::F_ODE_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"settings", c"y", c"t", c"f_params", c"jac_params", c"code", c"words", c"counts", c"origin"], numbers: &[c"code"], takes: &[c"f", c"jac", c"numeric_mode", c"device"], holds: &[c"f", c"jac", c"numeric_mode", c"device"], defaults: &[ObjectRule { param: c"complex", value: RuleValue::Flag(true), when: None }] };
         pub(super) static ROW_DOP853: ObjectRow = ObjectRow { name: "integrate.DOP853", fit: Some(&super::F_DOP853_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_RADAU: ObjectRow = ObjectRow { name: "integrate.Radau", fit: Some(&super::F_RADAU_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_BDF: ObjectRow = ObjectRow { name: "integrate.BDF", fit: Some(&super::F_BDF_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_RADAU: ObjectRow = ObjectRow { name: "integrate.Radau", fit: Some(&super::F_RADAU_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"jac_sparsity", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_BDF: ObjectRow = ObjectRow { name: "integrate.BDF", fit: Some(&super::F_BDF_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"jac_sparsity", c"args"], fit_values: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"max_step", c"rtol", c"atol", c"jac", c"vectorized", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"max_step", c"rtol", c"atol", c"jac", c"jac_sparsity", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_LSODA: ObjectRow = ObjectRow { name: "integrate.LSODA", fit: Some(&super::F_LSODA_START), fit_arrays: &[c"t0", c"y0", c"t_bound", c"args"], fit_values: &[c"fun", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"vectorized", c"numeric_mode", c"device"], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], takes: &[c"fun", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"vectorized", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"t_bound", c"first_step", c"min_step", c"max_step", c"rtol", c"atol", c"jac", c"lband", c"uband", c"args", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_DENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.DenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
-        pub(super) static ROW_STIFFDENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.StiffDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"args", c"numeric_mode", c"device"], defaults: &[] };
+        pub(super) static ROW_STIFFDENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.StiffDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"args", c"jac_sparsity", c"numeric_mode", c"device"], defaults: &[] };
         pub(super) static ROW_LSODADENSEOUTPUT: ObjectRow = ObjectRow { name: "integrate.LsodaDenseOutput", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"numeric_mode", c"device"], holds: &[c"fun", c"t0", c"y", c"t_bound", c"words", c"counts", c"method", c"t_old", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"lband", c"uband", c"min_step", c"args", c"numeric_mode", c"device"], defaults: &[] };
 
         /// The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects.
@@ -23255,12 +24060,13 @@ pub mod integrate {
         pub struct Radau<'a>(HeldFit<'a>);
         held_object!(Radau);
         impl<'a> Radau<'a> {
-            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `jac_sparsity`, `vectorized`, `first_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Radau<'a>> {
+            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `vectorized`, `first_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, jac_sparsity: Option<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Radau<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_RADAU);
                 builder = builder.lend(c"t0", t0.into());
                 builder = builder.lend(c"y0", y0.into());
                 builder = builder.lend(c"t_bound", t_bound.into());
+                if let Some(array) = jac_sparsity { builder = builder.lend(c"jac_sparsity", array); }
                 if let Some(array) = args { builder = builder.lend(c"args", array); }
                 builder
             }
@@ -23275,7 +24081,7 @@ pub mod integrate {
                 MethodCall::new(&M_RADAU_DENSE_OUTPUT, &self.0)
             }
         }
-        static M_RADAU_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_ODE_STEP, arrays: &[c"t0", c"y", c"t_bound", c"words", c"counts", c"args"], values: &[c"fun", c"method", c"status", c"nfev", c"njev", c"nlu", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], replaces: &[], drops: &[] };
+        static M_RADAU_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_ODE_STEP, arrays: &[c"t0", c"y", c"t_bound", c"words", c"counts", c"args", c"jac_sparsity"], values: &[c"fun", c"method", c"status", c"nfev", c"njev", c"nlu", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t", c"y", c"t_old", c"status", c"nfev", c"njev", c"nlu", c"words", c"counts", c"method"], numbers: &[c"status", c"nfev", c"njev", c"nlu", c"method"], replaces: &[], drops: &[] };
         static M_RADAU_DENSE_OUTPUT: ObjectMethod = ObjectMethod { name: "dense_output", cell: &super::F_ODE_DENSE_OUTPUT, arrays: &[c"t_old", c"t"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"t_old"], numbers: &[], replaces: &[], drops: &[] };
 
         /// Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF.
@@ -23285,12 +24091,13 @@ pub mod integrate {
         pub struct BDF;
 
         impl BDF {
-            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `jac_sparsity`, `vectorized`, `first_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder<'a>(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Radau<'a>> {
+            /// Its construction: the arrays here, `fun`, `max_step`, `rtol`, `atol`, `jac`, `vectorized`, `first_step`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(t0: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, jac_sparsity: Option<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Radau<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_BDF);
                 builder = builder.lend(c"t0", t0.into());
                 builder = builder.lend(c"y0", y0.into());
                 builder = builder.lend(c"t_bound", t_bound.into());
+                if let Some(array) = jac_sparsity { builder = builder.lend(c"jac_sparsity", array); }
                 if let Some(array) = args { builder = builder.lend(c"args", array); }
                 builder
             }
@@ -23361,7 +24168,7 @@ pub mod integrate {
         held_object!(StiffDenseOutput);
         impl<'a> StiffDenseOutput<'a> {
             /// Its construction: the arrays here, `fun`, `method`, `max_step`, `rtol`, `atol`, `first_step`, `jac`, `numeric_mode`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder(t0: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, words: impl Into<ArrayRef<'a>>, counts: impl Into<ArrayRef<'a>>, t_old: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, StiffDenseOutput<'a>> {
+            pub fn builder(t0: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t_bound: impl Into<ArrayRef<'a>>, words: impl Into<ArrayRef<'a>>, counts: impl Into<ArrayRef<'a>>, t_old: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, jac_sparsity: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, StiffDenseOutput<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_STIFFDENSEOUTPUT);
                 builder = builder.lend(c"t0", t0.into());
                 builder = builder.lend(c"y", y.into());
@@ -23370,6 +24177,7 @@ pub mod integrate {
                 builder = builder.lend(c"counts", counts.into());
                 builder = builder.lend(c"t_old", t_old.into());
                 if let Some(array) = args { builder = builder.lend(c"args", array); }
+                if let Some(array) = jac_sparsity { builder = builder.lend(c"jac_sparsity", array); }
                 builder
             }
 
@@ -23378,7 +24186,7 @@ pub mod integrate {
                 MethodCall::new(&M_STIFFDENSEOUTPUT_AT, &self.0).lend(c"at", t.into())
             }
         }
-        static M_STIFFDENSEOUTPUT_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_DENSE_EVALUATE, arrays: &[c"at", c"t0", c"y", c"t_bound", c"words", c"counts", c"t_old", c"args"], values: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_STIFFDENSEOUTPUT_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_DENSE_EVALUATE, arrays: &[c"at", c"t0", c"y", c"t_bound", c"words", c"counts", c"t_old", c"args", c"jac_sparsity"], values: &[c"fun", c"method", c"max_step", c"rtol", c"atol", c"first_step", c"jac", c"numeric_mode", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         /// DenseOutput of a step of LSODA.
         ///
@@ -23532,7 +24340,7 @@ pub mod interpolate {
     ///
     /// Its outputs: `knots` (data). Optional arguments through [`GenerateKnots`].
     ///
-    /// - `x`: The places of the data, (m,), increasing.
+    /// - `x`: The places of the data, (m,), increasing, read on the host.
     /// - `y`: The data, (m,) or (m, D).
     /// - `w`: The weights, (m,); None is ones.
     /// - `knots`: The knots of each round, in order.
@@ -23981,8 +24789,8 @@ pub mod interpolate {
     ///
     /// - `x`: The places of the data, (m,), increasing.
     /// - `y`: The data, (m,).
-    /// - `w`: The weights, (m,); None is ones. Only with s above 0.
-    /// - `t`: The knots to smooth on, the ends k + 1 times; None chooses them.
+    /// - `w`: The weights, (m,), read on the host; None is ones. Only with s above 0.
+    /// - `t`: The knots to smooth on, the ends k + 1 times, read on the host; None chooses them.
     /// - `t`: The knots.
     /// - `c`: The coefficients, one a basis spline.
     /// - `k`: The degree.
@@ -24195,9 +25003,9 @@ pub mod interpolate {
     /// - `x`: The data sites, (m,), strictly increasing.
     /// - `y`: The data, real or complex.
     /// - `t`: The knots; None chooses them.
-    /// - `deriv_l_ords`: The orders of the derivatives given at the first site.
+    /// - `deriv_l_ords`: The orders of the derivatives given at the first site, read on the host.
     /// - `deriv_l_vals`: Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is.
-    /// - `deriv_r_ords`: The orders of the derivatives given at the last site.
+    /// - `deriv_r_ords`: The orders of the derivatives given at the last site, read on the host.
     /// - `deriv_r_vals`: Their values, real or complex.
     /// - `t`: The knots.
     /// - `c`: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
@@ -26635,7 +27443,7 @@ pub mod linalg {
     }
     static F_INV: FunctionCell = FunctionCell::new(c"linalg.inv");
 
-    /// Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
+    /// Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. The factorization runs where a matrix lies; the determinant is formed on the host from the M numbers of the diagonal. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
     ///
     /// Its outputs: `det` (data). Optional arguments through [`Det`].
     ///
@@ -26654,7 +27462,7 @@ pub mod linalg {
     }
     static F_DET: FunctionCell = FunctionCell::new(c"linalg.det");
 
-    /// Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
+    /// Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. The factorization runs where a matrix lies; both numbers are formed on the host from the diagonal's. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
     ///
     /// Its outputs: `sign` (data), `logabsdet` (data). Optional arguments through [`Slogdet`].
     ///
@@ -26691,7 +27499,7 @@ pub mod linalg {
     }
     static F_NORM: FunctionCell = FunctionCell::new(c"linalg.norm");
 
-    /// Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
+    /// Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. The factorization runs where a matrix lies; the condition number, one a matrix, is formed on the host. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
     ///
     /// Its outputs: `cond` (data). Optional arguments through [`Cond`].
     ///
@@ -28475,7 +29283,7 @@ pub mod linalg {
         }
         static F_SVD: FunctionCell = FunctionCell::new(c"linalg.interpolative.svd");
 
-        /// Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
+        /// Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. The products run where A lies; the estimate, one number, is formed on the host. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
         ///
         /// Its outputs: `norm` (data). Optional arguments through [`EstimateSpectralNorm`].
         ///
@@ -28492,7 +29300,7 @@ pub mod linalg {
         }
         static F_ESTIMATE_SPECTRAL_NORM: FunctionCell = FunctionCell::new(c"linalg.interpolative.estimate_spectral_norm");
 
-        /// Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
+        /// Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. The products run where A and B lie; the estimate, one number, is formed on the host. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
         ///
         /// Its outputs: `norm` (data). Optional arguments through [`EstimateSpectralNormDiff`].
         ///
@@ -28575,13 +29383,13 @@ pub mod linear_model {
     }
     static F_RIDGE_REGRESSION: FunctionCell = FunctionCell::new(c"linear_model.ridge_regression");
 
-    /// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+    /// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter. X and y on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
     ///
     /// Its outputs: `alphas` (data), `active` (data), `coefs` (data), `n_iter` (data). Optional arguments through [`LarsPath`].
     ///
     /// - `X`: Input data, (n_samples, n_features).
     /// - `y`: Input targets, (n_samples,).
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product; None: formed from X and y.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product; None: formed from X and y. A number a feature, read on the host.
     /// - `alphas`: The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, (1,) (scikit-learn's one-element array).
     /// - `active`: The active features at the end of the path, in the order the path took them.
     /// - `coefs`: The coefficients at each step, (n_features, steps); with return_path=False the last ones, (n_features,).
@@ -28617,7 +29425,7 @@ pub mod linear_model {
     }
     static F_LARS_PATH: FunctionCell = FunctionCell::new(c"linear_model.lars_path");
 
-    /// The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+    /// The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter. Gram and Xy on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
     ///
     /// Its outputs: `alphas` (data), `active` (data), `coefs` (data), `n_iter` (data). Optional arguments through [`LarsPathGram`].
     ///
@@ -28660,8 +29468,8 @@ pub mod linear_model {
     ///
     /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
     /// - `y`: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
-    /// - `coef_init`: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
+    /// - `coef_init`: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros. A number a feature, read on the host.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn. Read on the host.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
     /// - `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
@@ -28707,8 +29515,8 @@ pub mod linear_model {
     ///
     /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
     /// - `y`: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
-    /// - `coef_init`: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
+    /// - `coef_init`: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros. A number a feature, read on the host.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn. Read on the host.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
     /// - `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
@@ -28752,7 +29560,7 @@ pub mod linear_model {
     }
     static F_ENET_PATH: FunctionCell = FunctionCell::new(c"linear_model.enet_path");
 
-    /// Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+    /// Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. X and y on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
     ///
     /// Its outputs: `coef` (data), `n_iter` (data). Optional arguments through [`OrthogonalMp`].
     ///
@@ -28781,13 +29589,13 @@ pub mod linear_model {
     }
     static F_ORTHOGONAL_MP: FunctionCell = FunctionCell::new(c"linear_model.orthogonal_mp");
 
-    /// Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+    /// Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Gram and Xy on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
     ///
     /// Its outputs: `coef` (data), `n_iter` (data). Optional arguments through [`OrthogonalMpGram`].
     ///
     /// - `Gram`: The Gram matrix X'X, (n_features, n_features).
     /// - `Xy`: X'y, (n_features,) or (n_features, n_targets).
-    /// - `norms_squared`: The squared norm of each target's y, (n_targets,); needed with tol.
+    /// - `norms_squared`: The squared norm of each target's y, (n_targets,); needed with tol. One number a target, read on the host.
     /// - `coef`: The coefficients, (n_features,) or (n_features, n_targets); with return_path (n_features, n_targets, steps), every extent of 1 removed (numpy's squeeze).
     /// - `n_iter`: The number of active features of each target: an int for one target (with return_n_iter=True only).
     pub fn orthogonal_mp_gram<'a>(gram: impl Into<ArrayRef<'a>>, xy: impl Into<ArrayRef<'a>>) -> OrthogonalMpGram<'a> { call_of!(OrthogonalMpGram, array(c"Gram", gram.into()), array(c"Xy", xy.into())) }
@@ -29138,7 +29946,7 @@ pub mod manifold {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
+    /// Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built. Either on a GPU is read there; the embedding is the model's fitted numbers, formed on the host.
     ///
     /// Its outputs: `embedding` (array). Optional arguments through [`SpectralEmbedding`].
     ///
@@ -30270,9 +31078,9 @@ pub mod mcrisk {
     ///
     /// Its outputs: `value_at_risk` (data), `expected_shortfall` (data), `k` (data), `pnl` (data). Optional arguments through [`MonteCarloVar`].
     ///
-    /// - `weights`: The portfolio's exposure to each risk factor.
-    /// - `mean`: The mean return of each risk factor.
-    /// - `cov`: The covariance matrix of the risk factors.
+    /// - `weights`: The portfolio's exposure to each risk factor, read on the host.
+    /// - `mean`: The mean return of each risk factor, read on the host.
+    /// - `cov`: The covariance matrix of the risk factors, read on the host, where it is factored.
     /// - `value_at_risk`: The value at risk (Python's float).
     /// - `expected_shortfall`: The expected shortfall (Python's float).
     /// - `k`: The tail's scenario count.
@@ -31566,7 +32374,7 @@ pub mod metrics {
     ///
     /// - `labels_true`: The true cluster or class of each sample; None with contingency.
     /// - `labels_pred`: The predicted cluster of each sample; None with contingency.
-    /// - `contingency`: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
+    /// - `contingency`: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels. Read on the host.
     /// - `score`: The mutual information.
     pub fn mutual_info_score<'a>() -> MutualInfoScore<'a> { call_of!(MutualInfoScore) }
     call_builder! { mutual_info_score => MutualInfoScore<'a>, F_MUTUAL_INFO_SCORE [call] [call_in Session function];
@@ -31601,9 +32409,9 @@ pub mod metrics {
     ///
     /// - `X`: The samples the labels belong to, one row each.
     /// - `labels`: The cluster of each sample.
-    /// - `w`: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
-    /// - `V`: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
-    /// - `VI`: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+    /// - `w`: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'), read on the host. None: no weights.
+    /// - `V`: The variance of each column, for 'seuclidean', read on the host. None: the variances of the scored rows (ddof 1).
+    /// - `VI`: The inverse covariance of the columns, for 'mahalanobis', read on the host. None: the inverse covariance of the scored rows (ddof 1).
     /// - `samples`: The silhouette coefficient of each row (float32).
     pub fn silhouette_samples<'a>(x: impl Into<ArrayRef<'a>>, labels: impl Into<ArrayRef<'a>>) -> SilhouetteSamples<'a> { call_of!(SilhouetteSamples, array(c"X", x.into()), array(c"labels", labels.into())) }
     call_builder! { silhouette_samples => SilhouetteSamples<'a>, F_SILHOUETTE_SAMPLES [call] [call_in Session function];
@@ -31630,9 +32438,9 @@ pub mod metrics {
     ///
     /// - `X`: The samples the labels belong to, one row each.
     /// - `labels`: The cluster of each sample.
-    /// - `w`: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
-    /// - `V`: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
-    /// - `VI`: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+    /// - `w`: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'), read on the host. None: no weights.
+    /// - `V`: The variance of each column, for 'seuclidean', read on the host. None: the variances of the scored rows (ddof 1).
+    /// - `VI`: The inverse covariance of the columns, for 'mahalanobis', read on the host. None: the inverse covariance of the scored rows (ddof 1).
     /// - `score`: The mean silhouette coefficient.
     /// - `warning`: 1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.
     pub fn silhouette_score<'a>(x: impl Into<ArrayRef<'a>>, labels: impl Into<ArrayRef<'a>>) -> SilhouetteScore<'a> { call_of!(SilhouetteScore, array(c"X", x.into()), array(c"labels", labels.into())) }
@@ -32934,8 +33742,8 @@ pub mod model_selection {
     /// Its outputs: `score` (data). Optional arguments through [`ScorerCall`].
     ///
     /// - `X`: The samples the estimator's response method is called on.
-    /// - `y`: The true targets the metric compares the response with: labels (numbers or texts) or values, read as float32.
-    /// - `sample_weight`: Sample weights passed to the metric, or None.
+    /// - `y`: The true targets the metric compares the response with: labels (numbers or texts) or values, read on the host as float32.
+    /// - `sample_weight`: Sample weights passed to the metric, read on the host, or None.
     /// - `score`: The scorer's value (a float): the metric of the response against y, negated when the scorer's greater_is_better is False. The metric's warnings are notices.
     pub fn scorer_call<'a>(scoring: impl Into<Value>, estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ScorerCall<'a> { call_of!(ScorerCall, value(c"scoring", scoring.into()), value(c"estimator", estimator.into()), array(c"X", x.into()), array(c"y", y.into())) }
     call_builder! { scorer_call => ScorerCall<'a>, F_SCORER_CALL [call] [call_in Session function];
@@ -33181,7 +33989,7 @@ pub mod moo {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon. 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+    /// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
     ///
     /// Its outputs: `X` (data), `F` (data), `G` (data), `CV` (data), `rank` (data), `nfev` (data). Optional arguments through [`Minimize`].
     ///
@@ -33671,7 +34479,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryFillHoles`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-    /// - `structure`: The structuring element, one dimension for each filtered axis (None: the face cross).
+    /// - `structure`: The structuring element, one dimension for each filtered axis (None: the face cross). Its few numbers are read on the host.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The filled mask, bool, the input's shape.
     pub fn binary_fill_holes<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryFillHoles<'a> { call_of!(BinaryFillHoles, array(c"input", input.into())) }
@@ -33696,7 +34504,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryErosion`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The eroded mask, bool, the input's shape.
@@ -33730,7 +34538,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryDilation`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The dilated mask, bool, the input's shape.
@@ -33764,7 +34572,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryOpening`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The opened mask, bool, the input's shape.
@@ -33798,7 +34606,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryClosing`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The closed mask, bool, the input's shape.
@@ -33832,7 +34640,7 @@ pub mod ndimage {
     /// Its outputs: `labeled` (data), `num_features` (data). Optional arguments through [`Label`].
     ///
     /// - `input`: The array to label, 1 to 8 dimensions: its non-zero elements are the features.
-    /// - `structure`: Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
+    /// - `structure`: Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)). Its few numbers are read on the host.
     /// - `output`: An array of the input's shape that the labels are written into, in its dtype; the answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `labeled`: int32 labels, the input's shape (0: background).
     /// - `num_features`: How many features were found, a rank-0 int (scipy's (labeled, num_features) tuple).
@@ -33855,8 +34663,8 @@ pub mod ndimage {
     ///
     /// - `input`: The binary image, 1 to 8 dimensions.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-    /// - `structure1`: The elements that must lie on the image (None: generate_binary_structure(n, 1)).
-    /// - `structure2`: The elements that must lie on the background (None: those structure1 leaves out).
+    /// - `structure1`: The elements that must lie on the image (None: generate_binary_structure(n, 1)). Read on the host.
+    /// - `structure2`: The elements that must lie on the background (None: those structure1 leaves out). Read on the host.
     /// - `out`: bool, the input's shape.
     pub fn binary_hit_or_miss<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryHitOrMiss<'a> { call_of!(BinaryHitOrMiss, array(c"input", input.into())) }
     call_builder! { binary_hit_or_miss => BinaryHitOrMiss<'a>, F_BINARY_HIT_OR_MISS [call] [call_in Session function];
@@ -33883,7 +34691,7 @@ pub mod ndimage {
     ///
     /// - `input`: The binary image, 1 to 8 dimensions.
     /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
+    /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)). Read on the host.
     /// - `mask`: The elements the image may grow into (not 0), of the input's shape.
     /// - `out`: bool, the input's shape.
     pub fn binary_propagation<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryPropagation<'a> { call_of!(BinaryPropagation, array(c"input", input.into())) }
@@ -33919,7 +34727,7 @@ pub mod ndimage {
     ///
     /// Its outputs: `iterated_structure` (data), `modified_origin` (data). Optional arguments through [`IterateStructure`].
     ///
-    /// - `structure`: The structuring element.
+    /// - `structure`: The structuring element, read on the host.
     /// - `iterated_structure`: The iterated structure, bool.
     /// - `modified_origin`: iterations times the origin given, one value for each axis.
     pub fn iterate_structure<'a>(structure: impl Into<ArrayRef<'a>>, iterations: i64) -> IterateStructure<'a> { call_of!(IterateStructure, array(c"structure", structure.into()), value(c"iterations", Value::Int(iterations))) }
@@ -35464,7 +36272,7 @@ pub mod neighbors {
     ///
     /// Its outputs: `sorted_graph` (data). Optional arguments through [`SortGraphByRowValues`].
     ///
-    /// - `graph`: The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read as float32.
+    /// - `graph`: The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read on the host as float32.
     /// - `sorted_graph`: The sorted graph (CSR, float32: sorted_graph.indptr, .indices, .data, .shape), each row's entries by increasing value.
     pub fn sort_graph_by_row_values<'a>(graph: impl Into<ArrayRef<'a>>) -> SortGraphByRowValues<'a> { call_of!(SortGraphByRowValues, array(c"graph", graph.into())) }
     call_builder! { sort_graph_by_row_values => SortGraphByRowValues<'a>, F_SORT_GRAPH_BY_ROW_VALUES [call] [call_in Session function];
@@ -36967,7 +37775,7 @@ pub mod optimize {
     /// - `b_ub`: The right-hand side of each inequality.
     /// - `A_eq`: The matrix of the equations A_eq x == b_eq, one row each.
     /// - `b_eq`: The right-hand side of each equation.
-    /// - `bounds`: One (min, max) pair for every variable (a vector of two) or a pair per variable ((n, 2)); -inf / +inf for a None side.
+    /// - `bounds`: One (min, max) pair for every variable (a vector of two) or a pair per variable ((n, 2)); -inf / +inf for a None side. Read on the host.
     /// - `x`: The solution, (n,) or (B, n); float64 (simplex) or float32 (pdlp), as the field's dtype says.
     /// - `fun`: The objective: a scalar or (B,); the method's dtype.
     /// - `status`: scipy's status code: a scalar or (B,).
@@ -37019,11 +37827,11 @@ pub mod optimize {
     /// Its outputs: `x` (data), `fun` (data), `status` (data), `message` (data), `success` (data), `mip_node_count` (data), `mip_dual_bound` (data), `mip_gap` (data). Optional arguments through [`Milp`].
     ///
     /// - `c`: The cost of each variable, (n,).
-    /// - `constraints_A`: The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,).
-    /// - `constraints_lb`: The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side.
-    /// - `constraints_ub`: The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side.
-    /// - `bounds_lower`: The lower bounds, (n,), or one number for every variable; None is 0, scipy's default.
-    /// - `bounds_upper`: The upper bounds, (n,), or one number for every variable; None is inf.
+    /// - `constraints_A`: The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,). Read on the host, where the rows are laid out with their sides.
+    /// - `constraints_lb`: The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side. Read on the host.
+    /// - `constraints_ub`: The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side. Read on the host.
+    /// - `bounds_lower`: The lower bounds, (n,), or one number for every variable; None is 0, scipy's default. Read on the host.
+    /// - `bounds_upper`: The upper bounds, (n,), or one number for every variable; None is inf. Read on the host.
     /// - `x`: The solution, (n,): the best point found; NaN when none was.
     /// - `fun`: The objective c @ x: a scalar.
     /// - `status`: scipy's status code: 0 optimal (within mip_rel_gap), 1 the node limit, a path of more than 64 branchings a variable or a node's pivot limit was reached, 2 infeasible, 3 unbounded.
@@ -37060,17 +37868,17 @@ pub mod optimize {
     /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `maxcv` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `allvecs` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     ///
     /// - `x0`: The starting point, one value for each variable.
-    /// - `hess_inv0`: SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it.
+    /// - `hess_inv0`: SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it. Read on the host.
     /// - `hess_strategy`: SciPy's hess=BFGS(...) or hess=SR1(...), for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': the object itself (a language that converts it) or its strategy, in the place of hess and the hess_ settings. Python takes the object as hess.
-    /// - `hess_init_matrix`: The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array).
-    /// - `direc`: SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning.
-    /// - `scale`: SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|.
-    /// - `offset`: SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0.
-    /// - `initial_simplex`: SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it.
+    /// - `hess_init_matrix`: The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array). Read on the host.
+    /// - `direc`: SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning. Read on the host.
+    /// - `scale`: SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|. Read on the host.
+    /// - `offset`: SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0. Read on the host.
+    /// - `initial_simplex`: SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it. Read on the host.
     /// - `args_0`: The first of args: A of 'quadratic' / 'least_squares', X of 'logistic'; (m, n) or (B, m, n). For an objective that is a program, args' numbers one behind another fill its last inputs; the variables are the inputs before them.
     /// - `args_1`: The second of args: b (or y); (m,) or (B, m).
-    /// - `constraints`: (k, n + 2) rows \[type (0 'eq', 1 'ineq') | A's row | b\] (one row may be (n + 2,)), an array or a sparse matrix: scipy's linear dict constraints. For 'trust-constr' the kind decides which factorization_method is taken; a sparse matrix is not taken beside a constraint that is a program, as in SciPy. optimize.LinearConstraint makes them, of the kind of its A, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one).
-    /// - `bounds`: (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3) with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no iterate outside that pair, x0 must be inside it, and the differences of a constraint's Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length, or an upper bound below its lower one, is refused in scipy's words.
+    /// - `constraints`: (k, n + 2) rows \[type (0 'eq', 1 'ineq') | A's row | b\] (one row may be (n + 2,)), an array or a sparse matrix: scipy's linear dict constraints. For 'trust-constr' the kind decides which factorization_method is taken; a sparse matrix is not taken beside a constraint that is a program, as in SciPy. optimize.LinearConstraint makes them, of the kind of its A, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one). Read on the host, where the rows are sorted by their type.
+    /// - `bounds`: (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3) with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no iterate outside that pair, x0 must be inside it, and the differences of a constraint's Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length, or an upper bound below its lower one, is refused in scipy's words. Read on the host.
     /// - `user_objective_int_words`: A UserObjective's program record: int_words.
     /// - `user_objective_float_words`: A UserObjective's program record: float_words.
     /// - `user_objective_parameters`: A UserObjective's program record: parameters.
@@ -37114,6 +37922,8 @@ pub mod optimize {
         jac: Option<bool> = value(c"jac", match jac { Some(v) => Value::Bool(v), None => Value::None });
         /// SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's) (default `None`).
         hess: Option<&str> = value(c"hess", match hess { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// SciPy's Hessian-vector product, for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': a UserObjective whose program takes x, then p, then args' numbers, and answers the Hessian at x times p, n values. None: the exact product of the objective's own program, by a forward sweep over its gradient, which is the right choice unless another matrix is wanted (a Gauss-Newton one, a cheaper or a damped one). What it answers is taken as it is, as in SciPy. It needs the objective as a UserObjective, is given without hess, and is refused for the methods that read none; with it args are read on the host (default `None`).
+        hessp: impl Into<Value> = value(c"hessp", hessp.into());
         /// the array `bounds` (F32).
         bounds: impl Into<ArrayRef<'a>> = array(c"bounds", bounds.into());
         /// the array `constraints` (F32).
@@ -37208,12 +38018,12 @@ pub mod optimize {
     /// Its outputs: `x` (data), `fun` (data), `nfev` (data), `nit` (data), `message` (data), `success` (data), `population` (data), `population_energies` (data), `jac` (data), `maxcv` (data). Optional arguments through [`DifferentialEvolution`].
     ///
     /// - `bounds`: SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
-    /// - `mutation`: The factor of the difference vectors, in \[0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1).
+    /// - `mutation`: The factor of the difference vectors, in \[0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1). Read on the host.
     /// - `init_population`: SciPy's init given as an array: the first population, (S, n) with S at least 5, clipped into the bounds; popsize and init are then not read.
-    /// - `x0`: A guess, (n,), that takes the first member's place.
-    /// - `integrality`: Which variables must be integers: one flag, or one a variable (1 or 0).
-    /// - `constraints_lb`: The second of constraints: lb, one number or one for each value of fun; None is -inf.
-    /// - `constraints_ub`: The third of constraints: ub; None is inf.
+    /// - `x0`: A guess, (n,), that takes the first member's place. Read on the host.
+    /// - `integrality`: Which variables must be integers: one flag, or one a variable (1 or 0). Read on the host.
+    /// - `constraints_lb`: The second of constraints: lb, one number or one for each value of fun; None is -inf. Read on the host.
+    /// - `constraints_ub`: The third of constraints: ub; None is inf. Read on the host.
     /// - `x`: The best point, (n,).
     /// - `fun`: The value there.
     /// - `nfev`: Evaluations of the function.
@@ -37332,7 +38142,7 @@ pub mod optimize {
     /// Its outputs: `x` (data), `fun` (data), `nit` (data), `nfev` (data), `njev` (data), `success` (data), `message` (data), `jac` (data), `minimization_failures` (data). Optional arguments through [`Basinhopping`].
     ///
     /// - `x0`: The start, (n,), or a batch of them, (B, n).
-    /// - `bounds`: The local searches' bounds, (n, 2) pairs, for a method that takes them.
+    /// - `bounds`: The local searches' bounds, (n, 2) pairs, for a method that takes them. Read on the host.
     /// - `x`: The lowest minimum found, (n,) or (B, n).
     /// - `fun`: The value there: a scalar or (B,).
     /// - `nit`: Hops.
@@ -37384,8 +38194,8 @@ pub mod optimize {
     /// Its outputs: `x` (data), `xl` (data), `fun` (data), `funl` (data), `success` (data), `message` (data), `nfev` (data), `nlfev` (data), `nljev` (data), `nlhev` (data), `nit` (data). Optional arguments through [`Shgo`].
     ///
     /// - `bounds`: SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
-    /// - `constraints_lb`: The second of constraints: lb, one number or one for each value of fun; None is -inf.
-    /// - `constraints_ub`: The third of constraints: ub; None is inf.
+    /// - `constraints_lb`: The second of constraints: lb, one number or one for each value of fun; None is -inf. Read on the host.
+    /// - `constraints_ub`: The third of constraints: ub; None is inf. Read on the host.
     /// - `x`: The best local minimum, (n,).
     /// - `xl`: Every local minimum found, (k, n), lowest first.
     /// - `fun`: The value at x.
@@ -37473,7 +38283,7 @@ pub mod optimize {
     ///
     /// Its outputs: `x0` (data), `fval` (data), `grid` (data), `Jout` (data). Optional arguments through [`Brute`].
     ///
-    /// - `ranges`: A row a variable: (n, 2) ends, or (n, 3) start, stop, step.
+    /// - `ranges`: A row a variable: (n, 2) ends, or (n, 3) start, stop, step. Read on the host.
     /// - `x0`: The minimizer, (n,) (a scalar for one variable with finish=None).
     /// - `fval`: With full_output: the value there.
     /// - `grid`: With full_output: the grid, (n, *counts), or (count,) for one variable.
@@ -37501,13 +38311,14 @@ pub mod optimize {
     }
     static F_BRUTE: FunctionCell = FunctionCell::new(c"optimize.brute");
 
-    /// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the program's own, exact. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+    /// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only and callables are refused, since the Jacobian is the program's own, exact; jac_sparsity makes it in fewer sweeps. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
     ///
     /// Its outputs: `x` (data), `cost` (data), `fun` (data), `jac` (data), `grad` (data), `optimality` (data), `active_mask` (data), `nfev` (data), `njev` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`LeastSquares`].
     ///
     /// - `x0`: The start, (n,), or one number. A tensor on a GPU is read where it lies.
     /// - `bounds_lower`: The lower bounds, (n,), or one number for every variable; None is -inf. A tensor on a GPU is checked and read where it lies.
     /// - `bounds_upper`: The upper bounds, (n,), or one number for every variable; None is inf. A tensor on a GPU is checked and read where it lies.
+    /// - `jac_sparsity`: The structure of the Jacobian, (m, n): not 0 wherever it may differ from 0. Its columns are taken in groups that share no row (differentiate.group_columns), one sweep of the program a group and not one a column, and the Jacobian's numbers are the same. It is taken as it is stated: an entry it misses is wrong in the Jacobian, as in SciPy, and the solve then steps by a wrong matrix. As in SciPy it asks for tr_solver 'lsmr' where none is named, and is refused with 'exact' and with method 'lm'. Read on the host.
     /// - `x`: The solution, (n,).
     /// - `cost`: The cost at x: half the sum of the losses.
     /// - `fun`: The residuals at x, (m,).
@@ -37546,6 +38357,8 @@ pub mod optimize {
         tr_solver: Option<&str> = value(c"tr_solver", match tr_solver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The options of tr_solver 'lsmr', SciPy's: damp (0), atol and btol (1e-6), conlim (1e8), maxiter (the number of variables) and, for method 'trf', regularize (True: a term that helps where the Jacobian has no full rank). Not read by 'exact' (default `None`).
         tr_options: impl Into<Value> = value(c"tr_options", tr_options.into());
+        /// the array `jac_sparsity` (F32).
+        jac_sparsity: impl Into<ArrayRef<'a>> = array(c"jac_sparsity", jac_sparsity.into());
         /// The most evaluations of the residuals; None is 100 n (default `None`).
         max_nfev: Option<i64> = value(c"max_nfev", match max_nfev { Some(v) => Value::Int(v), None => Value::None });
         /// Must be 0 (default `0`).
@@ -38008,7 +38821,7 @@ pub mod optimize {
     /// Its outputs: `xopt` (data), `fopt` (data), `iter` (data), `funcalls` (data), `warnflag` (data). Optional arguments through [`Fmin`].
     ///
     /// - `x0`: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-    /// - `initial_simplex`: The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger.
+    /// - `initial_simplex`: The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger. Read on the host.
     /// - `xopt`: The minimizer.
     /// - `fopt`: With full_output: the value there.
     /// - `iter`: With full_output: iterations.
@@ -38048,7 +38861,7 @@ pub mod optimize {
     /// Its outputs: `xopt` (data), `fopt` (data), `direc` (data), `iter` (data), `funcalls` (data), `warnflag` (data). Optional arguments through [`FminPowell`].
     ///
     /// - `x0`: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-    /// - `direc`: The first directions, one a row, (n, n); None: the coordinate axes.
+    /// - `direc`: The first directions, one a row, (n, n); None: the coordinate axes. Read on the host.
     /// - `xopt`: The minimizer.
     /// - `fopt`: With full_output: the value there.
     /// - `direc`: With full_output: the last directions.
@@ -38089,7 +38902,7 @@ pub mod optimize {
     /// Its outputs: `xopt` (data), `fopt` (data), `gopt` (data), `Bopt` (data), `func_calls` (data), `grad_calls` (data), `warnflag` (data). Optional arguments through [`FminBfgs`].
     ///
     /// - `x0`: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-    /// - `hess_inv0`: The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity.
+    /// - `hess_inv0`: The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Read on the host.
     /// - `xopt`: The minimizer.
     /// - `fopt`: With full_output: the value there.
     /// - `gopt`: With full_output: the gradient there.
@@ -38177,7 +38990,7 @@ pub mod optimize {
     }
     static F_FMIN_CG: FunctionCell = FunctionCell::new(c"optimize.fmin_cg");
 
-    /// Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
+    /// Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it, or by fhess_p, a program of x and a vector. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
     ///
     /// Its outputs: `xopt` (data), `fopt` (data), `fcalls` (data), `gcalls` (data), `hcalls` (data), `warnflag` (data). Optional arguments through [`FminNcg`].
     ///
@@ -38194,6 +39007,8 @@ pub mod optimize {
         f: impl Into<Value> = value(c"f", f.into());
         /// None, True or False: the program's own derivative, exact in every case, so False takes no differences (default `None`).
         fprime: Option<bool> = value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
+        /// The Hessian's product with a vector: a UserObjective over a saved mojolearn.ops program that takes x and p, n numbers each, then args, and answers the n of the product. With it epsilon is not read, as in SciPy. None forms the products from the program's own gradient (default `None`).
+        fhess_p: impl Into<Value> = value(c"fhess_p", fhess_p.into());
         /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
         args: impl Into<Value> = value(c"args", args.into());
         /// The mean change of a variable at which the solve has converged (default `1e-05`).
@@ -38271,8 +39086,8 @@ pub mod optimize {
     ///
     /// - `x0`: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
     /// - `bounds`: SciPy's sequence of (min, max) pairs, (n, 2); an infinity or NaN (SciPy's None) is no bound.
-    /// - `scale`: The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|.
-    /// - `offset`: What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0.
+    /// - `scale`: The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|. Read on the host.
+    /// - `offset`: What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0. Read on the host.
     /// - `x`: The minimizer.
     /// - `nfeval`: Evaluations.
     /// - `rc`: SciPy's return code.
@@ -38429,7 +39244,7 @@ pub mod optimize {
     ///
     /// Its outputs: `xmin` (data), `fval` (data), `iter` (data), `funcalls` (data). Optional arguments through [`Brent`].
     ///
-    /// - `brack`: Two or three points; None starts from 0 and 1.
+    /// - `brack`: Two or three points, read on the host; None starts from 0 and 1.
     /// - `xmin`: The minimizer.
     /// - `fval`: With full_output: the value there.
     /// - `iter`: With full_output: iterations.
@@ -38459,7 +39274,7 @@ pub mod optimize {
     ///
     /// Its outputs: `xmin` (data), `fval` (data), `funcalls` (data). Optional arguments through [`Golden`].
     ///
-    /// - `brack`: Two or three points; None starts from 0 and 1.
+    /// - `brack`: Two or three points, read on the host; None starts from 0 and 1.
     /// - `xmin`: The minimizer.
     /// - `fval`: With full_output: the value there.
     /// - `funcalls`: With full_output: evaluations.
@@ -38521,7 +39336,7 @@ pub mod optimize {
     /// Its outputs: `x` (data), `cov_x` (data), `nfev` (data), `fvec` (data), `mesg` (data), `ier` (data). Optional arguments through [`Leastsq`].
     ///
     /// - `x0`: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-    /// - `diag`: The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns.
+    /// - `diag`: The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns. Read on the host.
     /// - `x`: The solution, (n,).
     /// - `cov_x`: With full_output: the inverse of J^T J, (n, n); absent where it is singular.
     /// - `nfev`: With full_output: evaluations.
@@ -38578,6 +39393,51 @@ pub mod optimize {
     static F_LBFGS_INVERSE_PRODUCT: FunctionCell = FunctionCell::new(c"optimize.lbfgs_inverse_product");
 
     static F_LBFGS_INVERSE_DENSE: FunctionCell = FunctionCell::new(c"optimize.lbfgs_inverse_dense");
+
+    /// Minimize a function of x that also depends on numbers u that are not known, given as scenarios. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program f(x, u, args) of one value: x has x0's n values, u the p numbers of a row of scenarios. measure says what of the scenarios' values is minimized: 'worst' the largest (robust optimization, a min-max problem), 'expectation' the mean (the sample average of a stochastic problem), 'cvar' the mean of the worst 1 - level of them (the conditional value at risk, between the two: level 0 is the mean). constraint is a program g(x, u, args) of one value that must not be negative, as SciPy's 'ineq': in every scenario with chance=0, and otherwise in all but at most the share chance of them, held through the conditional value at risk of its shortfall, which is a little stricter than the count. For a set of u that is a polytope or a box and an f convex in u the worst case lies at a corner, so give the corners. The maximum and the tail are written with variables of their own, so the problem given to the solver (minimize's SLSQP, with exact gradients) is smooth where f and g are. At most 256 scenarios. Returns x, fun (the measure's value), status, success, message, nit and nfev, as minimize. x0 given as a tensor on a GPU is read there and x stays there; scenarios, args and the bounds are read on the host, where they become constants of the program. In a recording Session fun and x have gradients in the scenarios, in args and in the bounds, where x0, the scenarios, args and the bounds are tensors. That of fun is made of the scenarios' own gradients at x, weighed as the measure weighs them ('expectation' evenly; 'worst' the scenario that is the largest, or several that tie with the weights that balance their slopes; 'cvar' the worst ones), and of the price of the constraint and of a bound where they hold x. Among equal scenarios the gradient is shared evenly. That of x, for at most 128 variables, is the implicit function theorem on the conditions that hold at the solution: the slopes balance, the scenarios that tie stay equal and what holds x goes on holding it. Values tie where they are nearer than the square root of tol, as a share of their size. Both are refused where the slopes do not balance at x, as after a solve that did not converge, and for a chance constraint whose tail ends on several scenarios of one value; that of x also where equal scenarios tie, or one that ties has no weight, for x then has no one derivative. float32. Example: f = (x - u)^2 with the scenarios 0, 3, 3, 3 has its best worst case, 2.25, at x = 1.5 and its best mean, 1.6875, at x = 2.25.
+    ///
+    /// Its outputs: `x` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data). Optional arguments through [`MinimizeRobust`].
+    ///
+    /// - `x0`: The start, (n,).
+    /// - `scenarios`: The unknown numbers, a row a scenario, (S, p), S at most 256, each as likely as the others. Read on the host.
+    /// - `args`: Numbers for the programs' inputs after x and the scenario, in their order. Read on the host.
+    /// - `bounds_lower`: The lower bounds of x, (n,), or one number for every variable; None is -inf. Read on the host.
+    /// - `bounds_upper`: The upper bounds of x, (n,), or one number for every variable; None is inf. Read on the host.
+    /// - `x`: The solution, (n,).
+    /// - `fun`: The measure's value there.
+    /// - `status`: SLSQP's exit mode; 0 where it converged.
+    /// - `success`: Whether it converged.
+    /// - `message`: What status means, in words.
+    /// - `nit`: Iterations.
+    /// - `nfev`: Evaluations of the objective.
+    pub fn minimize_robust<'a>(x0: impl Into<ArrayRef<'a>>, scenarios: impl Into<ArrayRef<'a>>) -> MinimizeRobust<'a> { call_of!(MinimizeRobust, array(c"x0", x0.into()), array(c"scenarios", scenarios.into())) }
+    call_builder! { minimize_robust => MinimizeRobust<'a>, F_MINIMIZE_ROBUST [call] [call_in Session function];
+        /// The function: a UserObjective whose program takes x, one scenario and args' numbers and answers one value (default `None`).
+        fun: impl Into<Value> = value(c"fun", fun.into());
+        /// What is minimized: 'worst', 'expectation' or 'cvar' (default `'worst'`).
+        measure: &str = value(c"measure", Value::Text(measure.to_owned()));
+        /// 'cvar' only: the share of the scenarios left out of the mean, the best ones, in [0, 1) (default `0.9`).
+        level: f64 = value(c"level", Value::Float(level));
+        /// What must not be negative: a UserObjective whose program takes what fun's takes and answers one value (default `None`).
+        constraint: impl Into<Value> = value(c"constraint", constraint.into());
+        /// The share of the scenarios in which the constraint may fail, in [0, 1); 0: in none (default `0.0`).
+        chance: f64 = value(c"chance", Value::Float(chance));
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `bounds_lower` (F32).
+        bounds_lower: impl Into<ArrayRef<'a>> = array(c"bounds_lower", bounds_lower.into());
+        /// the array `bounds_upper` (F32).
+        bounds_upper: impl Into<ArrayRef<'a>> = array(c"bounds_upper", bounds_upper.into());
+        /// The most iterations of SLSQP (default `200`).
+        maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
+        /// SLSQP's ftol, positive (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MINIMIZE_ROBUST: FunctionCell = FunctionCell::new(c"optimize.minimize_robust");
 
     /// Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations, the solves and the steps over the variables are least_squares' own, made on the library's device: x0 given as a tensor on a GPU is read where it lies and x and fun stay there, as with every other method. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
     ///
@@ -38700,8 +39560,8 @@ pub mod optimize {
     ///
     /// Its outputs: `fun` (data), `x` (data), `nit` (data), `nfev` (data), `success` (data), `message` (data), `status` (data). Optional arguments through [`MinimizeScalar`].
     ///
-    /// - `bracket`: For 'brent' and 'golden': two points the bracket search starts from, or three with xa \< xb \< xc and f(xb) below both ends.
-    /// - `bounds`: For 'bounded': the interval's two finite ends.
+    /// - `bracket`: For 'brent' and 'golden': two points the bracket search starts from, or three with xa \< xb \< xc and f(xb) below both ends. Read on the host.
+    /// - `bounds`: For 'bounded': the interval's two finite ends, read on the host.
     /// - `fun`: The function's value at x.
     /// - `x`: The minimizer; without a valid bracket the best point seen.
     /// - `nit`: Iterations ('bounded': evaluations, as SciPy counts them).
@@ -38736,7 +39596,7 @@ pub mod optimize {
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`RootScalar`].
     ///
-    /// - `bracket`: The two ends of an interval at which f has different signs.
+    /// - `bracket`: The two ends of an interval at which f has different signs, read on the host.
     /// - `root`: The root (without convergence the last estimate).
     /// - `iterations`: Iterations.
     /// - `function_calls`: Evaluations of the programs (one that gives f and its derivative counts once).
@@ -38889,8 +39749,8 @@ pub mod optimize {
     ///
     /// - `A`: The matrix, (m, n).
     /// - `b`: The right-hand side, (m,).
-    /// - `bounds_lower`: The lower bounds, (n,), or one number for every variable; None is -inf.
-    /// - `bounds_upper`: The upper bounds, (n,), or one number for every variable; None is inf.
+    /// - `bounds_lower`: The lower bounds, (n,), or one number for every variable; None is -inf. Read on the host.
+    /// - `bounds_upper`: The upper bounds, (n,), or one number for every variable; None is inf. Read on the host.
     /// - `x`: The solution, (n,).
     /// - `fun`: The residuals A x - b, (m,).
     /// - `cost`: Half their sum of squares.
@@ -39089,7 +39949,7 @@ pub mod optimize {
     /// - `B`: The second's, (n, n).
     /// - `partial_match`: Nodes matched beforehand, (k, 2) rows (a node of A, its node of B).
     /// - `partial_guess`: '2opt': matches the search starts from and may change, (k, 2) rows.
-    /// - `P0`: 'faq': the first doubly stochastic matrix, (n - k, n - k).
+    /// - `P0`: 'faq': the first doubly stochastic matrix, (n - k, n - k). Read on the host, where its sums are checked.
     /// - `col_ind`: The node of B matched to each node of A, (n,).
     /// - `fun`: The objective there.
     /// - `nit`: 'faq': its steps; '2opt': the pairs tried.
@@ -41629,9 +42489,9 @@ pub mod pharmadev {
     ///
     /// - `conc`: The concentration of each sample.
     /// - `time`: The time of each sample or record.
-    /// - `subject`: The subject of each sample; None is one subject.
-    /// - `dose`: The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN).
-    /// - `duration`: The infusion duration of each subject: a number or (subjects,); absent (None) is 0.
+    /// - `subject`: The subject of each sample, read on the host, where the samples are grouped; None is one subject.
+    /// - `dose`: The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN). Read on the host.
+    /// - `duration`: The infusion duration of each subject: a number or (subjects,); absent (None) is 0. Read on the host.
     /// - `cmax`: (subjects,).
     /// - `tmax`: (subjects,).
     /// - `tlast`: (subjects,).
@@ -41727,9 +42587,9 @@ pub mod pharmadev {
     ///
     /// - `dose`: The dose of each observation.
     /// - `response`: The response of each observation.
-    /// - `curveid`: The curve each observation belongs to; None is one curve.
+    /// - `curveid`: The curve each observation belongs to, read on the host, where the observations are grouped; None is one curve.
     /// - `weights`: The weight of each observation; None weighs every one 1.
-    /// - `start`: The starting parameters, one row for each curve or one for all; None finds them from the data.
+    /// - `start`: The starting parameters, one row for each curve or one for all; None finds them from the data. Read on the host.
     /// - `coefficients`: (curves, parameters) in drc's order.
     /// - `standard_errors`: Their standard errors, (curves, parameters).
     /// - `rss`: The residual sum of squares of each curve, (curves,).
@@ -41885,8 +42745,8 @@ pub mod portfolio {
     ///
     /// - `cov`: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
     /// - `mu`: The expected return of each asset, (n_assets,), or one row for each portfolio.
-    /// - `weight_bounds_lower`: The least weight: one number for every asset, or one for each.
-    /// - `weight_bounds_upper`: The largest weight: one number for every asset, or one for each.
+    /// - `weight_bounds_lower`: The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+    /// - `weight_bounds_upper`: The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
     /// - `weights`: The portfolio weights, (n,) or (B, n); NaN when not solved.
     /// - `risk_contributions`: Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why).
     /// - `status`: The status word (one str, or a list of B).
@@ -41927,9 +42787,9 @@ pub mod portfolio {
     ///
     /// - `mu`: The expected return of each asset, (n_assets,), or one row for each portfolio.
     /// - `cov`: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
-    /// - `target_return`: The return the portfolio must reach: one number, or one for each portfolio.
-    /// - `weight_bounds_lower`: The least weight: one number for every asset, or one for each.
-    /// - `weight_bounds_upper`: The largest weight: one number for every asset, or one for each.
+    /// - `target_return`: The return the portfolio must reach: one number, or one for each portfolio. One number on a GPU is brought home; one for each is read where it lies.
+    /// - `weight_bounds_lower`: The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+    /// - `weight_bounds_upper`: The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
     /// - `weights`: The portfolio weights, (n,) or (B, n); NaN when not solved.
     /// - `risk_contributions`: Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why).
     /// - `status`: The status word (one str, or a list of B).
@@ -41972,8 +42832,8 @@ pub mod portfolio {
     ///
     /// - `mu`: The expected return of each asset, (n_assets,), or one row for each portfolio.
     /// - `cov`: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
-    /// - `weight_bounds_lower`: The least weight: one number for every asset, or one for each.
-    /// - `weight_bounds_upper`: The largest weight: one number for every asset, or one for each.
+    /// - `weight_bounds_lower`: The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+    /// - `weight_bounds_upper`: The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
     /// - `weights`: The portfolio weights, (n,) or (B, n); NaN when not solved.
     /// - `risk_contributions`: Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why).
     /// - `status`: The status word (one str, or a list of B).
@@ -44108,7 +44968,7 @@ pub mod signal {
     /// Its outputs: `complex` (array), `phase` (array), `power` (array), `avg_power` (array), `itc` (array), `avg_power_itc` (array). Optional arguments through [`TfrArrayMultitaper`].
     ///
     /// - `data`: The epochs: (epochs, channels, times).
-    /// - `freqs`: The frequencies of interest in Hz (all positive).
+    /// - `freqs`: The frequencies of interest in Hz (all positive), read on the host.
     /// - `complex`: output='complex': the complex64 coefficients, (epochs, channels, tapers, frequencies, times).
     /// - `phase`: output='phase': the coefficients' angles in radians, (epochs, channels, tapers, frequencies, times).
     /// - `power`: output='power': (epochs, channels, frequencies, times).
@@ -45845,8 +46705,8 @@ pub mod signal {
     /// Its outputs: `out` (data). Optional arguments through [`Czt`].
     ///
     /// - `x`: The signal, real or complex.
-    /// - `w`: The ratio between two points, one number; None is exp(-2j pi / m).
-    /// - `a`: The first point, one number; None is 1.
+    /// - `w`: The ratio between two points, one number, read on the host; None is exp(-2j pi / m).
+    /// - `a`: The first point, one number, read on the host; None is 1.
     /// - `out`: The transform.
     pub fn czt<'a>(x: impl Into<ArrayRef<'a>>) -> Czt<'a> { call_of!(Czt, array(c"x", x.into())) }
     call_builder! { czt => Czt<'a>, F_CZT [call] [call_in Session function];
@@ -46392,7 +47252,7 @@ pub mod signal {
     /// Its outputs: `out` (data). Optional arguments through [`OrderFilter`].
     ///
     /// - `a`: The array, real, of any number of axes.
-    /// - `domain`: The footprint, as many axes as a, each of odd length.
+    /// - `domain`: The footprint, as many axes as a, each of odd length, read on the host.
     /// - `out`: The filtered array, a's shape.
     pub fn order_filter<'a>(a: impl Into<ArrayRef<'a>>, domain: impl Into<ArrayRef<'a>>, rank: i64) -> OrderFilter<'a> { call_of!(OrderFilter, array(c"a", a.into()), array(c"domain", domain.into()), value(c"rank", Value::Int(rank))) }
     call_builder! { order_filter => OrderFilter<'a>, F_ORDER_FILTER [call] [call_in Session function];
@@ -48117,7 +48977,7 @@ pub mod sindy {
         pub(super) static ROW_TENSOREDLIBRARY: ObjectRow = ObjectRow { name: "sindy.TensoredLibrary", fit: Some(&super::F_TENSORED_LIBRARY), fit_arrays: &[c"libraries"], fit_values: &[c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_GENERALIZEDLIBRARY: ObjectRow = ObjectRow { name: "sindy.GeneralizedLibrary", fit: Some(&super::F_GENERALIZED_LIBRARY), fit_arrays: &[c"libraries", c"tensor_array", c"inputs_per_library"], fit_values: &[c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_PDELIBRARY: ObjectRow = ObjectRow { name: "sindy.PDELibrary", fit: Some(&super::F_PDE_LIBRARY), fit_arrays: &[c"function_library", c"spatial_grid"], fit_values: &[c"derivative_order", c"temporal_grid", c"include_bias", c"include_interaction", c"implicit_terms", c"multiindices", c"differentiation_method", c"diff_kwargs", c"is_uniform", c"periodic", c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"derivative_order", c"temporal_grid", c"include_bias", c"include_interaction", c"implicit_terms", c"multiindices", c"differentiation_method", c"diff_kwargs", c"is_uniform", c"periodic", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_WEAKPDELIBRARY: ObjectRow = ObjectRow { name: "sindy.WeakPDELibrary", fit: Some(&super::F_WEAK_PDE_LIBRARY), fit_arrays: &[c"function_library", c"spatiotemporal_grid"], fit_values: &[c"derivative_order", c"include_bias", c"include_interaction", c"K", c"H_xt", c"p", c"random_state", c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"derivative_order", c"include_bias", c"include_interaction", c"K", c"H_xt", c"p", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_WEAKPDELIBRARY: ObjectRow = ObjectRow { name: "sindy.WeakPDELibrary", fit: Some(&super::F_WEAK_PDE_LIBRARY), fit_arrays: &[c"function_library", c"spatiotemporal_grid"], fit_values: &[c"derivative_order", c"include_bias", c"include_interaction", c"K", c"H_xt", c"p", c"num_pts_per_domain", c"implicit_terms", c"multiindices", c"differentiation_method", c"diff_kwargs", c"is_uniform", c"periodic", c"random_state", c"device"], keeps: &[c"feature_library"], numbers: &[], takes: &[c"derivative_order", c"include_bias", c"include_interaction", c"K", c"H_xt", c"p", c"num_pts_per_domain", c"implicit_terms", c"multiindices", c"differentiation_method", c"diff_kwargs", c"is_uniform", c"periodic", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_DIFFERENTIATIONMETHOD: ObjectRow = ObjectRow { name: "sindy.DifferentiationMethod", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"device"], holds: &[c"differentiation_method", c"device"], defaults: &[] };
         pub(super) static ROW_FINITEDIFFERENCE: ObjectRow = ObjectRow { name: "sindy.FiniteDifference", fit: Some(&super::F_FINITE_DIFFERENCE), fit_arrays: &[], fit_values: &[c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SMOOTHEDFINITEDIFFERENCE: ObjectRow = ObjectRow { name: "sindy.SmoothedFiniteDifference", fit: Some(&super::F_SMOOTHED_FINITE_DIFFERENCE), fit_arrays: &[], fit_values: &[c"window_length", c"polyorder", c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], keeps: &[c"differentiation_method"], numbers: &[], takes: &[c"window_length", c"polyorder", c"order", c"d", c"axis", c"is_uniform", c"drop_endpoints", c"periodic", c"device"], holds: &[c"device"], defaults: &[] };
@@ -48126,10 +48986,10 @@ pub mod sindy {
         pub(super) static ROW_SPARSEOPTIMIZER: ObjectRow = ObjectRow { name: "sindy.SparseOptimizer", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"device"], holds: &[c"optimizer", c"device"], defaults: &[] };
         pub(super) static ROW_STLSQ: ObjectRow = ObjectRow { name: "sindy.STLSQ", fit: Some(&super::F_STLSQ), fit_arrays: &[], fit_values: &[c"threshold", c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"initial_guess", c"verbose", c"sparse_ind", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"threshold", c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"initial_guess", c"verbose", c"sparse_ind", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SR3: ObjectRow = ObjectRow { name: "sindy.SR3", fit: Some(&super::F_SR3), fit_arrays: &[], fit_values: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"trimming_fraction", c"trimming_step_size", c"max_iter", c"copy_X", c"initial_guess", c"normalize_columns", c"verbose", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"trimming_fraction", c"trimming_step_size", c"max_iter", c"copy_X", c"initial_guess", c"normalize_columns", c"verbose", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_CONSTRAINEDSR3: ObjectRow = ObjectRow { name: "sindy.ConstrainedSR3", fit: Some(&super::F_CONSTRAINED_SR3), fit_arrays: &[c"constraint_lhs", c"constraint_rhs"], fit_values: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"max_iter", c"constraint_order", c"inequality_constraints", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"max_iter", c"constraint_order", c"inequality_constraints", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_CONSTRAINEDSR3: ObjectRow = ObjectRow { name: "sindy.ConstrainedSR3", fit: Some(&super::F_CONSTRAINED_SR3), fit_arrays: &[c"constraint_lhs", c"constraint_rhs"], fit_values: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"max_iter", c"trimming_fraction", c"trimming_step_size", c"constraint_order", c"normalize_columns", c"copy_X", c"initial_guess", c"equality_constraints", c"inequality_constraints", c"constraint_separation_index", c"verbose", c"verbose_cvxpy", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"reg_weight_lam", c"regularizer", c"relax_coeff_nu", c"tol", c"max_iter", c"trimming_fraction", c"trimming_step_size", c"constraint_order", c"normalize_columns", c"copy_X", c"initial_guess", c"equality_constraints", c"inequality_constraints", c"constraint_separation_index", c"verbose", c"verbose_cvxpy", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SSR: ObjectRow = ObjectRow { name: "sindy.SSR", fit: Some(&super::F_SSR), fit_arrays: &[], fit_values: &[c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"criteria", c"kappa", c"verbose", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"alpha", c"max_iter", c"ridge_kw", c"normalize_columns", c"copy_X", c"criteria", c"kappa", c"verbose", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_FROLS: ObjectRow = ObjectRow { name: "sindy.FROLS", fit: Some(&super::F_FROLS), fit_arrays: &[], fit_values: &[c"normalize_columns", c"copy_X", c"kappa", c"max_iter", c"alpha", c"ridge_kw", c"verbose", c"unbias", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"normalize_columns", c"copy_X", c"kappa", c"max_iter", c"alpha", c"ridge_kw", c"verbose", c"unbias", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_MIOSR: ObjectRow = ObjectRow { name: "sindy.MIOSR", fit: Some(&super::F_MIOSR), fit_arrays: &[c"group_sparsity"], fit_values: &[c"target_sparsity", c"alpha", c"normalize_columns", c"max_nodes", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"target_sparsity", c"alpha", c"normalize_columns", c"max_nodes", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_MIOSR: ObjectRow = ObjectRow { name: "sindy.MIOSR", fit: Some(&super::F_MIOSR), fit_arrays: &[c"group_sparsity"], fit_values: &[c"target_sparsity", c"alpha", c"regression_timeout", c"constraint_lhs", c"constraint_rhs", c"constraint_order", c"normalize_columns", c"copy_X", c"initial_guess", c"verbose", c"unbias", c"max_nodes", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"target_sparsity", c"alpha", c"regression_timeout", c"constraint_lhs", c"constraint_rhs", c"constraint_order", c"normalize_columns", c"copy_X", c"initial_guess", c"verbose", c"unbias", c"max_nodes", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_ENSEMBLEOPTIMIZER: ObjectRow = ObjectRow { name: "sindy.EnsembleOptimizer", fit: Some(&super::F_ENSEMBLE_OPTIMIZER), fit_arrays: &[c"opt"], fit_values: &[c"bagging", c"library_ensemble", c"n_models", c"n_subset", c"n_candidates_to_drop", c"replace", c"ensemble_aggregator", c"random_state", c"device"], keeps: &[c"optimizer"], numbers: &[], takes: &[c"bagging", c"library_ensemble", c"n_models", c"n_subset", c"n_candidates_to_drop", c"replace", c"ensemble_aggregator", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SINDY: ObjectRow = ObjectRow { name: "sindy.SINDy", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"t_default", c"discrete_time", c"feature_names", c"device"], holds: &[c"optimizer", c"feature_library", c"differentiation_method", c"t_default", c"discrete_time", c"coef", c"feature_names", c"device"], defaults: &[] };
 
@@ -48292,7 +49152,7 @@ pub mod sindy {
         pub struct WeakPDELibrary;
 
         impl WeakPDELibrary {
-            /// Its construction: the arrays here, `derivative_order`, `include_bias`, `include_interaction`, `K`, `H_xt`, `p`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `derivative_order`, `include_bias`, `include_interaction`, `K`, `H_xt`, `p`, `num_pts_per_domain`, `implicit_terms`, `multiindices`, `differentiation_method`, `diff_kwargs`, `is_uniform`, `periodic`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>(function_library: Option<ArrayRef<'a>>, spatiotemporal_grid: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, FeatureLibrary<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_WEAKPDELIBRARY);
                 if let Some(array) = function_library { builder = builder.lend(c"function_library", array); }
@@ -48439,18 +49299,18 @@ pub mod sindy {
             }
         }
 
-        /// SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments.
+        /// SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d).
         ///
         /// Its core name is `sindy.ConstrainedSR3`.
         #[derive(Clone, Copy, Debug)]
         pub struct ConstrainedSR3;
 
         impl ConstrainedSR3 {
-            /// Its construction: the arrays here, `reg_weight_lam`, `regularizer`, `relax_coeff_nu`, `tol`, `max_iter`, `constraint_order`, `inequality_constraints`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
-            pub fn builder<'a>(constraint_lhs: impl Into<ArrayRef<'a>>, constraint_rhs: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, SparseOptimizer<'a>> {
+            /// Its construction: the arrays here, `reg_weight_lam`, `regularizer`, `relax_coeff_nu`, `tol`, `max_iter`, `trimming_fraction`, `trimming_step_size`, `constraint_order`, `normalize_columns`, `copy_X`, `initial_guess`, `equality_constraints`, `inequality_constraints`, `constraint_separation_index`, `verbose`, `verbose_cvxpy`, `unbias`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(constraint_lhs: Option<ArrayRef<'a>>, constraint_rhs: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, SparseOptimizer<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_CONSTRAINEDSR3);
-                builder = builder.lend(c"constraint_lhs", constraint_lhs.into());
-                builder = builder.lend(c"constraint_rhs", constraint_rhs.into());
+                if let Some(array) = constraint_lhs { builder = builder.lend(c"constraint_lhs", array); }
+                if let Some(array) = constraint_rhs { builder = builder.lend(c"constraint_rhs", array); }
                 builder
             }
         }
@@ -48490,7 +49350,7 @@ pub mod sindy {
         pub struct MIOSR;
 
         impl MIOSR {
-            /// Its construction: the arrays here, `target_sparsity`, `alpha`, `normalize_columns`, `max_nodes`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `target_sparsity`, `alpha`, `regression_timeout`, `constraint_lhs`, `constraint_rhs`, `constraint_order`, `normalize_columns`, `copy_X`, `initial_guess`, `verbose`, `unbias`, `max_nodes`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder<'a>(group_sparsity: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, SparseOptimizer<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_MIOSR);
                 if let Some(array) = group_sparsity { builder = builder.lend(c"group_sparsity", array); }
@@ -48811,7 +49671,7 @@ pub mod spatial {
     /// Its outputs: `finite_segments` (data), `infinite_segments` (data), `bounds` (data), `finite_ridges` (data), `infinite_ridges` (data). Optional arguments through [`VoronoiPlot2d`].
     ///
     /// - `points`: The points of the diagram, (npoints, 2).
-    /// - `vertices`: The Voronoi vertices, (nvertices, 2).
+    /// - `vertices`: The Voronoi vertices, (nvertices, 2), read on the host.
     /// - `ridge_points`: The two points each ridge lies between, (nridges, 2).
     /// - `ridge_vertices`: The vertices of the ridges, one list after another; -1 stands for one at infinity.
     /// - `ridge_indptr`: Where each ridge's list begins, (nridges + 1,).
@@ -54082,7 +54942,7 @@ pub mod special {
     }
     static F_BESSELPOLY: FunctionCell = FunctionCell::new(c"special.besselpoly");
 
-    /// The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+    /// The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host; the candidates for the zeros, at most some 2,600 numbers, pass through host memory once between the two steps of the work. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
     ///
     /// Its outputs: `zo` (data), `n` (data), `m` (data), `t` (data). Optional arguments through [`JnjnpZeros`].
     ///
@@ -59135,7 +59995,7 @@ pub mod stats {
     ///
     /// Its outputs: `first_order` (data), `total_order` (data), `f_A` (data), `f_B` (data), `f_AB` (data). Optional arguments through [`SobolIndices`].
     ///
-    /// - `dists`: A distribution for each variable of func, with numbers for its parameters: a frozen one (stats.uniform(0, 1)) or a distribution object (stats.Uniform(a=0, b=1)); outside Python the `law` of each.
+    /// - `dists`: A distribution for each variable of func, with numbers for its parameters: a frozen one (stats.uniform(0, 1)) or a distribution object (stats.Uniform(a=0, b=1)); outside Python the `law` of each. Read on the host.
     /// - `f_A`: In func's place: its values at the points A, (s, n) for s outputs, or (n,).
     /// - `f_B`: Its values at the points B, as f_A.
     /// - `f_AB`: Its values at A with variable j taken from B, (d, s, n), or (d, n) for one output.
@@ -129655,10 +130515,10 @@ pub mod tensor {
         weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
         /// The place in the list of a matrix that is left out; None takes them all (default `None`).
         skip_matrix: Option<i64> = value(c"skip_matrix", match skip_matrix { Some(v) => Value::Int(v), None => Value::None });
-        /// True: multiply from the last matrix to the first (default `False`).
-        reverse: bool = value(c"reverse", Value::Bool(reverse));
         /// the array `mask` (F32).
         mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// True: multiply from the last matrix to the first (default `False`).
+        reverse: bool = value(c"reverse", Value::Bool(reverse));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -129904,14 +130764,14 @@ pub mod tensor {
         nn_modes: &str = value(c"nn_modes", Value::Text(nn_modes.to_owned()));
         /// False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands (default `False`).
         exact: bool = value(c"exact", Value::Bool(exact));
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
         /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `0`).
         verbose: impl Into<Value> = value(c"verbose", verbose.into());
         /// Also answer the relative error |tensor - model| / |tensor| after every sweep (default `False`).
         return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
         /// 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too (default `'abs_rec_error'`).
         cvg_criterion: &str = value(c"cvg_criterion", Value::Text(cvg_criterion.to_owned()));
-        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
-        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
         /// the array `mask` (F32).
         mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
         /// the arrays `init_factors` (F32), in order.
@@ -129957,7 +130817,7 @@ pub mod tensor {
     }
     static F_RANDOMISED_PARAFAC: FunctionCell = FunctionCell::formed(c"tensor.randomised_parafac", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
 
-    /// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+    /// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
     ///
     /// Its outputs: `weights` (data), `factors` (data), `projections` (data), `errors` (data). Optional arguments through [`Parafac2`].
     ///
@@ -129987,6 +130847,8 @@ pub mod tensor {
         return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
         /// The sweeps over the three factors between two turns of the projections (default `5`).
         n_iter_parafac: i64 = value(c"n_iter_parafac", Value::Int(n_iter_parafac));
+        /// True: after every second sweep t from the sixth on, go on along the way the factors took, t^(1/3) times as far, and stay there where the slices are nearer with the projections as they stand (Bro 1998). It costs two reconstructions of an (I, R, K) tensor each time and can save many sweeps of a slow fit (default `False`).
+        linesearch: bool = value(c"linesearch", Value::Bool(linesearch));
         /// the arrays `init_factors` (F32), in order.
         init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
@@ -130123,9 +130985,9 @@ pub mod tensor {
     ///
     /// Its outputs: `factors` (data). Optional arguments through [`TensorTrain`].
     ///
-    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `input_tensor`: The tensor, of 1 to 8 modes (axes).
     /// - `factors`: The cores, (r, I_n, r'), one a mode.
-    pub fn tensor_train<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorTrain<'a> { call_of!(TensorTrain, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    pub fn tensor_train<'a>(input_tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorTrain<'a> { call_of!(TensorTrain, array(c"input_tensor", input_tensor.into()), value(c"rank", rank.into())) }
     call_builder! { tensor_train => TensorTrain<'a>, F_TENSOR_TRAIN [call] [call_in Session function];
         /// 'truncated_svd' only: the leading singular vectors are linalg.svd's (default `'truncated_svd'`).
         svd: &str = value(c"svd", Value::Text(svd.to_owned()));
@@ -130157,9 +131019,9 @@ pub mod tensor {
     ///
     /// Its outputs: `factors` (data). Optional arguments through [`TensorRing`].
     ///
-    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `input_tensor`: The tensor, of 1 to 8 modes (axes).
     /// - `factors`: The cores, (r, I_n, r'), one a mode.
-    pub fn tensor_ring<'a>(tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorRing<'a> { call_of!(TensorRing, array(c"tensor", tensor.into()), value(c"rank", rank.into())) }
+    pub fn tensor_ring<'a>(input_tensor: impl Into<ArrayRef<'a>>, rank: impl Into<Value>) -> TensorRing<'a> { call_of!(TensorRing, array(c"input_tensor", input_tensor.into()), value(c"rank", rank.into())) }
     call_builder! { tensor_ring => TensorRing<'a>, F_TENSOR_RING [call] [call_in Session function];
         /// The mode that is split first (default `0`).
         mode: i64 = value(c"mode", Value::Int(mode));
@@ -130194,7 +131056,7 @@ pub mod tensor {
     }
     static F_SYMMETRIC_PARAFAC_POWER_ITERATION: FunctionCell = FunctionCell::new(c"tensor.symmetric_parafac_power_iteration");
 
-    /// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, unless return_errors is False, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+    /// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, with return_errors, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
     ///
     /// Its outputs: `low_rank` (data), `sparse` (data), `errors` (data). Optional arguments through [`RobustPca`].
     ///
@@ -130221,9 +131083,7 @@ pub mod tensor {
         learning_rate: f64 = value(c"learning_rate", Value::Float(learning_rate));
         /// The most iterations (default `100`).
         n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
-        /// Accepted for TensorLy's callers: nothing is drawn. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
-        random_state: impl Into<Value> = value(c"random_state", random_state.into());
-        /// Also answer the error after every iteration (default `True`).
+        /// Also answer the error after every iteration (default `False`).
         return_errors: bool = value(c"return_errors", Value::Bool(return_errors));
         /// Accepted for TensorLy's callers: nothing is printed, whatever it says (default `1`).
         verbose: impl Into<Value> = value(c"verbose", verbose.into());
@@ -130304,6 +131164,1100 @@ pub mod tree {
         fontname: &str = value(c"fontname", Value::Text(fontname.to_owned()));
     }
     static F_EXPORT_GRAPHVIZ: FunctionCell = FunctionCell::new(c"tree.export_graphviz");
+
+}
+
+/// The public module `tsml`.
+pub mod tsml {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Dynamic time warping between two series, tslearn.metrics.dtw: the root of the least sum of squared distances over the alignments of their times, each step of which moves on by one time in one series or in both. Returns one number, float32; infinity where the band leaves no alignment. In a recording mojolearn.ops Session it carries gradients in both series, along the best alignment; of two equally good ones, the one whose steps move on in both series first. Example: dtw([1., 2., 3.], [1., 2., 2., 3.]) is 0.
+    ///
+    /// Its outputs: `distance` (data). Optional arguments through [`Dtw`].
+    ///
+    /// - `s1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `s2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `distance`: The distance.
+    pub fn dtw<'a>(s1: impl Into<ArrayRef<'a>>, s2: impl Into<ArrayRef<'a>>) -> Dtw<'a> { call_of!(Dtw, array(c"s1", s1.into()), array(c"s2", s2.into())) }
+    call_builder! { dtw => Dtw<'a>, F_DTW [call] [call_in Session function];
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DTW: FunctionCell = FunctionCell::new(c"tsml.dtw");
+
+    /// Dynamic time warping with the best alignment itself, tslearn.metrics.dtw_path. Returns path, (steps, 2), the pairs of times from (0, 0) to the last ones, int32, and the distance, float32. Of equally good steps back the one that moves in both series is taken, then the one in s1. Where the band leaves no alignment the path is empty, with a warning. In a recording mojolearn.ops Session the distance carries gradients in both series. Example: dtw_path([1., 3.], [1., 1., 3.]) is ([[0, 0], [0, 1], [1, 2]], 0).
+    ///
+    /// Its outputs: `path` (data), `distance` (data). Optional arguments through [`DtwPath`].
+    ///
+    /// - `s1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `s2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `path`: The alignment, a pair of times a row.
+    /// - `distance`: The distance, dtw's.
+    pub fn dtw_path<'a>(s1: impl Into<ArrayRef<'a>>, s2: impl Into<ArrayRef<'a>>) -> DtwPath<'a> { call_of!(DtwPath, array(c"s1", s1.into()), array(c"s2", s2.into())) }
+    call_builder! { dtw_path => DtwPath<'a>, F_DTW_PATH [call] [call_in Session function];
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DTW_PATH: FunctionCell = FunctionCell::new(c"tsml.dtw_path");
+
+    /// Dynamic time warping between every series of one set and every one of another, tslearn.metrics.cdist_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Series of unequal length are padded at their end with NaN. Example: cdist_dtw([[1., 2., 3.]], [[1., 2., 3.], [2., 3., 4.]]) is [[0, 1.4142135]].
+    ///
+    /// Its outputs: `distances` (data). Optional arguments through [`CdistDtw`].
+    ///
+    /// - `dataset1`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `dataset2`: The other set, (n2, times, d) or (n2, times). None: dataset1.
+    /// - `distances`: The distances, (n1, n2).
+    pub fn cdist_dtw<'a>(dataset1: impl Into<ArrayRef<'a>>) -> CdistDtw<'a> { call_of!(CdistDtw, array(c"dataset1", dataset1.into())) }
+    call_builder! { cdist_dtw => CdistDtw<'a>, F_CDIST_DTW [call] [call_in Session function];
+        /// the array `dataset2` (F32/F64).
+        dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CDIST_DTW: FunctionCell = FunctionCell::new(c"tsml.cdist_dtw");
+
+    /// The envelope of a series, tslearn.metrics.lb_envelope: at each time the least and the greatest of the numbers within the radius. Returns envelope_down and envelope_up, of the series' shape, float32. In a recording mojolearn.ops Session both carry gradients. Example: lb_envelope([1., 2., 3., 2., 1.], radius=1) is ([1, 1, 2, 1, 1], [2, 3, 3, 3, 2]).
+    ///
+    /// Its outputs: `envelope_down` (data), `envelope_up` (data). Optional arguments through [`LbEnvelope`].
+    ///
+    /// - `ts`: The series, (times,) or (times, d), without padding.
+    /// - `envelope_down`: The least.
+    /// - `envelope_up`: The greatest.
+    pub fn lb_envelope<'a>(ts: impl Into<ArrayRef<'a>>) -> LbEnvelope<'a> { call_of!(LbEnvelope, array(c"ts", ts.into())) }
+    call_builder! { lb_envelope => LbEnvelope<'a>, F_LB_ENVELOPE [call] [call_in Session function];
+        /// How many times to each side the envelope looks (default `1`).
+        radius: i64 = value(c"radius", Value::Int(radius));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LB_ENVELOPE: FunctionCell = FunctionCell::new(c"tsml.lb_envelope");
+
+    /// Keogh's lower bound of dynamic time warping under a Sakoe-Chiba band, tslearn.metrics.lb_keogh: the root of the sum of the squares by which the query leaves the candidate's envelope. It is never above dtw with the same radius, and far cheaper. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: lb_keogh([1., 2., 5.], [1., 2., 3.], radius=1) is 2.
+    ///
+    /// Its outputs: `distance` (data). Optional arguments through [`LbKeogh`].
+    ///
+    /// - `ts_query`: The query, (times,) or (times, d).
+    /// - `ts_candidate`: The candidate, of the query's shape.
+    /// - `distance`: The bound.
+    pub fn lb_keogh<'a>(ts_query: impl Into<ArrayRef<'a>>, ts_candidate: impl Into<ArrayRef<'a>>) -> LbKeogh<'a> { call_of!(LbKeogh, array(c"ts_query", ts_query.into()), array(c"ts_candidate", ts_candidate.into())) }
+    call_builder! { lb_keogh => LbKeogh<'a>, F_LB_KEOGH [call] [call_in Session function];
+        /// How many times to each side the envelope looks (default `1`).
+        radius: i64 = value(c"radius", Value::Int(radius));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LB_KEOGH: FunctionCell = FunctionCell::new(c"tsml.lb_keogh");
+
+    /// The gradient of lb_keogh carried back: what the query and the candidate get where the bound gets grad. Returns grad1 and grad2, of the series' shapes, float32. A time of the query pulls the first of the candidate's numbers that is its window's least or greatest; at a bound of 0 every gradient is 0. Example: lb_keogh_vjp([1., 2., 5.], [1., 2., 3.], [1.]) is ([0, 0, 1], [0, 0, -1]).
+    ///
+    /// Its outputs: `grad1` (data), `grad2` (data). Optional arguments through [`LbKeoghVjp`].
+    ///
+    /// - `ts_query`: The query, (times,) or (times, d).
+    /// - `ts_candidate`: The candidate, of the query's shape.
+    /// - `grad`: The bound's gradient, one number.
+    /// - `grad1`: The query's gradient.
+    /// - `grad2`: The candidate's.
+    pub fn lb_keogh_vjp<'a>(ts_query: impl Into<ArrayRef<'a>>, ts_candidate: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> LbKeoghVjp<'a> { call_of!(LbKeoghVjp, array(c"ts_query", ts_query.into()), array(c"ts_candidate", ts_candidate.into()), array(c"grad", grad.into())) }
+    call_builder! { lb_keogh_vjp => LbKeoghVjp<'a>, F_LB_KEOGH_VJP [call] [call_in Session function];
+        /// How many times to each side the envelope looks (default `1`).
+        radius: i64 = value(c"radius", Value::Int(radius));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LB_KEOGH_VJP: FunctionCell = FunctionCell::new(c"tsml.lb_keogh_vjp");
+
+    /// Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
+    ///
+    /// Its outputs: `distance` (data). Optional arguments through [`SoftDtw`].
+    ///
+    /// - `ts1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `ts2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `distance`: The distance.
+    pub fn soft_dtw<'a>(ts1: impl Into<ArrayRef<'a>>, ts2: impl Into<ArrayRef<'a>>) -> SoftDtw<'a> { call_of!(SoftDtw, array(c"ts1", ts1.into()), array(c"ts2", ts2.into())) }
+    call_builder! { soft_dtw => SoftDtw<'a>, F_SOFT_DTW [call] [call_in Session function];
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOFT_DTW: FunctionCell = FunctionCell::new(c"tsml.soft_dtw");
+
+    /// Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs. Returns alignment, (times1, times2), and similarity, soft_dtw's number, float32. In a recording mojolearn.ops Session similarity carries gradients. Example: soft_dtw_alignment([0.], [3.]) is ([[1]], 9).
+    ///
+    /// Its outputs: `alignment` (data), `similarity` (data). Optional arguments through [`SoftDtwAlignment`].
+    ///
+    /// - `ts1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `ts2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `alignment`: The expected alignment, 0 at padding.
+    /// - `similarity`: The distance, soft_dtw's.
+    pub fn soft_dtw_alignment<'a>(ts1: impl Into<ArrayRef<'a>>, ts2: impl Into<ArrayRef<'a>>) -> SoftDtwAlignment<'a> { call_of!(SoftDtwAlignment, array(c"ts1", ts1.into()), array(c"ts2", ts2.into())) }
+    call_builder! { soft_dtw_alignment => SoftDtwAlignment<'a>, F_SOFT_DTW_ALIGNMENT [call] [call_in Session function];
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOFT_DTW_ALIGNMENT: FunctionCell = FunctionCell::new(c"tsml.soft_dtw_alignment");
+
+    /// Soft-DTW between every series of one set and every one of another, tslearn.metrics.cdist_soft_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw([[0.]], [[3.], [1.]]) is [[9, 1]].
+    ///
+    /// Its outputs: `distances` (data). Optional arguments through [`CdistSoftDtw`].
+    ///
+    /// - `dataset1`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `dataset2`: The other set, (n2, times, d) or (n2, times). None: dataset1.
+    /// - `distances`: The distances, (n1, n2).
+    pub fn cdist_soft_dtw<'a>(dataset1: impl Into<ArrayRef<'a>>) -> CdistSoftDtw<'a> { call_of!(CdistSoftDtw, array(c"dataset1", dataset1.into())) }
+    call_builder! { cdist_soft_dtw => CdistSoftDtw<'a>, F_CDIST_SOFT_DTW [call] [call_in Session function];
+        /// the array `dataset2` (F32/F64).
+        dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CDIST_SOFT_DTW: FunctionCell = FunctionCell::new(c"tsml.cdist_soft_dtw");
+
+    /// The soft-DTW divergence between every series of one set and every one of another (Blondel, Mensch and Vert 2021), tslearn.metrics.cdist_soft_dtw_normalized: soft_dtw(x, y) less the mean of soft_dtw(x, x) and soft_dtw(y, y). It is not below 0, and 0 for a series and itself: a loss to fit a series by. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw_normalized([[0.]], [[3.]]) is [[9]].
+    ///
+    /// Its outputs: `distances` (data). Optional arguments through [`CdistSoftDtwNormalized`].
+    ///
+    /// - `dataset1`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `dataset2`: The other set, (n2, times, d) or (n2, times). None: dataset1.
+    /// - `distances`: The distances, (n1, n2).
+    pub fn cdist_soft_dtw_normalized<'a>(dataset1: impl Into<ArrayRef<'a>>) -> CdistSoftDtwNormalized<'a> { call_of!(CdistSoftDtwNormalized, array(c"dataset1", dataset1.into())) }
+    call_builder! { cdist_soft_dtw_normalized => CdistSoftDtwNormalized<'a>, F_CDIST_SOFT_DTW_NORMALIZED [call] [call_in Session function];
+        /// the array `dataset2` (F32/F64).
+        dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CDIST_SOFT_DTW_NORMALIZED: FunctionCell = FunctionCell::new(c"tsml.cdist_soft_dtw_normalized");
+
+    /// The global alignment kernel between two series (Cuturi 2011), tslearn.metrics.gak: the sum over all alignments of the product of a local kernel, over the root of the same of each series with itself, so that a series and itself give 1. The sum is taken by its logarithm and does not overflow for long series. Returns one number in [0, 1], float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: gak([1., 2.], [1., 2.]) is 1.
+    ///
+    /// Its outputs: `distance` (data). Optional arguments through [`Gak`].
+    ///
+    /// - `s1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `s2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `distance`: The kernel's value.
+    pub fn gak<'a>(s1: impl Into<ArrayRef<'a>>, s2: impl Into<ArrayRef<'a>>) -> Gak<'a> { call_of!(Gak, array(c"s1", s1.into()), array(c"s2", s2.into())) }
+    call_builder! { gak => Gak<'a>, F_GAK [call] [call_in Session function];
+        /// The kernel's bandwidth, above 0 (default `1.0`).
+        sigma: f64 = value(c"sigma", Value::Float(sigma));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GAK: FunctionCell = FunctionCell::new(c"tsml.gak");
+
+    /// The global alignment kernel between every series of one set and every one of another, tslearn.metrics.cdist_gak: a kernel matrix. SVC(kernel='precomputed') fitted on cdist_gak(X, X) and asked with cdist_gak(new, X) is a support vector machine for time series. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_gak([[1., 2.]]) is [[1]].
+    ///
+    /// Its outputs: `distances` (data). Optional arguments through [`CdistGak`].
+    ///
+    /// - `dataset1`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `dataset2`: The other set, (n2, times, d) or (n2, times). None: dataset1.
+    /// - `distances`: The distances, (n1, n2).
+    pub fn cdist_gak<'a>(dataset1: impl Into<ArrayRef<'a>>) -> CdistGak<'a> { call_of!(CdistGak, array(c"dataset1", dataset1.into())) }
+    call_builder! { cdist_gak => CdistGak<'a>, F_CDIST_GAK [call] [call_in Session function];
+        /// the array `dataset2` (F32/F64).
+        dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
+        /// The kernel's bandwidth, above 0 (default `1.0`).
+        sigma: f64 = value(c"sigma", Value::Float(sigma));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CDIST_GAK: FunctionCell = FunctionCell::new(c"tsml.cdist_gak");
+
+    /// The gradient of cdist_dtw, cdist_soft_dtw, cdist_soft_dtw_normalized or cdist_gak carried back: what the series of both sets get where the matrix of distances gets grad. Every pair is aligned forward and backward in the same launches. Returns grad1 and grad2, of the sets' shapes, float32; grad2 is empty and grad1 holds both parts where dataset2 is None. Example: cdist_vjp([[0.]], [[3.]], [[1.]], metric='softdtw') is ([[-6]], [[6]]): the distance is 9.
+    ///
+    /// Its outputs: `grad1` (data), `grad2` (data). Optional arguments through [`CdistVjp`].
+    ///
+    /// - `dataset1`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `dataset2`: The other set, (n2, times, d) or (n2, times). None: dataset1.
+    /// - `grad`: The gradient in the distances, (n1, n2).
+    /// - `grad1`: The first set's gradient.
+    /// - `grad2`: The second set's.
+    pub fn cdist_vjp<'a>(dataset1: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> CdistVjp<'a> { call_of!(CdistVjp, array(c"dataset1", dataset1.into()), array(c"grad", grad.into())) }
+    call_builder! { cdist_vjp => CdistVjp<'a>, F_CDIST_VJP [call] [call_in Session function];
+        /// the array `dataset2` (F32/F64).
+        dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
+        /// Whose gradient: 'dtw', 'softdtw' or 'gak' (default `'dtw'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// The kernel's bandwidth, above 0 (default `1.0`).
+        sigma: f64 = value(c"sigma", Value::Float(sigma));
+        /// 'softdtw': the divergence, cdist_soft_dtw_normalized's. The kernel always is normalized (default `False`).
+        normalized: bool = value(c"normalized", Value::Bool(normalized));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CDIST_VJP: FunctionCell = FunctionCell::new(c"tsml.cdist_vjp");
+
+    /// The weighted mean of series of one length, time by time, tslearn.barycenters.euclidean_barycenter. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights. Example: euclidean_barycenter([[1., 2.], [3., 6.]]) is [[2], [4]].
+    ///
+    /// Its outputs: `barycenter` (data). Optional arguments through [`EuclideanBarycenter`].
+    ///
+    /// - `X`: The series, (n, times, d) or (n, times), of one length.
+    /// - `weights`: The series' weights, (n,), not negative. None: equal ones.
+    /// - `barycenter`: The barycenter, (times, d).
+    pub fn euclidean_barycenter<'a>(x: impl Into<ArrayRef<'a>>) -> EuclideanBarycenter<'a> { call_of!(EuclideanBarycenter, array(c"X", x.into())) }
+    call_builder! { euclidean_barycenter => EuclideanBarycenter<'a>, F_EUCLIDEAN_BARYCENTER [call] [call_in Session function];
+        /// the array `weights` (F32/F64).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_EUCLIDEAN_BARYCENTER: FunctionCell = FunctionCell::new(c"tsml.euclidean_barycenter");
+
+    /// The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights; in the weights it is refused where a series has two best alignments with the barycenter, between which the barycenter jumps. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].
+    ///
+    /// Its outputs: `barycenter` (data). Optional arguments through [`DtwBarycenterAveraging`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `init_barycenter`: The barycenter to begin from, (times,) or (times, d).
+    /// - `weights`: The series' weights, (n,), not negative. None: equal ones.
+    /// - `barycenter`: The barycenter, (times, d).
+    pub fn dtw_barycenter_averaging<'a>(x: impl Into<ArrayRef<'a>>) -> DtwBarycenterAveraging<'a> { call_of!(DtwBarycenterAveraging, array(c"X", x.into())) }
+    call_builder! { dtw_barycenter_averaging => DtwBarycenterAveraging<'a>, F_DTW_BARYCENTER_AVERAGING [call] [call_in Session function];
+        /// The times of the barycenter. None: those of the start, or of X (default `None`).
+        barycenter_size: Option<i64> = value(c"barycenter_size", match barycenter_size { Some(v) => Value::Int(v), None => Value::None });
+        /// the array `init_barycenter` (F32/F64).
+        init_barycenter: impl Into<ArrayRef<'a>> = array(c"init_barycenter", init_barycenter.into());
+        /// The most iterations (default `30`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// The iteration ends where the sum of the costs falls by less than this (default `1e-05`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// the array `weights` (F32/F64).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DTW_BARYCENTER_AVERAGING: FunctionCell = FunctionCell::new(c"tsml.dtw_barycenter_averaging");
+
+    /// The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
+    ///
+    /// Its outputs: `barycenter` (data). Optional arguments through [`SoftdtwBarycenter`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `weights`: The series' weights, (n,), not negative. None: equal ones.
+    /// - `init`: The barycenter to begin from, (times,) or (times, d); its length is the answer's.
+    /// - `barycenter`: The barycenter, (times, d).
+    pub fn softdtw_barycenter<'a>(x: impl Into<ArrayRef<'a>>) -> SoftdtwBarycenter<'a> { call_of!(SoftdtwBarycenter, array(c"X", x.into())) }
+    call_builder! { softdtw_barycenter => SoftdtwBarycenter<'a>, F_SOFTDTW_BARYCENTER [call] [call_in Session function];
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// the array `weights` (F32/F64).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize (default `'mm'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The iteration ends where the sum of the costs falls by less than this (default `0.001`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most iterations (default `50`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// the array `init` (F32/F64).
+        init: impl Into<ArrayRef<'a>> = array(c"init", init.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOFTDTW_BARYCENTER: FunctionCell = FunctionCell::new(c"tsml.softdtw_barycenter");
+
+    /// The gradient of dtw_barycenter_averaging carried back: what X and the weights get where the barycenter gets grad. Between two jumps the best alignments stand still, and a time of the barycenter is the mean of the numbers aligned with it, so each of these gets its share, and a weight gets the aligned numbers' distance from the barycenter over the whole weight. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].
+    ///
+    /// Its outputs: `grad1` (data), `grad2` (data). Optional arguments through [`DtwBarycenterVjp`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `barycenter`: The barycenter, dtw_barycenter_averaging's answer, (times, d).
+    /// - `grad`: The gradient in it, of its shape.
+    /// - `weights`: The series' weights, (n,). None: equal ones.
+    /// - `grad1`: The gradient in X.
+    /// - `grad2`: The gradient in the weights, (n,).
+    pub fn dtw_barycenter_vjp<'a>(x: impl Into<ArrayRef<'a>>, barycenter: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> DtwBarycenterVjp<'a> { call_of!(DtwBarycenterVjp, array(c"X", x.into()), array(c"barycenter", barycenter.into()), array(c"grad", grad.into())) }
+    call_builder! { dtw_barycenter_vjp => DtwBarycenterVjp<'a>, F_DTW_BARYCENTER_VJP [call] [call_in Session function];
+        /// the array `weights` (F32/F64).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Whether a series with two best alignments with the barycenter is refused. False: the gradient is along the one whose steps move on in both series first (default `False`).
+        refuse_ties: bool = value(c"refuse_ties", Value::Bool(refuse_ties));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DTW_BARYCENTER_VJP: FunctionCell = FunctionCell::new(c"tsml.dtw_barycenter_vjp");
+
+    /// The gradient of softdtw_barycenter carried back: what X and the weights get where the barycenter gets grad. At the barycenter the gradient of the weighted sum of distances is 0, so by the implicit function theorem one linear system in the sum's second derivative gives both; it is solved by conjugate gradients over products with that derivative. A barycenter that one more iteration still moves by a thousandth of its greatest number is refused: make it with a smaller tol and a larger max_iter. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].
+    ///
+    /// Its outputs: `grad1` (data), `grad2` (data). Optional arguments through [`SoftdtwBarycenterVjp`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `barycenter`: The barycenter, softdtw_barycenter's answer, (times, d).
+    /// - `grad`: The gradient in it, of its shape.
+    /// - `weights`: The series' weights, (n,). None: equal ones.
+    /// - `grad1`: The gradient in X.
+    /// - `grad2`: The gradient in the weights, (n,).
+    pub fn softdtw_barycenter_vjp<'a>(x: impl Into<ArrayRef<'a>>, barycenter: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> SoftdtwBarycenterVjp<'a> { call_of!(SoftdtwBarycenterVjp, array(c"X", x.into()), array(c"barycenter", barycenter.into()), array(c"grad", grad.into())) }
+    call_builder! { softdtw_barycenter_vjp => SoftdtwBarycenterVjp<'a>, F_SOFTDTW_BARYCENTER_VJP [call] [call_in Session function];
+        /// the array `weights` (F32/F64).
+        weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOFTDTW_BARYCENTER_VJP: FunctionCell = FunctionCell::new(c"tsml.softdtw_barycenter_vjp");
+
+    /// k-means clustering of time series, what TimeSeriesKMeans(...).fit(X) finds: series go to their nearest center, centers to the barycenter of their series under the metric, until the inertia changes by less than tol. Returns cluster_centers_ (n_clusters, times, d), labels_ (n,), inertia_, the mean squared distance to the centers ('softdtw': the mean distance), and n_iter_. The draws are the same on the CPU and on every GPU. A cluster that loses its series keeps its center. In a recording mojolearn.ops Session cluster_centers_ and inertia_ carry gradients in X, of a fit that has settled and whose clusters all have series. Example: of [[0., 0.], [0., 1.], [9., 9.], [9., 8.]] and two clusters the centers are the means of the first two and of the last two.
+    ///
+    /// Its outputs: `cluster_centers_` (data), `labels_` (data), `inertia_` (data), `n_iter_` (data). Optional arguments through [`TimeSeriesKmeansFit`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `init_centers`: Centers to begin from, (n_clusters, times, d); init and n_init are not read then.
+    /// - `cluster_centers_`: The centers, (n_clusters, times, d).
+    /// - `labels_`: The center of each series, (n,).
+    /// - `inertia_`: The mean squared distance of the series to their centers.
+    /// - `n_iter_`: The rounds taken.
+    pub fn time_series_kmeans_fit<'a>(x: impl Into<ArrayRef<'a>>) -> TimeSeriesKmeansFit<'a> { call_of!(TimeSeriesKmeansFit, array(c"X", x.into())) }
+    call_builder! { time_series_kmeans_fit => TimeSeriesKmeansFit<'a>, F_TIME_SERIES_KMEANS_FIT [call] [call_in Session function];
+        /// the array `init_centers` (F32/F64).
+        init_centers: impl Into<ArrayRef<'a>> = array(c"init_centers", init_centers.into());
+        /// The number of clusters (default `3`).
+        n_clusters: i64 = value(c"n_clusters", Value::Int(n_clusters));
+        /// The most rounds (default `50`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// The rounds end where the inertia changes by less than this (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// How many starts are drawn; the one of the least inertia is kept (default `1`).
+        n_init: i64 = value(c"n_init", Value::Int(n_init));
+        /// 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW (default `'euclidean'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// The most iterations of the centers in one round, for 'dtw' and 'softdtw' (default `100`).
+        max_iter_barycenter: i64 = value(c"max_iter_barycenter", Value::Int(max_iter_barycenter));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be False: inertia_ is of the metric that is fitted (default `False`).
+        dtw_inertia: bool = value(c"dtw_inertia", Value::Bool(dtw_inertia));
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// The centers to begin from: 'k-means++', series drawn one by one by the squares of their distances to the nearest center so far; 'random', different series. init_centers gives centers of your own (default `'k-means++'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TIME_SERIES_KMEANS_FIT: FunctionCell = FunctionCell::new(c"tsml.time_series_kmeans_fit");
+
+    /// The nearest fitted center of each series, what TimeSeriesKMeans' predict(X) answers, (n,), int32; the first of equal ones. Example: with the centers [[0., 0.5], [9., 8.5]] the series [8., 8.] goes to 1.
+    ///
+    /// Its outputs: `labels` (data). Optional arguments through [`TimeSeriesKmeansPredict`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `cluster_centers_`: The fitted centers, (n_clusters, times, d).
+    /// - `labels`: The center of each series.
+    pub fn time_series_kmeans_predict<'a>(x: impl Into<ArrayRef<'a>>, cluster_centers_: impl Into<ArrayRef<'a>>) -> TimeSeriesKmeansPredict<'a> { call_of!(TimeSeriesKmeansPredict, array(c"X", x.into()), array(c"cluster_centers_", cluster_centers_.into())) }
+    call_builder! { time_series_kmeans_predict => TimeSeriesKmeansPredict<'a>, F_TIME_SERIES_KMEANS_PREDICT [call] [call_in Session function];
+        /// 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW (default `'euclidean'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TIME_SERIES_KMEANS_PREDICT: FunctionCell = FunctionCell::new(c"tsml.time_series_kmeans_predict");
+
+    /// The distance of each series to each fitted center, what TimeSeriesKMeans' transform(X) answers, (n, n_clusters), float32. In a recording mojolearn.ops Session it carries gradients in X and the centers. Example: with the centers [[0., 0.], [3., 4.]] the series [0., 0.] is at [0, 5].
+    ///
+    /// Its outputs: `distances` (data). Optional arguments through [`TimeSeriesKmeansTransform`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `cluster_centers_`: The fitted centers, (n_clusters, times, d).
+    /// - `distances`: The distances, (n1, n2).
+    pub fn time_series_kmeans_transform<'a>(x: impl Into<ArrayRef<'a>>, cluster_centers_: impl Into<ArrayRef<'a>>) -> TimeSeriesKmeansTransform<'a> { call_of!(TimeSeriesKmeansTransform, array(c"X", x.into()), array(c"cluster_centers_", cluster_centers_.into())) }
+    call_builder! { time_series_kmeans_transform => TimeSeriesKmeansTransform<'a>, F_TIME_SERIES_KMEANS_TRANSFORM [call] [call_in Session function];
+        /// 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW (default `'euclidean'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TIME_SERIES_KMEANS_TRANSFORM: FunctionCell = FunctionCell::new(c"tsml.time_series_kmeans_transform");
+
+    /// What KNeighborsTimeSeriesClassifier's fit(X, y) keeps: the series X_fit_, classes_, the distinct labels ascending, and y_fit_, each series' place among them. Example: of the labels [7, 3, 7] classes_ is [3, 7] and y_fit_ [1, 0, 1].
+    ///
+    /// Its outputs: `X_fit_` (data), `y_fit_` (data), `classes_` (data). Optional arguments through [`KneighborsTimeSeriesFit`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `y`: The label of each series, a whole number.
+    /// - `X_fit_`: The series, (n, times, d).
+    /// - `y_fit_`: Their labels' places in classes_.
+    /// - `classes_`: The distinct labels, ascending.
+    pub fn kneighbors_time_series_fit<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> KneighborsTimeSeriesFit<'a> { call_of!(KneighborsTimeSeriesFit, array(c"X", x.into()), array(c"y", y.into())) }
+    call_builder! { kneighbors_time_series_fit => KneighborsTimeSeriesFit<'a>, F_KNEIGHBORS_TIME_SERIES_FIT [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_KNEIGHBORS_TIME_SERIES_FIT: FunctionCell = FunctionCell::new(c"tsml.kneighbors_time_series_fit");
+
+    /// The label that the nearest fitted series vote for, what KNeighborsTimeSeriesClassifier's predict(X) answers, (n,), int32; of equal votes the first class. Example: with the series [0., 0.] of label 3 and [9., 9.] of label 7 and one neighbour, [8., 8.] is a 7.
+    ///
+    /// Its outputs: `labels` (data). Optional arguments through [`KneighborsTimeSeriesPredict`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `X_fit_`: The fitted series.
+    /// - `y_fit_`: Their labels' places in classes_.
+    /// - `classes_`: The distinct labels of the fit, ascending.
+    /// - `labels`: The center of each series.
+    pub fn kneighbors_time_series_predict<'a>(x: impl Into<ArrayRef<'a>>, x_fit_: impl Into<ArrayRef<'a>>, y_fit_: impl Into<ArrayRef<'a>>, classes_: impl Into<ArrayRef<'a>>) -> KneighborsTimeSeriesPredict<'a> { call_of!(KneighborsTimeSeriesPredict, array(c"X", x.into()), array(c"X_fit_", x_fit_.into()), array(c"y_fit_", y_fit_.into()), array(c"classes_", classes_.into())) }
+    call_builder! { kneighbors_time_series_predict => KneighborsTimeSeriesPredict<'a>, F_KNEIGHBORS_TIME_SERIES_PREDICT [call] [call_in Session function];
+        /// How many neighbours vote (default `5`).
+        n_neighbors: i64 = value(c"n_neighbors", Value::Int(n_neighbors));
+        /// 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote (default `'uniform'`).
+        weights: &str = value(c"weights", Value::Text(weights.to_owned()));
+        /// 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW (default `'dtw'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_KNEIGHBORS_TIME_SERIES_PREDICT: FunctionCell = FunctionCell::new(c"tsml.kneighbors_time_series_predict");
+
+    /// Each class' share of the votes of the nearest fitted series, what KNeighborsTimeSeriesClassifier's predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in both sets with weights='distance'. Example: of three neighbours with the labels 3, 7 and 7 the shares are [0.3333, 0.6667].
+    ///
+    /// Its outputs: `probabilities` (data). Optional arguments through [`KneighborsTimeSeriesPredictProba`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `X_fit_`: The fitted series.
+    /// - `y_fit_`: Their labels' places in classes_.
+    /// - `classes_`: The distinct labels of the fit, ascending.
+    /// - `probabilities`: The shares, a row a series.
+    pub fn kneighbors_time_series_predict_proba<'a>(x: impl Into<ArrayRef<'a>>, x_fit_: impl Into<ArrayRef<'a>>, y_fit_: impl Into<ArrayRef<'a>>, classes_: impl Into<ArrayRef<'a>>) -> KneighborsTimeSeriesPredictProba<'a> { call_of!(KneighborsTimeSeriesPredictProba, array(c"X", x.into()), array(c"X_fit_", x_fit_.into()), array(c"y_fit_", y_fit_.into()), array(c"classes_", classes_.into())) }
+    call_builder! { kneighbors_time_series_predict_proba => KneighborsTimeSeriesPredictProba<'a>, F_KNEIGHBORS_TIME_SERIES_PREDICT_PROBA [call] [call_in Session function];
+        /// How many neighbours vote (default `5`).
+        n_neighbors: i64 = value(c"n_neighbors", Value::Int(n_neighbors));
+        /// 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote (default `'uniform'`).
+        weights: &str = value(c"weights", Value::Text(weights.to_owned()));
+        /// 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW (default `'dtw'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_KNEIGHBORS_TIME_SERIES_PREDICT_PROBA: FunctionCell = FunctionCell::new(c"tsml.kneighbors_time_series_predict_proba");
+
+    /// The nearest fitted series of each series, what KNeighborsTimeSeriesClassifier's kneighbors(X) answers: distances and indices, (n, n_neighbors), nearest first, the first of equal ones first; float32 and int32. In a recording mojolearn.ops Session distances carries gradients in both sets. Example: of the fitted series [0., 0.] and [3., 4.], the series [0., 0.] has the distances [0, 5] by 'euclidean' and the indices [0, 1].
+    ///
+    /// Its outputs: `distances` (data), `indices` (data). Optional arguments through [`KneighborsTimeSeriesKneighbors`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `X_fit_`: The fitted series.
+    /// - `distances`: The distances.
+    /// - `indices`: The fitted series' places.
+    pub fn kneighbors_time_series_kneighbors<'a>(x: impl Into<ArrayRef<'a>>, x_fit_: impl Into<ArrayRef<'a>>) -> KneighborsTimeSeriesKneighbors<'a> { call_of!(KneighborsTimeSeriesKneighbors, array(c"X", x.into()), array(c"X_fit_", x_fit_.into())) }
+    call_builder! { kneighbors_time_series_kneighbors => KneighborsTimeSeriesKneighbors<'a>, F_KNEIGHBORS_TIME_SERIES_KNEIGHBORS [call] [call_in Session function];
+        /// How many neighbours vote (default `5`).
+        n_neighbors: i64 = value(c"n_neighbors", Value::Int(n_neighbors));
+        /// 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW (default `'dtw'`).
+        metric: &str = value(c"metric", Value::Text(metric.to_owned()));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_KNEIGHBORS_TIME_SERIES_KNEIGHBORS: FunctionCell = FunctionCell::new(c"tsml.kneighbors_time_series_kneighbors");
+
+    /// Each coordinate of each series brought to the mean mu and the deviation std, what tslearn's TimeSeriesScalerMeanVariance(mu, std).fit_transform(X) computes. Padding stays NaN and is not counted; a constant series becomes mu. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 3.]] becomes [[-1, 1]].
+    ///
+    /// Its outputs: `X_scaled` (data). Optional arguments through [`TimeSeriesScalerMeanVariance`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `X_scaled`: The scaled series.
+    pub fn time_series_scaler_mean_variance<'a>(x: impl Into<ArrayRef<'a>>) -> TimeSeriesScalerMeanVariance<'a> { call_of!(TimeSeriesScalerMeanVariance, array(c"X", x.into())) }
+    call_builder! { time_series_scaler_mean_variance => TimeSeriesScalerMeanVariance<'a>, F_TIME_SERIES_SCALER_MEAN_VARIANCE [call] [call_in Session function];
+        /// The mean of a scaled series (default `0.0`).
+        mu: f64 = value(c"mu", Value::Float(mu));
+        /// Its standard deviation (default `1.0`).
+        std: f64 = value(c"std", Value::Float(std));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TIME_SERIES_SCALER_MEAN_VARIANCE: FunctionCell = FunctionCell::new(c"tsml.time_series_scaler_mean_variance");
+
+    /// Each coordinate of each series brought to the range value_range, what tslearn's TimeSeriesScalerMinMax(value_range).fit_transform(X) computes. Padding stays NaN; a constant series becomes the range's least. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 2., 5.]] becomes [[0, 0.25, 1]].
+    ///
+    /// Its outputs: `X_scaled` (data). Optional arguments through [`TimeSeriesScalerMinMax`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `X_scaled`: The scaled series.
+    pub fn time_series_scaler_min_max<'a>(x: impl Into<ArrayRef<'a>>) -> TimeSeriesScalerMinMax<'a> { call_of!(TimeSeriesScalerMinMax, array(c"X", x.into())) }
+    call_builder! { time_series_scaler_min_max => TimeSeriesScalerMinMax<'a>, F_TIME_SERIES_SCALER_MIN_MAX [call] [call_in Session function];
+        /// (least, greatest) of a scaled series (default `(0.0, 1.0)`).
+        value_range: impl Into<Value> = value(c"value_range", value_range.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TIME_SERIES_SCALER_MIN_MAX: FunctionCell = FunctionCell::new(c"tsml.time_series_scaler_min_max");
+
+    /// Each series read at sz even places from its first time to its last, along straight lines between its times, what tslearn's TimeSeriesResampler(sz).fit_transform(X) computes. Series of unequal length all have sz times after it. Returns (n, sz, d), float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[0., 2., 6.]] with sz=5 becomes [0, 1, 2, 4, 6].
+    ///
+    /// Its outputs: `X_resampled` (data). Optional arguments through [`TimeSeriesResampler`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `X_resampled`: The resampled series, (n, sz, d).
+    pub fn time_series_resampler<'a>(x: impl Into<ArrayRef<'a>>, sz: i64) -> TimeSeriesResampler<'a> { call_of!(TimeSeriesResampler, array(c"X", x.into()), value(c"sz", Value::Int(sz))) }
+    call_builder! { time_series_resampler => TimeSeriesResampler<'a>, F_TIME_SERIES_RESAMPLER [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TIME_SERIES_RESAMPLER: FunctionCell = FunctionCell::new(c"tsml.time_series_resampler");
+
+    /// The random convolution kernels of ROCKET (Dempster, Petitjean and Webb 2020) for series of X's shape, what Rocket(...).fit(X) draws: of 7, 9 or 11 weights, normal and of mean 0, with a bias in (-1, 1), a dilation up to the longest that fits and, for every other one, padding. Of X the shape alone is read. The kernels are the same on every run and device, and the first ones of a larger num_kernels are those of a smaller one. Returns parameters_ (4, num_kernels), each kernel's length, dilation, padding and number of channels, channels_, biases_ and weights_. Example: rocket_fit(X, num_kernels=100).
+    ///
+    /// Its outputs: `parameters_` (data), `channels_` (data), `biases_` (data), `weights_` (data). Optional arguments through [`RocketFit`].
+    ///
+    /// - `X`: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+    /// - `parameters_`: (4, num_kernels): the kernels' lengths, dilations, paddings and numbers of channels.
+    /// - `channels_`: (num_kernels, at most 11): the channels a kernel reads.
+    /// - `biases_`: (num_kernels,).
+    /// - `weights_`: (num_kernels, at most 11, 11): a kernel's weights on each channel it reads, 0 past its length.
+    pub fn rocket_fit<'a>(x: impl Into<ArrayRef<'a>>) -> RocketFit<'a> { call_of!(RocketFit, array(c"X", x.into())) }
+    call_builder! { rocket_fit => RocketFit<'a>, F_ROCKET_FIT [call] [call_in Session function];
+        /// The number of kernels (default `10000`).
+        num_kernels: i64 = value(c"num_kernels", Value::Int(num_kernels));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ROCKET_FIT: FunctionCell = FunctionCell::new(c"tsml.rocket_fit");
+
+    /// The two features of every ROCKET kernel over every series, what Rocket's transform(X) answers: the share of the kernel's sums along the series that are above 0, and the greatest sum, side by side, (n, 2 num_kernels), float32. A linear classifier on them, RidgeClassifierCV say, is the method's. In a recording mojolearn.ops Session it carries gradients in X, through the greatest sums. Example: one kernel of weight 1 and bias 0 on a series gives the share of its numbers above 0 and its greatest number.
+    ///
+    /// Its outputs: `features` (data). Optional arguments through [`RocketTransform`].
+    ///
+    /// - `X`: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+    /// - `parameters_`: The kernels' lengths, dilations, paddings and numbers of channels, (4, num_kernels).
+    /// - `channels_`: The channels each fitted kernel reads, (num_kernels, at most 11).
+    /// - `biases_`: The fitted biases.
+    /// - `weights_`: The fitted weights.
+    /// - `features`: The features, a row a series.
+    pub fn rocket_transform<'a>(x: impl Into<ArrayRef<'a>>, parameters_: impl Into<ArrayRef<'a>>, channels_: impl Into<ArrayRef<'a>>, biases_: impl Into<ArrayRef<'a>>, weights_: impl Into<ArrayRef<'a>>) -> RocketTransform<'a> { call_of!(RocketTransform, array(c"X", x.into()), array(c"parameters_", parameters_.into()), array(c"channels_", channels_.into()), array(c"biases_", biases_.into()), array(c"weights_", weights_.into())) }
+    call_builder! { rocket_transform => RocketTransform<'a>, F_ROCKET_TRANSFORM [call] [call_in Session function];
+        /// Whether each channel of each series is taken less its mean and over its deviation first (default `True`).
+        normalise: bool = value(c"normalise", Value::Bool(normalise));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ROCKET_TRANSFORM: FunctionCell = FunctionCell::new(c"tsml.rocket_transform");
+
+    /// The gradient of rocket_transform carried back to the series: what X gets where the features get grad. A greatest sum moves with the numbers under its kernel by the weights; a share does not move. Returns grad1, of X's shape, float32. Example: a kernel of one weight, 2, sends 2 times its greatest sum's gradient to the number it stands on.
+    ///
+    /// Its outputs: `grad1` (data). Optional arguments through [`RocketVjp`].
+    ///
+    /// - `X`: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+    /// - `parameters_`: The kernels' lengths, dilations, paddings and numbers of channels, (4, num_kernels).
+    /// - `channels_`: The channels each fitted kernel reads, (num_kernels, at most 11).
+    /// - `biases_`: The fitted biases.
+    /// - `weights_`: The fitted weights.
+    /// - `grad`: The gradient in the features, (n, 2 num_kernels).
+    /// - `grad1`: The gradient in X.
+    pub fn rocket_vjp<'a>(x: impl Into<ArrayRef<'a>>, parameters_: impl Into<ArrayRef<'a>>, channels_: impl Into<ArrayRef<'a>>, biases_: impl Into<ArrayRef<'a>>, weights_: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> RocketVjp<'a> { call_of!(RocketVjp, array(c"X", x.into()), array(c"parameters_", parameters_.into()), array(c"channels_", channels_.into()), array(c"biases_", biases_.into()), array(c"weights_", weights_.into()), array(c"grad", grad.into())) }
+    call_builder! { rocket_vjp => RocketVjp<'a>, F_ROCKET_VJP [call] [call_in Session function];
+        /// Whether each channel of each series is taken less its mean and over its deviation first (default `True`).
+        normalise: bool = value(c"normalise", Value::Bool(normalise));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ROCKET_VJP: FunctionCell = FunctionCell::new(c"tsml.rocket_vjp");
+
+    /// The fixed kernels, dilations and biases of MiniROCKET (Dempster, Schmidt and Webb 2021), what MiniRocket(...).fit(X) finds: 84 kernels of nine weights -1 and 2, used at dilations up to the series' length, each feature with a bias that is a quantile of the kernel's sums over one series of X drawn for it. num_kernels is rounded down to a multiple of 84. Returns parameters_ (3, features), each feature's dilation, whether it leaves out the sums that reach past the series' ends, and its kernel, and biases_. In a recording mojolearn.ops Session biases_ carries gradients in X. Example: mini_rocket_fit(X, num_kernels=84) has 84 features.
+    ///
+    /// Its outputs: `parameters_` (data), `biases_` (data). Optional arguments through [`MiniRocketFit`].
+    ///
+    /// - `X`: The series, (n, times) or (n, 1, times), of at least 9 times.
+    /// - `parameters_`: (3, features): the dilations, 1 where the ends are left out, the kernels.
+    /// - `biases_`: (features,).
+    pub fn mini_rocket_fit<'a>(x: impl Into<ArrayRef<'a>>) -> MiniRocketFit<'a> { call_of!(MiniRocketFit, array(c"X", x.into())) }
+    call_builder! { mini_rocket_fit => MiniRocketFit<'a>, F_MINI_ROCKET_FIT [call] [call_in Session function];
+        /// The number of features, rounded down to a multiple of 84 (default `10000`).
+        num_kernels: i64 = value(c"num_kernels", Value::Int(num_kernels));
+        /// The most dilations a kernel is used at (default `32`).
+        max_dilations_per_kernel: i64 = value(c"max_dilations_per_kernel", Value::Int(max_dilations_per_kernel));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MINI_ROCKET_FIT: FunctionCell = FunctionCell::new(c"tsml.mini_rocket_fit");
+
+    /// The gradient of mini_rocket_fit's biases_ carried back to the series: what X gets where the biases of a fit with the same settings get grad. A bias is a quantile of its kernel's sums over the series drawn for it, a point between two of them, and moves with the numbers under both by the weights; which two stands still between two jumps. Returns grad1, of X's shape, float32. Example: mini_rocket_fit_vjp(X, grad, num_kernels=84) takes a grad of 84 numbers.
+    ///
+    /// Its outputs: `grad1` (data). Optional arguments through [`MiniRocketFitVjp`].
+    ///
+    /// - `X`: The series of the fit, (n, times) or (n, 1, times), of at least 9 times.
+    /// - `grad`: The gradient in biases_, (features,).
+    /// - `grad1`: The gradient in X.
+    pub fn mini_rocket_fit_vjp<'a>(x: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> MiniRocketFitVjp<'a> { call_of!(MiniRocketFitVjp, array(c"X", x.into()), array(c"grad", grad.into())) }
+    call_builder! { mini_rocket_fit_vjp => MiniRocketFitVjp<'a>, F_MINI_ROCKET_FIT_VJP [call] [call_in Session function];
+        /// The fit's number of features, rounded down to a multiple of 84 (default `10000`).
+        num_kernels: i64 = value(c"num_kernels", Value::Int(num_kernels));
+        /// The most dilations a kernel is used at (default `32`).
+        max_dilations_per_kernel: i64 = value(c"max_dilations_per_kernel", Value::Int(max_dilations_per_kernel));
+        /// The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MINI_ROCKET_FIT_VJP: FunctionCell = FunctionCell::new(c"tsml.mini_rocket_fit_vjp");
+
+    /// The features of MiniROCKET, what MiniRocket's transform(X) answers: for each of them the share of its kernel's sums along the series that are above its bias, (n, features), float32. Example: mini_rocket_transform(X, parameters_, biases_) of a fit with 84 features is (n, 84).
+    ///
+    /// Its outputs: `features` (data). Optional arguments through [`MiniRocketTransform`].
+    ///
+    /// - `X`: The series, (n, times) or (n, 1, times).
+    /// - `parameters_`: The fitted features, (3, features).
+    /// - `biases_`: The fitted biases.
+    /// - `features`: The features, a row a series.
+    pub fn mini_rocket_transform<'a>(x: impl Into<ArrayRef<'a>>, parameters_: impl Into<ArrayRef<'a>>, biases_: impl Into<ArrayRef<'a>>) -> MiniRocketTransform<'a> { call_of!(MiniRocketTransform, array(c"X", x.into()), array(c"parameters_", parameters_.into()), array(c"biases_", biases_.into())) }
+    call_builder! { mini_rocket_transform => MiniRocketTransform<'a>, F_MINI_ROCKET_TRANSFORM [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MINI_ROCKET_TRANSFORM: FunctionCell = FunctionCell::new(c"tsml.mini_rocket_transform");
+
+    /// The kernels, dilations and biases of MultiROCKET (Tan, Dempster, Bergmeir and Webb 2022), what MultiRocket(...).fit(X) finds: mini_rocket_fit's of the series, parameters_ and biases_, and of their first differences, parameters_diff_ and biases_diff_. In a recording mojolearn.ops Session both biases carry gradients in X. Example: multi_rocket_fit(X, num_kernels=84) has 84 features of each.
+    ///
+    /// Its outputs: `parameters_` (data), `biases_` (data), `parameters_diff_` (data), `biases_diff_` (data). Optional arguments through [`MultiRocketFit`].
+    ///
+    /// - `X`: The series, (n, times) or (n, 1, times), of at least 10 times.
+    /// - `parameters_`: (3, features) of the series, as mini_rocket_fit's.
+    /// - `biases_`: Their biases.
+    /// - `parameters_diff_`: (3, features) of the differences.
+    /// - `biases_diff_`: Their biases.
+    pub fn multi_rocket_fit<'a>(x: impl Into<ArrayRef<'a>>) -> MultiRocketFit<'a> { call_of!(MultiRocketFit, array(c"X", x.into())) }
+    call_builder! { multi_rocket_fit => MultiRocketFit<'a>, F_MULTI_ROCKET_FIT [call] [call_in Session function];
+        /// The kernels and dilations of each of the two, rounded down to a multiple of 84 (default `6250`).
+        num_kernels: i64 = value(c"num_kernels", Value::Int(num_kernels));
+        /// The most dilations a kernel is used at (default `32`).
+        max_dilations_per_kernel: i64 = value(c"max_dilations_per_kernel", Value::Int(max_dilations_per_kernel));
+        /// Must be 4: the four features of the method (default `4`).
+        n_features_per_kernel: i64 = value(c"n_features_per_kernel", Value::Int(n_features_per_kernel));
+        /// Whether each channel of each series is taken less its mean and over its deviation first (default `False`).
+        normalise: bool = value(c"normalise", Value::Bool(normalise));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MULTI_ROCKET_FIT: FunctionCell = FunctionCell::new(c"tsml.multi_rocket_fit");
+
+    /// The features of MultiROCKET, what MultiRocket's transform(X) answers, (n, 8 features), float32: of the series and then of its first differences, for every kernel and bias the share of the sums above the bias, then the longest stretch of them, then the mean of how far they are above it, then the mean of their places (-1 where there is none). In a recording mojolearn.ops Session it carries gradients in X and the biases, through the means of how far the sums are above them. Example: multi_rocket_transform of a fit with 84 features of each is (n, 672).
+    ///
+    /// Its outputs: `features` (data). Optional arguments through [`MultiRocketTransform`].
+    ///
+    /// - `X`: The series, (n, times) or (n, 1, times).
+    /// - `parameters_`: The fitted features of the series, (3, features).
+    /// - `biases_`: The fitted biases.
+    /// - `parameters_diff_`: The fitted features of the differences, (3, features).
+    /// - `biases_diff_`: Their biases.
+    /// - `features`: The features, a row a series.
+    pub fn multi_rocket_transform<'a>(x: impl Into<ArrayRef<'a>>, parameters_: impl Into<ArrayRef<'a>>, biases_: impl Into<ArrayRef<'a>>, parameters_diff_: impl Into<ArrayRef<'a>>, biases_diff_: impl Into<ArrayRef<'a>>) -> MultiRocketTransform<'a> { call_of!(MultiRocketTransform, array(c"X", x.into()), array(c"parameters_", parameters_.into()), array(c"biases_", biases_.into()), array(c"parameters_diff_", parameters_diff_.into()), array(c"biases_diff_", biases_diff_.into())) }
+    call_builder! { multi_rocket_transform => MultiRocketTransform<'a>, F_MULTI_ROCKET_TRANSFORM [call] [call_in Session function];
+        /// Whether each channel of each series is taken less its mean and over its deviation first (default `False`).
+        normalise: bool = value(c"normalise", Value::Bool(normalise));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MULTI_ROCKET_TRANSFORM: FunctionCell = FunctionCell::new(c"tsml.multi_rocket_transform");
+
+    /// The gradient of multi_rocket_transform carried back: what X and the biases get where the features get grad. The mean of how far the sums are above their bias moves with the numbers under those sums by the weights, and against the bias; the other three features are counts and do not move. Returns grad1, of X's shape, and grad2 and grad3, of biases_ and biases_diff_, float32. Example: the third feature of a bias, with grad 1, gives the bias -1.
+    ///
+    /// Its outputs: `grad1` (data), `grad2` (data), `grad3` (data). Optional arguments through [`MultiRocketVjp`].
+    ///
+    /// - `X`: The series, (n, times) or (n, 1, times).
+    /// - `parameters_`: The fitted features of the series, (3, features).
+    /// - `biases_`: The fitted biases.
+    /// - `parameters_diff_`: The fitted features of the differences, (3, features).
+    /// - `biases_diff_`: Their biases.
+    /// - `grad`: The gradient in the features, (n, 8 features).
+    /// - `grad1`: The gradient in X.
+    /// - `grad2`: The gradient in biases_.
+    /// - `grad3`: The gradient in biases_diff_.
+    pub fn multi_rocket_vjp<'a>(x: impl Into<ArrayRef<'a>>, parameters_: impl Into<ArrayRef<'a>>, biases_: impl Into<ArrayRef<'a>>, parameters_diff_: impl Into<ArrayRef<'a>>, biases_diff_: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> MultiRocketVjp<'a> { call_of!(MultiRocketVjp, array(c"X", x.into()), array(c"parameters_", parameters_.into()), array(c"biases_", biases_.into()), array(c"parameters_diff_", parameters_diff_.into()), array(c"biases_diff_", biases_diff_.into()), array(c"grad", grad.into())) }
+    call_builder! { multi_rocket_vjp => MultiRocketVjp<'a>, F_MULTI_ROCKET_VJP [call] [call_in Session function];
+        /// Whether each channel of each series is taken less its mean and over its deviation first (default `False`).
+        normalise: bool = value(c"normalise", Value::Bool(normalise));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MULTI_ROCKET_VJP: FunctionCell = FunctionCell::new(c"tsml.multi_rocket_vjp");
+
+    /// The distance of every series to every shapelet: the least, over the windows of the series as long as the shapelet, of the mean squared distance between them. Returns distances, (n, k), float32, and locations, where the nearest windows begin, int32, the first of equal ones. In a recording mojolearn.ops Session distances carries gradients in X and the shapelets, so shapelets can be learned with any model on top of them. Example: the series [0., 1., 5., 0.] is at 0.5 from the shapelet [1., 4.], by its window at 1.
+    ///
+    /// Its outputs: `distances` (data), `locations` (data). Optional arguments through [`ShapeletTransform`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `shapelets`: The shapelets, (k, length, d) or (k, length), shorter ones padded at their end with NaN. None is longer than a series.
+    /// - `distances`: The distances, (n, k).
+    /// - `locations`: The nearest windows' first times, (n, k).
+    pub fn shapelet_transform<'a>(x: impl Into<ArrayRef<'a>>, shapelets: impl Into<ArrayRef<'a>>) -> ShapeletTransform<'a> { call_of!(ShapeletTransform, array(c"X", x.into()), array(c"shapelets", shapelets.into())) }
+    call_builder! { shapelet_transform => ShapeletTransform<'a>, F_SHAPELET_TRANSFORM [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SHAPELET_TRANSFORM: FunctionCell = FunctionCell::new(c"tsml.shapelet_transform");
+
+    /// The gradient of shapelet_transform carried back: what the series and the shapelets get where the distances get grad. A distance moves with the numbers of its nearest window alone. Returns grad1 and grad2, of the shapes of X and shapelets, float32. Example: for X = [[0., 1., 5., 0.]], shapelets = [[1., 4.]] and grad = [[1.]], they are [[0, 0, 1, 0]] and [[0, -1]].
+    ///
+    /// Its outputs: `grad1` (data), `grad2` (data). Optional arguments through [`ShapeletVjp`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `shapelets`: The shapelets, (k, length, d) or (k, length).
+    /// - `grad`: The gradient in the distances, (n, k).
+    /// - `grad1`: The query's gradient.
+    /// - `grad2`: The candidate's.
+    pub fn shapelet_vjp<'a>(x: impl Into<ArrayRef<'a>>, shapelets: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>) -> ShapeletVjp<'a> { call_of!(ShapeletVjp, array(c"X", x.into()), array(c"shapelets", shapelets.into()), array(c"grad", grad.into())) }
+    call_builder! { shapelet_vjp => ShapeletVjp<'a>, F_SHAPELET_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SHAPELET_VJP: FunctionCell = FunctionCell::new(c"tsml.shapelet_vjp");
+
+    /// Shapelets learned with a classifier on their distances (Grabocka et al. 2014), what LearningShapelets(...).fit(X, y) finds: shapelets that begin as windows drawn from the series, and the weights of a softmax over shapelet_transform's distances, moved together down the gradient of the mean cross-entropy. Returns shapelets_ (k, length, d), shorter ones padded with NaN, coef_ (k, classes), intercept_ (classes,), classes_ and loss_, the mean cross-entropy over the last pass. In a recording mojolearn.ops Session shapelets_, coef_, intercept_ and loss_ carry gradients in X, of a fit that has settled at a least point of the loss and learnt at most 64 numbers. Differences from tslearn: the shapelets begin at windows, not at their cluster centers, and the weights at 0; two classes have a column each. Example: learning_shapelets_fit(X, y, [[3, 2]], max_iter=100) learns two shapelets of 3 times.
+    ///
+    /// Its outputs: `shapelets_` (data), `coef_` (data), `intercept_` (data), `classes_` (data), `loss_` (data). Optional arguments through [`LearningShapeletsFit`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `y`: The label of each series, a whole number.
+    /// - `n_shapelets_per_size`: Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
+    /// - `init_shapelets`: Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then.
+    /// - `shapelets_`: The shapelets, (k, length, d).
+    /// - `coef_`: The weights of the distances, (k, classes).
+    /// - `intercept_`: (classes,).
+    /// - `classes_`: The distinct labels, ascending.
+    /// - `loss_`: The mean cross-entropy over the last pass.
+    pub fn learning_shapelets_fit<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> LearningShapeletsFit<'a> { call_of!(LearningShapeletsFit, array(c"X", x.into()), array(c"y", y.into())) }
+    call_builder! { learning_shapelets_fit => LearningShapeletsFit<'a>, F_LEARNING_SHAPELETS_FIT [call] [call_in Session function];
+        /// the array `n_shapelets_per_size` (I32).
+        n_shapelets_per_size: impl Into<ArrayRef<'a>> = array(c"n_shapelets_per_size", n_shapelets_per_size.into());
+        /// the array `init_shapelets` (F32/F64).
+        init_shapelets: impl Into<ArrayRef<'a>> = array(c"init_shapelets", init_shapelets.into());
+        /// The passes over the series (default `10000`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// The series of one step; the batches are the series in their order (default `256`).
+        batch_size: i64 = value(c"batch_size", Value::Int(batch_size));
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// 'sgd' only. For another optimizer train shapelet_transform in a recording mojolearn.ops Session: it carries gradients (default `'sgd'`).
+        optimizer: &str = value(c"optimizer", Value::Text(optimizer.to_owned()));
+        /// The weight of the sum of the squares of coef_ in the loss (default `0.0`).
+        weight_regularizer: f64 = value(c"weight_regularizer", Value::Float(weight_regularizer));
+        /// Without n_shapelets_per_size: the shortest shapelets' length as a share of the series' (default `0.15`).
+        shapelet_length: f64 = value(c"shapelet_length", Value::Float(shapelet_length));
+        /// Without n_shapelets_per_size: how many lengths, the shortest and its multiples (default `3`).
+        total_lengths: i64 = value(c"total_lengths", Value::Int(total_lengths));
+        /// Must be False: time_series_scaler_min_max scales series (default `False`).
+        scale: bool = value(c"scale", Value::Bool(scale));
+        /// The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// The step down the gradient, above 0 (default `0.01`).
+        learning_rate: f64 = value(c"learning_rate", Value::Float(learning_rate));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LEARNING_SHAPELETS_FIT: FunctionCell = FunctionCell::new(c"tsml.learning_shapelets_fit");
+
+    /// The class of the greatest score of each series, what LearningShapelets' predict(X) answers, (n,), int32. Example: with one shapelet [0.], coef_ [[-1., 1.]] and intercept_ [0.5, 0.] the series [2.] is of the second class: its distance is 4.
+    ///
+    /// Its outputs: `labels` (data). Optional arguments through [`LearningShapeletsPredict`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `shapelets_`: The fitted shapelets.
+    /// - `coef_`: The fitted weights.
+    /// - `intercept_`: The fitted biases.
+    /// - `classes_`: The distinct labels of the fit, ascending.
+    /// - `labels`: The center of each series.
+    pub fn learning_shapelets_predict<'a>(x: impl Into<ArrayRef<'a>>, shapelets_: impl Into<ArrayRef<'a>>, coef_: impl Into<ArrayRef<'a>>, intercept_: impl Into<ArrayRef<'a>>, classes_: impl Into<ArrayRef<'a>>) -> LearningShapeletsPredict<'a> { call_of!(LearningShapeletsPredict, array(c"X", x.into()), array(c"shapelets_", shapelets_.into()), array(c"coef_", coef_.into()), array(c"intercept_", intercept_.into()), array(c"classes_", classes_.into())) }
+    call_builder! { learning_shapelets_predict => LearningShapeletsPredict<'a>, F_LEARNING_SHAPELETS_PREDICT [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LEARNING_SHAPELETS_PREDICT: FunctionCell = FunctionCell::new(c"tsml.learning_shapelets_predict");
+
+    /// The softmax of each series' scores, what LearningShapelets' predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in X, the shapelets, the weights and the intercept. Example: equal scores of two classes give [0.5, 0.5].
+    ///
+    /// Its outputs: `probabilities` (data). Optional arguments through [`LearningShapeletsPredictProba`].
+    ///
+    /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+    /// - `shapelets_`: The fitted shapelets.
+    /// - `coef_`: The fitted weights.
+    /// - `intercept_`: The fitted biases.
+    /// - `classes_`: The distinct labels of the fit, ascending.
+    /// - `probabilities`: The shares, a row a series.
+    pub fn learning_shapelets_predict_proba<'a>(x: impl Into<ArrayRef<'a>>, shapelets_: impl Into<ArrayRef<'a>>, coef_: impl Into<ArrayRef<'a>>, intercept_: impl Into<ArrayRef<'a>>, classes_: impl Into<ArrayRef<'a>>) -> LearningShapeletsPredictProba<'a> { call_of!(LearningShapeletsPredictProba, array(c"X", x.into()), array(c"shapelets_", shapelets_.into()), array(c"coef_", coef_.into()), array(c"intercept_", intercept_.into()), array(c"classes_", classes_.into())) }
+    call_builder! { learning_shapelets_predict_proba => LearningShapeletsPredictProba<'a>, F_LEARNING_SHAPELETS_PREDICT_PROBA [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LEARNING_SHAPELETS_PREDICT_PROBA: FunctionCell = FunctionCell::new(c"tsml.learning_shapelets_predict_proba");
+
+    /// The matrix profile of a series (Yeh et al. 2016), stumpy.stump: for every window of m times the distance to the nearest other window, each window taken less its mean and over its deviation (normalize=False: as it is), and where it is. A window within m / 4 times of another (rounded up) is not compared with it. With T_B the windows of T_A are compared with those of T_B, all of them. Returns P, float32, and I, left_I and right_I, the places of the nearest window, of the nearest before it and after it, int32, -1 where there is none; stumpy answers the four as one array. Of equal distances the first place is taken. In a recording mojolearn.ops Session P carries gradients in the series. Example: for T_A = [0., 1., 3., 9., 0., 1., 3.] and m = 3, P[0] is 0 and I[0] is 4.
+    ///
+    /// Its outputs: `P` (data), `I` (data), `left_I` (data), `right_I` (data). Optional arguments through [`Stump`].
+    ///
+    /// - `T_A`: The series, (times,).
+    /// - `T_B`: Another series, (times,). None: T_A is compared with itself.
+    /// - `P`: The distances, (windows,); infinity where there is no other window.
+    /// - `I`: The nearest windows.
+    /// - `left_I`: The nearest windows before; -1 with T_B.
+    /// - `right_I`: The nearest windows after; -1 with T_B.
+    pub fn stump<'a>(t_a: impl Into<ArrayRef<'a>>, m: i64) -> Stump<'a> { call_of!(Stump, array(c"T_A", t_a.into()), value(c"m", Value::Int(m))) }
+    call_builder! { stump => Stump<'a>, F_STUMP [call] [call_in Session function];
+        /// the array `T_B` (F32/F64).
+        t_b: impl Into<ArrayRef<'a>> = array(c"T_B", t_b.into());
+        /// Whether windows near each other are left out: True goes with one series, False with T_B, and None is what goes. The other way round is refused (default `None`).
+        ignore_trivial: Option<bool> = value(c"ignore_trivial", match ignore_trivial { Some(v) => Value::Bool(v), None => Value::None });
+        /// Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are (default `True`).
+        normalize: bool = value(c"normalize", Value::Bool(normalize));
+        /// With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (default `2.0`).
+        p: f64 = value(c"p", Value::Float(p));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_STUMP: FunctionCell = FunctionCell::new(c"tsml.stump");
+
+    /// The distance profile of a query, stumpy.mass: its distance to every window of T as long as it, each less its mean and over its deviation (normalize=False: as they are). Every window's product with the query is summed directly, which one rounding order on every device needs, and not by a Fourier transform. Returns (windows,), float32. In a recording mojolearn.ops Session it carries gradients in Q and T. Example: mass([0., 1., 3.], [0., 2., 6., 0.])[0] is 0: the first window is twice the query.
+    ///
+    /// Its outputs: `distance_profile` (data). Optional arguments through [`Mass`].
+    ///
+    /// - `Q`: The query, (m,), of at least 3 times.
+    /// - `T`: The series, (times,).
+    /// - `distance_profile`: The distances, (windows,).
+    pub fn mass<'a>(q: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Mass<'a> { call_of!(Mass, array(c"Q", q.into()), array(c"T", t.into())) }
+    call_builder! { mass => Mass<'a>, F_MASS [call] [call_in Session function];
+        /// Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are (default `True`).
+        normalize: bool = value(c"normalize", Value::Bool(normalize));
+        /// With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (default `2.0`).
+        p: f64 = value(c"p", Value::Float(p));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MASS: FunctionCell = FunctionCell::new(c"tsml.mass");
+
+    /// The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. In a recording mojolearn.ops Session motif_distances carries gradients in T where every motif has as many matches. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.
+    ///
+    /// Its outputs: `motif_distances` (data), `motif_indices` (data). Optional arguments through [`Motifs`].
+    ///
+    /// - `T`: The series, (times,).
+    /// - `P`: Its matrix profile, stump(T, m)'s P: its length says what m is.
+    /// - `motif_distances`: The matches' distances, a row a pattern.
+    /// - `motif_indices`: Where they begin.
+    ///
+    /// Argument `p_upper`: Its core name is `P`.
+    pub fn motifs<'a>(t: impl Into<ArrayRef<'a>>, p_upper: impl Into<ArrayRef<'a>>) -> Motifs<'a> { call_of!(Motifs, array(c"T", t.into()), array(c"P", p_upper.into())) }
+    call_builder! { motifs => Motifs<'a>, F_MOTIFS [call] [call_in Session function];
+        /// A pattern counts where it has at least so many matches beside itself (default `1`).
+        min_neighbors: i64 = value(c"min_neighbors", Value::Int(min_neighbors));
+        /// How far a match may be. None: of the pattern's distances to all windows, the mean less two deviations, or the least where that is greater (default `None`).
+        max_distance: Option<f64> = value(c"max_distance", match max_distance { Some(v) => Value::Float(v), None => Value::None });
+        /// The greatest matrix profile value a pattern may have. None: the mean of P less two deviations, or its least where that is greater (default `None`).
+        cutoff: Option<f64> = value(c"cutoff", match cutoff { Some(v) => Value::Float(v), None => Value::None });
+        /// The most matches of a pattern that are answered, itself among them (default `10`).
+        max_matches: i64 = value(c"max_matches", Value::Int(max_matches));
+        /// The most patterns (default `1`).
+        max_motifs: i64 = value(c"max_motifs", Value::Int(max_motifs));
+        /// Whether the windows are compared less their means and over their deviations, as P's were (default `True`).
+        normalize: bool = value(c"normalize", Value::Bool(normalize));
+        /// With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (default `2.0`).
+        p: f64 = value(c"p", Value::Float(p));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MOTIFS: FunctionCell = FunctionCell::new(c"tsml.motifs");
+
+    /// The windows of a series that are least like any other: the greatest values of its matrix profile, each at least m / 4 times from the ones before. Returns distances, float32, and indices, int32, the greatest first, at most k. In a recording mojolearn.ops Session distances carries gradients in P. Example: discords([1., 5., 2., 3.], 3, k=2) is ([5, 3], [1, 3]).
+    ///
+    /// Its outputs: `distances` (data), `indices` (data). Optional arguments through [`Discords`].
+    ///
+    /// - `P`: The matrix profile, stump(T, m)'s P.
+    /// - `distances`: The distances.
+    /// - `indices`: The fitted series' places.
+    pub fn discords<'a>(p: impl Into<ArrayRef<'a>>, m: i64) -> Discords<'a> { call_of!(Discords, array(c"P", p.into()), value(c"m", Value::Int(m))) }
+    call_builder! { discords => Discords<'a>, F_DISCORDS [call] [call_in Session function];
+        /// The most discords (default `3`).
+        k: i64 = value(c"k", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DISCORDS: FunctionCell = FunctionCell::new(c"tsml.discords");
+
+    /// The time series chains of a matrix profile (Zhu et al. 2017), stumpy.allc: window j follows window i where j is i's nearest after it and i is j's nearest before it, so every window is in one chain, of one window at the least. IL and IR are stump's left_I and right_I. Returns S, every window once, chain after chain by their first windows, int32; S_offsets, where each chain begins in S and, last, how many windows there are; and C, the longest chain, the first of equal ones. Difference from stumpy: S is one list with its offsets and not a list of arrays; chain k is S[S_offsets[k]:S_offsets[k + 1]]. Example: for IL = [-1, 0, -1, 1] and IR = [1, 3, -1, -1], S is [0, 1, 3, 2], S_offsets [0, 3, 4] and C [0, 1, 3].
+    ///
+    /// Its outputs: `S` (data), `S_offsets` (data), `C` (data). Optional arguments through [`Allc`].
+    ///
+    /// - `IL`: The nearest window before each window, -1 where there is none: stump's left_I.
+    /// - `IR`: The nearest window after each window, -1 where there is none: stump's right_I.
+    /// - `S`: The windows, chain after chain.
+    /// - `S_offsets`: Where each chain begins in S; last, the number of windows.
+    /// - `C`: The longest chain's windows.
+    pub fn allc<'a>(il: impl Into<ArrayRef<'a>>, ir: impl Into<ArrayRef<'a>>) -> Allc<'a> { call_of!(Allc, array(c"IL", il.into()), array(c"IR", ir.into())) }
+    call_builder! { allc => Allc<'a>, F_ALLC [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALLC: FunctionCell = FunctionCell::new(c"tsml.allc");
+
+    /// The time series chain that goes on from window j, stumpy.atsc: j, the window that follows it, and so on; allc says what follows what. Returns the windows, int32. Example: for IL = [-1, 0, -1, 1] and IR = [1, 3, -1, -1], atsc(IL, IR, 1) is [1, 3].
+    ///
+    /// Its outputs: `chain` (data). Optional arguments through [`Atsc`].
+    ///
+    /// - `IL`: The nearest window before each window, -1 where there is none: stump's left_I.
+    /// - `IR`: The nearest window after each window, -1 where there is none: stump's right_I.
+    /// - `chain`: The chain's windows, in order.
+    pub fn atsc<'a>(il: impl Into<ArrayRef<'a>>, ir: impl Into<ArrayRef<'a>>, j: i64) -> Atsc<'a> { call_of!(Atsc, array(c"IL", il.into()), array(c"IR", ir.into()), value(c"j", Value::Int(j))) }
+    call_builder! { atsc => Atsc<'a>, F_ATSC [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ATSC: FunctionCell = FunctionCell::new(c"tsml.atsc");
+
+    /// The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets. T is cut in pieces of m times, the times left over at its end in none; a piece is compared with every window of m times by the distance of their parts of s times: of the distance of each part of the one to the nearest part of the other, both ways, the one at the place mpdist_k in order. The snippets are chosen one after another, each the piece that leaves the least area under the lesser of the distances so far. Returns snippets (k, m), snippets_indices (k,), where they begin, snippets_profiles (k, windows), their distances, snippets_fractions (k,), the share of the windows each is nearest to, of equal ones the first, snippets_areas (k,), the area left after each, and snippets_regimes, rows (snippet, begin, end) of the stretches of windows each is nearest to. In a recording mojolearn.ops Session snippets, snippets_profiles and snippets_areas carry gradients in T, the pieces chosen standing still; of parts shorter than m times, where k (m - s + 1) is at most 64. Example: snippets(T, 50, 2) finds the two shapes T goes between.
+    ///
+    /// Its outputs: `snippets` (data), `snippets_indices` (data), `snippets_profiles` (data), `snippets_fractions` (data), `snippets_areas` (data), `snippets_regimes` (data). Optional arguments through [`Snippets`].
+    ///
+    /// - `T`: The series, (times,).
+    /// - `snippets`: The snippets, a row each.
+    /// - `snippets_indices`: Their first times.
+    /// - `snippets_profiles`: Their distances to every window, a row each.
+    /// - `snippets_fractions`: The share of the windows each is nearest to.
+    /// - `snippets_areas`: The sum of the least distances once it is chosen.
+    /// - `snippets_regimes`: Rows (snippet, first window, the one after the last).
+    pub fn snippets<'a>(t: impl Into<ArrayRef<'a>>, m: i64, k: i64) -> Snippets<'a> { call_of!(Snippets, array(c"T", t.into()), value(c"m", Value::Int(m)), value(c"k", Value::Int(k))) }
+    call_builder! { snippets => Snippets<'a>, F_SNIPPETS [call] [call_in Session function];
+        /// The parts' times as a share of m, rounded up, where s is None (default `1.0`).
+        percentage: f64 = value(c"percentage", Value::Float(percentage));
+        /// The times of the parts that are compared, from 3 to m. None: by percentage (default `None`).
+        s: Option<i64> = value(c"s", match s { Some(v) => Value::Int(v), None => Value::None });
+        /// The place of the distance taken, as a share of 2 m rounded up, where mpdist_k is None (default `0.05`).
+        mpdist_percentage: f64 = value(c"mpdist_percentage", Value::Float(mpdist_percentage));
+        /// The place, from 0, in the sorted distances of the parts, of the one that is taken; the last where there are fewer. None: by mpdist_percentage (default `None`).
+        mpdist_k: Option<i64> = value(c"mpdist_k", match mpdist_k { Some(v) => Value::Int(v), None => Value::None });
+        /// Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are (default `True`).
+        normalize: bool = value(c"normalize", Value::Bool(normalize));
+        /// With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (default `2.0`).
+        p: f64 = value(c"p", Value::Float(p));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SNIPPETS: FunctionCell = FunctionCell::new(c"tsml.snippets");
 
 }
 
@@ -130574,7 +132528,7 @@ pub mod utils {
         }
         static F_SOFTMAX: FunctionCell = FunctionCell::new(c"utils.extmath.softmax");
 
-        /// The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+        /// The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. The factorization runs where the matrix lies; the logarithm is formed on the host from the numbers of the diagonal. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
         ///
         /// Its outputs: `logdet` (data). Optional arguments through [`FastLogdet`].
         ///

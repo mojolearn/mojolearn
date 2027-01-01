@@ -54,6 +54,23 @@ comptime _FN_BAYESOPT_Q_UPPER_CONFIDENCE_BOUND = "bayesopt.q_upper_confidence_bo
 comptime _FN_BAYESOPT_SINGLE_TASK_GP = "bayesopt.single_task_gp"
 comptime _FN_BAYESOPT_SUGGEST = "bayesopt.suggest"
 comptime _FN_BAYESOPT_UPPER_CONFIDENCE_BOUND = "bayesopt.upper_confidence_bound"
+comptime _FN_CAUSAL_CAUSAL_FOREST_ATE = "causal.causal_forest_ate"
+comptime _FN_CAUSAL_CAUSAL_FOREST_CONST_MARGINAL_EFFECT = "causal.causal_forest_const_marginal_effect"
+comptime _FN_CAUSAL_CAUSAL_FOREST_EFFECT = "causal.causal_forest_effect"
+comptime _FN_CAUSAL_CAUSAL_FOREST_EFFECT_INTERVAL = "causal.causal_forest_effect_interval"
+comptime _FN_CAUSAL_CAUSAL_FOREST_FIT = "causal.causal_forest_fit"
+comptime _FN_CAUSAL_DML_NEW = "causal.dml_new"
+comptime _FN_CAUSAL_IV2SLS_FIT = "causal.iv2sls_fit"
+comptime _FN_CAUSAL_IVGMM_FIT = "causal.ivgmm_fit"
+comptime _FN_CAUSAL_IVLIML_FIT = "causal.ivliml_fit"
+comptime _FN_CAUSAL_LINEAR_DML_ATE = "causal.linear_dml_ate"
+comptime _FN_CAUSAL_LINEAR_DML_ATE_INTERVAL = "causal.linear_dml_ate_interval"
+comptime _FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT = "causal.linear_dml_const_marginal_effect"
+comptime _FN_CAUSAL_LINEAR_DML_EFFECT = "causal.linear_dml_effect"
+comptime _FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL = "causal.linear_dml_effect_interval"
+comptime _FN_CAUSAL_LINEAR_DML_FIT = "causal.linear_dml_fit"
+comptime _FN_CAUSAL_PANEL_OLS_FIT = "causal.panel_ols_fit"
+comptime _FN_CAUSAL_SPARSE_LINEAR_DML_FIT = "causal.sparse_linear_dml_fit"
 comptime _FN_CDE_CUBIC_PATH = "cde.cubic_path"
 comptime _FN_CDE_LINEAR_PATH = "cde.linear_path"
 comptime _FN_CDE_NEURAL_CDE_FIT = "cde.neural_cde_fit"
@@ -2484,14 +2501,18 @@ struct qExpectedHypervolumeImprovement(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var partitioning: FunctionArray, var X_pending: Optional[FunctionArray] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: model, ref_point, partitioning, sampler, objective, constraints, X_pending, num_samples, seed, device; the arrays are moved in."""
+    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var partitioning: FunctionArray, var X_pending: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, ref_point, partitioning, sampler, objective, constraints, X_pending, eta, fat, num_samples, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("model", model^)
         held.put_array("ref_point", ref_point^)
         held.put_array("partitioning", partitioning^)
         if X_pending:
             held.put_array("X_pending", X_pending.take())
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if fat:
+            held.put("fat", named_bool(fat.value()))
         if num_samples:
             held.put("num_samples", named_int(num_samples.value()))
         if seed:
@@ -2499,7 +2520,7 @@ struct qExpectedHypervolumeImprovement(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["model", "ref_point", "partitioning", "X_pending"]
-        var fit_values: List[String] = ["sampler", "objective", "constraints", "num_samples", "seed", "device"]
+        var fit_values: List[String] = ["sampler", "objective", "constraints", "eta", "fat", "num_samples", "seed", "device"]
         var got = held.fit(function_id(_FN_BAYESOPT_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -2527,20 +2548,28 @@ struct qNoisyExpectedHypervolumeImprovement(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var X_baseline: FunctionArray, var X_pending: Optional[FunctionArray] = None, prune_baseline: Optional[Bool] = None, alpha: Optional[Float64] = None, cache_pending: Optional[Bool] = None, cache_root: Optional[Value] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: model, ref_point, X_baseline, sampler, objective, constraints, X_pending, prune_baseline, alpha, cache_pending, cache_root, marginalize_dim, num_samples, seed, device; the arrays are moved in."""
+    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var X_baseline: FunctionArray, var X_pending: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, prune_baseline: Optional[Bool] = None, alpha: Optional[Float64] = None, cache_pending: Optional[Bool] = None, max_iep: Optional[Int] = None, incremental_nehvi: Optional[Bool] = None, cache_root: Optional[Value] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, ref_point, X_baseline, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, alpha, cache_pending, max_iep, incremental_nehvi, cache_root, marginalize_dim, num_samples, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("model", model^)
         held.put_array("ref_point", ref_point^)
         held.put_array("X_baseline", X_baseline^)
         if X_pending:
             held.put_array("X_pending", X_pending.take())
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if fat:
+            held.put("fat", named_bool(fat.value()))
         if prune_baseline:
             held.put("prune_baseline", named_bool(prune_baseline.value()))
         if alpha:
             held.put("alpha", named_float(alpha.value()))
         if cache_pending:
             held.put("cache_pending", named_bool(cache_pending.value()))
+        if max_iep:
+            held.put("max_iep", named_int(max_iep.value()))
+        if incremental_nehvi:
+            held.put("incremental_nehvi", named_bool(incremental_nehvi.value()))
         if cache_root:
             held.put("cache_root", cache_root.value().named())
         if num_samples:
@@ -2550,7 +2579,7 @@ struct qNoisyExpectedHypervolumeImprovement(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["model", "ref_point", "X_baseline", "X_pending"]
-        var fit_values: List[String] = ["sampler", "objective", "constraints", "prune_baseline", "alpha", "cache_pending", "cache_root", "marginalize_dim", "num_samples", "seed", "device"]
+        var fit_values: List[String] = ["sampler", "objective", "constraints", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "num_samples", "seed", "device"]
         var got = held.fit(function_id(_FN_BAYESOPT_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -2578,8 +2607,8 @@ struct qNParEGO(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var model: FunctionArray, var X_baseline: FunctionArray, var scalarization_weights: Optional[FunctionArray] = None, var constraints: Optional[FunctionArray] = None, var X_pending: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, prune_baseline: Optional[Bool] = None, alpha: Optional[Float64] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: model, X_baseline, scalarization_weights, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, alpha, num_samples, seed, device; the arrays are moved in."""
+    def __init__(out self, var model: FunctionArray, var X_baseline: FunctionArray, var scalarization_weights: Optional[FunctionArray] = None, var constraints: Optional[FunctionArray] = None, var X_pending: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, prune_baseline: Optional[Bool] = None, cache_root: Optional[Value] = None, incremental: Optional[Bool] = None, alpha: Optional[Float64] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, X_baseline, scalarization_weights, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, cache_root, incremental, alpha, num_samples, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("model", model^)
         held.put_array("X_baseline", X_baseline^)
@@ -2595,6 +2624,10 @@ struct qNParEGO(Movable):
             held.put("fat", named_bool(fat.value()))
         if prune_baseline:
             held.put("prune_baseline", named_bool(prune_baseline.value()))
+        if cache_root:
+            held.put("cache_root", cache_root.value().named())
+        if incremental:
+            held.put("incremental", named_bool(incremental.value()))
         if alpha:
             held.put("alpha", named_float(alpha.value()))
         if num_samples:
@@ -2604,7 +2637,7 @@ struct qNParEGO(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["model", "X_baseline", "scalarization_weights", "constraints", "X_pending"]
-        var fit_values: List[String] = ["sampler", "objective", "eta", "fat", "prune_baseline", "alpha", "num_samples", "seed", "device"]
+        var fit_values: List[String] = ["sampler", "objective", "eta", "fat", "prune_baseline", "cache_root", "incremental", "alpha", "num_samples", "seed", "device"]
         var got = held.fit(function_id(_FN_BAYESOPT_Q_NPAREGO), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -2704,6 +2737,561 @@ struct BayesOptimizer(Movable):
     def given(self) raises -> FunctionArray:
         """The array that is this object where a function takes one: its `state`."""
         return self.held.array("state")
+
+struct IV2SLS(Movable):
+    """Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results. Example: IV2SLS([1, 2, 3, 6], [1, 1, 1, 1], [0, 1, 1, 2], [0, 0, 1, 1]).fit().params is [0, 3]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dependent: FunctionArray, var exog: Optional[FunctionArray] = None, var endog: Optional[FunctionArray] = None, var instruments: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, fuller: Optional[Float64] = None, kappa: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dependent, exog, endog, instruments, weights, fuller, kappa, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("dependent", dependent^)
+        if exog:
+            held.put_array("exog", exog.take())
+        if endog:
+            held.put_array("endog", endog.take())
+        if instruments:
+            held.put_array("instruments", instruments.take())
+        if weights:
+            held.put_array("weights", weights.take())
+        if fuller:
+            held.put("fuller", named_float(fuller.value()))
+        if kappa:
+            held.put("kappa", named_float(kappa.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_IV2SLS_FIT)]
+
+    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. With what the object holds."""
+        var own = HeldFit()
+        if cov_type:
+            own.put("cov_type", named_text(cov_type.value()))
+        if debiased:
+            own.put("debiased", named_bool(debiased.value()))
+        if clusters:
+            own.put_array("clusters", clusters.take())
+        if group_debias:
+            own.put("group_debias", named_bool(group_debias.value()))
+        var takes: List[String] = ["fuller", "kappa", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct IVLIML(Movable):
+    """Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dependent: FunctionArray, var exog: Optional[FunctionArray] = None, var endog: Optional[FunctionArray] = None, var instruments: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, fuller: Optional[Float64] = None, kappa: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dependent, exog, endog, instruments, weights, fuller, kappa, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("dependent", dependent^)
+        if exog:
+            held.put_array("exog", exog.take())
+        if endog:
+            held.put_array("endog", endog.take())
+        if instruments:
+            held.put_array("instruments", instruments.take())
+        if weights:
+            held.put_array("weights", weights.take())
+        if fuller:
+            held.put("fuller", named_float(fuller.value()))
+        if kappa:
+            held.put("kappa", named_float(kappa.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_IVLIML_FIT)]
+
+    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. With what the object holds."""
+        var own = HeldFit()
+        if cov_type:
+            own.put("cov_type", named_text(cov_type.value()))
+        if debiased:
+            own.put("debiased", named_bool(debiased.value()))
+        if clusters:
+            own.put_array("clusters", clusters.take())
+        if group_debias:
+            own.put("group_debias", named_bool(group_debias.value()))
+        var takes: List[String] = ["fuller", "kappa", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct IVGMM(Movable):
+    """Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dependent: FunctionArray, var exog: Optional[FunctionArray] = None, var endog: Optional[FunctionArray] = None, var instruments: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, weight_type: Optional[String] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dependent, exog, endog, instruments, weights, weight_type, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("dependent", dependent^)
+        if exog:
+            held.put_array("exog", exog.take())
+        if endog:
+            held.put_array("endog", endog.take())
+        if instruments:
+            held.put_array("instruments", instruments.take())
+        if weights:
+            held.put_array("weights", weights.take())
+        if weight_type:
+            held.put("weight_type", named_text(weight_type.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["dependent", "exog", "endog", "instruments", "weights", "weight_type", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_IVGMM_FIT)]
+
+    def fit(mut self, iter_limit: Optional[Int] = None, tol: Optional[Float64] = None, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. With what the object holds."""
+        var own = HeldFit()
+        if iter_limit:
+            own.put("iter_limit", named_int(iter_limit.value()))
+        if tol:
+            own.put("tol", named_float(tol.value()))
+        if cov_type:
+            own.put("cov_type", named_text(cov_type.value()))
+        if debiased:
+            own.put("debiased", named_bool(debiased.value()))
+        if clusters:
+            own.put_array("clusters", clusters.take())
+        if group_debias:
+            own.put("group_debias", named_bool(group_debias.value()))
+        var takes: List[String] = ["weight_type", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct PanelOLS(Movable):
+    """Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results. Example: PanelOLS([1, 2, 5, 9, 2, 3], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1], entity_effects=True, time_effects=True).fit().params is [3]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dependent: FunctionArray, var exog: FunctionArray, var entity: Optional[FunctionArray] = None, var time: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, entity_effects: Optional[Bool] = None, time_effects: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dependent, exog, entity, time, weights, entity_effects, time_effects, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("dependent", dependent^)
+        held.put_array("exog", exog^)
+        if entity:
+            held.put_array("entity", entity.take())
+        if time:
+            held.put_array("time", time.take())
+        if weights:
+            held.put_array("weights", weights.take())
+        if entity_effects:
+            held.put("entity_effects", named_bool(entity_effects.value()))
+        if time_effects:
+            held.put("time_effects", named_bool(time_effects.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["dependent", "exog", "entity", "time", "weights", "entity_effects", "time_effects", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_PANEL_OLS_FIT)]
+
+    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, auto_df: Optional[Bool] = None, count_effects: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, cluster_entity: Optional[Bool] = None, cluster_time: Optional[Bool] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. With what the object holds."""
+        var own = HeldFit()
+        if cov_type:
+            own.put("cov_type", named_text(cov_type.value()))
+        if debiased:
+            own.put("debiased", named_bool(debiased.value()))
+        if auto_df:
+            own.put("auto_df", named_bool(auto_df.value()))
+        if count_effects:
+            own.put("count_effects", named_bool(count_effects.value()))
+        if clusters:
+            own.put_array("clusters", clusters.take())
+        if cluster_entity:
+            own.put("cluster_entity", named_bool(cluster_entity.value()))
+        if cluster_time:
+            own.put("cluster_time", named_bool(cluster_time.value()))
+        if group_debias:
+            own.put("group_debias", named_bool(group_debias.value()))
+        var takes: List[String] = ["entity_effects", "time_effects", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct LinearDML(Movable):
+    """Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, fit_cate_intercept: Optional[Bool] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, random_state: Optional[Value] = None, cov_type: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model_y, model_t, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, cov_type, device; the arrays are moved in."""
+        var held = HeldFit()
+        if model_y:
+            held.put("model_y", model_y.value().named())
+        if model_t:
+            held.put("model_t", model_t.value().named())
+        if fit_cate_intercept:
+            held.put("fit_cate_intercept", named_bool(fit_cate_intercept.value()))
+        if discrete_outcome:
+            held.put("discrete_outcome", named_bool(discrete_outcome.value()))
+        if discrete_treatment:
+            held.put("discrete_treatment", named_bool(discrete_treatment.value()))
+        if cv:
+            held.put("cv", named_int(cv.value()))
+        if mc_iters:
+            held.put("mc_iters", named_int(mc_iters.value()))
+        if mc_agg:
+            held.put("mc_agg", named_text(mc_agg.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if cov_type:
+            held.put("cov_type", named_text(cov_type.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
+        var numbers: List[String] = ["n_treatments"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_ATE_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_CAUSAL_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_ATE_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
+
+    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None) raises -> LinearDML:
+        """Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Y", Y^)
+        own.put_array("T", T^)
+        if X:
+            own.put_array("X", X.take())
+        if W:
+            own.put_array("W", W.take())
+        if sample_weight:
+            own.put_array("sample_weight", sample_weight.take())
+        if groups:
+            own.put_array("groups", groups.take())
+        var takes: List[String] = ["model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
+        var numbers: List[String] = ["n_treatments"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearDML(wrapped=made^)
+
+    def effect(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def effect_interval(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None, alpha: Optional[Float64] = None) raises -> FunctionOutputs:
+        """An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha). Returns lower and upper, (m,). They carry gradients to params, cov and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        if alpha:
+            own.put("alpha", named_float(alpha.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params", "cov"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def ate(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def ate_interval(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None, alpha: Optional[Float64] = None) raises -> FunctionOutputs:
+        """An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha). Returns lower and upper, with gradients to params, cov and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        if alpha:
+            own.put("alpha", named_float(alpha.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params", "cov"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def const_marginal_effect(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+struct SparseLinearDML(Movable):
+    """Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, alpha: Optional[Float64] = None, alpha_cov: Optional[Float64] = None, fit_cate_intercept: Optional[Bool] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model_y, model_t, alpha, alpha_cov, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if model_y:
+            held.put("model_y", model_y.value().named())
+        if model_t:
+            held.put("model_t", model_t.value().named())
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if alpha_cov:
+            held.put("alpha_cov", named_float(alpha_cov.value()))
+        if fit_cate_intercept:
+            held.put("fit_cate_intercept", named_bool(fit_cate_intercept.value()))
+        if discrete_outcome:
+            held.put("discrete_outcome", named_bool(discrete_outcome.value()))
+        if discrete_treatment:
+            held.put("discrete_treatment", named_bool(discrete_treatment.value()))
+        if cv:
+            held.put("cv", named_int(cv.value()))
+        if mc_iters:
+            held.put("mc_iters", named_int(mc_iters.value()))
+        if mc_agg:
+            held.put("mc_agg", named_text(mc_agg.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
+        var numbers: List[String] = ["n_treatments"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
+
+    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None) raises -> SparseLinearDML:
+        """Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Y", Y^)
+        own.put_array("T", T^)
+        if X:
+            own.put_array("X", X.take())
+        if W:
+            own.put_array("W", W.take())
+        if groups:
+            own.put_array("groups", groups.take())
+        var takes: List[String] = ["model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
+        var numbers: List[String] = ["n_treatments"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SparseLinearDML(wrapped=made^)
+
+    def effect(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def ate(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def const_marginal_effect(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+struct CausalForestDML(Movable):
+    """A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = None, min_samples_split: Optional[Int] = None, min_samples_leaf: Optional[Int] = None, max_features: Optional[Value] = None, max_samples: Optional[Float64] = None, honest: Optional[Bool] = None, inference: Optional[Bool] = None, fit_intercept: Optional[Bool] = None, subforest_size: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model_y, model_t, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, max_samples, honest, inference, fit_intercept, subforest_size, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if model_y:
+            held.put("model_y", model_y.value().named())
+        if model_t:
+            held.put("model_t", model_t.value().named())
+        if discrete_outcome:
+            held.put("discrete_outcome", named_bool(discrete_outcome.value()))
+        if discrete_treatment:
+            held.put("discrete_treatment", named_bool(discrete_treatment.value()))
+        if cv:
+            held.put("cv", named_int(cv.value()))
+        if mc_iters:
+            held.put("mc_iters", named_int(mc_iters.value()))
+        if mc_agg:
+            held.put("mc_agg", named_text(mc_agg.value()))
+        if n_estimators:
+            held.put("n_estimators", named_int(n_estimators.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if min_samples_split:
+            held.put("min_samples_split", named_int(min_samples_split.value()))
+        if min_samples_leaf:
+            held.put("min_samples_leaf", named_int(min_samples_leaf.value()))
+        if max_features:
+            held.put("max_features", max_features.value().named())
+        if max_samples:
+            held.put("max_samples", named_float(max_samples.value()))
+        if honest:
+            held.put("honest", named_bool(honest.value()))
+        if inference:
+            held.put("inference", named_bool(inference.value()))
+        if fit_intercept:
+            held.put("fit_intercept", named_bool(fit_intercept.value()))
+        if subforest_size:
+            held.put("subforest_size", named_int(subforest_size.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "fit_intercept", "subforest_size", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_CAUSAL_CAUSAL_FOREST_FIT), function_id(_FN_CAUSAL_CAUSAL_FOREST_EFFECT), function_id(_FN_CAUSAL_CAUSAL_FOREST_EFFECT_INTERVAL), function_id(_FN_CAUSAL_CAUSAL_FOREST_ATE), function_id(_FN_CAUSAL_CAUSAL_FOREST_CONST_MARGINAL_EFFECT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_CAUSAL_CAUSAL_FOREST_FIT), function_id(_FN_CAUSAL_CAUSAL_FOREST_EFFECT), function_id(_FN_CAUSAL_CAUSAL_FOREST_EFFECT_INTERVAL), function_id(_FN_CAUSAL_CAUSAL_FOREST_ATE), function_id(_FN_CAUSAL_CAUSAL_FOREST_CONST_MARGINAL_EFFECT)]
+
+    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: FunctionArray, var W: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None) raises -> CausalForestDML:
+        """A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Y", Y^)
+        own.put_array("T", T^)
+        own.put_array("X", X^)
+        if W:
+            own.put_array("W", W.take())
+        if sample_weight:
+            own.put_array("sample_weight", sample_weight.take())
+        if groups:
+            own.put_array("groups", groups.take())
+        var takes: List[String] = ["model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "subforest_size", "random_state", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return CausalForestDML(wrapped=made^)
+
+    def effect(mut self, var X: FunctionArray, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1). Returns (m,), with gradients to moments; X chooses leaves and has none. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        var takes: List[String] = ["fit_intercept", "device"]
+        var uses: List[String] = ["offsets", "feature", "threshold", "left", "moments"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def effect_interval(mut self, var X: FunctionArray, T0: Optional[Float64] = None, T1: Optional[Float64] = None, alpha: Optional[Float64] = None) raises -> FunctionOutputs:
+        """An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha). The variance is what the bags differ by beyond what the trees of one bag do, kept above 0 by its mean under the normal law about it. Returns lower and upper, (m,), with gradients to moments where the trees do not all agree. Raises ValueError for a forest without bags. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        if alpha:
+            own.put("alpha", named_float(alpha.value()))
+        var takes: List[String] = ["subforest_size", "inference", "fit_intercept", "device"]
+        var uses: List[String] = ["offsets", "feature", "threshold", "left", "moments"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def ate(mut self, var X: FunctionArray, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The average of causal_forest_effect over the rows of X: econml's CausalForestDML.ate(X, T0, T1). Returns one number, with gradients to moments. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        var takes: List[String] = ["fit_intercept", "device"]
+        var uses: List[String] = ["offsets", "feature", "threshold", "left", "moments"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def const_marginal_effect(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["fit_intercept", "device"]
+        var uses: List[String] = ["offsets", "feature", "threshold", "left", "moments"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
 
 struct CdeCubicSpline(Movable):
     """A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation."""
@@ -5309,7 +5897,7 @@ struct Radau(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, var jac_sparsity: Optional[FunctionArray] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
@@ -5325,6 +5913,8 @@ struct Radau(Movable):
             held.put("atol", named_float(atol.value()))
         if jac:
             held.put("jac", jac.value().named())
+        if jac_sparsity:
+            held.put_array("jac_sparsity", jac_sparsity.take())
         if vectorized:
             held.put("vectorized", named_bool(vectorized.value()))
         if first_step:
@@ -5335,10 +5925,10 @@ struct Radau(Movable):
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_arrays: List[String] = ["t0", "y0", "t_bound", "jac_sparsity", "args"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_RADAU_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -5356,7 +5946,7 @@ struct Radau(Movable):
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
-        var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
+        var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -5384,7 +5974,7 @@ struct BDF(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var t0: FunctionArray, var y0: FunctionArray, var t_bound: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, jac: Optional[Value] = None, var jac_sparsity: Optional[FunctionArray] = None, vectorized: Optional[Bool] = None, first_step: Optional[Float64] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: fun, t0, y0, t_bound, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, args, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
@@ -5400,6 +5990,8 @@ struct BDF(Movable):
             held.put("atol", named_float(atol.value()))
         if jac:
             held.put("jac", jac.value().named())
+        if jac_sparsity:
+            held.put_array("jac_sparsity", jac_sparsity.take())
         if vectorized:
             held.put("vectorized", named_bool(vectorized.value()))
         if first_step:
@@ -5410,10 +6002,10 @@ struct BDF(Movable):
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var fit_arrays: List[String] = ["t0", "y0", "t_bound", "args"]
-        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"]
+        var fit_arrays: List[String] = ["t0", "y0", "t_bound", "jac_sparsity", "args"]
+        var fit_values: List[String] = ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
         var got = held.fit(function_id(_FN_INTEGRATE_BDF_START), fit_arrays, fit_values)
-        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"]
         held.hold(holds)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -5426,7 +6018,7 @@ struct BDF(Movable):
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"]
-        var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args"]
+        var uses: List[String] = ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"]
         var numbers: List[String] = ["status", "nfev", "njev", "nlu", "method"]
@@ -5584,8 +6176,8 @@ struct StiffDenseOutput(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, jac: Optional[Value] = None, var args: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, args, numeric_mode, device; the arrays are moved in."""
+    def __init__(out self, var t0: FunctionArray, var y: FunctionArray, var t_bound: FunctionArray, var words: FunctionArray, var counts: FunctionArray, method: Int, var t_old: FunctionArray, fun: Optional[Value] = None, max_step: Optional[Float64] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None, first_step: Optional[Float64] = None, jac: Optional[Value] = None, var args: Optional[FunctionArray] = None, var jac_sparsity: Optional[FunctionArray] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: fun, t0, y, t_bound, words, counts, method, t_old, max_step, rtol, atol, first_step, jac, args, jac_sparsity, numeric_mode, device; the arrays are moved in."""
         var held = HeldFit()
         if fun:
             held.put("fun", fun.value().named())
@@ -5608,11 +6200,13 @@ struct StiffDenseOutput(Movable):
             held.put("jac", jac.value().named())
         if args:
             held.put_array("args", args.take())
+        if jac_sparsity:
+            held.put_array("jac_sparsity", jac_sparsity.take())
         if numeric_mode:
             held.put("numeric_mode", named_text(numeric_mode.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "numeric_mode", "device"]
+        var holds: List[String] = ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "numeric_mode", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(_FN_INTEGRATE_ODE_DENSE_EVALUATE)]
@@ -14643,8 +15237,8 @@ struct WeakPDELibrary(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var function_library: Optional[FunctionArray] = None, derivative_order: Optional[Int] = None, var spatiotemporal_grid: Optional[FunctionArray] = None, include_bias: Optional[Bool] = None, include_interaction: Optional[Bool] = None, K: Optional[Int] = None, H_xt: Optional[Float64] = None, p: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: function_library, derivative_order, spatiotemporal_grid, include_bias, include_interaction, K, H_xt, p, random_state, device; the arrays are moved in."""
+    def __init__(out self, var function_library: Optional[FunctionArray] = None, derivative_order: Optional[Int] = None, var spatiotemporal_grid: Optional[FunctionArray] = None, include_bias: Optional[Bool] = None, include_interaction: Optional[Bool] = None, K: Optional[Int] = None, H_xt: Optional[Float64] = None, p: Optional[Int] = None, num_pts_per_domain: Optional[Int] = None, implicit_terms: Optional[Bool] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: function_library, derivative_order, spatiotemporal_grid, include_bias, include_interaction, K, H_xt, p, num_pts_per_domain, implicit_terms, multiindices, differentiation_method, diff_kwargs, is_uniform, periodic, random_state, device; the arrays are moved in."""
         var held = HeldFit()
         if function_library:
             held.put_array("function_library", function_library.take())
@@ -14662,12 +15256,16 @@ struct WeakPDELibrary(Movable):
             held.put("H_xt", named_float(H_xt.value()))
         if p:
             held.put("p", named_int(p.value()))
+        if num_pts_per_domain:
+            held.put("num_pts_per_domain", named_int(num_pts_per_domain.value()))
+        if implicit_terms:
+            held.put("implicit_terms", named_bool(implicit_terms.value()))
         if random_state:
             held.put("random_state", random_state.value().named())
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["function_library", "spatiotemporal_grid"]
-        var fit_values: List[String] = ["derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"]
+        var fit_values: List[String] = ["derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "num_pts_per_domain", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "random_state", "device"]
         var got = held.fit(function_id(_FN_SINDY_WEAK_PDE_LIBRARY), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -15091,16 +15689,14 @@ struct SR3(Movable):
         return self.held.array("optimizer")
 
 struct ConstrainedSR3(Movable):
-    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments."""
+    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d)."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var constraint_lhs: FunctionArray, var constraint_rhs: FunctionArray, reg_weight_lam: Optional[Float64] = None, regularizer: Optional[String] = None, relax_coeff_nu: Optional[Float64] = None, tol: Optional[Float64] = None, max_iter: Optional[Int] = None, constraint_order: Optional[String] = None, inequality_constraints: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: constraint_lhs, constraint_rhs, reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, constraint_order, inequality_constraints, device; the arrays are moved in."""
+    def __init__(out self, reg_weight_lam: Optional[Float64] = None, regularizer: Optional[String] = None, relax_coeff_nu: Optional[Float64] = None, tol: Optional[Float64] = None, max_iter: Optional[Int] = None, trimming_fraction: Optional[Float64] = None, trimming_step_size: Optional[Float64] = None, var constraint_lhs: Optional[FunctionArray] = None, var constraint_rhs: Optional[FunctionArray] = None, constraint_order: Optional[String] = None, normalize_columns: Optional[Bool] = None, copy_X: Optional[Bool] = None, equality_constraints: Optional[Bool] = None, inequality_constraints: Optional[Bool] = None, verbose: Optional[Bool] = None, verbose_cvxpy: Optional[Bool] = None, unbias: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, trimming_fraction, trimming_step_size, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, equality_constraints, inequality_constraints, constraint_separation_index, verbose, verbose_cvxpy, unbias, device; the arrays are moved in."""
         var held = HeldFit()
-        held.put_array("constraint_lhs", constraint_lhs^)
-        held.put_array("constraint_rhs", constraint_rhs^)
         if reg_weight_lam:
             held.put("reg_weight_lam", named_float(reg_weight_lam.value()))
         if regularizer:
@@ -15111,14 +15707,34 @@ struct ConstrainedSR3(Movable):
             held.put("tol", named_float(tol.value()))
         if max_iter:
             held.put("max_iter", named_int(max_iter.value()))
+        if trimming_fraction:
+            held.put("trimming_fraction", named_float(trimming_fraction.value()))
+        if trimming_step_size:
+            held.put("trimming_step_size", named_float(trimming_step_size.value()))
+        if constraint_lhs:
+            held.put_array("constraint_lhs", constraint_lhs.take())
+        if constraint_rhs:
+            held.put_array("constraint_rhs", constraint_rhs.take())
         if constraint_order:
             held.put("constraint_order", named_text(constraint_order.value()))
+        if normalize_columns:
+            held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if copy_X:
+            held.put("copy_X", named_bool(copy_X.value()))
+        if equality_constraints:
+            held.put("equality_constraints", named_bool(equality_constraints.value()))
         if inequality_constraints:
             held.put("inequality_constraints", named_bool(inequality_constraints.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if verbose_cvxpy:
+            held.put("verbose_cvxpy", named_bool(verbose_cvxpy.value()))
+        if unbias:
+            held.put("unbias", named_bool(unbias.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["constraint_lhs", "constraint_rhs"]
-        var fit_values: List[String] = ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "device"]
+        var fit_values: List[String] = ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "trimming_fraction", "trimming_step_size", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "equality_constraints", "inequality_constraints", "constraint_separation_index", "verbose", "verbose_cvxpy", "unbias", "device"]
         var got = held.fit(function_id(_FN_SINDY_CONSTRAINED_SR3), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -15253,8 +15869,8 @@ struct MIOSR(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, target_sparsity: Optional[Value] = None, var group_sparsity: Optional[FunctionArray] = None, alpha: Optional[Float64] = None, normalize_columns: Optional[Bool] = None, max_nodes: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: target_sparsity, group_sparsity, alpha, normalize_columns, max_nodes, device; the arrays are moved in."""
+    def __init__(out self, target_sparsity: Optional[Value] = None, var group_sparsity: Optional[FunctionArray] = None, alpha: Optional[Float64] = None, constraint_order: Optional[String] = None, normalize_columns: Optional[Bool] = None, copy_X: Optional[Bool] = None, verbose: Optional[Bool] = None, unbias: Optional[Bool] = None, max_nodes: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: target_sparsity, group_sparsity, alpha, regression_timeout, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, verbose, unbias, max_nodes, device; the arrays are moved in."""
         var held = HeldFit()
         if target_sparsity:
             held.put("target_sparsity", target_sparsity.value().named())
@@ -15262,14 +15878,22 @@ struct MIOSR(Movable):
             held.put_array("group_sparsity", group_sparsity.take())
         if alpha:
             held.put("alpha", named_float(alpha.value()))
+        if constraint_order:
+            held.put("constraint_order", named_text(constraint_order.value()))
         if normalize_columns:
             held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if copy_X:
+            held.put("copy_X", named_bool(copy_X.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if unbias:
+            held.put("unbias", named_bool(unbias.value()))
         if max_nodes:
             held.put("max_nodes", named_int(max_nodes.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["group_sparsity"]
-        var fit_values: List[String] = ["target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"]
+        var fit_values: List[String] = ["target_sparsity", "alpha", "regression_timeout", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "verbose", "unbias", "max_nodes", "device"]
         var got = held.fit(function_id(_FN_SINDY_MIOSR), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -26890,7 +27514,7 @@ struct LaplacianNd(Movable):
         return self.held.call(self._ids[7], takes, own^)
 
 struct LinearOperator(Movable):
-    """A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0)."""
+    """A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, LinearOperator.jacobian(f, x) that of a program's Jacobian at a point, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0)."""
 
     var held: HeldFit
     var _ids: List[Int]

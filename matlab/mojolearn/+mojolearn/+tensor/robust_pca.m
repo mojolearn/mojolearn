@@ -1,6 +1,6 @@
 function varargout = robust_pca(varargin)
-%ROBUST_PCA  A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, unless return_errors is False, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
-%   [low_rank, sparse, errors] = mojolearn.tensor.robust_pca(X, mask, tol, reg_E, reg_J, mu_init, mu_max, learning_rate, n_iter_max, random_state, return_errors, verbose, Name, Value, ...)
+%ROBUST_PCA  A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, with return_errors, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+%   [low_rank, sparse, errors] = mojolearn.tensor.robust_pca(X, mask, tol, reg_E, reg_J, mu_init, mu_max, learning_rate, n_iter_max, return_errors, verbose, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The tensor, of 1 to 8 modes (axes).
 %     mask: an array (F32), optional. An array of X's shape, 1 (or True) where a value is known; the sparse part is free where it is not. None: all are.
@@ -11,8 +11,7 @@ function varargout = robust_pca(varargin)
 %     mu_max: Its largest value (float, default 10000000000.0).
 %     learning_rate: What it is multiplied by after every iteration, at least 1 (float, default 1.1).
 %     n_iter_max: The most iterations (int, default 100).
-%     random_state: Accepted for TensorLy's callers: nothing is drawn. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     return_errors: Also answer the error after every iteration (bool, default true).
+%     return_errors: Also answer the error after every iteration (bool, default false).
 %     verbose: Accepted for TensorLy's callers: nothing is printed, whatever it says (int|bool, default 1).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: low_rank, sparse, errors

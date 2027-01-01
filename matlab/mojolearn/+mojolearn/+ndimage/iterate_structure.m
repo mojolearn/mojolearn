@@ -2,7 +2,7 @@ function varargout = iterate_structure(varargin)
 %ITERATE_STRUCTURE  The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which the filters read on the host, so it is read and answered there.
 %   [iterated_structure, modified_origin] = mojolearn.ndimage.iterate_structure(structure, iterations, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     structure: an array (F32). The structuring element.
+%     structure: an array (F32). The structuring element, read on the host.
 %     iterations: The number of dilations; below 2 the answer is the structure itself (int, required).
 %     origin: The structure's origin, one value or one for each axis; None answers the structure alone (int|tuple|list|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

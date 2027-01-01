@@ -3,7 +3,7 @@ function varargout = odeint(varargin)
 %   [y, infodict] = mojolearn.integrate.odeint(func, y0, t, args, Dfun, col_deriv, full_output, ml, mu, rtol, atol, tcrit, h0, hmax, hmin, ixpr, mxstep, mxhnil, mxordn, mxords, printmessg, tfirst, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y0: an array (F32). The state at t[0], (n,).
-%     t: an array (F64). The times, ascending or descending, the first one that of y0; a time may repeat.
+%     t: an array (F64). The times, ascending or descending, the first one that of y0; a time may repeat. Read on the host.
 %     args: an array (F32), optional. Numbers for the inputs of func after y and t, in their order.
 %     tcrit: an array (F64), optional. Times that a step ends on, where func or its derivatives jump: no step passes one. Read on the host.
 %     func: The right-hand side: a UserObjective whose program takes y, t and args' numbers and answers dy/dt (estimator|None, default null).

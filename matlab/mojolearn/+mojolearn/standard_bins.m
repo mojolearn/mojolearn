@@ -1,14 +1,15 @@
 function varargout = standard_bins(varargin)
 %STANDARD_BINS  Standard bin edges for vario_estimate, as GSTools' standard_bins.
-%   [edges] = mojolearn.standard_bins(pos, dim, latlon, mesh_type, field_shape, max_dist, bin_no, Name, Value, ...)
+%   [edges] = mojolearn.standard_bins(pos, dim, latlon, mesh_type, bin_no, max_dist, geo_scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     pos: an array (F32), optional. Coordinates of the points (dim, n_points); needed unless max_dist and bin_no are both given.
 %     dim: The dimension of the points, which pos's rows say: a value other than the default that is not their count is refused (int, default 2).
-%     latlon: pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians (bool, default false).
+%     latlon: pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians times geo_scale (bool, default false).
 %     mesh_type: 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length (str, default "unstructured").
-%     field_shape: The field's shape over a structured mesh: the axes' lengths, as pos holds them (tuple|list|None, default null).
-%     max_dist: Largest edge; None is a third of the diagonal of the points' bounding box (float|int|None, default null).
 %     bin_no: Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (int|float|bool|str|None, default null).
+%     max_dist: Largest edge; None is a third of the diagonal of the points' bounding box (float|int|None, default null).
+%     geo_scale: With latlon: what a radian is in the unit of the edges and of max_dist, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (float|int, default 1.0).
+%     field_shape: The field's shape over a structured mesh: the axes' lengths, as pos holds them (tuple|list|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: edges
 %     edges: Evenly spaced edges from 0 to max_dist (bin_no + 1 of them).

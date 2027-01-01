@@ -4,8 +4,8 @@ function varargout = quad(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     args: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
 %     points: an array (F64), optional. Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
-%     wvar: an array (F64), optional. The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights.
-%     wopts_chebmo: an array (F64), optional. The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own.
+%     wvar: an array (F64), optional. The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights. Read on the host.
+%     wopts_chebmo: an array (F64), optional. The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own. Read on the host.
 %     func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers (estimator|None, default null).
 %     a: The lower limit; it may be infinite, and above b (float, required).
 %     b: The upper limit; it may be infinite (float, required).

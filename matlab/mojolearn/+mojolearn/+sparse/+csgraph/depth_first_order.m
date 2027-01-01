@@ -2,7 +2,7 @@ function varargout = depth_first_order(varargin)
 %DEPTH_FIRST_ORDER  The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: csgraph comes to host memory for it, because its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].
 %   [node_array, predecessors] = mojolearn.sparse.csgraph.depth_first_order(csgraph, i_start, directed, return_predecessors, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     csgraph: an array (F32). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges).
+%     csgraph: an array (F32). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges). Read on the host.
 %     i_start: The node the walk starts from (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     directed: Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column) (bool|int|float|str|None, default true).
 %     return_predecessors: Also return the predecessors (bool|int|float|str|None, default true).

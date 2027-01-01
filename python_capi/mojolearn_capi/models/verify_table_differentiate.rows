@@ -1,11 +1,33 @@
-MOJOLEARN-VERIFY-DATA 2 table differentiate 101719239262812432 da580802febb4e7045a75c60612e7310a96f91ce56dbc2ecd0947e3243effe09
+MOJOLEARN-VERIFY-DATA 2 table differentiate 386686676027939199 baad0d2002f4bdf60663dba478581aa638074481be929709b9249af35227a077
 unit 13
 differentiate
 layout 10
 1571747343
 lanes 1
+3
+reach 152
+A
+budget
+differentiate.group_columns
+differentiate.hold_formats
+differentiate.precision_plan
+error
+errors
+formats
+groups
+held
+shapes
+sizes
+slopes
+values
+pool 142
+h64:0000803f0000803f00000000000000000000803f0000803f0000803f00000000000000000000803f0000803f0000803f00000000000000000000803f0000803fs7:formats
+row 232
 0
-reach 0
-
-pool 0
-
+i1571747343;s27:differentiate.group_columnsi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i4;i4;i1;i1;t0;i45;s6:groupsi46;i17;i47;i4;i44;d0;i44;d1;i44;d2;i44;d0;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s6:groupsi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 602
+0
+i1571747343;s28:differentiate.precision_plani1;s0:i0;i0;i0;i7;s6:budgeti8;i1;x3fb999999999999ai11;s6:valuesi0;i1;i2;i1;i0;h8:0000803f0000003fi11;s6:slopesi0;i1;i2;i1;i0;h8:0000803f0000803fi11;s6:shapesi2;i2;i1;i2;i1;i0;h8:0100000002000000i45;t132;i46;i17;i47;i1;i44;d3;i48;d0;i49;s0:i50;i2;i51;i-1;i45;s5:errori46;i17;i47;i1;i44;x3fb8000000000000i48;d0;i49;s0:i50;i1;i51;i-1;i45;t132;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:errori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:sizesi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 345
+0
+i1571747343;s26:differentiate.hold_formatsi1;s0:i0;i0;i0;i11;s6:valuesi0;i1;i2;i1;i0;h8:3333f33f9a99993ei11;s6:shapesi2;i2;i1;i2;i1;i0;h8:0100000002000000i11;t132;i2;i1;i1;i1;i0;h4:06000000i45;s4:heldi46;i17;i47;i2;i44;x3ff8000000000000i44;x3fd0000000000000i48;d0;i49;s0:i50;i0;i51;i-1;i45;s4:heldi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.

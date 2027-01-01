@@ -3,7 +3,7 @@ function varargout = partial_dependence(varargin)
 %   [grid_values, average, individual] = mojolearn.inspection.partial_dependence(estimator, X, features, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data the response is averaged over, and the source of each feature's grid.
-%     sample_weight: an array (F32), optional. Weights of the average over the rows; with them 'auto' is 'brute' and method='recursion' raises ValueError.
+%     sample_weight: an array (F32), optional. Weights of the average over the rows, read on the host; with them 'auto' is 'brute' and method='recursion' raises ValueError.
 %     estimator: A fitted regressor or classifier (estimator, required).
 %     features: The columns whose joint partial dependence is computed (one or two, as usual): their numbers, or their names where feature_names gives the columns' names (int|str|list, required).
 %     categorical_features: A mask of n_features bools, or column numbers, or names of feature_names: a categorical feature's grid is its unique values. A list of n_features zeros and ones is read as a mask (list|None, default null).

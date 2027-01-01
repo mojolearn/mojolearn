@@ -3,7 +3,7 @@ function varargout = fmin_bfgs(varargin)
 %   [xopt, fopt, gopt, Bopt, func_calls, grad_calls, warnflag] = mojolearn.optimize.fmin_bfgs(f, x0, fprime, args, gtol, norm, epsilon, maxiter, full_output, disp, retall, callback, xrtol, c1, c2, hess_inv0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32). The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-%     hess_inv0: an array (F32), optional. The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity.
+%     hess_inv0: an array (F32), optional. The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Read on the host.
 %     f: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
 %     fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences (bool|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).

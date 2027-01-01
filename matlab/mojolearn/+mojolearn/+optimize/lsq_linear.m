@@ -4,8 +4,8 @@ function varargout = lsq_linear(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32). The matrix, (m, n).
 %     b: an array (F32). The right-hand side, (m,).
-%     bounds_lower: an array (F32), optional. The lower bounds, (n,), or one number for every variable; None is -inf.
-%     bounds_upper: an array (F32), optional. The upper bounds, (n,), or one number for every variable; None is inf.
+%     bounds_lower: an array (F32), optional. The lower bounds, (n,), or one number for every variable; None is -inf. Read on the host.
+%     bounds_upper: an array (F32), optional. The upper bounds, (n,), or one number for every variable; None is inf. Read on the host.
 %     method: 'trf' or 'bvls' (str, default "trf").
 %     tol: The relative decrease of the cost, and the optimality, that end the solve (float, default 1e-10).
 %     lsq_solver: How the least-squares problem of every step is solved: 'exact' (None too) by a QR factorization, 'lsmr' ('trf' alone) by the LSMR iteration, from products with A (str|None, default null).

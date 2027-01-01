@@ -5,16 +5,18 @@
 \description{Standard bin edges for vario_estimate, as GSTools' standard_bins.}
 \usage{
 standard_bins(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured",
-    field_shape = NULL, max_dist = NULL, bin_no = NULL, ..., device = NULL)
+    bin_no = NULL, max_dist = NULL, geo_scale = 1.0, ..., field_shape = NULL,
+    device = NULL)
 }
 \arguments{
 \item{pos}{an array (F32). Coordinates of the points (dim, n_points); needed unless max_dist and bin_no are both given.}
 \item{dim}{The dimension of the points, which pos's rows say: a value other than the default that is not their count is refused (default 2).}
-\item{latlon}{pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians (default FALSE).}
+\item{latlon}{pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians times geo_scale (default FALSE).}
 \item{mesh_type}{'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length (default "unstructured").}
-\item{field_shape}{The field's shape over a structured mesh: the axes' lengths, as pos holds them (default NULL).}
-\item{max_dist}{Largest edge; None is a third of the diagonal of the points' bounding box (default NULL).}
 \item{bin_no}{Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (default NULL).}
+\item{max_dist}{Largest edge; None is a third of the diagonal of the points' bounding box (default NULL).}
+\item{geo_scale}{With latlon: what a radian is in the unit of the edges and of max_dist, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (default 1.0).}
+\item{field_shape}{The field's shape over a structured mesh: the axes' lengths, as pos holds them (default NULL).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

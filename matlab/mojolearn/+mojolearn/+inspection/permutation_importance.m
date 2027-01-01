@@ -4,7 +4,7 @@ function varargout = permutation_importance(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data the estimator scores (its columns are shuffled one at a time).
 %     y: an array (labels). Targets the score reads: labels for a classifier, values for a regressor.
-%     sample_weight: an array (F32), optional. Sample weights the score reads.
+%     sample_weight: an array (F32), optional. Sample weights the score reads, on the host.
 %     estimator: A fitted estimator (estimator, required).
 %     scoring: None (the estimator's own score), a scorer name, or a make_scorer specification (str|estimator|None, default null).
 %     n_repeats: How many times each column is shuffled. At least 1 (int, default 5).

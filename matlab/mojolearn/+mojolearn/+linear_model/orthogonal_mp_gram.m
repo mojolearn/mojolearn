@@ -1,10 +1,10 @@
 function varargout = orthogonal_mp_gram(varargin)
-%ORTHOGONAL_MP_GRAM  Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+%ORTHOGONAL_MP_GRAM  Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Gram and Xy on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
 %   [coef, n_iter] = mojolearn.linear_model.orthogonal_mp_gram(Gram, Xy, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Gram: an array (F32). The Gram matrix X'X, (n_features, n_features).
 %     Xy: an array (F32). X'y, (n_features,) or (n_features, n_targets).
-%     norms_squared: an array (F32), optional. The squared norm of each target's y, (n_targets,); needed with tol.
+%     norms_squared: an array (F32), optional. The squared norm of each target's y, (n_targets,); needed with tol. One number a target, read on the host.
 %     n_nonzero_coefs: The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given (int|None, default null).
 %     tol: The largest squared norm of the residual (tracked from norms_squared, which it then needs) (float|None, default null).
 %     copy_Gram: Accepted for scikit-learn compatibility: Gram is never modified (bool, default true).

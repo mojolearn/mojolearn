@@ -113,12 +113,13 @@ classdef ImportedProgram < mojolearn.Model
             %     -1 for an input; device_bytes, the device's memory, 0 where it is not known; a training step holds at
             %     most these bytes, and may hold fewer; an operation's own working memory and an optimizer's state not
             %     counted; a program that needs more than the device has is a problem, but on an Apple GPU, which shares
-            %     the machine's memory, the bytes are stated alone; or 'unknown' where a shape depends on the data);
-            %     problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT,
-            %     NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and
-            %     alternatives, what would be taken instead: the arguments that have a derivative, or the device that
-            %     runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node is
-            %     numbered as in inspect().
+            %     the machine's memory, the bytes are stated alone; a run of such a program at its captured shapes, and
+            %     a fit whose batch has them, is refused before it starts, in words that give the bytes; or 'unknown'
+            %     where a shape depends on the data); problems (error, an identifier that stays the same between
+            %     versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or
+            %     OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken instead: the arguments that
+            %     have a derivative, or the device that runs the operation); and unknown (check, node, op and why: the
+            %     reason of every 'unknown'). A node is numbered as in inspect().
             [varargout{1:max(nargout, 1)}] = obj.apply_method('validate', varargin{:});
         end
 

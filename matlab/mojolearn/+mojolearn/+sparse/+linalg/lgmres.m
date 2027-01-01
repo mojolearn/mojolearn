@@ -7,8 +7,8 @@ function varargout = lgmres(varargin)
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
 %     M: an array (F32/U32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
 %     args: an array (F32), optional. With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-%     outer_v: an array (F32), optional. The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
-%     outer_Av: an array (F32), optional. The images M A v of the last rows of outer_v, one a row; those of the others are made again.
+%     outer_v: an array (F32), optional. The corrections of x an earlier call left, one a row, oldest first, read on the host: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
+%     outer_Av: an array (F32), optional. The images M A v of the last rows of outer_v, one a row, read on the host; those of the others are made again.
 %     rtol: Relative tolerance of the stopping test (float, default 1e-05).
 %     atol: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (float, default 0.0).
 %     maxiter: The most cycles (int, default 1000).

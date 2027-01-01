@@ -5,8 +5,8 @@ function varargout = cox_elastic_net_path(varargin)
 %     X: an array (F64). Covariates of each subject (genes, ...).
 %     durations: an array (F64). Time of the event or of censoring of each subject.
 %     event_observed: an array (F64), optional. 1 when the event was observed, 0 when censored; None: every event observed.
-%     alphas: an array (F64), optional. The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max.
-%     penalty_factor: an array (F64), optional. Each covariate's multiplier of alpha (0: unpenalized); None: all 1.
+%     alphas: an array (F64), optional. The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max. Read on the host.
+%     penalty_factor: an array (F64), optional. Each covariate's multiplier of alpha (0: unpenalized), read on the host; None: all 1.
 %     weights: an array (F64), optional. Positive weight of each subject.
 %     strata: an array (F64), optional. Stratum label of each subject (a baseline per stratum).
 %     entry: an array (F64), optional. Left truncation: each subject is at risk on (entry, duration].

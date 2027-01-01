@@ -3,7 +3,7 @@ function varargout = scorecard_points(varargin)
 %   [points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points] = mojolearn.scorecard_points(binning, coef, intercept, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     binning: an array (F64). The binning woe_binning returned.
-%     coef: an array (F32). The logistic regression's coefficient of each feature.
+%     coef: an array (F32). The logistic regression's coefficient of each feature, read on the host.
 %     intercept: The intercept: a number or a one-element array (int|float|list|tuple|array, required).
 %     scaling_method: 'pdo_odds', 'min_max' or None (unscaled) (str|None, default null).
 %     scaling_method_params: {'pdo', 'odds', 'scorecard_points'} for 'pdo_odds' (defaults 20, 50, 600); {'min', 'max'} for 'min_max' (dict|None, default null).

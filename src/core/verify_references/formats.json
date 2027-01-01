@@ -16,6 +16,7 @@
     "lanes": 12
   },
   "lanes": {
+    "estimator:identity.cover2.medimage.read-image": "c56eb86feeb909fe1d32542ef1ef9eb2cbb5022d049e88a12601dd26292a3e5e",
     "function:adapters.medimage.one_hot": "53700f8a44736fd4bed18e20fdba889c5a955b0069afa1daad6c460071a5bc86",
     "function:identity.extras-category-codes.names": "71c43b92ddb1116c9de51c463a2200e75ff1ae05851e9666721cf4023184d60a",
     "function:identity.extras-intersect-names.three": "8162994d91d224dc65f90bf4fa46aa43be152278ca4a359e253ce77127dd55d8",

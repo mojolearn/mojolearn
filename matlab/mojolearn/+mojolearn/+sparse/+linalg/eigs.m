@@ -6,7 +6,7 @@ function varargout = eigs(varargin)
 %     Minv: an array (F32/U32), optional. The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
 %     OPinv: an array (F32/U32), optional. The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
 %     args: an array (F32), optional. With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-%     sigma: an array (F32/F64/C64/C128), optional. Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
+%     sigma: an array (F32/F64/C64/C128), optional. Find the eigenvalues near this number, read on the host. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
 %     M: an array (F32/U32), optional. The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
 %     v0: an array (F32), optional. The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
 %     k: How many are wanted (int, default 6).

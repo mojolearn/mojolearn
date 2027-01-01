@@ -3,8 +3,8 @@ function varargout = binary_hit_or_miss(varargin)
 %   [out] = mojolearn.ndimage.binary_hit_or_miss(input, structure1, structure2, origin1, origin2, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32/U8). The binary image, 1 to 8 dimensions.
-%     structure1: an array (F32), optional. The elements that must lie on the image (None: generate_binary_structure(n, 1)).
-%     structure2: an array (F32), optional. The elements that must lie on the background (None: those structure1 leaves out).
+%     structure1: an array (F32), optional. The elements that must lie on the image (None: generate_binary_structure(n, 1)). Read on the host.
+%     structure2: an array (F32), optional. The elements that must lie on the background (None: those structure1 leaves out). Read on the host.
 %     origin1: structure1's placement, one value or one for each filtered axis (int|tuple|list, default 0).
 %     origin2: structure2's placement (None: origin1) (int|tuple|list|None, default null).
 %     axes: The axes the structure acts over (None: every axis) (int|tuple|list|None, default null).

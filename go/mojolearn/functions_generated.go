@@ -61,6 +61,15 @@ type HessianResult = Outputs
 // GradientCheckResult is Python's GradientCheckResult: the outputs of differentiate.check_gradient by name.
 type GradientCheckResult = Outputs
 
+// PropagateResult is Python's PropagateResult: the outputs of differentiate.propagate by name.
+type PropagateResult = Outputs
+
+// SparseJacobianResult is Python's SparseJacobianResult: the outputs of differentiate.sparse_jacobian by name.
+type SparseJacobianResult = Outputs
+
+// PrecisionPlan is Python's PrecisionPlan: the outputs of differentiate.precision_plan by name.
+type PrecisionPlan = Outputs
+
 // Mesh is Python's Mesh: the outputs of fem.create_interval by name.
 type Mesh = Outputs
 
@@ -72,6 +81,9 @@ type ClusterNode = Outputs
 
 // OdeResult is Python's OdeResult: the outputs of integrate.solve_ivp by name.
 type OdeResult = Outputs
+
+// SensitivityResult is Python's SensitivityResult: the outputs of integrate.forward_sensitivity by name.
+type SensitivityResult = Outputs
 
 // CubatureResult is Python's CubatureResult: the outputs of integrate.cubature by name.
 type CubatureResult = Outputs
@@ -117,6 +129,9 @@ type BracketRootResult = Outputs
 
 // BracketMinimumResult is Python's BracketMinimumResult: the outputs of optimize.elementwise.bracket_minimum by name.
 type BracketMinimumResult = Outputs
+
+// RobustResult is Python's RobustResult: the outputs of optimize.minimize_robust by name.
+type RobustResult = Outputs
 
 // RootResults is Python's RootResults: the outputs of optimize.root_scalar by name.
 type RootResults = Outputs
@@ -305,6 +320,32 @@ var fnCausalPerfectUpliftCurve = &function{path: "causal.perfect_uplift_curve"}
 var fnCausalPerfectQiniCurve = &function{path: "causal.perfect_qini_curve"}
 var fnCausalUpliftAucScore = &function{path: "causal.uplift_auc_score"}
 var fnCausalQiniAucScore = &function{path: "causal.qini_auc_score"}
+var fnCausalIv2slsFit = &function{path: "causal.iv2sls_fit"}
+var fnCausalIvlimlFit = &function{path: "causal.ivliml_fit"}
+var fnCausalIvgmmFit = &function{path: "causal.ivgmm_fit"}
+var fnCausalDid2x2 = &function{path: "causal.did_2x2"}
+var fnCausalPanelOlsFit = &function{path: "causal.panel_ols_fit"}
+var fnCausalDemean = &function{path: "causal.demean"}
+var fnCausalEventStudy = &function{path: "causal.event_study"}
+var fnCausalAttGt = &function{path: "causal.att_gt"}
+var fnCausalSyntheticControl = &function{path: "causal.synthetic_control"}
+var fnCausalSyntheticDid = &function{path: "causal.synthetic_did"}
+var fnCausalDmlNew = &function{path: "causal.dml_new"}
+var fnCausalLinearDmlFit = &function{path: "causal.linear_dml_fit"}
+var fnCausalSparseLinearDmlFit = &function{path: "causal.sparse_linear_dml_fit"}
+var fnCausalLinearDmlResiduals = &function{path: "causal.linear_dml_residuals"}
+var fnCausalLinearDmlEffect = &function{path: "causal.linear_dml_effect"}
+var fnCausalLinearDmlEffectInterval = &function{path: "causal.linear_dml_effect_interval"}
+var fnCausalLinearDmlAte = &function{path: "causal.linear_dml_ate"}
+var fnCausalLinearDmlAteInterval = &function{path: "causal.linear_dml_ate_interval"}
+var fnCausalLinearDmlConstMarginalEffect = &function{path: "causal.linear_dml_const_marginal_effect"}
+var fnCausalCausalForestFit = &function{path: "causal.causal_forest_fit"}
+var fnCausalCausalForestEffect = &function{path: "causal.causal_forest_effect"}
+var fnCausalCausalForestEffectInterval = &function{path: "causal.causal_forest_effect_interval"}
+var fnCausalCausalForestAte = &function{path: "causal.causal_forest_ate"}
+var fnCausalCausalForestConstMarginalEffect = &function{path: "causal.causal_forest_const_marginal_effect"}
+var fnCausalCausalForestApply = &function{path: "causal.causal_forest_apply"}
+var fnCausalCausalForestRows = &function{path: "causal.causal_forest_rows"}
 var fnCdeNaturalCubicCoeffs = &function{path: "cde.natural_cubic_coeffs"}
 var fnCdeHermiteCubicCoefficientsWithBackwardDifferences = &function{path: "cde.hermite_cubic_coefficients_with_backward_differences"}
 var fnCdeLinearInterpolationCoeffs = &function{path: "cde.linear_interpolation_coeffs"}
@@ -479,6 +520,11 @@ var fnDifferentiateJacobian = &function{path: "differentiate.jacobian", numbers:
 var fnDifferentiateHessian = &function{path: "differentiate.hessian", numbers: []string{"initial_step"}}
 var fnDifferentiateCheckGradient = &function{path: "differentiate.check_gradient", numbers: []string{"initial_step", "step_direction"}}
 var fnDifferentiateDifferenceVjp = &function{path: "differentiate.difference_vjp", numbers: []string{"initial_step"}}
+var fnDifferentiatePropagate = &function{path: "differentiate.propagate"}
+var fnDifferentiateGroupColumns = &function{path: "differentiate.group_columns"}
+var fnDifferentiateSparseJacobian = &function{path: "differentiate.sparse_jacobian"}
+var fnDifferentiatePrecisionPlan = &function{path: "differentiate.precision_plan"}
+var fnDifferentiateHoldFormats = &function{path: "differentiate.hold_formats"}
 var fnDmdDmdNew = &function{path: "dmd.dmd_new"}
 var fnDmdDmdFit = &function{path: "dmd.dmd_fit"}
 var fnDmdFbdmdFit = &function{path: "dmd.fbdmd_fit"}
@@ -683,6 +729,7 @@ var fnIntegrateCumulativeSimpson = &function{path: "integrate.cumulative_simpson
 var fnIntegrateRomb = &function{path: "integrate.romb"}
 var fnIntegrateSimpson = &function{path: "integrate.simpson"}
 var fnIntegrateSolveIvp = &function{path: "integrate.solve_ivp", forms: []outputForm{{name: "t", nested: true}, {name: "y", nested: true}, {name: "t_events", nested: true}, {name: "y_events", nested: true}}}
+var fnIntegrateForwardSensitivity = &function{path: "integrate.forward_sensitivity", forms: []outputForm{{name: "t_events", nested: true}, {name: "y_events", nested: true}, {name: "dt_events", nested: true}, {name: "dy_events", nested: true}}}
 var fnIntegrateOdeint = &function{path: "integrate.odeint", forms: []outputForm{{name: "infodict", nested: true}}}
 var fnIntegrateOdeSolutionEvaluate = &function{path: "integrate.ode_solution_evaluate"}
 var fnIntegrateOdeSolutionEnds = &function{path: "integrate.ode_solution_ends"}
@@ -1419,6 +1466,7 @@ var fnOptimizeQuasiNewtonDot = &function{path: "optimize.quasi_newton_dot"}
 var fnOptimizeQuasiNewtonMatrix = &function{path: "optimize.quasi_newton_matrix"}
 var fnOptimizeLbfgsInverseProduct = &function{path: "optimize.lbfgs_inverse_product"}
 var fnOptimizeLbfgsInverseDense = &function{path: "optimize.lbfgs_inverse_dense"}
+var fnOptimizeMinimizeRobust = &function{path: "optimize.minimize_robust"}
 var fnOptimizeRoot = &function{path: "optimize.root"}
 var fnOptimizeFsolve = &function{path: "optimize.fsolve"}
 var fnOptimizeFixedPoint = &function{path: "optimize.fixed_point"}
@@ -2020,6 +2068,7 @@ var fnSparseLinalgOperatorAdjoint = &function{path: "sparse.linalg.operator_adjo
 var fnSparseLinalgOperatorApply = &function{path: "sparse.linalg.operator_apply"}
 var fnSparseLinalgOperatorApplyAdjoint = &function{path: "sparse.linalg.operator_apply_adjoint"}
 var fnSparseLinalgOperatorArgsGradient = &function{path: "sparse.linalg.operator_args_gradient"}
+var fnSparseLinalgOperatorJacobian = &function{path: "sparse.linalg.operator_jacobian"}
 var fnSparseLinalgCg = &function{path: "sparse.linalg.cg"}
 var fnSparseLinalgBicgstab = &function{path: "sparse.linalg.bicgstab"}
 var fnSparseLinalgGmres = &function{path: "sparse.linalg.gmres"}
@@ -5445,6 +5494,55 @@ var fnTreeExportText = &function{path: "tree.export_text"}
 var fnTreeExportGraphviz = &function{path: "tree.export_graphviz"}
 var fnKpssTest = &function{path: "kpss_test"}
 var fnSelectD = &function{path: "select_d"}
+var fnTsmlDtw = &function{path: "tsml.dtw"}
+var fnTsmlDtwPath = &function{path: "tsml.dtw_path"}
+var fnTsmlCdistDtw = &function{path: "tsml.cdist_dtw"}
+var fnTsmlLbEnvelope = &function{path: "tsml.lb_envelope"}
+var fnTsmlLbKeogh = &function{path: "tsml.lb_keogh"}
+var fnTsmlLbKeoghVjp = &function{path: "tsml.lb_keogh_vjp"}
+var fnTsmlSoftDtw = &function{path: "tsml.soft_dtw"}
+var fnTsmlSoftDtwAlignment = &function{path: "tsml.soft_dtw_alignment"}
+var fnTsmlCdistSoftDtw = &function{path: "tsml.cdist_soft_dtw"}
+var fnTsmlCdistSoftDtwNormalized = &function{path: "tsml.cdist_soft_dtw_normalized"}
+var fnTsmlGak = &function{path: "tsml.gak"}
+var fnTsmlCdistGak = &function{path: "tsml.cdist_gak"}
+var fnTsmlCdistVjp = &function{path: "tsml.cdist_vjp"}
+var fnTsmlEuclideanBarycenter = &function{path: "tsml.euclidean_barycenter"}
+var fnTsmlDtwBarycenterAveraging = &function{path: "tsml.dtw_barycenter_averaging"}
+var fnTsmlSoftdtwBarycenter = &function{path: "tsml.softdtw_barycenter"}
+var fnTsmlDtwBarycenterVjp = &function{path: "tsml.dtw_barycenter_vjp"}
+var fnTsmlSoftdtwBarycenterVjp = &function{path: "tsml.softdtw_barycenter_vjp"}
+var fnTsmlTimeSeriesKmeansFit = &function{path: "tsml.time_series_kmeans_fit"}
+var fnTsmlTimeSeriesKmeansPredict = &function{path: "tsml.time_series_kmeans_predict"}
+var fnTsmlTimeSeriesKmeansTransform = &function{path: "tsml.time_series_kmeans_transform"}
+var fnTsmlKneighborsTimeSeriesFit = &function{path: "tsml.kneighbors_time_series_fit"}
+var fnTsmlKneighborsTimeSeriesPredict = &function{path: "tsml.kneighbors_time_series_predict"}
+var fnTsmlKneighborsTimeSeriesPredictProba = &function{path: "tsml.kneighbors_time_series_predict_proba"}
+var fnTsmlKneighborsTimeSeriesKneighbors = &function{path: "tsml.kneighbors_time_series_kneighbors"}
+var fnTsmlTimeSeriesScalerMeanVariance = &function{path: "tsml.time_series_scaler_mean_variance"}
+var fnTsmlTimeSeriesScalerMinMax = &function{path: "tsml.time_series_scaler_min_max"}
+var fnTsmlTimeSeriesResampler = &function{path: "tsml.time_series_resampler"}
+var fnTsmlRocketFit = &function{path: "tsml.rocket_fit"}
+var fnTsmlRocketTransform = &function{path: "tsml.rocket_transform"}
+var fnTsmlRocketVjp = &function{path: "tsml.rocket_vjp"}
+var fnTsmlMiniRocketFit = &function{path: "tsml.mini_rocket_fit"}
+var fnTsmlMiniRocketFitVjp = &function{path: "tsml.mini_rocket_fit_vjp"}
+var fnTsmlMiniRocketTransform = &function{path: "tsml.mini_rocket_transform"}
+var fnTsmlMultiRocketFit = &function{path: "tsml.multi_rocket_fit"}
+var fnTsmlMultiRocketTransform = &function{path: "tsml.multi_rocket_transform"}
+var fnTsmlMultiRocketVjp = &function{path: "tsml.multi_rocket_vjp"}
+var fnTsmlShapeletTransform = &function{path: "tsml.shapelet_transform"}
+var fnTsmlShapeletVjp = &function{path: "tsml.shapelet_vjp"}
+var fnTsmlLearningShapeletsFit = &function{path: "tsml.learning_shapelets_fit"}
+var fnTsmlLearningShapeletsPredict = &function{path: "tsml.learning_shapelets_predict"}
+var fnTsmlLearningShapeletsPredictProba = &function{path: "tsml.learning_shapelets_predict_proba"}
+var fnTsmlStump = &function{path: "tsml.stump"}
+var fnTsmlMass = &function{path: "tsml.mass"}
+var fnTsmlMotifs = &function{path: "tsml.motifs"}
+var fnTsmlDiscords = &function{path: "tsml.discords"}
+var fnTsmlAllc = &function{path: "tsml.allc"}
+var fnTsmlAtsc = &function{path: "tsml.atsc"}
+var fnTsmlSnippets = &function{path: "tsml.snippets"}
 var fnUtilsGenBatches = &function{path: "utils.gen_batches"}
 var fnUtilsGenEvenSlices = &function{path: "utils.gen_even_slices"}
 var fnUtilsComputeClassWeight = &function{path: "utils.compute_class_weight"}
@@ -7302,7 +7400,7 @@ func BanditsEstimatePolicyValue(reward Array, action Array, actionDist Array, ps
 // BanditsEstimatePolicyValueEstimator sets estimator: 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is. One of 'ips', 'snips', 'dm', 'dr'. Default: 'ips'.
 func BanditsEstimatePolicyValueEstimator(v string) Option { return With("estimator", Str(v)) }
 
-// BanditsEstimatePolicyValueLambda sets lambda_: The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound. Default: None.
+// BanditsEstimatePolicyValueLambda sets lambda_: The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_. Default: None.
 func BanditsEstimatePolicyValueLambda(v float64) Option { return With("lambda_", Float(v)) }
 
 // BanditsEstimatePolicyValueLambdaNone sets lambda_ to None.
@@ -7341,7 +7439,7 @@ func BanditsEstimatePolicyValueVjp(reward Array, action Array, actionDist Array,
 // BanditsEstimatePolicyValueVjpEstimator sets estimator: 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is. One of 'ips', 'snips', 'dm', 'dr'. Default: 'ips'.
 func BanditsEstimatePolicyValueVjpEstimator(v string) Option { return With("estimator", Str(v)) }
 
-// BanditsEstimatePolicyValueVjpLambda sets lambda_: The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound. Default: None.
+// BanditsEstimatePolicyValueVjpLambda sets lambda_: The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_. Default: None.
 func BanditsEstimatePolicyValueVjpLambda(v float64) Option { return With("lambda_", Float(v)) }
 
 // BanditsEstimatePolicyValueVjpLambdaNone sets lambda_ to None.
@@ -8187,7 +8285,7 @@ func SurvivalAddCovariateToTimelineCumulativeSumPrefix(v string) Option {
 // SurvivalAddCovariateToTimelineDelay sets delay: Each change takes effect this long after its time. Default: 0.0.
 func SurvivalAddCovariateToTimelineDelay(v float64) Option { return With("delay", Float(v)) }
 
-// SurvivalAddCovariateToTimelineCvCols sets cv_cols, an array (F64): The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column.
+// SurvivalAddCovariateToTimelineCvCols sets cv_cols, an array (F64): The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column. Read on the host.
 func SurvivalAddCovariateToTimelineCvCols(a Array) Option { return withArray("cv_cols", a) }
 
 // SurvivalSchoenfeldResiduals is survival.schoenfeld_residuals: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
@@ -8305,8 +8403,9 @@ func SurvivalConcordanceIndexTimeVarying(start Array, stop Array, event Array, p
 //   - durations: Time of the event or of censoring of each subject.
 //   - event_observed: 1 when the event was observed, 0 when censored; None: every event observed.
 //   - alphas: The penalty strengths to fit, in this order (warm-started from each other); None: the
-//     grid from alpha_max.
-//   - penalty_factor: Each covariate's multiplier of alpha (0: unpenalized); None: all 1.
+//     grid from alpha_max. Read on the host.
+//   - penalty_factor: Each covariate's multiplier of alpha (0: unpenalized), read on the host;
+//     None: all 1.
 //   - weights: Positive weight of each subject.
 //   - strata: Stratum label of each subject (a baseline per stratum).
 //   - entry: Left truncation: each subject is at risk on (entry, duration].
@@ -8899,6 +8998,401 @@ func CausalQiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalQiniAucScoreDeviceNone sets device to None.
 func CausalQiniAucScoreDeviceNone() Option { return With("device", None()) }
+
+// CausalDid2x2 is causal.did_2x2: The two by two difference in differences: how much more y changed from before to after in the treated group than in the other, as the coefficient of treated times post in the least squares of y on a constant, treated, post and their product, with further columns where exog is given. Returns att, its std_error and two-sided pvalue, params (constant, treated, post, treated times post, then exog's), cov, resids and df_resid. att and params carry gradients to y and exog. Raises ValueError for a mark that is not 0 or 1, or a group without rows before or after. Raises ValueError for four rows or fewer. Example: y = [0, 2, 2, 3, 7], treated = [0, 0, 0, 1, 1] and post = [0, 0, 1, 0, 1] has att (7 - 3) - (2 - 1) = 3.
+// Its arrays: y (F32); treated (F32); post (F32); exog (F32, nil: not given); weights (F32, nil: not given); clusters (F32, nil: not given).
+// Its options: CausalDid2x2CovType, CausalDid2x2Debiased, CausalDid2x2GroupDebias, CausalDid2x2Device.
+// It returns the function's outputs by name: att (data), std_error (data), pvalue (data), params (data), cov (data), resids (data), df_resid (data).
+//
+// Arrays:
+//   - y: The outcome of each row, (n,).
+//   - treated: 1 for the rows of the treated group, 0 for the others, (n,).
+//   - post: 1 for the rows after the treatment, 0 for those before, (n,).
+//   - exog: Further columns, (n,) or (n, p).
+//   - weights: A positive weight a row, (n,).
+//   - clusters: With cov_type = 'clustered': a number a row, (n,).
+//
+// Outputs:
+//   - att: The effect on the treated.
+//   - std_error: Its standard error.
+//   - pvalue: Its two-sided p-value.
+//   - params: The coefficients, (4 + p,).
+//   - cov: Their covariance.
+//   - resids: The residuals, (n,).
+//   - df_resid: The rows less the coefficients.
+func CausalDid2x2(y Array, treated Array, post Array, exog Array, weights Array, clusters Array, opts ...Option) (Outputs, error) {
+	return fnCausalDid2x2.call([]fnArray{{"y", y, rankAsGiven}, {"treated", treated, rankAsGiven}, {"post", post, rankAsGiven}, {"exog", exog, rankAsGiven}, {"weights", weights, rankAsGiven}, {"clusters", clusters, rankAsGiven}}, opts)
+}
+
+// CausalDid2x2CovType sets cov_type: The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'robust'.
+func CausalDid2x2CovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalDid2x2Debiased sets debiased: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one. Default: False.
+func CausalDid2x2Debiased(v bool) Option { return With("debiased", Bool(v)) }
+
+// CausalDid2x2GroupDebias sets group_debias: With clusters: multiply the covariance by G / (G - 1), G their number. Default: False.
+func CausalDid2x2GroupDebias(v bool) Option { return With("group_debias", Bool(v)) }
+
+// CausalDid2x2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalDid2x2Device(v string) Option { return With("device", Str(v)) }
+
+// CausalDid2x2DeviceNone sets device to None.
+func CausalDid2x2DeviceNone() Option { return With("device", None()) }
+
+// CausalDemean is causal.demean: Columns of a panel less the effects of its entities, of its times, or of both, what linearmodels' PanelData.demean('entity'), 'time' or 'both' answers: the residuals of x on a column of 0 and 1 for each of them. Of a panel with missing rows it is exact too. Least squares of demeaned columns is panel_ols_fit's. Returns demeaned, of x's shape, with gradients to x. Raises ValueError where the times cannot be told from the entities. Example: x = [1, 3, 5, 9] of entity [0, 0, 1, 1] gives [-1, 1, -2, 2], and with time [0, 1, 0, 1] too [0.5, -0.5, -0.5, 0.5].
+// Its arrays: x (F32); entity (F32, nil: not given); time (F32, nil: not given).
+// Its options: CausalDemeanDevice.
+// It returns the function's outputs by name: demeaned (data).
+//
+// Arrays:
+//   - x: The columns, (n,) or (n, k).
+//   - entity: The number of each row's entity, (n,); None: no effect of the entities.
+//   - time: The number of each row's time, (n,); None: no effect of the times.
+//
+// Outputs:
+//   - demeaned: x without the effects, of its shape.
+func CausalDemean(x Array, entity Array, time Array, opts ...Option) (Outputs, error) {
+	return fnCausalDemean.call([]fnArray{{"x", x, rankAsGiven}, {"entity", entity, rankAsGiven}, {"time", time, rankAsGiven}}, opts)
+}
+
+// CausalDemeanDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalDemeanDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalDemeanDeviceNone sets device to None.
+func CausalDemeanDeviceNone() Option { return With("device", None()) }
+
+// CausalEventStudy is causal.event_study: The event study of a treatment that begins at a time of each entity's own: panel least squares with effects of the entities and of the times and a coefficient for each time relative to the treatment but reference. Those before the treatment should be 0 where the groups move alike, and pretrend_stat tests that they are, all together. Returns panel_ols_fit's answers, relative_times, whose coefficient each of params is, and pretrend_stat with its pvalue and degrees of freedom: Wald's, chi-squared, or as an F with debiased = True. params carries gradients to y. Where entities are treated at different times and the effect differs between them a coefficient mixes them; att_gt does not. Raises ValueError where no row has the reference, or the coefficients cannot be told from the effects. Example: two entities treated at time 2 and two never, at the times 1 to 3, have the relative_times 0 and 1 beside the reference -1, and pretrend_df is 0: there is no other time before the treatment.
+// Its arrays: y (F32); entity (F32); time (F32); cohort (F32); weights (F32, nil: not given); clusters (F32, nil: not given).
+// Its options: CausalEventStudyLeads, CausalEventStudyLags, CausalEventStudyReference, CausalEventStudyNeverTreated, CausalEventStudyCovType, CausalEventStudyDebiased, CausalEventStudyAutoDf, CausalEventStudyCountEffects, CausalEventStudyClusterEntity, CausalEventStudyClusterTime, CausalEventStudyGroupDebias, CausalEventStudyDevice.
+// It returns the function's outputs by name: params (data), cov (data), std_errors (data), tstats (data), pvalues (data), resids (data), s2 (data), rsquared (data), df_resid (data), relative_times (data), pretrend_stat (data), pretrend_pvalue (data), pretrend_df (data).
+//
+// Arrays:
+//   - y: The outcome of each row, (n,).
+//   - entity: The number of each row's entity, (n,).
+//   - time: The time of each row, a whole number, (n,).
+//   - cohort: The time each row's entity was treated first, or never_treated, (n,).
+//   - weights: A positive weight a row, (n,).
+//   - clusters: With cov_type = 'clustered': a number a row, (n,). None: the entities.
+//
+// Outputs:
+//   - params: The effect at each relative time, (k,).
+//   - cov: Their covariance, (k, k).
+//   - std_errors: Their standard errors, (k,).
+//   - tstats: Each effect over its standard error, (k,).
+//   - pvalues: The two-sided p-values, (k,).
+//   - resids: The residuals, (n,).
+//   - s2: The variance of the error.
+//   - rsquared: The part of what the effects leave that the coefficients explain.
+//   - df_resid: The rows less the coefficients and the effects.
+//   - relative_times: The relative time of each coefficient, ascending, (k,).
+//   - pretrend_stat: Wald's statistic of the coefficients before the treatment; NaN where there are
+//     none.
+//   - pretrend_pvalue: Its p-value.
+//   - pretrend_df: How many coefficients it tests.
+func CausalEventStudy(y Array, entity Array, time Array, cohort Array, weights Array, clusters Array, opts ...Option) (Outputs, error) {
+	return fnCausalEventStudy.call([]fnArray{{"y", y, rankAsGiven}, {"entity", entity, rankAsGiven}, {"time", time, rankAsGiven}, {"cohort", cohort, rankAsGiven}, {"weights", weights, rankAsGiven}, {"clusters", clusters, rankAsGiven}}, opts)
+}
+
+// CausalEventStudyLeads sets leads: How many times before the treatment have a coefficient of their own; the first of them stands for all earlier ones too. None: every one there is. Default: None.
+func CausalEventStudyLeads(v int64) Option { return With("leads", Int(v)) }
+
+// CausalEventStudyLeadsNone sets leads to None.
+func CausalEventStudyLeadsNone() Option { return With("leads", None()) }
+
+// CausalEventStudyLags sets lags: How many times after the one of the treatment have a coefficient of their own; the last of them stands for all later ones too. None: every one there is. Default: None.
+func CausalEventStudyLags(v int64) Option { return With("lags", Int(v)) }
+
+// CausalEventStudyLagsNone sets lags to None.
+func CausalEventStudyLagsNone() Option { return With("lags", None()) }
+
+// CausalEventStudyReference sets reference: The relative time whose effect is taken to be 0: the others are measured from it. Default: -1.
+func CausalEventStudyReference(v int64) Option { return With("reference", Int(v)) }
+
+// CausalEventStudyNeverTreated sets never_treated: The number that stands in cohort for an entity that is never treated. Default: 0.0.
+func CausalEventStudyNeverTreated(v float64) Option { return With("never_treated", Float(v)) }
+
+// CausalEventStudyCovType sets cov_type: The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'clustered'.
+func CausalEventStudyCovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalEventStudyDebiased sets debiased: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one. Default: True.
+func CausalEventStudyDebiased(v bool) Option { return With("debiased", Bool(v)) }
+
+// CausalEventStudyAutoDf sets auto_df: Let the covariance decide whether the effects cost degrees of freedom: they do, unless the one kind of effects is also what the rows are clustered by. False: count_effects decides. Default: True.
+func CausalEventStudyAutoDf(v bool) Option { return With("auto_df", Bool(v)) }
+
+// CausalEventStudyCountEffects sets count_effects: With auto_df = False: whether the effects cost degrees of freedom. Default: True.
+func CausalEventStudyCountEffects(v bool) Option { return With("count_effects", Bool(v)) }
+
+// CausalEventStudyClusterEntity sets cluster_entity: With cov_type = 'clustered': a cluster is an entity. Together with cluster_time: both at once. Not read where clusters is given. Default: False.
+func CausalEventStudyClusterEntity(v bool) Option { return With("cluster_entity", Bool(v)) }
+
+// CausalEventStudyClusterTime sets cluster_time: With cov_type = 'clustered': a cluster is a time. Not read where clusters is given. Default: False.
+func CausalEventStudyClusterTime(v bool) Option { return With("cluster_time", Bool(v)) }
+
+// CausalEventStudyGroupDebias sets group_debias: With clusters: multiply the covariance by G / (G - 1), G their number. Default: False.
+func CausalEventStudyGroupDebias(v bool) Option { return With("group_debias", Bool(v)) }
+
+// CausalEventStudyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalEventStudyDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalEventStudyDeviceNone sets device to None.
+func CausalEventStudyDeviceNone() Option { return With("device", None()) }
+
+// CausalAttGt is causal.att_gt: The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y without covariates and with anticipation = 0. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).
+// Its arrays: y (F32); entity (F32); time (F32); cohort (F32); covariates (F32, nil: not given).
+// Its options: CausalAttGtNeverTreated, CausalAttGtControlGroup, CausalAttGtBasePeriod, CausalAttGtAnticipation, CausalAttGtEstMethod, CausalAttGtDevice.
+// It returns the function's outputs by name: group (data), time (data), att (data), std_errors (data), pvalues (data), overall_att (data), overall_std_error (data), event_names (data), event_att (data), event_std_errors (data), group_names (data), group_att (data), group_std_errors (data), calendar_names (data), calendar_att (data), calendar_std_errors (data).
+//
+// Arrays:
+//   - y: The outcome of each row, (n,).
+//   - entity: The number of each row's entity, (n,); each has a row at every time.
+//   - time: The time of each row, (n,).
+//   - cohort: The time each row's entity was treated first, or never_treated, (n,).
+//   - covariates: What an entity's outcome may move with, (n,) or (n, k); a cell reads them at its
+//     base time. None: no covariates.
+//
+// Outputs:
+//   - group: The cohort of each cell, (c,).
+//   - time: Its time, (c,).
+//   - att: Its effect, (c,).
+//   - std_errors: Its standard error, (c,).
+//   - pvalues: Its two-sided p-value, (c,).
+//   - overall_att: The average of the cells from the treatment on.
+//   - overall_std_error: Its standard error.
+//   - event_names: The times since the treatment, ascending.
+//   - event_att: The average effect at each.
+//   - event_std_errors: Their standard errors.
+//   - group_names: The cohorts, ascending.
+//   - group_att: The average effect on each.
+//   - group_std_errors: Their standard errors.
+//   - calendar_names: The times, ascending.
+//   - calendar_att: The average effect at each.
+//   - calendar_std_errors: Their standard errors.
+func CausalAttGt(y Array, entity Array, time Array, cohort Array, covariates Array, opts ...Option) (Outputs, error) {
+	return fnCausalAttGt.call([]fnArray{{"y", y, rankAsGiven}, {"entity", entity, rankAsGiven}, {"time", time, rankAsGiven}, {"cohort", cohort, rankAsGiven}, {"covariates", covariates, rankAsGiven}}, opts)
+}
+
+// CausalAttGtNeverTreated sets never_treated: The number that stands in cohort for an entity that is never treated. Default: 0.0.
+func CausalAttGtNeverTreated(v float64) Option { return With("never_treated", Float(v)) }
+
+// CausalAttGtControlGroup sets control_group: Whom a cohort is compared with: the entities never treated, or also those whose treatment is still to come. One of 'never_treated', 'not_yet_treated'. Default: 'never_treated'.
+func CausalAttGtControlGroup(v string) Option { return With("control_group", Str(v)) }
+
+// CausalAttGtBasePeriod sets base_period: What a time before the treatment is compared with: the time just before it ('varying'), or the last one before the treatment ('universal'), as every later time is. One of 'varying', 'universal'. Default: 'varying'.
+func CausalAttGtBasePeriod(v string) Option { return With("base_period", Str(v)) }
+
+// CausalAttGtAnticipation sets anticipation: How many times before it a treatment may already have an effect. Default: 0.
+func CausalAttGtAnticipation(v int64) Option { return With("anticipation", Int(v)) }
+
+// CausalAttGtEstMethod sets est_method: How covariates are taken into account: 'reg' by a regression of the controls' changes, 'ipw' by weighting the controls with their odds of being of the cohort, 'dr' by both, which is right where either of the two models is. Without covariates the three are one. One of 'dr', 'ipw', 'reg'. Default: 'dr'.
+func CausalAttGtEstMethod(v string) Option { return With("est_method", Str(v)) }
+
+// CausalAttGtDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalAttGtDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalAttGtDeviceNone sets device to None.
+func CausalAttGtDeviceNone() Option { return With("device", None()) }
+
+// CausalSyntheticControl is causal.synthetic_control: Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and ridge = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
+// Its arrays: y1 (F32); y0 (F32); x1 (F32, nil: not given); x0 (F32, nil: not given).
+// Its options: CausalSyntheticControlNPre, CausalSyntheticControlV, CausalSyntheticControlRidge, CausalSyntheticControlPlacebo, CausalSyntheticControlMspeThreshold, CausalSyntheticControlPlaceboTime, CausalSyntheticControlDevice.
+// It returns the function's outputs by name: weights (data), synthetic (data), gap (data), att (data), rmspe_pre (data), rmspe_post (data), pvalue (data), placebo_gaps (data), predictor_weights (data), time_placebo_gap (data), time_placebo_att (data).
+//
+// Arrays:
+//   - Y1: The treated unit's outcome at each time, (T,); of several treated units, (T, M), their
+//     mean is taken.
+//   - Y0: The donors' outcomes, (T, J), a column a donor.
+//   - X1: The treated unit's predictors, (P,) or (P, M). None: its outcomes before the treatment.
+//   - X0: The donors' predictors, (P, J).
+//
+// Outputs:
+//   - weights: The donors' weights, (J,).
+//   - synthetic: The donors' weighted mean at each time, (T,).
+//   - gap: Y1 less it, (T,).
+//   - att: The mean gap after the treatment.
+//   - rmspe_pre: The root mean squared gap before the treatment.
+//   - rmspe_post: The root mean squared gap after it.
+//   - pvalue: The placebos' p-value; NaN without them.
+//   - placebo_gaps: Each donor's gap as the treated unit, (T, J); (T, 0) without placebos.
+//   - predictor_weights: The importance of each predictor, adding to 1, (P,).
+//   - time_placebo_gap: The gap of the fit of placebo_time at each time before the treatment,
+//     (n_pre,); (0,) without one.
+//   - time_placebo_att: Its mean from placebo_time on; NaN without one.
+func CausalSyntheticControl(y1 Array, y0 Array, x1 Array, x0 Array, opts ...Option) (Outputs, error) {
+	return fnCausalSyntheticControl.call([]fnArray{{"Y1", y1, rankAsGiven}, {"Y0", y0, rankAsGiven}, {"X1", x1, rankAsGiven}, {"X0", x0, rankAsGiven}}, opts)
+}
+
+// CausalSyntheticControlNPre sets n_pre: How many of the times, the first ones, lie before the treatment. Required.
+func CausalSyntheticControlNPre(v int64) Option { return With("n_pre", Int(v)) }
+
+// CausalSyntheticControlV sets V (str|array|list: give a Value, such as Int, Float, Str, Dict or None): The importance of each predictor: 'equal', 'inverse_variance' (one over its variance over the units), 'search' (the importance whose weights follow the treated unit's outcomes before the treatment best, found by steps from a fixed start; each placebo has its own) or a number of at least 0 for each. One of 'equal', 'inverse_variance', 'search'. Default: 'equal'.
+func CausalSyntheticControlV(v Value) Option { return With("V", v) }
+
+// CausalSyntheticControlRidge sets ridge: Above 0: the augmented synthetic control, whose ridge regression of this penalty takes off what the weights leave; weights may then be negative. Default: 0.0.
+func CausalSyntheticControlRidge(v float64) Option { return With("ridge", Float(v)) }
+
+// CausalSyntheticControlPlacebo sets placebo: Take every donor for the treated unit in its turn, for placebo_gaps and pvalue. Default: True.
+func CausalSyntheticControlPlacebo(v bool) Option { return With("placebo", Bool(v)) }
+
+// CausalSyntheticControlMspeThreshold sets mspe_threshold: Leave a placebo out of the p-value whose mean squared gap before the treatment is more than this many times the treated unit's. None: none is left out. Default: None.
+func CausalSyntheticControlMspeThreshold(v float64) Option {
+	return With("mspe_threshold", Float(v))
+}
+
+// CausalSyntheticControlMspeThresholdNone sets mspe_threshold to None.
+func CausalSyntheticControlMspeThresholdNone() Option { return With("mspe_threshold", None()) }
+
+// CausalSyntheticControlPlaceboTime sets placebo_time: Fit once more, of the times before the treatment alone, as if the treatment had come after this many of them: a placebo in time, for time_placebo_gap and time_placebo_att. None: no such fit. Default: None.
+func CausalSyntheticControlPlaceboTime(v int64) Option { return With("placebo_time", Int(v)) }
+
+// CausalSyntheticControlPlaceboTimeNone sets placebo_time to None.
+func CausalSyntheticControlPlaceboTimeNone() Option { return With("placebo_time", None()) }
+
+// CausalSyntheticControlDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalSyntheticControlDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalSyntheticControlDeviceNone sets device to None.
+func CausalSyntheticControlDeviceNone() Option { return With("device", None()) }
+
+// CausalSyntheticDid is causal.synthetic_did: Synthetic difference in differences (Arkhangelsky et al. 2021): a difference in differences whose donors are weighted so that they move as the treated units did before the treatment, and whose times before are weighted so that they tell the donors' mean after it. Unlike synthetic control a constant distance between the two does no harm. Returns att, std_error and pvalue (from placebos among the donors, by the normal law), unit_weights (J,), time_weights (n_pre,), gap (T,), the treated units' path less the donors', from its weighted mean before the treatment, and zeta. unit_weights, time_weights and gap carry gradients to Y1 and Y0 where the weights are unique; att, a number on the host, is the mean of gap's last rows. Differences from the R package synthdid: a placebo keeps the time weights of the fit, and every donor is one placebo, none drawn. Raises ValueError for a time split without a time on either side. Example: where the treated unit is one donor plus 5 before the treatment and plus 7 after, with zeta = 0, att is 2.
+// Its arrays: y1 (F32); y0 (F32).
+// Its options: CausalSyntheticDidNPre, CausalSyntheticDidZeta, CausalSyntheticDidInference, CausalSyntheticDidDevice.
+// It returns the function's outputs by name: att (data), std_error (data), pvalue (data), unit_weights (data), time_weights (data), gap (data), zeta (data).
+//
+// Arrays:
+//   - Y1: The treated units' outcomes, (T,) or (T, M).
+//   - Y0: The donors' outcomes, (T, J), a column a donor.
+//
+// Outputs:
+//   - att: The effect on the treated.
+//   - std_error: Its standard error; NaN with inference = False.
+//   - pvalue: Its two-sided p-value.
+//   - unit_weights: The donors' weights, (J,).
+//   - time_weights: The weights of the times before, (n_pre,).
+//   - gap: The difference at each time, (T,), 0 on the weighted average before the treatment.
+//   - zeta: The ridge on the donors' weights.
+func CausalSyntheticDid(y1 Array, y0 Array, opts ...Option) (Outputs, error) {
+	return fnCausalSyntheticDid.call([]fnArray{{"Y1", y1, rankAsGiven}, {"Y0", y0, rankAsGiven}}, opts)
+}
+
+// CausalSyntheticDidNPre sets n_pre: How many of the times, the first ones, lie before the treatment. Required.
+func CausalSyntheticDidNPre(v int64) Option { return With("n_pre", Int(v)) }
+
+// CausalSyntheticDidZeta sets zeta: The ridge on the donors' weights; None: the paper's, (treated units times times after)^(1/4) times the standard deviation of the donors' changes before the treatment. Default: None.
+func CausalSyntheticDidZeta(v float64) Option { return With("zeta", Float(v)) }
+
+// CausalSyntheticDidZetaNone sets zeta to None.
+func CausalSyntheticDidZetaNone() Option { return With("zeta", None()) }
+
+// CausalSyntheticDidInference sets inference: Make a standard error, from placebos: every donor for the treated unit in its turn. Default: True.
+func CausalSyntheticDidInference(v bool) Option { return With("inference", Bool(v)) }
+
+// CausalSyntheticDidDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalSyntheticDidDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalSyntheticDidDeviceNone sets device to None.
+func CausalSyntheticDidDeviceNone() Option { return With("device", None()) }
+
+// CausalLinearDmlResiduals is causal.linear_dml_residuals: What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].
+// Its arrays: y (F32); x (F32, nil: not given); w (F32, nil: not given); sampleWeight (F32, nil: not given); groups (F32, nil: not given).
+// Its options: CausalLinearDmlResidualsCv, CausalLinearDmlResidualsMcIters, CausalLinearDmlResidualsRandomState, CausalLinearDmlResidualsAdjoint, CausalLinearDmlResidualsDevice.
+// It returns the function's outputs by name: residuals (data).
+//
+// Arrays:
+//   - Y: The targets, (n,) or (n, k).
+//   - X: What the models read, (n, p).
+//   - W: What they read beside it, (n, q).
+//   - sample_weight: A positive weight a row, (n,).
+//   - groups: A number a row, (n,): the rows of one group are never in two folds.
+//
+// Outputs:
+//   - residuals: Y less what the models say, of its shape.
+func CausalLinearDmlResiduals(y Array, x Array, w Array, sampleWeight Array, groups Array, opts ...Option) (Outputs, error) {
+	return fnCausalLinearDmlResiduals.call([]fnArray{{"Y", y, rankAsGiven}, {"X", x, rankAsGiven}, {"W", w, rankAsGiven}, {"sample_weight", sampleWeight, rankAsGiven}, {"groups", groups, rankAsGiven}}, opts)
+}
+
+// CausalLinearDmlResidualsCv sets cv: The number of folds: what the models say of a fold comes from models fitted on the others. Default: 2.
+func CausalLinearDmlResidualsCv(v int64) Option { return With("cv", Int(v)) }
+
+// CausalLinearDmlResidualsMcIters sets mc_iters: How many times the folds are cut and the models fitted; what they say is averaged. None is once. Default: None.
+func CausalLinearDmlResidualsMcIters(v int64) Option { return With("mc_iters", Int(v)) }
+
+// CausalLinearDmlResidualsMcItersNone sets mc_iters to None.
+func CausalLinearDmlResidualsMcItersNone() Option { return With("mc_iters", None()) }
+
+// CausalLinearDmlResidualsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func CausalLinearDmlResidualsRandomState(v Value) Option { return With("random_state", v) }
+
+// CausalLinearDmlResidualsAdjoint sets adjoint: Apply the transposed map: what a gradient in the residuals is in Y. Default: False.
+func CausalLinearDmlResidualsAdjoint(v bool) Option { return With("adjoint", Bool(v)) }
+
+// CausalLinearDmlResidualsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalLinearDmlResidualsDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalLinearDmlResidualsDeviceNone sets device to None.
+func CausalLinearDmlResidualsDeviceNone() Option { return With("device", None()) }
+
+// CausalCausalForestApply is causal.causal_forest_apply: The leaf that each row of X reaches in each tree of a causal_forest_fit, numbered over all trees as the rows of moments are, as float32 whole numbers. Returns leaves (m, trees). Two rows that share many leaves are near one another for the forest. Example: one tree that splits column 0 at 0.5, offsets [0, 3], feature [0, -1, -1], threshold [0.5, 0, 0], left [1, -1, -1], sends X = [[0], [1]] to [[1], [2]].
+// Its arrays: x (F32); offsets (F32); feature (F32); threshold (F32); left (F32).
+// Its options: CausalCausalForestApplyDevice.
+// It returns the function's outputs by name: leaves (data).
+//
+// Arrays:
+//   - X: The rows, (m, p).
+//   - offsets: The fit's offsets, read by the host.
+//   - feature: Its feature, read by the host.
+//   - threshold: Its threshold, read by the host.
+//   - left: Its left, read by the host.
+//
+// Outputs:
+//   - leaves: The leaves, (m, trees).
+func CausalCausalForestApply(x Array, offsets Array, feature Array, threshold Array, left Array, opts ...Option) (Outputs, error) {
+	return fnCausalCausalForestApply.call([]fnArray{{"X", x, rankAsGiven}, {"offsets", offsets, rankAsGiven}, {"feature", feature, rankAsGiven}, {"threshold", threshold, rankAsGiven}, {"left", left, rankAsGiven}}, opts)
+}
+
+// CausalCausalForestApplyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalCausalForestApplyDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalCausalForestApplyDeviceNone sets device to None.
+func CausalCausalForestApplyDeviceNone() Option { return With("device", None()) }
+
+// CausalCausalForestRows is causal.causal_forest_rows: The rows of X whose residuals say the leaves' effects in each tree of a causal_forest_fit with the same settings: of an honest forest the half of a tree's draw that did not find its splits. Only how many rows X has is read. Returns rows (n_estimators, r), as float32 whole numbers. Raises ValueError for the settings causal_forest_fit refuses. Example: with max_samples = 1, honest = False and inference = False each tree has every row once, in an order of its own.
+// Its arrays: x (F32).
+// Its options: CausalCausalForestRowsNEstimators, CausalCausalForestRowsMaxSamples, CausalCausalForestRowsHonest, CausalCausalForestRowsInference, CausalCausalForestRowsSubforestSize, CausalCausalForestRowsRandomState, CausalCausalForestRowsDevice.
+// It returns the function's outputs by name: rows (data).
+//
+// Arrays:
+//   - X: The fit's X, (n, p).
+//
+// Outputs:
+//   - rows: The rows, a tree a line, (n_estimators, r).
+func CausalCausalForestRows(x Array, opts ...Option) (Outputs, error) {
+	return fnCausalCausalForestRows.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// CausalCausalForestRowsNEstimators sets n_estimators: The number of trees; with inference = True a multiple of subforest_size, and twice it or more. Default: 100.
+func CausalCausalForestRowsNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+
+// CausalCausalForestRowsMaxSamples sets max_samples: The share of the rows each tree draws, without putting one back; at most 0.5 with inference = True. Default: 0.45.
+func CausalCausalForestRowsMaxSamples(v float64) Option { return With("max_samples", Float(v)) }
+
+// CausalCausalForestRowsHonest sets honest: Find a tree's splits with one half of its rows and its leaves' effects with the other. False: both with all of them. Default: True.
+func CausalCausalForestRowsHonest(v bool) Option { return With("honest", Bool(v)) }
+
+// CausalCausalForestRowsInference sets inference: The fit's inference: its trees are drawn in bags. Default: True.
+func CausalCausalForestRowsInference(v bool) Option { return With("inference", Bool(v)) }
+
+// CausalCausalForestRowsSubforestSize sets subforest_size: How many trees make one bag, which draw from the same half of the rows: the bags' spread is the interval's. Default: 4.
+func CausalCausalForestRowsSubforestSize(v int64) Option { return With("subforest_size", Int(v)) }
+
+// CausalCausalForestRowsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func CausalCausalForestRowsRandomState(v Value) Option { return With("random_state", v) }
+
+// CausalCausalForestRowsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalCausalForestRowsDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalCausalForestRowsDeviceNone sets device to None.
+func CausalCausalForestRowsDeviceNone() Option { return With("device", None()) }
 
 // CdeNaturalCubicCoeffs is cde.natural_cubic_coeffs: The natural cubic spline through a series, as the coefficients of a control path, torchcde's natural_cubic_coeffs(x, t), float32. Piece i, from t[i] to t[i + 1], has four numbers a channel, a, b, 2c and 3d, the four of all channels one behind another: X(s) = a + (b + (2c / 2 + 3d / 3 f) f) f and X'(s) = b + (2c + 3d f) f, f = s - t[i]. The second derivative is 0 at both ends. A missing value (NaN) is no knot: a channel's spline goes through its observed values alone and is read at every time; before the first and after the last observed value it takes that value at the end of the series; a channel with none is 0. The path at a time depends on the whole series: hermite_cubic_coefficients_with_backward_differences and the rectilinear path do not look ahead. Differentiable in x in a recording Session. Example: natural_cubic_coeffs([[0], [1], [0]]) is [[0, 1.5, 0, -1.5], [1, 0, -3, 1.5]].
 // Its arrays: x (F32); t (F64, nil: not given).
@@ -10042,7 +10536,8 @@ func ClusterAffinityPropagationDeviceNone() Option { return With("device", None(
 //
 // Arrays:
 //   - X: The rows to cluster, (n_samples, n_features).
-//   - seeds: The starting points of the shifts, (n_seeds, n_features); None: MeanShift's own seeds.
+//   - seeds: The starting points of the shifts, (n_seeds, n_features), read on the host; None:
+//     MeanShift's own seeds.
 //
 // Outputs:
 //   - cluster_centers: The centers found, (n_clusters, n_features).
@@ -12794,7 +13289,7 @@ func SparseCsgraphBreadthFirstOrderDeviceNone() Option { return With("device", N
 //
 // Arrays:
 //   - csgraph: The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a
-//     CSR matrix (its stored entries are the edges).
+//     CSR matrix (its stored entries are the edges). Read on the host.
 //
 // Outputs:
 //   - node_array: The nodes met, in order (as many as i_start reaches, itself included).
@@ -14645,9 +15140,9 @@ func DecompositionSparseEncodeDeviceNone() Option { return With("device", None()
 // Arrays:
 //   - X: The rows, (n_samples, n_features).
 //   - dict_init: The starting dictionary, (n_components, n_features); None: DictionaryLearning's
-//     own start.
-//   - code_init: The starting code, (n_samples, n_components); None: DictionaryLearning's own
-//     start.
+//     own start. Read on the host.
+//   - code_init: The starting code, (n_samples, n_components), read on the host; None:
+//     DictionaryLearning's own start.
 //
 // Outputs:
 //   - code: The sparse code of the rows, (n_samples, n_components).
@@ -14716,7 +15211,7 @@ func DecompositionDictLearningDeviceNone() Option { return With("device", None()
 // Arrays:
 //   - X: The rows, (n_samples, n_features).
 //   - dict_init: The starting dictionary, (n_components, n_features); None:
-//     MiniBatchDictionaryLearning's own start.
+//     MiniBatchDictionaryLearning's own start. Read on the host.
 //
 // Outputs:
 //   - code: The code of the rows, (n_samples, n_components) (with return_code=True only).
@@ -14806,9 +15301,9 @@ func DecompositionDictLearningOnlineDeviceNone() Option { return With("device", 
 //
 // Arrays:
 //   - X: The non-negative data, (n_samples, n_features).
-//   - W: The starting W, (n_samples, n_components), read with init='custom'.
-//   - H: The starting H, (n_components, n_features), read with init='custom'; with update_H=False
-//     the H that is kept.
+//   - W: The starting W, (n_samples, n_components), read on the host with init='custom'.
+//   - H: The starting H, (n_components, n_features), read on the host with init='custom'; with
+//     update_H=False the H that is kept.
 //
 // Outputs:
 //   - W: W, (n_samples, n_components).
@@ -14885,8 +15380,8 @@ func DecompositionNonNegativeFactorizationDeviceNone() Option { return With("dev
 //
 // Arrays:
 //   - X: The rows, (n_samples, n_features).
-//   - w_init: The starting unmixing matrix, (n_components, n_components); None: drawn from
-//     random_state.
+//   - w_init: The starting unmixing matrix, (n_components, n_components), read on the host; None:
+//     drawn from random_state.
 //
 // Outputs:
 //   - K: The whitening matrix, (n_components, n_features); None without whitening.
@@ -15171,9 +15666,9 @@ func DifferentiateHessianDevice(v string) Option { return With("device", Str(v))
 // DifferentiateHessianDeviceNone sets device to None.
 func DifferentiateHessianDeviceNone() Option { return With("device", None()) }
 
-// DifferentiateCheckGradient is differentiate.check_gradient: The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32; df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
+// DifferentiateCheckGradient is differentiate.check_gradient: The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32 (with mode='forward', by forward sweeps, one a variable); df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
 // Its arrays: x (F64); args (F64, nil: not given).
-// Its options: DifferentiateCheckGradientF, DifferentiateCheckGradientAtol, DifferentiateCheckGradientRtol, DifferentiateCheckGradientTolerances, DifferentiateCheckGradientMaxiter, DifferentiateCheckGradientOrder, DifferentiateCheckGradientInitialStep, DifferentiateCheckGradientStepFactor, DifferentiateCheckGradientStepDirection, DifferentiateCheckGradientNumericMode, DifferentiateCheckGradientDevice, DifferentiateCheckGradientInitialStepArray, DifferentiateCheckGradientStepDirectionArray.
+// Its options: DifferentiateCheckGradientF, DifferentiateCheckGradientAtol, DifferentiateCheckGradientRtol, DifferentiateCheckGradientMode, DifferentiateCheckGradientTolerances, DifferentiateCheckGradientMaxiter, DifferentiateCheckGradientOrder, DifferentiateCheckGradientInitialStep, DifferentiateCheckGradientStepFactor, DifferentiateCheckGradientStepDirection, DifferentiateCheckGradientNumericMode, DifferentiateCheckGradientDevice, DifferentiateCheckGradientInitialStepArray, DifferentiateCheckGradientStepDirectionArray.
 // It returns the function's outputs by name: agrees (data), difference (data), autodiff (data), df (data), error (data), status (data), success (data), nit (data), nfev (data).
 //
 // Arrays:
@@ -15205,6 +15700,9 @@ func DifferentiateCheckGradientAtol(v float64) Option { return With("atol", Floa
 
 // DifferentiateCheckGradientRtol sets rtol: The relative tolerance of agrees: what is allowed besides, as a share of |df|. Default: 0.001.
 func DifferentiateCheckGradientRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// DifferentiateCheckGradientMode sets mode: How autodiff is formed. 'reverse': one reverse sweep a value of the program, the sweep every optimizer runs. 'forward': one forward sweep a variable. For a program that calls functions of the library the forward sweep is the derivative of the reverse one in its seed, so it runs each function's derivative rule through a second differentiation: a check of mode='forward' is a check that a rule can be differentiated again, and it is refused, naming the function, where one cannot. One of 'reverse', 'forward'. Default: 'reverse'.
+func DifferentiateCheckGradientMode(v string) Option { return With("mode", Str(v)) }
 
 // DifferentiateCheckGradientTolerances sets tolerances (dict|None: give a Value, such as Int, Float, Str, Dict or None): atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|. Default: None.
 func DifferentiateCheckGradientTolerances(v Value) Option { return With("tolerances", v) }
@@ -15314,6 +15812,208 @@ func DifferentiateDifferenceVjpDevice(v string) Option { return With("device", S
 
 // DifferentiateDifferenceVjpDeviceNone sets device to None.
 func DifferentiateDifferenceVjpDeviceNone() Option { return With("device", None()) }
+
+// DifferentiatePropagate is differentiate.propagate: The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+// Its arrays: mean (F64); cov (F64); args (F64, nil: not given).
+// Its options: DifferentiatePropagateF, DifferentiatePropagateMethod, DifferentiatePropagateSize, DifferentiatePropagateSeed, DifferentiatePropagateAlpha, DifferentiatePropagateBeta, DifferentiatePropagateKappa, DifferentiatePropagateOrder, DifferentiatePropagateNumericMode, DifferentiatePropagateDevice.
+// It returns the function's outputs by name: mean (data), cov (data), jac (data), deviates (data), coef (data), weights (data).
+//
+// Arrays:
+//   - mean: The uncertain inputs' mean, (n,).
+//   - cov: Their covariance, (n, n); its symmetric part is taken.
+//   - args: Numbers for the inputs of the program after x, in their order.
+//
+// Outputs:
+//   - mean: The answer's mean, (m,).
+//   - cov: Its covariance, (m, m), symmetric.
+//   - jac: 'linear': the program's Jacobian at the mean, (m, n).
+//   - deviates: The other methods: the points' deviates, (points, n).
+//   - coef: 'pce': the expansion's coefficients, (terms, m).
+//   - weights: 'pce': the weight of every point in every coefficient, (terms, points).
+func DifferentiatePropagate(mean Array, cov Array, args Array, opts ...Option) (Outputs, error) {
+	return fnDifferentiatePropagate.call([]fnArray{{"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// DifferentiatePropagateF sets f: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers. Default: None.
+func DifferentiatePropagateF(v Estimator) Option { return With("f", Nested(v)) }
+
+// DifferentiatePropagateFNone sets f to None.
+func DifferentiatePropagateFNone() Option { return With("f", None()) }
+
+// DifferentiatePropagateMethod sets method: 'linear', 'unscented', 'monte_carlo' or 'pce'. One of 'linear', 'unscented', 'monte_carlo', 'pce'. Default: 'linear'.
+func DifferentiatePropagateMethod(v string) Option { return With("method", Str(v)) }
+
+// DifferentiatePropagateSize sets size: The draws of 'monte_carlo', at least 2. Default: 1024.
+func DifferentiatePropagateSize(v int64) Option { return With("size", Int(v)) }
+
+// DifferentiatePropagateSeed sets seed (int|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of 'monte_carlo', 0 or more: the draws are numbers 0 .. size n - 1 of its stream 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func DifferentiatePropagateSeed(v Value) Option { return With("seed", v) }
+
+// DifferentiatePropagateAlpha sets alpha: 'unscented': how far the points lie from the mean, above 0. Small values, such as the customary 0.001, give weights of the size of 1 / alpha^2, which cancel. Default: 1.0.
+func DifferentiatePropagateAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// DifferentiatePropagateBeta sets beta: 'unscented': what the middle point gains in the covariance; 2 is best for normal inputs. Default: 2.0.
+func DifferentiatePropagateBeta(v float64) Option { return With("beta", Float(v)) }
+
+// DifferentiatePropagateKappa sets kappa: 'unscented': the second scale of the points, above -n. Default: 0.0.
+func DifferentiatePropagateKappa(v float64) Option { return With("kappa", Float(v)) }
+
+// DifferentiatePropagateOrder sets order: 'pce': the greatest total degree of the expansion, 1 to 100. Default: 2.
+func DifferentiatePropagateOrder(v int64) Option { return With("order", Int(v)) }
+
+// DifferentiatePropagateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DifferentiatePropagateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DifferentiatePropagateNumericModeNone sets numeric_mode to None.
+func DifferentiatePropagateNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DifferentiatePropagateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DifferentiatePropagateDevice(v string) Option { return With("device", Str(v)) }
+
+// DifferentiatePropagateDeviceNone sets device to None.
+func DifferentiatePropagateDeviceNone() Option { return With("device", None()) }
+
+// DifferentiateGroupColumns is differentiate.group_columns: The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid). A, (m, n), is any matrix with the pattern: its zeros are the Jacobian's. Column j's group is the least one in which no column before it has a nonzero in a row where it has one. Returns groups, (n,), whole numbers from 0. SciPy's optimizers form such groups from jac_sparsity; here the columns are taken in their own order, where SciPy's own function shuffles them. Example: a tridiagonal A of four columns gives (0, 1, 2, 0). sparse_jacobian uses them.
+// Its arrays: a (F32).
+// Its options: DifferentiateGroupColumnsNumericMode, DifferentiateGroupColumnsDevice.
+// It returns the function's outputs by name: groups (data).
+//
+// Arrays:
+//   - A: The pattern, (m, n): an entry that is not 0 is one the Jacobian may have.
+//
+// Outputs:
+//   - groups: Each column's group, (n,).
+func DifferentiateGroupColumns(a Array, opts ...Option) (Outputs, error) {
+	return fnDifferentiateGroupColumns.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// DifferentiateGroupColumnsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DifferentiateGroupColumnsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DifferentiateGroupColumnsNumericModeNone sets numeric_mode to None.
+func DifferentiateGroupColumnsNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DifferentiateGroupColumnsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DifferentiateGroupColumnsDevice(v string) Option { return With("device", Str(v)) }
+
+// DifferentiateGroupColumnsDeviceNone sets device to None.
+func DifferentiateGroupColumnsDeviceNone() Option { return With("device", None()) }
+
+// DifferentiateSparseJacobian is differentiate.sparse_jacobian: The exact Jacobian of a program whose nonzeros are known, by one forward sweep a group of columns that share no row, where a dense one takes a sweep a column. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values. sparsity, (m, n), is not 0 wherever the Jacobian may be: an entry it misses is wrong in the answer, as with SciPy's jac_sparsity. groups are group_columns(sparsity)'s unless given; two columns given one group that share a row are NaN. Returns fun (m,), jac (m, n) and groups (n,), in 64-bit arithmetic on every device. Inside a recording session fun and jac have their gradients in x and args. Example: a program of 1000 values, each of its neighbours x[i - 1], x[i] and x[i + 1], takes 3 sweeps for 1000 columns.
+// Its arrays: x (F64); sparsity (F32); args (F64, nil: not given); groups (I32, nil: not given).
+// Its options: DifferentiateSparseJacobianF, DifferentiateSparseJacobianNumericMode, DifferentiateSparseJacobianDevice.
+// It returns the function's outputs by name: fun (data), jac (data), groups (data).
+//
+// Arrays:
+//   - x: The points to differentiate at.
+//   - sparsity: The pattern, (m, n): not 0 wherever the Jacobian may be.
+//   - args: Numbers for the inputs of the program after x, in their order.
+//   - groups: Each column's group, (n,), numbers from 0 below n; group_columns(sparsity) when not
+//     given.
+//
+// Outputs:
+//   - fun: The program's values at x, (m,).
+//   - jac: The Jacobian, (m, n), 0 where the pattern is.
+//   - groups: The groups used, (n,); -1 for a column whose group was given wrong.
+func DifferentiateSparseJacobian(x Array, sparsity Array, args Array, groups Array, opts ...Option) (Outputs, error) {
+	return fnDifferentiateSparseJacobian.call([]fnArray{{"x", x, rankAsGiven}, {"sparsity", sparsity, rankAsGiven}, {"args", args, rankAsGiven}, {"groups", groups, rankAsGiven}}, opts)
+}
+
+// DifferentiateSparseJacobianF sets f: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers. Default: None.
+func DifferentiateSparseJacobianF(v Estimator) Option { return With("f", Nested(v)) }
+
+// DifferentiateSparseJacobianFNone sets f to None.
+func DifferentiateSparseJacobianFNone() Option { return With("f", None()) }
+
+// DifferentiateSparseJacobianNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DifferentiateSparseJacobianNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DifferentiateSparseJacobianNumericModeNone sets numeric_mode to None.
+func DifferentiateSparseJacobianNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DifferentiateSparseJacobianDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DifferentiateSparseJacobianDevice(v string) Option { return With("device", Str(v)) }
+
+// DifferentiateSparseJacobianDeviceNone sets device to None.
+func DifferentiateSparseJacobianDeviceNone() Option { return With("device", None()) }
+
+// DifferentiatePrecisionPlan is differentiate.precision_plan: Which number format can hold each of a program's tensors so that its answer moves by at most budget: a mixed-precision plan as data. values holds the numbers of all the tensors one behind another, slopes the answer's gradient in each of them (Program.grad's, a backward's, or a row of a Jacobian; the signs do not matter), and shapes a row a tensor, its rows and its columns (a vector is one row). The formats are those of mojolearn.linalg, by code: 0 FP32, 1 bfloat16, 2 FP16, 3 FP8 (E4M3), 4 MXFP8 (E4M3), 5 INT8, 6 FP4 (E2M1), 7 MXFP4, 8 INT4, each with its scale: one an array for FP16, FP8 and FP4, one a row for INT8 and INT4, one for every 32 numbers of a row for MXFP8 and MXFP4. errors, (T, 9), is for each tensor and format the sum over its numbers of |slope| times the most the format can move that number: to first order the most the answer can move. That most is the rounding bound of a floating-point format (Higham, Accuracy and Stability of Numerical Algorithms, theorem 2.2): half the spacing of the format's numbers around the number at the format's scale, or its distance to the format's largest number where it lies past that. The rounding of the operations themselves, in float32, is not in it. sizes, (T, 9), are the bytes of each. The plan begins with FP32 everywhere and makes, as long as one fits the budget, the change that saves the most bytes for the error it adds, so it is small and not always the smallest. Returns formats (T,), error, the plan's own total, errors and sizes. The plan is the same on every device. For several answers or several inputs give the largest |slope| of each number. hold_formats applies a plan. With f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, the tensors are the program's own: values is then the point, the numbers of its inputs one behind another, slopes and shapes are left out, and a row of the plan is an input, a parameter or the answer of an operation, in the order the program makes them (a mean is two, its sum and its division; a reshape none); their slopes are the program's own, the largest |slope| of any of its values. shapes, (T, 2), and kinds, (T,), 0 for an input, 1 for a parameter and 2 for an operation, say which is which. Example: for one tensor [1, 0.5] with the slopes [1, 1] a budget of 0.1 gives FP8, whose error is 0.0938 in 3 bytes.
+// Its arrays: values (F32); slopes (F32, nil: not given); shapes (I32, nil: not given).
+// Its options: DifferentiatePrecisionPlanBudget, DifferentiatePrecisionPlanF, DifferentiatePrecisionPlanNumericMode, DifferentiatePrecisionPlanDevice.
+// It returns the function's outputs by name: formats (data), error (data), errors (data), sizes (data), shapes (data), kinds (data).
+//
+// Arrays:
+//   - values: The tensors' numbers, one tensor behind another, each by rows.
+//   - slopes: The answer's derivative in each of them. None with f.
+//   - shapes: The tensors' rows and columns, (T, 2), at most 1024 tensors. Read on the host.
+//
+// Outputs:
+//   - formats: Each tensor's format by its code, (T,).
+//   - error: The sum of the chosen formats' errors.
+//   - errors: Each tensor's error in each format, (T, 9).
+//   - sizes: Each tensor's bytes in each format, its scales among them, (T, 9).
+//   - shapes: With f: the program's tensors, their rows and columns, (T, 2).
+//   - kinds: With f: 0 for an input, 1 for a parameter, 2 for an operation, (T,).
+func DifferentiatePrecisionPlan(values Array, slopes Array, shapes Array, opts ...Option) (Outputs, error) {
+	return fnDifferentiatePrecisionPlan.call([]fnArray{{"values", values, rankAsGiven}, {"slopes", slopes, rankAsGiven}, {"shapes", shapes, rankAsGiven}}, opts)
+}
+
+// DifferentiatePrecisionPlanBudget sets budget: The most the answer may move, to first order; at least 0. Required.
+func DifferentiatePrecisionPlanBudget(v float64) Option { return With("budget", Float(v)) }
+
+// DifferentiatePrecisionPlanF sets f: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers. Default: None.
+func DifferentiatePrecisionPlanF(v Estimator) Option { return With("f", Nested(v)) }
+
+// DifferentiatePrecisionPlanFNone sets f to None.
+func DifferentiatePrecisionPlanFNone() Option { return With("f", None()) }
+
+// DifferentiatePrecisionPlanNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DifferentiatePrecisionPlanNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DifferentiatePrecisionPlanNumericModeNone sets numeric_mode to None.
+func DifferentiatePrecisionPlanNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DifferentiatePrecisionPlanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DifferentiatePrecisionPlanDevice(v string) Option { return With("device", Str(v)) }
+
+// DifferentiatePrecisionPlanDeviceNone sets device to None.
+func DifferentiatePrecisionPlanDeviceNone() Option { return With("device", None()) }
+
+// DifferentiateHoldFormats is differentiate.hold_formats: The numbers of some tensors as each tensor's format holds them: a plan of precision_plan applied. Every number becomes the nearest one of the format at the format's scale, ties to the even one, and a number past the format's largest becomes that one; the answer is float32, in values' shape, so a program runs on it unchanged and shows what the plan does to its answer. The packed forms are mojolearn.linalg's (to_fp8, to_mxfp8, quantize_int4 and the others). values and shapes are precision_plan's, and formats its codes, one a tensor. With f, the saved program a plan was made of, values is the point and shapes is left out: the program runs there with every one of its tensors put in its format before anything reads it, and held is its answer, (m,), to hold against the one in float32. Example: [1.9, 0.3] in FP4 is [1.5, 0.25].
+// Its arrays: values (F32); formats (I32); shapes (I32, nil: not given).
+// Its options: DifferentiateHoldFormatsF, DifferentiateHoldFormatsNumericMode, DifferentiateHoldFormatsDevice.
+// It returns the function's outputs by name: held (data).
+//
+// Arrays:
+//   - values: The tensors' numbers, one tensor behind another, each by rows.
+//   - shapes: The tensors' rows and columns, (T, 2), at most 1024 tensors. None with f. Read on the
+//     host.
+//   - formats: Each tensor's format by precision_plan's code, (T,). Read on the host.
+//
+// Outputs:
+//   - held: The numbers as the formats hold them, in values' shape; with f the program's answer,
+//     (m,).
+func DifferentiateHoldFormats(values Array, formats Array, shapes Array, opts ...Option) (Outputs, error) {
+	return fnDifferentiateHoldFormats.call([]fnArray{{"values", values, rankAsGiven}, {"formats", formats, rankAsGiven}, {"shapes", shapes, rankAsGiven}}, opts)
+}
+
+// DifferentiateHoldFormatsF sets f: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers. Default: None.
+func DifferentiateHoldFormatsF(v Estimator) Option { return With("f", Nested(v)) }
+
+// DifferentiateHoldFormatsFNone sets f to None.
+func DifferentiateHoldFormatsFNone() Option { return With("f", None()) }
+
+// DifferentiateHoldFormatsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DifferentiateHoldFormatsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DifferentiateHoldFormatsNumericModeNone sets numeric_mode to None.
+func DifferentiateHoldFormatsNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DifferentiateHoldFormatsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DifferentiateHoldFormatsDevice(v string) Option { return With("device", Str(v)) }
+
+// DifferentiateHoldFormatsDeviceNone sets device to None.
+func DifferentiateHoldFormatsDeviceNone() Option { return With("device", None()) }
 
 // DmdPseudoHankelMatrix is dmd.pseudo_hankel_matrix: The delay embedding of a series of snapshots (pydmd.utils.pseudo_hankel_matrix): column k holds the snapshots k to k + d - 1 under one another, (d M, N - d + 1). It carries gradients to X. The result is float32, or complex64 for a complex X. Raises ValueError for a d outside 1 to N. Example: X = [[1, 2, 3]] and d = 2 give [[1, 2], [2, 3]].
 // Its arrays: x (F32/C64).
@@ -15838,7 +16538,7 @@ func FeatureSelectionMutualInfoRegressionDeviceNone() Option { return With("devi
 // It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data).
 //
 // Arrays:
-//   - points: The two ends, (2,). None: 0 and 1.
+//   - points: The two ends, (2,), read on the host. None: 0 and 1.
 //
 // Outputs:
 //   - points: The vertices, (N, dim).
@@ -19129,7 +19829,7 @@ func FftpackIfftshiftDeviceNone() Option { return With("device", None()) }
 
 // VarioEstimate is vario_estimate: Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
 // Its arrays: pos (F32); field (F32); binEdges (F32, nil: not given); direction (F32, nil: not given); angles (F32, nil: not given); mask (F32, nil: not given).
-// Its options: VarioEstimateSamplingSize, VarioEstimateSamplingSeed, VarioEstimateEstimator, VarioEstimateLatlon, VarioEstimateAnglesTol, VarioEstimateBandwidth, VarioEstimateNoData, VarioEstimateMeshType, VarioEstimateReturnCounts, VarioEstimateMean, VarioEstimateNormalizer, VarioEstimateTrend, VarioEstimateFitNormalizer, VarioEstimateDevice.
+// Its options: VarioEstimateSamplingSize, VarioEstimateSamplingSeed, VarioEstimateEstimator, VarioEstimateLatlon, VarioEstimateAnglesTol, VarioEstimateBandwidth, VarioEstimateNoData, VarioEstimateMeshType, VarioEstimateReturnCounts, VarioEstimateMean, VarioEstimateNormalizer, VarioEstimateTrend, VarioEstimateFitNormalizer, VarioEstimateGeoScale, VarioEstimateDevice.
 // It returns the function's outputs by name: bin_center (array), gamma (array), counts (array).
 //
 // Arrays:
@@ -19138,7 +19838,8 @@ func FftpackIfftshiftDeviceNone() Option { return With("device", None()) }
 //   - bin_edges: Increasing bin edges; None uses standard_bins.
 //   - direction: Direction vectors (n_directions, dim), normalised by the call.
 //   - angles: In two dimensions, the angles (radians) of the directions.
-//   - mask: One value a point, in field's order: a point where it is not 0 (True) is left out.
+//   - mask: One value a point, in field's order: a point where it is not 0 (True) is left out. Read
+//     on the host.
 //
 // Outputs:
 //   - bin_center: The bin centres.
@@ -19164,7 +19865,7 @@ func VarioEstimateSamplingSeedNone() Option { return With("sampling_seed", None(
 // VarioEstimateEstimator sets estimator: 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins). One of 'matheron', 'cressie'. Default: 'matheron'.
 func VarioEstimateEstimator(v string) Option { return With("estimator", Str(v)) }
 
-// VarioEstimateLatlon sets latlon: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused. Default: False.
+// VarioEstimateLatlon sets latlon: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians times geo_scale. Isotropic only: a direction or angles beside it are refused. Default: False.
 func VarioEstimateLatlon(v bool) Option { return With("latlon", Bool(v)) }
 
 // VarioEstimateAnglesTol sets angles_tol (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest angle between a pair and a direction. Default: 0.39269908169872414.
@@ -19203,6 +19904,9 @@ func VarioEstimateTrendNone() Option { return With("trend", None()) }
 // VarioEstimateFitNormalizer sets fit_normalizer: Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field. Default: False.
 func VarioEstimateFitNormalizer(v bool) Option { return With("fit_normalizer", Bool(v)) }
 
+// VarioEstimateGeoScale sets geo_scale (float|int: give a Value, such as Int, Float, Str, Dict or None): With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it. Default: 1.0.
+func VarioEstimateGeoScale(v Value) Option { return With("geo_scale", v) }
+
 // VarioEstimateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func VarioEstimateDevice(v string) Option { return With("device", Str(v)) }
 
@@ -19211,7 +19915,7 @@ func VarioEstimateDeviceNone() Option { return With("device", None()) }
 
 // StandardBins is standard_bins: Standard bin edges for vario_estimate, as GSTools' standard_bins.
 // Its arrays: pos (F32, nil: not given).
-// Its options: StandardBinsDim, StandardBinsLatlon, StandardBinsMeshType, StandardBinsFieldShape, StandardBinsMaxDist, StandardBinsBinNo, StandardBinsDevice.
+// Its options: StandardBinsDim, StandardBinsLatlon, StandardBinsMeshType, StandardBinsBinNo, StandardBinsMaxDist, StandardBinsGeoScale, StandardBinsFieldShape, StandardBinsDevice.
 // It returns the function's outputs by name: edges (array).
 //
 // Arrays:
@@ -19227,20 +19931,23 @@ func StandardBins(pos Array, opts ...Option) (Outputs, error) {
 // StandardBinsDim sets dim: The dimension of the points, which pos's rows say: a value other than the default that is not their count is refused. Default: 2.
 func StandardBinsDim(v int64) Option { return With("dim", Int(v)) }
 
-// StandardBinsLatlon sets latlon: pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians. Default: False.
+// StandardBinsLatlon sets latlon: pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians times geo_scale. Default: False.
 func StandardBinsLatlon(v bool) Option { return With("latlon", Bool(v)) }
 
 // StandardBinsMeshType sets mesh_type: 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length. One of 'unstructured', 'structured'. Default: 'unstructured'.
 func StandardBinsMeshType(v string) Option { return With("mesh_type", Str(v)) }
 
-// StandardBinsFieldShape sets field_shape (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The field's shape over a structured mesh: the axes' lengths, as pos holds them. Default: None.
-func StandardBinsFieldShape(v Value) Option { return With("field_shape", v) }
+// StandardBinsBinNo sets bin_no (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Default: None.
+func StandardBinsBinNo(v Value) Option { return With("bin_no", v) }
 
 // StandardBinsMaxDist sets max_dist (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest edge; None is a third of the diagonal of the points' bounding box. Default: None.
 func StandardBinsMaxDist(v Value) Option { return With("max_dist", v) }
 
-// StandardBinsBinNo sets bin_no (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Default: None.
-func StandardBinsBinNo(v Value) Option { return With("bin_no", v) }
+// StandardBinsGeoScale sets geo_scale (float|int: give a Value, such as Int, Float, Str, Dict or None): With latlon: what a radian is in the unit of the edges and of max_dist, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it. Default: 1.0.
+func StandardBinsGeoScale(v Value) Option { return With("geo_scale", v) }
+
+// StandardBinsFieldShape sets field_shape (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The field's shape over a structured mesh: the axes' lengths, as pos holds them. Default: None.
+func StandardBinsFieldShape(v Value) Option { return With("field_shape", v) }
 
 // StandardBinsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func StandardBinsDevice(v string) Option { return With("device", Str(v)) }
@@ -21137,7 +21844,7 @@ func InferPredictiveVjpDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - X: The data the estimator scores (its columns are shuffled one at a time).
 //   - y: Targets the score reads: labels for a classifier, values for a regressor.
-//   - sample_weight: Sample weights the score reads.
+//   - sample_weight: Sample weights the score reads, on the host.
 //
 // Outputs:
 //   - importances_mean: Each column's mean importance over the repeats (n_features).
@@ -21184,8 +21891,8 @@ func InspectionPermutationImportanceDeviceNone() Option { return With("device", 
 //
 // Arrays:
 //   - X: The data the response is averaged over, and the source of each feature's grid.
-//   - sample_weight: Weights of the average over the rows; with them 'auto' is 'brute' and
-//     method='recursion' raises ValueError.
+//   - sample_weight: Weights of the average over the rows, read on the host; with them 'auto' is
+//     'brute' and method='recursion' raises ValueError.
 //
 // Outputs:
 //   - grid_values: A list with each feature's grid, in the order of features.
@@ -21428,8 +22135,8 @@ func IntegrateSimpsonDevice(v string) Option { return With("device", Str(v)) }
 func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 
 // IntegrateSolveIvp is integrate.solve_ivp: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
-// Its arrays: tSpan (F64); y0 (F32); tEval (F64, nil: not given); args (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
-// Its options: IntegrateSolveIvpFun, IntegrateSolveIvpMethod, IntegrateSolveIvpDenseOutput, IntegrateSolveIvpEvents, IntegrateSolveIvpVectorized, IntegrateSolveIvpFirstStep, IntegrateSolveIvpMaxStep, IntegrateSolveIvpRtol, IntegrateSolveIvpAtol, IntegrateSolveIvpJac, IntegrateSolveIvpJacSparsity, IntegrateSolveIvpLband, IntegrateSolveIvpUband, IntegrateSolveIvpMinStep, IntegrateSolveIvpAdjoint, IntegrateSolveIvpNumericMode, IntegrateSolveIvpDevice.
+// Its arrays: tSpan (F64); y0 (F32); tEval (F64, nil: not given); args (F32, nil: not given); jacSparsity (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
+// Its options: IntegrateSolveIvpFun, IntegrateSolveIvpMethod, IntegrateSolveIvpDenseOutput, IntegrateSolveIvpEvents, IntegrateSolveIvpVectorized, IntegrateSolveIvpFirstStep, IntegrateSolveIvpMaxStep, IntegrateSolveIvpRtol, IntegrateSolveIvpAtol, IntegrateSolveIvpJac, IntegrateSolveIvpLband, IntegrateSolveIvpUband, IntegrateSolveIvpMinStep, IntegrateSolveIvpAdjoint, IntegrateSolveIvpNumericMode, IntegrateSolveIvpDevice.
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data), interpolants (data).
 //
 // Arrays:
@@ -21443,6 +22150,13 @@ func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 //     occurrences that does; one for every event or one each. None: none does. Read on the host.
 //   - direction: The crossings that count: positive from below zero to above, negative the other
 //     way, 0 both; one for every event or one each. None: both. Read on the host.
+//   - jac_sparsity: For 'Radau' and 'BDF' without jac: the structure of the Jacobian of fun in y,
+//     (n, n), not 0 wherever it may differ from 0. Its columns are taken in groups that share no
+//     row (differentiate.group_columns), one sweep of fun's program a group and not one a column,
+//     and the Jacobian's numbers are the same. It is taken as it is stated: an entry it misses is
+//     wrong in the Jacobian, as in SciPy, which costs steps and not accuracy, for the matrix only
+//     steers Newton's iteration. The other methods, and a call with jac, read none, and say so in
+//     SciPy's warning. Read on the host.
 //
 // Outputs:
 //   - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every
@@ -21461,8 +22175,8 @@ func IntegrateSimpsonDeviceNone() Option { return With("device", None()) }
 //   - success: True when status is not -1.
 //   - ts: With dense_output: t0 and the end of every step of the solver, (s + 1,).
 //   - interpolants: With dense_output: the interpolant of every step, a row each, for OdeSolution.
-func IntegrateSolveIvp(tSpan Array, y0 Array, tEval Array, args Array, terminal Array, direction Array, opts ...Option) (Outputs, error) {
-	return fnIntegrateSolveIvp.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"args", args, rankAsGiven}, {"terminal", terminal, rankAsGiven}, {"direction", direction, rankAsGiven}}, opts)
+func IntegrateSolveIvp(tSpan Array, y0 Array, tEval Array, args Array, jacSparsity Array, terminal Array, direction Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateSolveIvp.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"args", args, rankAsGiven}, {"jac_sparsity", jacSparsity, 2}, {"terminal", terminal, rankAsGiven}, {"direction", direction, rankAsGiven}}, opts)
 }
 
 // IntegrateSolveIvpFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
@@ -21504,9 +22218,6 @@ func IntegrateSolveIvpAtol(v Value) Option { return With("atol", v) }
 // IntegrateSolveIvpJac sets jac (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own program; a UserObjective whose program takes what fun's takes and answers the n * n values, a row a component of fun; or an (n, n) array where it is constant. The other methods read none, and say so in SciPy's warning. Default: None.
 func IntegrateSolveIvpJac(v Value) Option { return With("jac", v) }
 
-// IntegrateSolveIvpJacSparsity sets jac_sparsity (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's sparsity structure of a finite-difference Jacobian: only None is taken. Default: None.
-func IntegrateSolveIvpJacSparsity(v Value) Option { return With("jac_sparsity", v) }
-
 // IntegrateSolveIvpLband sets lband: 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n). Default: None.
 func IntegrateSolveIvpLband(v int64) Option { return With("lband", Int(v)) }
 
@@ -21543,6 +22254,92 @@ func IntegrateSolveIvpDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSolveIvpDeviceNone sets device to None.
 func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
+// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+// Its arrays: tSpan (F64); y0 (F32); args (F32, nil: not given); tEval (F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
+// Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
+// It returns the function's outputs by name: t (data), y (data), dy (data), t_events (data), y_events (data), dt_events (data), dy_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
+//
+// Arrays:
+//   - t_span: The interval (t0, tf); tf may be the smaller. Read on the host.
+//   - y0: The state at t0, (n,).
+//   - args: Numbers for the inputs of fun after t and y, in their order.
+//   - t_eval: The times to answer at, inside t_span and in the order of the integration; None
+//     answers at the solver's own steps. Read on the host.
+//   - terminal: Whether an event ends the integration, as solve_ivp's: False, True, or the number
+//     of its occurrences that does; one for every event or one each. None: none does. Read on the
+//     host.
+//   - direction: The crossings that count, as solve_ivp's: positive from below zero to above,
+//     negative the other way, 0 both; one for every event or one each. None: both. Read on the
+//     host.
+//
+// Outputs:
+//   - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every
+//     step.
+//   - y: The states at t, (n, m).
+//   - dy: Their derivatives, (n, K, m): state i, number k, time j.
+//   - t_events: With events: a list with the times of each event, (k,).
+//   - y_events: With events: a list with the states at those times, (k, n).
+//   - dt_events: With events: a list with the derivatives of those times, (k, K).
+//   - dy_events: With events: a list with the derivatives of those states, (k, n, K), the motion of
+//     the time counted.
+//   - nfev: Evaluations of the joined right-hand side.
+//   - njev: Evaluations of its Jacobian ('Radau' and 'BDF'; else 0).
+//   - nlu: LU factorizations ('Radau' and 'BDF'; else 0).
+//   - status: 0: the end of t_span was reached; 1: a terminal event happened; -1: a step failed.
+//   - message: What status means, in words.
+//   - success: True when status is not -1.
+func IntegrateForwardSensitivity(tSpan Array, y0 Array, args Array, tEval Array, terminal Array, direction Array, opts ...Option) (Outputs, error) {
+	return fnIntegrateForwardSensitivity.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"terminal", terminal, rankAsGiven}, {"direction", direction, rankAsGiven}}, opts)
+}
+
+// IntegrateForwardSensitivityFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
+func IntegrateForwardSensitivityFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// IntegrateForwardSensitivityFunNone sets fun to None.
+func IntegrateForwardSensitivityFunNone() Option { return With("fun", None()) }
+
+// IntegrateForwardSensitivityWrt sets wrt: Which numbers the derivative is in: 'y0', 'args', or None for y0's and then args'. One of 'y0', 'args'. Default: None.
+func IntegrateForwardSensitivityWrt(v string) Option { return With("wrt", Str(v)) }
+
+// IntegrateForwardSensitivityWrtNone sets wrt to None.
+func IntegrateForwardSensitivityWrtNone() Option { return With("wrt", None()) }
+
+// IntegrateForwardSensitivityMethod sets method: 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', as solve_ivp's. One of 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'. Default: 'RK45'.
+func IntegrateForwardSensitivityMethod(v string) Option { return With("method", Str(v)) }
+
+// IntegrateForwardSensitivityEvents sets events: The events: a UserObjective whose program takes what fun's takes and answers one value an event. Default: None.
+func IntegrateForwardSensitivityEvents(v Estimator) Option { return With("events", Nested(v)) }
+
+// IntegrateForwardSensitivityEventsNone sets events to None.
+func IntegrateForwardSensitivityEventsNone() Option { return With("events", None()) }
+
+// IntegrateForwardSensitivityFirstStep sets first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose. Default: None.
+func IntegrateForwardSensitivityFirstStep(v float64) Option { return With("first_step", Float(v)) }
+
+// IntegrateForwardSensitivityFirstStepNone sets first_step to None.
+func IntegrateForwardSensitivityFirstStepNone() Option { return With("first_step", None()) }
+
+// IntegrateForwardSensitivityMaxStep sets max_step: The longest step taken, positive; infinite by default. Default: inf.
+func IntegrateForwardSensitivityMaxStep(v float64) Option { return With("max_step", Float(v)) }
+
+// IntegrateForwardSensitivityRtol sets rtol: The relative tolerance of a step's error, in y and in dy; at least 1.2e-5. Default: 0.001.
+func IntegrateForwardSensitivityRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// IntegrateForwardSensitivityAtol sets atol: The absolute tolerance, not negative. Default: 1e-06.
+func IntegrateForwardSensitivityAtol(v float64) Option { return With("atol", Float(v)) }
+
+// IntegrateForwardSensitivityNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func IntegrateForwardSensitivityNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// IntegrateForwardSensitivityNumericModeNone sets numeric_mode to None.
+func IntegrateForwardSensitivityNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// IntegrateForwardSensitivityDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func IntegrateForwardSensitivityDevice(v string) Option { return With("device", Str(v)) }
+
+// IntegrateForwardSensitivityDeviceNone sets device to None.
+func IntegrateForwardSensitivityDeviceNone() Option { return With("device", None()) }
+
 // IntegrateOdeint is integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw. In a recording mojolearn.ops Session y carries gradients with respect to y0 and args by the continuous adjoint: the adjoint equations integrated backward by LSODA between each two of the times, accurate to rtol and atol and not to rounding. y0 and args given as tensors on a GPU are read there; t and tcrit are read on the host, where the times decide the steps the solver plans.
 // Its arrays: y0 (F32); t (F64); args (F32, nil: not given); tcrit (F64, nil: not given).
 // Its options: IntegrateOdeintFunc, IntegrateOdeintDfun, IntegrateOdeintColDeriv, IntegrateOdeintFullOutput, IntegrateOdeintMl, IntegrateOdeintMu, IntegrateOdeintRtol, IntegrateOdeintAtol, IntegrateOdeintH0, IntegrateOdeintHmax, IntegrateOdeintHmin, IntegrateOdeintIxpr, IntegrateOdeintMxstep, IntegrateOdeintMxhnil, IntegrateOdeintMxordn, IntegrateOdeintMxords, IntegrateOdeintPrintmessg, IntegrateOdeintTfirst, IntegrateOdeintNumericMode, IntegrateOdeintDevice.
@@ -21550,7 +22347,8 @@ func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - y0: The state at t[0], (n,).
-//   - t: The times, ascending or descending, the first one that of y0; a time may repeat.
+//   - t: The times, ascending or descending, the first one that of y0; a time may repeat. Read on
+//     the host.
 //   - args: Numbers for the inputs of func after y and t, in their order.
 //   - tcrit: Times that a step ends on, where func or its derivatives jump: no step passes one.
 //     Read on the host.
@@ -21652,9 +22450,9 @@ func IntegrateOdeintDeviceNone() Option { return With("device", None()) }
 //   - points: Points where the integrand is difficult (a singularity, a jump): the range is cut
 //     there first.
 //   - wvar: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta),
-//     each above -1, of the 'alg' weights.
+//     each above -1, of the 'alg' weights. Read on the host.
 //   - wopts_chebmo: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The
-//     moments given are not made again; None: every call makes its own.
+//     moments given are not made again; None: every call makes its own. Read on the host.
 //
 // Outputs:
 //   - y: The integral, float64 (complex128 with complex_func).
@@ -21830,17 +22628,18 @@ func IntegrateTplquadDeviceNone() Option { return With("device", None()) }
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
 //     order.
 //   - epsabs: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts
-//     as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8.
+//     as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8. Read on the host.
 //   - epsrel: Each variable's relative tolerance, x0's first, or one number for all; None is
-//     1.49e-8.
+//     1.49e-8. Read on the host.
 //   - limit: The most intervals each variable's range is cut into, x0's first, or one number for
-//     all; None is 50.
+//     all; None is 50. Read on the host.
 //   - points: The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and
 //     a point where the integrand is difficult in it (SciPy's opts=[{'points': [...]}, ...]). Those
-//     outside a range are left out of it.
+//     outside a range are left out of it. Read on the host.
 //   - wvar: The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for
 //     x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and
 //     then beta, a row each, for 'alg' and its relatives; none for a variable without a weight.
+//     Read on the host.
 //
 // Outputs:
 //   - result: The integral.
@@ -22203,10 +23002,11 @@ func IntegrateQmcQuadDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: sol (data), p (data), x (data), y (data), yp (data), rms_residuals (data), niter (data), status (data), message (data), success (data).
 //
 // Arrays:
-//   - x: The first mesh (m,), ascending from a to b.
-//   - y: The guess at the mesh's nodes, (n, m).
-//   - p: The guess of the unknown parameters, (k,).
-//   - S: The matrix of the singular term, (n, n); the solution then has S y(a) = 0.
+//   - x: The first mesh (m,), ascending from a to b, read on the host.
+//   - y: The guess at the mesh's nodes, (n, m), read on the host.
+//   - p: The guess of the unknown parameters, (k,), read on the host.
+//   - S: The matrix of the singular term, (n, n); the solution then has S y(a) = 0. Read on the
+//     host.
 //
 // Outputs:
 //   - sol: The spline: c, its coefficients (4, m - 1, n), the cubic one first, and x, its nodes.
@@ -22486,7 +23286,7 @@ func InterpolateLinearNdWeightsDeviceNone() Option { return With("device", None(
 // It returns the function's outputs by name: knots (data). A list output's items are Items(name).
 //
 // Arrays:
-//   - x: The places of the data, (m,), increasing.
+//   - x: The places of the data, (m,), increasing, read on the host.
 //   - y: The data, (m,) or (m, D).
 //   - w: The weights, (m,); None is ones.
 //
@@ -23064,8 +23864,8 @@ func InterpolateBsplineFromPowerBasisDeviceNone() Option { return With("device",
 // Arrays:
 //   - x: The places of the data, (m,), increasing.
 //   - y: The data, (m,).
-//   - w: The weights, (m,); None is ones. Only with s above 0.
-//   - t: The knots to smooth on, the ends k + 1 times; None chooses them.
+//   - w: The weights, (m,), read on the host; None is ones. Only with s above 0.
+//   - t: The knots to smooth on, the ends k + 1 times, read on the host; None chooses them.
 //
 // Outputs:
 //   - t: The knots.
@@ -23402,10 +24202,10 @@ func InterpolateBsplineDesignMatrixDeviceNone() Option { return With("device", N
 //   - x: The data sites, (m,), strictly increasing.
 //   - y: The data, real or complex.
 //   - t: The knots; None chooses them.
-//   - deriv_l_ords: The orders of the derivatives given at the first site.
+//   - deriv_l_ords: The orders of the derivatives given at the first site, read on the host.
 //   - deriv_l_vals: Their values, a row an order: y's shape without the axis, real or complex;
 //     where y or a derivative is complex the spline is.
-//   - deriv_r_ords: The orders of the derivatives given at the last site.
+//   - deriv_r_ords: The orders of the derivatives given at the last site, read on the host.
 //   - deriv_r_vals: Their values, real or complex.
 //
 // Outputs:
@@ -25413,7 +26213,7 @@ func LinalgInvDevice(v string) Option { return With("device", Str(v)) }
 // LinalgInvDeviceNone sets device to None.
 func LinalgInvDeviceNone() Option { return With("device", None()) }
 
-// LinalgDet is linalg.det: Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
+// LinalgDet is linalg.det: Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. The factorization runs where a matrix lies; the determinant is formed on the host from the M numbers of the diagonal. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
 // Its arrays: a (F32).
 // Its options: LinalgDetOverwriteA, LinalgDetCheckFinite, LinalgDetNumericMode, LinalgDetDevice.
 // It returns the function's outputs by name: det (data).
@@ -25445,7 +26245,7 @@ func LinalgDetDevice(v string) Option { return With("device", Str(v)) }
 // LinalgDetDeviceNone sets device to None.
 func LinalgDetDeviceNone() Option { return With("device", None()) }
 
-// LinalgSlogdet is linalg.slogdet: Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
+// LinalgSlogdet is linalg.slogdet: Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. The factorization runs where a matrix lies; both numbers are formed on the host from the diagonal's. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
 // Its arrays: a (F32).
 // Its options: LinalgSlogdetNumericMode, LinalgSlogdetDevice.
 // It returns the function's outputs by name: sign (data), logabsdet (data).
@@ -25505,7 +26305,7 @@ func LinalgNormDevice(v string) Option { return With("device", Str(v)) }
 // LinalgNormDeviceNone sets device to None.
 func LinalgNormDeviceNone() Option { return With("device", None()) }
 
-// LinalgCond is linalg.cond: Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
+// LinalgCond is linalg.cond: Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. The factorization runs where a matrix lies; the condition number, one a matrix, is formed on the host. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
 // Its arrays: x (F32).
 // Its options: LinalgCondP, LinalgCondDevice.
 // It returns the function's outputs by name: cond (data).
@@ -26560,7 +27360,7 @@ func LinalgInterpolativeSvdDevice(v string) Option { return With("device", Str(v
 // LinalgInterpolativeSvdDeviceNone sets device to None.
 func LinalgInterpolativeSvdDeviceNone() Option { return With("device", None()) }
 
-// LinalgInterpolativeEstimateSpectralNorm is linalg.interpolative.estimate_spectral_norm: Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
+// LinalgInterpolativeEstimateSpectralNorm is linalg.interpolative.estimate_spectral_norm: Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. The products run where A lies; the estimate, one number, is formed on the host. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
 // Its arrays: a (F32/C64/U32).
 // Its options: LinalgInterpolativeEstimateSpectralNormIts, LinalgInterpolativeEstimateSpectralNormRng, LinalgInterpolativeEstimateSpectralNormDevice.
 // It returns the function's outputs by name: norm (data).
@@ -26589,7 +27389,7 @@ func LinalgInterpolativeEstimateSpectralNormDevice(v string) Option {
 // LinalgInterpolativeEstimateSpectralNormDeviceNone sets device to None.
 func LinalgInterpolativeEstimateSpectralNormDeviceNone() Option { return With("device", None()) }
 
-// LinalgInterpolativeEstimateSpectralNormDiff is linalg.interpolative.estimate_spectral_norm_diff: Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
+// LinalgInterpolativeEstimateSpectralNormDiff is linalg.interpolative.estimate_spectral_norm_diff: Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. The products run where A and B lie; the estimate, one number, is formed on the host. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
 // Its arrays: a (F32/C64/U32); b (F32/C64/U32).
 // Its options: LinalgInterpolativeEstimateSpectralNormDiffIts, LinalgInterpolativeEstimateSpectralNormDiffRng, LinalgInterpolativeEstimateSpectralNormDiffDevice.
 // It returns the function's outputs by name: norm (data).
@@ -28452,7 +29252,7 @@ func LinearModelRidgeRegressionDevice(v string) Option { return With("device", S
 // LinearModelRidgeRegressionDeviceNone sets device to None.
 func LinearModelRidgeRegressionDeviceNone() Option { return With("device", None()) }
 
-// LinearModelLarsPath is linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+// LinearModelLarsPath is linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter. X and y on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
 // Its arrays: x (F32); y (F32); xy (F32, nil: not given).
 // Its options: LinearModelLarsPathGram, LinearModelLarsPathMaxIter, LinearModelLarsPathAlphaMin, LinearModelLarsPathMethod, LinearModelLarsPathCopyX, LinearModelLarsPathEps, LinearModelLarsPathCopyGram, LinearModelLarsPathVerbose, LinearModelLarsPathReturnPath, LinearModelLarsPathReturnNIter, LinearModelLarsPathPositive, LinearModelLarsPathDevice.
 // It returns the function's outputs by name: alphas (data), active (data), coefs (data), n_iter (data).
@@ -28461,7 +29261,7 @@ func LinearModelRidgeRegressionDeviceNone() Option { return With("device", None(
 //   - X: Input data, (n_samples, n_features).
 //   - y: Input targets, (n_samples,).
 //   - Xy: X'y worked out before the call, used as given in place of the product; None: formed from
-//     X and y.
+//     X and y. A number a feature, read on the host.
 //
 // Outputs:
 //   - alphas: The maximum correlation (over the samples) at each step, (steps,); with
@@ -28513,7 +29313,7 @@ func LinearModelLarsPathDevice(v string) Option { return With("device", Str(v)) 
 // LinearModelLarsPathDeviceNone sets device to None.
 func LinearModelLarsPathDeviceNone() Option { return With("device", None()) }
 
-// LinearModelLarsPathGramFunction is linear_model.lars_path_gram: The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+// LinearModelLarsPathGramFunction is linear_model.lars_path_gram: The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter. Gram and Xy on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
 // Its arrays: xy (F32); gram (F32).
 // Its options: LinearModelLarsPathGramFunctionNSamples, LinearModelLarsPathGramFunctionMaxIter, LinearModelLarsPathGramFunctionAlphaMin, LinearModelLarsPathGramFunctionMethod, LinearModelLarsPathGramFunctionCopyX, LinearModelLarsPathGramFunctionEps, LinearModelLarsPathGramFunctionCopyGram, LinearModelLarsPathGramFunctionVerbose, LinearModelLarsPathGramFunctionReturnPath, LinearModelLarsPathGramFunctionReturnNIter, LinearModelLarsPathGramFunctionPositive, LinearModelLarsPathGramFunctionDevice.
 // It returns the function's outputs by name: alphas (data), active (data), coefs (data), n_iter (data).
@@ -28588,11 +29388,11 @@ func LinearModelLarsPathGramFunctionDeviceNone() Option { return With("device", 
 //   - y: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of
 //     MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
 //   - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features)
-//     with several targets; None: zeros.
+//     with several targets; None: zeros. A number a feature, read on the host.
 //   - Xy: X'y worked out before the call, used as given in place of the product. Read with
 //     precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed
 //     from X and y. With several targets, (n_features, n_targets), it is read for the grid of
-//     alphas alone, as in scikit-learn.
+//     alphas alone, as in scikit-learn. Read on the host.
 //
 // Outputs:
 //   - alphas: The alphas along the path, descending, (n_alphas,).
@@ -28660,11 +29460,11 @@ func LinearModelLassoPathDeviceNone() Option { return With("device", None()) }
 //   - y: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of
 //     MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
 //   - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features)
-//     with several targets; None: zeros.
+//     with several targets; None: zeros. A number a feature, read on the host.
 //   - Xy: X'y worked out before the call, used as given in place of the product. Read with
 //     precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed
 //     from X and y. With several targets, (n_features, n_targets), it is read for the grid of
-//     alphas alone, as in scikit-learn.
+//     alphas alone, as in scikit-learn. Read on the host.
 //
 // Outputs:
 //   - alphas: The alphas along the path, descending, (n_alphas,).
@@ -28725,7 +29525,7 @@ func LinearModelEnetPathDevice(v string) Option { return With("device", Str(v)) 
 // LinearModelEnetPathDeviceNone sets device to None.
 func LinearModelEnetPathDeviceNone() Option { return With("device", None()) }
 
-// LinearModelOrthogonalMp is linear_model.orthogonal_mp: Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+// LinearModelOrthogonalMp is linear_model.orthogonal_mp: Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. X and y on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
 // Its arrays: x (F32); y (F32).
 // Its options: LinearModelOrthogonalMpNNonzeroCoefs, LinearModelOrthogonalMpTol, LinearModelOrthogonalMpPrecompute, LinearModelOrthogonalMpCopyX, LinearModelOrthogonalMpReturnPath, LinearModelOrthogonalMpReturnNIter, LinearModelOrthogonalMpNumericMode, LinearModelOrthogonalMpDevice.
 // It returns the function's outputs by name: coef (data), n_iter (data).
@@ -28779,7 +29579,7 @@ func LinearModelOrthogonalMpDevice(v string) Option { return With("device", Str(
 // LinearModelOrthogonalMpDeviceNone sets device to None.
 func LinearModelOrthogonalMpDeviceNone() Option { return With("device", None()) }
 
-// LinearModelOrthogonalMpGram is linear_model.orthogonal_mp_gram: Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+// LinearModelOrthogonalMpGram is linear_model.orthogonal_mp_gram: Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Gram and Xy on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
 // Its arrays: gram (F32); xy (F32); normsSquared (F32, nil: not given).
 // Its options: LinearModelOrthogonalMpGramNNonzeroCoefs, LinearModelOrthogonalMpGramTol, LinearModelOrthogonalMpGramCopyGram, LinearModelOrthogonalMpGramCopyXy, LinearModelOrthogonalMpGramReturnPath, LinearModelOrthogonalMpGramReturnNIter, LinearModelOrthogonalMpGramNumericMode, LinearModelOrthogonalMpGramDevice.
 // It returns the function's outputs by name: coef (data), n_iter (data).
@@ -28787,7 +29587,8 @@ func LinearModelOrthogonalMpDeviceNone() Option { return With("device", None()) 
 // Arrays:
 //   - Gram: The Gram matrix X'X, (n_features, n_features).
 //   - Xy: X'y, (n_features,) or (n_features, n_targets).
-//   - norms_squared: The squared norm of each target's y, (n_targets,); needed with tol.
+//   - norms_squared: The squared norm of each target's y, (n_targets,); needed with tol. One number
+//     a target, read on the host.
 //
 // Outputs:
 //   - coef: The coefficients, (n_features,) or (n_features, n_targets); with return_path
@@ -29235,7 +30036,7 @@ func LowbitInt8Weight(codes Array, exponents Array, opts ...Option) (Outputs, er
 	return fnLowbitInt8Weight.call([]fnArray{{"codes", codes, rankAsGiven}, {"exponents", exponents, rankAsGiven}}, opts)
 }
 
-// ManifoldSpectralEmbedding is manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
+// ManifoldSpectralEmbedding is manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built. Either on a GPU is read there; the embedding is the model's fitted numbers, formed on the host.
 // Its arrays: adjacency (F32/F64, or a *CSR).
 // Its options: ManifoldSpectralEmbeddingNComponents, ManifoldSpectralEmbeddingEigenSolver, ManifoldSpectralEmbeddingRandomState, ManifoldSpectralEmbeddingEigenTol, ManifoldSpectralEmbeddingNormLaplacian, ManifoldSpectralEmbeddingDropFirst, ManifoldSpectralEmbeddingAffinity, ManifoldSpectralEmbeddingNNeighbors, ManifoldSpectralEmbeddingDevice.
 // It returns the function's outputs by name: embedding (array).
@@ -30335,9 +31136,9 @@ func McriskExpectedShortfallDeviceNone() Option { return With("device", None()) 
 // It returns the function's outputs by name: value_at_risk (data), expected_shortfall (data), k (data), pnl (data).
 //
 // Arrays:
-//   - weights: The portfolio's exposure to each risk factor.
-//   - mean: The mean return of each risk factor.
-//   - cov: The covariance matrix of the risk factors.
+//   - weights: The portfolio's exposure to each risk factor, read on the host.
+//   - mean: The mean return of each risk factor, read on the host.
+//   - cov: The covariance matrix of the risk factors, read on the host, where it is factored.
 //
 // Outputs:
 //   - value_at_risk: The value at risk (Python's float).
@@ -32591,7 +33392,7 @@ func MetricsMutualInfoScore(labelsTrue Array, labelsPred Array, opts ...Option) 
 	return fnMetricsMutualInfoScore.callNumbers([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}}, opts)
 }
 
-// MetricsMutualInfoScoreContingency sets contingency, an array (F32/F64/I32/I64): The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
+// MetricsMutualInfoScoreContingency sets contingency, an array (F32/F64/I32/I64): The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels. Read on the host.
 func MetricsMutualInfoScoreContingency(a Array) Option { return withArray("contingency", a) }
 
 // MetricsMutualInfoScoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -32642,13 +33443,13 @@ func MetricsSilhouetteSamplesMetric(v string) Option { return With("metric", Str
 // MetricsSilhouetteSamplesP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The power of 'minkowski', above 0 (None: 2). Refused with any other metric. Default: None.
 func MetricsSilhouetteSamplesP(v Value) Option { return With("p", v) }
 
-// MetricsSilhouetteSamplesW sets w, an array (F32): The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+// MetricsSilhouetteSamplesW sets w, an array (F32): The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'), read on the host. None: no weights.
 func MetricsSilhouetteSamplesW(a Array) Option { return withArray("w", a) }
 
-// MetricsSilhouetteSamplesV sets V, an array (F32): The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+// MetricsSilhouetteSamplesV sets V, an array (F32): The variance of each column, for 'seuclidean', read on the host. None: the variances of the scored rows (ddof 1).
 func MetricsSilhouetteSamplesV(a Array) Option { return withArray("V", a) }
 
-// MetricsSilhouetteSamplesVI sets VI, an array (F32): The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+// MetricsSilhouetteSamplesVI sets VI, an array (F32): The inverse covariance of the columns, for 'mahalanobis', read on the host. None: the inverse covariance of the scored rows (ddof 1).
 func MetricsSilhouetteSamplesVI(a Array) Option { return withArray("VI", a) }
 
 // MetricsSilhouetteSamplesChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
@@ -32695,13 +33496,13 @@ func MetricsSilhouetteScoreRandomState(v Value) Option { return With("random_sta
 // MetricsSilhouetteScoreP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The power of 'minkowski', above 0 (None: 2). Refused with any other metric. Default: None.
 func MetricsSilhouetteScoreP(v Value) Option { return With("p", v) }
 
-// MetricsSilhouetteScoreW sets w, an array (F32): The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+// MetricsSilhouetteScoreW sets w, an array (F32): The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'), read on the host. None: no weights.
 func MetricsSilhouetteScoreW(a Array) Option { return withArray("w", a) }
 
-// MetricsSilhouetteScoreV sets V, an array (F32): The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+// MetricsSilhouetteScoreV sets V, an array (F32): The variance of each column, for 'seuclidean', read on the host. None: the variances of the scored rows (ddof 1).
 func MetricsSilhouetteScoreV(a Array) Option { return withArray("V", a) }
 
-// MetricsSilhouetteScoreVI sets VI, an array (F32): The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+// MetricsSilhouetteScoreVI sets VI, an array (F32): The inverse covariance of the columns, for 'mahalanobis', read on the host. None: the inverse covariance of the scored rows (ddof 1).
 func MetricsSilhouetteScoreVI(a Array) Option { return withArray("VI", a) }
 
 // MetricsSilhouetteScoreChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
@@ -34573,8 +35374,8 @@ func ModelSelectionTrainTestSplitDeviceNone() Option { return With("device", Non
 // Arrays:
 //   - X: The samples the estimator's response method is called on.
 //   - y: The true targets the metric compares the response with: labels (numbers or texts) or
-//     values, read as float32.
-//   - sample_weight: Sample weights passed to the metric, or None.
+//     values, read on the host as float32.
+//   - sample_weight: Sample weights passed to the metric, read on the host, or None.
 //
 // Outputs:
 //   - score: The scorer's value (a float): the metric of the response against y, negated when the
@@ -35028,7 +35829,7 @@ func VerificationModelDeviceNone() Option { return With("device", None()) }
 // VerificationModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
 func VerificationModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
 
-// MooMinimize is moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon. 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+// MooMinimize is moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
 // Its arrays: xl (F64); xu (F64); refDirs (F64, nil: not given); refPoints (F64, nil: not given); sampling (F64, nil: not given).
 // Its options: MooMinimizeProblem, MooMinimizeAlgorithm, MooMinimizePopSize, MooMinimizeNGen, MooMinimizeNIeqConstr, MooMinimizeEpsilon, MooMinimizeProbCrossover, MooMinimizeEtaCrossover, MooMinimizeProbMutation, MooMinimizeEtaMutation, MooMinimizeNNeighbors, MooMinimizeProbNeighborMating, MooMinimizeDecomposition, MooMinimizeTheta, MooMinimizeSeed, MooMinimizeDevice.
 // It returns the function's outputs by name: X (data), F (data), G (data), CV (data), rank (data), nfev (data).
@@ -35769,7 +36570,7 @@ func NdimageAffineTransformDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 //   - structure: The structuring element, one dimension for each filtered axis (None: the face
-//     cross).
+//     cross). Its few numbers are read on the host.
 //   - output: An array of the input's shape that the answer is written into, in its dtype, and
 //     which the call then returns. None: a new array.
 //
@@ -35805,7 +36606,7 @@ func NdimageBinaryFillHolesDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 //   - structure: The structuring element, one dimension for each filtered axis (None:
-//     generate_binary_structure(n, 1), the face cross).
+//     generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 //   - output: An array of the input's shape that the answer is written into, in its dtype, and
 //     which the call then returns. None: a new array.
@@ -35851,7 +36652,7 @@ func NdimageBinaryErosionDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 //   - structure: The structuring element, one dimension for each filtered axis (None:
-//     generate_binary_structure(n, 1), the face cross).
+//     generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 //   - output: An array of the input's shape that the answer is written into, in its dtype, and
 //     which the call then returns. None: a new array.
@@ -35897,7 +36698,7 @@ func NdimageBinaryDilationDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 //   - structure: The structuring element, one dimension for each filtered axis (None:
-//     generate_binary_structure(n, 1), the face cross).
+//     generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 //   - output: An array of the input's shape that the answer is written into, in its dtype, and
 //     which the call then returns. None: a new array.
@@ -35943,7 +36744,7 @@ func NdimageBinaryOpeningDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 //   - structure: The structuring element, one dimension for each filtered axis (None:
-//     generate_binary_structure(n, 1), the face cross).
+//     generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 //   - output: An array of the input's shape that the answer is written into, in its dtype, and
 //     which the call then returns. None: a new array.
@@ -35990,7 +36791,7 @@ func NdimageBinaryClosingDeviceNone() Option { return With("device", None()) }
 //   - input: The array to label, 1 to 8 dimensions: its non-zero elements are the features.
 //   - structure: Length 3 on every axis and the same turned about its centre: its non-zero entries
 //     are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim,
-//     1)).
+//     1)). Its few numbers are read on the host.
 //   - output: An array of the input's shape that the labels are written into, in its dtype; the
 //     answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not
 //     taken: give an array of that dtype.
@@ -36026,7 +36827,9 @@ func NdimageLabelDeviceNone() Option { return With("device", None()) }
 //     which the call then returns. None: a new array. A dtype in its place is not taken: give an
 //     array of that dtype.
 //   - structure1: The elements that must lie on the image (None: generate_binary_structure(n, 1)).
+//     Read on the host.
 //   - structure2: The elements that must lie on the background (None: those structure1 leaves out).
+//     Read on the host.
 //
 // Outputs:
 //   - out: bool, the input's shape.
@@ -36060,7 +36863,7 @@ func NdimageBinaryHitOrMissDeviceNone() Option { return With("device", None()) }
 //     which the call then returns. None: a new array. A dtype in its place is not taken: give an
 //     array of that dtype.
 //   - structure: The structuring element, one dimension for each filtered axis (None:
-//     generate_binary_structure(n, 1)).
+//     generate_binary_structure(n, 1)). Read on the host.
 //   - mask: The elements the image may grow into (not 0), of the input's shape.
 //
 // Outputs:
@@ -36108,7 +36911,7 @@ func NdimageGenerateBinaryStructureConnectivity(v int64) Option {
 // It returns the function's outputs by name: iterated_structure (data), modified_origin (data).
 //
 // Arrays:
-//   - structure: The structuring element.
+//   - structure: The structuring element, read on the host.
 //
 // Outputs:
 //   - iterated_structure: The iterated structure, bool.
@@ -38479,8 +39282,8 @@ func NeighborsRadiusNeighborsGraphDeviceNone() Option { return With("device", No
 //
 // Arrays:
 //   - graph: The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples)
-//     whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read as
-//     float32.
+//     whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read on the
+//     host as float32.
 //
 // Outputs:
 //   - sorted_graph: The sorted graph (CSR, float32: sorted_graph.indptr, .indices, .data, .shape),
@@ -40527,7 +41330,7 @@ func OptimizeSolveQpDeviceNone() Option { return With("device", None()) }
 //   - A_eq: The matrix of the equations A_eq x == b_eq, one row each.
 //   - b_eq: The right-hand side of each equation.
 //   - bounds: One (min, max) pair for every variable (a vector of two) or a pair per variable ((n,
-//     2)); -inf / +inf for a None side.
+//     2)); -inf / +inf for a None side. Read on the host.
 //
 // Outputs:
 //   - x: The solution, (n,) or (B, n); float64 (simplex) or float32 (pdlp), as the field's dtype
@@ -40608,16 +41411,17 @@ func OptimizeLinprogDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - c: The cost of each variable, (n,).
 //   - constraints_A: The first of each constraint, a list with one item a constraint: A, (m, n), or
-//     one row (n,).
+//     one row (n,). Read on the host, where the rows are laid out with their sides.
 //   - constraints_lb: The second of each constraint, a list with one item a constraint: b_l, (m,),
 //     or one number for every row; -inf for rows with no lower side. Left out: no constraint has a
-//     lower side.
+//     lower side. Read on the host.
 //   - constraints_ub: The third of each constraint, a list with one item a constraint: b_u, (m,),
 //     or one number for every row; inf for rows with no upper side. Left out: no constraint has an
-//     upper side.
+//     upper side. Read on the host.
 //   - bounds_lower: The lower bounds, (n,), or one number for every variable; None is 0, scipy's
-//     default.
-//   - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf.
+//     default. Read on the host.
+//   - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. Read on
+//     the host.
 //
 // Outputs:
 //   - x: The solution, (n,): the best point found; NaN when none was.
@@ -40676,14 +41480,15 @@ func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 //     of its A, and with its keep_feasible the type of an inequality is 2 and of an equality -1:
 //     trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it;
 //     SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP,
-//     as scipy's, still refuses an x0 that does not meet one).
+//     as scipy's, still refuses an x0 that does not meet one). Read on the host, where the rows are
+//     sorted by their type.
 //   - bounds: (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3)
 //     with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no
 //     iterate outside that pair, x0 must be inside it, and the differences of a constraint's
 //     Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN
 //     (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG,
 //     dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length,
-//     or an upper bound below its lower one, is refused in scipy's words.
+//     or an upper bound below its lower one, is refused in scipy's words. Read on the host.
 //   - user_objective_int_words: A UserObjective's program record: int_words.
 //   - user_objective_float_words: A UserObjective's program record: float_words.
 //   - user_objective_parameters: A UserObjective's program record: parameters.
@@ -40759,8 +41564,11 @@ func OptimizeMinimizeHess(v string) Option { return With("hess", Str(v)) }
 // OptimizeMinimizeHessNone sets hess to None.
 func OptimizeMinimizeHessNone() Option { return With("hess", None()) }
 
-// OptimizeMinimizeHessp sets hessp (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken. Default: None.
-func OptimizeMinimizeHessp(v Value) Option { return With("hessp", v) }
+// OptimizeMinimizeHessp sets hessp: SciPy's Hessian-vector product, for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': a UserObjective whose program takes x, then p, then args' numbers, and answers the Hessian at x times p, n values. None: the exact product of the objective's own program, by a forward sweep over its gradient, which is the right choice unless another matrix is wanted (a Gauss-Newton one, a cheaper or a damped one). What it answers is taken as it is, as in SciPy. It needs the objective as a UserObjective, is given without hess, and is refused for the methods that read none; with it args are read on the host. Default: None.
+func OptimizeMinimizeHessp(v Estimator) Option { return With("hessp", Nested(v)) }
+
+// OptimizeMinimizeHesspNone sets hessp to None.
+func OptimizeMinimizeHesspNone() Option { return With("hessp", None()) }
 
 // OptimizeMinimizeTol sets tol: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins. Default: None.
 func OptimizeMinimizeTol(v float64) Option { return With("tol", Float(v)) }
@@ -40774,19 +41582,19 @@ func OptimizeMinimizeCallback(v Value) Option { return With("callback", v) }
 // OptimizeMinimizeOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning. Default: None.
 func OptimizeMinimizeOptions(v Value) Option { return With("options", v) }
 
-// OptimizeMinimizeHessInv0 sets hess_inv0, an array (F32): SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it.
+// OptimizeMinimizeHessInv0 sets hess_inv0, an array (F32): SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it. Read on the host.
 func OptimizeMinimizeHessInv0(a Array) Option { return withArray("hess_inv0", a) }
 
-// OptimizeMinimizeDirec sets direc, an array (F32): SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning.
+// OptimizeMinimizeDirec sets direc, an array (F32): SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning. Read on the host.
 func OptimizeMinimizeDirec(a Array) Option { return withArray("direc", a) }
 
-// OptimizeMinimizeScale sets scale, an array (F32): SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|.
+// OptimizeMinimizeScale sets scale, an array (F32): SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|. Read on the host.
 func OptimizeMinimizeScale(a Array) Option { return withArray("scale", a) }
 
-// OptimizeMinimizeOffset sets offset, an array (F32): SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0.
+// OptimizeMinimizeOffset sets offset, an array (F32): SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0. Read on the host.
 func OptimizeMinimizeOffset(a Array) Option { return withArray("offset", a) }
 
-// OptimizeMinimizeInitialSimplex sets initial_simplex, an array (F32): SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it.
+// OptimizeMinimizeInitialSimplex sets initial_simplex, an array (F32): SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it. Read on the host.
 func OptimizeMinimizeInitialSimplex(a Array) Option { return withArray("initial_simplex", a) }
 
 // OptimizeMinimizeFactorizationMethod sets factorization_method: SciPy's option factorization_method of 'trust-constr', a word where the options hold numbers: how the constraints' matrix A is factored for the projections of every step. The words go by the kind of A, as SciPy's. A sparse A (constraints given as a sparse matrix, or bounds alone) takes 'AugmentedSystem', a sparse factor of the symmetric system [[I, A'], [A, 0]], and 'NormalEquation', Cholesky's factor of A A'; a dense A (constraints given as an array, or programs) takes 'QRFactorization', the triangle of a QR factorization of A', formed without A A', and 'SVDFactorization', the singular values and vectors of A, dependent rows left out. A word of the other kind raises ValueError. None is 'AugmentedSystem' for constraints given as a sparse matrix, as in SciPy, and Cholesky's factor of A A' for every other problem, the cheapest choice a step, where SciPy takes 'QRFactorization' for a dense A and 'AugmentedSystem' for bounds alone. Where the rows of A are dependent, 'AugmentedSystem' and 'QRFactorization' go on as 'SVDFactorization'. One of 'NormalEquation', 'QRFactorization', 'SVDFactorization', 'AugmentedSystem'. Default: None.
@@ -40834,7 +41642,7 @@ func OptimizeMinimizeHessMinDenominator(v float64) Option {
 // OptimizeMinimizeHessInitScale sets hess_init_scale (str|float: give a Value, such as Int, Float, Str, Dict or None): init_scale of BFGS and SR1: 'auto' (a multiple of the identity from the first step) or that multiple; a matrix is hess_init_matrix. One of 'auto'. Default: 'auto'.
 func OptimizeMinimizeHessInitScale(v Value) Option { return With("hess_init_scale", v) }
 
-// OptimizeMinimizeHessInitMatrix sets hess_init_matrix, an array (F32): The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array).
+// OptimizeMinimizeHessInitMatrix sets hess_init_matrix, an array (F32): The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array). Read on the host.
 func OptimizeMinimizeHessInitMatrix(a Array) Option { return withArray("hess_init_matrix", a) }
 
 // OptimizeMinimizeHessStrategy sets hess_strategy, an array (F64): SciPy's hess=BFGS(...) or hess=SR1(...), for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': the object itself (a language that converts it) or its strategy, in the place of hess and the hess_ settings. Python takes the object as hess.
@@ -41205,14 +42013,15 @@ func OptimizeElementwiseFindMinimumVjpDeviceNone() Option { return With("device"
 // Arrays:
 //   - bounds: SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
 //   - mutation: The factor of the difference vectors, in [0, 2): one number, or a pair (min, max)
-//     it is drawn from every generation; None is (0.5, 1).
+//     it is drawn from every generation; None is (0.5, 1). Read on the host.
 //   - init_population: SciPy's init given as an array: the first population, (S, n) with S at least
 //     5, clipped into the bounds; popsize and init are then not read.
-//   - x0: A guess, (n,), that takes the first member's place.
-//   - integrality: Which variables must be integers: one flag, or one a variable (1 or 0).
+//   - x0: A guess, (n,), that takes the first member's place. Read on the host.
+//   - integrality: Which variables must be integers: one flag, or one a variable (1 or 0). Read on
+//     the host.
 //   - constraints_lb: The second of constraints: lb, one number or one for each value of fun; None
-//     is -inf.
-//   - constraints_ub: The third of constraints: ub; None is inf.
+//     is -inf. Read on the host.
+//   - constraints_ub: The third of constraints: ub; None is inf. Read on the host.
 //
 // Outputs:
 //   - x: The best point, (n,).
@@ -41399,7 +42208,8 @@ func OptimizeDualAnnealingDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - x0: The start, (n,), or a batch of them, (B, n).
-//   - bounds: The local searches' bounds, (n, 2) pairs, for a method that takes them.
+//   - bounds: The local searches' bounds, (n, 2) pairs, for a method that takes them. Read on the
+//     host.
 //
 // Outputs:
 //   - x: The lowest minimum found, (n,) or (B, n).
@@ -41499,8 +42309,8 @@ func OptimizeBasinhoppingDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - bounds: SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
 //   - constraints_lb: The second of constraints: lb, one number or one for each value of fun; None
-//     is -inf.
-//   - constraints_ub: The third of constraints: ub; None is inf.
+//     is -inf. Read on the host.
+//   - constraints_ub: The third of constraints: ub; None is inf. Read on the host.
 //
 // Outputs:
 //   - x: The best local minimum, (n,).
@@ -41653,7 +42463,7 @@ func OptimizeDirectDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: x0 (data), fval (data), grid (data), Jout (data).
 //
 // Arrays:
-//   - ranges: A row a variable: (n, 2) ends, or (n, 3) start, stop, step.
+//   - ranges: A row a variable: (n, 2) ends, or (n, 3) start, stop, step. Read on the host.
 //
 // Outputs:
 //   - x0: The minimizer, (n,) (a scalar for one variable with finish=None).
@@ -41703,9 +42513,9 @@ func OptimizeBruteDevice(v string) Option { return With("device", Str(v)) }
 // OptimizeBruteDeviceNone sets device to None.
 func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 
-// OptimizeLeastSquares is optimize.least_squares: Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the program's own, exact. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
-// Its arrays: x0 (F32); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given).
-// Its options: OptimizeLeastSquaresFun, OptimizeLeastSquaresJac, OptimizeLeastSquaresMethod, OptimizeLeastSquaresFtol, OptimizeLeastSquaresXtol, OptimizeLeastSquaresGtol, OptimizeLeastSquaresXScale, OptimizeLeastSquaresLoss, OptimizeLeastSquaresFScale, OptimizeLeastSquaresDiffStep, OptimizeLeastSquaresTrSolver, OptimizeLeastSquaresTrOptions, OptimizeLeastSquaresJacSparsity, OptimizeLeastSquaresMaxNfev, OptimizeLeastSquaresVerbose, OptimizeLeastSquaresArgs, OptimizeLeastSquaresKwargs, OptimizeLeastSquaresCallback, OptimizeLeastSquaresWorkers, OptimizeLeastSquaresNumericMode, OptimizeLeastSquaresDevice.
+// OptimizeLeastSquares is optimize.least_squares: Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only and callables are refused, since the Jacobian is the program's own, exact; jac_sparsity makes it in fewer sweeps. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+// Its arrays: x0 (F32); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given); jacSparsity (F32, nil: not given).
+// Its options: OptimizeLeastSquaresFun, OptimizeLeastSquaresJac, OptimizeLeastSquaresMethod, OptimizeLeastSquaresFtol, OptimizeLeastSquaresXtol, OptimizeLeastSquaresGtol, OptimizeLeastSquaresXScale, OptimizeLeastSquaresLoss, OptimizeLeastSquaresFScale, OptimizeLeastSquaresDiffStep, OptimizeLeastSquaresTrSolver, OptimizeLeastSquaresTrOptions, OptimizeLeastSquaresMaxNfev, OptimizeLeastSquaresVerbose, OptimizeLeastSquaresArgs, OptimizeLeastSquaresKwargs, OptimizeLeastSquaresCallback, OptimizeLeastSquaresWorkers, OptimizeLeastSquaresNumericMode, OptimizeLeastSquaresDevice.
 // It returns the function's outputs by name: x (data), cost (data), fun (data), jac (data), grad (data), optimality (data), active_mask (data), nfev (data), njev (data), status (data), message (data), success (data).
 //
 // Arrays:
@@ -41714,6 +42524,12 @@ func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 //     tensor on a GPU is checked and read where it lies.
 //   - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. A tensor
 //     on a GPU is checked and read where it lies.
+//   - jac_sparsity: The structure of the Jacobian, (m, n): not 0 wherever it may differ from 0. Its
+//     columns are taken in groups that share no row (differentiate.group_columns), one sweep of the
+//     program a group and not one a column, and the Jacobian's numbers are the same. It is taken as
+//     it is stated: an entry it misses is wrong in the Jacobian, as in SciPy, and the solve then
+//     steps by a wrong matrix. As in SciPy it asks for tr_solver 'lsmr' where none is named, and is
+//     refused with 'exact' and with method 'lm'. Read on the host.
 //
 // Outputs:
 //   - x: The solution, (n,).
@@ -41730,8 +42546,8 @@ func OptimizeBruteDeviceNone() Option { return With("device", None()) }
 //   - status: SciPy's: 0 max_nfev reached, 1 gtol, 2 ftol, 3 xtol, 4 both ftol and xtol.
 //   - message: SciPy's message of the status.
 //   - success: Whether a tolerance was met (status above 0).
-func OptimizeLeastSquares(x0 Array, boundsLower Array, boundsUpper Array, opts ...Option) (Outputs, error) {
-	return fnOptimizeLeastSquares.call([]fnArray{{"x0", x0, rankAsGiven}, {"bounds_lower", boundsLower, rankAsGiven}, {"bounds_upper", boundsUpper, rankAsGiven}}, opts)
+func OptimizeLeastSquares(x0 Array, boundsLower Array, boundsUpper Array, jacSparsity Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeLeastSquares.call([]fnArray{{"x0", x0, rankAsGiven}, {"bounds_lower", boundsLower, rankAsGiven}, {"bounds_upper", boundsUpper, rankAsGiven}, {"jac_sparsity", jacSparsity, 2}}, opts)
 }
 
 // OptimizeLeastSquaresFun sets fun: The residuals: a UserObjective whose program answers a vector. Default: None.
@@ -41784,9 +42600,6 @@ func OptimizeLeastSquaresTrSolverNone() Option { return With("tr_solver", None()
 
 // OptimizeLeastSquaresTrOptions sets tr_options (dict|None: give a Value, such as Int, Float, Str, Dict or None): The options of tr_solver 'lsmr', SciPy's: damp (0), atol and btol (1e-6), conlim (1e8), maxiter (the number of variables) and, for method 'trf', regularize (True: a term that helps where the Jacobian has no full rank). Not read by 'exact'. Default: None.
 func OptimizeLeastSquaresTrOptions(v Value) Option { return With("tr_options", v) }
-
-// OptimizeLeastSquaresJacSparsity sets jac_sparsity (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's sparsity structure of a finite-difference Jacobian: only None is taken. Default: None.
-func OptimizeLeastSquaresJacSparsity(v Value) Option { return With("jac_sparsity", v) }
 
 // OptimizeLeastSquaresMaxNfev sets max_nfev: The most evaluations of the residuals; None is 100 n. Default: None.
 func OptimizeLeastSquaresMaxNfev(v int64) Option { return With("max_nfev", Int(v)) }
@@ -42810,7 +43623,7 @@ func OptimizeToms748DeviceNone() Option { return With("device", None()) }
 //   - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one
 //     start).
 //   - initial_simplex: The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each
-//     variable in turn 5% larger.
+//     variable in turn 5% larger. Read on the host.
 //
 // Outputs:
 //   - xopt: The minimizer.
@@ -42881,7 +43694,7 @@ func OptimizeFminDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one
 //     start).
-//   - direc: The first directions, one a row, (n, n); None: the coordinate axes.
+//   - direc: The first directions, one a row, (n, n); None: the coordinate axes. Read on the host.
 //
 // Outputs:
 //   - xopt: The minimizer.
@@ -42954,7 +43767,7 @@ func OptimizeFminPowellDeviceNone() Option { return With("device", None()) }
 //   - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one
 //     start).
 //   - hess_inv0: The inverse Hessian the solve starts from, (n, n), symmetric and positive
-//     definite; None: the identity.
+//     definite; None: the identity. Read on the host.
 //
 // Outputs:
 //   - xopt: The minimizer.
@@ -43122,7 +43935,7 @@ func OptimizeFminCgDevice(v string) Option { return With("device", Str(v)) }
 // OptimizeFminCgDeviceNone sets device to None.
 func OptimizeFminCgDeviceNone() Option { return With("device", None()) }
 
-// OptimizeFminNcg is optimize.fmin_ncg: Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
+// OptimizeFminNcg is optimize.fmin_ncg: Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it, or by fhess_p, a program of x and a vector. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
 // Its arrays: x0 (F32).
 // Its options: OptimizeFminNcgF, OptimizeFminNcgFprime, OptimizeFminNcgFhessP, OptimizeFminNcgFhess, OptimizeFminNcgArgs, OptimizeFminNcgAvextol, OptimizeFminNcgEpsilon, OptimizeFminNcgMaxiter, OptimizeFminNcgFullOutput, OptimizeFminNcgDisp, OptimizeFminNcgRetall, OptimizeFminNcgCallback, OptimizeFminNcgC1, OptimizeFminNcgC2, OptimizeFminNcgNumericMode, OptimizeFminNcgDevice.
 // It returns the function's outputs by name: xopt (data), fopt (data), fcalls (data), gcalls (data), hcalls (data), warnflag (data).
@@ -43154,8 +43967,11 @@ func OptimizeFminNcgFprime(v bool) Option { return With("fprime", Bool(v)) }
 // OptimizeFminNcgFprimeNone sets fprime to None.
 func OptimizeFminNcgFprimeNone() Option { return With("fprime", None()) }
 
-// OptimizeFminNcgFhessP sets fhess_p (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian-vector product: only None is taken. Default: None.
-func OptimizeFminNcgFhessP(v Value) Option { return With("fhess_p", v) }
+// OptimizeFminNcgFhessP sets fhess_p: The Hessian's product with a vector: a UserObjective over a saved mojolearn.ops program that takes x and p, n numbers each, then args, and answers the n of the product. With it epsilon is not read, as in SciPy. None forms the products from the program's own gradient. Default: None.
+func OptimizeFminNcgFhessP(v Estimator) Option { return With("fhess_p", Nested(v)) }
+
+// OptimizeFminNcgFhessPNone sets fhess_p to None.
+func OptimizeFminNcgFhessPNone() Option { return With("fhess_p", None()) }
 
 // OptimizeFminNcgFhess sets fhess (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's Hessian: only None is taken. Default: None.
 func OptimizeFminNcgFhess(v Value) Option { return With("fhess", v) }
@@ -43299,9 +44115,9 @@ func OptimizeFminLBfgsBDeviceNone() Option { return With("device", None()) }
 //   - bounds: SciPy's sequence of (min, max) pairs, (n, 2); an infinity or NaN (SciPy's None) is no
 //     bound.
 //   - scale: The factor of each variable, (n,); None: up - low where both bounds are given, else 1
-//     + |x0|.
+//     + |x0|. Read on the host.
 //   - offset: What is taken from each variable before it is scaled, (n,); None: the middle of the
-//     two bounds, else x0.
+//     two bounds, else x0. Read on the host.
 //
 // Outputs:
 //   - x: The minimizer.
@@ -43606,7 +44422,7 @@ func OptimizeFminboundDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: xmin (data), fval (data), iter (data), funcalls (data).
 //
 // Arrays:
-//   - brack: Two or three points; None starts from 0 and 1.
+//   - brack: Two or three points, read on the host; None starts from 0 and 1.
 //
 // Outputs:
 //   - xmin: The minimizer.
@@ -43653,7 +44469,7 @@ func OptimizeBrentDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: xmin (data), fval (data), funcalls (data).
 //
 // Arrays:
-//   - brack: Two or three points; None starts from 0 and 1.
+//   - brack: Two or three points, read on the host; None starts from 0 and 1.
 //
 // Outputs:
 //   - xmin: The minimizer.
@@ -43751,7 +44567,7 @@ func OptimizeBracketDeviceNone() Option { return With("device", None()) }
 //   - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one
 //     start).
 //   - diag: The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's
-//     columns.
+//     columns. Read on the host.
 //
 // Outputs:
 //   - x: The solution, (n,).
@@ -43817,6 +44633,73 @@ func OptimizeLeastsqDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeLeastsqDeviceNone sets device to None.
 func OptimizeLeastsqDeviceNone() Option { return With("device", None()) }
+
+// OptimizeMinimizeRobust is optimize.minimize_robust: Minimize a function of x that also depends on numbers u that are not known, given as scenarios. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program f(x, u, args) of one value: x has x0's n values, u the p numbers of a row of scenarios. measure says what of the scenarios' values is minimized: 'worst' the largest (robust optimization, a min-max problem), 'expectation' the mean (the sample average of a stochastic problem), 'cvar' the mean of the worst 1 - level of them (the conditional value at risk, between the two: level 0 is the mean). constraint is a program g(x, u, args) of one value that must not be negative, as SciPy's 'ineq': in every scenario with chance=0, and otherwise in all but at most the share chance of them, held through the conditional value at risk of its shortfall, which is a little stricter than the count. For a set of u that is a polytope or a box and an f convex in u the worst case lies at a corner, so give the corners. The maximum and the tail are written with variables of their own, so the problem given to the solver (minimize's SLSQP, with exact gradients) is smooth where f and g are. At most 256 scenarios. Returns x, fun (the measure's value), status, success, message, nit and nfev, as minimize. x0 given as a tensor on a GPU is read there and x stays there; scenarios, args and the bounds are read on the host, where they become constants of the program. In a recording Session fun and x have gradients in the scenarios, in args and in the bounds, where x0, the scenarios, args and the bounds are tensors. That of fun is made of the scenarios' own gradients at x, weighed as the measure weighs them ('expectation' evenly; 'worst' the scenario that is the largest, or several that tie with the weights that balance their slopes; 'cvar' the worst ones), and of the price of the constraint and of a bound where they hold x. Among equal scenarios the gradient is shared evenly. That of x, for at most 128 variables, is the implicit function theorem on the conditions that hold at the solution: the slopes balance, the scenarios that tie stay equal and what holds x goes on holding it. Values tie where they are nearer than the square root of tol, as a share of their size. Both are refused where the slopes do not balance at x, as after a solve that did not converge, and for a chance constraint whose tail ends on several scenarios of one value; that of x also where equal scenarios tie, or one that ties has no weight, for x then has no one derivative. float32. Example: f = (x - u)^2 with the scenarios 0, 3, 3, 3 has its best worst case, 2.25, at x = 1.5 and its best mean, 1.6875, at x = 2.25.
+// Its arrays: x0 (F32); scenarios (F32); args (F32, nil: not given); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given).
+// Its options: OptimizeMinimizeRobustFun, OptimizeMinimizeRobustMeasure, OptimizeMinimizeRobustLevel, OptimizeMinimizeRobustConstraint, OptimizeMinimizeRobustChance, OptimizeMinimizeRobustMaxiter, OptimizeMinimizeRobustTol, OptimizeMinimizeRobustNumericMode, OptimizeMinimizeRobustDevice.
+// It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data).
+//
+// Arrays:
+//   - x0: The start, (n,).
+//   - scenarios: The unknown numbers, a row a scenario, (S, p), S at most 256, each as likely as
+//     the others. Read on the host.
+//   - args: Numbers for the programs' inputs after x and the scenario, in their order. Read on the
+//     host.
+//   - bounds_lower: The lower bounds of x, (n,), or one number for every variable; None is -inf.
+//     Read on the host.
+//   - bounds_upper: The upper bounds of x, (n,), or one number for every variable; None is inf.
+//     Read on the host.
+//
+// Outputs:
+//   - x: The solution, (n,).
+//   - fun: The measure's value there.
+//   - status: SLSQP's exit mode; 0 where it converged.
+//   - success: Whether it converged.
+//   - message: What status means, in words.
+//   - nit: Iterations.
+//   - nfev: Evaluations of the objective.
+func OptimizeMinimizeRobust(x0 Array, scenarios Array, args Array, boundsLower Array, boundsUpper Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeMinimizeRobust.call([]fnArray{{"x0", x0, rankAsGiven}, {"scenarios", scenarios, rankAsGiven}, {"args", args, rankAsGiven}, {"bounds_lower", boundsLower, rankAsGiven}, {"bounds_upper", boundsUpper, rankAsGiven}}, opts)
+}
+
+// OptimizeMinimizeRobustFun sets fun: The function: a UserObjective whose program takes x, one scenario and args' numbers and answers one value. Default: None.
+func OptimizeMinimizeRobustFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// OptimizeMinimizeRobustFunNone sets fun to None.
+func OptimizeMinimizeRobustFunNone() Option { return With("fun", None()) }
+
+// OptimizeMinimizeRobustMeasure sets measure: What is minimized: 'worst', 'expectation' or 'cvar'. One of 'worst', 'expectation', 'cvar'. Default: 'worst'.
+func OptimizeMinimizeRobustMeasure(v string) Option { return With("measure", Str(v)) }
+
+// OptimizeMinimizeRobustLevel sets level: 'cvar' only: the share of the scenarios left out of the mean, the best ones, in [0, 1). Default: 0.9.
+func OptimizeMinimizeRobustLevel(v float64) Option { return With("level", Float(v)) }
+
+// OptimizeMinimizeRobustConstraint sets constraint: What must not be negative: a UserObjective whose program takes what fun's takes and answers one value. Default: None.
+func OptimizeMinimizeRobustConstraint(v Estimator) Option { return With("constraint", Nested(v)) }
+
+// OptimizeMinimizeRobustConstraintNone sets constraint to None.
+func OptimizeMinimizeRobustConstraintNone() Option { return With("constraint", None()) }
+
+// OptimizeMinimizeRobustChance sets chance: The share of the scenarios in which the constraint may fail, in [0, 1); 0: in none. Default: 0.0.
+func OptimizeMinimizeRobustChance(v float64) Option { return With("chance", Float(v)) }
+
+// OptimizeMinimizeRobustMaxiter sets maxiter: The most iterations of SLSQP. Default: 200.
+func OptimizeMinimizeRobustMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// OptimizeMinimizeRobustTol sets tol: SLSQP's ftol, positive. Default: 1e-06.
+func OptimizeMinimizeRobustTol(v float64) Option { return With("tol", Float(v)) }
+
+// OptimizeMinimizeRobustNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func OptimizeMinimizeRobustNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// OptimizeMinimizeRobustNumericModeNone sets numeric_mode to None.
+func OptimizeMinimizeRobustNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// OptimizeMinimizeRobustDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func OptimizeMinimizeRobustDevice(v string) Option { return With("device", Str(v)) }
+
+// OptimizeMinimizeRobustDeviceNone sets device to None.
+func OptimizeMinimizeRobustDeviceNone() Option { return With("device", None()) }
 
 // OptimizeRoot is optimize.root: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations, the solves and the steps over the variables are least_squares' own, made on the library's device: x0 given as a tensor on a GPU is read where it lies and x and fun stay there, as with every other method. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
 // Its arrays: x0 (F32); diag (F32, nil: not given).
@@ -44036,8 +44919,8 @@ func OptimizeFixedPointDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - bracket: For 'brent' and 'golden': two points the bracket search starts from, or three with
-//     xa < xb < xc and f(xb) below both ends.
-//   - bounds: For 'bounded': the interval's two finite ends.
+//     xa < xb < xc and f(xb) below both ends. Read on the host.
+//   - bounds: For 'bounded': the interval's two finite ends, read on the host.
 //
 // Outputs:
 //   - fun: The function's value at x.
@@ -44093,7 +44976,7 @@ func OptimizeMinimizeScalarDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
 // Arrays:
-//   - bracket: The two ends of an interval at which f has different signs.
+//   - bracket: The two ends of an interval at which f has different signs, read on the host.
 //
 // Outputs:
 //   - root: The root (without convergence the last estimate).
@@ -44364,8 +45247,10 @@ func OptimizeNewtonDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - A: The matrix, (m, n).
 //   - b: The right-hand side, (m,).
-//   - bounds_lower: The lower bounds, (n,), or one number for every variable; None is -inf.
-//   - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf.
+//   - bounds_lower: The lower bounds, (n,), or one number for every variable; None is -inf. Read on
+//     the host.
+//   - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. Read on
+//     the host.
 //
 // Outputs:
 //   - x: The solution, (n,).
@@ -44708,7 +45593,8 @@ func OptimizeRosenHessProdDeviceNone() Option { return With("device", None()) }
 //   - B: The second's, (n, n).
 //   - partial_match: Nodes matched beforehand, (k, 2) rows (a node of A, its node of B).
 //   - partial_guess: '2opt': matches the search starts from and may change, (k, 2) rows.
-//   - P0: 'faq': the first doubly stochastic matrix, (n - k, n - k).
+//   - P0: 'faq': the first doubly stochastic matrix, (n - k, n - k). Read on the host, where its
+//     sums are checked.
 //
 // Outputs:
 //   - col_ind: The node of B matched to each node of A, (n,).
@@ -47315,10 +48201,12 @@ func PharmacometricsReadNmtranControlStream(v string) Option {
 // Arrays:
 //   - conc: The concentration of each sample.
 //   - time: The time of each sample or record.
-//   - subject: The subject of each sample; None is one subject.
+//   - subject: The subject of each sample, read on the host, where the samples are grouped; None is
+//     one subject.
 //   - dose: The dose of each subject: a number (rank 0), one per subject (subjects,), or absent
-//     (None: clearance and volume NaN).
+//     (None: clearance and volume NaN). Read on the host.
 //   - duration: The infusion duration of each subject: a number or (subjects,); absent (None) is 0.
+//     Read on the host.
 //
 // Outputs:
 //   - cmax: (subjects,).
@@ -47445,10 +48333,11 @@ func PharmadevBioequivalenceDeviceNone() Option { return With("device", None()) 
 // Arrays:
 //   - dose: The dose of each observation.
 //   - response: The response of each observation.
-//   - curveid: The curve each observation belongs to; None is one curve.
+//   - curveid: The curve each observation belongs to, read on the host, where the observations are
+//     grouped; None is one curve.
 //   - weights: The weight of each observation; None weighs every one 1.
 //   - start: The starting parameters, one row for each curve or one for all; None finds them from
-//     the data.
+//     the data. Read on the host.
 //
 // Outputs:
 //   - coefficients: (curves, parameters) in drc's order.
@@ -47600,8 +48489,10 @@ func PharmadevPbpkSimulateDeviceNone() Option { return With("device", None()) }
 //   - cov: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each
 //     portfolio.
 //   - mu: The expected return of each asset, (n_assets,), or one row for each portfolio.
-//   - weight_bounds_lower: The least weight: one number for every asset, or one for each.
-//   - weight_bounds_upper: The largest weight: one number for every asset, or one for each.
+//   - weight_bounds_lower: The least weight: one number for every asset, or one for each. One
+//     number on a GPU is brought home; one for each is read where it lies.
+//   - weight_bounds_upper: The largest weight: one number for every asset, or one for each. One
+//     number on a GPU is brought home; one for each is read where it lies.
 //
 // Outputs:
 //   - weights: The portfolio weights, (n,) or (B, n); NaN when not solved.
@@ -47656,8 +48547,11 @@ func PortfolioMinVarianceDeviceNone() Option { return With("device", None()) }
 //   - cov: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each
 //     portfolio.
 //   - target_return: The return the portfolio must reach: one number, or one for each portfolio.
-//   - weight_bounds_lower: The least weight: one number for every asset, or one for each.
-//   - weight_bounds_upper: The largest weight: one number for every asset, or one for each.
+//     One number on a GPU is brought home; one for each is read where it lies.
+//   - weight_bounds_lower: The least weight: one number for every asset, or one for each. One
+//     number on a GPU is brought home; one for each is read where it lies.
+//   - weight_bounds_upper: The largest weight: one number for every asset, or one for each. One
+//     number on a GPU is brought home; one for each is read where it lies.
 //
 // Outputs:
 //   - weights: The portfolio weights, (n,) or (B, n); NaN when not solved.
@@ -47714,8 +48608,10 @@ func PortfolioMeanVarianceDeviceNone() Option { return With("device", None()) }
 //   - mu: The expected return of each asset, (n_assets,), or one row for each portfolio.
 //   - cov: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each
 //     portfolio.
-//   - weight_bounds_lower: The least weight: one number for every asset, or one for each.
-//   - weight_bounds_upper: The largest weight: one number for every asset, or one for each.
+//   - weight_bounds_lower: The least weight: one number for every asset, or one for each. One
+//     number on a GPU is brought home; one for each is read where it lies.
+//   - weight_bounds_upper: The largest weight: one number for every asset, or one for each. One
+//     number on a GPU is brought home; one for each is read where it lies.
 //
 // Outputs:
 //   - weights: The portfolio weights, (n,) or (B, n); NaN when not solved.
@@ -48807,8 +49703,8 @@ func ResidentStatsScope(v int64) Option { return With("scope", Int(v)) }
 // It returns the function's outputs by name: value (data).
 //
 // Arrays:
-//   - a: The array, in its own dtype (never cast), of any rank. bfloat16 bits (uint16 words) are
-//     reduced as those uint16 integers.
+//   - a: The array, in its own dtype (never cast), of any rank, read on the host. bfloat16 bits
+//     (uint16 words) are reduced as those uint16 integers.
 //
 // Outputs:
 //   - value: The JSON text of the answer (an integer, or a float: NaN / Infinity / -Infinity as
@@ -48827,7 +49723,8 @@ func ArrayReduceWhat(v string) Option { return With("what", Str(v)) }
 //
 // Arrays:
 //   - a: The array's elements, flat (a rank-1 view of any array: its storage order), in their own
-//     dtype (never cast). bfloat16 bits (uint16 words) are converted as those uint16 integers.
+//     dtype (never cast), read on the host. bfloat16 bits (uint16 words) are converted as those
+//     uint16 integers.
 //
 // Outputs:
 //   - value: The converted elements' bytes (n elements of the target dtype, host byte order); the
@@ -49122,7 +50019,7 @@ func SelectFeaturesByIvDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - binning: The binning woe_binning returned.
-//   - coef: The logistic regression's coefficient of each feature.
+//   - coef: The logistic regression's coefficient of each feature, read on the host.
 //
 // Outputs:
 //   - points: The points, (n_features, max_n_bins + 3) in the columns of the binning tables.
@@ -51862,7 +52759,7 @@ func SignalCoherenceMultitaperDeviceNone() Option { return With("device", None()
 //
 // Arrays:
 //   - data: The epochs: (epochs, channels, times).
-//   - freqs: The frequencies of interest in Hz (all positive).
+//   - freqs: The frequencies of interest in Hz (all positive), read on the host.
 //
 // Outputs:
 //   - complex: output='complex': the complex64 coefficients, (epochs, channels, tapers,
@@ -54716,8 +55613,8 @@ func SignalResampleDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - x: The signal, real or complex.
-//   - w: The ratio between two points, one number; None is exp(-2j pi / m).
-//   - a: The first point, one number; None is 1.
+//   - w: The ratio between two points, one number, read on the host; None is exp(-2j pi / m).
+//   - a: The first point, one number, read on the host; None is 1.
 //
 // Outputs:
 //   - out: The transform.
@@ -55477,7 +56374,7 @@ func SignalCorrelationLagsDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - a: The array, real, of any number of axes.
-//   - domain: The footprint, as many axes as a, each of odd length.
+//   - domain: The footprint, as many axes as a, each of odd length, read on the host.
 //
 // Outputs:
 //   - out: The filtered array, a's shape.
@@ -58288,8 +59185,9 @@ func SparseFindDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: .
 //
 // Arrays:
-//   - matrix: The sparse matrix.
-//   - data: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns).
+//   - matrix: The sparse matrix, read on the host.
+//   - data: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns),
+//     read on the host.
 //   - shape: The dia or bsr matrix' rows and columns.
 //   - offsets: A dia matrix' diagonals.
 //   - indices: The column of each block of a bsr matrix.
@@ -58942,7 +59840,8 @@ func SparseLinalgMatrixPowerDeviceNone() Option { return With("device", None()) 
 //   - hierarchy: The hierarchy, or None to make one of A.
 //   - b: The right side, (N,) or (N, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - A: The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+//   - A: The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy
+//     was made of.
 //
 // Outputs:
 //   - x: The solution, (N,).
@@ -59045,6 +59944,35 @@ func SparseLinalgOperatorArgsGradientDevice(v string) Option { return With("devi
 
 // SparseLinalgOperatorArgsGradientDeviceNone sets device to None.
 func SparseLinalgOperatorArgsGradientDeviceNone() Option { return With("device", None()) }
+
+// SparseLinalgOperatorJacobian is sparse.linalg.operator_jacobian: The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values; the operator is (m, n). Every solver of this module takes it: gmres(J, -f) is a Newton step, lsmr(J, r) a Gauss-Newton one, eigs(J) the growth rates at a fixed point, and the Jacobian of a program of a gradient is a Hessian by its products. The operator holds x and args as its programs' numbers, in that order, so a solver's args= gives another point and its gradient in args is that in x and args. x and args are read on the host, since an operator is a host array; a solver's args= reads a tensor where it lies. float32. Example: of the program x0 x1 at (2, 3) the product with (1, 1) is 5.
+// Its arrays: x (F32); args (F32, nil: not given).
+// Its options: SparseLinalgOperatorJacobianF, SparseLinalgOperatorJacobianDevice.
+// It returns the function's outputs by name: operator (data), shape (data).
+//
+// Arrays:
+//   - x: The point, (n,), read on the host.
+//   - args: The numbers of the program's inputs after x, one after another, read on the host.
+//
+// Outputs:
+//   - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place
+//     of a matrix.
+//   - shape: (M, N).
+func SparseLinalgOperatorJacobian(x Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgOperatorJacobian.call([]fnArray{{"x", x, 1}, {"args", args, 1}}, opts)
+}
+
+// SparseLinalgOperatorJacobianF sets f: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers. Default: None.
+func SparseLinalgOperatorJacobianF(v Estimator) Option { return With("f", Nested(v)) }
+
+// SparseLinalgOperatorJacobianFNone sets f to None.
+func SparseLinalgOperatorJacobianFNone() Option { return With("f", None()) }
+
+// SparseLinalgOperatorJacobianDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgOperatorJacobianDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgOperatorJacobianDeviceNone sets device to None.
+func SparseLinalgOperatorJacobianDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgCg is sparse.linalg.cg: Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
 // Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
@@ -59584,11 +60512,12 @@ func SparseLinalgQmrDeviceNone() Option { return With("device", None()) }
 //     dense array, or a LinearOperator. None: none.
 //   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
 //     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-//   - outer_v: The corrections of x an earlier call left, one a row, oldest first: the first cycle
-//     searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known;
-//     the call changes the list in place, so the next one, for a like system, may be given it.
-//   - outer_Av: The images M A v of the last rows of outer_v, one a row; those of the others are
-//     made again.
+//   - outer_v: The corrections of x an earlier call left, one a row, oldest first, read on the
+//     host: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None
+//     where it is not known; the call changes the list in place, so the next one, for a like
+//     system, may be given it.
+//   - outer_Av: The images M A v of the last rows of outer_v, one a row, read on the host; those of
+//     the others are made again.
 //
 // Outputs:
 //   - x: The solution, (N,).
@@ -59652,12 +60581,12 @@ func SparseLinalgLgmresReturnVectors(v bool) Option { return With("return_vector
 //     dense array, or a LinearOperator. None: none.
 //   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
 //     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-//   - CU: The vectors u an earlier call left, one a row, those without an image first: their images
-//     are made orthonormal and the residual is projected off them before the first cycle. In Python
-//     SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in
-//     place, and leaves the solution in it as the last pair (None, x).
-//   - CU_images: The images c = A u of the last rows of CU, one a row; those of the others are made
-//     again.
+//   - CU: The vectors u an earlier call left, one a row, those without an image first, read on the
+//     host: their images are made orthonormal and the residual is projected off them before the
+//     first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call
+//     changes the list in place, and leaves the solution in it as the last pair (None, x).
+//   - CU_images: The images c = A u of the last rows of CU, one a row, read on the host; those of
+//     the others are made again.
 //
 // Outputs:
 //   - x: The solution, (N,).
@@ -59798,9 +60727,9 @@ func SparseLinalgEigshDeviceNone() Option { return With("device", None()) }
 //     it is given, as SciPy uses it; only with sigma.
 //   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
 //     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-//   - sigma: Find the eigenvalues near this number. With a complex one the operator is the real or,
-//     with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which
-//     chooses among its eigenvalues.
+//   - sigma: Find the eigenvalues near this number, read on the host. With a complex one the
+//     operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as
+//     SciPy's for a real A, and which chooses among its eigenvalues.
 //   - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO
 //     matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A -
 //     sigma M; a small or nearly full problem is solved whole by the dense eigensolver of
@@ -60531,7 +61460,7 @@ func SpatialConvexHullPlot2dAx(v Value) Option { return With("ax", v) }
 //
 // Arrays:
 //   - points: The points of the diagram, (npoints, 2).
-//   - vertices: The Voronoi vertices, (nvertices, 2).
+//   - vertices: The Voronoi vertices, (nvertices, 2), read on the host.
 //   - ridge_points: The two points each ridge lies between, (nridges, 2).
 //   - ridge_vertices: The vertices of the ridges, one list after another; -1 stands for one at
 //     infinity.
@@ -66675,7 +67604,7 @@ func SpecialBesselpolyDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBesselpolyDeviceNone sets device to None.
 func SpecialBesselpolyDeviceNone() Option { return With("device", None()) }
 
-// SpecialJnjnpZeros is special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+// SpecialJnjnpZeros is special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host; the candidates for the zeros, at most some 2,600 numbers, pass through host memory once between the two steps of the work. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialJnjnpZerosDevice.
 // It returns the function's outputs by name: zo (data), n (data), m (data), t (data).
@@ -106092,7 +107021,7 @@ func StatsKappa4NnlfDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - dists: A distribution for each variable of func, with numbers for its parameters: a frozen
 //     one (stats.uniform(0, 1)) or a distribution object (stats.Uniform(a=0, b=1)); outside Python
-//     the `law` of each.
+//     the `law` of each. Read on the host.
 //   - f_A: In func's place: its values at the points A, (s, n) for s outputs, or (n,).
 //   - f_B: Its values at the points B, as f_A.
 //   - f_AB: Its values at A with variable j taken from B, (d, s, n), or (d, n) for one output.
@@ -146471,7 +147400,7 @@ func TensorNonNegativeParafacDeviceNone() Option { return With("device", None())
 
 // TensorNonNegativeParafacHals is tensor.non_negative_parafac_hals: CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
 // Its arrays: tensor (F32); mask (F32, nil: not given); initFactors (a list of arrays, F32).
-// Its options: TensorNonNegativeParafacHalsRank, TensorNonNegativeParafacHalsNIterMax, TensorNonNegativeParafacHalsInit, TensorNonNegativeParafacHalsSvd, TensorNonNegativeParafacHalsTol, TensorNonNegativeParafacHalsRandomState, TensorNonNegativeParafacHalsSparsityCoefficients, TensorNonNegativeParafacHalsFixedModes, TensorNonNegativeParafacHalsNnModes, TensorNonNegativeParafacHalsExact, TensorNonNegativeParafacHalsVerbose, TensorNonNegativeParafacHalsReturnErrors, TensorNonNegativeParafacHalsCvgCriterion, TensorNonNegativeParafacHalsNormalizeFactors, TensorNonNegativeParafacHalsDevice.
+// Its options: TensorNonNegativeParafacHalsRank, TensorNonNegativeParafacHalsNIterMax, TensorNonNegativeParafacHalsInit, TensorNonNegativeParafacHalsSvd, TensorNonNegativeParafacHalsTol, TensorNonNegativeParafacHalsRandomState, TensorNonNegativeParafacHalsSparsityCoefficients, TensorNonNegativeParafacHalsFixedModes, TensorNonNegativeParafacHalsNnModes, TensorNonNegativeParafacHalsExact, TensorNonNegativeParafacHalsNormalizeFactors, TensorNonNegativeParafacHalsVerbose, TensorNonNegativeParafacHalsReturnErrors, TensorNonNegativeParafacHalsCvgCriterion, TensorNonNegativeParafacHalsDevice.
 // It returns the function's outputs by name: weights (data), factors (data), errors (data). A list output's items are Items(name).
 //
 // Arrays:
@@ -146525,6 +147454,11 @@ func TensorNonNegativeParafacHalsNnModes(v string) Option { return With("nn_mode
 // TensorNonNegativeParafacHalsExact sets exact: False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands. Default: False.
 func TensorNonNegativeParafacHalsExact(v bool) Option { return With("exact", Bool(v)) }
 
+// TensorNonNegativeParafacHalsNormalizeFactors sets normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size. Default: False.
+func TensorNonNegativeParafacHalsNormalizeFactors(v bool) Option {
+	return With("normalize_factors", Bool(v))
+}
+
 // TensorNonNegativeParafacHalsVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for TensorLy's callers: nothing is printed, whatever it says. Default: 0.
 func TensorNonNegativeParafacHalsVerbose(v Value) Option { return With("verbose", v) }
 
@@ -146536,11 +147470,6 @@ func TensorNonNegativeParafacHalsReturnErrors(v bool) Option {
 // TensorNonNegativeParafacHalsCvgCriterion sets cvg_criterion: 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too. One of 'abs_rec_error', 'rec_error'. Default: 'abs_rec_error'.
 func TensorNonNegativeParafacHalsCvgCriterion(v string) Option {
 	return With("cvg_criterion", Str(v))
-}
-
-// TensorNonNegativeParafacHalsNormalizeFactors sets normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size. Default: False.
-func TensorNonNegativeParafacHalsNormalizeFactors(v bool) Option {
-	return With("normalize_factors", Bool(v))
 }
 
 // TensorNonNegativeParafacHalsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -146614,9 +147543,9 @@ func TensorRandomisedParafacDevice(v string) Option { return With("device", Str(
 // TensorRandomisedParafacDeviceNone sets device to None.
 func TensorRandomisedParafacDeviceNone() Option { return With("device", None()) }
 
-// TensorParafac2 is tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+// TensorParafac2 is tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
 // Its arrays: tensorSlices (a list of arrays, F32); initFactors (a list of arrays, F32).
-// Its options: TensorParafac2Rank, TensorParafac2NIterMax, TensorParafac2Init, TensorParafac2Svd, TensorParafac2NormalizeFactors, TensorParafac2Tol, TensorParafac2NnModes, TensorParafac2RandomState, TensorParafac2Verbose, TensorParafac2ReturnErrors, TensorParafac2NIterParafac, TensorParafac2Device.
+// Its options: TensorParafac2Rank, TensorParafac2NIterMax, TensorParafac2Init, TensorParafac2Svd, TensorParafac2NormalizeFactors, TensorParafac2Tol, TensorParafac2NnModes, TensorParafac2RandomState, TensorParafac2Verbose, TensorParafac2ReturnErrors, TensorParafac2NIterParafac, TensorParafac2Linesearch, TensorParafac2Device.
 // It returns the function's outputs by name: weights (data), factors (data), projections (data), errors (data). A list output's items are Items(name).
 //
 // Arrays:
@@ -146668,6 +147597,9 @@ func TensorParafac2ReturnErrors(v bool) Option { return With("return_errors", Bo
 
 // TensorParafac2NIterParafac sets n_iter_parafac: The sweeps over the three factors between two turns of the projections. Default: 5.
 func TensorParafac2NIterParafac(v int64) Option { return With("n_iter_parafac", Int(v)) }
+
+// TensorParafac2Linesearch sets linesearch: True: after every second sweep t from the sixth on, go on along the way the factors took, t^(1/3) times as far, and stay there where the slices are nearer with the projections as they stand (Bro 1998). It costs two reconstructions of an (I, R, K) tensor each time and can save many sweeps of a slow fit. Default: False.
+func TensorParafac2Linesearch(v bool) Option { return With("linesearch", Bool(v)) }
 
 // TensorParafac2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func TensorParafac2Device(v string) Option { return With("device", Str(v)) }
@@ -146873,20 +147805,20 @@ func TensorNonNegativeTuckerDevice(v string) Option { return With("device", Str(
 func TensorNonNegativeTuckerDeviceNone() Option { return With("device", None()) }
 
 // TensorTensorTrain is tensor.tensor_train: Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor, in Python also the list's own method to_tensor, puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).
-// Its arrays: tensor (F32).
+// Its arrays: inputTensor (F32).
 // Its options: TensorTensorTrainRank, TensorTensorTrainSvd, TensorTensorTrainVerbose, TensorTensorTrainDevice.
 // It returns the function's outputs by name: factors (data). A list output's items are Items(name).
 //
 // Arrays:
-//   - tensor: The tensor, of 1 to 8 modes (axes).
+//   - input_tensor: The tensor, of 1 to 8 modes (axes).
 //
 // Outputs:
 //   - factors: The cores, (r, I_n, r'), one a mode.
-func TensorTensorTrain(tensor Array, opts ...Option) (Outputs, error) {
-	return fnTensorTensorTrain.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+func TensorTensorTrain(inputTensor Array, opts ...Option) (Outputs, error) {
+	return fnTensorTensorTrain.call([]fnArray{{"input_tensor", inputTensor, rankAsGiven}}, opts)
 }
 
-// TensorTensorTrainRank sets rank (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The ranks between the modes: one number for all, or N + 1 of them, the first and the last 1. Required.
+// TensorTensorTrainRank sets rank (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The ranks between the modes:one number for all, or N + 1 of them, the first and the last 1. Required.
 func TensorTensorTrainRank(v Value) Option { return With("rank", v) }
 
 // TensorTensorTrainSvd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
@@ -146931,17 +147863,17 @@ func TensorTensorTrainMatrixDevice(v string) Option { return With("device", Str(
 func TensorTensorTrainMatrixDeviceNone() Option { return With("device", None()) }
 
 // TensorTensorRing is tensor.tensor_ring: Tensor ring decomposition (tensorly.decomposition.tensor_ring; Zhao et al. 2016): a tensor train whose two ends are joined by one rank, its values the traces of the slices' products. Found by one singular value decomposition a mode, from `mode` on. Returns the list of cores, which tr_to_tensor puts together, with gradients as tensor_train's. Raises ValueError where the two ranks beside `mode` together are more than its unfolding has. Example: the tensor [[1, 0], [0, 1]] with the ranks (1, 2, 1) is found again.
-// Its arrays: tensor (F32).
+// Its arrays: inputTensor (F32).
 // Its options: TensorTensorRingRank, TensorTensorRingMode, TensorTensorRingSvd, TensorTensorRingVerbose, TensorTensorRingDevice.
 // It returns the function's outputs by name: factors (data). A list output's items are Items(name).
 //
 // Arrays:
-//   - tensor: The tensor, of 1 to 8 modes (axes).
+//   - input_tensor: The tensor, of 1 to 8 modes (axes).
 //
 // Outputs:
 //   - factors: The cores, (r, I_n, r'), one a mode.
-func TensorTensorRing(tensor Array, opts ...Option) (Outputs, error) {
-	return fnTensorTensorRing.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+func TensorTensorRing(inputTensor Array, opts ...Option) (Outputs, error) {
+	return fnTensorTensorRing.call([]fnArray{{"input_tensor", inputTensor, rankAsGiven}}, opts)
 }
 
 // TensorTensorRingRank sets rank (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The rank before each mode and, again, the first one: N + 1 numbers, or one for all. Required.
@@ -147002,9 +147934,9 @@ func TensorSymmetricParafacPowerIterationDevice(v string) Option { return With("
 // TensorSymmetricParafacPowerIterationDeviceNone sets device to None.
 func TensorSymmetricParafacPowerIterationDeviceNone() Option { return With("device", None()) }
 
-// TensorRobustPca is tensor.robust_pca: A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, unless return_errors is False, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+// TensorRobustPca is tensor.robust_pca: A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, with return_errors, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
 // Its arrays: x (F32); mask (F32, nil: not given).
-// Its options: TensorRobustPcaTol, TensorRobustPcaRegE, TensorRobustPcaRegJ, TensorRobustPcaMuInit, TensorRobustPcaMuMax, TensorRobustPcaLearningRate, TensorRobustPcaNIterMax, TensorRobustPcaRandomState, TensorRobustPcaReturnErrors, TensorRobustPcaVerbose, TensorRobustPcaDevice.
+// Its options: TensorRobustPcaTol, TensorRobustPcaRegE, TensorRobustPcaRegJ, TensorRobustPcaMuInit, TensorRobustPcaMuMax, TensorRobustPcaLearningRate, TensorRobustPcaNIterMax, TensorRobustPcaReturnErrors, TensorRobustPcaVerbose, TensorRobustPcaDevice.
 // It returns the function's outputs by name: low_rank (data), sparse (data), errors (data).
 //
 // Arrays:
@@ -147041,10 +147973,7 @@ func TensorRobustPcaLearningRate(v float64) Option { return With("learning_rate"
 // TensorRobustPcaNIterMax sets n_iter_max: The most iterations. Default: 100.
 func TensorRobustPcaNIterMax(v int64) Option { return With("n_iter_max", Int(v)) }
 
-// TensorRobustPcaRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Accepted for TensorLy's callers: nothing is drawn. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-func TensorRobustPcaRandomState(v Value) Option { return With("random_state", v) }
-
-// TensorRobustPcaReturnErrors sets return_errors: Also answer the error after every iteration. Default: True.
+// TensorRobustPcaReturnErrors sets return_errors: Also answer the error after every iteration. Default: False.
 func TensorRobustPcaReturnErrors(v bool) Option { return With("return_errors", Bool(v)) }
 
 // TensorRobustPcaVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for TensorLy's callers: nothing is printed, whatever it says. Default: 1.
@@ -147234,6 +148163,1921 @@ func SelectDDevice(v string) Option { return With("device", Str(v)) }
 
 // SelectDDeviceNone sets device to None.
 func SelectDDeviceNone() Option { return With("device", None()) }
+
+// TsmlDtw is tsml.dtw: Dynamic time warping between two series, tslearn.metrics.dtw: the root of the least sum of squared distances over the alignments of their times, each step of which moves on by one time in one series or in both. Returns one number, float32; infinity where the band leaves no alignment. In a recording mojolearn.ops Session it carries gradients in both series, along the best alignment; of two equally good ones, the one whose steps move on in both series first. Example: dtw([1., 2., 3.], [1., 2., 2., 3.]) is 0.
+// Its arrays: s1 (F32/F64); s2 (F32/F64).
+// Its options: TsmlDtwGlobalConstraint, TsmlDtwSakoeChibaRadius, TsmlDtwItakuraMaxSlope, TsmlDtwBe, TsmlDtwDevice.
+// It returns the function's outputs by name: distance (data).
+//
+// Arrays:
+//   - s1: The first series, (times,), or (times, d) of d coordinates.
+//   - s2: The second series, (times,), or (times, d); its length may be another one.
+//
+// Outputs:
+//   - distance: The distance.
+func TsmlDtw(s1 Array, s2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlDtw.call([]fnArray{{"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}}, opts)
+}
+
+// TsmlDtwGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlDtwGlobalConstraint(v string) Option { return With("global_constraint", Str(v)) }
+
+// TsmlDtwGlobalConstraintNone sets global_constraint to None.
+func TsmlDtwGlobalConstraintNone() Option { return With("global_constraint", None()) }
+
+// TsmlDtwSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlDtwSakoeChibaRadius(v int64) Option { return With("sakoe_chiba_radius", Int(v)) }
+
+// TsmlDtwSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlDtwSakoeChibaRadiusNone() Option { return With("sakoe_chiba_radius", None()) }
+
+// TsmlDtwItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlDtwItakuraMaxSlope(v float64) Option { return With("itakura_max_slope", Float(v)) }
+
+// TsmlDtwItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlDtwItakuraMaxSlopeNone() Option { return With("itakura_max_slope", None()) }
+
+// TsmlDtwBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlDtwBe(v Value) Option { return With("be", v) }
+
+// TsmlDtwDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlDtwDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlDtwDeviceNone sets device to None.
+func TsmlDtwDeviceNone() Option { return With("device", None()) }
+
+// TsmlDtwPath is tsml.dtw_path: Dynamic time warping with the best alignment itself, tslearn.metrics.dtw_path. Returns path, (steps, 2), the pairs of times from (0, 0) to the last ones, int32, and the distance, float32. Of equally good steps back the one that moves in both series is taken, then the one in s1. Where the band leaves no alignment the path is empty, with a warning. In a recording mojolearn.ops Session the distance carries gradients in both series. Example: dtw_path([1., 3.], [1., 1., 3.]) is ([[0, 0], [0, 1], [1, 2]], 0).
+// Its arrays: s1 (F32/F64); s2 (F32/F64).
+// Its options: TsmlDtwPathGlobalConstraint, TsmlDtwPathSakoeChibaRadius, TsmlDtwPathItakuraMaxSlope, TsmlDtwPathBe, TsmlDtwPathDevice.
+// It returns the function's outputs by name: path (data), distance (data).
+//
+// Arrays:
+//   - s1: The first series, (times,), or (times, d) of d coordinates.
+//   - s2: The second series, (times,), or (times, d); its length may be another one.
+//
+// Outputs:
+//   - path: The alignment, a pair of times a row.
+//   - distance: The distance, dtw's.
+func TsmlDtwPath(s1 Array, s2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlDtwPath.call([]fnArray{{"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}}, opts)
+}
+
+// TsmlDtwPathGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlDtwPathGlobalConstraint(v string) Option { return With("global_constraint", Str(v)) }
+
+// TsmlDtwPathGlobalConstraintNone sets global_constraint to None.
+func TsmlDtwPathGlobalConstraintNone() Option { return With("global_constraint", None()) }
+
+// TsmlDtwPathSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlDtwPathSakoeChibaRadius(v int64) Option { return With("sakoe_chiba_radius", Int(v)) }
+
+// TsmlDtwPathSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlDtwPathSakoeChibaRadiusNone() Option { return With("sakoe_chiba_radius", None()) }
+
+// TsmlDtwPathItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlDtwPathItakuraMaxSlope(v float64) Option { return With("itakura_max_slope", Float(v)) }
+
+// TsmlDtwPathItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlDtwPathItakuraMaxSlopeNone() Option { return With("itakura_max_slope", None()) }
+
+// TsmlDtwPathBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlDtwPathBe(v Value) Option { return With("be", v) }
+
+// TsmlDtwPathDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlDtwPathDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlDtwPathDeviceNone sets device to None.
+func TsmlDtwPathDeviceNone() Option { return With("device", None()) }
+
+// TsmlCdistDtw is tsml.cdist_dtw: Dynamic time warping between every series of one set and every one of another, tslearn.metrics.cdist_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Series of unequal length are padded at their end with NaN. Example: cdist_dtw([[1., 2., 3.]], [[1., 2., 3.], [2., 3., 4.]]) is [[0, 1.4142135]].
+// Its arrays: dataset1 (F32/F64); dataset2 (F32/F64, nil: not given).
+// Its options: TsmlCdistDtwGlobalConstraint, TsmlCdistDtwSakoeChibaRadius, TsmlCdistDtwItakuraMaxSlope, TsmlCdistDtwNJobs, TsmlCdistDtwVerbose, TsmlCdistDtwBe, TsmlCdistDtwDevice.
+// It returns the function's outputs by name: distances (data).
+//
+// Arrays:
+//   - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is
+//     padded at its end with rows of NaN.
+//   - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+//
+// Outputs:
+//   - distances: The distances, (n1, n2).
+func TsmlCdistDtw(dataset1 Array, dataset2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlCdistDtw.call([]fnArray{{"dataset1", dataset1, rankAsGiven}, {"dataset2", dataset2, rankAsGiven}}, opts)
+}
+
+// TsmlCdistDtwGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlCdistDtwGlobalConstraint(v string) Option { return With("global_constraint", Str(v)) }
+
+// TsmlCdistDtwGlobalConstraintNone sets global_constraint to None.
+func TsmlCdistDtwGlobalConstraintNone() Option { return With("global_constraint", None()) }
+
+// TsmlCdistDtwSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlCdistDtwSakoeChibaRadius(v int64) Option { return With("sakoe_chiba_radius", Int(v)) }
+
+// TsmlCdistDtwSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlCdistDtwSakoeChibaRadiusNone() Option { return With("sakoe_chiba_radius", None()) }
+
+// TsmlCdistDtwItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlCdistDtwItakuraMaxSlope(v float64) Option { return With("itakura_max_slope", Float(v)) }
+
+// TsmlCdistDtwItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlCdistDtwItakuraMaxSlopeNone() Option { return With("itakura_max_slope", None()) }
+
+// TsmlCdistDtwNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlCdistDtwNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlCdistDtwNJobsNone sets n_jobs to None.
+func TsmlCdistDtwNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlCdistDtwVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlCdistDtwVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlCdistDtwBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlCdistDtwBe(v Value) Option { return With("be", v) }
+
+// TsmlCdistDtwDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlCdistDtwDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlCdistDtwDeviceNone sets device to None.
+func TsmlCdistDtwDeviceNone() Option { return With("device", None()) }
+
+// TsmlLbEnvelope is tsml.lb_envelope: The envelope of a series, tslearn.metrics.lb_envelope: at each time the least and the greatest of the numbers within the radius. Returns envelope_down and envelope_up, of the series' shape, float32. In a recording mojolearn.ops Session both carry gradients. Example: lb_envelope([1., 2., 3., 2., 1.], radius=1) is ([1, 1, 2, 1, 1], [2, 3, 3, 3, 2]).
+// Its arrays: ts (F32/F64).
+// Its options: TsmlLbEnvelopeRadius, TsmlLbEnvelopeBe, TsmlLbEnvelopeDevice.
+// It returns the function's outputs by name: envelope_down (data), envelope_up (data).
+//
+// Arrays:
+//   - ts: The series, (times,) or (times, d), without padding.
+//
+// Outputs:
+//   - envelope_down: The least.
+//   - envelope_up: The greatest.
+func TsmlLbEnvelope(ts Array, opts ...Option) (Outputs, error) {
+	return fnTsmlLbEnvelope.call([]fnArray{{"ts", ts, rankAsGiven}}, opts)
+}
+
+// TsmlLbEnvelopeRadius sets radius: How many times to each side the envelope looks. Default: 1.
+func TsmlLbEnvelopeRadius(v int64) Option { return With("radius", Int(v)) }
+
+// TsmlLbEnvelopeBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlLbEnvelopeBe(v Value) Option { return With("be", v) }
+
+// TsmlLbEnvelopeDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlLbEnvelopeDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlLbEnvelopeDeviceNone sets device to None.
+func TsmlLbEnvelopeDeviceNone() Option { return With("device", None()) }
+
+// TsmlLbKeogh is tsml.lb_keogh: Keogh's lower bound of dynamic time warping under a Sakoe-Chiba band, tslearn.metrics.lb_keogh: the root of the sum of the squares by which the query leaves the candidate's envelope. It is never above dtw with the same radius, and far cheaper. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: lb_keogh([1., 2., 5.], [1., 2., 3.], radius=1) is 2.
+// Its arrays: tsQuery (F32/F64); tsCandidate (F32/F64).
+// Its options: TsmlLbKeoghRadius, TsmlLbKeoghEnvelopeCandidate, TsmlLbKeoghDevice.
+// It returns the function's outputs by name: distance (data).
+//
+// Arrays:
+//   - ts_query: The query, (times,) or (times, d).
+//   - ts_candidate: The candidate, of the query's shape.
+//
+// Outputs:
+//   - distance: The bound.
+func TsmlLbKeogh(tsQuery Array, tsCandidate Array, opts ...Option) (Outputs, error) {
+	return fnTsmlLbKeogh.call([]fnArray{{"ts_query", tsQuery, rankAsGiven}, {"ts_candidate", tsCandidate, rankAsGiven}}, opts)
+}
+
+// TsmlLbKeoghRadius sets radius: How many times to each side the envelope looks. Default: 1.
+func TsmlLbKeoghRadius(v int64) Option { return With("radius", Int(v)) }
+
+// TsmlLbKeoghEnvelopeCandidate sets envelope_candidate (None: give a Value, such as Int, Float, Str, Dict or None): None only: the envelope is made of ts_candidate. Default: None.
+func TsmlLbKeoghEnvelopeCandidate(v Value) Option { return With("envelope_candidate", v) }
+
+// TsmlLbKeoghDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlLbKeoghDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlLbKeoghDeviceNone sets device to None.
+func TsmlLbKeoghDeviceNone() Option { return With("device", None()) }
+
+// TsmlLbKeoghVjp is tsml.lb_keogh_vjp: The gradient of lb_keogh carried back: what the query and the candidate get where the bound gets grad. Returns grad1 and grad2, of the series' shapes, float32. A time of the query pulls the first of the candidate's numbers that is its window's least or greatest; at a bound of 0 every gradient is 0. Example: lb_keogh_vjp([1., 2., 5.], [1., 2., 3.], [1.]) is ([0, 0, 1], [0, 0, -1]).
+// Its arrays: tsQuery (F32/F64); tsCandidate (F32/F64); grad (F32/F64).
+// Its options: TsmlLbKeoghVjpRadius, TsmlLbKeoghVjpDevice.
+// It returns the function's outputs by name: grad1 (data), grad2 (data).
+//
+// Arrays:
+//   - ts_query: The query, (times,) or (times, d).
+//   - ts_candidate: The candidate, of the query's shape.
+//   - grad: The bound's gradient, one number.
+//
+// Outputs:
+//   - grad1: The query's gradient.
+//   - grad2: The candidate's.
+func TsmlLbKeoghVjp(tsQuery Array, tsCandidate Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnTsmlLbKeoghVjp.call([]fnArray{{"ts_query", tsQuery, rankAsGiven}, {"ts_candidate", tsCandidate, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// TsmlLbKeoghVjpRadius sets radius: How many times to each side the envelope looks. Default: 1.
+func TsmlLbKeoghVjpRadius(v int64) Option { return With("radius", Int(v)) }
+
+// TsmlLbKeoghVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlLbKeoghVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlLbKeoghVjpDeviceNone sets device to None.
+func TsmlLbKeoghVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlSoftDtw is tsml.soft_dtw: Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
+// Its arrays: ts1 (F32/F64); ts2 (F32/F64).
+// Its options: TsmlSoftDtwGamma, TsmlSoftDtwBe, TsmlSoftDtwDevice.
+// It returns the function's outputs by name: distance (data).
+//
+// Arrays:
+//   - ts1: The first series, (times,), or (times, d) of d coordinates.
+//   - ts2: The second series, (times,), or (times, d); its length may be another one.
+//
+// Outputs:
+//   - distance: The distance.
+func TsmlSoftDtw(ts1 Array, ts2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlSoftDtw.call([]fnArray{{"ts1", ts1, rankAsGiven}, {"ts2", ts2, rankAsGiven}}, opts)
+}
+
+// TsmlSoftDtwGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlSoftDtwGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlSoftDtwBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlSoftDtwBe(v Value) Option { return With("be", v) }
+
+// TsmlSoftDtwDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlSoftDtwDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlSoftDtwDeviceNone sets device to None.
+func TsmlSoftDtwDeviceNone() Option { return With("device", None()) }
+
+// TsmlSoftDtwAlignment is tsml.soft_dtw_alignment: Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs. Returns alignment, (times1, times2), and similarity, soft_dtw's number, float32. In a recording mojolearn.ops Session similarity carries gradients. Example: soft_dtw_alignment([0.], [3.]) is ([[1]], 9).
+// Its arrays: ts1 (F32/F64); ts2 (F32/F64).
+// Its options: TsmlSoftDtwAlignmentGamma, TsmlSoftDtwAlignmentBe, TsmlSoftDtwAlignmentDevice.
+// It returns the function's outputs by name: alignment (data), similarity (data).
+//
+// Arrays:
+//   - ts1: The first series, (times,), or (times, d) of d coordinates.
+//   - ts2: The second series, (times,), or (times, d); its length may be another one.
+//
+// Outputs:
+//   - alignment: The expected alignment, 0 at padding.
+//   - similarity: The distance, soft_dtw's.
+func TsmlSoftDtwAlignment(ts1 Array, ts2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlSoftDtwAlignment.call([]fnArray{{"ts1", ts1, rankAsGiven}, {"ts2", ts2, rankAsGiven}}, opts)
+}
+
+// TsmlSoftDtwAlignmentGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlSoftDtwAlignmentGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlSoftDtwAlignmentBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlSoftDtwAlignmentBe(v Value) Option { return With("be", v) }
+
+// TsmlSoftDtwAlignmentDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlSoftDtwAlignmentDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlSoftDtwAlignmentDeviceNone sets device to None.
+func TsmlSoftDtwAlignmentDeviceNone() Option { return With("device", None()) }
+
+// TsmlCdistSoftDtw is tsml.cdist_soft_dtw: Soft-DTW between every series of one set and every one of another, tslearn.metrics.cdist_soft_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw([[0.]], [[3.], [1.]]) is [[9, 1]].
+// Its arrays: dataset1 (F32/F64); dataset2 (F32/F64, nil: not given).
+// Its options: TsmlCdistSoftDtwGamma, TsmlCdistSoftDtwBe, TsmlCdistSoftDtwDevice.
+// It returns the function's outputs by name: distances (data).
+//
+// Arrays:
+//   - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is
+//     padded at its end with rows of NaN.
+//   - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+//
+// Outputs:
+//   - distances: The distances, (n1, n2).
+func TsmlCdistSoftDtw(dataset1 Array, dataset2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlCdistSoftDtw.call([]fnArray{{"dataset1", dataset1, rankAsGiven}, {"dataset2", dataset2, rankAsGiven}}, opts)
+}
+
+// TsmlCdistSoftDtwGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlCdistSoftDtwGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlCdistSoftDtwBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlCdistSoftDtwBe(v Value) Option { return With("be", v) }
+
+// TsmlCdistSoftDtwDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlCdistSoftDtwDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlCdistSoftDtwDeviceNone sets device to None.
+func TsmlCdistSoftDtwDeviceNone() Option { return With("device", None()) }
+
+// TsmlCdistSoftDtwNormalized is tsml.cdist_soft_dtw_normalized: The soft-DTW divergence between every series of one set and every one of another (Blondel, Mensch and Vert 2021), tslearn.metrics.cdist_soft_dtw_normalized: soft_dtw(x, y) less the mean of soft_dtw(x, x) and soft_dtw(y, y). It is not below 0, and 0 for a series and itself: a loss to fit a series by. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw_normalized([[0.]], [[3.]]) is [[9]].
+// Its arrays: dataset1 (F32/F64); dataset2 (F32/F64, nil: not given).
+// Its options: TsmlCdistSoftDtwNormalizedGamma, TsmlCdistSoftDtwNormalizedBe, TsmlCdistSoftDtwNormalizedDevice.
+// It returns the function's outputs by name: distances (data).
+//
+// Arrays:
+//   - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is
+//     padded at its end with rows of NaN.
+//   - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+//
+// Outputs:
+//   - distances: The distances, (n1, n2).
+func TsmlCdistSoftDtwNormalized(dataset1 Array, dataset2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlCdistSoftDtwNormalized.call([]fnArray{{"dataset1", dataset1, rankAsGiven}, {"dataset2", dataset2, rankAsGiven}}, opts)
+}
+
+// TsmlCdistSoftDtwNormalizedGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlCdistSoftDtwNormalizedGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlCdistSoftDtwNormalizedBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlCdistSoftDtwNormalizedBe(v Value) Option { return With("be", v) }
+
+// TsmlCdistSoftDtwNormalizedDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlCdistSoftDtwNormalizedDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlCdistSoftDtwNormalizedDeviceNone sets device to None.
+func TsmlCdistSoftDtwNormalizedDeviceNone() Option { return With("device", None()) }
+
+// TsmlGak is tsml.gak: The global alignment kernel between two series (Cuturi 2011), tslearn.metrics.gak: the sum over all alignments of the product of a local kernel, over the root of the same of each series with itself, so that a series and itself give 1. The sum is taken by its logarithm and does not overflow for long series. Returns one number in [0, 1], float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: gak([1., 2.], [1., 2.]) is 1.
+// Its arrays: s1 (F32/F64); s2 (F32/F64).
+// Its options: TsmlGakSigma, TsmlGakBe, TsmlGakDevice.
+// It returns the function's outputs by name: distance (data).
+//
+// Arrays:
+//   - s1: The first series, (times,), or (times, d) of d coordinates.
+//   - s2: The second series, (times,), or (times, d); its length may be another one.
+//
+// Outputs:
+//   - distance: The kernel's value.
+func TsmlGak(s1 Array, s2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlGak.call([]fnArray{{"s1", s1, rankAsGiven}, {"s2", s2, rankAsGiven}}, opts)
+}
+
+// TsmlGakSigma sets sigma: The kernel's bandwidth, above 0. Default: 1.0.
+func TsmlGakSigma(v float64) Option { return With("sigma", Float(v)) }
+
+// TsmlGakBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlGakBe(v Value) Option { return With("be", v) }
+
+// TsmlGakDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlGakDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlGakDeviceNone sets device to None.
+func TsmlGakDeviceNone() Option { return With("device", None()) }
+
+// TsmlCdistGak is tsml.cdist_gak: The global alignment kernel between every series of one set and every one of another, tslearn.metrics.cdist_gak: a kernel matrix. SVC(kernel='precomputed') fitted on cdist_gak(X, X) and asked with cdist_gak(new, X) is a support vector machine for time series. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_gak([[1., 2.]]) is [[1]].
+// Its arrays: dataset1 (F32/F64); dataset2 (F32/F64, nil: not given).
+// Its options: TsmlCdistGakSigma, TsmlCdistGakNJobs, TsmlCdistGakVerbose, TsmlCdistGakBe, TsmlCdistGakDevice.
+// It returns the function's outputs by name: distances (data).
+//
+// Arrays:
+//   - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is
+//     padded at its end with rows of NaN.
+//   - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+//
+// Outputs:
+//   - distances: The distances, (n1, n2).
+func TsmlCdistGak(dataset1 Array, dataset2 Array, opts ...Option) (Outputs, error) {
+	return fnTsmlCdistGak.call([]fnArray{{"dataset1", dataset1, rankAsGiven}, {"dataset2", dataset2, rankAsGiven}}, opts)
+}
+
+// TsmlCdistGakSigma sets sigma: The kernel's bandwidth, above 0. Default: 1.0.
+func TsmlCdistGakSigma(v float64) Option { return With("sigma", Float(v)) }
+
+// TsmlCdistGakNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlCdistGakNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlCdistGakNJobsNone sets n_jobs to None.
+func TsmlCdistGakNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlCdistGakVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlCdistGakVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlCdistGakBe sets be (None: give a Value, such as Int, Float, Str, Dict or None): tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's. Default: None.
+func TsmlCdistGakBe(v Value) Option { return With("be", v) }
+
+// TsmlCdistGakDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlCdistGakDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlCdistGakDeviceNone sets device to None.
+func TsmlCdistGakDeviceNone() Option { return With("device", None()) }
+
+// TsmlCdistVjp is tsml.cdist_vjp: The gradient of cdist_dtw, cdist_soft_dtw, cdist_soft_dtw_normalized or cdist_gak carried back: what the series of both sets get where the matrix of distances gets grad. Every pair is aligned forward and backward in the same launches. Returns grad1 and grad2, of the sets' shapes, float32; grad2 is empty and grad1 holds both parts where dataset2 is None. Example: cdist_vjp([[0.]], [[3.]], [[1.]], metric='softdtw') is ([[-6]], [[6]]): the distance is 9.
+// Its arrays: dataset1 (F32/F64); dataset2 (F32/F64, nil: not given); grad (F32/F64).
+// Its options: TsmlCdistVjpMetric, TsmlCdistVjpGamma, TsmlCdistVjpSigma, TsmlCdistVjpNormalized, TsmlCdistVjpGlobalConstraint, TsmlCdistVjpSakoeChibaRadius, TsmlCdistVjpItakuraMaxSlope, TsmlCdistVjpDevice.
+// It returns the function's outputs by name: grad1 (data), grad2 (data).
+//
+// Arrays:
+//   - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is
+//     padded at its end with rows of NaN.
+//   - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+//   - grad: The gradient in the distances, (n1, n2).
+//
+// Outputs:
+//   - grad1: The first set's gradient.
+//   - grad2: The second set's.
+func TsmlCdistVjp(dataset1 Array, dataset2 Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnTsmlCdistVjp.call([]fnArray{{"dataset1", dataset1, rankAsGiven}, {"dataset2", dataset2, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// TsmlCdistVjpMetric sets metric: Whose gradient: 'dtw', 'softdtw' or 'gak'. One of 'dtw', 'softdtw', 'gak'. Default: 'dtw'.
+func TsmlCdistVjpMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlCdistVjpGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlCdistVjpGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlCdistVjpSigma sets sigma: The kernel's bandwidth, above 0. Default: 1.0.
+func TsmlCdistVjpSigma(v float64) Option { return With("sigma", Float(v)) }
+
+// TsmlCdistVjpNormalized sets normalized: 'softdtw': the divergence, cdist_soft_dtw_normalized's. The kernel always is normalized. Default: False.
+func TsmlCdistVjpNormalized(v bool) Option { return With("normalized", Bool(v)) }
+
+// TsmlCdistVjpGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlCdistVjpGlobalConstraint(v string) Option { return With("global_constraint", Str(v)) }
+
+// TsmlCdistVjpGlobalConstraintNone sets global_constraint to None.
+func TsmlCdistVjpGlobalConstraintNone() Option { return With("global_constraint", None()) }
+
+// TsmlCdistVjpSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlCdistVjpSakoeChibaRadius(v int64) Option { return With("sakoe_chiba_radius", Int(v)) }
+
+// TsmlCdistVjpSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlCdistVjpSakoeChibaRadiusNone() Option { return With("sakoe_chiba_radius", None()) }
+
+// TsmlCdistVjpItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlCdistVjpItakuraMaxSlope(v float64) Option { return With("itakura_max_slope", Float(v)) }
+
+// TsmlCdistVjpItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlCdistVjpItakuraMaxSlopeNone() Option { return With("itakura_max_slope", None()) }
+
+// TsmlCdistVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlCdistVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlCdistVjpDeviceNone sets device to None.
+func TsmlCdistVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlEuclideanBarycenter is tsml.euclidean_barycenter: The weighted mean of series of one length, time by time, tslearn.barycenters.euclidean_barycenter. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights. Example: euclidean_barycenter([[1., 2.], [3., 6.]]) is [[2], [4]].
+// Its arrays: x (F32/F64); weights (F32/F64, nil: not given).
+// Its options: TsmlEuclideanBarycenterDevice.
+// It returns the function's outputs by name: barycenter (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d) or (n, times), of one length.
+//   - weights: The series' weights, (n,), not negative. None: equal ones.
+//
+// Outputs:
+//   - barycenter: The barycenter, (times, d).
+func TsmlEuclideanBarycenter(x Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnTsmlEuclideanBarycenter.call([]fnArray{{"X", x, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// TsmlEuclideanBarycenterDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlEuclideanBarycenterDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlEuclideanBarycenterDeviceNone sets device to None.
+func TsmlEuclideanBarycenterDeviceNone() Option { return With("device", None()) }
+
+// TsmlDtwBarycenterAveraging is tsml.dtw_barycenter_averaging: The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights; in the weights it is refused where a series has two best alignments with the barycenter, between which the barycenter jumps. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].
+// Its arrays: x (F32/F64); initBarycenter (F32/F64, nil: not given); weights (F32/F64, nil: not given).
+// Its options: TsmlDtwBarycenterAveragingBarycenterSize, TsmlDtwBarycenterAveragingMaxIter, TsmlDtwBarycenterAveragingTol, TsmlDtwBarycenterAveragingMetricParams, TsmlDtwBarycenterAveragingVerbose, TsmlDtwBarycenterAveragingGlobalConstraint, TsmlDtwBarycenterAveragingSakoeChibaRadius, TsmlDtwBarycenterAveragingItakuraMaxSlope, TsmlDtwBarycenterAveragingDevice.
+// It returns the function's outputs by name: barycenter (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - init_barycenter: The barycenter to begin from, (times,) or (times, d).
+//   - weights: The series' weights, (n,), not negative. None: equal ones.
+//
+// Outputs:
+//   - barycenter: The barycenter, (times, d).
+func TsmlDtwBarycenterAveraging(x Array, initBarycenter Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnTsmlDtwBarycenterAveraging.call([]fnArray{{"X", x, rankAsGiven}, {"init_barycenter", initBarycenter, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// TsmlDtwBarycenterAveragingBarycenterSize sets barycenter_size: The times of the barycenter. None: those of the start, or of X. Default: None.
+func TsmlDtwBarycenterAveragingBarycenterSize(v int64) Option {
+	return With("barycenter_size", Int(v))
+}
+
+// TsmlDtwBarycenterAveragingBarycenterSizeNone sets barycenter_size to None.
+func TsmlDtwBarycenterAveragingBarycenterSizeNone() Option {
+	return With("barycenter_size", None())
+}
+
+// TsmlDtwBarycenterAveragingMaxIter sets max_iter: The most iterations. Default: 30.
+func TsmlDtwBarycenterAveragingMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// TsmlDtwBarycenterAveragingTol sets tol: The iteration ends where the sum of the costs falls by less than this. Default: 1e-05.
+func TsmlDtwBarycenterAveragingTol(v float64) Option { return With("tol", Float(v)) }
+
+// TsmlDtwBarycenterAveragingMetricParams sets metric_params (None: give a Value, such as Int, Float, Str, Dict or None): None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+func TsmlDtwBarycenterAveragingMetricParams(v Value) Option { return With("metric_params", v) }
+
+// TsmlDtwBarycenterAveragingVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlDtwBarycenterAveragingVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlDtwBarycenterAveragingGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlDtwBarycenterAveragingGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlDtwBarycenterAveragingGlobalConstraintNone sets global_constraint to None.
+func TsmlDtwBarycenterAveragingGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlDtwBarycenterAveragingSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlDtwBarycenterAveragingSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlDtwBarycenterAveragingSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlDtwBarycenterAveragingSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlDtwBarycenterAveragingItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlDtwBarycenterAveragingItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlDtwBarycenterAveragingItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlDtwBarycenterAveragingItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlDtwBarycenterAveragingDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlDtwBarycenterAveragingDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlDtwBarycenterAveragingDeviceNone sets device to None.
+func TsmlDtwBarycenterAveragingDeviceNone() Option { return With("device", None()) }
+
+// TsmlSoftdtwBarycenter is tsml.softdtw_barycenter: The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
+// Its arrays: x (F32/F64); weights (F32/F64, nil: not given); init (F32/F64, nil: not given).
+// Its options: TsmlSoftdtwBarycenterGamma, TsmlSoftdtwBarycenterMethod, TsmlSoftdtwBarycenterTol, TsmlSoftdtwBarycenterMaxIter, TsmlSoftdtwBarycenterDevice.
+// It returns the function's outputs by name: barycenter (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - weights: The series' weights, (n,), not negative. None: equal ones.
+//   - init: The barycenter to begin from, (times,) or (times, d); its length is the answer's.
+//
+// Outputs:
+//   - barycenter: The barycenter, (times, d).
+func TsmlSoftdtwBarycenter(x Array, weights Array, init Array, opts ...Option) (Outputs, error) {
+	return fnTsmlSoftdtwBarycenter.call([]fnArray{{"X", x, rankAsGiven}, {"weights", weights, rankAsGiven}, {"init", init, rankAsGiven}}, opts)
+}
+
+// TsmlSoftdtwBarycenterGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlSoftdtwBarycenterGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlSoftdtwBarycenterMethod sets method: 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize. Default: 'mm'.
+func TsmlSoftdtwBarycenterMethod(v string) Option { return With("method", Str(v)) }
+
+// TsmlSoftdtwBarycenterTol sets tol: The iteration ends where the sum of the costs falls by less than this. Default: 0.001.
+func TsmlSoftdtwBarycenterTol(v float64) Option { return With("tol", Float(v)) }
+
+// TsmlSoftdtwBarycenterMaxIter sets max_iter: The most iterations. Default: 50.
+func TsmlSoftdtwBarycenterMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// TsmlSoftdtwBarycenterDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlSoftdtwBarycenterDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlSoftdtwBarycenterDeviceNone sets device to None.
+func TsmlSoftdtwBarycenterDeviceNone() Option { return With("device", None()) }
+
+// TsmlDtwBarycenterVjp is tsml.dtw_barycenter_vjp: The gradient of dtw_barycenter_averaging carried back: what X and the weights get where the barycenter gets grad. Between two jumps the best alignments stand still, and a time of the barycenter is the mean of the numbers aligned with it, so each of these gets its share, and a weight gets the aligned numbers' distance from the barycenter over the whole weight. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].
+// Its arrays: x (F32/F64); barycenter (F32/F64); grad (F32/F64); weights (F32/F64, nil: not given).
+// Its options: TsmlDtwBarycenterVjpGlobalConstraint, TsmlDtwBarycenterVjpSakoeChibaRadius, TsmlDtwBarycenterVjpItakuraMaxSlope, TsmlDtwBarycenterVjpRefuseTies, TsmlDtwBarycenterVjpDevice.
+// It returns the function's outputs by name: grad1 (data), grad2 (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - barycenter: The barycenter, dtw_barycenter_averaging's answer, (times, d).
+//   - grad: The gradient in it, of its shape.
+//   - weights: The series' weights, (n,). None: equal ones.
+//
+// Outputs:
+//   - grad1: The gradient in X.
+//   - grad2: The gradient in the weights, (n,).
+func TsmlDtwBarycenterVjp(x Array, barycenter Array, grad Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnTsmlDtwBarycenterVjp.call([]fnArray{{"X", x, rankAsGiven}, {"barycenter", barycenter, rankAsGiven}, {"grad", grad, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// TsmlDtwBarycenterVjpGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlDtwBarycenterVjpGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlDtwBarycenterVjpGlobalConstraintNone sets global_constraint to None.
+func TsmlDtwBarycenterVjpGlobalConstraintNone() Option { return With("global_constraint", None()) }
+
+// TsmlDtwBarycenterVjpSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlDtwBarycenterVjpSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlDtwBarycenterVjpSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlDtwBarycenterVjpSakoeChibaRadiusNone() Option { return With("sakoe_chiba_radius", None()) }
+
+// TsmlDtwBarycenterVjpItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlDtwBarycenterVjpItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlDtwBarycenterVjpItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlDtwBarycenterVjpItakuraMaxSlopeNone() Option { return With("itakura_max_slope", None()) }
+
+// TsmlDtwBarycenterVjpRefuseTies sets refuse_ties: Whether a series with two best alignments with the barycenter is refused. False: the gradient is along the one whose steps move on in both series first. Default: False.
+func TsmlDtwBarycenterVjpRefuseTies(v bool) Option { return With("refuse_ties", Bool(v)) }
+
+// TsmlDtwBarycenterVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlDtwBarycenterVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlDtwBarycenterVjpDeviceNone sets device to None.
+func TsmlDtwBarycenterVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlSoftdtwBarycenterVjp is tsml.softdtw_barycenter_vjp: The gradient of softdtw_barycenter carried back: what X and the weights get where the barycenter gets grad. At the barycenter the gradient of the weighted sum of distances is 0, so by the implicit function theorem one linear system in the sum's second derivative gives both; it is solved by conjugate gradients over products with that derivative. A barycenter that one more iteration still moves by a thousandth of its greatest number is refused: make it with a smaller tol and a larger max_iter. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].
+// Its arrays: x (F32/F64); barycenter (F32/F64); grad (F32/F64); weights (F32/F64, nil: not given).
+// Its options: TsmlSoftdtwBarycenterVjpGamma, TsmlSoftdtwBarycenterVjpDevice.
+// It returns the function's outputs by name: grad1 (data), grad2 (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - barycenter: The barycenter, softdtw_barycenter's answer, (times, d).
+//   - grad: The gradient in it, of its shape.
+//   - weights: The series' weights, (n,). None: equal ones.
+//
+// Outputs:
+//   - grad1: The gradient in X.
+//   - grad2: The gradient in the weights, (n,).
+func TsmlSoftdtwBarycenterVjp(x Array, barycenter Array, grad Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnTsmlSoftdtwBarycenterVjp.call([]fnArray{{"X", x, rankAsGiven}, {"barycenter", barycenter, rankAsGiven}, {"grad", grad, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// TsmlSoftdtwBarycenterVjpGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlSoftdtwBarycenterVjpGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlSoftdtwBarycenterVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlSoftdtwBarycenterVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlSoftdtwBarycenterVjpDeviceNone sets device to None.
+func TsmlSoftdtwBarycenterVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlTimeSeriesKmeansFit is tsml.time_series_kmeans_fit: k-means clustering of time series, what TimeSeriesKMeans(...).fit(X) finds: series go to their nearest center, centers to the barycenter of their series under the metric, until the inertia changes by less than tol. Returns cluster_centers_ (n_clusters, times, d), labels_ (n,), inertia_, the mean squared distance to the centers ('softdtw': the mean distance), and n_iter_. The draws are the same on the CPU and on every GPU. A cluster that loses its series keeps its center. In a recording mojolearn.ops Session cluster_centers_ and inertia_ carry gradients in X, of a fit that has settled and whose clusters all have series. Example: of [[0., 0.], [0., 1.], [9., 9.], [9., 8.]] and two clusters the centers are the means of the first two and of the last two.
+// Its arrays: x (F32/F64); initCenters (F32/F64, nil: not given).
+// Its options: TsmlTimeSeriesKmeansFitNClusters, TsmlTimeSeriesKmeansFitMaxIter, TsmlTimeSeriesKmeansFitTol, TsmlTimeSeriesKmeansFitNInit, TsmlTimeSeriesKmeansFitMetric, TsmlTimeSeriesKmeansFitMaxIterBarycenter, TsmlTimeSeriesKmeansFitMetricParams, TsmlTimeSeriesKmeansFitNJobs, TsmlTimeSeriesKmeansFitDtwInertia, TsmlTimeSeriesKmeansFitVerbose, TsmlTimeSeriesKmeansFitRandomState, TsmlTimeSeriesKmeansFitInit, TsmlTimeSeriesKmeansFitGamma, TsmlTimeSeriesKmeansFitGlobalConstraint, TsmlTimeSeriesKmeansFitSakoeChibaRadius, TsmlTimeSeriesKmeansFitItakuraMaxSlope, TsmlTimeSeriesKmeansFitDevice.
+// It returns the function's outputs by name: cluster_centers_ (data), labels_ (data), inertia_ (data), n_iter_ (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - init_centers: Centers to begin from, (n_clusters, times, d); init and n_init are not read
+//     then.
+//
+// Outputs:
+//   - cluster_centers_: The centers, (n_clusters, times, d).
+//   - labels_: The center of each series, (n,).
+//   - inertia_: The mean squared distance of the series to their centers.
+//   - n_iter_: The rounds taken.
+func TsmlTimeSeriesKmeansFit(x Array, initCenters Array, opts ...Option) (Outputs, error) {
+	return fnTsmlTimeSeriesKmeansFit.call([]fnArray{{"X", x, rankAsGiven}, {"init_centers", initCenters, rankAsGiven}}, opts)
+}
+
+// TsmlTimeSeriesKmeansFitNClusters sets n_clusters: The number of clusters. Default: 3.
+func TsmlTimeSeriesKmeansFitNClusters(v int64) Option { return With("n_clusters", Int(v)) }
+
+// TsmlTimeSeriesKmeansFitMaxIter sets max_iter: The most rounds. Default: 50.
+func TsmlTimeSeriesKmeansFitMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// TsmlTimeSeriesKmeansFitTol sets tol: The rounds end where the inertia changes by less than this. Default: 1e-06.
+func TsmlTimeSeriesKmeansFitTol(v float64) Option { return With("tol", Float(v)) }
+
+// TsmlTimeSeriesKmeansFitNInit sets n_init: How many starts are drawn; the one of the least inertia is kept. Default: 1.
+func TsmlTimeSeriesKmeansFitNInit(v int64) Option { return With("n_init", Int(v)) }
+
+// TsmlTimeSeriesKmeansFitMetric sets metric: 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'euclidean'.
+func TsmlTimeSeriesKmeansFitMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlTimeSeriesKmeansFitMaxIterBarycenter sets max_iter_barycenter: The most iterations of the centers in one round, for 'dtw' and 'softdtw'. Default: 100.
+func TsmlTimeSeriesKmeansFitMaxIterBarycenter(v int64) Option {
+	return With("max_iter_barycenter", Int(v))
+}
+
+// TsmlTimeSeriesKmeansFitMetricParams sets metric_params (None: give a Value, such as Int, Float, Str, Dict or None): None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+func TsmlTimeSeriesKmeansFitMetricParams(v Value) Option { return With("metric_params", v) }
+
+// TsmlTimeSeriesKmeansFitNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlTimeSeriesKmeansFitNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlTimeSeriesKmeansFitNJobsNone sets n_jobs to None.
+func TsmlTimeSeriesKmeansFitNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlTimeSeriesKmeansFitDtwInertia sets dtw_inertia: Must be False: inertia_ is of the metric that is fitted. Default: False.
+func TsmlTimeSeriesKmeansFitDtwInertia(v bool) Option { return With("dtw_inertia", Bool(v)) }
+
+// TsmlTimeSeriesKmeansFitVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlTimeSeriesKmeansFitVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlTimeSeriesKmeansFitRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func TsmlTimeSeriesKmeansFitRandomState(v Value) Option { return With("random_state", v) }
+
+// TsmlTimeSeriesKmeansFitInit sets init: The centers to begin from: 'k-means++', series drawn one by one by the squares of their distances to the nearest center so far; 'random', different series. init_centers gives centers of your own. One of 'k-means++', 'random'. Default: 'k-means++'.
+func TsmlTimeSeriesKmeansFitInit(v string) Option { return With("init", Str(v)) }
+
+// TsmlTimeSeriesKmeansFitGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlTimeSeriesKmeansFitGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlTimeSeriesKmeansFitGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlTimeSeriesKmeansFitGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlTimeSeriesKmeansFitGlobalConstraintNone sets global_constraint to None.
+func TsmlTimeSeriesKmeansFitGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlTimeSeriesKmeansFitSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlTimeSeriesKmeansFitSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlTimeSeriesKmeansFitSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlTimeSeriesKmeansFitSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlTimeSeriesKmeansFitItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlTimeSeriesKmeansFitItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlTimeSeriesKmeansFitItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlTimeSeriesKmeansFitItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlTimeSeriesKmeansFitDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlTimeSeriesKmeansFitDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlTimeSeriesKmeansFitDeviceNone sets device to None.
+func TsmlTimeSeriesKmeansFitDeviceNone() Option { return With("device", None()) }
+
+// TsmlTimeSeriesKmeansPredict is tsml.time_series_kmeans_predict: The nearest fitted center of each series, what TimeSeriesKMeans' predict(X) answers, (n,), int32; the first of equal ones. Example: with the centers [[0., 0.5], [9., 8.5]] the series [8., 8.] goes to 1.
+// Its arrays: x (F32/F64); clusterCenters (F32/F64).
+// Its options: TsmlTimeSeriesKmeansPredictMetric, TsmlTimeSeriesKmeansPredictGamma, TsmlTimeSeriesKmeansPredictGlobalConstraint, TsmlTimeSeriesKmeansPredictSakoeChibaRadius, TsmlTimeSeriesKmeansPredictItakuraMaxSlope, TsmlTimeSeriesKmeansPredictDevice.
+// It returns the function's outputs by name: labels (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - cluster_centers_: The fitted centers, (n_clusters, times, d).
+//
+// Outputs:
+//   - labels: The center of each series.
+func TsmlTimeSeriesKmeansPredict(x Array, clusterCenters Array, opts ...Option) (Outputs, error) {
+	return fnTsmlTimeSeriesKmeansPredict.call([]fnArray{{"X", x, rankAsGiven}, {"cluster_centers_", clusterCenters, rankAsGiven}}, opts)
+}
+
+// TsmlTimeSeriesKmeansPredictMetric sets metric: 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'euclidean'.
+func TsmlTimeSeriesKmeansPredictMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlTimeSeriesKmeansPredictGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlTimeSeriesKmeansPredictGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlTimeSeriesKmeansPredictGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlTimeSeriesKmeansPredictGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlTimeSeriesKmeansPredictGlobalConstraintNone sets global_constraint to None.
+func TsmlTimeSeriesKmeansPredictGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlTimeSeriesKmeansPredictSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlTimeSeriesKmeansPredictSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlTimeSeriesKmeansPredictSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlTimeSeriesKmeansPredictSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlTimeSeriesKmeansPredictItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlTimeSeriesKmeansPredictItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlTimeSeriesKmeansPredictItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlTimeSeriesKmeansPredictItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlTimeSeriesKmeansPredictDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlTimeSeriesKmeansPredictDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlTimeSeriesKmeansPredictDeviceNone sets device to None.
+func TsmlTimeSeriesKmeansPredictDeviceNone() Option { return With("device", None()) }
+
+// TsmlTimeSeriesKmeansTransform is tsml.time_series_kmeans_transform: The distance of each series to each fitted center, what TimeSeriesKMeans' transform(X) answers, (n, n_clusters), float32. In a recording mojolearn.ops Session it carries gradients in X and the centers. Example: with the centers [[0., 0.], [3., 4.]] the series [0., 0.] is at [0, 5].
+// Its arrays: x (F32/F64); clusterCenters (F32/F64).
+// Its options: TsmlTimeSeriesKmeansTransformMetric, TsmlTimeSeriesKmeansTransformGamma, TsmlTimeSeriesKmeansTransformGlobalConstraint, TsmlTimeSeriesKmeansTransformSakoeChibaRadius, TsmlTimeSeriesKmeansTransformItakuraMaxSlope, TsmlTimeSeriesKmeansTransformDevice.
+// It returns the function's outputs by name: distances (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - cluster_centers_: The fitted centers, (n_clusters, times, d).
+//
+// Outputs:
+//   - distances: The distances, (n1, n2).
+func TsmlTimeSeriesKmeansTransform(x Array, clusterCenters Array, opts ...Option) (Outputs, error) {
+	return fnTsmlTimeSeriesKmeansTransform.call([]fnArray{{"X", x, rankAsGiven}, {"cluster_centers_", clusterCenters, rankAsGiven}}, opts)
+}
+
+// TsmlTimeSeriesKmeansTransformMetric sets metric: 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'euclidean'.
+func TsmlTimeSeriesKmeansTransformMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlTimeSeriesKmeansTransformGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlTimeSeriesKmeansTransformGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlTimeSeriesKmeansTransformGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlTimeSeriesKmeansTransformGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlTimeSeriesKmeansTransformGlobalConstraintNone sets global_constraint to None.
+func TsmlTimeSeriesKmeansTransformGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlTimeSeriesKmeansTransformSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlTimeSeriesKmeansTransformSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlTimeSeriesKmeansTransformSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlTimeSeriesKmeansTransformSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlTimeSeriesKmeansTransformItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlTimeSeriesKmeansTransformItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlTimeSeriesKmeansTransformItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlTimeSeriesKmeansTransformItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlTimeSeriesKmeansTransformDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlTimeSeriesKmeansTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlTimeSeriesKmeansTransformDeviceNone sets device to None.
+func TsmlTimeSeriesKmeansTransformDeviceNone() Option { return With("device", None()) }
+
+// TsmlKneighborsTimeSeriesFit is tsml.kneighbors_time_series_fit: What KNeighborsTimeSeriesClassifier's fit(X, y) keeps: the series X_fit_, classes_, the distinct labels ascending, and y_fit_, each series' place among them. Example: of the labels [7, 3, 7] classes_ is [3, 7] and y_fit_ [1, 0, 1].
+// Its arrays: x (F32/F64); y (I32).
+// Its options: TsmlKneighborsTimeSeriesFitDevice.
+// It returns the function's outputs by name: X_fit_ (data), y_fit_ (data), classes_ (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - y: The label of each series, a whole number.
+//
+// Outputs:
+//   - X_fit_: The series, (n, times, d).
+//   - y_fit_: Their labels' places in classes_.
+//   - classes_: The distinct labels, ascending.
+func TsmlKneighborsTimeSeriesFit(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnTsmlKneighborsTimeSeriesFit.call([]fnArray{{"X", x, rankAsGiven}, {"y", y, rankAsGiven}}, opts)
+}
+
+// TsmlKneighborsTimeSeriesFitDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlKneighborsTimeSeriesFitDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlKneighborsTimeSeriesFitDeviceNone sets device to None.
+func TsmlKneighborsTimeSeriesFitDeviceNone() Option { return With("device", None()) }
+
+// TsmlKneighborsTimeSeriesPredict is tsml.kneighbors_time_series_predict: The label that the nearest fitted series vote for, what KNeighborsTimeSeriesClassifier's predict(X) answers, (n,), int32; of equal votes the first class. Example: with the series [0., 0.] of label 3 and [9., 9.] of label 7 and one neighbour, [8., 8.] is a 7.
+// Its arrays: x (F32/F64); xFit (F32/F64); yFit (I32); classes (I32).
+// Its options: TsmlKneighborsTimeSeriesPredictNNeighbors, TsmlKneighborsTimeSeriesPredictWeights, TsmlKneighborsTimeSeriesPredictMetric, TsmlKneighborsTimeSeriesPredictMetricParams, TsmlKneighborsTimeSeriesPredictNJobs, TsmlKneighborsTimeSeriesPredictVerbose, TsmlKneighborsTimeSeriesPredictGamma, TsmlKneighborsTimeSeriesPredictGlobalConstraint, TsmlKneighborsTimeSeriesPredictSakoeChibaRadius, TsmlKneighborsTimeSeriesPredictItakuraMaxSlope, TsmlKneighborsTimeSeriesPredictDevice.
+// It returns the function's outputs by name: labels (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - X_fit_: The fitted series.
+//   - y_fit_: Their labels' places in classes_.
+//   - classes_: The distinct labels of the fit, ascending.
+//
+// Outputs:
+//   - labels: The center of each series.
+func TsmlKneighborsTimeSeriesPredict(x Array, xFit Array, yFit Array, classes Array, opts ...Option) (Outputs, error) {
+	return fnTsmlKneighborsTimeSeriesPredict.call([]fnArray{{"X", x, rankAsGiven}, {"X_fit_", xFit, rankAsGiven}, {"y_fit_", yFit, rankAsGiven}, {"classes_", classes, rankAsGiven}}, opts)
+}
+
+// TsmlKneighborsTimeSeriesPredictNNeighbors sets n_neighbors: How many neighbours vote. Default: 5.
+func TsmlKneighborsTimeSeriesPredictNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictWeights sets weights: 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote. One of 'uniform', 'distance'. Default: 'uniform'.
+func TsmlKneighborsTimeSeriesPredictWeights(v string) Option { return With("weights", Str(v)) }
+
+// TsmlKneighborsTimeSeriesPredictMetric sets metric: 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'dtw'.
+func TsmlKneighborsTimeSeriesPredictMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlKneighborsTimeSeriesPredictMetricParams sets metric_params (None: give a Value, such as Int, Float, Str, Dict or None): None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+func TsmlKneighborsTimeSeriesPredictMetricParams(v Value) Option { return With("metric_params", v) }
+
+// TsmlKneighborsTimeSeriesPredictNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlKneighborsTimeSeriesPredictNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlKneighborsTimeSeriesPredictNJobsNone sets n_jobs to None.
+func TsmlKneighborsTimeSeriesPredictNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlKneighborsTimeSeriesPredictVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlKneighborsTimeSeriesPredictVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlKneighborsTimeSeriesPredictGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlKneighborsTimeSeriesPredictGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlKneighborsTimeSeriesPredictGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlKneighborsTimeSeriesPredictGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictGlobalConstraintNone sets global_constraint to None.
+func TsmlKneighborsTimeSeriesPredictGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlKneighborsTimeSeriesPredictSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlKneighborsTimeSeriesPredictSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlKneighborsTimeSeriesPredictSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlKneighborsTimeSeriesPredictItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlKneighborsTimeSeriesPredictItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlKneighborsTimeSeriesPredictItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlKneighborsTimeSeriesPredictDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlKneighborsTimeSeriesPredictDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlKneighborsTimeSeriesPredictDeviceNone sets device to None.
+func TsmlKneighborsTimeSeriesPredictDeviceNone() Option { return With("device", None()) }
+
+// TsmlKneighborsTimeSeriesPredictProba is tsml.kneighbors_time_series_predict_proba: Each class' share of the votes of the nearest fitted series, what KNeighborsTimeSeriesClassifier's predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in both sets with weights='distance'. Example: of three neighbours with the labels 3, 7 and 7 the shares are [0.3333, 0.6667].
+// Its arrays: x (F32/F64); xFit (F32/F64); yFit (I32); classes (I32).
+// Its options: TsmlKneighborsTimeSeriesPredictProbaNNeighbors, TsmlKneighborsTimeSeriesPredictProbaWeights, TsmlKneighborsTimeSeriesPredictProbaMetric, TsmlKneighborsTimeSeriesPredictProbaMetricParams, TsmlKneighborsTimeSeriesPredictProbaNJobs, TsmlKneighborsTimeSeriesPredictProbaVerbose, TsmlKneighborsTimeSeriesPredictProbaGamma, TsmlKneighborsTimeSeriesPredictProbaGlobalConstraint, TsmlKneighborsTimeSeriesPredictProbaSakoeChibaRadius, TsmlKneighborsTimeSeriesPredictProbaItakuraMaxSlope, TsmlKneighborsTimeSeriesPredictProbaDevice.
+// It returns the function's outputs by name: probabilities (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - X_fit_: The fitted series.
+//   - y_fit_: Their labels' places in classes_.
+//   - classes_: The distinct labels of the fit, ascending.
+//
+// Outputs:
+//   - probabilities: The shares, a row a series.
+func TsmlKneighborsTimeSeriesPredictProba(x Array, xFit Array, yFit Array, classes Array, opts ...Option) (Outputs, error) {
+	return fnTsmlKneighborsTimeSeriesPredictProba.call([]fnArray{{"X", x, rankAsGiven}, {"X_fit_", xFit, rankAsGiven}, {"y_fit_", yFit, rankAsGiven}, {"classes_", classes, rankAsGiven}}, opts)
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaNNeighbors sets n_neighbors: How many neighbours vote. Default: 5.
+func TsmlKneighborsTimeSeriesPredictProbaNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaWeights sets weights: 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote. One of 'uniform', 'distance'. Default: 'uniform'.
+func TsmlKneighborsTimeSeriesPredictProbaWeights(v string) Option { return With("weights", Str(v)) }
+
+// TsmlKneighborsTimeSeriesPredictProbaMetric sets metric: 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'dtw'.
+func TsmlKneighborsTimeSeriesPredictProbaMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlKneighborsTimeSeriesPredictProbaMetricParams sets metric_params (None: give a Value, such as Int, Float, Str, Dict or None): None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+func TsmlKneighborsTimeSeriesPredictProbaMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlKneighborsTimeSeriesPredictProbaNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlKneighborsTimeSeriesPredictProbaNJobsNone sets n_jobs to None.
+func TsmlKneighborsTimeSeriesPredictProbaNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlKneighborsTimeSeriesPredictProbaVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlKneighborsTimeSeriesPredictProbaVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlKneighborsTimeSeriesPredictProbaGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlKneighborsTimeSeriesPredictProbaGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlKneighborsTimeSeriesPredictProbaGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlKneighborsTimeSeriesPredictProbaGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaGlobalConstraintNone sets global_constraint to None.
+func TsmlKneighborsTimeSeriesPredictProbaGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlKneighborsTimeSeriesPredictProbaSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlKneighborsTimeSeriesPredictProbaSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlKneighborsTimeSeriesPredictProbaItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlKneighborsTimeSeriesPredictProbaItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlKneighborsTimeSeriesPredictProbaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlKneighborsTimeSeriesPredictProbaDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlKneighborsTimeSeriesPredictProbaDeviceNone sets device to None.
+func TsmlKneighborsTimeSeriesPredictProbaDeviceNone() Option { return With("device", None()) }
+
+// TsmlKneighborsTimeSeriesKneighbors is tsml.kneighbors_time_series_kneighbors: The nearest fitted series of each series, what KNeighborsTimeSeriesClassifier's kneighbors(X) answers: distances and indices, (n, n_neighbors), nearest first, the first of equal ones first; float32 and int32. In a recording mojolearn.ops Session distances carries gradients in both sets. Example: of the fitted series [0., 0.] and [3., 4.], the series [0., 0.] has the distances [0, 5] by 'euclidean' and the indices [0, 1].
+// Its arrays: x (F32/F64); xFit (F32/F64).
+// Its options: TsmlKneighborsTimeSeriesKneighborsNNeighbors, TsmlKneighborsTimeSeriesKneighborsMetric, TsmlKneighborsTimeSeriesKneighborsMetricParams, TsmlKneighborsTimeSeriesKneighborsNJobs, TsmlKneighborsTimeSeriesKneighborsVerbose, TsmlKneighborsTimeSeriesKneighborsGamma, TsmlKneighborsTimeSeriesKneighborsGlobalConstraint, TsmlKneighborsTimeSeriesKneighborsSakoeChibaRadius, TsmlKneighborsTimeSeriesKneighborsItakuraMaxSlope, TsmlKneighborsTimeSeriesKneighborsDevice.
+// It returns the function's outputs by name: distances (data), indices (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - X_fit_: The fitted series.
+//
+// Outputs:
+//   - distances: The distances.
+//   - indices: The fitted series' places.
+func TsmlKneighborsTimeSeriesKneighbors(x Array, xFit Array, opts ...Option) (Outputs, error) {
+	return fnTsmlKneighborsTimeSeriesKneighbors.call([]fnArray{{"X", x, rankAsGiven}, {"X_fit_", xFit, rankAsGiven}}, opts)
+}
+
+// TsmlKneighborsTimeSeriesKneighborsNNeighbors sets n_neighbors: How many neighbours vote. Default: 5.
+func TsmlKneighborsTimeSeriesKneighborsNNeighbors(v int64) Option {
+	return With("n_neighbors", Int(v))
+}
+
+// TsmlKneighborsTimeSeriesKneighborsMetric sets metric: 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'dtw'.
+func TsmlKneighborsTimeSeriesKneighborsMetric(v string) Option { return With("metric", Str(v)) }
+
+// TsmlKneighborsTimeSeriesKneighborsMetricParams sets metric_params (None: give a Value, such as Int, Float, Str, Dict or None): None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+func TsmlKneighborsTimeSeriesKneighborsMetricParams(v Value) Option {
+	return With("metric_params", v)
+}
+
+// TsmlKneighborsTimeSeriesKneighborsNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlKneighborsTimeSeriesKneighborsNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlKneighborsTimeSeriesKneighborsNJobsNone sets n_jobs to None.
+func TsmlKneighborsTimeSeriesKneighborsNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlKneighborsTimeSeriesKneighborsVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlKneighborsTimeSeriesKneighborsVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlKneighborsTimeSeriesKneighborsGamma sets gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's. Default: 1.0.
+func TsmlKneighborsTimeSeriesKneighborsGamma(v float64) Option { return With("gamma", Float(v)) }
+
+// TsmlKneighborsTimeSeriesKneighborsGlobalConstraint sets global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+func TsmlKneighborsTimeSeriesKneighborsGlobalConstraint(v string) Option {
+	return With("global_constraint", Str(v))
+}
+
+// TsmlKneighborsTimeSeriesKneighborsGlobalConstraintNone sets global_constraint to None.
+func TsmlKneighborsTimeSeriesKneighborsGlobalConstraintNone() Option {
+	return With("global_constraint", None())
+}
+
+// TsmlKneighborsTimeSeriesKneighborsSakoeChibaRadius sets sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for. Default: None.
+func TsmlKneighborsTimeSeriesKneighborsSakoeChibaRadius(v int64) Option {
+	return With("sakoe_chiba_radius", Int(v))
+}
+
+// TsmlKneighborsTimeSeriesKneighborsSakoeChibaRadiusNone sets sakoe_chiba_radius to None.
+func TsmlKneighborsTimeSeriesKneighborsSakoeChibaRadiusNone() Option {
+	return With("sakoe_chiba_radius", None())
+}
+
+// TsmlKneighborsTimeSeriesKneighborsItakuraMaxSlope sets itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+func TsmlKneighborsTimeSeriesKneighborsItakuraMaxSlope(v float64) Option {
+	return With("itakura_max_slope", Float(v))
+}
+
+// TsmlKneighborsTimeSeriesKneighborsItakuraMaxSlopeNone sets itakura_max_slope to None.
+func TsmlKneighborsTimeSeriesKneighborsItakuraMaxSlopeNone() Option {
+	return With("itakura_max_slope", None())
+}
+
+// TsmlKneighborsTimeSeriesKneighborsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlKneighborsTimeSeriesKneighborsDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlKneighborsTimeSeriesKneighborsDeviceNone sets device to None.
+func TsmlKneighborsTimeSeriesKneighborsDeviceNone() Option { return With("device", None()) }
+
+// TsmlTimeSeriesScalerMeanVariance is tsml.time_series_scaler_mean_variance: Each coordinate of each series brought to the mean mu and the deviation std, what tslearn's TimeSeriesScalerMeanVariance(mu, std).fit_transform(X) computes. Padding stays NaN and is not counted; a constant series becomes mu. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 3.]] becomes [[-1, 1]].
+// Its arrays: x (F32/F64).
+// Its options: TsmlTimeSeriesScalerMeanVarianceMu, TsmlTimeSeriesScalerMeanVarianceStd, TsmlTimeSeriesScalerMeanVarianceDevice.
+// It returns the function's outputs by name: X_scaled (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//
+// Outputs:
+//   - X_scaled: The scaled series.
+func TsmlTimeSeriesScalerMeanVariance(x Array, opts ...Option) (Outputs, error) {
+	return fnTsmlTimeSeriesScalerMeanVariance.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// TsmlTimeSeriesScalerMeanVarianceMu sets mu: The mean of a scaled series. Default: 0.0.
+func TsmlTimeSeriesScalerMeanVarianceMu(v float64) Option { return With("mu", Float(v)) }
+
+// TsmlTimeSeriesScalerMeanVarianceStd sets std: Its standard deviation. Default: 1.0.
+func TsmlTimeSeriesScalerMeanVarianceStd(v float64) Option { return With("std", Float(v)) }
+
+// TsmlTimeSeriesScalerMeanVarianceDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlTimeSeriesScalerMeanVarianceDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlTimeSeriesScalerMeanVarianceDeviceNone sets device to None.
+func TsmlTimeSeriesScalerMeanVarianceDeviceNone() Option { return With("device", None()) }
+
+// TsmlTimeSeriesScalerMinMax is tsml.time_series_scaler_min_max: Each coordinate of each series brought to the range value_range, what tslearn's TimeSeriesScalerMinMax(value_range).fit_transform(X) computes. Padding stays NaN; a constant series becomes the range's least. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 2., 5.]] becomes [[0, 0.25, 1]].
+// Its arrays: x (F32/F64).
+// Its options: TsmlTimeSeriesScalerMinMaxValueRange, TsmlTimeSeriesScalerMinMaxDevice.
+// It returns the function's outputs by name: X_scaled (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//
+// Outputs:
+//   - X_scaled: The scaled series.
+func TsmlTimeSeriesScalerMinMax(x Array, opts ...Option) (Outputs, error) {
+	return fnTsmlTimeSeriesScalerMinMax.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// TsmlTimeSeriesScalerMinMaxValueRange sets value_range (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (least, greatest) of a scaled series. Default: (0.0, 1.0).
+func TsmlTimeSeriesScalerMinMaxValueRange(v Value) Option { return With("value_range", v) }
+
+// TsmlTimeSeriesScalerMinMaxDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlTimeSeriesScalerMinMaxDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlTimeSeriesScalerMinMaxDeviceNone sets device to None.
+func TsmlTimeSeriesScalerMinMaxDeviceNone() Option { return With("device", None()) }
+
+// TsmlTimeSeriesResampler is tsml.time_series_resampler: Each series read at sz even places from its first time to its last, along straight lines between its times, what tslearn's TimeSeriesResampler(sz).fit_transform(X) computes. Series of unequal length all have sz times after it. Returns (n, sz, d), float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[0., 2., 6.]] with sz=5 becomes [0, 1, 2, 4, 6].
+// Its arrays: x (F32/F64).
+// Its options: TsmlTimeSeriesResamplerSz, TsmlTimeSeriesResamplerDevice.
+// It returns the function's outputs by name: X_resampled (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//
+// Outputs:
+//   - X_resampled: The resampled series, (n, sz, d).
+func TsmlTimeSeriesResampler(x Array, opts ...Option) (Outputs, error) {
+	return fnTsmlTimeSeriesResampler.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// TsmlTimeSeriesResamplerSz sets sz: The times of a resampled series. Required.
+func TsmlTimeSeriesResamplerSz(v int64) Option { return With("sz", Int(v)) }
+
+// TsmlTimeSeriesResamplerDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlTimeSeriesResamplerDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlTimeSeriesResamplerDeviceNone sets device to None.
+func TsmlTimeSeriesResamplerDeviceNone() Option { return With("device", None()) }
+
+// TsmlRocketFit is tsml.rocket_fit: The random convolution kernels of ROCKET (Dempster, Petitjean and Webb 2020) for series of X's shape, what Rocket(...).fit(X) draws: of 7, 9 or 11 weights, normal and of mean 0, with a bias in (-1, 1), a dilation up to the longest that fits and, for every other one, padding. Of X the shape alone is read. The kernels are the same on every run and device, and the first ones of a larger num_kernels are those of a smaller one. Returns parameters_ (4, num_kernels), each kernel's length, dilation, padding and number of channels, channels_, biases_ and weights_. Example: rocket_fit(X, num_kernels=100).
+// Its arrays: x (F32).
+// Its options: TsmlRocketFitNumKernels, TsmlRocketFitNJobs, TsmlRocketFitRandomState, TsmlRocketFitDevice.
+// It returns the function's outputs by name: parameters_ (data), channels_ (data), biases_ (data), weights_ (data).
+//
+// Arrays:
+//   - X: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+//
+// Outputs:
+//   - parameters_: (4, num_kernels): the kernels' lengths, dilations, paddings and numbers of
+//     channels.
+//   - channels_: (num_kernels, at most 11): the channels a kernel reads.
+//   - biases_: (num_kernels,).
+//   - weights_: (num_kernels, at most 11, 11): a kernel's weights on each channel it reads, 0 past
+//     its length.
+func TsmlRocketFit(x Array, opts ...Option) (Outputs, error) {
+	return fnTsmlRocketFit.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// TsmlRocketFitNumKernels sets num_kernels: The number of kernels. Default: 10000.
+func TsmlRocketFitNumKernels(v int64) Option { return With("num_kernels", Int(v)) }
+
+// TsmlRocketFitNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlRocketFitNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlRocketFitNJobsNone sets n_jobs to None.
+func TsmlRocketFitNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlRocketFitRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func TsmlRocketFitRandomState(v Value) Option { return With("random_state", v) }
+
+// TsmlRocketFitDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlRocketFitDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlRocketFitDeviceNone sets device to None.
+func TsmlRocketFitDeviceNone() Option { return With("device", None()) }
+
+// TsmlRocketTransform is tsml.rocket_transform: The two features of every ROCKET kernel over every series, what Rocket's transform(X) answers: the share of the kernel's sums along the series that are above 0, and the greatest sum, side by side, (n, 2 num_kernels), float32. A linear classifier on them, RidgeClassifierCV say, is the method's. In a recording mojolearn.ops Session it carries gradients in X, through the greatest sums. Example: one kernel of weight 1 and bias 0 on a series gives the share of its numbers above 0 and its greatest number.
+// Its arrays: x (F32); parameters (I32); channels (I32); biases (F32); weights (F32).
+// Its options: TsmlRocketTransformNormalise, TsmlRocketTransformDevice.
+// It returns the function's outputs by name: features (data).
+//
+// Arrays:
+//   - X: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+//   - parameters_: The kernels' lengths, dilations, paddings and numbers of channels, (4,
+//     num_kernels).
+//   - channels_: The channels each fitted kernel reads, (num_kernels, at most 11).
+//   - biases_: The fitted biases.
+//   - weights_: The fitted weights.
+//
+// Outputs:
+//   - features: The features, a row a series.
+func TsmlRocketTransform(x Array, parameters Array, channels Array, biases Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnTsmlRocketTransform.call([]fnArray{{"X", x, rankAsGiven}, {"parameters_", parameters, rankAsGiven}, {"channels_", channels, rankAsGiven}, {"biases_", biases, rankAsGiven}, {"weights_", weights, rankAsGiven}}, opts)
+}
+
+// TsmlRocketTransformNormalise sets normalise: Whether each channel of each series is taken less its mean and over its deviation first. Default: True.
+func TsmlRocketTransformNormalise(v bool) Option { return With("normalise", Bool(v)) }
+
+// TsmlRocketTransformDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlRocketTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlRocketTransformDeviceNone sets device to None.
+func TsmlRocketTransformDeviceNone() Option { return With("device", None()) }
+
+// TsmlRocketVjp is tsml.rocket_vjp: The gradient of rocket_transform carried back to the series: what X gets where the features get grad. A greatest sum moves with the numbers under its kernel by the weights; a share does not move. Returns grad1, of X's shape, float32. Example: a kernel of one weight, 2, sends 2 times its greatest sum's gradient to the number it stands on.
+// Its arrays: x (F32); parameters (I32); channels (I32); biases (F32); weights (F32); grad (F32/F64).
+// Its options: TsmlRocketVjpNormalise, TsmlRocketVjpDevice.
+// It returns the function's outputs by name: grad1 (data).
+//
+// Arrays:
+//   - X: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+//   - parameters_: The kernels' lengths, dilations, paddings and numbers of channels, (4,
+//     num_kernels).
+//   - channels_: The channels each fitted kernel reads, (num_kernels, at most 11).
+//   - biases_: The fitted biases.
+//   - weights_: The fitted weights.
+//   - grad: The gradient in the features, (n, 2 num_kernels).
+//
+// Outputs:
+//   - grad1: The gradient in X.
+func TsmlRocketVjp(x Array, parameters Array, channels Array, biases Array, weights Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnTsmlRocketVjp.call([]fnArray{{"X", x, rankAsGiven}, {"parameters_", parameters, rankAsGiven}, {"channels_", channels, rankAsGiven}, {"biases_", biases, rankAsGiven}, {"weights_", weights, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// TsmlRocketVjpNormalise sets normalise: Whether each channel of each series is taken less its mean and over its deviation first. Default: True.
+func TsmlRocketVjpNormalise(v bool) Option { return With("normalise", Bool(v)) }
+
+// TsmlRocketVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlRocketVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlRocketVjpDeviceNone sets device to None.
+func TsmlRocketVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlMiniRocketFit is tsml.mini_rocket_fit: The fixed kernels, dilations and biases of MiniROCKET (Dempster, Schmidt and Webb 2021), what MiniRocket(...).fit(X) finds: 84 kernels of nine weights -1 and 2, used at dilations up to the series' length, each feature with a bias that is a quantile of the kernel's sums over one series of X drawn for it. num_kernels is rounded down to a multiple of 84. Returns parameters_ (3, features), each feature's dilation, whether it leaves out the sums that reach past the series' ends, and its kernel, and biases_. In a recording mojolearn.ops Session biases_ carries gradients in X. Example: mini_rocket_fit(X, num_kernels=84) has 84 features.
+// Its arrays: x (F32).
+// Its options: TsmlMiniRocketFitNumKernels, TsmlMiniRocketFitMaxDilationsPerKernel, TsmlMiniRocketFitNJobs, TsmlMiniRocketFitRandomState, TsmlMiniRocketFitDevice.
+// It returns the function's outputs by name: parameters_ (data), biases_ (data).
+//
+// Arrays:
+//   - X: The series, (n, times) or (n, 1, times), of at least 9 times.
+//
+// Outputs:
+//   - parameters_: (3, features): the dilations, 1 where the ends are left out, the kernels.
+//   - biases_: (features,).
+func TsmlMiniRocketFit(x Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMiniRocketFit.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// TsmlMiniRocketFitNumKernels sets num_kernels: The number of features, rounded down to a multiple of 84. Default: 10000.
+func TsmlMiniRocketFitNumKernels(v int64) Option { return With("num_kernels", Int(v)) }
+
+// TsmlMiniRocketFitMaxDilationsPerKernel sets max_dilations_per_kernel: The most dilations a kernel is used at. Default: 32.
+func TsmlMiniRocketFitMaxDilationsPerKernel(v int64) Option {
+	return With("max_dilations_per_kernel", Int(v))
+}
+
+// TsmlMiniRocketFitNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlMiniRocketFitNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlMiniRocketFitNJobsNone sets n_jobs to None.
+func TsmlMiniRocketFitNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlMiniRocketFitRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func TsmlMiniRocketFitRandomState(v Value) Option { return With("random_state", v) }
+
+// TsmlMiniRocketFitDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMiniRocketFitDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMiniRocketFitDeviceNone sets device to None.
+func TsmlMiniRocketFitDeviceNone() Option { return With("device", None()) }
+
+// TsmlMiniRocketFitVjp is tsml.mini_rocket_fit_vjp: The gradient of mini_rocket_fit's biases_ carried back to the series: what X gets where the biases of a fit with the same settings get grad. A bias is a quantile of its kernel's sums over the series drawn for it, a point between two of them, and moves with the numbers under both by the weights; which two stands still between two jumps. Returns grad1, of X's shape, float32. Example: mini_rocket_fit_vjp(X, grad, num_kernels=84) takes a grad of 84 numbers.
+// Its arrays: x (F32); grad (F32/F64).
+// Its options: TsmlMiniRocketFitVjpNumKernels, TsmlMiniRocketFitVjpMaxDilationsPerKernel, TsmlMiniRocketFitVjpRandomState, TsmlMiniRocketFitVjpDevice.
+// It returns the function's outputs by name: grad1 (data).
+//
+// Arrays:
+//   - X: The series of the fit, (n, times) or (n, 1, times), of at least 9 times.
+//   - grad: The gradient in biases_, (features,).
+//
+// Outputs:
+//   - grad1: The gradient in X.
+func TsmlMiniRocketFitVjp(x Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMiniRocketFitVjp.call([]fnArray{{"X", x, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// TsmlMiniRocketFitVjpNumKernels sets num_kernels: The fit's number of features, rounded down to a multiple of 84. Default: 10000.
+func TsmlMiniRocketFitVjpNumKernels(v int64) Option { return With("num_kernels", Int(v)) }
+
+// TsmlMiniRocketFitVjpMaxDilationsPerKernel sets max_dilations_per_kernel: The most dilations a kernel is used at. Default: 32.
+func TsmlMiniRocketFitVjpMaxDilationsPerKernel(v int64) Option {
+	return With("max_dilations_per_kernel", Int(v))
+}
+
+// TsmlMiniRocketFitVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func TsmlMiniRocketFitVjpRandomState(v Value) Option { return With("random_state", v) }
+
+// TsmlMiniRocketFitVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMiniRocketFitVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMiniRocketFitVjpDeviceNone sets device to None.
+func TsmlMiniRocketFitVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlMiniRocketTransform is tsml.mini_rocket_transform: The features of MiniROCKET, what MiniRocket's transform(X) answers: for each of them the share of its kernel's sums along the series that are above its bias, (n, features), float32. Example: mini_rocket_transform(X, parameters_, biases_) of a fit with 84 features is (n, 84).
+// Its arrays: x (F32); parameters (I32); biases (F32).
+// Its options: TsmlMiniRocketTransformDevice.
+// It returns the function's outputs by name: features (data).
+//
+// Arrays:
+//   - X: The series, (n, times) or (n, 1, times).
+//   - parameters_: The fitted features, (3, features).
+//   - biases_: The fitted biases.
+//
+// Outputs:
+//   - features: The features, a row a series.
+func TsmlMiniRocketTransform(x Array, parameters Array, biases Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMiniRocketTransform.call([]fnArray{{"X", x, rankAsGiven}, {"parameters_", parameters, rankAsGiven}, {"biases_", biases, rankAsGiven}}, opts)
+}
+
+// TsmlMiniRocketTransformDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMiniRocketTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMiniRocketTransformDeviceNone sets device to None.
+func TsmlMiniRocketTransformDeviceNone() Option { return With("device", None()) }
+
+// TsmlMultiRocketFit is tsml.multi_rocket_fit: The kernels, dilations and biases of MultiROCKET (Tan, Dempster, Bergmeir and Webb 2022), what MultiRocket(...).fit(X) finds: mini_rocket_fit's of the series, parameters_ and biases_, and of their first differences, parameters_diff_ and biases_diff_. In a recording mojolearn.ops Session both biases carry gradients in X. Example: multi_rocket_fit(X, num_kernels=84) has 84 features of each.
+// Its arrays: x (F32).
+// Its options: TsmlMultiRocketFitNumKernels, TsmlMultiRocketFitMaxDilationsPerKernel, TsmlMultiRocketFitNFeaturesPerKernel, TsmlMultiRocketFitNormalise, TsmlMultiRocketFitNJobs, TsmlMultiRocketFitRandomState, TsmlMultiRocketFitDevice.
+// It returns the function's outputs by name: parameters_ (data), biases_ (data), parameters_diff_ (data), biases_diff_ (data).
+//
+// Arrays:
+//   - X: The series, (n, times) or (n, 1, times), of at least 10 times.
+//
+// Outputs:
+//   - parameters_: (3, features) of the series, as mini_rocket_fit's.
+//   - biases_: Their biases.
+//   - parameters_diff_: (3, features) of the differences.
+//   - biases_diff_: Their biases.
+func TsmlMultiRocketFit(x Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMultiRocketFit.call([]fnArray{{"X", x, rankAsGiven}}, opts)
+}
+
+// TsmlMultiRocketFitNumKernels sets num_kernels: The kernels and dilations of each of the two, rounded down to a multiple of 84. Default: 6250.
+func TsmlMultiRocketFitNumKernels(v int64) Option { return With("num_kernels", Int(v)) }
+
+// TsmlMultiRocketFitMaxDilationsPerKernel sets max_dilations_per_kernel: The most dilations a kernel is used at. Default: 32.
+func TsmlMultiRocketFitMaxDilationsPerKernel(v int64) Option {
+	return With("max_dilations_per_kernel", Int(v))
+}
+
+// TsmlMultiRocketFitNFeaturesPerKernel sets n_features_per_kernel: Must be 4: the four features of the method. Default: 4.
+func TsmlMultiRocketFitNFeaturesPerKernel(v int64) Option {
+	return With("n_features_per_kernel", Int(v))
+}
+
+// TsmlMultiRocketFitNormalise sets normalise: Whether each channel of each series is taken less its mean and over its deviation first. Default: False.
+func TsmlMultiRocketFitNormalise(v bool) Option { return With("normalise", Bool(v)) }
+
+// TsmlMultiRocketFitNJobs sets n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+func TsmlMultiRocketFitNJobs(v int64) Option { return With("n_jobs", Int(v)) }
+
+// TsmlMultiRocketFitNJobsNone sets n_jobs to None.
+func TsmlMultiRocketFitNJobsNone() Option { return With("n_jobs", None()) }
+
+// TsmlMultiRocketFitRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func TsmlMultiRocketFitRandomState(v Value) Option { return With("random_state", v) }
+
+// TsmlMultiRocketFitDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMultiRocketFitDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMultiRocketFitDeviceNone sets device to None.
+func TsmlMultiRocketFitDeviceNone() Option { return With("device", None()) }
+
+// TsmlMultiRocketTransform is tsml.multi_rocket_transform: The features of MultiROCKET, what MultiRocket's transform(X) answers, (n, 8 features), float32: of the series and then of its first differences, for every kernel and bias the share of the sums above the bias, then the longest stretch of them, then the mean of how far they are above it, then the mean of their places (-1 where there is none). In a recording mojolearn.ops Session it carries gradients in X and the biases, through the means of how far the sums are above them. Example: multi_rocket_transform of a fit with 84 features of each is (n, 672).
+// Its arrays: x (F32); parameters (I32); biases (F32); parametersDiff (I32); biasesDiff (F32).
+// Its options: TsmlMultiRocketTransformNormalise, TsmlMultiRocketTransformDevice.
+// It returns the function's outputs by name: features (data).
+//
+// Arrays:
+//   - X: The series, (n, times) or (n, 1, times).
+//   - parameters_: The fitted features of the series, (3, features).
+//   - biases_: The fitted biases.
+//   - parameters_diff_: The fitted features of the differences, (3, features).
+//   - biases_diff_: Their biases.
+//
+// Outputs:
+//   - features: The features, a row a series.
+func TsmlMultiRocketTransform(x Array, parameters Array, biases Array, parametersDiff Array, biasesDiff Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMultiRocketTransform.call([]fnArray{{"X", x, rankAsGiven}, {"parameters_", parameters, rankAsGiven}, {"biases_", biases, rankAsGiven}, {"parameters_diff_", parametersDiff, rankAsGiven}, {"biases_diff_", biasesDiff, rankAsGiven}}, opts)
+}
+
+// TsmlMultiRocketTransformNormalise sets normalise: Whether each channel of each series is taken less its mean and over its deviation first. Default: False.
+func TsmlMultiRocketTransformNormalise(v bool) Option { return With("normalise", Bool(v)) }
+
+// TsmlMultiRocketTransformDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMultiRocketTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMultiRocketTransformDeviceNone sets device to None.
+func TsmlMultiRocketTransformDeviceNone() Option { return With("device", None()) }
+
+// TsmlMultiRocketVjp is tsml.multi_rocket_vjp: The gradient of multi_rocket_transform carried back: what X and the biases get where the features get grad. The mean of how far the sums are above their bias moves with the numbers under those sums by the weights, and against the bias; the other three features are counts and do not move. Returns grad1, of X's shape, and grad2 and grad3, of biases_ and biases_diff_, float32. Example: the third feature of a bias, with grad 1, gives the bias -1.
+// Its arrays: x (F32); parameters (I32); biases (F32); parametersDiff (I32); biasesDiff (F32); grad (F32/F64).
+// Its options: TsmlMultiRocketVjpNormalise, TsmlMultiRocketVjpDevice.
+// It returns the function's outputs by name: grad1 (data), grad2 (data), grad3 (data).
+//
+// Arrays:
+//   - X: The series, (n, times) or (n, 1, times).
+//   - parameters_: The fitted features of the series, (3, features).
+//   - biases_: The fitted biases.
+//   - parameters_diff_: The fitted features of the differences, (3, features).
+//   - biases_diff_: Their biases.
+//   - grad: The gradient in the features, (n, 8 features).
+//
+// Outputs:
+//   - grad1: The gradient in X.
+//   - grad2: The gradient in biases_.
+//   - grad3: The gradient in biases_diff_.
+func TsmlMultiRocketVjp(x Array, parameters Array, biases Array, parametersDiff Array, biasesDiff Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMultiRocketVjp.call([]fnArray{{"X", x, rankAsGiven}, {"parameters_", parameters, rankAsGiven}, {"biases_", biases, rankAsGiven}, {"parameters_diff_", parametersDiff, rankAsGiven}, {"biases_diff_", biasesDiff, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// TsmlMultiRocketVjpNormalise sets normalise: Whether each channel of each series is taken less its mean and over its deviation first. Default: False.
+func TsmlMultiRocketVjpNormalise(v bool) Option { return With("normalise", Bool(v)) }
+
+// TsmlMultiRocketVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMultiRocketVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMultiRocketVjpDeviceNone sets device to None.
+func TsmlMultiRocketVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlShapeletTransform is tsml.shapelet_transform: The distance of every series to every shapelet: the least, over the windows of the series as long as the shapelet, of the mean squared distance between them. Returns distances, (n, k), float32, and locations, where the nearest windows begin, int32, the first of equal ones. In a recording mojolearn.ops Session distances carries gradients in X and the shapelets, so shapelets can be learned with any model on top of them. Example: the series [0., 1., 5., 0.] is at 0.5 from the shapelet [1., 4.], by its window at 1.
+// Its arrays: x (F32/F64); shapelets (F32/F64).
+// Its options: TsmlShapeletTransformDevice.
+// It returns the function's outputs by name: distances (data), locations (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - shapelets: The shapelets, (k, length, d) or (k, length), shorter ones padded at their end
+//     with NaN. None is longer than a series.
+//
+// Outputs:
+//   - distances: The distances, (n, k).
+//   - locations: The nearest windows' first times, (n, k).
+func TsmlShapeletTransform(x Array, shapelets Array, opts ...Option) (Outputs, error) {
+	return fnTsmlShapeletTransform.call([]fnArray{{"X", x, rankAsGiven}, {"shapelets", shapelets, rankAsGiven}}, opts)
+}
+
+// TsmlShapeletTransformDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlShapeletTransformDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlShapeletTransformDeviceNone sets device to None.
+func TsmlShapeletTransformDeviceNone() Option { return With("device", None()) }
+
+// TsmlShapeletVjp is tsml.shapelet_vjp: The gradient of shapelet_transform carried back: what the series and the shapelets get where the distances get grad. A distance moves with the numbers of its nearest window alone. Returns grad1 and grad2, of the shapes of X and shapelets, float32. Example: for X = [[0., 1., 5., 0.]], shapelets = [[1., 4.]] and grad = [[1.]], they are [[0, 0, 1, 0]] and [[0, -1]].
+// Its arrays: x (F32/F64); shapelets (F32/F64); grad (F32/F64).
+// Its options: TsmlShapeletVjpDevice.
+// It returns the function's outputs by name: grad1 (data), grad2 (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - shapelets: The shapelets, (k, length, d) or (k, length).
+//   - grad: The gradient in the distances, (n, k).
+//
+// Outputs:
+//   - grad1: The query's gradient.
+//   - grad2: The candidate's.
+func TsmlShapeletVjp(x Array, shapelets Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnTsmlShapeletVjp.call([]fnArray{{"X", x, rankAsGiven}, {"shapelets", shapelets, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// TsmlShapeletVjpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlShapeletVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlShapeletVjpDeviceNone sets device to None.
+func TsmlShapeletVjpDeviceNone() Option { return With("device", None()) }
+
+// TsmlLearningShapeletsFit is tsml.learning_shapelets_fit: Shapelets learned with a classifier on their distances (Grabocka et al. 2014), what LearningShapelets(...).fit(X, y) finds: shapelets that begin as windows drawn from the series, and the weights of a softmax over shapelet_transform's distances, moved together down the gradient of the mean cross-entropy. Returns shapelets_ (k, length, d), shorter ones padded with NaN, coef_ (k, classes), intercept_ (classes,), classes_ and loss_, the mean cross-entropy over the last pass. In a recording mojolearn.ops Session shapelets_, coef_, intercept_ and loss_ carry gradients in X, of a fit that has settled at a least point of the loss and learnt at most 64 numbers. Differences from tslearn: the shapelets begin at windows, not at their cluster centers, and the weights at 0; two classes have a column each. Example: learning_shapelets_fit(X, y, [[3, 2]], max_iter=100) learns two shapelets of 3 times.
+// Its arrays: x (F32/F64); y (I32); nShapeletsPerSize (I32, nil: not given); initShapelets (F32/F64, nil: not given).
+// Its options: TsmlLearningShapeletsFitMaxIter, TsmlLearningShapeletsFitBatchSize, TsmlLearningShapeletsFitVerbose, TsmlLearningShapeletsFitOptimizer, TsmlLearningShapeletsFitWeightRegularizer, TsmlLearningShapeletsFitShapeletLength, TsmlLearningShapeletsFitTotalLengths, TsmlLearningShapeletsFitMaxSize, TsmlLearningShapeletsFitScale, TsmlLearningShapeletsFitRandomState, TsmlLearningShapeletsFitLearningRate, TsmlLearningShapeletsFitDevice.
+// It returns the function's outputs by name: shapelets_ (data), coef_ (data), intercept_ (data), classes_ (data), loss_ (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - y: The label of each series, a whole number.
+//   - n_shapelets_per_size: Rows (length, number of shapelets of it). It is read on the host. None:
+//     total_lengths lengths, the multiples of shapelet_length times the series' times, each with
+//     the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
+//   - init_shapelets: Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded
+//     at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then.
+//
+// Outputs:
+//   - shapelets_: The shapelets, (k, length, d).
+//   - coef_: The weights of the distances, (k, classes).
+//   - intercept_: (classes,).
+//   - classes_: The distinct labels, ascending.
+//   - loss_: The mean cross-entropy over the last pass.
+func TsmlLearningShapeletsFit(x Array, y Array, nShapeletsPerSize Array, initShapelets Array, opts ...Option) (Outputs, error) {
+	return fnTsmlLearningShapeletsFit.call([]fnArray{{"X", x, rankAsGiven}, {"y", y, rankAsGiven}, {"n_shapelets_per_size", nShapeletsPerSize, rankAsGiven}, {"init_shapelets", initShapelets, rankAsGiven}}, opts)
+}
+
+// TsmlLearningShapeletsFitMaxIter sets max_iter: The passes over the series. Default: 10000.
+func TsmlLearningShapeletsFitMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// TsmlLearningShapeletsFitBatchSize sets batch_size: The series of one step; the batches are the series in their order. Default: 256.
+func TsmlLearningShapeletsFitBatchSize(v int64) Option { return With("batch_size", Int(v)) }
+
+// TsmlLearningShapeletsFitVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Must be 0: nothing is printed. Default: 0.
+func TsmlLearningShapeletsFitVerbose(v Value) Option { return With("verbose", v) }
+
+// TsmlLearningShapeletsFitOptimizer sets optimizer: 'sgd' only. For another optimizer train shapelet_transform in a recording mojolearn.ops Session: it carries gradients. Default: 'sgd'.
+func TsmlLearningShapeletsFitOptimizer(v string) Option { return With("optimizer", Str(v)) }
+
+// TsmlLearningShapeletsFitWeightRegularizer sets weight_regularizer: The weight of the sum of the squares of coef_ in the loss. Default: 0.0.
+func TsmlLearningShapeletsFitWeightRegularizer(v float64) Option {
+	return With("weight_regularizer", Float(v))
+}
+
+// TsmlLearningShapeletsFitShapeletLength sets shapelet_length: Without n_shapelets_per_size: the shortest shapelets' length as a share of the series'. Default: 0.15.
+func TsmlLearningShapeletsFitShapeletLength(v float64) Option {
+	return With("shapelet_length", Float(v))
+}
+
+// TsmlLearningShapeletsFitTotalLengths sets total_lengths: Without n_shapelets_per_size: how many lengths, the shortest and its multiples. Default: 3.
+func TsmlLearningShapeletsFitTotalLengths(v int64) Option { return With("total_lengths", Int(v)) }
+
+// TsmlLearningShapeletsFitMaxSize sets max_size (None: give a Value, such as Int, Float, Str, Dict or None): None only: predict takes series of any length that holds the longest shapelet. Default: None.
+func TsmlLearningShapeletsFitMaxSize(v Value) Option { return With("max_size", v) }
+
+// TsmlLearningShapeletsFitScale sets scale: Must be False: time_series_scaler_min_max scales series. Default: False.
+func TsmlLearningShapeletsFitScale(v bool) Option { return With("scale", Bool(v)) }
+
+// TsmlLearningShapeletsFitRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func TsmlLearningShapeletsFitRandomState(v Value) Option { return With("random_state", v) }
+
+// TsmlLearningShapeletsFitLearningRate sets learning_rate: The step down the gradient, above 0. Default: 0.01.
+func TsmlLearningShapeletsFitLearningRate(v float64) Option {
+	return With("learning_rate", Float(v))
+}
+
+// TsmlLearningShapeletsFitDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlLearningShapeletsFitDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlLearningShapeletsFitDeviceNone sets device to None.
+func TsmlLearningShapeletsFitDeviceNone() Option { return With("device", None()) }
+
+// TsmlLearningShapeletsPredict is tsml.learning_shapelets_predict: The class of the greatest score of each series, what LearningShapelets' predict(X) answers, (n,), int32. Example: with one shapelet [0.], coef_ [[-1., 1.]] and intercept_ [0.5, 0.] the series [2.] is of the second class: its distance is 4.
+// Its arrays: x (F32/F64); shapelets (F32/F64); coef (F32); intercept (F32); classes (I32).
+// Its options: TsmlLearningShapeletsPredictDevice.
+// It returns the function's outputs by name: labels (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - shapelets_: The fitted shapelets.
+//   - coef_: The fitted weights.
+//   - intercept_: The fitted biases.
+//   - classes_: The distinct labels of the fit, ascending.
+//
+// Outputs:
+//   - labels: The center of each series.
+func TsmlLearningShapeletsPredict(x Array, shapelets Array, coef Array, intercept Array, classes Array, opts ...Option) (Outputs, error) {
+	return fnTsmlLearningShapeletsPredict.call([]fnArray{{"X", x, rankAsGiven}, {"shapelets_", shapelets, rankAsGiven}, {"coef_", coef, rankAsGiven}, {"intercept_", intercept, rankAsGiven}, {"classes_", classes, rankAsGiven}}, opts)
+}
+
+// TsmlLearningShapeletsPredictDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlLearningShapeletsPredictDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlLearningShapeletsPredictDeviceNone sets device to None.
+func TsmlLearningShapeletsPredictDeviceNone() Option { return With("device", None()) }
+
+// TsmlLearningShapeletsPredictProba is tsml.learning_shapelets_predict_proba: The softmax of each series' scores, what LearningShapelets' predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in X, the shapelets, the weights and the intercept. Example: equal scores of two classes give [0.5, 0.5].
+// Its arrays: x (F32/F64); shapelets (F32/F64); coef (F32); intercept (F32); classes (I32).
+// Its options: TsmlLearningShapeletsPredictProbaDevice.
+// It returns the function's outputs by name: probabilities (data).
+//
+// Arrays:
+//   - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at
+//     its end with rows of NaN.
+//   - shapelets_: The fitted shapelets.
+//   - coef_: The fitted weights.
+//   - intercept_: The fitted biases.
+//   - classes_: The distinct labels of the fit, ascending.
+//
+// Outputs:
+//   - probabilities: The shares, a row a series.
+func TsmlLearningShapeletsPredictProba(x Array, shapelets Array, coef Array, intercept Array, classes Array, opts ...Option) (Outputs, error) {
+	return fnTsmlLearningShapeletsPredictProba.call([]fnArray{{"X", x, rankAsGiven}, {"shapelets_", shapelets, rankAsGiven}, {"coef_", coef, rankAsGiven}, {"intercept_", intercept, rankAsGiven}, {"classes_", classes, rankAsGiven}}, opts)
+}
+
+// TsmlLearningShapeletsPredictProbaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlLearningShapeletsPredictProbaDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlLearningShapeletsPredictProbaDeviceNone sets device to None.
+func TsmlLearningShapeletsPredictProbaDeviceNone() Option { return With("device", None()) }
+
+// TsmlStump is tsml.stump: The matrix profile of a series (Yeh et al. 2016), stumpy.stump: for every window of m times the distance to the nearest other window, each window taken less its mean and over its deviation (normalize=False: as it is), and where it is. A window within m / 4 times of another (rounded up) is not compared with it. With T_B the windows of T_A are compared with those of T_B, all of them. Returns P, float32, and I, left_I and right_I, the places of the nearest window, of the nearest before it and after it, int32, -1 where there is none; stumpy answers the four as one array. Of equal distances the first place is taken. In a recording mojolearn.ops Session P carries gradients in the series. Example: for T_A = [0., 1., 3., 9., 0., 1., 3.] and m = 3, P[0] is 0 and I[0] is 4.
+// Its arrays: tA (F32/F64); tB (F32/F64, nil: not given).
+// Its options: TsmlStumpM, TsmlStumpIgnoreTrivial, TsmlStumpNormalize, TsmlStumpP, TsmlStumpDevice.
+// It returns the function's outputs by name: P (data), I (data), left_I (data), right_I (data).
+//
+// Arrays:
+//   - T_A: The series, (times,).
+//   - T_B: Another series, (times,). None: T_A is compared with itself.
+//
+// Outputs:
+//   - P: The distances, (windows,); infinity where there is no other window.
+//   - I: The nearest windows.
+//   - left_I: The nearest windows before; -1 with T_B.
+//   - right_I: The nearest windows after; -1 with T_B.
+func TsmlStump(tA Array, tB Array, opts ...Option) (Outputs, error) {
+	return fnTsmlStump.call([]fnArray{{"T_A", tA, rankAsGiven}, {"T_B", tB, rankAsGiven}}, opts)
+}
+
+// TsmlStumpM sets m: The times of a window, 3 or more. Required.
+func TsmlStumpM(v int64) Option { return With("m", Int(v)) }
+
+// TsmlStumpIgnoreTrivial sets ignore_trivial: Whether windows near each other are left out: True goes with one series, False with T_B, and None is what goes. The other way round is refused. Default: None.
+func TsmlStumpIgnoreTrivial(v bool) Option { return With("ignore_trivial", Bool(v)) }
+
+// TsmlStumpIgnoreTrivialNone sets ignore_trivial to None.
+func TsmlStumpIgnoreTrivialNone() Option { return With("ignore_trivial", None()) }
+
+// TsmlStumpNormalize sets normalize: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are. Default: True.
+func TsmlStumpNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// TsmlStumpP sets p: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0. Default: 2.0.
+func TsmlStumpP(v float64) Option { return With("p", Float(v)) }
+
+// TsmlStumpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlStumpDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlStumpDeviceNone sets device to None.
+func TsmlStumpDeviceNone() Option { return With("device", None()) }
+
+// TsmlMass is tsml.mass: The distance profile of a query, stumpy.mass: its distance to every window of T as long as it, each less its mean and over its deviation (normalize=False: as they are). Every window's product with the query is summed directly, which one rounding order on every device needs, and not by a Fourier transform. Returns (windows,), float32. In a recording mojolearn.ops Session it carries gradients in Q and T. Example: mass([0., 1., 3.], [0., 2., 6., 0.])[0] is 0: the first window is twice the query.
+// Its arrays: q (F32/F64); t (F32/F64).
+// Its options: TsmlMassNormalize, TsmlMassP, TsmlMassDevice.
+// It returns the function's outputs by name: distance_profile (data).
+//
+// Arrays:
+//   - Q: The query, (m,), of at least 3 times.
+//   - T: The series, (times,).
+//
+// Outputs:
+//   - distance_profile: The distances, (windows,).
+func TsmlMass(q Array, t Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMass.call([]fnArray{{"Q", q, rankAsGiven}, {"T", t, rankAsGiven}}, opts)
+}
+
+// TsmlMassNormalize sets normalize: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are. Default: True.
+func TsmlMassNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// TsmlMassP sets p: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0. Default: 2.0.
+func TsmlMassP(v float64) Option { return With("p", Float(v)) }
+
+// TsmlMassDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMassDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMassDeviceNone sets device to None.
+func TsmlMassDeviceNone() Option { return With("device", None()) }
+
+// TsmlMotifs is tsml.motifs: The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. In a recording mojolearn.ops Session motif_distances carries gradients in T where every motif has as many matches. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.
+// Its arrays: t (F32/F64); p (F32/F64).
+// Its options: TsmlMotifsMinNeighbors, TsmlMotifsMaxDistance, TsmlMotifsCutoff, TsmlMotifsMaxMatches, TsmlMotifsMaxMotifs, TsmlMotifsNormalize, TsmlMotifsP, TsmlMotifsDevice.
+// It returns the function's outputs by name: motif_distances (data), motif_indices (data).
+//
+// Arrays:
+//   - T: The series, (times,).
+//   - P: Its matrix profile, stump(T, m)'s P: its length says what m is.
+//
+// Outputs:
+//   - motif_distances: The matches' distances, a row a pattern.
+//   - motif_indices: Where they begin.
+func TsmlMotifs(t Array, p Array, opts ...Option) (Outputs, error) {
+	return fnTsmlMotifs.call([]fnArray{{"T", t, rankAsGiven}, {"P", p, rankAsGiven}}, opts)
+}
+
+// TsmlMotifsMinNeighbors sets min_neighbors: A pattern counts where it has at least so many matches beside itself. Default: 1.
+func TsmlMotifsMinNeighbors(v int64) Option { return With("min_neighbors", Int(v)) }
+
+// TsmlMotifsMaxDistance sets max_distance: How far a match may be. None: of the pattern's distances to all windows, the mean less two deviations, or the least where that is greater. Default: None.
+func TsmlMotifsMaxDistance(v float64) Option { return With("max_distance", Float(v)) }
+
+// TsmlMotifsMaxDistanceNone sets max_distance to None.
+func TsmlMotifsMaxDistanceNone() Option { return With("max_distance", None()) }
+
+// TsmlMotifsCutoff sets cutoff: The greatest matrix profile value a pattern may have. None: the mean of P less two deviations, or its least where that is greater. Default: None.
+func TsmlMotifsCutoff(v float64) Option { return With("cutoff", Float(v)) }
+
+// TsmlMotifsCutoffNone sets cutoff to None.
+func TsmlMotifsCutoffNone() Option { return With("cutoff", None()) }
+
+// TsmlMotifsMaxMatches sets max_matches: The most matches of a pattern that are answered, itself among them. Default: 10.
+func TsmlMotifsMaxMatches(v int64) Option { return With("max_matches", Int(v)) }
+
+// TsmlMotifsMaxMotifs sets max_motifs: The most patterns. Default: 1.
+func TsmlMotifsMaxMotifs(v int64) Option { return With("max_motifs", Int(v)) }
+
+// TsmlMotifsNormalize sets normalize: Whether the windows are compared less their means and over their deviations, as P's were. Default: True.
+func TsmlMotifsNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// TsmlMotifsP sets p: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0. Default: 2.0.
+func TsmlMotifsP(v float64) Option { return With("p", Float(v)) }
+
+// TsmlMotifsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlMotifsDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlMotifsDeviceNone sets device to None.
+func TsmlMotifsDeviceNone() Option { return With("device", None()) }
+
+// TsmlDiscords is tsml.discords: The windows of a series that are least like any other: the greatest values of its matrix profile, each at least m / 4 times from the ones before. Returns distances, float32, and indices, int32, the greatest first, at most k. In a recording mojolearn.ops Session distances carries gradients in P. Example: discords([1., 5., 2., 3.], 3, k=2) is ([5, 3], [1, 3]).
+// Its arrays: p (F32/F64).
+// Its options: TsmlDiscordsM, TsmlDiscordsK, TsmlDiscordsDevice.
+// It returns the function's outputs by name: distances (data), indices (data).
+//
+// Arrays:
+//   - P: The matrix profile, stump(T, m)'s P.
+//
+// Outputs:
+//   - distances: The distances.
+//   - indices: The fitted series' places.
+func TsmlDiscords(p Array, opts ...Option) (Outputs, error) {
+	return fnTsmlDiscords.call([]fnArray{{"P", p, rankAsGiven}}, opts)
+}
+
+// TsmlDiscordsM sets m: The times of the profile's windows. Required.
+func TsmlDiscordsM(v int64) Option { return With("m", Int(v)) }
+
+// TsmlDiscordsK sets k: The most discords. Default: 3.
+func TsmlDiscordsK(v int64) Option { return With("k", Int(v)) }
+
+// TsmlDiscordsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlDiscordsDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlDiscordsDeviceNone sets device to None.
+func TsmlDiscordsDeviceNone() Option { return With("device", None()) }
+
+// TsmlAllc is tsml.allc: The time series chains of a matrix profile (Zhu et al. 2017), stumpy.allc: window j follows window i where j is i's nearest after it and i is j's nearest before it, so every window is in one chain, of one window at the least. IL and IR are stump's left_I and right_I. Returns S, every window once, chain after chain by their first windows, int32; S_offsets, where each chain begins in S and, last, how many windows there are; and C, the longest chain, the first of equal ones. Difference from stumpy: S is one list with its offsets and not a list of arrays; chain k is S[S_offsets[k]:S_offsets[k + 1]]. Example: for IL = [-1, 0, -1, 1] and IR = [1, 3, -1, -1], S is [0, 1, 3, 2], S_offsets [0, 3, 4] and C [0, 1, 3].
+// Its arrays: iL (I32); iR (I32).
+// Its options: TsmlAllcDevice.
+// It returns the function's outputs by name: S (data), S_offsets (data), C (data).
+//
+// Arrays:
+//   - IL: The nearest window before each window, -1 where there is none: stump's left_I.
+//   - IR: The nearest window after each window, -1 where there is none: stump's right_I.
+//
+// Outputs:
+//   - S: The windows, chain after chain.
+//   - S_offsets: Where each chain begins in S; last, the number of windows.
+//   - C: The longest chain's windows.
+func TsmlAllc(iL Array, iR Array, opts ...Option) (Outputs, error) {
+	return fnTsmlAllc.call([]fnArray{{"IL", iL, rankAsGiven}, {"IR", iR, rankAsGiven}}, opts)
+}
+
+// TsmlAllcDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlAllcDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlAllcDeviceNone sets device to None.
+func TsmlAllcDeviceNone() Option { return With("device", None()) }
+
+// TsmlAtsc is tsml.atsc: The time series chain that goes on from window j, stumpy.atsc: j, the window that follows it, and so on; allc says what follows what. Returns the windows, int32. Example: for IL = [-1, 0, -1, 1] and IR = [1, 3, -1, -1], atsc(IL, IR, 1) is [1, 3].
+// Its arrays: iL (I32); iR (I32).
+// Its options: TsmlAtscJ, TsmlAtscDevice.
+// It returns the function's outputs by name: chain (data).
+//
+// Arrays:
+//   - IL: The nearest window before each window, -1 where there is none: stump's left_I.
+//   - IR: The nearest window after each window, -1 where there is none: stump's right_I.
+//
+// Outputs:
+//   - chain: The chain's windows, in order.
+func TsmlAtsc(iL Array, iR Array, opts ...Option) (Outputs, error) {
+	return fnTsmlAtsc.call([]fnArray{{"IL", iL, rankAsGiven}, {"IR", iR, rankAsGiven}}, opts)
+}
+
+// TsmlAtscJ sets j: The window the chain begins at. Required.
+func TsmlAtscJ(v int64) Option { return With("j", Int(v)) }
+
+// TsmlAtscDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlAtscDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlAtscDeviceNone sets device to None.
+func TsmlAtscDeviceNone() Option { return With("device", None()) }
+
+// TsmlSnippets is tsml.snippets: The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets. T is cut in pieces of m times, the times left over at its end in none; a piece is compared with every window of m times by the distance of their parts of s times: of the distance of each part of the one to the nearest part of the other, both ways, the one at the place mpdist_k in order. The snippets are chosen one after another, each the piece that leaves the least area under the lesser of the distances so far. Returns snippets (k, m), snippets_indices (k,), where they begin, snippets_profiles (k, windows), their distances, snippets_fractions (k,), the share of the windows each is nearest to, of equal ones the first, snippets_areas (k,), the area left after each, and snippets_regimes, rows (snippet, begin, end) of the stretches of windows each is nearest to. In a recording mojolearn.ops Session snippets, snippets_profiles and snippets_areas carry gradients in T, the pieces chosen standing still; of parts shorter than m times, where k (m - s + 1) is at most 64. Example: snippets(T, 50, 2) finds the two shapes T goes between.
+// Its arrays: t (F32/F64).
+// Its options: TsmlSnippetsM, TsmlSnippetsK, TsmlSnippetsPercentage, TsmlSnippetsS, TsmlSnippetsMpdistPercentage, TsmlSnippetsMpdistK, TsmlSnippetsNormalize, TsmlSnippetsP, TsmlSnippetsDevice.
+// It returns the function's outputs by name: snippets (data), snippets_indices (data), snippets_profiles (data), snippets_fractions (data), snippets_areas (data), snippets_regimes (data).
+//
+// Arrays:
+//   - T: The series, (times,).
+//
+// Outputs:
+//   - snippets: The snippets, a row each.
+//   - snippets_indices: Their first times.
+//   - snippets_profiles: Their distances to every window, a row each.
+//   - snippets_fractions: The share of the windows each is nearest to.
+//   - snippets_areas: The sum of the least distances once it is chosen.
+//   - snippets_regimes: Rows (snippet, first window, the one after the last).
+func TsmlSnippets(t Array, opts ...Option) (Outputs, error) {
+	return fnTsmlSnippets.call([]fnArray{{"T", t, rankAsGiven}}, opts)
+}
+
+// TsmlSnippetsM sets m: The times of a snippet, 3 or more. Required.
+func TsmlSnippetsM(v int64) Option { return With("m", Int(v)) }
+
+// TsmlSnippetsK sets k: How many snippets, at most the pieces T holds. Required.
+func TsmlSnippetsK(v int64) Option { return With("k", Int(v)) }
+
+// TsmlSnippetsPercentage sets percentage: The parts' times as a share of m, rounded up, where s is None. Default: 1.0.
+func TsmlSnippetsPercentage(v float64) Option { return With("percentage", Float(v)) }
+
+// TsmlSnippetsS sets s: The times of the parts that are compared, from 3 to m. None: by percentage. Default: None.
+func TsmlSnippetsS(v int64) Option { return With("s", Int(v)) }
+
+// TsmlSnippetsSNone sets s to None.
+func TsmlSnippetsSNone() Option { return With("s", None()) }
+
+// TsmlSnippetsMpdistPercentage sets mpdist_percentage: The place of the distance taken, as a share of 2 m rounded up, where mpdist_k is None. Default: 0.05.
+func TsmlSnippetsMpdistPercentage(v float64) Option { return With("mpdist_percentage", Float(v)) }
+
+// TsmlSnippetsMpdistK sets mpdist_k: The place, from 0, in the sorted distances of the parts, of the one that is taken; the last where there are fewer. None: by mpdist_percentage. Default: None.
+func TsmlSnippetsMpdistK(v int64) Option { return With("mpdist_k", Int(v)) }
+
+// TsmlSnippetsMpdistKNone sets mpdist_k to None.
+func TsmlSnippetsMpdistKNone() Option { return With("mpdist_k", None()) }
+
+// TsmlSnippetsNormalize sets normalize: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are. Default: True.
+func TsmlSnippetsNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// TsmlSnippetsP sets p: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0. Default: 2.0.
+func TsmlSnippetsP(v float64) Option { return With("p", Float(v)) }
+
+// TsmlSnippetsDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func TsmlSnippetsDevice(v string) Option { return With("device", Str(v)) }
+
+// TsmlSnippetsDeviceNone sets device to None.
+func TsmlSnippetsDeviceNone() Option { return With("device", None()) }
 
 // UtilsGenBatches is utils.gen_batches: Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
 // Its options: UtilsGenBatchesN, UtilsGenBatchesBatchSize, UtilsGenBatchesMinBatchSize, UtilsGenBatchesDevice.
@@ -147609,7 +150453,7 @@ func UtilsExtmathSoftmaxDevice(v string) Option { return With("device", Str(v)) 
 // UtilsExtmathSoftmaxDeviceNone sets device to None.
 func UtilsExtmathSoftmaxDeviceNone() Option { return With("device", None()) }
 
-// UtilsExtmathFastLogdet is utils.extmath.fast_logdet: The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+// UtilsExtmathFastLogdet is utils.extmath.fast_logdet: The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. The factorization runs where the matrix lies; the logarithm is formed on the host from the numbers of the diagonal. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
 // Its arrays: a (F32).
 // Its options: UtilsExtmathFastLogdetDevice.
 // It returns the function's outputs by name: logdet (data).
@@ -163675,7 +166519,7 @@ func NewBayesoptExpectedHypervolumeImprovement(modelArg Array, refPointArg Array
 	return BayesoptExpectedHypervolumeImprovement{h}, err
 }
 
-var objBayesoptQExpectedHypervolumeImprovement = &objectRow{name: "bayesopt.qExpectedHypervolumeImprovement", makes: "bayesopt.qExpectedHypervolumeImprovement", fit: fnBayesoptQExpectedHypervolumeImprovement, fitArrays: []heldArray{{"model", rankAsGiven, false}, {"ref_point", rankAsGiven, false}, {"partitioning", rankAsGiven, false}, {"X_pending", rankAsGiven, false}}, fitValues: []string{"sampler", "objective", "constraints", "num_samples", "seed", "device"}, keeps: []string{"acq_function"}, takes: []string{"sampler", "objective", "constraints", "num_samples", "seed", "device"}, holds: []string{"device"}}
+var objBayesoptQExpectedHypervolumeImprovement = &objectRow{name: "bayesopt.qExpectedHypervolumeImprovement", makes: "bayesopt.qExpectedHypervolumeImprovement", fit: fnBayesoptQExpectedHypervolumeImprovement, fitArrays: []heldArray{{"model", rankAsGiven, false}, {"ref_point", rankAsGiven, false}, {"partitioning", rankAsGiven, false}, {"X_pending", rankAsGiven, false}}, fitValues: []string{"sampler", "objective", "constraints", "eta", "fat", "num_samples", "seed", "device"}, keeps: []string{"acq_function"}, takes: []string{"sampler", "objective", "constraints", "eta", "fat", "num_samples", "seed", "device"}, holds: []string{"device"}}
 
 // BayesoptQExpectedHypervolumeImprovementSampler sets sampler (None: give a Value, such as Int, Float, Str, Dict or None): A sampler object: None only; num_samples and seed stand for it. Default: None.
 func BayesoptQExpectedHypervolumeImprovementSampler(v Value) Option { return With("sampler", v) }
@@ -163689,6 +166533,12 @@ func BayesoptQExpectedHypervolumeImprovementObjective(v Value) Option {
 func BayesoptQExpectedHypervolumeImprovementConstraints(v Value) Option {
 	return With("constraints", v)
 }
+
+// BayesoptQExpectedHypervolumeImprovementEta sets eta: Accepted for BoTorch's callers: the width of a constraint's bound; a hypervolume takes no constraints, so it changes nothing. Default: 0.001.
+func BayesoptQExpectedHypervolumeImprovementEta(v float64) Option { return With("eta", Float(v)) }
+
+// BayesoptQExpectedHypervolumeImprovementFat sets fat: Accepted for BoTorch's callers: the form of a constraint's bound; a hypervolume takes no constraints, so it changes nothing. Default: False.
+func BayesoptQExpectedHypervolumeImprovementFat(v bool) Option { return With("fat", Bool(v)) }
 
 // BayesoptQExpectedHypervolumeImprovementNumSamples sets num_samples: The normal samples the expectation is the mean over: quantiles of a scrambled Sobol sequence, the same ones at every point. A power of 2 is best. Default: 128.
 func BayesoptQExpectedHypervolumeImprovementNumSamples(v int64) Option {
@@ -163706,13 +166556,13 @@ func BayesoptQExpectedHypervolumeImprovementDevice(v string) Option {
 // BayesoptQExpectedHypervolumeImprovementDeviceNone sets device to None.
 func BayesoptQExpectedHypervolumeImprovementDeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQExpectedHypervolumeImprovement is bayesopt.qExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its options: BayesoptQExpectedHypervolumeImprovementSampler, BayesoptQExpectedHypervolumeImprovementObjective, BayesoptQExpectedHypervolumeImprovementConstraints, BayesoptQExpectedHypervolumeImprovementNumSamples, BayesoptQExpectedHypervolumeImprovementSeed, BayesoptQExpectedHypervolumeImprovementDevice. nil: X_pending not given.
+// NewBayesoptQExpectedHypervolumeImprovement is bayesopt.qExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its options: BayesoptQExpectedHypervolumeImprovementSampler, BayesoptQExpectedHypervolumeImprovementObjective, BayesoptQExpectedHypervolumeImprovementConstraints, BayesoptQExpectedHypervolumeImprovementEta, BayesoptQExpectedHypervolumeImprovementFat, BayesoptQExpectedHypervolumeImprovementNumSamples, BayesoptQExpectedHypervolumeImprovementSeed, BayesoptQExpectedHypervolumeImprovementDevice. nil: X_pending not given.
 func NewBayesoptQExpectedHypervolumeImprovement(modelArg Array, refPointArg Array, partitioningArg Array, xPendingArg Array, opts ...Option) (BayesoptQExpectedHypervolumeImprovement, error) {
 	h, err := newHeldFit(objBayesoptQExpectedHypervolumeImprovement, map[string][]Array{"model": {modelArg}, "ref_point": {refPointArg}, "partitioning": {partitioningArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQExpectedHypervolumeImprovement{h}, err
 }
 
-var objBayesoptQNoisyExpectedHypervolumeImprovement = &objectRow{name: "bayesopt.qNoisyExpectedHypervolumeImprovement", makes: "bayesopt.qNoisyExpectedHypervolumeImprovement", fit: fnBayesoptQNoisyExpectedHypervolumeImprovement, fitArrays: []heldArray{{"model", rankAsGiven, false}, {"ref_point", rankAsGiven, false}, {"X_baseline", rankAsGiven, false}, {"X_pending", rankAsGiven, false}}, fitValues: []string{"sampler", "objective", "constraints", "prune_baseline", "alpha", "cache_pending", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, keeps: []string{"acq_function"}, takes: []string{"sampler", "objective", "constraints", "prune_baseline", "alpha", "cache_pending", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, holds: []string{"device"}}
+var objBayesoptQNoisyExpectedHypervolumeImprovement = &objectRow{name: "bayesopt.qNoisyExpectedHypervolumeImprovement", makes: "bayesopt.qNoisyExpectedHypervolumeImprovement", fit: fnBayesoptQNoisyExpectedHypervolumeImprovement, fitArrays: []heldArray{{"model", rankAsGiven, false}, {"ref_point", rankAsGiven, false}, {"X_baseline", rankAsGiven, false}, {"X_pending", rankAsGiven, false}}, fitValues: []string{"sampler", "objective", "constraints", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, keeps: []string{"acq_function"}, takes: []string{"sampler", "objective", "constraints", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, holds: []string{"device"}}
 
 // BayesoptQNoisyExpectedHypervolumeImprovementSampler sets sampler (None: give a Value, such as Int, Float, Str, Dict or None): A sampler object: None only; num_samples and seed stand for it. Default: None.
 func BayesoptQNoisyExpectedHypervolumeImprovementSampler(v Value) Option {
@@ -163729,6 +166579,14 @@ func BayesoptQNoisyExpectedHypervolumeImprovementConstraints(v Value) Option {
 	return With("constraints", v)
 }
 
+// BayesoptQNoisyExpectedHypervolumeImprovementEta sets eta: Accepted for BoTorch's callers: the width of a constraint's bound; a hypervolume takes no constraints, so it changes nothing. Default: 0.001.
+func BayesoptQNoisyExpectedHypervolumeImprovementEta(v float64) Option {
+	return With("eta", Float(v))
+}
+
+// BayesoptQNoisyExpectedHypervolumeImprovementFat sets fat: Accepted for BoTorch's callers: the form of a constraint's bound; a hypervolume takes no constraints, so it changes nothing. Default: False.
+func BayesoptQNoisyExpectedHypervolumeImprovementFat(v bool) Option { return With("fat", Bool(v)) }
+
 // BayesoptQNoisyExpectedHypervolumeImprovementPruneBaseline sets prune_baseline: Whether to leave out points of X_baseline: False only. Default: False.
 func BayesoptQNoisyExpectedHypervolumeImprovementPruneBaseline(v bool) Option {
 	return With("prune_baseline", Bool(v))
@@ -163742,6 +166600,16 @@ func BayesoptQNoisyExpectedHypervolumeImprovementAlpha(v float64) Option {
 // BayesoptQNoisyExpectedHypervolumeImprovementCachePending sets cache_pending: Accepted for BoTorch's callers: the pending points are always part of the front that is kept. Default: True.
 func BayesoptQNoisyExpectedHypervolumeImprovementCachePending(v bool) Option {
 	return With("cache_pending", Bool(v))
+}
+
+// BayesoptQNoisyExpectedHypervolumeImprovementMaxIep sets max_iep: Accepted for BoTorch's callers: how many pending points would be counted by inclusion and exclusion; here they are always part of the front, which is the same volume. Default: 0.
+func BayesoptQNoisyExpectedHypervolumeImprovementMaxIep(v int64) Option {
+	return With("max_iep", Int(v))
+}
+
+// BayesoptQNoisyExpectedHypervolumeImprovementIncrementalNehvi sets incremental_nehvi: True only: the value is what the q points add beyond X_pending. Default: True.
+func BayesoptQNoisyExpectedHypervolumeImprovementIncrementalNehvi(v bool) Option {
+	return With("incremental_nehvi", Bool(v))
 }
 
 // BayesoptQNoisyExpectedHypervolumeImprovementCacheRoot sets cache_root: Accepted for BoTorch's callers: the front's factor is always kept, whatever it says, and the answer is the same. Default: None.
@@ -163777,13 +166645,13 @@ func BayesoptQNoisyExpectedHypervolumeImprovementDeviceNone() Option {
 	return With("device", None())
 }
 
-// NewBayesoptQNoisyExpectedHypervolumeImprovement is bayesopt.qNoisyExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its options: BayesoptQNoisyExpectedHypervolumeImprovementSampler, BayesoptQNoisyExpectedHypervolumeImprovementObjective, BayesoptQNoisyExpectedHypervolumeImprovementConstraints, BayesoptQNoisyExpectedHypervolumeImprovementPruneBaseline, BayesoptQNoisyExpectedHypervolumeImprovementAlpha, BayesoptQNoisyExpectedHypervolumeImprovementCachePending, BayesoptQNoisyExpectedHypervolumeImprovementCacheRoot, BayesoptQNoisyExpectedHypervolumeImprovementMarginalizeDim, BayesoptQNoisyExpectedHypervolumeImprovementNumSamples, BayesoptQNoisyExpectedHypervolumeImprovementSeed, BayesoptQNoisyExpectedHypervolumeImprovementDevice. nil: X_pending not given.
+// NewBayesoptQNoisyExpectedHypervolumeImprovement is bayesopt.qNoisyExpectedHypervolumeImprovement: How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its options: BayesoptQNoisyExpectedHypervolumeImprovementSampler, BayesoptQNoisyExpectedHypervolumeImprovementObjective, BayesoptQNoisyExpectedHypervolumeImprovementConstraints, BayesoptQNoisyExpectedHypervolumeImprovementEta, BayesoptQNoisyExpectedHypervolumeImprovementFat, BayesoptQNoisyExpectedHypervolumeImprovementPruneBaseline, BayesoptQNoisyExpectedHypervolumeImprovementAlpha, BayesoptQNoisyExpectedHypervolumeImprovementCachePending, BayesoptQNoisyExpectedHypervolumeImprovementMaxIep, BayesoptQNoisyExpectedHypervolumeImprovementIncrementalNehvi, BayesoptQNoisyExpectedHypervolumeImprovementCacheRoot, BayesoptQNoisyExpectedHypervolumeImprovementMarginalizeDim, BayesoptQNoisyExpectedHypervolumeImprovementNumSamples, BayesoptQNoisyExpectedHypervolumeImprovementSeed, BayesoptQNoisyExpectedHypervolumeImprovementDevice. nil: X_pending not given.
 func NewBayesoptQNoisyExpectedHypervolumeImprovement(modelArg Array, refPointArg Array, xBaselineArg Array, xPendingArg Array, opts ...Option) (BayesoptQNoisyExpectedHypervolumeImprovement, error) {
 	h, err := newHeldFit(objBayesoptQNoisyExpectedHypervolumeImprovement, map[string][]Array{"model": {modelArg}, "ref_point": {refPointArg}, "X_baseline": {xBaselineArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQNoisyExpectedHypervolumeImprovement{h}, err
 }
 
-var objBayesoptQNParEGO = &objectRow{name: "bayesopt.qNParEGO", makes: "bayesopt.qNParEGO", fit: fnBayesoptQNparego, fitArrays: []heldArray{{"model", rankAsGiven, false}, {"X_baseline", rankAsGiven, false}, {"scalarization_weights", rankAsGiven, false}, {"constraints", rankAsGiven, false}, {"X_pending", rankAsGiven, false}}, fitValues: []string{"sampler", "objective", "eta", "fat", "prune_baseline", "alpha", "num_samples", "seed", "device"}, keeps: []string{"acq_function"}, takes: []string{"sampler", "objective", "eta", "fat", "prune_baseline", "alpha", "num_samples", "seed", "device"}, holds: []string{"device"}}
+var objBayesoptQNParEGO = &objectRow{name: "bayesopt.qNParEGO", makes: "bayesopt.qNParEGO", fit: fnBayesoptQNparego, fitArrays: []heldArray{{"model", rankAsGiven, false}, {"X_baseline", rankAsGiven, false}, {"scalarization_weights", rankAsGiven, false}, {"constraints", rankAsGiven, false}, {"X_pending", rankAsGiven, false}}, fitValues: []string{"sampler", "objective", "eta", "fat", "prune_baseline", "cache_root", "incremental", "alpha", "num_samples", "seed", "device"}, keeps: []string{"acq_function"}, takes: []string{"sampler", "objective", "eta", "fat", "prune_baseline", "cache_root", "incremental", "alpha", "num_samples", "seed", "device"}, holds: []string{"device"}}
 
 // BayesoptQNParEGOSampler sets sampler (None: give a Value, such as Int, Float, Str, Dict or None): A sampler object: None only; num_samples and seed stand for it. Default: None.
 func BayesoptQNParEGOSampler(v Value) Option { return With("sampler", v) }
@@ -163800,6 +166668,15 @@ func BayesoptQNParEGOFat(v bool) Option { return With("fat", Bool(v)) }
 // BayesoptQNParEGOPruneBaseline sets prune_baseline: Whether to leave out points of X_baseline: False only. Default: False.
 func BayesoptQNParEGOPruneBaseline(v bool) Option { return With("prune_baseline", Bool(v)) }
 
+// BayesoptQNParEGOCacheRoot sets cache_root: Accepted for BoTorch's callers: the baseline's factor is always kept, whatever it says, and the answer is the same. Default: None.
+func BayesoptQNParEGOCacheRoot(v bool) Option { return With("cache_root", Bool(v)) }
+
+// BayesoptQNParEGOCacheRootNone sets cache_root to None.
+func BayesoptQNParEGOCacheRootNone() Option { return With("cache_root", None()) }
+
+// BayesoptQNParEGOIncremental sets incremental: False only: the value is what the q points and those of X_pending improve together. BoTorch's qLogNParEGO has True as its default, what the q points improve beyond the pending ones: less by a number that X does not change, so the best X is the same. Default: False.
+func BayesoptQNParEGOIncremental(v bool) Option { return With("incremental", Bool(v)) }
+
 // BayesoptQNParEGOAlpha sets alpha: How much the weighted outcomes' sum counts beside the least of them. Default: 0.05.
 func BayesoptQNParEGOAlpha(v float64) Option { return With("alpha", Float(v)) }
 
@@ -163815,7 +166692,7 @@ func BayesoptQNParEGODevice(v string) Option { return With("device", Str(v)) }
 // BayesoptQNParEGODeviceNone sets device to None.
 func BayesoptQNParEGODeviceNone() Option { return With("device", None()) }
 
-// NewBayesoptQNParEGO is bayesopt.qNParEGO: The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its options: BayesoptQNParEGOSampler, BayesoptQNParEGOObjective, BayesoptQNParEGOEta, BayesoptQNParEGOFat, BayesoptQNParEGOPruneBaseline, BayesoptQNParEGOAlpha, BayesoptQNParEGONumSamples, BayesoptQNParEGOSeed, BayesoptQNParEGODevice. nil: scalarization_weights or constraints or X_pending not given.
+// NewBayesoptQNParEGO is bayesopt.qNParEGO: The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its options: BayesoptQNParEGOSampler, BayesoptQNParEGOObjective, BayesoptQNParEGOEta, BayesoptQNParEGOFat, BayesoptQNParEGOPruneBaseline, BayesoptQNParEGOCacheRoot, BayesoptQNParEGOIncremental, BayesoptQNParEGOAlpha, BayesoptQNParEGONumSamples, BayesoptQNParEGOSeed, BayesoptQNParEGODevice. nil: scalarization_weights or constraints or X_pending not given.
 func NewBayesoptQNParEGO(modelArg Array, xBaselineArg Array, scalarizationWeightsArg Array, constraintsArg Array, xPendingArg Array, opts ...Option) (BayesoptQNParEGO, error) {
 	h, err := newHeldFit(objBayesoptQNParEGO, map[string][]Array{"model": {modelArg}, "X_baseline": {xBaselineArg}, "scalarization_weights": {scalarizationWeightsArg}, "constraints": {constraintsArg}, "X_pending": {xPendingArg}}, opts)
 	return BayesoptQNParEGO{h}, err
@@ -163860,6 +166737,299 @@ func BayesoptBayesOptimizerDeviceNone() Option { return With("device", None()) }
 func NewBayesoptBayesOptimizer(boundsArg Array, outcomeConstraintsArg Array, opts ...Option) (BayesoptBayesOptimizer, error) {
 	h, err := newHeldFit(objBayesoptBayesOptimizer, map[string][]Array{"bounds": {boundsArg}, "outcome_constraints": {outcomeConstraintsArg}}, opts)
 	return BayesoptBayesOptimizer{h}, err
+}
+
+var objCausalIV2SLS = &objectRow{name: "causal.IV2SLS", makes: "causal.IV2SLS", takes: []string{"fuller", "kappa", "device"}, holds: []string{"dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"}}
+
+// CausalIV2SLSFuller sets fuller: Fuller's correction: kappa less this over the rows that are left by the instruments. 0 is none. Default: 0.0.
+func CausalIV2SLSFuller(v float64) Option { return With("fuller", Float(v)) }
+
+// CausalIV2SLSKappa sets kappa: The k of the k-class estimator: 1 is two-stage least squares, 0 ordinary least squares. Default: 1.0.
+func CausalIV2SLSKappa(v float64) Option { return With("kappa", Float(v)) }
+
+// CausalIV2SLSDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalIV2SLSDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalIV2SLSDeviceNone sets device to None.
+func CausalIV2SLSDeviceNone() Option { return With("device", None()) }
+
+// NewCausalIV2SLS is causal.IV2SLS: Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results. Example: IV2SLS([1, 2, 3, 6], [1, 1, 1, 1], [0, 1, 1, 2], [0, 0, 1, 1]).fit().params is [0, 3]. Its options: CausalIV2SLSFuller, CausalIV2SLSKappa, CausalIV2SLSDevice. nil: exog or endog or instruments or weights not given.
+func NewCausalIV2SLS(dependentArg Array, exogArg Array, endogArg Array, instrumentsArg Array, weightsArg Array, opts ...Option) (CausalIV2SLS, error) {
+	h, err := newHeldFit(objCausalIV2SLS, map[string][]Array{"dependent": {dependentArg}, "exog": {exogArg}, "endog": {endogArg}, "instruments": {instrumentsArg}, "weights": {weightsArg}}, opts)
+	return CausalIV2SLS{h}, err
+}
+
+var objCausalIVLIML = &objectRow{name: "causal.IVLIML", makes: "causal.IVLIML", takes: []string{"fuller", "kappa", "device"}, holds: []string{"dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"}}
+
+// CausalIVLIMLFuller sets fuller: Fuller's correction: kappa less this over the rows that are left by the instruments. 0 is none. Default: 0.0.
+func CausalIVLIMLFuller(v float64) Option { return With("fuller", Float(v)) }
+
+// CausalIVLIMLKappa sets kappa: The k of the k-class estimator; None: the one of limited information maximum likelihood. Default: None.
+func CausalIVLIMLKappa(v float64) Option { return With("kappa", Float(v)) }
+
+// CausalIVLIMLKappaNone sets kappa to None.
+func CausalIVLIMLKappaNone() Option { return With("kappa", None()) }
+
+// CausalIVLIMLDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalIVLIMLDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalIVLIMLDeviceNone sets device to None.
+func CausalIVLIMLDeviceNone() Option { return With("device", None()) }
+
+// NewCausalIVLIML is causal.IVLIML: Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's. Its options: CausalIVLIMLFuller, CausalIVLIMLKappa, CausalIVLIMLDevice. nil: exog or endog or instruments or weights not given.
+func NewCausalIVLIML(dependentArg Array, exogArg Array, endogArg Array, instrumentsArg Array, weightsArg Array, opts ...Option) (CausalIVLIML, error) {
+	h, err := newHeldFit(objCausalIVLIML, map[string][]Array{"dependent": {dependentArg}, "exog": {exogArg}, "endog": {endogArg}, "instruments": {instrumentsArg}, "weights": {weightsArg}}, opts)
+	return CausalIVLIML{h}, err
+}
+
+var objCausalIVGMM = &objectRow{name: "causal.IVGMM", makes: "causal.IVGMM", takes: []string{"weight_type", "device"}, holds: []string{"dependent", "exog", "endog", "instruments", "weights", "weight_type", "device"}}
+
+// CausalIVGMMWeightType sets weight_type: How the moments are weighted: by the inverse of their covariance in cov_type's words. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'robust'.
+func CausalIVGMMWeightType(v string) Option { return With("weight_type", Str(v)) }
+
+// CausalIVGMMDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalIVGMMDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalIVGMMDeviceNone sets device to None.
+func CausalIVGMMDeviceNone() Option { return With("device", None()) }
+
+// NewCausalIVGMM is causal.IVGMM: Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's. Its options: CausalIVGMMWeightType, CausalIVGMMDevice. nil: exog or endog or instruments or weights not given.
+func NewCausalIVGMM(dependentArg Array, exogArg Array, endogArg Array, instrumentsArg Array, weightsArg Array, opts ...Option) (CausalIVGMM, error) {
+	h, err := newHeldFit(objCausalIVGMM, map[string][]Array{"dependent": {dependentArg}, "exog": {exogArg}, "endog": {endogArg}, "instruments": {instrumentsArg}, "weights": {weightsArg}}, opts)
+	return CausalIVGMM{h}, err
+}
+
+var objCausalPanelOLS = &objectRow{name: "causal.PanelOLS", makes: "causal.PanelOLS", takes: []string{"entity_effects", "time_effects", "device"}, holds: []string{"dependent", "exog", "entity", "time", "weights", "entity_effects", "time_effects", "device"}}
+
+// CausalPanelOLSEntityEffects sets entity_effects: An effect of every entity. Default: False.
+func CausalPanelOLSEntityEffects(v bool) Option { return With("entity_effects", Bool(v)) }
+
+// CausalPanelOLSTimeEffects sets time_effects: An effect of every time. Default: False.
+func CausalPanelOLSTimeEffects(v bool) Option { return With("time_effects", Bool(v)) }
+
+// CausalPanelOLSDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalPanelOLSDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalPanelOLSDeviceNone sets device to None.
+func CausalPanelOLSDeviceNone() Option { return With("device", None()) }
+
+// NewCausalPanelOLS is causal.PanelOLS: Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results. Example: PanelOLS([1, 2, 5, 9, 2, 3], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1], entity_effects=True, time_effects=True).fit().params is [3]. Its options: CausalPanelOLSEntityEffects, CausalPanelOLSTimeEffects, CausalPanelOLSDevice. nil: entity or time or weights not given.
+func NewCausalPanelOLS(dependentArg Array, exogArg Array, entityArg Array, timeArg Array, weightsArg Array, opts ...Option) (CausalPanelOLS, error) {
+	h, err := newHeldFit(objCausalPanelOLS, map[string][]Array{"dependent": {dependentArg}, "exog": {exogArg}, "entity": {entityArg}, "time": {timeArg}, "weights": {weightsArg}}, opts)
+	return CausalPanelOLS{h}, err
+}
+
+var objCausalLinearDML = &objectRow{name: "causal.LinearDML", makes: "causal.LinearDML", fit: fnCausalDmlNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}, takes: []string{"model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"}, holds: []string{"model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"}}
+
+// CausalLinearDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. None: LinearRegression(). Default: None.
+func CausalLinearDMLModelY(v Estimator) Option { return With("model_y", Nested(v)) }
+
+// CausalLinearDMLModelYNone sets model_y to None.
+func CausalLinearDMLModelYNone() Option { return With("model_y", None()) }
+
+// CausalLinearDMLModelT sets model_t: The model of T by X and W: any regressor, or with discrete_treatment = True any classifier with predict_proba. None: LinearRegression(), or LogisticRegression(). Default: None.
+func CausalLinearDMLModelT(v Estimator) Option { return With("model_t", Nested(v)) }
+
+// CausalLinearDMLModelTNone sets model_t to None.
+func CausalLinearDMLModelTNone() Option { return With("model_t", None()) }
+
+// CausalLinearDMLFeaturizer sets featurizer (None: give a Value, such as Int, Float, Str, Dict or None): None only: give the features themselves as X. Default: None.
+func CausalLinearDMLFeaturizer(v Value) Option { return With("featurizer", v) }
+
+// CausalLinearDMLFitCateIntercept sets fit_cate_intercept: Give the effect a part that does not depend on X. Default: True.
+func CausalLinearDMLFitCateIntercept(v bool) Option { return With("fit_cate_intercept", Bool(v)) }
+
+// CausalLinearDMLDiscreteOutcome sets discrete_outcome: False only: give a binary Y as 0 and 1. Default: False.
+func CausalLinearDMLDiscreteOutcome(v bool) Option { return With("discrete_outcome", Bool(v)) }
+
+// CausalLinearDMLDiscreteTreatment sets discrete_treatment: T is 0 and 1, and model_t a classifier. A treatment of more values is DRLearner's. Default: False.
+func CausalLinearDMLDiscreteTreatment(v bool) Option { return With("discrete_treatment", Bool(v)) }
+
+// CausalLinearDMLCv sets cv: The number of folds: what the models say of a fold comes from models fitted on the others. Default: 2.
+func CausalLinearDMLCv(v int64) Option { return With("cv", Int(v)) }
+
+// CausalLinearDMLMcIters sets mc_iters: How many times the folds are cut and the models fitted; what they say is averaged. None is once. Default: None.
+func CausalLinearDMLMcIters(v int64) Option { return With("mc_iters", Int(v)) }
+
+// CausalLinearDMLMcItersNone sets mc_iters to None.
+func CausalLinearDMLMcItersNone() Option { return With("mc_iters", None()) }
+
+// CausalLinearDMLMcAgg sets mc_agg: 'mean' only: what the models say is averaged over mc_iters. Default: 'mean'.
+func CausalLinearDMLMcAgg(v string) Option { return With("mc_agg", Str(v)) }
+
+// CausalLinearDMLRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func CausalLinearDMLRandomState(v Value) Option { return With("random_state", v) }
+
+// CausalLinearDMLCovType sets cov_type: The covariance of the coefficients: 'HC1', which holds whatever the size of each row's error, or 'nonrobust'. Both divide by the degrees of freedom that are left. One of 'HC1', 'nonrobust'. Default: 'HC1'.
+func CausalLinearDMLCovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalLinearDMLDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalLinearDMLDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalLinearDMLDeviceNone sets device to None.
+func CausalLinearDMLDeviceNone() Option { return With("device", None()) }
+
+// NewCausalLinearDML is causal.LinearDML: Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row. Its options: CausalLinearDMLModelY, CausalLinearDMLModelT, CausalLinearDMLFeaturizer, CausalLinearDMLFitCateIntercept, CausalLinearDMLDiscreteOutcome, CausalLinearDMLDiscreteTreatment, CausalLinearDMLCv, CausalLinearDMLMcIters, CausalLinearDMLMcAgg, CausalLinearDMLRandomState, CausalLinearDMLCovType, CausalLinearDMLDevice.
+func NewCausalLinearDML(opts ...Option) (CausalLinearDML, error) {
+	h, err := newHeldFit(objCausalLinearDML, map[string][]Array{}, opts)
+	return CausalLinearDML{h}, err
+}
+
+var objCausalSparseLinearDML = &objectRow{name: "causal.SparseLinearDML", makes: "causal.SparseLinearDML", fit: fnCausalDmlNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}, takes: []string{"model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"}, holds: []string{"model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"}}
+
+// CausalSparseLinearDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. None: LinearRegression(). Default: None.
+func CausalSparseLinearDMLModelY(v Estimator) Option { return With("model_y", Nested(v)) }
+
+// CausalSparseLinearDMLModelYNone sets model_y to None.
+func CausalSparseLinearDMLModelYNone() Option { return With("model_y", None()) }
+
+// CausalSparseLinearDMLModelT sets model_t: The model of T by X and W: any regressor, or with discrete_treatment = True any classifier with predict_proba. None: LinearRegression(), or LogisticRegression(). Default: None.
+func CausalSparseLinearDMLModelT(v Estimator) Option { return With("model_t", Nested(v)) }
+
+// CausalSparseLinearDMLModelTNone sets model_t to None.
+func CausalSparseLinearDMLModelTNone() Option { return With("model_t", None()) }
+
+// CausalSparseLinearDMLAlpha sets alpha: The penalty of the lasso of the effect, as Lasso's; None: found by cross-validation (LassoCV). Default: None.
+func CausalSparseLinearDMLAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// CausalSparseLinearDMLAlphaNone sets alpha to None.
+func CausalSparseLinearDMLAlphaNone() Option { return With("alpha", None()) }
+
+// CausalSparseLinearDMLAlphaCov sets alpha_cov: The penalty of the lassos that make the approximate inverse; None: each found by cross-validation. Default: None.
+func CausalSparseLinearDMLAlphaCov(v float64) Option { return With("alpha_cov", Float(v)) }
+
+// CausalSparseLinearDMLAlphaCovNone sets alpha_cov to None.
+func CausalSparseLinearDMLAlphaCovNone() Option { return With("alpha_cov", None()) }
+
+// CausalSparseLinearDMLFeaturizer sets featurizer (None: give a Value, such as Int, Float, Str, Dict or None): None only: give the features themselves as X. Default: None.
+func CausalSparseLinearDMLFeaturizer(v Value) Option { return With("featurizer", v) }
+
+// CausalSparseLinearDMLFitCateIntercept sets fit_cate_intercept: Give the effect a part that does not depend on X. Default: True.
+func CausalSparseLinearDMLFitCateIntercept(v bool) Option {
+	return With("fit_cate_intercept", Bool(v))
+}
+
+// CausalSparseLinearDMLDiscreteOutcome sets discrete_outcome: False only: give a binary Y as 0 and 1. Default: False.
+func CausalSparseLinearDMLDiscreteOutcome(v bool) Option {
+	return With("discrete_outcome", Bool(v))
+}
+
+// CausalSparseLinearDMLDiscreteTreatment sets discrete_treatment: T is 0 and 1, and model_t a classifier. A treatment of more values is DRLearner's. Default: False.
+func CausalSparseLinearDMLDiscreteTreatment(v bool) Option {
+	return With("discrete_treatment", Bool(v))
+}
+
+// CausalSparseLinearDMLCv sets cv: The number of folds: what the models say of a fold comes from models fitted on the others. Default: 2.
+func CausalSparseLinearDMLCv(v int64) Option { return With("cv", Int(v)) }
+
+// CausalSparseLinearDMLMcIters sets mc_iters: How many times the folds are cut and the models fitted; what they say is averaged. None is once. Default: None.
+func CausalSparseLinearDMLMcIters(v int64) Option { return With("mc_iters", Int(v)) }
+
+// CausalSparseLinearDMLMcItersNone sets mc_iters to None.
+func CausalSparseLinearDMLMcItersNone() Option { return With("mc_iters", None()) }
+
+// CausalSparseLinearDMLMcAgg sets mc_agg: 'mean' only: what the models say is averaged over mc_iters. Default: 'mean'.
+func CausalSparseLinearDMLMcAgg(v string) Option { return With("mc_agg", Str(v)) }
+
+// CausalSparseLinearDMLRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func CausalSparseLinearDMLRandomState(v Value) Option { return With("random_state", v) }
+
+// CausalSparseLinearDMLDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalSparseLinearDMLDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalSparseLinearDMLDeviceNone sets device to None.
+func CausalSparseLinearDMLDeviceNone() Option { return With("device", None()) }
+
+// NewCausalSparseLinearDML is causal.SparseLinearDML: Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients. Its options: CausalSparseLinearDMLModelY, CausalSparseLinearDMLModelT, CausalSparseLinearDMLAlpha, CausalSparseLinearDMLAlphaCov, CausalSparseLinearDMLFeaturizer, CausalSparseLinearDMLFitCateIntercept, CausalSparseLinearDMLDiscreteOutcome, CausalSparseLinearDMLDiscreteTreatment, CausalSparseLinearDMLCv, CausalSparseLinearDMLMcIters, CausalSparseLinearDMLMcAgg, CausalSparseLinearDMLRandomState, CausalSparseLinearDMLDevice.
+func NewCausalSparseLinearDML(opts ...Option) (CausalSparseLinearDML, error) {
+	h, err := newHeldFit(objCausalSparseLinearDML, map[string][]Array{}, opts)
+	return CausalSparseLinearDML{h}, err
+}
+
+var objCausalCausalForestDML = &objectRow{name: "causal.CausalForestDML", makes: "causal.CausalForestDML", fit: fnCausalDmlNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"}, takes: []string{"model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "fit_intercept", "subforest_size", "random_state", "device"}, holds: []string{"model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "fit_intercept", "subforest_size", "random_state", "device"}}
+
+// CausalCausalForestDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. None: LinearRegression(). Default: None.
+func CausalCausalForestDMLModelY(v Estimator) Option { return With("model_y", Nested(v)) }
+
+// CausalCausalForestDMLModelYNone sets model_y to None.
+func CausalCausalForestDMLModelYNone() Option { return With("model_y", None()) }
+
+// CausalCausalForestDMLModelT sets model_t: The model of T by X and W: any regressor, or with discrete_treatment = True any classifier with predict_proba. None: LinearRegression(), or LogisticRegression(). Default: None.
+func CausalCausalForestDMLModelT(v Estimator) Option { return With("model_t", Nested(v)) }
+
+// CausalCausalForestDMLModelTNone sets model_t to None.
+func CausalCausalForestDMLModelTNone() Option { return With("model_t", None()) }
+
+// CausalCausalForestDMLDiscreteOutcome sets discrete_outcome: False only: give a binary Y as 0 and 1. Default: False.
+func CausalCausalForestDMLDiscreteOutcome(v bool) Option {
+	return With("discrete_outcome", Bool(v))
+}
+
+// CausalCausalForestDMLDiscreteTreatment sets discrete_treatment: T is 0 and 1, and model_t a classifier. A treatment of more values is DRLearner's. Default: False.
+func CausalCausalForestDMLDiscreteTreatment(v bool) Option {
+	return With("discrete_treatment", Bool(v))
+}
+
+// CausalCausalForestDMLCv sets cv: The number of folds: what the models say of a fold comes from models fitted on the others. Default: 2.
+func CausalCausalForestDMLCv(v int64) Option { return With("cv", Int(v)) }
+
+// CausalCausalForestDMLMcIters sets mc_iters: How many times the folds are cut and the models fitted; what they say is averaged. None is once. Default: None.
+func CausalCausalForestDMLMcIters(v int64) Option { return With("mc_iters", Int(v)) }
+
+// CausalCausalForestDMLMcItersNone sets mc_iters to None.
+func CausalCausalForestDMLMcItersNone() Option { return With("mc_iters", None()) }
+
+// CausalCausalForestDMLMcAgg sets mc_agg: 'mean' only: what the models say is averaged over mc_iters. Default: 'mean'.
+func CausalCausalForestDMLMcAgg(v string) Option { return With("mc_agg", Str(v)) }
+
+// CausalCausalForestDMLNEstimators sets n_estimators: The number of trees; with inference = True a multiple of subforest_size, and twice it or more. Default: 100.
+func CausalCausalForestDMLNEstimators(v int64) Option { return With("n_estimators", Int(v)) }
+
+// CausalCausalForestDMLMaxDepth sets max_depth: The most splits from a tree's root to a leaf; None: no bound. Default: None.
+func CausalCausalForestDMLMaxDepth(v int64) Option { return With("max_depth", Int(v)) }
+
+// CausalCausalForestDMLMaxDepthNone sets max_depth to None.
+func CausalCausalForestDMLMaxDepthNone() Option { return With("max_depth", None()) }
+
+// CausalCausalForestDMLMinSamplesSplit sets min_samples_split: The fewest rows a node is split with, of those that find the splits. Default: 10.
+func CausalCausalForestDMLMinSamplesSplit(v int64) Option {
+	return With("min_samples_split", Int(v))
+}
+
+// CausalCausalForestDMLMinSamplesLeaf sets min_samples_leaf: The fewest rows a leaf has, of those that find the splits. A leaf that none of the others reaches says nothing. Default: 5.
+func CausalCausalForestDMLMinSamplesLeaf(v int64) Option { return With("min_samples_leaf", Int(v)) }
+
+// CausalCausalForestDMLMaxFeatures sets max_features (int|float|None: give a Value, such as Int, Float, Str, Dict or None): How many columns of X a split looks at, drawn for each: a number of them from 1 on, a share of them below 1. None: all. Default: None.
+func CausalCausalForestDMLMaxFeatures(v Value) Option { return With("max_features", v) }
+
+// CausalCausalForestDMLMaxSamples sets max_samples: The share of the rows each tree draws, without putting one back; at most 0.5 with inference = True. Default: 0.45.
+func CausalCausalForestDMLMaxSamples(v float64) Option { return With("max_samples", Float(v)) }
+
+// CausalCausalForestDMLHonest sets honest: Find a tree's splits with one half of its rows and its leaves' effects with the other. False: both with all of them. Default: True.
+func CausalCausalForestDMLHonest(v bool) Option { return With("honest", Bool(v)) }
+
+// CausalCausalForestDMLInference sets inference: Draw the trees in bags, so that causal_forest_effect_interval can be asked. Default: True.
+func CausalCausalForestDMLInference(v bool) Option { return With("inference", Bool(v)) }
+
+// CausalCausalForestDMLFitIntercept sets fit_intercept: Give the line of Y's residuals over T's a free level at each X; False: it goes through 0. Default: True.
+func CausalCausalForestDMLFitIntercept(v bool) Option { return With("fit_intercept", Bool(v)) }
+
+// CausalCausalForestDMLSubforestSize sets subforest_size: How many trees make one bag, which draw from the same half of the rows: the bags' spread is the interval's. Default: 4.
+func CausalCausalForestDMLSubforestSize(v int64) Option { return With("subforest_size", Int(v)) }
+
+// CausalCausalForestDMLRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func CausalCausalForestDMLRandomState(v Value) Option { return With("random_state", v) }
+
+// CausalCausalForestDMLDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func CausalCausalForestDMLDevice(v string) Option { return With("device", Str(v)) }
+
+// CausalCausalForestDMLDeviceNone sets device to None.
+func CausalCausalForestDMLDeviceNone() Option { return With("device", None()) }
+
+// NewCausalCausalForestDML is causal.CausalForestDML: A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row. Its options: CausalCausalForestDMLModelY, CausalCausalForestDMLModelT, CausalCausalForestDMLDiscreteOutcome, CausalCausalForestDMLDiscreteTreatment, CausalCausalForestDMLCv, CausalCausalForestDMLMcIters, CausalCausalForestDMLMcAgg, CausalCausalForestDMLNEstimators, CausalCausalForestDMLMaxDepth, CausalCausalForestDMLMinSamplesSplit, CausalCausalForestDMLMinSamplesLeaf, CausalCausalForestDMLMaxFeatures, CausalCausalForestDMLMaxSamples, CausalCausalForestDMLHonest, CausalCausalForestDMLInference, CausalCausalForestDMLFitIntercept, CausalCausalForestDMLSubforestSize, CausalCausalForestDMLRandomState, CausalCausalForestDMLDevice.
+func NewCausalCausalForestDML(opts ...Option) (CausalCausalForestDML, error) {
+	h, err := newHeldFit(objCausalCausalForestDML, map[string][]Array{}, opts)
+	return CausalCausalForestDML{h}, err
 }
 
 var objInterpolateCubicSpline = &objectRow{name: "cde.CubicSpline", makes: "cde.CubicSpline", fit: fnCdeCubicPath, fitArrays: []heldArray{{"coeffs", rankAsGiven, false}, {"t", rankAsGiven, false}}, fitValues: []string{"device"}, keeps: []string{"X", "grid_points"}, takes: []string{"device"}, holds: []string{"device"}, defaults: []objectRule{{"interpolation", Str("cubic"), "", ""}}}
@@ -164251,7 +167421,7 @@ func DmdCDMDSvdRank(v Value) Option { return With("svd_rank", v) }
 // DmdCDMDTlsqRank sets tlsq_rank: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection. Default: 0.
 func DmdCDMDTlsqRank(v int64) Option { return With("tlsq_rank", Int(v)) }
 
-// DmdCDMDCompressionMatrix sets compression_matrix (str|array|list: give a Value, such as Int, Float, Str, Dict or None): What the snapshots are multiplied by, a row for each snapshot: 'uniform' numbers between 0 and 1, 'normal' ones, 'sparse' a matrix of zeros but for uniform numbers at a share 1 / sqrt(M) of its places, drawn at random, 'sample' (rows of the snapshots drawn at random) or a matrix (K, M) of your own. Difference from PyDMD: its 'sparse' has the density 1, which is 'uniform' again. One of 'uniform', 'sparse', 'normal', 'sample'. Default: 'uniform'.
+// DmdCDMDCompressionMatrix sets compression_matrix (str|array|list: give a Value, such as Int, Float, Str, Dict or None): What the snapshots are multiplied by, a row for each snapshot: 'uniform' numbers between 0 and 1, 'normal' ones, 'sparse' a matrix of zeros but for uniform numbers at a share 1 / sqrt(M) of its places, drawn at random, 'sample' (rows of the snapshots drawn at random) or a matrix (K, M) of your own. PyDMD's documentation calls 'sparse' a random sparse matrix and states no share; the one here is this library's. One of 'uniform', 'sparse', 'normal', 'sample'. Default: 'uniform'.
 func DmdCDMDCompressionMatrix(v Value) Option { return With("compression_matrix", v) }
 
 // DmdCDMDOpt sets opt (bool|int: give a Value, such as Int, Float, Str, Dict or None): False: the amplitudes are fitted to the first snapshot. True: to all of them together. A whole number: to that snapshot (a negative one is counted from the last), and they are the amplitudes at its time. Default: False.
@@ -165045,7 +168215,7 @@ func NewIntegrateDOP853(t0Arg Array, y0Arg Array, tBoundArg Array, argsArg Array
 	return IntegrateRK45{h}, err
 }
 
-var objIntegrateRadau = &objectRow{name: "integrate.Radau", makes: "integrate.Radau", fit: fnIntegrateRadauStart, fitArrays: []heldArray{{"t0", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"args", rankAsGiven, false}}, fitValues: []string{"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}, takes: []string{"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, holds: []string{"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"}}
+var objIntegrateRadau = &objectRow{name: "integrate.Radau", makes: "integrate.Radau", fit: fnIntegrateRadauStart, fitArrays: []heldArray{{"t0", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"jac_sparsity", 2, false}, {"args", rankAsGiven, false}}, fitValues: []string{"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}, takes: []string{"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, holds: []string{"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"}}
 
 // IntegrateRadauFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
 func IntegrateRadauFun(v Estimator) Option { return With("fun", Nested(v)) }
@@ -165064,9 +168234,6 @@ func IntegrateRadauAtol(v Value) Option { return With("atol", v) }
 
 // IntegrateRadauJac sets jac (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The Jacobian of fun in y, as solve_ivp takes it: None for the exact one of fun's program, a UserObjective that answers its n * n values, or a constant (n, n) array. Default: None.
 func IntegrateRadauJac(v Value) Option { return With("jac", v) }
-
-// IntegrateRadauJacSparsity sets jac_sparsity (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's sparsity structure of a finite-difference Jacobian: only None is taken. Default: None.
-func IntegrateRadauJacSparsity(v Value) Option { return With("jac_sparsity", v) }
 
 // IntegrateRadauVectorized sets vectorized: In SciPy, that fun takes many states at once: the value does not change the result. Default: False.
 func IntegrateRadauVectorized(v bool) Option { return With("vectorized", Bool(v)) }
@@ -165089,13 +168256,13 @@ func IntegrateRadauDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateRadauDeviceNone sets device to None.
 func IntegrateRadauDeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateRadau is integrate.Radau: An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Its options: IntegrateRadauFun, IntegrateRadauMaxStep, IntegrateRadauRtol, IntegrateRadauAtol, IntegrateRadauJac, IntegrateRadauJacSparsity, IntegrateRadauVectorized, IntegrateRadauFirstStep, IntegrateRadauNumericMode, IntegrateRadauDevice. nil: args not given.
-func NewIntegrateRadau(t0Arg Array, y0Arg Array, tBoundArg Array, argsArg Array, opts ...Option) (IntegrateRadau, error) {
-	h, err := newHeldFit(objIntegrateRadau, map[string][]Array{"t0": {t0Arg}, "y0": {y0Arg}, "t_bound": {tBoundArg}, "args": {argsArg}}, opts)
+// NewIntegrateRadau is integrate.Radau: An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Its options: IntegrateRadauFun, IntegrateRadauMaxStep, IntegrateRadauRtol, IntegrateRadauAtol, IntegrateRadauJac, IntegrateRadauVectorized, IntegrateRadauFirstStep, IntegrateRadauNumericMode, IntegrateRadauDevice. nil: jac_sparsity or args not given.
+func NewIntegrateRadau(t0Arg Array, y0Arg Array, tBoundArg Array, jacSparsityArg Array, argsArg Array, opts ...Option) (IntegrateRadau, error) {
+	h, err := newHeldFit(objIntegrateRadau, map[string][]Array{"t0": {t0Arg}, "y0": {y0Arg}, "t_bound": {tBoundArg}, "jac_sparsity": {jacSparsityArg}, "args": {argsArg}}, opts)
 	return IntegrateRadau{h}, err
 }
 
-var objIntegrateBDF = &objectRow{name: "integrate.BDF", makes: "integrate.Radau", fit: fnIntegrateBdfStart, fitArrays: []heldArray{{"t0", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"args", rankAsGiven, false}}, fitValues: []string{"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}, takes: []string{"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, holds: []string{"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"}}
+var objIntegrateBDF = &objectRow{name: "integrate.BDF", makes: "integrate.Radau", fit: fnIntegrateBdfStart, fitArrays: []heldArray{{"t0", rankAsGiven, false}, {"y0", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"jac_sparsity", 2, false}, {"args", rankAsGiven, false}}, fitValues: []string{"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}, takes: []string{"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, holds: []string{"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"}}
 
 // IntegrateBDFFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
 func IntegrateBDFFun(v Estimator) Option { return With("fun", Nested(v)) }
@@ -165114,9 +168281,6 @@ func IntegrateBDFAtol(v Value) Option { return With("atol", v) }
 
 // IntegrateBDFJac sets jac (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The Jacobian of fun in y, as solve_ivp takes it: None for the exact one of fun's program, a UserObjective that answers its n * n values, or a constant (n, n) array. Default: None.
 func IntegrateBDFJac(v Value) Option { return With("jac", v) }
-
-// IntegrateBDFJacSparsity sets jac_sparsity (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's sparsity structure of a finite-difference Jacobian: only None is taken. Default: None.
-func IntegrateBDFJacSparsity(v Value) Option { return With("jac_sparsity", v) }
 
 // IntegrateBDFVectorized sets vectorized: In SciPy, that fun takes many states at once: the value does not change the result. Default: False.
 func IntegrateBDFVectorized(v bool) Option { return With("vectorized", Bool(v)) }
@@ -165139,9 +168303,9 @@ func IntegrateBDFDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateBDFDeviceNone sets device to None.
 func IntegrateBDFDeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateBDF is integrate.BDF: Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF. Its options: IntegrateBDFFun, IntegrateBDFMaxStep, IntegrateBDFRtol, IntegrateBDFAtol, IntegrateBDFJac, IntegrateBDFJacSparsity, IntegrateBDFVectorized, IntegrateBDFFirstStep, IntegrateBDFNumericMode, IntegrateBDFDevice. nil: args not given.
-func NewIntegrateBDF(t0Arg Array, y0Arg Array, tBoundArg Array, argsArg Array, opts ...Option) (IntegrateRadau, error) {
-	h, err := newHeldFit(objIntegrateBDF, map[string][]Array{"t0": {t0Arg}, "y0": {y0Arg}, "t_bound": {tBoundArg}, "args": {argsArg}}, opts)
+// NewIntegrateBDF is integrate.BDF: Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF. Its options: IntegrateBDFFun, IntegrateBDFMaxStep, IntegrateBDFRtol, IntegrateBDFAtol, IntegrateBDFJac, IntegrateBDFVectorized, IntegrateBDFFirstStep, IntegrateBDFNumericMode, IntegrateBDFDevice. nil: jac_sparsity or args not given.
+func NewIntegrateBDF(t0Arg Array, y0Arg Array, tBoundArg Array, jacSparsityArg Array, argsArg Array, opts ...Option) (IntegrateRadau, error) {
+	h, err := newHeldFit(objIntegrateBDF, map[string][]Array{"t0": {t0Arg}, "y0": {y0Arg}, "t_bound": {tBoundArg}, "jac_sparsity": {jacSparsityArg}, "args": {argsArg}}, opts)
 	return IntegrateRadau{h}, err
 }
 
@@ -165251,7 +168415,7 @@ func NewIntegrateDenseOutput(t0Arg Array, yArg Array, tBoundArg Array, wordsArg 
 	return IntegrateDenseOutput{h}, err
 }
 
-var objIntegrateStiffDenseOutput = &objectRow{name: "integrate.StiffDenseOutput", makes: "integrate.StiffDenseOutput", takes: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, holds: []string{"fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "numeric_mode", "device"}}
+var objIntegrateStiffDenseOutput = &objectRow{name: "integrate.StiffDenseOutput", makes: "integrate.StiffDenseOutput", takes: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, holds: []string{"fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "numeric_mode", "device"}}
 
 // IntegrateStiffDenseOutputFun sets fun: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt. Default: None.
 func IntegrateStiffDenseOutputFun(v Estimator) Option { return With("fun", Nested(v)) }
@@ -165292,9 +168456,9 @@ func IntegrateStiffDenseOutputDevice(v string) Option { return With("device", St
 // IntegrateStiffDenseOutputDeviceNone sets device to None.
 func IntegrateStiffDenseOutputDeviceNone() Option { return With("device", None()) }
 
-// NewIntegrateStiffDenseOutput is integrate.StiffDenseOutput: DenseOutput of a step of Radau or BDF. Its options: IntegrateStiffDenseOutputFun, IntegrateStiffDenseOutputMethod, IntegrateStiffDenseOutputMaxStep, IntegrateStiffDenseOutputRtol, IntegrateStiffDenseOutputAtol, IntegrateStiffDenseOutputFirstStep, IntegrateStiffDenseOutputJac, IntegrateStiffDenseOutputNumericMode, IntegrateStiffDenseOutputDevice. nil: args not given.
-func NewIntegrateStiffDenseOutput(t0Arg Array, yArg Array, tBoundArg Array, wordsArg Array, countsArg Array, tOldArg Array, argsArg Array, opts ...Option) (IntegrateStiffDenseOutput, error) {
-	h, err := newHeldFit(objIntegrateStiffDenseOutput, map[string][]Array{"t0": {t0Arg}, "y": {yArg}, "t_bound": {tBoundArg}, "words": {wordsArg}, "counts": {countsArg}, "t_old": {tOldArg}, "args": {argsArg}}, opts)
+// NewIntegrateStiffDenseOutput is integrate.StiffDenseOutput: DenseOutput of a step of Radau or BDF. Its options: IntegrateStiffDenseOutputFun, IntegrateStiffDenseOutputMethod, IntegrateStiffDenseOutputMaxStep, IntegrateStiffDenseOutputRtol, IntegrateStiffDenseOutputAtol, IntegrateStiffDenseOutputFirstStep, IntegrateStiffDenseOutputJac, IntegrateStiffDenseOutputNumericMode, IntegrateStiffDenseOutputDevice. nil: args or jac_sparsity not given.
+func NewIntegrateStiffDenseOutput(t0Arg Array, yArg Array, tBoundArg Array, wordsArg Array, countsArg Array, tOldArg Array, argsArg Array, jacSparsityArg Array, opts ...Option) (IntegrateStiffDenseOutput, error) {
+	h, err := newHeldFit(objIntegrateStiffDenseOutput, map[string][]Array{"t0": {t0Arg}, "y": {yArg}, "t_bound": {tBoundArg}, "words": {wordsArg}, "counts": {countsArg}, "t_old": {tOldArg}, "args": {argsArg}, "jac_sparsity": {jacSparsityArg}}, opts)
 	return IntegrateStiffDenseOutput{h}, err
 }
 
@@ -167659,7 +170823,7 @@ func NewSindyPDELibrary(functionLibraryArg Array, spatialGridArg Array, opts ...
 	return SindyFeatureLibrary{h}, err
 }
 
-var objSindyWeakPDELibrary = &objectRow{name: "sindy.WeakPDELibrary", makes: "sindy.FeatureLibrary", fit: fnSindyWeakPdeLibrary, fitArrays: []heldArray{{"function_library", rankAsGiven, false}, {"spatiotemporal_grid", rankAsGiven, false}}, fitValues: []string{"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"}, keeps: []string{"feature_library"}, takes: []string{"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"}, holds: []string{"device"}}
+var objSindyWeakPDELibrary = &objectRow{name: "sindy.WeakPDELibrary", makes: "sindy.FeatureLibrary", fit: fnSindyWeakPdeLibrary, fitArrays: []heldArray{{"function_library", rankAsGiven, false}, {"spatiotemporal_grid", rankAsGiven, false}}, fitValues: []string{"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "num_pts_per_domain", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "random_state", "device"}, keeps: []string{"feature_library"}, takes: []string{"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "num_pts_per_domain", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "random_state", "device"}, holds: []string{"device"}}
 
 // SindyWeakPDELibraryDerivativeOrder sets derivative_order: The highest derivative in space, over all axes together, from 0 to 6. Default: 0.
 func SindyWeakPDELibraryDerivativeOrder(v int64) Option { return With("derivative_order", Int(v)) }
@@ -167684,6 +170848,34 @@ func SindyWeakPDELibraryHXtNone() Option { return With("H_xt", None()) }
 // SindyWeakPDELibraryP sets p: The power of the test function, at least derivative_order. Default: 4.
 func SindyWeakPDELibraryP(v int64) Option { return With("p", Int(v)) }
 
+// SindyWeakPDELibraryNumPtsPerDomain sets num_pts_per_domain: Accepted for PySINDy's callers, where it is deprecated and read by nothing either. Default: None.
+func SindyWeakPDELibraryNumPtsPerDomain(v int64) Option {
+	return With("num_pts_per_domain", Int(v))
+}
+
+// SindyWeakPDELibraryNumPtsPerDomainNone sets num_pts_per_domain to None.
+func SindyWeakPDELibraryNumPtsPerDomainNone() Option { return With("num_pts_per_domain", None()) }
+
+// SindyWeakPDELibraryImplicitTerms sets implicit_terms: False only: the features hold no derivative in time. Default: False.
+func SindyWeakPDELibraryImplicitTerms(v bool) Option { return With("implicit_terms", Bool(v)) }
+
+// SindyWeakPDELibraryMultiindices sets multiindices (None: give a Value, such as Int, Float, Str, Dict or None): None only: every derivative up to derivative_order is a feature. Default: None.
+func SindyWeakPDELibraryMultiindices(v Value) Option { return With("multiindices", v) }
+
+// SindyWeakPDELibraryDifferentiationMethod sets differentiation_method (None: give a Value, such as Int, Float, Str, Dict or None): None only: a derivative that is not moved onto the test function is a finite difference of second order. Default: None.
+func SindyWeakPDELibraryDifferentiationMethod(v Value) Option {
+	return With("differentiation_method", v)
+}
+
+// SindyWeakPDELibraryDiffKwargs sets diff_kwargs (None: give a Value, such as Int, Float, Str, Dict or None): None only: the finite differences have no settings. Default: None.
+func SindyWeakPDELibraryDiffKwargs(v Value) Option { return With("diff_kwargs", v) }
+
+// SindyWeakPDELibraryIsUniform sets is_uniform (None: give a Value, such as Int, Float, Str, Dict or None): None only: the places of spatiotemporal_grid are read, evenly spaced or not. Default: None.
+func SindyWeakPDELibraryIsUniform(v Value) Option { return With("is_uniform", v) }
+
+// SindyWeakPDELibraryPeriodic sets periodic (None: give a Value, such as Int, Float, Str, Dict or None): None only: no box goes round an end of the grid. Default: None.
+func SindyWeakPDELibraryPeriodic(v Value) Option { return With("periodic", v) }
+
 // SindyWeakPDELibraryRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the boxes' centres; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SindyWeakPDELibraryRandomState(v Value) Option { return With("random_state", v) }
 
@@ -167693,7 +170885,7 @@ func SindyWeakPDELibraryDevice(v string) Option { return With("device", Str(v)) 
 // SindyWeakPDELibraryDeviceNone sets device to None.
 func SindyWeakPDELibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyWeakPDELibrary is sindy.WeakPDELibrary: A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field). Its options: SindyWeakPDELibraryDerivativeOrder, SindyWeakPDELibraryIncludeBias, SindyWeakPDELibraryIncludeInteraction, SindyWeakPDELibraryK, SindyWeakPDELibraryHXt, SindyWeakPDELibraryP, SindyWeakPDELibraryRandomState, SindyWeakPDELibraryDevice. nil: function_library or spatiotemporal_grid not given.
+// NewSindyWeakPDELibrary is sindy.WeakPDELibrary: A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field). Its options: SindyWeakPDELibraryDerivativeOrder, SindyWeakPDELibraryIncludeBias, SindyWeakPDELibraryIncludeInteraction, SindyWeakPDELibraryK, SindyWeakPDELibraryHXt, SindyWeakPDELibraryP, SindyWeakPDELibraryNumPtsPerDomain, SindyWeakPDELibraryImplicitTerms, SindyWeakPDELibraryMultiindices, SindyWeakPDELibraryDifferentiationMethod, SindyWeakPDELibraryDiffKwargs, SindyWeakPDELibraryIsUniform, SindyWeakPDELibraryPeriodic, SindyWeakPDELibraryRandomState, SindyWeakPDELibraryDevice. nil: function_library or spatiotemporal_grid not given.
 func NewSindyWeakPDELibrary(functionLibraryArg Array, spatiotemporalGridArg Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyWeakPDELibrary, map[string][]Array{"function_library": {functionLibraryArg}, "spatiotemporal_grid": {spatiotemporalGridArg}}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -167953,7 +171145,7 @@ func NewSindySR3(opts ...Option) (SindySparseOptimizer, error) {
 	return SindySparseOptimizer{h}, err
 }
 
-var objSindyConstrainedSR3 = &objectRow{name: "sindy.ConstrainedSR3", makes: "sindy.SparseOptimizer", fit: fnSindyConstrainedSr3, fitArrays: []heldArray{{"constraint_lhs", rankAsGiven, false}, {"constraint_rhs", rankAsGiven, false}}, fitValues: []string{"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "device"}, keeps: []string{"optimizer"}, takes: []string{"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "device"}, holds: []string{"device"}}
+var objSindyConstrainedSR3 = &objectRow{name: "sindy.ConstrainedSR3", makes: "sindy.SparseOptimizer", fit: fnSindyConstrainedSr3, fitArrays: []heldArray{{"constraint_lhs", rankAsGiven, false}, {"constraint_rhs", rankAsGiven, false}}, fitValues: []string{"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "trimming_fraction", "trimming_step_size", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "equality_constraints", "inequality_constraints", "constraint_separation_index", "verbose", "verbose_cvxpy", "unbias", "device"}, keeps: []string{"optimizer"}, takes: []string{"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "trimming_fraction", "trimming_step_size", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "equality_constraints", "inequality_constraints", "constraint_separation_index", "verbose", "verbose_cvxpy", "unbias", "device"}, holds: []string{"device"}}
 
 // SindyConstrainedSR3RegWeightLam sets reg_weight_lam: The weight lam of the regularizer. With 'L0' a coefficient below sqrt(2 lam nu) is set to 0. Default: 0.005.
 func SindyConstrainedSR3RegWeightLam(v float64) Option { return With("reg_weight_lam", Float(v)) }
@@ -167970,13 +171162,53 @@ func SindyConstrainedSR3Tol(v float64) Option { return With("tol", Float(v)) }
 // SindyConstrainedSR3MaxIter sets max_iter: The most turns. Default: 30.
 func SindyConstrainedSR3MaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
+// SindyConstrainedSR3TrimmingFraction sets trimming_fraction: 0.0 only: no sample is left out. Default: 0.0.
+func SindyConstrainedSR3TrimmingFraction(v float64) Option {
+	return With("trimming_fraction", Float(v))
+}
+
+// SindyConstrainedSR3TrimmingStepSize sets trimming_step_size: Unused: it is the step of trimming, and trimming_fraction is 0. Default: 1.0.
+func SindyConstrainedSR3TrimmingStepSize(v float64) Option {
+	return With("trimming_step_size", Float(v))
+}
+
 // SindyConstrainedSR3ConstraintOrder sets constraint_order: The order of C's columns: 'target', every feature of the first target, then of the next; 'feature', every target of the first feature, then of the next. One of 'target', 'feature'. Default: 'target'.
 func SindyConstrainedSR3ConstraintOrder(v string) Option { return With("constraint_order", Str(v)) }
+
+// SindyConstrainedSR3NormalizeColumns sets normalize_columns: False only: the constraints hold for the coefficients in the features' own units. Default: False.
+func SindyConstrainedSR3NormalizeColumns(v bool) Option {
+	return With("normalize_columns", Bool(v))
+}
+
+// SindyConstrainedSR3CopyX sets copy_X: Accepted for PySINDy's callers: the features given are never written to, whatever it says. Default: True.
+func SindyConstrainedSR3CopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// SindyConstrainedSR3InitialGuess sets initial_guess (None: give a Value, such as Int, Float, Str, Dict or None): None only: fit and sparse_regression take the first guess, beside the samples whose shape it has. Default: None.
+func SindyConstrainedSR3InitialGuess(v Value) Option { return With("initial_guess", v) }
+
+// SindyConstrainedSR3EqualityConstraints sets equality_constraints: Accepted for PySINDy's callers: the constraints are held as equalities, whatever it says. Default: False.
+func SindyConstrainedSR3EqualityConstraints(v bool) Option {
+	return With("equality_constraints", Bool(v))
+}
 
 // SindyConstrainedSR3InequalityConstraints sets inequality_constraints: False only: the constraints are equalities. Default: False.
 func SindyConstrainedSR3InequalityConstraints(v bool) Option {
 	return With("inequality_constraints", Bool(v))
 }
+
+// SindyConstrainedSR3ConstraintSeparationIndex sets constraint_separation_index (None: give a Value, such as Int, Float, Str, Dict or None): None only: every constraint is an equality. Default: None.
+func SindyConstrainedSR3ConstraintSeparationIndex(v Value) Option {
+	return With("constraint_separation_index", v)
+}
+
+// SindyConstrainedSR3Verbose sets verbose: False only: nothing is printed. Default: False.
+func SindyConstrainedSR3Verbose(v bool) Option { return With("verbose", Bool(v)) }
+
+// SindyConstrainedSR3VerboseCvxpy sets verbose_cvxpy: False only: nothing is printed. Default: False.
+func SindyConstrainedSR3VerboseCvxpy(v bool) Option { return With("verbose_cvxpy", Bool(v)) }
+
+// SindyConstrainedSR3Unbias sets unbias: False only: a second fit would not hold the constraints. Default: False.
+func SindyConstrainedSR3Unbias(v bool) Option { return With("unbias", Bool(v)) }
 
 // SindyConstrainedSR3Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SindyConstrainedSR3Device(v string) Option { return With("device", Str(v)) }
@@ -167984,7 +171216,7 @@ func SindyConstrainedSR3Device(v string) Option { return With("device", Str(v)) 
 // SindyConstrainedSR3DeviceNone sets device to None.
 func SindyConstrainedSR3DeviceNone() Option { return With("device", None()) }
 
-// NewSindyConstrainedSR3 is sindy.ConstrainedSR3: SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments. Its options: SindyConstrainedSR3RegWeightLam, SindyConstrainedSR3Regularizer, SindyConstrainedSR3RelaxCoeffNu, SindyConstrainedSR3Tol, SindyConstrainedSR3MaxIter, SindyConstrainedSR3ConstraintOrder, SindyConstrainedSR3InequalityConstraints, SindyConstrainedSR3Device.
+// NewSindyConstrainedSR3 is sindy.ConstrainedSR3: SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). Its options: SindyConstrainedSR3RegWeightLam, SindyConstrainedSR3Regularizer, SindyConstrainedSR3RelaxCoeffNu, SindyConstrainedSR3Tol, SindyConstrainedSR3MaxIter, SindyConstrainedSR3TrimmingFraction, SindyConstrainedSR3TrimmingStepSize, SindyConstrainedSR3ConstraintOrder, SindyConstrainedSR3NormalizeColumns, SindyConstrainedSR3CopyX, SindyConstrainedSR3InitialGuess, SindyConstrainedSR3EqualityConstraints, SindyConstrainedSR3InequalityConstraints, SindyConstrainedSR3ConstraintSeparationIndex, SindyConstrainedSR3Verbose, SindyConstrainedSR3VerboseCvxpy, SindyConstrainedSR3Unbias, SindyConstrainedSR3Device. nil: constraint_lhs or constraint_rhs not given.
 func NewSindyConstrainedSR3(constraintLhsArg Array, constraintRhsArg Array, opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyConstrainedSR3, map[string][]Array{"constraint_lhs": {constraintLhsArg}, "constraint_rhs": {constraintRhsArg}}, opts)
 	return SindySparseOptimizer{h}, err
@@ -168075,7 +171307,7 @@ func NewSindyFROLS(opts ...Option) (SindySparseOptimizer, error) {
 	return SindySparseOptimizer{h}, err
 }
 
-var objSindyMIOSR = &objectRow{name: "sindy.MIOSR", makes: "sindy.SparseOptimizer", fit: fnSindyMiosr, fitArrays: []heldArray{{"group_sparsity", rankAsGiven, false}}, fitValues: []string{"target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"}, keeps: []string{"optimizer"}, takes: []string{"target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"}, holds: []string{"device"}}
+var objSindyMIOSR = &objectRow{name: "sindy.MIOSR", makes: "sindy.SparseOptimizer", fit: fnSindyMiosr, fitArrays: []heldArray{{"group_sparsity", rankAsGiven, false}}, fitValues: []string{"target_sparsity", "alpha", "regression_timeout", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "verbose", "unbias", "max_nodes", "device"}, keeps: []string{"optimizer"}, takes: []string{"target_sparsity", "alpha", "regression_timeout", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "verbose", "unbias", "max_nodes", "device"}, holds: []string{"device"}}
 
 // SindyMIOSRTargetSparsity sets target_sparsity: The most coefficients that are not 0, of all targets together; None: group_sparsity's alone. Default: 5.
 func SindyMIOSRTargetSparsity(v int64) Option { return With("target_sparsity", Int(v)) }
@@ -168086,8 +171318,32 @@ func SindyMIOSRTargetSparsityNone() Option { return With("target_sparsity", None
 // SindyMIOSRAlpha sets alpha: The ridge penalty, which the answered coefficients keep. Default: 0.01.
 func SindyMIOSRAlpha(v float64) Option { return With("alpha", Float(v)) }
 
+// SindyMIOSRRegressionTimeout sets regression_timeout (None: give a Value, such as Int, Float, Str, Dict or None): None only (PySINDy: 10 seconds): max_nodes bounds the search by its steps, the same on every machine. Default: None.
+func SindyMIOSRRegressionTimeout(v Value) Option { return With("regression_timeout", v) }
+
+// SindyMIOSRConstraintLhs sets constraint_lhs (None: give a Value, such as Int, Float, Str, Dict or None): None only: the search takes no constraints; ConstrainedSR3 holds equalities. Default: None.
+func SindyMIOSRConstraintLhs(v Value) Option { return With("constraint_lhs", v) }
+
+// SindyMIOSRConstraintRhs sets constraint_rhs (None: give a Value, such as Int, Float, Str, Dict or None): None only, as constraint_lhs. Default: None.
+func SindyMIOSRConstraintRhs(v Value) Option { return With("constraint_rhs", v) }
+
+// SindyMIOSRConstraintOrder sets constraint_order: 'target' only: there are no constraints to order. Default: 'target'.
+func SindyMIOSRConstraintOrder(v string) Option { return With("constraint_order", Str(v)) }
+
 // SindyMIOSRNormalizeColumns sets normalize_columns: Whether every feature is divided by its length first: thresholds and penalties then see the scaled coefficients. The answer is in the features' own units. Default: False.
 func SindyMIOSRNormalizeColumns(v bool) Option { return With("normalize_columns", Bool(v)) }
+
+// SindyMIOSRCopyX sets copy_X: Accepted for PySINDy's callers: the features given are never written to, whatever it says. Default: True.
+func SindyMIOSRCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// SindyMIOSRInitialGuess sets initial_guess (None: give a Value, such as Int, Float, Str, Dict or None): None only: fit and sparse_regression take the first guess, beside the samples whose shape it has. Default: None.
+func SindyMIOSRInitialGuess(v Value) Option { return With("initial_guess", v) }
+
+// SindyMIOSRVerbose sets verbose: False only: nothing is printed. Default: False.
+func SindyMIOSRVerbose(v bool) Option { return With("verbose", Bool(v)) }
+
+// SindyMIOSRUnbias sets unbias: False only, as in PySINDy. Default: False.
+func SindyMIOSRUnbias(v bool) Option { return With("unbias", Bool(v)) }
 
 // SindyMIOSRMaxNodes sets max_nodes: The most steps of one target's search, in the place of PySINDy's regression_timeout, which would make the answer depend on the machine. A search of m features takes at most 2^(m + 1) - 1 steps, whatever the samples, so the default ends for any 15 features, which the polynomials of degree 2 in 4 states are; of more, it ends where the samples tell them apart. Default: 65536.
 func SindyMIOSRMaxNodes(v int64) Option { return With("max_nodes", Int(v)) }
@@ -168098,7 +171354,7 @@ func SindyMIOSRDevice(v string) Option { return With("device", Str(v)) }
 // SindyMIOSRDeviceNone sets device to None.
 func SindyMIOSRDeviceNone() Option { return With("device", None()) }
 
-// NewSindyMIOSR is sindy.MIOSR: The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). Its options: SindyMIOSRTargetSparsity, SindyMIOSRAlpha, SindyMIOSRNormalizeColumns, SindyMIOSRMaxNodes, SindyMIOSRDevice. nil: group_sparsity not given.
+// NewSindyMIOSR is sindy.MIOSR: The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). Its options: SindyMIOSRTargetSparsity, SindyMIOSRAlpha, SindyMIOSRRegressionTimeout, SindyMIOSRConstraintLhs, SindyMIOSRConstraintRhs, SindyMIOSRConstraintOrder, SindyMIOSRNormalizeColumns, SindyMIOSRCopyX, SindyMIOSRInitialGuess, SindyMIOSRVerbose, SindyMIOSRUnbias, SindyMIOSRMaxNodes, SindyMIOSRDevice. nil: group_sparsity not given.
 func NewSindyMIOSR(groupSparsityArg Array, opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyMIOSR, map[string][]Array{"group_sparsity": {groupSparsityArg}}, opts)
 	return SindySparseOptimizer{h}, err
@@ -168565,7 +171821,7 @@ func SparseLinalgLinearOperatorDevice(v string) Option { return With("device", S
 // SparseLinalgLinearOperatorDeviceNone sets device to None.
 func SparseLinalgLinearOperatorDeviceNone() Option { return With("device", None()) }
 
-// NewSparseLinalgLinearOperator is sparse.linalg.LinearOperator: A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0). Its options: SparseLinalgLinearOperatorShape, SparseLinalgLinearOperatorMatvec, SparseLinalgLinearOperatorRmatvec, SparseLinalgLinearOperatorMatmat, SparseLinalgLinearOperatorDtype, SparseLinalgLinearOperatorRmatmat, SparseLinalgLinearOperatorDevice. nil: args not given.
+// NewSparseLinalgLinearOperator is sparse.linalg.LinearOperator: A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, LinearOperator.jacobian(f, x) that of a program's Jacobian at a point, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0). Its options: SparseLinalgLinearOperatorShape, SparseLinalgLinearOperatorMatvec, SparseLinalgLinearOperatorRmatvec, SparseLinalgLinearOperatorMatmat, SparseLinalgLinearOperatorDtype, SparseLinalgLinearOperatorRmatmat, SparseLinalgLinearOperatorDevice. nil: args not given.
 func NewSparseLinalgLinearOperator(argsArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
 	h, err := newHeldFit(objSparseLinalgLinearOperator, map[string][]Array{"args": {argsArg}}, opts)
 	return SparseLinalgLinearOperator{h}, err
@@ -170872,6 +174128,280 @@ func (o BayesoptBayesOptimizer) Best(opts ...Option) (Outputs, error) {
 	return o.ask(metBayesoptBayesOptimizerBest, nil, opts)
 }
 
+// CausalIV2SLS is an object of causal.IV2SLS: Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results. Example: IV2SLS([1, 2, 3, 6], [1, 1, 1, 1], [0, 1, 1, 2], [0, 0, 1, 1]).fit().params is [0, 3]. Array(name) is an array it holds (dependent, exog, endog, instruments, weights).
+type CausalIV2SLS struct{ heldFit }
+
+var metCausalIV2SLSFit = &objectMethod{name: "fit", fn: fnCausalIv2slsFit, arrays: []heldArray{{"dependent", rankAsGiven, false}, {"exog", rankAsGiven, false}, {"endog", rankAsGiven, false}, {"instruments", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"clusters", rankAsGiven, false}}, values: []string{"fuller", "kappa", "cov_type", "debiased", "group_debias", "device"}, own: []ownValue{{"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"group_debias", "group_debias", false}}}
+
+// CausalIV2SLSFitCovType sets cov_type: The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'robust'.
+func CausalIV2SLSFitCovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalIV2SLSFitDebiased sets debiased: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one. Default: False.
+func CausalIV2SLSFitDebiased(v bool) Option { return With("debiased", Bool(v)) }
+
+// CausalIV2SLSFitGroupDebias sets group_debias: With clusters: multiply the covariance by G / (G - 1), G their number. Default: False.
+func CausalIV2SLSFitGroupDebias(v bool) Option { return With("group_debias", Bool(v)) }
+
+// Fit, with what the object holds: Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. Its options: CausalIV2SLSFitCovType, CausalIV2SLSFitDebiased, CausalIV2SLSFitGroupDebias.
+func (o CausalIV2SLS) Fit(clustersArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalIV2SLSFit, map[string][]Array{"clusters": {clustersArg}}, opts)
+}
+
+// CausalIVLIML is an object of causal.IVLIML: Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's. Array(name) is an array it holds (dependent, exog, endog, instruments, weights).
+type CausalIVLIML struct{ heldFit }
+
+var metCausalIVLIMLFit = &objectMethod{name: "fit", fn: fnCausalIvlimlFit, arrays: []heldArray{{"dependent", rankAsGiven, false}, {"exog", rankAsGiven, false}, {"endog", rankAsGiven, false}, {"instruments", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"clusters", rankAsGiven, false}}, values: []string{"fuller", "kappa", "cov_type", "debiased", "group_debias", "device"}, own: []ownValue{{"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"group_debias", "group_debias", false}}}
+
+// CausalIVLIMLFitCovType sets cov_type: The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'robust'.
+func CausalIVLIMLFitCovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalIVLIMLFitDebiased sets debiased: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one. Default: False.
+func CausalIVLIMLFitDebiased(v bool) Option { return With("debiased", Bool(v)) }
+
+// CausalIVLIMLFitGroupDebias sets group_debias: With clusters: multiply the covariance by G / (G - 1), G their number. Default: False.
+func CausalIVLIMLFitGroupDebias(v bool) Option { return With("group_debias", Bool(v)) }
+
+// Fit, with what the object holds: Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. Its options: CausalIVLIMLFitCovType, CausalIVLIMLFitDebiased, CausalIVLIMLFitGroupDebias.
+func (o CausalIVLIML) Fit(clustersArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalIVLIMLFit, map[string][]Array{"clusters": {clustersArg}}, opts)
+}
+
+// CausalIVGMM is an object of causal.IVGMM: Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's. Array(name) is an array it holds (dependent, exog, endog, instruments, weights).
+type CausalIVGMM struct{ heldFit }
+
+var metCausalIVGMMFit = &objectMethod{name: "fit", fn: fnCausalIvgmmFit, arrays: []heldArray{{"dependent", rankAsGiven, false}, {"exog", rankAsGiven, false}, {"endog", rankAsGiven, false}, {"instruments", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"clusters", rankAsGiven, false}}, values: []string{"weight_type", "iter_limit", "tol", "cov_type", "debiased", "group_debias", "device"}, own: []ownValue{{"iter_limit", "iter_limit", false}, {"tol", "tol", false}, {"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"group_debias", "group_debias", false}}}
+
+// CausalIVGMMFitIterLimit sets iter_limit: The most fits: the first is two-stage least squares, each later one is weighted by the residuals of the one before. 2 is the two-step estimator. Default: 2.
+func CausalIVGMMFitIterLimit(v int64) Option { return With("iter_limit", Int(v)) }
+
+// CausalIVGMMFitTol sets tol: The fits end before iter_limit when the coefficients move by less than this, squared and measured by their own covariance. Default: 0.0001.
+func CausalIVGMMFitTol(v float64) Option { return With("tol", Float(v)) }
+
+// CausalIVGMMFitCovType sets cov_type: The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'robust'.
+func CausalIVGMMFitCovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalIVGMMFitDebiased sets debiased: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one. Default: False.
+func CausalIVGMMFitDebiased(v bool) Option { return With("debiased", Bool(v)) }
+
+// CausalIVGMMFitGroupDebias sets group_debias: With clusters: multiply the covariance by G / (G - 1), G their number. Default: False.
+func CausalIVGMMFitGroupDebias(v bool) Option { return With("group_debias", Bool(v)) }
+
+// Fit, with what the object holds: Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. Its options: CausalIVGMMFitIterLimit, CausalIVGMMFitTol, CausalIVGMMFitCovType, CausalIVGMMFitDebiased, CausalIVGMMFitGroupDebias.
+func (o CausalIVGMM) Fit(clustersArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalIVGMMFit, map[string][]Array{"clusters": {clustersArg}}, opts)
+}
+
+// CausalPanelOLS is an object of causal.PanelOLS: Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results. Example: PanelOLS([1, 2, 5, 9, 2, 3], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1], entity_effects=True, time_effects=True).fit().params is [3]. Array(name) is an array it holds (dependent, exog, entity, time, weights).
+type CausalPanelOLS struct{ heldFit }
+
+var metCausalPanelOLSFit = &objectMethod{name: "fit", fn: fnCausalPanelOlsFit, arrays: []heldArray{{"dependent", rankAsGiven, false}, {"exog", rankAsGiven, false}, {"entity", rankAsGiven, false}, {"time", rankAsGiven, false}, {"weights", rankAsGiven, false}, {"clusters", rankAsGiven, false}}, values: []string{"entity_effects", "time_effects", "cov_type", "debiased", "auto_df", "count_effects", "cluster_entity", "cluster_time", "group_debias", "device"}, own: []ownValue{{"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"auto_df", "auto_df", false}, {"count_effects", "count_effects", false}, {"cluster_entity", "cluster_entity", false}, {"cluster_time", "cluster_time", false}, {"group_debias", "group_debias", false}}}
+
+// CausalPanelOLSFitCovType sets cov_type: The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other. One of 'unadjusted', 'homoskedastic', 'robust', 'heteroskedastic', 'clustered'. Default: 'unadjusted'.
+func CausalPanelOLSFitCovType(v string) Option { return With("cov_type", Str(v)) }
+
+// CausalPanelOLSFitDebiased sets debiased: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one. Default: True.
+func CausalPanelOLSFitDebiased(v bool) Option { return With("debiased", Bool(v)) }
+
+// CausalPanelOLSFitAutoDf sets auto_df: Let the covariance decide whether the effects cost degrees of freedom: they do, unless the one kind of effects is also what the rows are clustered by. False: count_effects decides. Default: True.
+func CausalPanelOLSFitAutoDf(v bool) Option { return With("auto_df", Bool(v)) }
+
+// CausalPanelOLSFitCountEffects sets count_effects: With auto_df = False: whether the effects cost degrees of freedom. Default: True.
+func CausalPanelOLSFitCountEffects(v bool) Option { return With("count_effects", Bool(v)) }
+
+// CausalPanelOLSFitClusterEntity sets cluster_entity: With cov_type = 'clustered': a cluster is an entity. Together with cluster_time: both at once. Not read where clusters is given. Default: False.
+func CausalPanelOLSFitClusterEntity(v bool) Option { return With("cluster_entity", Bool(v)) }
+
+// CausalPanelOLSFitClusterTime sets cluster_time: With cov_type = 'clustered': a cluster is a time. Not read where clusters is given. Default: False.
+func CausalPanelOLSFitClusterTime(v bool) Option { return With("cluster_time", Bool(v)) }
+
+// CausalPanelOLSFitGroupDebias sets group_debias: With clusters: multiply the covariance by G / (G - 1), G their number. Default: False.
+func CausalPanelOLSFitGroupDebias(v bool) Option { return With("group_debias", Bool(v)) }
+
+// Fit, with what the object holds: Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. Its options: CausalPanelOLSFitCovType, CausalPanelOLSFitDebiased, CausalPanelOLSFitAutoDf, CausalPanelOLSFitCountEffects, CausalPanelOLSFitClusterEntity, CausalPanelOLSFitClusterTime, CausalPanelOLSFitGroupDebias.
+func (o CausalPanelOLS) Fit(clustersArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalPanelOLSFit, map[string][]Array{"clusters": {clustersArg}}, opts)
+}
+
+// CausalLinearDML is an object of causal.LinearDML: Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row. Array(name) is an array it holds (params, cov).
+type CausalLinearDML struct{ heldFit }
+
+var metCausalLinearDMLFit = &objectMethod{name: "fit", fn: fnCausalLinearDmlFit, arrays: []heldArray{{"Y", rankAsGiven, false}, {"T", rankAsGiven, false}, {"X", rankAsGiven, false}, {"W", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}, {"groups", rankAsGiven, false}}, values: []string{"model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"}, answers: objCausalLinearDML, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}}
+
+// Fit, with what the object holds: Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. It answers another CausalLinearDML, the changed one: this one stays as it is.
+func (o CausalLinearDML) Fit(yArg Array, tArg Array, xArg Array, wArg Array, sampleWeightArg Array, groupsArg Array, opts ...Option) (CausalLinearDML, error) {
+	h, err := o.like(metCausalLinearDMLFit, map[string][]Array{"Y": {yArg}, "T": {tArg}, "X": {xArg}, "W": {wArg}, "sample_weight": {sampleWeightArg}, "groups": {groupsArg}}, opts)
+	return CausalLinearDML{h}, err
+}
+
+var metCausalLinearDMLEffect = &objectMethod{name: "effect", fn: fnCausalLinearDmlEffect, arrays: []heldArray{{"params", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "T0", "T1", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}}}
+
+// CausalLinearDMLEffectT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalLinearDMLEffectT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalLinearDMLEffectT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalLinearDMLEffectT1(v float64) Option { return With("T1", Float(v)) }
+
+// Effect, with what the object holds: The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. Its options: CausalLinearDMLEffectT0, CausalLinearDMLEffectT1.
+func (o CausalLinearDML) Effect(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalLinearDMLEffect, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalLinearDMLEffectInterval = &objectMethod{name: "effect_interval", fn: fnCausalLinearDmlEffectInterval, arrays: []heldArray{{"params", rankAsGiven, false}, {"cov", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "T0", "T1", "alpha", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}, {"alpha", "alpha", false}}}
+
+// CausalLinearDMLEffectIntervalT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalLinearDMLEffectIntervalT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalLinearDMLEffectIntervalT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalLinearDMLEffectIntervalT1(v float64) Option { return With("T1", Float(v)) }
+
+// CausalLinearDMLEffectIntervalAlpha sets alpha: The interval has the probability 1 - alpha. Default: 0.05.
+func CausalLinearDMLEffectIntervalAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// EffectInterval, with what the object holds: An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha). Returns lower and upper, (m,). They carry gradients to params, cov and X. Its options: CausalLinearDMLEffectIntervalT0, CausalLinearDMLEffectIntervalT1, CausalLinearDMLEffectIntervalAlpha.
+func (o CausalLinearDML) EffectInterval(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalLinearDMLEffectInterval, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalLinearDMLAte = &objectMethod{name: "ate", fn: fnCausalLinearDmlAte, arrays: []heldArray{{"params", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "T0", "T1", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}}}
+
+// CausalLinearDMLAteT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalLinearDMLAteT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalLinearDMLAteT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalLinearDMLAteT1(v float64) Option { return With("T1", Float(v)) }
+
+// Ate, with what the object holds: The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. Its options: CausalLinearDMLAteT0, CausalLinearDMLAteT1.
+func (o CausalLinearDML) Ate(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalLinearDMLAte, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalLinearDMLAteInterval = &objectMethod{name: "ate_interval", fn: fnCausalLinearDmlAteInterval, arrays: []heldArray{{"params", rankAsGiven, false}, {"cov", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "T0", "T1", "alpha", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}, {"alpha", "alpha", false}}}
+
+// CausalLinearDMLAteIntervalT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalLinearDMLAteIntervalT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalLinearDMLAteIntervalT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalLinearDMLAteIntervalT1(v float64) Option { return With("T1", Float(v)) }
+
+// CausalLinearDMLAteIntervalAlpha sets alpha: The interval has the probability 1 - alpha. Default: 0.05.
+func CausalLinearDMLAteIntervalAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// AteInterval, with what the object holds: An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha). Returns lower and upper, with gradients to params, cov and X. Its options: CausalLinearDMLAteIntervalT0, CausalLinearDMLAteIntervalT1, CausalLinearDMLAteIntervalAlpha.
+func (o CausalLinearDML) AteInterval(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalLinearDMLAteInterval, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalLinearDMLConstMarginalEffect = &objectMethod{name: "const_marginal_effect", fn: fnCausalLinearDmlConstMarginalEffect, arrays: []heldArray{{"params", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "device"}}
+
+// ConstMarginalEffect, with what the object holds: The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X.
+func (o CausalLinearDML) ConstMarginalEffect(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalLinearDMLConstMarginalEffect, map[string][]Array{"X": {xArg}}, opts)
+}
+
+// CausalSparseLinearDML is an object of causal.SparseLinearDML: Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients. Array(name) is an array it holds (params).
+type CausalSparseLinearDML struct{ heldFit }
+
+var metCausalSparseLinearDMLFit = &objectMethod{name: "fit", fn: fnCausalSparseLinearDmlFit, arrays: []heldArray{{"Y", rankAsGiven, false}, {"T", rankAsGiven, false}, {"X", rankAsGiven, false}, {"W", rankAsGiven, false}, {"groups", rankAsGiven, false}}, values: []string{"model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"}, answers: objCausalSparseLinearDML, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}}
+
+// Fit, with what the object holds: Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. It answers another CausalSparseLinearDML, the changed one: this one stays as it is.
+func (o CausalSparseLinearDML) Fit(yArg Array, tArg Array, xArg Array, wArg Array, groupsArg Array, opts ...Option) (CausalSparseLinearDML, error) {
+	h, err := o.like(metCausalSparseLinearDMLFit, map[string][]Array{"Y": {yArg}, "T": {tArg}, "X": {xArg}, "W": {wArg}, "groups": {groupsArg}}, opts)
+	return CausalSparseLinearDML{h}, err
+}
+
+var metCausalSparseLinearDMLEffect = &objectMethod{name: "effect", fn: fnCausalLinearDmlEffect, arrays: []heldArray{{"params", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "T0", "T1", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}}}
+
+// CausalSparseLinearDMLEffectT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalSparseLinearDMLEffectT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalSparseLinearDMLEffectT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalSparseLinearDMLEffectT1(v float64) Option { return With("T1", Float(v)) }
+
+// Effect, with what the object holds: The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. Its options: CausalSparseLinearDMLEffectT0, CausalSparseLinearDMLEffectT1.
+func (o CausalSparseLinearDML) Effect(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalSparseLinearDMLEffect, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalSparseLinearDMLAte = &objectMethod{name: "ate", fn: fnCausalLinearDmlAte, arrays: []heldArray{{"params", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "T0", "T1", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}}}
+
+// CausalSparseLinearDMLAteT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalSparseLinearDMLAteT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalSparseLinearDMLAteT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalSparseLinearDMLAteT1(v float64) Option { return With("T1", Float(v)) }
+
+// Ate, with what the object holds: The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. Its options: CausalSparseLinearDMLAteT0, CausalSparseLinearDMLAteT1.
+func (o CausalSparseLinearDML) Ate(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalSparseLinearDMLAte, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalSparseLinearDMLConstMarginalEffect = &objectMethod{name: "const_marginal_effect", fn: fnCausalLinearDmlConstMarginalEffect, arrays: []heldArray{{"params", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"n_treatments", "device"}}
+
+// ConstMarginalEffect, with what the object holds: The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X.
+func (o CausalSparseLinearDML) ConstMarginalEffect(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalSparseLinearDMLConstMarginalEffect, map[string][]Array{"X": {xArg}}, opts)
+}
+
+// CausalCausalForestDML is an object of causal.CausalForestDML: A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row. Array(name) is an array it holds (offsets, feature, threshold, left, moments).
+type CausalCausalForestDML struct{ heldFit }
+
+var metCausalCausalForestDMLFit = &objectMethod{name: "fit", fn: fnCausalCausalForestFit, arrays: []heldArray{{"Y", rankAsGiven, false}, {"T", rankAsGiven, false}, {"X", rankAsGiven, false}, {"W", rankAsGiven, false}, {"sample_weight", rankAsGiven, false}, {"groups", rankAsGiven, false}}, values: []string{"model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "subforest_size", "random_state", "device"}, answers: objCausalCausalForestDML, keeps: []string{"offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"}}
+
+// Fit, with what the object holds: A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. It answers another CausalCausalForestDML, the changed one: this one stays as it is.
+func (o CausalCausalForestDML) Fit(yArg Array, tArg Array, xArg Array, wArg Array, sampleWeightArg Array, groupsArg Array, opts ...Option) (CausalCausalForestDML, error) {
+	h, err := o.like(metCausalCausalForestDMLFit, map[string][]Array{"Y": {yArg}, "T": {tArg}, "X": {xArg}, "W": {wArg}, "sample_weight": {sampleWeightArg}, "groups": {groupsArg}}, opts)
+	return CausalCausalForestDML{h}, err
+}
+
+var metCausalCausalForestDMLEffect = &objectMethod{name: "effect", fn: fnCausalCausalForestEffect, arrays: []heldArray{{"X", rankAsGiven, false}, {"offsets", rankAsGiven, false}, {"feature", rankAsGiven, false}, {"threshold", rankAsGiven, false}, {"left", rankAsGiven, false}, {"moments", rankAsGiven, false}}, values: []string{"fit_intercept", "T0", "T1", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}}}
+
+// CausalCausalForestDMLEffectT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalCausalForestDMLEffectT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalCausalForestDMLEffectT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalCausalForestDMLEffectT1(v float64) Option { return With("T1", Float(v)) }
+
+// Effect, with what the object holds: The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1). Returns (m,), with gradients to moments; X chooses leaves and has none. Its options: CausalCausalForestDMLEffectT0, CausalCausalForestDMLEffectT1.
+func (o CausalCausalForestDML) Effect(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalCausalForestDMLEffect, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalCausalForestDMLEffectInterval = &objectMethod{name: "effect_interval", fn: fnCausalCausalForestEffectInterval, arrays: []heldArray{{"X", rankAsGiven, false}, {"offsets", rankAsGiven, false}, {"feature", rankAsGiven, false}, {"threshold", rankAsGiven, false}, {"left", rankAsGiven, false}, {"moments", rankAsGiven, false}}, values: []string{"subforest_size", "inference", "fit_intercept", "T0", "T1", "alpha", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}, {"alpha", "alpha", false}}}
+
+// CausalCausalForestDMLEffectIntervalT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalCausalForestDMLEffectIntervalT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalCausalForestDMLEffectIntervalT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalCausalForestDMLEffectIntervalT1(v float64) Option { return With("T1", Float(v)) }
+
+// CausalCausalForestDMLEffectIntervalAlpha sets alpha: The interval has the probability 1 - alpha. Default: 0.05.
+func CausalCausalForestDMLEffectIntervalAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// EffectInterval, with what the object holds: An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha). The variance is what the bags differ by beyond what the trees of one bag do, kept above 0 by its mean under the normal law about it. Returns lower and upper, (m,), with gradients to moments where the trees do not all agree. Raises ValueError for a forest without bags. Its options: CausalCausalForestDMLEffectIntervalT0, CausalCausalForestDMLEffectIntervalT1, CausalCausalForestDMLEffectIntervalAlpha.
+func (o CausalCausalForestDML) EffectInterval(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalCausalForestDMLEffectInterval, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalCausalForestDMLAte = &objectMethod{name: "ate", fn: fnCausalCausalForestAte, arrays: []heldArray{{"X", rankAsGiven, false}, {"offsets", rankAsGiven, false}, {"feature", rankAsGiven, false}, {"threshold", rankAsGiven, false}, {"left", rankAsGiven, false}, {"moments", rankAsGiven, false}}, values: []string{"fit_intercept", "T0", "T1", "device"}, own: []ownValue{{"T0", "T0", false}, {"T1", "T1", false}}}
+
+// CausalCausalForestDMLAteT0 sets T0: The treatment the effect is measured from, of every column of T. Default: 0.0.
+func CausalCausalForestDMLAteT0(v float64) Option { return With("T0", Float(v)) }
+
+// CausalCausalForestDMLAteT1 sets T1: The treatment whose effect is asked. Default: 1.0.
+func CausalCausalForestDMLAteT1(v float64) Option { return With("T1", Float(v)) }
+
+// Ate, with what the object holds: The average of causal_forest_effect over the rows of X: econml's CausalForestDML.ate(X, T0, T1). Returns one number, with gradients to moments. Its options: CausalCausalForestDMLAteT0, CausalCausalForestDMLAteT1.
+func (o CausalCausalForestDML) Ate(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalCausalForestDMLAte, map[string][]Array{"X": {xArg}}, opts)
+}
+
+var metCausalCausalForestDMLConstMarginalEffect = &objectMethod{name: "const_marginal_effect", fn: fnCausalCausalForestConstMarginalEffect, arrays: []heldArray{{"X", rankAsGiven, false}, {"offsets", rankAsGiven, false}, {"feature", rankAsGiven, false}, {"threshold", rankAsGiven, false}, {"left", rankAsGiven, false}, {"moments", rankAsGiven, false}}, values: []string{"fit_intercept", "device"}}
+
+// ConstMarginalEffect, with what the object holds: The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments.
+func (o CausalCausalForestDML) ConstMarginalEffect(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metCausalCausalForestDMLConstMarginalEffect, map[string][]Array{"X": {xArg}}, opts)
+}
+
 // CdeCubicSpline is an object of cde.CubicSpline: A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation. Array(name) is an array it holds (X, grid_points).
 type CdeCubicSpline struct{ heldFit }
 
@@ -171703,7 +175233,7 @@ func (o IntegrateOdeSolution) Call(tArg Array, opts ...Option) (Outputs, error) 
 // IntegrateRK45 is an object of integrate.RK45: An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Array(name) is an array it holds (t0, y, t_bound, words, counts, args, t_old, t).
 type IntegrateRK45 struct{ heldFit }
 
-var metIntegrateRK45Step = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"}, answers: objIntegrateRK45, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
+var metIntegrateRK45Step = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"}, answers: objIntegrateRK45, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
 
 // Step, with what the object holds: Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. It answers another IntegrateRK45, the changed one: this one stays as it is.
 func (o IntegrateRK45) Step(opts ...Option) (IntegrateRK45, error) {
@@ -172031,10 +175561,10 @@ func (o IntegrateComplexOde) GetReturnCode(opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateComplexOdeGetReturnCode, nil, opts)
 }
 
-// IntegrateRadau is an object of integrate.Radau: An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Array(name) is an array it holds (t0, y, t_bound, words, counts, args, t_old, t).
+// IntegrateRadau is an object of integrate.Radau: An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Array(name) is an array it holds (t0, y, t_bound, words, counts, args, jac_sparsity, t_old, t).
 type IntegrateRadau struct{ heldFit }
 
-var metIntegrateRadauStep = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, answers: objIntegrateRadau, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
+var metIntegrateRadauStep = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"args", rankAsGiven, false}, {"jac_sparsity", 2, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, answers: objIntegrateRadau, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
 
 // Step, with what the object holds: Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. It answers another IntegrateRadau, the changed one: this one stays as it is.
 func (o IntegrateRadau) Step(opts ...Option) (IntegrateRadau, error) {
@@ -172053,7 +175583,7 @@ func (o IntegrateRadau) DenseOutput(opts ...Option) (IntegrateStiffDenseOutput, 
 // IntegrateLSODA is an object of integrate.LSODA: An integration by LSODA a step at a time, SciPy's LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, ...): the methods and attributes are RK45's. Array(name) is an array it holds (t0, y, t_bound, words, counts, args, t_old, t).
 type IntegrateLSODA struct{ heldFit }
 
-var metIntegrateLSODAStep = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"}, answers: objIntegrateLSODA, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
+var metIntegrateLSODAStep = &objectMethod{name: "step", fn: fnIntegrateOdeStep, arrays: []heldArray{{"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"}, answers: objIntegrateLSODA, keeps: []string{"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, numbers: []string{"status", "nfev", "njev", "nlu", "method"}}
 
 // Step, with what the object holds: Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. It answers another IntegrateLSODA, the changed one: this one stays as it is.
 func (o IntegrateLSODA) Step(opts ...Option) (IntegrateLSODA, error) {
@@ -172072,17 +175602,17 @@ func (o IntegrateLSODA) DenseOutput(opts ...Option) (IntegrateLsodaDenseOutput, 
 // IntegrateDenseOutput is an object of integrate.DenseOutput: The solution inside one step of RK45, RK23 or DOP853, what their dense_output() answers: called with a time or an array of times from t_old to the step's end. Array(name) is an array it holds (t0, y, t_bound, words, counts, t_old, args).
 type IntegrateDenseOutput struct{ heldFit }
 
-var metIntegrateDenseOutputCall = &objectMethod{name: "__call__", fn: fnIntegrateOdeDenseEvaluate, arrays: []heldArray{{"at", rankAsGiven, false}, {"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", rankAsGiven, false}, {"t_old", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"}}
+var metIntegrateDenseOutputCall = &objectMethod{name: "__call__", fn: fnIntegrateOdeDenseEvaluate, arrays: []heldArray{{"at", rankAsGiven, false}, {"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"t_old", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"}}
 
 // Call, with what the object holds: The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here.
 func (o IntegrateDenseOutput) Call(tArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metIntegrateDenseOutputCall, map[string][]Array{"at": {tArg}}, opts)
 }
 
-// IntegrateStiffDenseOutput is an object of integrate.StiffDenseOutput: DenseOutput of a step of Radau or BDF. Array(name) is an array it holds (t0, y, t_bound, words, counts, t_old, args).
+// IntegrateStiffDenseOutput is an object of integrate.StiffDenseOutput: DenseOutput of a step of Radau or BDF. Array(name) is an array it holds (t0, y, t_bound, words, counts, t_old, args, jac_sparsity).
 type IntegrateStiffDenseOutput struct{ heldFit }
 
-var metIntegrateStiffDenseOutputCall = &objectMethod{name: "__call__", fn: fnIntegrateOdeDenseEvaluate, arrays: []heldArray{{"at", rankAsGiven, false}, {"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", rankAsGiven, false}, {"t_old", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}}
+var metIntegrateStiffDenseOutputCall = &objectMethod{name: "__call__", fn: fnIntegrateOdeDenseEvaluate, arrays: []heldArray{{"at", rankAsGiven, false}, {"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"t_old", rankAsGiven, false}, {"args", rankAsGiven, false}, {"jac_sparsity", 2, false}}, values: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}}
 
 // Call, with what the object holds: The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here.
 func (o IntegrateStiffDenseOutput) Call(tArg Array, opts ...Option) (Outputs, error) {
@@ -172092,7 +175622,7 @@ func (o IntegrateStiffDenseOutput) Call(tArg Array, opts ...Option) (Outputs, er
 // IntegrateLsodaDenseOutput is an object of integrate.LsodaDenseOutput: DenseOutput of a step of LSODA. Array(name) is an array it holds (t0, y, t_bound, words, counts, t_old, args).
 type IntegrateLsodaDenseOutput struct{ heldFit }
 
-var metIntegrateLsodaDenseOutputCall = &objectMethod{name: "__call__", fn: fnIntegrateOdeDenseEvaluate, arrays: []heldArray{{"at", rankAsGiven, false}, {"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", rankAsGiven, false}, {"t_old", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"}}
+var metIntegrateLsodaDenseOutputCall = &objectMethod{name: "__call__", fn: fnIntegrateOdeDenseEvaluate, arrays: []heldArray{{"at", rankAsGiven, false}, {"t0", rankAsGiven, false}, {"y", rankAsGiven, false}, {"t_bound", rankAsGiven, false}, {"words", rankAsGiven, false}, {"counts", 2, false}, {"t_old", rankAsGiven, false}, {"args", rankAsGiven, false}}, values: []string{"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"}}
 
 // Call, with what the object holds: The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here.
 func (o IntegrateLsodaDenseOutput) Call(tArg Array, opts ...Option) (Outputs, error) {
@@ -182436,7 +185966,7 @@ func (o SparseLinalgLaplacianNd) Eigenvectors(opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgLaplacianNdEigenvectors, nil, opts)
 }
 
-// SparseLinalgLinearOperator is an object of sparse.linalg.LinearOperator: A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0). Array(name) is an array it holds (operator, args).
+// SparseLinalgLinearOperator is an object of sparse.linalg.LinearOperator: A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, LinearOperator.jacobian(f, x) that of a program's Jacobian at a point, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0). Array(name) is an array it holds (operator, args).
 type SparseLinalgLinearOperator struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its operator.

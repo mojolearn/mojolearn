@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(445379517320375370LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(386686676027939199LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -57,6 +57,12 @@ using JacobianResult = Outputs;
 using HessianResult = Outputs;
 /// Python's GradientCheckResult: the outputs of differentiate.check_gradient by name.
 using GradientCheckResult = Outputs;
+/// Python's PropagateResult: the outputs of differentiate.propagate by name.
+using PropagateResult = Outputs;
+/// Python's SparseJacobianResult: the outputs of differentiate.sparse_jacobian by name.
+using SparseJacobianResult = Outputs;
+/// Python's PrecisionPlan: the outputs of differentiate.precision_plan by name.
+using PrecisionPlan = Outputs;
 /// Python's Mesh: the outputs of fem.create_interval by name.
 using Mesh = Outputs;
 /// Python's FunctionSpace: the outputs of fem.function_space by name.
@@ -65,6 +71,8 @@ using FunctionSpace = Outputs;
 using ClusterNode = Outputs;
 /// Python's OdeResult: the outputs of integrate.solve_ivp by name.
 using OdeResult = Outputs;
+/// Python's SensitivityResult: the outputs of integrate.forward_sensitivity by name.
+using SensitivityResult = Outputs;
 /// Python's CubatureResult: the outputs of integrate.cubature by name.
 using CubatureResult = Outputs;
 /// Python's TanhSinhResult: the outputs of integrate.tanhsinh by name.
@@ -96,6 +104,8 @@ using FindMinimumResult = Outputs;
 using BracketRootResult = Outputs;
 /// Python's BracketMinimumResult: the outputs of optimize.elementwise.bracket_minimum by name.
 using BracketMinimumResult = Outputs;
+/// Python's RobustResult: the outputs of optimize.minimize_robust by name.
+using RobustResult = Outputs;
 /// Python's RootResults: the outputs of optimize.root_scalar by name.
 using RootResults = Outputs;
 /// Python's PortfolioResult: the outputs of portfolio.min_variance by name.
@@ -682,9 +692,9 @@ namespace bayesopt {
 /// How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.
 class qExpectedHypervolumeImprovement : public detail::HeldFit {
 public:
-    /// Holds the arrays as views (they must outlive the object) and, by name, sampler, objective, constraints, num_samples, seed, device; calls the fit once.
+    /// Holds the arrays as views (they must outlive the object) and, by name, sampler, objective, constraints, eta, fat, num_samples, seed, device; calls the fit once.
     explicit qExpectedHypervolumeImprovement(const Input &model, const Input &ref_point, const Input &partitioning, const Input &X_pending = Input(), const Keywords &params = Keywords()) {
-        static const detail::ObjectRow row{"bayesopt.qExpectedHypervolumeImprovement", {"model", "ref_point", "partitioning", "X_pending"}, {"sampler", "objective", "constraints", "num_samples", "seed", "device"}, {"acq_function"}, {}, {"sampler", "objective", "constraints", "num_samples", "seed", "device"}, {"device"}, {}};
+        static const detail::ObjectRow row{"bayesopt.qExpectedHypervolumeImprovement", {"model", "ref_point", "partitioning", "X_pending"}, {"sampler", "objective", "constraints", "eta", "fat", "num_samples", "seed", "device"}, {"acq_function"}, {}, {"sampler", "objective", "constraints", "eta", "fat", "num_samples", "seed", "device"}, {"device"}, {}};
         Arrays arrays;
         arrays.emplace_back("model", model);
         arrays.emplace_back("ref_point", ref_point);
@@ -709,9 +719,9 @@ namespace bayesopt {
 /// How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).
 class qNoisyExpectedHypervolumeImprovement : public detail::HeldFit {
 public:
-    /// Holds the arrays as views (they must outlive the object) and, by name, sampler, objective, constraints, prune_baseline, alpha, cache_pending, cache_root, marginalize_dim, num_samples, seed, device; calls the fit once.
+    /// Holds the arrays as views (they must outlive the object) and, by name, sampler, objective, constraints, eta, fat, prune_baseline, alpha, cache_pending, max_iep, incremental_nehvi, cache_root, marginalize_dim, num_samples, seed, device; calls the fit once.
     explicit qNoisyExpectedHypervolumeImprovement(const Input &model, const Input &ref_point, const Input &X_baseline, const Input &X_pending = Input(), const Keywords &params = Keywords()) {
-        static const detail::ObjectRow row{"bayesopt.qNoisyExpectedHypervolumeImprovement", {"model", "ref_point", "X_baseline", "X_pending"}, {"sampler", "objective", "constraints", "prune_baseline", "alpha", "cache_pending", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, {"acq_function"}, {}, {"sampler", "objective", "constraints", "prune_baseline", "alpha", "cache_pending", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, {"device"}, {}};
+        static const detail::ObjectRow row{"bayesopt.qNoisyExpectedHypervolumeImprovement", {"model", "ref_point", "X_baseline", "X_pending"}, {"sampler", "objective", "constraints", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, {"acq_function"}, {}, {"sampler", "objective", "constraints", "eta", "fat", "prune_baseline", "alpha", "cache_pending", "max_iep", "incremental_nehvi", "cache_root", "marginalize_dim", "num_samples", "seed", "device"}, {"device"}, {}};
         Arrays arrays;
         arrays.emplace_back("model", model);
         arrays.emplace_back("ref_point", ref_point);
@@ -736,9 +746,9 @@ namespace bayesopt {
 /// The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.
 class qNParEGO : public detail::HeldFit {
 public:
-    /// Holds the arrays as views (they must outlive the object) and, by name, sampler, objective, eta, fat, prune_baseline, alpha, num_samples, seed, device; calls the fit once.
+    /// Holds the arrays as views (they must outlive the object) and, by name, sampler, objective, eta, fat, prune_baseline, cache_root, incremental, alpha, num_samples, seed, device; calls the fit once.
     explicit qNParEGO(const Input &model, const Input &X_baseline, const Input &scalarization_weights = Input(), const Input &constraints = Input(), const Input &X_pending = Input(), const Keywords &params = Keywords()) {
-        static const detail::ObjectRow row{"bayesopt.qNParEGO", {"model", "X_baseline", "scalarization_weights", "constraints", "X_pending"}, {"sampler", "objective", "eta", "fat", "prune_baseline", "alpha", "num_samples", "seed", "device"}, {"acq_function"}, {}, {"sampler", "objective", "eta", "fat", "prune_baseline", "alpha", "num_samples", "seed", "device"}, {"device"}, {}};
+        static const detail::ObjectRow row{"bayesopt.qNParEGO", {"model", "X_baseline", "scalarization_weights", "constraints", "X_pending"}, {"sampler", "objective", "eta", "fat", "prune_baseline", "cache_root", "incremental", "alpha", "num_samples", "seed", "device"}, {"acq_function"}, {}, {"sampler", "objective", "eta", "fat", "prune_baseline", "cache_root", "incremental", "alpha", "num_samples", "seed", "device"}, {"device"}, {}};
         Arrays arrays;
         arrays.emplace_back("model", model);
         arrays.emplace_back("X_baseline", X_baseline);
@@ -776,6 +786,163 @@ protected:
 };
 
 } // namespace bayesopt
+
+namespace causal {
+
+/// Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results. Example: IV2SLS([1, 2, 3, 6], [1, 1, 1, 1], [0, 1, 1, 2], [0, 0, 1, 1]).fit().params is [0, 3].
+class IV2SLS : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, fuller, kappa, device.
+    explicit IV2SLS(const Input &dependent, const Input &exog = Input(), const Input &endog = Input(), const Input &instruments = Input(), const Input &weights = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"causal.IV2SLS", {}, {}, {}, {}, {"fuller", "kappa", "device"}, {"dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("dependent", dependent);
+        if (exog.present()) arrays.emplace_back("exog", exog);
+        if (endog.present()) arrays.emplace_back("endog", endog);
+        if (instruments.present()) arrays.emplace_back("instruments", instruments);
+        if (weights.present()) arrays.emplace_back("weights", weights);
+        take(row, arrays, params);
+    }
+    Outputs fit(const Input &clusters, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"IV2SLS.fit", {"dependent", "exog", "endog", "instruments", "weights", "clusters"}, {"fuller", "kappa", "cov_type", "debiased", "group_debias", "device"}, {{"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"group_debias", "group_debias", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.iv2sls_fit"); return call(method, table, Arrays{{"clusters", clusters}}, params); }  ///< Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. With what the object holds, its own cov_type, debiased, group_debias by name.
+    static IV2SLS made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { IV2SLS made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit IV2SLS(detail::Unmade) {}
+};
+
+} // namespace causal
+
+namespace causal {
+
+/// Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's.
+class IVLIML : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, fuller, kappa, device.
+    explicit IVLIML(const Input &dependent, const Input &exog = Input(), const Input &endog = Input(), const Input &instruments = Input(), const Input &weights = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"causal.IVLIML", {}, {}, {}, {}, {"fuller", "kappa", "device"}, {"dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("dependent", dependent);
+        if (exog.present()) arrays.emplace_back("exog", exog);
+        if (endog.present()) arrays.emplace_back("endog", endog);
+        if (instruments.present()) arrays.emplace_back("instruments", instruments);
+        if (weights.present()) arrays.emplace_back("weights", weights);
+        take(row, arrays, params);
+    }
+    Outputs fit(const Input &clusters, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"IVLIML.fit", {"dependent", "exog", "endog", "instruments", "weights", "clusters"}, {"fuller", "kappa", "cov_type", "debiased", "group_debias", "device"}, {{"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"group_debias", "group_debias", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.ivliml_fit"); return call(method, table, Arrays{{"clusters", clusters}}, params); }  ///< Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. With what the object holds, its own cov_type, debiased, group_debias by name.
+    static IVLIML made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { IVLIML made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit IVLIML(detail::Unmade) {}
+};
+
+} // namespace causal
+
+namespace causal {
+
+/// Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's.
+class IVGMM : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, weight_type, device.
+    explicit IVGMM(const Input &dependent, const Input &exog = Input(), const Input &endog = Input(), const Input &instruments = Input(), const Input &weights = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"causal.IVGMM", {}, {}, {}, {}, {"weight_type", "device"}, {"dependent", "exog", "endog", "instruments", "weights", "weight_type", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("dependent", dependent);
+        if (exog.present()) arrays.emplace_back("exog", exog);
+        if (endog.present()) arrays.emplace_back("endog", endog);
+        if (instruments.present()) arrays.emplace_back("instruments", instruments);
+        if (weights.present()) arrays.emplace_back("weights", weights);
+        take(row, arrays, params);
+    }
+    Outputs fit(const Input &clusters, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"IVGMM.fit", {"dependent", "exog", "endog", "instruments", "weights", "clusters"}, {"weight_type", "iter_limit", "tol", "cov_type", "debiased", "group_debias", "device"}, {{"iter_limit", "iter_limit", false}, {"tol", "tol", false}, {"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"group_debias", "group_debias", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.ivgmm_fit"); return call(method, table, Arrays{{"clusters", clusters}}, params); }  ///< Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. With what the object holds, its own iter_limit, tol, cov_type, debiased, group_debias by name.
+    static IVGMM made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { IVGMM made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit IVGMM(detail::Unmade) {}
+};
+
+} // namespace causal
+
+namespace causal {
+
+/// Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results. Example: PanelOLS([1, 2, 5, 9, 2, 3], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1], entity_effects=True, time_effects=True).fit().params is [3].
+class PanelOLS : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, entity_effects, time_effects, device.
+    explicit PanelOLS(const Input &dependent, const Input &exog, const Input &entity = Input(), const Input &time = Input(), const Input &weights = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"causal.PanelOLS", {}, {}, {}, {}, {"entity_effects", "time_effects", "device"}, {"dependent", "exog", "entity", "time", "weights", "entity_effects", "time_effects", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("dependent", dependent);
+        arrays.emplace_back("exog", exog);
+        if (entity.present()) arrays.emplace_back("entity", entity);
+        if (time.present()) arrays.emplace_back("time", time);
+        if (weights.present()) arrays.emplace_back("weights", weights);
+        take(row, arrays, params);
+    }
+    Outputs fit(const Input &clusters, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"PanelOLS.fit", {"dependent", "exog", "entity", "time", "weights", "clusters"}, {"entity_effects", "time_effects", "cov_type", "debiased", "auto_df", "count_effects", "cluster_entity", "cluster_time", "group_debias", "device"}, {{"cov_type", "cov_type", false}, {"debiased", "debiased", false}, {"auto_df", "auto_df", false}, {"count_effects", "count_effects", false}, {"cluster_entity", "cluster_entity", false}, {"cluster_time", "cluster_time", false}, {"group_debias", "group_debias", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.panel_ols_fit"); return call(method, table, Arrays{{"clusters", clusters}}, params); }  ///< Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. With what the object holds, its own cov_type, debiased, auto_df, count_effects, cluster_entity, cluster_time, group_debias by name.
+    static PanelOLS made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { PanelOLS made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit PanelOLS(detail::Unmade) {}
+};
+
+} // namespace causal
+
+namespace causal {
+
+/// Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
+class LinearDML : public detail::HeldFit {
+public:
+    explicit LinearDML(const Keywords &params = Keywords()) { static const detail::ObjectRow row{"causal.LinearDML", {}, {"device"}, {"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, {"n_treatments"}, {"model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"}, {"model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("causal.dml_new"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, model_y, model_t, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, cov_type, device; calls the fit once.
+    LinearDML fit(const Input &Y, const Input &T, const Input &X, const Input &W, const Input &sample_weight, const Input &groups) const { static const detail::ObjectMethod method{"LinearDML.fit", {"Y", "T", "X", "W", "sample_weight", "groups"}, {"model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"}, {}, {"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, {"n_treatments"}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_fit"); LinearDML made(*this); made.become(method, table, Arrays{{"Y", Y}, {"T", T}, {"X", X}, {"W", W}, {"sample_weight", sample_weight}, {"groups", groups}}, Keywords()); return made; }  ///< Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds: the changed object, this one stays as it is.
+    AnyArray effect(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"LinearDML.effect", {"params", "X"}, {"n_treatments", "T0", "T1", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_effect"); return call(method, table, Arrays{{"X", X}}, params).take(0); }  ///< The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. With what the object holds, its own T0, T1 by name.
+    Outputs effect_interval(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"LinearDML.effect_interval", {"params", "cov", "X"}, {"n_treatments", "T0", "T1", "alpha", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}, {"alpha", "alpha", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_effect_interval"); return call(method, table, Arrays{{"X", X}}, params); }  ///< An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha). Returns lower and upper, (m,). They carry gradients to params, cov and X. With what the object holds, its own T0, T1, alpha by name.
+    AnyArray ate(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"LinearDML.ate", {"params", "X"}, {"n_treatments", "T0", "T1", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_ate"); return call(method, table, Arrays{{"X", X}}, params).take(0); }  ///< The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds, its own T0, T1 by name.
+    Outputs ate_interval(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"LinearDML.ate_interval", {"params", "cov", "X"}, {"n_treatments", "T0", "T1", "alpha", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}, {"alpha", "alpha", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_ate_interval"); return call(method, table, Arrays{{"X", X}}, params); }  ///< An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha). Returns lower and upper, with gradients to params, cov and X. With what the object holds, its own T0, T1, alpha by name.
+    AnyArray const_marginal_effect(const Input &X) const { static const detail::ObjectMethod method{"LinearDML.const_marginal_effect", {"params", "X"}, {"n_treatments", "device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_const_marginal_effect"); return call(method, table, Arrays{{"X", X}}, Keywords()).take(0); }  ///< The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds.
+    static LinearDML made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { LinearDML made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit LinearDML(detail::Unmade) {}
+};
+
+} // namespace causal
+
+namespace causal {
+
+/// Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
+class SparseLinearDML : public detail::HeldFit {
+public:
+    explicit SparseLinearDML(const Keywords &params = Keywords()) { static const detail::ObjectRow row{"causal.SparseLinearDML", {}, {"device"}, {"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, {"n_treatments"}, {"model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"}, {"model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("causal.dml_new"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, model_y, model_t, alpha, alpha_cov, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, device; calls the fit once.
+    SparseLinearDML fit(const Input &Y, const Input &T, const Input &X, const Input &W, const Input &groups) const { static const detail::ObjectMethod method{"SparseLinearDML.fit", {"Y", "T", "X", "W", "groups"}, {"model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"}, {}, {"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, {"n_treatments"}, {}, {}, {}}; static const detail::FunctionTable table("causal.sparse_linear_dml_fit"); SparseLinearDML made(*this); made.become(method, table, Arrays{{"Y", Y}, {"T", T}, {"X", X}, {"W", W}, {"groups", groups}}, Keywords()); return made; }  ///< Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds: the changed object, this one stays as it is.
+    AnyArray effect(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"SparseLinearDML.effect", {"params", "X"}, {"n_treatments", "T0", "T1", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_effect"); return call(method, table, Arrays{{"X", X}}, params).take(0); }  ///< The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. With what the object holds, its own T0, T1 by name.
+    AnyArray ate(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"SparseLinearDML.ate", {"params", "X"}, {"n_treatments", "T0", "T1", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_ate"); return call(method, table, Arrays{{"X", X}}, params).take(0); }  ///< The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds, its own T0, T1 by name.
+    AnyArray const_marginal_effect(const Input &X) const { static const detail::ObjectMethod method{"SparseLinearDML.const_marginal_effect", {"params", "X"}, {"n_treatments", "device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.linear_dml_const_marginal_effect"); return call(method, table, Arrays{{"X", X}}, Keywords()).take(0); }  ///< The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds.
+    static SparseLinearDML made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { SparseLinearDML made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit SparseLinearDML(detail::Unmade) {}
+};
+
+} // namespace causal
+
+namespace causal {
+
+/// A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
+class CausalForestDML : public detail::HeldFit {
+public:
+    explicit CausalForestDML(const Keywords &params = Keywords()) { static const detail::ObjectRow row{"causal.CausalForestDML", {}, {"device"}, {"offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"}, {}, {"model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "fit_intercept", "subforest_size", "random_state", "device"}, {"model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "fit_intercept", "subforest_size", "random_state", "device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("causal.dml_new"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, model_y, model_t, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, max_samples, honest, inference, fit_intercept, subforest_size, random_state, device; calls the fit once.
+    CausalForestDML fit(const Input &Y, const Input &T, const Input &X, const Input &W, const Input &sample_weight, const Input &groups) const { static const detail::ObjectMethod method{"CausalForestDML.fit", {"Y", "T", "X", "W", "sample_weight", "groups"}, {"model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "subforest_size", "random_state", "device"}, {}, {"offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.causal_forest_fit"); CausalForestDML made(*this); made.become(method, table, Arrays{{"Y", Y}, {"T", T}, {"X", X}, {"W", W}, {"sample_weight", sample_weight}, {"groups", groups}}, Keywords()); return made; }  ///< A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. With what the object holds: the changed object, this one stays as it is.
+    AnyArray effect(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"CausalForestDML.effect", {"X", "offsets", "feature", "threshold", "left", "moments"}, {"fit_intercept", "T0", "T1", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.causal_forest_effect"); return call(method, table, Arrays{{"X", X}}, params).take(0); }  ///< The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1). Returns (m,), with gradients to moments; X chooses leaves and has none. With what the object holds, its own T0, T1 by name.
+    Outputs effect_interval(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"CausalForestDML.effect_interval", {"X", "offsets", "feature", "threshold", "left", "moments"}, {"subforest_size", "inference", "fit_intercept", "T0", "T1", "alpha", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}, {"alpha", "alpha", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.causal_forest_effect_interval"); return call(method, table, Arrays{{"X", X}}, params); }  ///< An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha). The variance is what the bags differ by beyond what the trees of one bag do, kept above 0 by its mean under the normal law about it. Returns lower and upper, (m,), with gradients to moments where the trees do not all agree. Raises ValueError for a forest without bags. With what the object holds, its own T0, T1, alpha by name.
+    AnyArray ate(const Input &X, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"CausalForestDML.ate", {"X", "offsets", "feature", "threshold", "left", "moments"}, {"fit_intercept", "T0", "T1", "device"}, {{"T0", "T0", false}, {"T1", "T1", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.causal_forest_ate"); return call(method, table, Arrays{{"X", X}}, params).take(0); }  ///< The average of causal_forest_effect over the rows of X: econml's CausalForestDML.ate(X, T0, T1). Returns one number, with gradients to moments. With what the object holds, its own T0, T1 by name.
+    AnyArray const_marginal_effect(const Input &X) const { static const detail::ObjectMethod method{"CausalForestDML.const_marginal_effect", {"X", "offsets", "feature", "threshold", "left", "moments"}, {"fit_intercept", "device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("causal.causal_forest_const_marginal_effect"); return call(method, table, Arrays{{"X", X}}, Keywords()).take(0); }  ///< The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. With what the object holds.
+    static CausalForestDML made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { CausalForestDML made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit CausalForestDML(detail::Unmade) {}
+};
+
+} // namespace causal
 
 namespace cde {
 
@@ -1378,19 +1545,20 @@ class StiffDenseOutput;
 /// An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations.
 class Radau : public detail::HeldFit {
 public:
-    /// Holds the arrays as views (they must outlive the object) and, by name, fun, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, numeric_mode, device; calls the fit once.
-    explicit Radau(const Input &t0, const Input &y0, const Input &t_bound, const Input &args = Input(), const Keywords &params = Keywords()) {
-        static const detail::ObjectRow row{"integrate.Radau", {"t0", "y0", "t_bound", "args"}, {"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, {"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, {"status", "nfev", "njev", "nlu", "method"}, {"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, {"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"}, {}};
+    /// Holds the arrays as views (they must outlive the object) and, by name, fun, max_step, rtol, atol, jac, vectorized, first_step, numeric_mode, device; calls the fit once.
+    explicit Radau(const Input &t0, const Input &y0, const Input &t_bound, const Input &jac_sparsity = Input(), const Input &args = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"integrate.Radau", {"t0", "y0", "t_bound", "jac_sparsity", "args"}, {"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, {"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, {"status", "nfev", "njev", "nlu", "method"}, {"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, {"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"}, {}};
         Arrays arrays;
         arrays.emplace_back("t0", t0);
         arrays.emplace_back("y0", y0);
         arrays.emplace_back("t_bound", t_bound);
+        if (jac_sparsity.present()) arrays.emplace_back("jac_sparsity", jac_sparsity);
         if (args.present()) arrays.emplace_back("args", args);
         take(row, arrays, params);
         static const detail::FunctionTable table("integrate.radau_start");
         fit(row, table, arrays);
     }
-    Radau step() const { static const detail::ObjectMethod method{"Radau.step", {"t0", "y", "t_bound", "words", "counts", "args"}, {"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, {}, {"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, {"status", "nfev", "njev", "nlu", "method"}, {}, {}, {}}; static const detail::FunctionTable table("integrate.ode_step"); Radau made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is.
+    Radau step() const { static const detail::ObjectMethod method{"Radau.step", {"t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"}, {"fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, {}, {"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, {"status", "nfev", "njev", "nlu", "method"}, {}, {}, {}}; static const detail::FunctionTable table("integrate.ode_step"); Radau made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number. With what the object holds: the changed object, this one stays as it is.
     StiffDenseOutput dense_output() const;  ///< The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds.
     static Radau made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { Radau made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
 
@@ -1405,13 +1573,14 @@ namespace integrate {
 /// Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF.
 class BDF : public Radau {
 public:
-    /// Holds the arrays as views (they must outlive the object) and, by name, fun, max_step, rtol, atol, jac, jac_sparsity, vectorized, first_step, numeric_mode, device; calls the fit once.
-    explicit BDF(const Input &t0, const Input &y0, const Input &t_bound, const Input &args = Input(), const Keywords &params = Keywords()) : Radau(detail::Unmade()) {
-        static const detail::ObjectRow row{"integrate.BDF", {"t0", "y0", "t_bound", "args"}, {"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, {"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, {"status", "nfev", "njev", "nlu", "method"}, {"fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"}, {"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"}, {}};
+    /// Holds the arrays as views (they must outlive the object) and, by name, fun, max_step, rtol, atol, jac, vectorized, first_step, numeric_mode, device; calls the fit once.
+    explicit BDF(const Input &t0, const Input &y0, const Input &t_bound, const Input &jac_sparsity = Input(), const Input &args = Input(), const Keywords &params = Keywords()) : Radau(detail::Unmade()) {
+        static const detail::ObjectRow row{"integrate.BDF", {"t0", "y0", "t_bound", "jac_sparsity", "args"}, {"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, {"t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"}, {"status", "nfev", "njev", "nlu", "method"}, {"fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"}, {"fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "first_step", "args", "numeric_mode", "device"}, {}};
         Arrays arrays;
         arrays.emplace_back("t0", t0);
         arrays.emplace_back("y0", y0);
         arrays.emplace_back("t_bound", t_bound);
+        if (jac_sparsity.present()) arrays.emplace_back("jac_sparsity", jac_sparsity);
         if (args.present()) arrays.emplace_back("args", args);
         take(row, arrays, params);
         static const detail::FunctionTable table("integrate.bdf_start");
@@ -1482,8 +1651,8 @@ namespace integrate {
 class StiffDenseOutput : public detail::HeldFit {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, fun, method, max_step, rtol, atol, first_step, jac, numeric_mode, device.
-    explicit StiffDenseOutput(const Input &t0, const Input &y, const Input &t_bound, const Input &words, const Input &counts, const Input &t_old, const Input &args = Input(), const Keywords &params = Keywords()) {
-        static const detail::ObjectRow row{"integrate.StiffDenseOutput", {}, {}, {}, {}, {"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, {"fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "numeric_mode", "device"}, {}};
+    explicit StiffDenseOutput(const Input &t0, const Input &y, const Input &t_bound, const Input &words, const Input &counts, const Input &t_old, const Input &args = Input(), const Input &jac_sparsity = Input(), const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"integrate.StiffDenseOutput", {}, {}, {}, {}, {"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, {"fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "numeric_mode", "device"}, {}};
         Arrays arrays;
         arrays.emplace_back("t0", t0);
         arrays.emplace_back("y", y);
@@ -1492,9 +1661,10 @@ public:
         arrays.emplace_back("counts", counts);
         arrays.emplace_back("t_old", t_old);
         if (args.present()) arrays.emplace_back("args", args);
+        if (jac_sparsity.present()) arrays.emplace_back("jac_sparsity", jac_sparsity);
         take(row, arrays, params);
     }
-    AnyArray operator()(const Input &t) const { static const detail::ObjectMethod method{"StiffDenseOutput.__call__", {"at", "t0", "y", "t_bound", "words", "counts", "t_old", "args"}, {"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("integrate.ode_dense_evaluate"); return call(method, table, Arrays{{"at", t}}, Keywords()).take(0); }  ///< The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds.
+    AnyArray operator()(const Input &t) const { static const detail::ObjectMethod method{"StiffDenseOutput.__call__", {"at", "t0", "y", "t_bound", "words", "counts", "t_old", "args", "jac_sparsity"}, {"fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("integrate.ode_dense_evaluate"); return call(method, table, Arrays{{"at", t}}, Keywords()).take(0); }  ///< The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here. With what the object holds.
     static StiffDenseOutput made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { StiffDenseOutput made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
 
 protected:
@@ -3084,7 +3254,7 @@ namespace sindy {
 /// A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
 class WeakPDELibrary : public FeatureLibrary {
 public:
-    explicit WeakPDELibrary(const Input &function_library = Input(), const Input &spatiotemporal_grid = Input(), const Keywords &params = Keywords()) : FeatureLibrary(detail::Unmade()) { static const detail::ObjectRow row{"sindy.WeakPDELibrary", {"function_library", "spatiotemporal_grid"}, {"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"}, {"feature_library"}, {}, {"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"}, {"device"}, {}}; Arrays arrays; if (function_library.present()) arrays.emplace_back("function_library", function_library); if (spatiotemporal_grid.present()) arrays.emplace_back("spatiotemporal_grid", spatiotemporal_grid); take(row, arrays, params); static const detail::FunctionTable table("sindy.weak_pde_library"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, derivative_order, include_bias, include_interaction, K, H_xt, p, random_state, device; calls the fit once.
+    explicit WeakPDELibrary(const Input &function_library = Input(), const Input &spatiotemporal_grid = Input(), const Keywords &params = Keywords()) : FeatureLibrary(detail::Unmade()) { static const detail::ObjectRow row{"sindy.WeakPDELibrary", {"function_library", "spatiotemporal_grid"}, {"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "num_pts_per_domain", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "random_state", "device"}, {"feature_library"}, {}, {"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "num_pts_per_domain", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "random_state", "device"}, {"device"}, {}}; Arrays arrays; if (function_library.present()) arrays.emplace_back("function_library", function_library); if (spatiotemporal_grid.present()) arrays.emplace_back("spatiotemporal_grid", spatiotemporal_grid); take(row, arrays, params); static const detail::FunctionTable table("sindy.weak_pde_library"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, derivative_order, include_bias, include_interaction, K, H_xt, p, num_pts_per_domain, implicit_terms, multiindices, differentiation_method, diff_kwargs, is_uniform, periodic, random_state, device; calls the fit once.
 };
 
 } // namespace sindy
@@ -3183,10 +3353,10 @@ public:
 
 namespace sindy {
 
-/// SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments.
+/// SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d).
 class ConstrainedSR3 : public SparseOptimizer {
 public:
-    explicit ConstrainedSR3(const Input &constraint_lhs, const Input &constraint_rhs, const Keywords &params = Keywords()) : SparseOptimizer(detail::Unmade()) { static const detail::ObjectRow row{"sindy.ConstrainedSR3", {"constraint_lhs", "constraint_rhs"}, {"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "device"}, {"optimizer"}, {}, {"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "device"}, {"device"}, {}}; Arrays arrays; arrays.emplace_back("constraint_lhs", constraint_lhs); arrays.emplace_back("constraint_rhs", constraint_rhs); take(row, arrays, params); static const detail::FunctionTable table("sindy.constrained_sr3"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, constraint_order, inequality_constraints, device; calls the fit once.
+    explicit ConstrainedSR3(const Input &constraint_lhs = Input(), const Input &constraint_rhs = Input(), const Keywords &params = Keywords()) : SparseOptimizer(detail::Unmade()) { static const detail::ObjectRow row{"sindy.ConstrainedSR3", {"constraint_lhs", "constraint_rhs"}, {"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "trimming_fraction", "trimming_step_size", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "equality_constraints", "inequality_constraints", "constraint_separation_index", "verbose", "verbose_cvxpy", "unbias", "device"}, {"optimizer"}, {}, {"reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "trimming_fraction", "trimming_step_size", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "equality_constraints", "inequality_constraints", "constraint_separation_index", "verbose", "verbose_cvxpy", "unbias", "device"}, {"device"}, {}}; Arrays arrays; if (constraint_lhs.present()) arrays.emplace_back("constraint_lhs", constraint_lhs); if (constraint_rhs.present()) arrays.emplace_back("constraint_rhs", constraint_rhs); take(row, arrays, params); static const detail::FunctionTable table("sindy.constrained_sr3"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, trimming_fraction, trimming_step_size, constraint_order, normalize_columns, copy_X, initial_guess, equality_constraints, inequality_constraints, constraint_separation_index, verbose, verbose_cvxpy, unbias, device; calls the fit once.
 };
 
 } // namespace sindy
@@ -3216,7 +3386,7 @@ namespace sindy {
 /// The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01).
 class MIOSR : public SparseOptimizer {
 public:
-    explicit MIOSR(const Input &group_sparsity = Input(), const Keywords &params = Keywords()) : SparseOptimizer(detail::Unmade()) { static const detail::ObjectRow row{"sindy.MIOSR", {"group_sparsity"}, {"target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"}, {"optimizer"}, {}, {"target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"}, {"device"}, {}}; Arrays arrays; if (group_sparsity.present()) arrays.emplace_back("group_sparsity", group_sparsity); take(row, arrays, params); static const detail::FunctionTable table("sindy.miosr"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, target_sparsity, alpha, normalize_columns, max_nodes, device; calls the fit once.
+    explicit MIOSR(const Input &group_sparsity = Input(), const Keywords &params = Keywords()) : SparseOptimizer(detail::Unmade()) { static const detail::ObjectRow row{"sindy.MIOSR", {"group_sparsity"}, {"target_sparsity", "alpha", "regression_timeout", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "verbose", "unbias", "max_nodes", "device"}, {"optimizer"}, {}, {"target_sparsity", "alpha", "regression_timeout", "constraint_lhs", "constraint_rhs", "constraint_order", "normalize_columns", "copy_X", "initial_guess", "verbose", "unbias", "max_nodes", "device"}, {"device"}, {}}; Arrays arrays; if (group_sparsity.present()) arrays.emplace_back("group_sparsity", group_sparsity); take(row, arrays, params); static const detail::FunctionTable table("sindy.miosr"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, target_sparsity, alpha, regression_timeout, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, verbose, unbias, max_nodes, device; calls the fit once.
 };
 
 } // namespace sindy
@@ -4391,7 +4561,7 @@ protected:
 namespace sparse {
 namespace linalg {
 
-/// A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).
+/// A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, LinearOperator.jacobian(f, x) that of a program's Jacobian at a point, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).
 class LinearOperator : public detail::HeldFit {
 public:
     explicit LinearOperator(const Input &args = Input(), const Keywords &params = Keywords()) { static const detail::ObjectRow row{"sparse.linalg.LinearOperator", {"args"}, {"shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"}, {"operator", "shape"}, {}, {"shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"}, {"args", "device"}, {}}; Arrays arrays; if (args.present()) arrays.emplace_back("args", args); take(row, arrays, params); static const detail::FunctionTable table("sparse.linalg.linear_operator"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, shape, matvec, rmatvec, matmat, dtype, rmatmat, device; calls the fit once.
@@ -7972,7 +8142,7 @@ inline AnyArray choose_arms_vjp(const Input &expected_rewards, const Input &grad
 /// The parameters of estimate_policy_value (Python's names); a field left unset is not sent: the core's default applies.
 struct estimate_policy_value_params {
     std::optional<Value> estimator;  ///< str, default 'ips': 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is.
-    std::optional<Value> lambda_;  ///< float or None, default None: The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound.
+    std::optional<Value> lambda_;  ///< float or None, default None: The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<estimate_policy_value_params>(*this, false, {{"estimator", &estimate_policy_value_params::estimator}, {"lambda_", &estimate_policy_value_params::lambda_}, {"device", &estimate_policy_value_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -7992,7 +8162,7 @@ inline Outputs estimate_policy_value(const Input &reward, const Input &action, c
 /// The parameters of estimate_policy_value_vjp (Python's names); a field left unset is not sent: the core's default applies.
 struct estimate_policy_value_vjp_params {
     std::optional<Value> estimator;  ///< str, default 'ips': 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is.
-    std::optional<Value> lambda_;  ///< float or None, default None: The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound.
+    std::optional<Value> lambda_;  ///< float or None, default None: The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<estimate_policy_value_vjp_params>(*this, false, {{"estimator", &estimate_policy_value_vjp_params::estimator}, {"lambda_", &estimate_policy_value_vjp_params::lambda_}, {"device", &estimate_policy_value_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -8462,7 +8632,7 @@ struct add_covariate_to_timeline_params {
     std::optional<Value> cumulative_sum;  ///< bool, default False: The covariates are the running sums of the changes (0 before the first).
     std::optional<Value> cumulative_sum_prefix;  ///< str, default 'cumsum_': Fixed: it renames lifelines' cumulative columns; the columns here are positions, so it changes nothing.
     std::optional<Value> delay;  ///< float, default 0.0: Each change takes effect this long after its time.
-    std::optional<Value> cv_cols;  ///< array, default None: The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> cv_cols;  ///< array, default None: The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<add_covariate_to_timeline_params>(*this, false, {{"id_col", &add_covariate_to_timeline_params::id_col}, {"event_col", &add_covariate_to_timeline_params::event_col}, {"start_col", &add_covariate_to_timeline_params::start_col}, {"stop_col", &add_covariate_to_timeline_params::stop_col}, {"add_enum", &add_covariate_to_timeline_params::add_enum}, {"overwrite", &add_covariate_to_timeline_params::overwrite}, {"cumulative_sum", &add_covariate_to_timeline_params::cumulative_sum}, {"cumulative_sum_prefix", &add_covariate_to_timeline_params::cumulative_sum_prefix}, {"delay", &add_covariate_to_timeline_params::delay}, {"cv_cols", &add_covariate_to_timeline_params::cv_cols}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
@@ -8575,8 +8745,8 @@ struct cox_elastic_net_path_params {
 /// - X: Covariates of each subject (genes, ...).
 /// - durations: Time of the event or of censoring of each subject.
 /// - event_observed: 1 when the event was observed, 0 when censored; None: every event observed.
-/// - alphas: The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max.
-/// - penalty_factor: Each covariate's multiplier of alpha (0: unpenalized); None: all 1.
+/// - alphas: The penalty strengths to fit, in this order (warm-started from each other); None: the grid from alpha_max. Read on the host.
+/// - penalty_factor: Each covariate's multiplier of alpha (0: unpenalized), read on the host; None: all 1.
 /// - weights: Positive weight of each subject.
 /// - strata: Stratum label of each subject (a baseline per stratum).
 /// - entry: Left truncation: each subject is at risk on (entry, duration].
@@ -8883,6 +9053,238 @@ struct qini_auc_score_params {
 /// Outputs:
 /// - score: The normalized area; an infinity or NaN when the perfect curve's area equals the baseline's (treated and control response rates equal), as scikit-uplift divides there.
 inline double qini_auc_score(const Input &y_true, const Input &uplift, const Input &treatment, const qini_auc_score_params &params = qini_auc_score_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.qini_auc_score"); return table.run({"y_true", "uplift", "treatment"}, {y_true, uplift, treatment}, detail::with(params.pack(), keywords)).scalar(std::size_t{0}); }
+
+/// The parameters of did_2x2 (Python's names); a field left unset is not sent: the core's default applies.
+struct did_2x2_params {
+    std::optional<Value> cov_type;  ///< str, default 'robust': The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other.
+    std::optional<Value> debiased;  ///< bool, default False: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one.
+    std::optional<Value> group_debias;  ///< bool, default False: With clusters: multiply the covariance by G / (G - 1), G their number.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<did_2x2_params>(*this, false, {{"cov_type", &did_2x2_params::cov_type}, {"debiased", &did_2x2_params::debiased}, {"group_debias", &did_2x2_params::group_debias}, {"device", &did_2x2_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The two by two difference in differences: how much more y changed from before to after in the treated group than in the other, as the coefficient of treated times post in the least squares of y on a constant, treated, post and their product, with further columns where exog is given. Returns att, its std_error and two-sided pvalue, params (constant, treated, post, treated times post, then exog's), cov, resids and df_resid. att and params carry gradients to y and exog. Raises ValueError for a mark that is not 0 or 1, or a group without rows before or after. Raises ValueError for four rows or fewer. Example: y = [0, 2, 2, 3, 7], treated = [0, 0, 0, 1, 1] and post = [0, 0, 1, 0, 1] has att (7 - 3) - (2 - 1) = 3.
+/// Python: did_2x2(y, treated, post, exog=None, *, weights=None, clusters=None, cov_type='robust', debiased=False, group_debias=False, device=None). Returns the outputs by name: att (data), std_error (data), pvalue (data), params (data), cov (data), resids (data), df_resid (data).
+/// Arrays:
+/// - y: The outcome of each row, (n,).
+/// - treated: 1 for the rows of the treated group, 0 for the others, (n,).
+/// - post: 1 for the rows after the treatment, 0 for those before, (n,).
+/// - exog: Further columns, (n,) or (n, p).
+/// - weights: A positive weight a row, (n,).
+/// - clusters: With cov_type = 'clustered': a number a row, (n,).
+/// Outputs:
+/// - att: The effect on the treated.
+/// - std_error: Its standard error.
+/// - pvalue: Its two-sided p-value.
+/// - params: The coefficients, (4 + p,).
+/// - cov: Their covariance.
+/// - resids: The residuals, (n,).
+/// - df_resid: The rows less the coefficients.
+inline Outputs did_2x2(const Input &y, const Input &treated, const Input &post, const Input &exog = Input(), const Input &weights = Input(), const Input &clusters = Input(), const did_2x2_params &params = did_2x2_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.did_2x2"); return table.run({"y", "treated", "post", "exog", "weights", "clusters"}, {y, treated, post, exog, weights, clusters}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of demean (Python's names); a field left unset is not sent: the core's default applies.
+struct demean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<demean_params>(*this, false, {{"device", &demean_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Columns of a panel less the effects of its entities, of its times, or of both, what linearmodels' PanelData.demean('entity'), 'time' or 'both' answers: the residuals of x on a column of 0 and 1 for each of them. Of a panel with missing rows it is exact too. Least squares of demeaned columns is panel_ols_fit's. Returns demeaned, of x's shape, with gradients to x. Raises ValueError where the times cannot be told from the entities. Example: x = [1, 3, 5, 9] of entity [0, 0, 1, 1] gives [-1, 1, -2, 2], and with time [0, 1, 0, 1] too [0.5, -0.5, -0.5, 0.5].
+/// Python: demean(x, entity=None, time=None, *, device=None). Returns the array demeaned (F32 [...]).
+/// Arrays:
+/// - x: The columns, (n,) or (n, k).
+/// - entity: The number of each row's entity, (n,); None: no effect of the entities.
+/// - time: The number of each row's time, (n,); None: no effect of the times.
+/// Outputs:
+/// - demeaned: x without the effects, of its shape.
+inline AnyArray demean(const Input &x, const Input &entity = Input(), const Input &time = Input(), const demean_params &params = demean_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.demean"); return table.run({"x", "entity", "time"}, {x, entity, time}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of event_study (Python's names); a field left unset is not sent: the core's default applies.
+struct event_study_params {
+    std::optional<Value> leads;  ///< int or None, default None: How many times before the treatment have a coefficient of their own; the first of them stands for all earlier ones too. None: every one there is.
+    std::optional<Value> lags;  ///< int or None, default None: How many times after the one of the treatment have a coefficient of their own; the last of them stands for all later ones too. None: every one there is.
+    std::optional<Value> reference;  ///< int, default -1: The relative time whose effect is taken to be 0: the others are measured from it.
+    std::optional<Value> never_treated;  ///< float, default 0.0: The number that stands in cohort for an entity that is never treated.
+    std::optional<Value> cov_type;  ///< str, default 'clustered': The covariance of the coefficients: 'robust' (or 'heteroskedastic') holds whatever the size of each row's error, 'unadjusted' (or 'homoskedastic') takes one size for all, 'clustered' lets the errors of the rows of one cluster depend on each other.
+    std::optional<Value> debiased;  ///< bool, default True: Divide by the degrees of freedom that are left and not by the number of rows, and take the p-values from Student's law and not from the normal one.
+    std::optional<Value> auto_df;  ///< bool, default True: Let the covariance decide whether the effects cost degrees of freedom: they do, unless the one kind of effects is also what the rows are clustered by. False: count_effects decides.
+    std::optional<Value> count_effects;  ///< bool, default True: With auto_df = False: whether the effects cost degrees of freedom.
+    std::optional<Value> cluster_entity;  ///< bool, default False: With cov_type = 'clustered': a cluster is an entity. Together with cluster_time: both at once. Not read where clusters is given.
+    std::optional<Value> cluster_time;  ///< bool, default False: With cov_type = 'clustered': a cluster is a time. Not read where clusters is given.
+    std::optional<Value> group_debias;  ///< bool, default False: With clusters: multiply the covariance by G / (G - 1), G their number.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<event_study_params>(*this, false, {{"leads", &event_study_params::leads}, {"lags", &event_study_params::lags}, {"reference", &event_study_params::reference}, {"never_treated", &event_study_params::never_treated}, {"cov_type", &event_study_params::cov_type}, {"debiased", &event_study_params::debiased}, {"auto_df", &event_study_params::auto_df}, {"count_effects", &event_study_params::count_effects}, {"cluster_entity", &event_study_params::cluster_entity}, {"cluster_time", &event_study_params::cluster_time}, {"group_debias", &event_study_params::group_debias}, {"device", &event_study_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The event study of a treatment that begins at a time of each entity's own: panel least squares with effects of the entities and of the times and a coefficient for each time relative to the treatment but reference. Those before the treatment should be 0 where the groups move alike, and pretrend_stat tests that they are, all together. Returns panel_ols_fit's answers, relative_times, whose coefficient each of params is, and pretrend_stat with its pvalue and degrees of freedom: Wald's, chi-squared, or as an F with debiased = True. params carries gradients to y. Where entities are treated at different times and the effect differs between them a coefficient mixes them; att_gt does not. Raises ValueError where no row has the reference, or the coefficients cannot be told from the effects. Example: two entities treated at time 2 and two never, at the times 1 to 3, have the relative_times 0 and 1 beside the reference -1, and pretrend_df is 0: there is no other time before the treatment.
+/// Python: event_study(y, entity, time, cohort, *, weights=None, clusters=None, leads=None, lags=None, reference=-1, never_treated=0.0, cov_type='clustered', debiased=True, auto_df=True, count_effects=True, cluster_entity=False, cluster_time=False, group_debias=False, device=None). Returns the outputs by name: params (data), cov (data), std_errors (data), tstats (data), pvalues (data), resids (data), s2 (data), rsquared (data), df_resid (data), relative_times (data), pretrend_stat (data), pretrend_pvalue (data), pretrend_df (data).
+/// Arrays:
+/// - y: The outcome of each row, (n,).
+/// - entity: The number of each row's entity, (n,).
+/// - time: The time of each row, a whole number, (n,).
+/// - cohort: The time each row's entity was treated first, or never_treated, (n,).
+/// - weights: A positive weight a row, (n,).
+/// - clusters: With cov_type = 'clustered': a number a row, (n,). None: the entities.
+/// Outputs:
+/// - params: The effect at each relative time, (k,).
+/// - cov: Their covariance, (k, k).
+/// - std_errors: Their standard errors, (k,).
+/// - tstats: Each effect over its standard error, (k,).
+/// - pvalues: The two-sided p-values, (k,).
+/// - resids: The residuals, (n,).
+/// - s2: The variance of the error.
+/// - rsquared: The part of what the effects leave that the coefficients explain.
+/// - df_resid: The rows less the coefficients and the effects.
+/// - relative_times: The relative time of each coefficient, ascending, (k,).
+/// - pretrend_stat: Wald's statistic of the coefficients before the treatment; NaN where there are none.
+/// - pretrend_pvalue: Its p-value.
+/// - pretrend_df: How many coefficients it tests.
+inline Outputs event_study(const Input &y, const Input &entity, const Input &time, const Input &cohort, const Input &weights = Input(), const Input &clusters = Input(), const event_study_params &params = event_study_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.event_study"); return table.run({"y", "entity", "time", "cohort", "weights", "clusters"}, {y, entity, time, cohort, weights, clusters}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of att_gt (Python's names); a field left unset is not sent: the core's default applies.
+struct att_gt_params {
+    std::optional<Value> never_treated;  ///< float, default 0.0: The number that stands in cohort for an entity that is never treated.
+    std::optional<Value> control_group;  ///< str, default 'never_treated': Whom a cohort is compared with: the entities never treated, or also those whose treatment is still to come.
+    std::optional<Value> base_period;  ///< str, default 'varying': What a time before the treatment is compared with: the time just before it ('varying'), or the last one before the treatment ('universal'), as every later time is.
+    std::optional<Value> anticipation;  ///< int, default 0: How many times before it a treatment may already have an effect.
+    std::optional<Value> est_method;  ///< str, default 'dr': How covariates are taken into account: 'reg' by a regression of the controls' changes, 'ipw' by weighting the controls with their odds of being of the cohort, 'dr' by both, which is right where either of the two models is. Without covariates the three are one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<att_gt_params>(*this, false, {{"never_treated", &att_gt_params::never_treated}, {"control_group", &att_gt_params::control_group}, {"base_period", &att_gt_params::base_period}, {"anticipation", &att_gt_params::anticipation}, {"est_method", &att_gt_params::est_method}, {"device", &att_gt_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y without covariates and with anticipation = 0. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).
+/// Python: att_gt(y, entity, time, cohort, *, covariates=None, never_treated=0.0, control_group='never_treated', base_period='varying', anticipation=0, est_method='dr', device=None). Returns the outputs by name: group (data), time (data), att (data), std_errors (data), pvalues (data), overall_att (data), overall_std_error (data), event_names (data), event_att (data), event_std_errors (data), group_names (data), group_att (data), group_std_errors (data), calendar_names (data), calendar_att (data), calendar_std_errors (data).
+/// Arrays:
+/// - y: The outcome of each row, (n,).
+/// - entity: The number of each row's entity, (n,); each has a row at every time.
+/// - time: The time of each row, (n,).
+/// - cohort: The time each row's entity was treated first, or never_treated, (n,).
+/// - covariates: What an entity's outcome may move with, (n,) or (n, k); a cell reads them at its base time. None: no covariates.
+/// Outputs:
+/// - group: The cohort of each cell, (c,).
+/// - time: Its time, (c,).
+/// - att: Its effect, (c,).
+/// - std_errors: Its standard error, (c,).
+/// - pvalues: Its two-sided p-value, (c,).
+/// - overall_att: The average of the cells from the treatment on.
+/// - overall_std_error: Its standard error.
+/// - event_names: The times since the treatment, ascending.
+/// - event_att: The average effect at each.
+/// - event_std_errors: Their standard errors.
+/// - group_names: The cohorts, ascending.
+/// - group_att: The average effect on each.
+/// - group_std_errors: Their standard errors.
+/// - calendar_names: The times, ascending.
+/// - calendar_att: The average effect at each.
+/// - calendar_std_errors: Their standard errors.
+inline Outputs att_gt(const Input &y, const Input &entity, const Input &time, const Input &cohort, const Input &covariates = Input(), const att_gt_params &params = att_gt_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.att_gt"); return table.run({"y", "entity", "time", "cohort", "covariates"}, {y, entity, time, cohort, covariates}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of synthetic_control (Python's names); a field left unset is not sent: the core's default applies.
+struct synthetic_control_params {
+    std::optional<Value> n_pre;  ///< int, required: How many of the times, the first ones, lie before the treatment.
+    std::optional<Value> V;  ///< str or array or list of numbers, default 'equal': The importance of each predictor: 'equal', 'inverse_variance' (one over its variance over the units), 'search' (the importance whose weights follow the treated unit's outcomes before the treatment best, found by steps from a fixed start; each placebo has its own) or a number of at least 0 for each.
+    std::optional<Value> ridge;  ///< float, default 0.0: Above 0: the augmented synthetic control, whose ridge regression of this penalty takes off what the weights leave; weights may then be negative.
+    std::optional<Value> placebo;  ///< bool, default True: Take every donor for the treated unit in its turn, for placebo_gaps and pvalue.
+    std::optional<Value> mspe_threshold;  ///< float or None, default None: Leave a placebo out of the p-value whose mean squared gap before the treatment is more than this many times the treated unit's. None: none is left out.
+    std::optional<Value> placebo_time;  ///< int or None, default None: Fit once more, of the times before the treatment alone, as if the treatment had come after this many of them: a placebo in time, for time_placebo_gap and time_placebo_att. None: no such fit.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<synthetic_control_params>(*this, false, {{"n_pre", &synthetic_control_params::n_pre}, {"V", &synthetic_control_params::V}, {"ridge", &synthetic_control_params::ridge}, {"placebo", &synthetic_control_params::placebo}, {"mspe_threshold", &synthetic_control_params::mspe_threshold}, {"placebo_time", &synthetic_control_params::placebo_time}, {"device", &synthetic_control_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and ridge = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
+/// Python: synthetic_control(Y1, Y0, n_pre, *, X1=None, X0=None, V='equal', ridge=0.0, placebo=True, mspe_threshold=None, placebo_time=None, device=None). Returns the outputs by name: weights (data), synthetic (data), gap (data), att (data), rmspe_pre (data), rmspe_post (data), pvalue (data), placebo_gaps (data), predictor_weights (data), time_placebo_gap (data), time_placebo_att (data).
+/// Arrays:
+/// - Y1: The treated unit's outcome at each time, (T,); of several treated units, (T, M), their mean is taken.
+/// - Y0: The donors' outcomes, (T, J), a column a donor.
+/// - X1: The treated unit's predictors, (P,) or (P, M). None: its outcomes before the treatment.
+/// - X0: The donors' predictors, (P, J).
+/// Outputs:
+/// - weights: The donors' weights, (J,).
+/// - synthetic: The donors' weighted mean at each time, (T,).
+/// - gap: Y1 less it, (T,).
+/// - att: The mean gap after the treatment.
+/// - rmspe_pre: The root mean squared gap before the treatment.
+/// - rmspe_post: The root mean squared gap after it.
+/// - pvalue: The placebos' p-value; NaN without them.
+/// - placebo_gaps: Each donor's gap as the treated unit, (T, J); (T, 0) without placebos.
+/// - predictor_weights: The importance of each predictor, adding to 1, (P,).
+/// - time_placebo_gap: The gap of the fit of placebo_time at each time before the treatment, (n_pre,); (0,) without one.
+/// - time_placebo_att: Its mean from placebo_time on; NaN without one.
+inline Outputs synthetic_control(const Input &Y1, const Input &Y0, const Input &X1 = Input(), const Input &X0 = Input(), const synthetic_control_params &params = synthetic_control_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.synthetic_control"); return table.run({"Y1", "Y0", "X1", "X0"}, {Y1, Y0, X1, X0}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of synthetic_did (Python's names); a field left unset is not sent: the core's default applies.
+struct synthetic_did_params {
+    std::optional<Value> n_pre;  ///< int, required: How many of the times, the first ones, lie before the treatment.
+    std::optional<Value> zeta;  ///< float or None, default None: The ridge on the donors' weights; None: the paper's, (treated units times times after)^(1/4) times the standard deviation of the donors' changes before the treatment.
+    std::optional<Value> inference;  ///< bool, default True: Make a standard error, from placebos: every donor for the treated unit in its turn.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<synthetic_did_params>(*this, false, {{"n_pre", &synthetic_did_params::n_pre}, {"zeta", &synthetic_did_params::zeta}, {"inference", &synthetic_did_params::inference}, {"device", &synthetic_did_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Synthetic difference in differences (Arkhangelsky et al. 2021): a difference in differences whose donors are weighted so that they move as the treated units did before the treatment, and whose times before are weighted so that they tell the donors' mean after it. Unlike synthetic control a constant distance between the two does no harm. Returns att, std_error and pvalue (from placebos among the donors, by the normal law), unit_weights (J,), time_weights (n_pre,), gap (T,), the treated units' path less the donors', from its weighted mean before the treatment, and zeta. unit_weights, time_weights and gap carry gradients to Y1 and Y0 where the weights are unique; att, a number on the host, is the mean of gap's last rows. Differences from the R package synthdid: a placebo keeps the time weights of the fit, and every donor is one placebo, none drawn. Raises ValueError for a time split without a time on either side. Example: where the treated unit is one donor plus 5 before the treatment and plus 7 after, with zeta = 0, att is 2.
+/// Python: synthetic_did(Y1, Y0, n_pre, *, zeta=None, inference=True, device=None). Returns the outputs by name: att (data), std_error (data), pvalue (data), unit_weights (data), time_weights (data), gap (data), zeta (data).
+/// Arrays:
+/// - Y1: The treated units' outcomes, (T,) or (T, M).
+/// - Y0: The donors' outcomes, (T, J), a column a donor.
+/// Outputs:
+/// - att: The effect on the treated.
+/// - std_error: Its standard error; NaN with inference = False.
+/// - pvalue: Its two-sided p-value.
+/// - unit_weights: The donors' weights, (J,).
+/// - time_weights: The weights of the times before, (n_pre,).
+/// - gap: The difference at each time, (T,), 0 on the weighted average before the treatment.
+/// - zeta: The ridge on the donors' weights.
+inline Outputs synthetic_did(const Input &Y1, const Input &Y0, const synthetic_did_params &params = synthetic_did_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.synthetic_did"); return table.run({"Y1", "Y0"}, {Y1, Y0}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of linear_dml_residuals (Python's names); a field left unset is not sent: the core's default applies.
+struct linear_dml_residuals_params {
+    std::optional<Value> cv;  ///< int, default 2: The number of folds: what the models say of a fold comes from models fitted on the others.
+    std::optional<Value> mc_iters;  ///< int or None, default None: How many times the folds are cut and the models fitted; what they say is averaged. None is once.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> adjoint;  ///< bool, default False: Apply the transposed map: what a gradient in the residuals is in Y.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<linear_dml_residuals_params>(*this, false, {{"cv", &linear_dml_residuals_params::cv}, {"mc_iters", &linear_dml_residuals_params::mc_iters}, {"random_state", &linear_dml_residuals_params::random_state}, {"adjoint", &linear_dml_residuals_params::adjoint}, {"device", &linear_dml_residuals_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].
+/// Python: linear_dml_residuals(Y, X=None, W=None, *, sample_weight=None, groups=None, cv=2, mc_iters=None, random_state=None, adjoint=False, device=None). Returns the array residuals (F32 [...]).
+/// Arrays:
+/// - Y: The targets, (n,) or (n, k).
+/// - X: What the models read, (n, p).
+/// - W: What they read beside it, (n, q).
+/// - sample_weight: A positive weight a row, (n,).
+/// - groups: A number a row, (n,): the rows of one group are never in two folds.
+/// Outputs:
+/// - residuals: Y less what the models say, of its shape.
+inline AnyArray linear_dml_residuals(const Input &Y, const Input &X = Input(), const Input &W = Input(), const Input &sample_weight = Input(), const Input &groups = Input(), const linear_dml_residuals_params &params = linear_dml_residuals_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.linear_dml_residuals"); return table.run({"Y", "X", "W", "sample_weight", "groups"}, {Y, X, W, sample_weight, groups}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of causal_forest_apply (Python's names); a field left unset is not sent: the core's default applies.
+struct causal_forest_apply_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<causal_forest_apply_params>(*this, false, {{"device", &causal_forest_apply_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The leaf that each row of X reaches in each tree of a causal_forest_fit, numbered over all trees as the rows of moments are, as float32 whole numbers. Returns leaves (m, trees). Two rows that share many leaves are near one another for the forest. Example: one tree that splits column 0 at 0.5, offsets [0, 3], feature [0, -1, -1], threshold [0.5, 0, 0], left [1, -1, -1], sends X = [[0], [1]] to [[1], [2]].
+/// Python: causal_forest_apply(X, offsets, feature, threshold, left, *, device=None). Returns the array leaves (F32 [...]).
+/// Arrays:
+/// - X: The rows, (m, p).
+/// - offsets: The fit's offsets, read by the host.
+/// - feature: Its feature, read by the host.
+/// - threshold: Its threshold, read by the host.
+/// - left: Its left, read by the host.
+/// Outputs:
+/// - leaves: The leaves, (m, trees).
+inline AnyArray causal_forest_apply(const Input &X, const Input &offsets, const Input &feature, const Input &threshold, const Input &left, const causal_forest_apply_params &params = causal_forest_apply_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.causal_forest_apply"); return table.run({"X", "offsets", "feature", "threshold", "left"}, {X, offsets, feature, threshold, left}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of causal_forest_rows (Python's names); a field left unset is not sent: the core's default applies.
+struct causal_forest_rows_params {
+    std::optional<Value> n_estimators;  ///< int, default 100: The number of trees; with inference = True a multiple of subforest_size, and twice it or more.
+    std::optional<Value> max_samples;  ///< float, default 0.45: The share of the rows each tree draws, without putting one back; at most 0.5 with inference = True.
+    std::optional<Value> honest;  ///< bool, default True: Find a tree's splits with one half of its rows and its leaves' effects with the other. False: both with all of them.
+    std::optional<Value> inference;  ///< bool, default True: The fit's inference: its trees are drawn in bags.
+    std::optional<Value> subforest_size;  ///< int, default 4: How many trees make one bag, which draw from the same half of the rows: the bags' spread is the interval's.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<causal_forest_rows_params>(*this, false, {{"n_estimators", &causal_forest_rows_params::n_estimators}, {"max_samples", &causal_forest_rows_params::max_samples}, {"honest", &causal_forest_rows_params::honest}, {"inference", &causal_forest_rows_params::inference}, {"subforest_size", &causal_forest_rows_params::subforest_size}, {"random_state", &causal_forest_rows_params::random_state}, {"device", &causal_forest_rows_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The rows of X whose residuals say the leaves' effects in each tree of a causal_forest_fit with the same settings: of an honest forest the half of a tree's draw that did not find its splits. Only how many rows X has is read. Returns rows (n_estimators, r), as float32 whole numbers. Raises ValueError for the settings causal_forest_fit refuses. Example: with max_samples = 1, honest = False and inference = False each tree has every row once, in an order of its own.
+/// Python: causal_forest_rows(X, *, n_estimators=100, max_samples=0.45, honest=True, inference=True, subforest_size=4, random_state=None, device=None). Returns the array rows (F32 [...]).
+/// Arrays:
+/// - X: The fit's X, (n, p).
+/// Outputs:
+/// - rows: The rows, a tree a line, (n_estimators, r).
+inline AnyArray causal_forest_rows(const Input &X, const causal_forest_rows_params &params = causal_forest_rows_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("causal.causal_forest_rows"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)).take(0); }
 } // namespace causal
 
 namespace cde {
@@ -9431,7 +9833,7 @@ struct mean_shift_params {
 /// Python: mean_shift(X, *, bandwidth=None, seeds=None, bin_seeding=False, min_bin_freq=1, cluster_all=True, max_iter=300, n_jobs=None, device=None). Returns the outputs by name: cluster_centers (data), labels (data).
 /// Arrays:
 /// - X: The rows to cluster, (n_samples, n_features).
-/// - seeds: The starting points of the shifts, (n_seeds, n_features); None: MeanShift's own seeds.
+/// - seeds: The starting points of the shifts, (n_seeds, n_features), read on the host; None: MeanShift's own seeds.
 /// Outputs:
 /// - cluster_centers: The centers found, (n_clusters, n_features).
 /// - labels: The cluster of each row.
@@ -10917,7 +11319,7 @@ struct depth_first_order_params {
 /// The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: csgraph comes to host memory for it, because its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].
 /// Python: depth_first_order(csgraph, i_start, directed=True, return_predecessors=True, *, device=None). Returns the outputs by name: node_array (data), predecessors (data, when given).
 /// Arrays:
-/// - csgraph: The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges).
+/// - csgraph: The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges). Read on the host.
 /// Outputs:
 /// - node_array: The nodes met, in order (as many as i_start reaches, itself included).
 /// - predecessors: The node each node was met from, (N,); -9999 for the start and a node not met.
@@ -11858,8 +12260,8 @@ struct dict_learning_params {
 /// Python: dict_learning(X, n_components, *, alpha, max_iter=100, tol=1e-08, method='lars', n_jobs=None, dict_init=None, code_init=None, callback=None, verbose=False, random_state=None, return_n_iter=False, positive_dict=False, positive_code=False, method_max_iter=1000, device=None). Returns the outputs by name: code (data), dictionary (data), errors (data), n_iter (data, when given).
 /// Arrays:
 /// - X: The rows, (n_samples, n_features).
-/// - dict_init: The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start.
-/// - code_init: The starting code, (n_samples, n_components); None: DictionaryLearning's own start.
+/// - dict_init: The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start. Read on the host.
+/// - code_init: The starting code, (n_samples, n_components), read on the host; None: DictionaryLearning's own start.
 /// Outputs:
 /// - code: The sparse code of the rows, (n_samples, n_components).
 /// - dictionary: The dictionary, (n_components, n_features).
@@ -11892,7 +12294,7 @@ struct dict_learning_online_params {
 /// Python: dict_learning_online(X, n_components=2, *, alpha=1, max_iter=100, return_code=True, dict_init=None, callback=None, batch_size=256, verbose=False, shuffle=True, n_jobs=None, method='lars', random_state=None, positive_dict=False, positive_code=False, method_max_iter=1000, tol=0.001, max_no_improvement=10, device=None). Returns the outputs by name: code (data, when given), dictionary (data).
 /// Arrays:
 /// - X: The rows, (n_samples, n_features).
-/// - dict_init: The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start.
+/// - dict_init: The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start. Read on the host.
 /// Outputs:
 /// - code: The code of the rows, (n_samples, n_components) (with return_code=True only).
 /// - dictionary: The dictionary, (n_components, n_features).
@@ -11920,8 +12322,8 @@ struct non_negative_factorization_params {
 /// Python: non_negative_factorization(X, W=None, H=None, n_components='auto', *, init=None, update_H=True, solver='cd', beta_loss='frobenius', tol=0.0001, max_iter=200, alpha_W=0.0, alpha_H='same', l1_ratio=0.0, random_state=None, verbose=0, shuffle=False, device=None). Returns the outputs by name: W (data), H (data), n_iter (data).
 /// Arrays:
 /// - X: The non-negative data, (n_samples, n_features).
-/// - W: The starting W, (n_samples, n_components), read with init='custom'.
-/// - H: The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
+/// - W: The starting W, (n_samples, n_components), read on the host with init='custom'.
+/// - H: The starting H, (n_components, n_features), read on the host with init='custom'; with update_H=False the H that is kept.
 /// Outputs:
 /// - W: W, (n_samples, n_components).
 /// - H: H, (n_components, n_features).
@@ -11949,7 +12351,7 @@ struct fastica_params {
 /// Python: fastica(X, n_components=None, *, algorithm='parallel', whiten='unit-variance', fun='logcosh', fun_args=None, max_iter=200, tol=0.0001, w_init=None, whiten_solver='eigh', random_state=None, return_X_mean=False, compute_sources=True, return_n_iter=False, device=None). Returns the outputs by name: K (data), W (data), S (data), X_mean (data, when given), n_iter (data, when given).
 /// Arrays:
 /// - X: The rows, (n_samples, n_features).
-/// - w_init: The starting unmixing matrix, (n_components, n_components); None: drawn from random_state.
+/// - w_init: The starting unmixing matrix, (n_components, n_components), read on the host; None: drawn from random_state.
 /// Outputs:
 /// - K: The whitening matrix, (n_components, n_features); None without whitening.
 /// - W: The unmixing matrix, (n_components, n_components).
@@ -12070,6 +12472,7 @@ struct check_gradient_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
     std::optional<Value> atol;  ///< float, default 1e-05: The absolute tolerance of agrees: the distance between autodiff and df that is allowed whatever df is.
     std::optional<Value> rtol;  ///< float, default 0.001: The relative tolerance of agrees: what is allowed besides, as a share of |df|.
+    std::optional<Value> mode;  ///< str, default 'reverse': How autodiff is formed. 'reverse': one reverse sweep a value of the program, the sweep every optimizer runs. 'forward': one forward sweep a variable. For a program that calls functions of the library the forward sweep is the derivative of the reverse one in its seed, so it runs each function's derivative rule through a second differentiation: a check of mode='forward' is a check that a rule can be differentiated again, and it is refused, naming the function, where one cannot.
     std::optional<Value> tolerances;  ///< dict or None, default None: atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|.
     std::optional<Value> maxiter;  ///< int, default 10: The most iterations; each divides the step by step_factor.
     std::optional<Value> order;  ///< int, default 8: The order of the finite difference formula, at most 512; an odd one is raised to the next even one. The first iteration evaluates f at x and at as many points around it.
@@ -12078,10 +12481,10 @@ struct check_gradient_params {
     std::optional<Value> step_direction;  ///< float, default 0.0: Where the points of the stencil lie, a number or an array that broadcasts with x: 0 on both sides of x (central differences), above 0 at x and above it, below 0 at x and below it. For a function that ends at x. Or an array: Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<check_gradient_params>(*this, false, {{"f", &check_gradient_params::f}, {"atol", &check_gradient_params::atol}, {"rtol", &check_gradient_params::rtol}, {"tolerances", &check_gradient_params::tolerances}, {"maxiter", &check_gradient_params::maxiter}, {"order", &check_gradient_params::order}, {"initial_step", &check_gradient_params::initial_step}, {"step_factor", &check_gradient_params::step_factor}, {"step_direction", &check_gradient_params::step_direction}, {"numeric_mode", &check_gradient_params::numeric_mode}, {"device", &check_gradient_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<check_gradient_params>(*this, false, {{"f", &check_gradient_params::f}, {"atol", &check_gradient_params::atol}, {"rtol", &check_gradient_params::rtol}, {"mode", &check_gradient_params::mode}, {"tolerances", &check_gradient_params::tolerances}, {"maxiter", &check_gradient_params::maxiter}, {"order", &check_gradient_params::order}, {"initial_step", &check_gradient_params::initial_step}, {"step_factor", &check_gradient_params::step_factor}, {"step_direction", &check_gradient_params::step_direction}, {"numeric_mode", &check_gradient_params::numeric_mode}, {"device", &check_gradient_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32; df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
-/// Python: check_gradient(f=None, x, *, args=None, atol=1e-05, rtol=0.001, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0.0, numeric_mode=None, device=None). Returns the outputs by name: agrees (data), difference (data), autodiff (data), df (data), error (data), status (data), success (data), nit (data), nfev (data).
+/// The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32 (with mode='forward', by forward sweeps, one a variable); df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
+/// Python: check_gradient(f=None, x, *, args=None, atol=1e-05, rtol=0.001, mode='reverse', tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0.0, numeric_mode=None, device=None). Returns the outputs by name: agrees (data), difference (data), autodiff (data), df (data), error (data), status (data), success (data), nit (data), nfev (data).
 /// Arrays:
 /// - x: The points to differentiate at.
 /// - args: Numbers for the inputs of the program after x, in their order.
@@ -12121,6 +12524,109 @@ struct difference_vjp_params {
 /// - grad_x: The gradient in x, of its shape.
 /// - grad_args: With args: the gradient in them, of their shape.
 inline Outputs difference_vjp(const Input &x, const Input &grad, const Input &args = Input(), const difference_vjp_params &params = difference_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("differentiate.difference_vjp"); return table.run_numbers({"initial_step"}, detail::ArrayList().one("x", x).one("grad", grad).one("args", args), params.pack<Keywords>(), keywords); }
+
+/// The parameters of propagate (Python's names); a field left unset is not sent: the core's default applies.
+struct propagate_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+    std::optional<Value> method;  ///< str, default 'linear': 'linear', 'unscented', 'monte_carlo' or 'pce'.
+    std::optional<Value> size;  ///< int, default 1024: The draws of 'monte_carlo', at least 2.
+    std::optional<Value> seed;  ///< int or estimator, default 0: The seed of 'monte_carlo', 0 or more: the draws are numbers 0 .. size n - 1 of its stream 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> alpha;  ///< float, default 1.0: 'unscented': how far the points lie from the mean, above 0. Small values, such as the customary 0.001, give weights of the size of 1 / alpha^2, which cancel.
+    std::optional<Value> beta;  ///< float, default 2.0: 'unscented': what the middle point gains in the covariance; 2 is best for normal inputs.
+    std::optional<Value> kappa;  ///< float, default 0.0: 'unscented': the second scale of the points, above -n.
+    std::optional<Value> order;  ///< int, default 2: 'pce': the greatest total degree of the expansion, 1 to 100.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<propagate_params>(*this, false, {{"f", &propagate_params::f}, {"method", &propagate_params::method}, {"size", &propagate_params::size}, {"seed", &propagate_params::seed}, {"alpha", &propagate_params::alpha}, {"beta", &propagate_params::beta}, {"kappa", &propagate_params::kappa}, {"order", &propagate_params::order}, {"numeric_mode", &propagate_params::numeric_mode}, {"device", &propagate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+/// Python: propagate(f=None, mean, cov, *, args=None, method='linear', size=1024, seed=0, alpha=1.0, beta=2.0, kappa=0.0, order=2, numeric_mode=None, device=None). Returns the outputs by name: mean (data), cov (data), jac (data, when given), deviates (data, when given), coef (data, when given), weights (data, when given).
+/// Arrays:
+/// - mean: The uncertain inputs' mean, (n,).
+/// - cov: Their covariance, (n, n); its symmetric part is taken.
+/// - args: Numbers for the inputs of the program after x, in their order.
+/// Outputs:
+/// - mean: The answer's mean, (m,).
+/// - cov: Its covariance, (m, m), symmetric.
+/// - jac: 'linear': the program's Jacobian at the mean, (m, n).
+/// - deviates: The other methods: the points' deviates, (points, n).
+/// - coef: 'pce': the expansion's coefficients, (terms, m).
+/// - weights: 'pce': the weight of every point in every coefficient, (terms, points).
+inline Outputs propagate(const Input &mean, const Input &cov, const Input &args = Input(), const propagate_params &params = propagate_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("differentiate.propagate"); return table.run({"mean", "cov", "args"}, {mean, cov, args}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of group_columns (Python's names); a field left unset is not sent: the core's default applies.
+struct group_columns_params {
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<group_columns_params>(*this, false, {{"numeric_mode", &group_columns_params::numeric_mode}, {"device", &group_columns_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid). A, (m, n), is any matrix with the pattern: its zeros are the Jacobian's. Column j's group is the least one in which no column before it has a nonzero in a row where it has one. Returns groups, (n,), whole numbers from 0. SciPy's optimizers form such groups from jac_sparsity; here the columns are taken in their own order, where SciPy's own function shuffles them. Example: a tridiagonal A of four columns gives (0, 1, 2, 0). sparse_jacobian uses them.
+/// Python: group_columns(A, *, numeric_mode=None, device=None). Returns the array groups (I32 [...]).
+/// Arrays:
+/// - A: The pattern, (m, n): an entry that is not 0 is one the Jacobian may have.
+/// Outputs:
+/// - groups: Each column's group, (n,).
+inline AnyArray group_columns(const Input &A, const group_columns_params &params = group_columns_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("differentiate.group_columns"); return table.run({"A"}, {A}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of sparse_jacobian (Python's names); a field left unset is not sent: the core's default applies.
+struct sparse_jacobian_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<sparse_jacobian_params>(*this, false, {{"f", &sparse_jacobian_params::f}, {"numeric_mode", &sparse_jacobian_params::numeric_mode}, {"device", &sparse_jacobian_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The exact Jacobian of a program whose nonzeros are known, by one forward sweep a group of columns that share no row, where a dense one takes a sweep a column. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values. sparsity, (m, n), is not 0 wherever the Jacobian may be: an entry it misses is wrong in the answer, as with SciPy's jac_sparsity. groups are group_columns(sparsity)'s unless given; two columns given one group that share a row are NaN. Returns fun (m,), jac (m, n) and groups (n,), in 64-bit arithmetic on every device. Inside a recording session fun and jac have their gradients in x and args. Example: a program of 1000 values, each of its neighbours x[i - 1], x[i] and x[i + 1], takes 3 sweeps for 1000 columns.
+/// Python: sparse_jacobian(f=None, x, sparsity, *, args=None, groups=None, numeric_mode=None, device=None). Returns the outputs by name: fun (data), jac (data), groups (data).
+/// Arrays:
+/// - x: The points to differentiate at.
+/// - sparsity: The pattern, (m, n): not 0 wherever the Jacobian may be.
+/// - args: Numbers for the inputs of the program after x, in their order.
+/// - groups: Each column's group, (n,), numbers from 0 below n; group_columns(sparsity) when not given.
+/// Outputs:
+/// - fun: The program's values at x, (m,).
+/// - jac: The Jacobian, (m, n), 0 where the pattern is.
+/// - groups: The groups used, (n,); -1 for a column whose group was given wrong.
+inline Outputs sparse_jacobian(const Input &x, const Input &sparsity, const Input &args = Input(), const Input &groups = Input(), const sparse_jacobian_params &params = sparse_jacobian_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("differentiate.sparse_jacobian"); return table.run({"x", "sparsity", "args", "groups"}, {x, sparsity, args, groups}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of precision_plan (Python's names); a field left unset is not sent: the core's default applies.
+struct precision_plan_params {
+    std::optional<Value> budget;  ///< float, required: The most the answer may move, to first order; at least 0.
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<precision_plan_params>(*this, false, {{"budget", &precision_plan_params::budget}, {"f", &precision_plan_params::f}, {"numeric_mode", &precision_plan_params::numeric_mode}, {"device", &precision_plan_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Which number format can hold each of a program's tensors so that its answer moves by at most budget: a mixed-precision plan as data. values holds the numbers of all the tensors one behind another, slopes the answer's gradient in each of them (Program.grad's, a backward's, or a row of a Jacobian; the signs do not matter), and shapes a row a tensor, its rows and its columns (a vector is one row). The formats are those of mojolearn.linalg, by code: 0 FP32, 1 bfloat16, 2 FP16, 3 FP8 (E4M3), 4 MXFP8 (E4M3), 5 INT8, 6 FP4 (E2M1), 7 MXFP4, 8 INT4, each with its scale: one an array for FP16, FP8 and FP4, one a row for INT8 and INT4, one for every 32 numbers of a row for MXFP8 and MXFP4. errors, (T, 9), is for each tensor and format the sum over its numbers of |slope| times the most the format can move that number: to first order the most the answer can move. That most is the rounding bound of a floating-point format (Higham, Accuracy and Stability of Numerical Algorithms, theorem 2.2): half the spacing of the format's numbers around the number at the format's scale, or its distance to the format's largest number where it lies past that. The rounding of the operations themselves, in float32, is not in it. sizes, (T, 9), are the bytes of each. The plan begins with FP32 everywhere and makes, as long as one fits the budget, the change that saves the most bytes for the error it adds, so it is small and not always the smallest. Returns formats (T,), error, the plan's own total, errors and sizes. The plan is the same on every device. For several answers or several inputs give the largest |slope| of each number. hold_formats applies a plan. With f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, the tensors are the program's own: values is then the point, the numbers of its inputs one behind another, slopes and shapes are left out, and a row of the plan is an input, a parameter or the answer of an operation, in the order the program makes them (a mean is two, its sum and its division; a reshape none); their slopes are the program's own, the largest |slope| of any of its values. shapes, (T, 2), and kinds, (T,), 0 for an input, 1 for a parameter and 2 for an operation, say which is which. Example: for one tensor [1, 0.5] with the slopes [1, 1] a budget of 0.1 gives FP8, whose error is 0.0938 in 3 bytes.
+/// Python: precision_plan(values, budget, slopes=None, shapes=None, *, f=None, numeric_mode=None, device=None). Returns the outputs by name: formats (data), error (data), errors (data), sizes (data), shapes (data, when given), kinds (data, when given).
+/// Arrays:
+/// - values: The tensors' numbers, one tensor behind another, each by rows.
+/// - slopes: The answer's derivative in each of them. None with f.
+/// - shapes: The tensors' rows and columns, (T, 2), at most 1024 tensors. Read on the host.
+/// Outputs:
+/// - formats: Each tensor's format by its code, (T,).
+/// - error: The sum of the chosen formats' errors.
+/// - errors: Each tensor's error in each format, (T, 9).
+/// - sizes: Each tensor's bytes in each format, its scales among them, (T, 9).
+/// - shapes: With f: the program's tensors, their rows and columns, (T, 2).
+/// - kinds: With f: 0 for an input, 1 for a parameter, 2 for an operation, (T,).
+inline Outputs precision_plan(const Input &values_, const Input &slopes = Input(), const Input &shapes = Input(), const precision_plan_params &params = precision_plan_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("differentiate.precision_plan"); return table.run({"values", "slopes", "shapes"}, {values_, slopes, shapes}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of hold_formats (Python's names); a field left unset is not sent: the core's default applies.
+struct hold_formats_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<hold_formats_params>(*this, false, {{"f", &hold_formats_params::f}, {"numeric_mode", &hold_formats_params::numeric_mode}, {"device", &hold_formats_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The numbers of some tensors as each tensor's format holds them: a plan of precision_plan applied. Every number becomes the nearest one of the format at the format's scale, ties to the even one, and a number past the format's largest becomes that one; the answer is float32, in values' shape, so a program runs on it unchanged and shows what the plan does to its answer. The packed forms are mojolearn.linalg's (to_fp8, to_mxfp8, quantize_int4 and the others). values and shapes are precision_plan's, and formats its codes, one a tensor. With f, the saved program a plan was made of, values is the point and shapes is left out: the program runs there with every one of its tensors put in its format before anything reads it, and held is its answer, (m,), to hold against the one in float32. Example: [1.9, 0.3] in FP4 is [1.5, 0.25].
+/// Python: hold_formats(values, formats, shapes=None, *, f=None, numeric_mode=None, device=None). Returns the array held (F32 [...]).
+/// Arrays:
+/// - values: The tensors' numbers, one tensor behind another, each by rows.
+/// - shapes: The tensors' rows and columns, (T, 2), at most 1024 tensors. None with f. Read on the host.
+/// - formats: Each tensor's format by precision_plan's code, (T,). Read on the host.
+/// Outputs:
+/// - held: The numbers as the formats hold them, in values' shape; with f the program's answer, (m,).
+inline AnyArray hold_formats(const Input &values_, const Input &formats, const Input &shapes = Input(), const hold_formats_params &params = hold_formats_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("differentiate.hold_formats"); return table.run({"values", "formats", "shapes"}, {values_, formats, shapes}, detail::with(params.pack(), keywords)).take(0); }
 } // namespace differentiate
 
 namespace dmd {
@@ -12442,7 +12948,7 @@ struct create_interval_params {
 /// A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
 /// Python: create_interval(nx, points=None, *, device=None). Returns the outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data).
 /// Arrays:
-/// - points: The two ends, (2,). None: 0 and 1.
+/// - points: The two ends, (2,), read on the host. None: 0 and 1.
 /// Outputs:
 /// - points: The vertices, (N, dim).
 /// - cells: The vertices of every cell.
@@ -13955,7 +14461,7 @@ struct vario_estimate_params {
     std::optional<Value> sampling_size;  ///< int or None, default None: Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's.
     std::optional<Value> sampling_seed;  ///< int or None, default None: The seed of sampling_size's draw; None is the fixed seed 0.
     std::optional<Value> estimator;  ///< str, default 'matheron': 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins).
-    std::optional<Value> latlon;  ///< bool, default False: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused.
+    std::optional<Value> latlon;  ///< bool, default False: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians times geo_scale. Isotropic only: a direction or angles beside it are refused.
     std::optional<Value> angles_tol;  ///< float or int or bool or str, default 0.39269908169872414: Largest angle between a pair and a direction.
     std::optional<Value> bandwidth;  ///< float or int or None, default None: Largest distance of a pair from the direction's axis; None: none.
     std::optional<Value> no_data;  ///< float or int or bool or str, default nan: The value that marks a missing one in field: points that hold it, to numpy.isclose's tolerance, are in no pair. NaN (the default) marks none; a NaN in the field is refused.
@@ -13965,18 +14471,19 @@ struct vario_estimate_params {
     std::optional<Value> normalizer;  ///< str or None, default None: A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first.
     std::optional<Value> trend;  ///< float or None, default None: A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it.
     std::optional<Value> fit_normalizer;  ///< bool, default False: Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field.
+    std::optional<Value> geo_scale;  ///< float or int, default 1.0: With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<vario_estimate_params>(*this, false, {{"sampling_size", &vario_estimate_params::sampling_size}, {"sampling_seed", &vario_estimate_params::sampling_seed}, {"estimator", &vario_estimate_params::estimator}, {"latlon", &vario_estimate_params::latlon}, {"angles_tol", &vario_estimate_params::angles_tol}, {"bandwidth", &vario_estimate_params::bandwidth}, {"no_data", &vario_estimate_params::no_data}, {"mesh_type", &vario_estimate_params::mesh_type}, {"return_counts", &vario_estimate_params::return_counts}, {"mean", &vario_estimate_params::mean}, {"normalizer", &vario_estimate_params::normalizer}, {"trend", &vario_estimate_params::trend}, {"fit_normalizer", &vario_estimate_params::fit_normalizer}, {"device", &vario_estimate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<vario_estimate_params>(*this, false, {{"sampling_size", &vario_estimate_params::sampling_size}, {"sampling_seed", &vario_estimate_params::sampling_seed}, {"estimator", &vario_estimate_params::estimator}, {"latlon", &vario_estimate_params::latlon}, {"angles_tol", &vario_estimate_params::angles_tol}, {"bandwidth", &vario_estimate_params::bandwidth}, {"no_data", &vario_estimate_params::no_data}, {"mesh_type", &vario_estimate_params::mesh_type}, {"return_counts", &vario_estimate_params::return_counts}, {"mean", &vario_estimate_params::mean}, {"normalizer", &vario_estimate_params::normalizer}, {"trend", &vario_estimate_params::trend}, {"fit_normalizer", &vario_estimate_params::fit_normalizer}, {"geo_scale", &vario_estimate_params::geo_scale}, {"device", &vario_estimate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
-/// Python: vario_estimate(pos, field, bin_edges=None, sampling_size=None, sampling_seed=None, estimator='matheron', latlon=False, direction=None, angles=None, angles_tol=0.39269908169872414, bandwidth=None, no_data=None, mask=None, mesh_type='unstructured', return_counts=False, mean=None, normalizer=None, trend=None, fit_normalizer=False, *, device=None). Returns the outputs by name: bin_center (array), gamma (array), counts (array, when given).
+/// Python: vario_estimate(pos, field, bin_edges=None, sampling_size=None, sampling_seed=None, estimator='matheron', latlon=False, direction=None, angles=None, angles_tol=0.39269908169872414, bandwidth=None, no_data=None, mask=None, mesh_type='unstructured', return_counts=False, mean=None, normalizer=None, trend=None, fit_normalizer=False, geo_scale=1.0, *, device=None). Returns the outputs by name: bin_center (array), gamma (array), counts (array, when given).
 /// Arrays:
 /// - pos: Coordinates of the points, one row per dimension (GSTools' (dim, n_points)).
 /// - field: Values at the points; every value must be finite.
 /// - bin_edges: Increasing bin edges; None uses standard_bins.
 /// - direction: Direction vectors (n_directions, dim), normalised by the call.
 /// - angles: In two dimensions, the angles (radians) of the directions.
-/// - mask: One value a point, in field's order: a point where it is not 0 (True) is left out.
+/// - mask: One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.
 /// Outputs:
 /// - bin_center: The bin centres.
 /// - gamma: The estimated semivariance per direction group and bin (0 for an empty bin); one group when isotropic.
@@ -13986,16 +14493,17 @@ inline Outputs vario_estimate(const Input &pos, const Input &field, const Input 
 /// The parameters of standard_bins (Python's names); a field left unset is not sent: the core's default applies.
 struct standard_bins_params {
     std::optional<Value> dim;  ///< int, default 2: The dimension of the points, which pos's rows say: a value other than the default that is not their count is refused.
-    std::optional<Value> latlon;  ///< bool, default False: pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians.
+    std::optional<Value> latlon;  ///< bool, default False: pos holds latitudes and longitudes in degrees, two rows; the edges are great circle angles in radians times geo_scale.
     std::optional<Value> mesh_type;  ///< str, default 'unstructured': 'unstructured': pos holds the points. 'structured': pos holds an axis of the mesh a row, all of one length.
-    std::optional<Value> field_shape;  ///< tuple of numbers or list of numbers or None, default None: The field's shape over a structured mesh: the axes' lengths, as pos holds them.
-    std::optional<Value> max_dist;  ///< float or int or None, default None: Largest edge; None is a third of the diagonal of the points' bounding box.
     std::optional<Value> bin_no;  ///< int or float or bool or str or None, default None: Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1).
+    std::optional<Value> max_dist;  ///< float or int or None, default None: Largest edge; None is a third of the diagonal of the points' bounding box.
+    std::optional<Value> geo_scale;  ///< float or int, default 1.0: With latlon: what a radian is in the unit of the edges and of max_dist, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it.
+    std::optional<Value> field_shape;  ///< tuple of numbers or list of numbers or None, default None: The field's shape over a structured mesh: the axes' lengths, as pos holds them.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<standard_bins_params>(*this, false, {{"dim", &standard_bins_params::dim}, {"latlon", &standard_bins_params::latlon}, {"mesh_type", &standard_bins_params::mesh_type}, {"field_shape", &standard_bins_params::field_shape}, {"max_dist", &standard_bins_params::max_dist}, {"bin_no", &standard_bins_params::bin_no}, {"device", &standard_bins_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<standard_bins_params>(*this, false, {{"dim", &standard_bins_params::dim}, {"latlon", &standard_bins_params::latlon}, {"mesh_type", &standard_bins_params::mesh_type}, {"bin_no", &standard_bins_params::bin_no}, {"max_dist", &standard_bins_params::max_dist}, {"geo_scale", &standard_bins_params::geo_scale}, {"field_shape", &standard_bins_params::field_shape}, {"device", &standard_bins_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Standard bin edges for vario_estimate, as GSTools' standard_bins.
-/// Python: standard_bins(pos=None, dim=2, latlon=False, mesh_type='unstructured', field_shape=None, max_dist=None, bin_no=None, *, device=None). Returns the array edges (F32 [e]).
+/// Python: standard_bins(pos=None, dim=2, latlon=False, mesh_type='unstructured', bin_no=None, max_dist=None, geo_scale=1.0, *, field_shape=None, device=None). Returns the array edges (F32 [e]).
 /// Arrays:
 /// - pos: Coordinates of the points (dim, n_points); needed unless max_dist and bin_no are both given.
 /// Outputs:
@@ -14980,7 +15488,7 @@ struct permutation_importance_params {
 /// Arrays:
 /// - X: The data the estimator scores (its columns are shuffled one at a time).
 /// - y: Targets the score reads: labels for a classifier, values for a regressor.
-/// - sample_weight: Sample weights the score reads.
+/// - sample_weight: Sample weights the score reads, on the host.
 /// Outputs:
 /// - importances_mean: Each column's mean importance over the repeats (n_features).
 /// - importances_std: Each column's standard deviation of the importances over the repeats (n_features).
@@ -15006,7 +15514,7 @@ struct partial_dependence_params {
 /// Python: partial_dependence(estimator, X, features, *, sample_weight=None, categorical_features=None, feature_names=None, response_method='auto', percentiles=(0.05, 0.95), grid_resolution=100, custom_values=None, method='auto', kind='average', device=None). Returns the outputs by name: grid_values (data, nested: Outputs::nested), average (data, when given), individual (data, when given).
 /// Arrays:
 /// - X: The data the response is averaged over, and the source of each feature's grid.
-/// - sample_weight: Weights of the average over the rows; with them 'auto' is 'brute' and method='recursion' raises ValueError.
+/// - sample_weight: Weights of the average over the rows, read on the host; with them 'auto' is 'brute' and method='recursion' raises ValueError.
 /// Outputs:
 /// - grid_values: A list with each feature's grid, in the order of features.
 /// - average: (kind 'average' or 'both') the mean response at each grid point: (n_outputs, the grid's extents); n_outputs is 1 for a regressor or a two-class classifier, the classes for more.
@@ -15127,14 +15635,13 @@ struct solve_ivp_params {
     std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component ('Radau' and 'BDF' take one number).
     std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative.
     std::optional<Value> jac;  ///< estimator or array or None, default None: The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own program; a UserObjective whose program takes what fun's takes and answers the n * n values, a row a component of fun; or an (n, n) array where it is constant. The other methods read none, and say so in SciPy's warning.
-    std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
     std::optional<Value> lband;  ///< int or None, default None: 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n).
     std::optional<Value> uband;  ///< int or None, default None: 'LSODA' only: see lband.
     std::optional<Value> min_step;  ///< float or None, default None: 'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the integration ends (status -1).
     std::optional<Value> adjoint;  ///< str or None, default None: How a recording mojolearn.ops Session differentiates this solve; it changes nothing of the solve's own answer. None: the discrete adjoint, the exact derivative of the steps the solve took, for 'RK45', 'RK23', 'DOP853' and 'Radau' (for 'Radau' each step through its own stage equations, exact to the tolerance of its Newton iteration), and the continuous adjoint for 'BDF' and 'LSODA'. 'continuous': for any method, the adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one integration between two answered times; the gradient is then that of the exact solution, accurate to those tolerances and not to rounding, and nothing of the forward's steps is kept, so asking the end alone (t_eval=[tf]) differentiates a long integration in a few words of memory. 'discrete': as None, and refused for 'BDF' and 'LSODA'. The discrete adjoint keeps every step and serves a solve of at most 8192 steps; a longer one is refused in backward, which then names 'continuous'. With events every method has the continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's value. This library's own keyword; SciPy has none.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solve_ivp_params>(*this, false, {{"fun", &solve_ivp_params::fun}, {"method", &solve_ivp_params::method}, {"dense_output", &solve_ivp_params::dense_output}, {"events", &solve_ivp_params::events}, {"vectorized", &solve_ivp_params::vectorized}, {"first_step", &solve_ivp_params::first_step}, {"max_step", &solve_ivp_params::max_step}, {"rtol", &solve_ivp_params::rtol}, {"atol", &solve_ivp_params::atol}, {"jac", &solve_ivp_params::jac}, {"jac_sparsity", &solve_ivp_params::jac_sparsity}, {"lband", &solve_ivp_params::lband}, {"uband", &solve_ivp_params::uband}, {"min_step", &solve_ivp_params::min_step}, {"adjoint", &solve_ivp_params::adjoint}, {"numeric_mode", &solve_ivp_params::numeric_mode}, {"device", &solve_ivp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solve_ivp_params>(*this, false, {{"fun", &solve_ivp_params::fun}, {"method", &solve_ivp_params::method}, {"dense_output", &solve_ivp_params::dense_output}, {"events", &solve_ivp_params::events}, {"vectorized", &solve_ivp_params::vectorized}, {"first_step", &solve_ivp_params::first_step}, {"max_step", &solve_ivp_params::max_step}, {"rtol", &solve_ivp_params::rtol}, {"atol", &solve_ivp_params::atol}, {"jac", &solve_ivp_params::jac}, {"lband", &solve_ivp_params::lband}, {"uband", &solve_ivp_params::uband}, {"min_step", &solve_ivp_params::min_step}, {"adjoint", &solve_ivp_params::adjoint}, {"numeric_mode", &solve_ivp_params::numeric_mode}, {"device", &solve_ivp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. y0 and args given as tensors on a GPU are read there and the states stay there; t_span and t_eval are read on the host, where the times decide the steps the solver plans. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 /// Python: solve_ivp(fun=None, t_span, y0, method='RK45', t_eval=None, dense_output=False, events=None, vectorized=False, args=None, *, first_step=None, max_step=None, rtol=0.001, atol=1e-06, jac=None, jac_sparsity=None, lband=None, uband=None, min_step=None, terminal=None, direction=None, adjoint=None, numeric_mode=None, device=None). Returns the outputs by name: t (data, nested: Outputs::nested), y (data, nested: Outputs::nested), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data, when given), interpolants (data, when given).
@@ -15145,6 +15652,7 @@ struct solve_ivp_params {
 /// - args: Numbers for the inputs of fun and of events after t and y, in their order; every state of a batch has the same.
 /// - terminal: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
 /// - direction: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
+/// - jac_sparsity: For 'Radau' and 'BDF' without jac: the structure of the Jacobian of fun in y, (n, n), not 0 wherever it may differ from 0. Its columns are taken in groups that share no row (differentiate.group_columns), one sweep of fun's program a group and not one a column, and the Jacobian's numbers are the same. It is taken as it is stated: an entry it misses is wrong in the Jacobian, as in SciPy, which costs steps and not accuracy, for the matrix only steers Newton's iteration. The other methods, and a call with jac, read none, and say so in SciPy's warning. Read on the host.
 /// Outputs:
 /// - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
 /// - y: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
@@ -15158,7 +15666,46 @@ struct solve_ivp_params {
 /// - success: True when status is not -1.
 /// - ts: With dense_output: t0 and the end of every step of the solver, (s + 1,).
 /// - interpolants: With dense_output: the interpolant of every step, a row each, for OdeSolution.
-inline Outputs solve_ivp(const Input &t_span, const Input &y0, const Input &t_eval = Input(), const Input &args = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_ivp_params &params = solve_ivp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("integrate.solve_ivp", {{"t", false, false, 0, "", true, false}, {"y", false, false, 0, "", true, false}, {"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}}); return table.run({"t_span", "y0", "t_eval", "args", "terminal", "direction"}, {t_span, y0, t_eval, args, terminal, direction}, detail::with(params.pack(), keywords)); }
+inline Outputs solve_ivp(const Input &t_span, const Input &y0, const Input &t_eval = Input(), const Input &args = Input(), const Input &jac_sparsity = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_ivp_params &params = solve_ivp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("integrate.solve_ivp", {{"t", false, false, 0, "", true, false}, {"y", false, false, 0, "", true, false}, {"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}}); return table.run({"t_span", "y0", "t_eval", "args", "jac_sparsity", "terminal", "direction"}, {t_span, y0, t_eval, args, jac_sparsity, terminal, direction}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of forward_sensitivity (Python's names); a field left unset is not sent: the core's default applies.
+struct forward_sensitivity_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt.
+    std::optional<Value> wrt;  ///< str or None, default None: Which numbers the derivative is in: 'y0', 'args', or None for y0's and then args'.
+    std::optional<Value> method;  ///< str, default 'RK45': 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', as solve_ivp's.
+    std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes what fun's takes and answers one value an event.
+    std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
+    std::optional<Value> max_step;  ///< float, default inf: The longest step taken, positive; infinite by default.
+    std::optional<Value> rtol;  ///< float, default 0.001: The relative tolerance of a step's error, in y and in dy; at least 1.2e-5.
+    std::optional<Value> atol;  ///< float, default 1e-06: The absolute tolerance, not negative.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<forward_sensitivity_params>(*this, false, {{"fun", &forward_sensitivity_params::fun}, {"wrt", &forward_sensitivity_params::wrt}, {"method", &forward_sensitivity_params::method}, {"events", &forward_sensitivity_params::events}, {"first_step", &forward_sensitivity_params::first_step}, {"max_step", &forward_sensitivity_params::max_step}, {"rtol", &forward_sensitivity_params::rtol}, {"atol", &forward_sensitivity_params::atol}, {"numeric_mode", &forward_sensitivity_params::numeric_mode}, {"device", &forward_sensitivity_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+/// Python: forward_sensitivity(fun=None, t_span, y0, args=None, *, wrt=None, method='RK45', t_eval=None, events=None, first_step=None, max_step=None, rtol=0.001, atol=1e-06, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: t (data), y (data), dy (data), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), dt_events (data, when given, nested: Outputs::nested), dy_events (data, when given, nested: Outputs::nested), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
+/// Arrays:
+/// - t_span: The interval (t0, tf); tf may be the smaller. Read on the host.
+/// - y0: The state at t0, (n,).
+/// - args: Numbers for the inputs of fun after t and y, in their order.
+/// - t_eval: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
+/// - terminal: Whether an event ends the integration, as solve_ivp's: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
+/// - direction: The crossings that count, as solve_ivp's: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
+/// Outputs:
+/// - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step.
+/// - y: The states at t, (n, m).
+/// - dy: Their derivatives, (n, K, m): state i, number k, time j.
+/// - t_events: With events: a list with the times of each event, (k,).
+/// - y_events: With events: a list with the states at those times, (k, n).
+/// - dt_events: With events: a list with the derivatives of those times, (k, K).
+/// - dy_events: With events: a list with the derivatives of those states, (k, n, K), the motion of the time counted.
+/// - nfev: Evaluations of the joined right-hand side.
+/// - njev: Evaluations of its Jacobian ('Radau' and 'BDF'; else 0).
+/// - nlu: LU factorizations ('Radau' and 'BDF'; else 0).
+/// - status: 0: the end of t_span was reached; 1: a terminal event happened; -1: a step failed.
+/// - message: What status means, in words.
+/// - success: True when status is not -1.
+inline Outputs forward_sensitivity(const Input &t_span, const Input &y0, const Input &args = Input(), const Input &t_eval = Input(), const Input &terminal = Input(), const Input &direction = Input(), const forward_sensitivity_params &params = forward_sensitivity_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("integrate.forward_sensitivity", {{"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}, {"dt_events", false, false, 0, "", true, false}, {"dy_events", false, false, 0, "", true, false}}); return table.run({"t_span", "y0", "args", "t_eval", "terminal", "direction"}, {t_span, y0, args, t_eval, terminal, direction}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of odeint (Python's names); a field left unset is not sent: the core's default applies.
 struct odeint_params {
@@ -15188,7 +15735,7 @@ struct odeint_params {
 /// Python: odeint(func=None, y0, t, args=None, Dfun=None, col_deriv=0, full_output=0, ml=None, mu=None, rtol=None, atol=None, tcrit=None, h0=0.0, hmax=0.0, hmin=0.0, ixpr=0, mxstep=0, mxhnil=0, mxordn=12, mxords=5, printmessg=0, tfirst=False, *, numeric_mode=None, device=None). Returns the outputs by name: y (data), infodict (data, when given, nested: Outputs::nested).
 /// Arrays:
 /// - y0: The state at t[0], (n,).
-/// - t: The times, ascending or descending, the first one that of y0; a time may repeat.
+/// - t: The times, ascending or descending, the first one that of y0; a time may repeat. Read on the host.
 /// - args: Numbers for the inputs of func after y and t, in their order.
 /// - tcrit: Times that a step ends on, where func or its derivatives jump: no step passes one. Read on the host.
 /// Outputs:
@@ -15218,8 +15765,8 @@ struct quad_params {
 /// Arrays:
 /// - args: Numbers for the inputs of the program after the variables of integration, in their order.
 /// - points: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
-/// - wvar: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights.
-/// - wopts_chebmo: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own.
+/// - wvar: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights. Read on the host.
+/// - wopts_chebmo: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own. Read on the host.
 /// Outputs:
 /// - y: The integral, float64 (complex128 with complex_func).
 /// - abserr: An estimate of its absolute error, float64 (complex128 with complex_func: that of each part).
@@ -15286,11 +15833,11 @@ struct nquad_params {
 /// Python: nquad(func=None, ranges, args=None, opts=None, full_output=False, *, epsabs=None, epsrel=None, limit=None, points=None, weight=None, wvar=None, limlst=50, device=None). Returns the outputs by name: result (data), abserr (data), out_dict (data, when given, nested: Outputs::nested).
 /// Arrays:
 /// - args: Numbers for the inputs of the program after the variables of integration, in their order.
-/// - epsabs: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8.
-/// - epsrel: Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8.
-/// - limit: The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50.
-/// - points: The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=[{'points': [...]}, ...]). Those outside a range are left out of it.
-/// - wvar: The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight.
+/// - epsabs: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8. Read on the host.
+/// - epsrel: Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8. Read on the host.
+/// - limit: The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50. Read on the host.
+/// - points: The variables' break points, (m, 2): a row holds the variable's number, 0 for x0, and a point where the integrand is difficult in it (SciPy's opts=[{'points': [...]}, ...]). Those outside a range are left out of it. Read on the host.
+/// - wvar: The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of its weight: omega for 'cos' and 'sin', the pole for 'cauchy', alpha and then beta, a row each, for 'alg' and its relatives; none for a variable without a weight. Read on the host.
 /// Outputs:
 /// - result: The integral.
 /// - abserr: The largest error estimate of any of the integrations.
@@ -15460,10 +16007,10 @@ struct solve_bvp_params {
 /// Solve a boundary value problem dy/dx = f(x, y, p) + S y / (x - a), bc(y(a), y(b), p) = 0 on [a, b] (SciPy's solve_bvp). fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x (one value), y (n values) and p (k values), which answers dy/dx (n values); bc one of y(a), y(b) and p, which answers n + k residuals. x is the first mesh, y the guess at its nodes, (n, m). The solution is a cubic spline whose slope is right at the nodes and the middles; Newton's method finds it, and the mesh gets nodes where the relative residual is above tol. Every node's work runs side by side, and the linear system is solved by pairs of neighbouring blocks, the same on every device. Returns SciPy's result: sol, p, x, y, yp, rms_residuals, niter, status, message and success, float64. Example: fun = (y1, 6 x), bc = (y0(0), y0(1) - 1) gives y0 = x^3. The solution is computed in 64-bit arithmetic. Differences from SciPy: sol is the spline's coefficients and nodes, a dict c (4, m - 1, n) and x, as interpolate.PPoly stores them: interpolate.PPoly(res.sol['c'], res.sol['x'])(t) is the solution at the times t, (len(t), n), and with nu=1 its slope; without fun_jac or bc_jac the program is differentiated exactly; complex problems are not solved, and nothing is printed. The collocation system is formed and solved on the library's device; the mesh is refined on the host, where each round's residuals decide which intervals take new nodes, so x and the first y are read on the host and the solution on the last mesh is made there.
 /// Python: solve_bvp(fun=None, bc=None, x, y, p=None, S=None, fun_jac=None, bc_jac=None, tol=0.001, max_nodes=1000, verbose=0, bc_tol=None, *, device=None). Returns the outputs by name: sol (data, nested: Outputs::nested), p (data, when given), x (data), y (data), yp (data), rms_residuals (data), niter (data), status (data), message (data), success (data).
 /// Arrays:
-/// - x: The first mesh (m,), ascending from a to b.
-/// - y: The guess at the mesh's nodes, (n, m).
-/// - p: The guess of the unknown parameters, (k,).
-/// - S: The matrix of the singular term, (n, n); the solution then has S y(a) = 0.
+/// - x: The first mesh (m,), ascending from a to b, read on the host.
+/// - y: The guess at the mesh's nodes, (n, m), read on the host.
+/// - p: The guess of the unknown parameters, (k,), read on the host.
+/// - S: The matrix of the singular term, (n, n); the solution then has S y(a) = 0. Read on the host.
 /// Outputs:
 /// - sol: The spline: c, its coefficients (4, m - 1, n), the cubic one first, and x, its nodes.
 /// - p: The parameters found, (k,), or None.
@@ -15597,7 +16144,7 @@ struct generate_knots_params {
 /// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. The knots are formed on the host, which reads x and w for it: how many there are is known only when the search ends. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
 /// Python: generate_knots(x, y, *, w=None, xb=None, xe=None, k=3, s=0, nest=None, bc_type=None, device=None). Returns the outputs by name: knots (data, nested: Outputs::nested).
 /// Arrays:
-/// - x: The places of the data, (m,), increasing.
+/// - x: The places of the data, (m,), increasing, read on the host.
 /// - y: The data, (m,) or (m, D).
 /// - w: The weights, (m,); None is ones.
 /// Outputs:
@@ -15917,8 +16464,8 @@ struct make_splrep_params {
 /// Arrays:
 /// - x: The places of the data, (m,), increasing.
 /// - y: The data, (m,).
-/// - w: The weights, (m,); None is ones. Only with s above 0.
-/// - t: The knots to smooth on, the ends k + 1 times; None chooses them.
+/// - w: The weights, (m,), read on the host; None is ones. Only with s above 0.
+/// - t: The knots to smooth on, the ends k + 1 times, read on the host; None chooses them.
 /// Outputs:
 /// - t: The knots.
 /// - c: The coefficients, one a basis spline.
@@ -16113,9 +16660,9 @@ struct make_interp_spline_params {
 /// - x: The data sites, (m,), strictly increasing.
 /// - y: The data, real or complex.
 /// - t: The knots; None chooses them.
-/// - deriv_l_ords: The orders of the derivatives given at the first site.
+/// - deriv_l_ords: The orders of the derivatives given at the first site, read on the host.
 /// - deriv_l_vals: Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is.
-/// - deriv_r_ords: The orders of the derivatives given at the last site.
+/// - deriv_r_ords: The orders of the derivatives given at the last site, read on the host.
 /// - deriv_r_vals: Their values, real or complex.
 /// Outputs:
 /// - t: The knots.
@@ -17141,7 +17688,7 @@ struct det_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<det_params>(*this, false, {{"overwrite_a", &det_params::overwrite_a}, {"check_finite", &det_params::check_finite}, {"numeric_mode", &det_params::numeric_mode}, {"device", &det_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
+/// Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. The factorization runs where a matrix lies; the determinant is formed on the host from the M numbers of the diagonal. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
 /// Python: det(a, overwrite_a=False, check_finite=True, *, numeric_mode=None, device=None). Returns the array det (F64 [...]).
 /// Arrays:
 /// - a: The square matrix (M, M), or a stack (..., M, M).
@@ -17155,7 +17702,7 @@ struct slogdet_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<slogdet_params>(*this, false, {{"numeric_mode", &slogdet_params::numeric_mode}, {"device", &slogdet_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
+/// Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. The factorization runs where a matrix lies; both numbers are formed on the host from the diagonal's. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
 /// Python: slogdet(a, *, numeric_mode=None, device=None). Returns the outputs by name: sign (data), logabsdet (data).
 /// Arrays:
 /// - a: The square matrix (M, M), or a stack (..., M, M).
@@ -17187,7 +17734,7 @@ struct cond_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<cond_params>(*this, false, {{"p", &cond_params::p}, {"device", &cond_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
+/// Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. The factorization runs where a matrix lies; the condition number, one a matrix, is formed on the host. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
 /// Python: cond(x, p=None, *, device=None). Returns the array cond (F32 [...]).
 /// Arrays:
 /// - x: The matrix (M, N), or a stack (..., M, N).
@@ -17779,7 +18326,7 @@ struct estimate_spectral_norm_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<estimate_spectral_norm_params>(*this, false, {{"its", &estimate_spectral_norm_params::its}, {"rng", &estimate_spectral_norm_params::rng}, {"device", &estimate_spectral_norm_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
+/// Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. The products run where A lies; the estimate, one number, is formed on the host. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
 /// Python: estimate_spectral_norm(A, its=20, rng=None, *, device=None). Returns the number norm.
 /// Arrays:
 /// - A: The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
@@ -17794,7 +18341,7 @@ struct estimate_spectral_norm_diff_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<estimate_spectral_norm_diff_params>(*this, false, {{"its", &estimate_spectral_norm_diff_params::its}, {"rng", &estimate_spectral_norm_diff_params::rng}, {"device", &estimate_spectral_norm_diff_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
+/// Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. The products run where A and B lie; the estimate, one number, is formed on the host. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
 /// Python: estimate_spectral_norm_diff(A, B, its=20, rng=None, *, device=None). Returns the number norm.
 /// Arrays:
 /// - A: The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
@@ -18860,12 +19407,12 @@ struct lars_path_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<lars_path_params>(*this, false, {{"Gram", &lars_path_params::Gram}, {"max_iter", &lars_path_params::max_iter}, {"alpha_min", &lars_path_params::alpha_min}, {"method", &lars_path_params::method}, {"copy_X", &lars_path_params::copy_X}, {"eps", &lars_path_params::eps}, {"copy_Gram", &lars_path_params::copy_Gram}, {"verbose", &lars_path_params::verbose}, {"return_path", &lars_path_params::return_path}, {"return_n_iter", &lars_path_params::return_n_iter}, {"positive", &lars_path_params::positive}, {"device", &lars_path_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+/// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter. X and y on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
 /// Python: lars_path(X, y, Xy=None, *, Gram=None, max_iter=500, alpha_min=0.0, method='lar', copy_X=True, eps=2.220446049250313e-16, copy_Gram=True, verbose=0, return_path=True, return_n_iter=False, positive=False, device=None). Returns the outputs by name: alphas (data), active (data), coefs (data), n_iter (data, when given).
 /// Arrays:
 /// - X: Input data, (n_samples, n_features).
 /// - y: Input targets, (n_samples,).
-/// - Xy: X'y worked out before the call, used as given in place of the product; None: formed from X and y.
+/// - Xy: X'y worked out before the call, used as given in place of the product; None: formed from X and y. A number a feature, read on the host.
 /// Outputs:
 /// - alphas: The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, (1,) (scikit-learn's one-element array).
 /// - active: The active features at the end of the path, in the order the path took them.
@@ -18889,7 +19436,7 @@ struct lars_path_gram_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<lars_path_gram_params>(*this, false, {{"n_samples", &lars_path_gram_params::n_samples}, {"max_iter", &lars_path_gram_params::max_iter}, {"alpha_min", &lars_path_gram_params::alpha_min}, {"method", &lars_path_gram_params::method}, {"copy_X", &lars_path_gram_params::copy_X}, {"eps", &lars_path_gram_params::eps}, {"copy_Gram", &lars_path_gram_params::copy_Gram}, {"verbose", &lars_path_gram_params::verbose}, {"return_path", &lars_path_gram_params::return_path}, {"return_n_iter", &lars_path_gram_params::return_n_iter}, {"positive", &lars_path_gram_params::positive}, {"device", &lars_path_gram_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+/// The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter. Gram and Xy on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
 /// Python: lars_path_gram(Xy, Gram, *, n_samples, max_iter=500, alpha_min=0.0, method='lar', copy_X=True, eps=2.220446049250313e-16, copy_Gram=True, verbose=0, return_path=True, return_n_iter=False, positive=False, device=None). Returns the outputs by name: alphas (data), active (data), coefs (data), n_iter (data, when given).
 /// Arrays:
 /// - Xy: X'y, (n_features,).
@@ -18923,8 +19470,8 @@ struct lasso_path_params {
 /// Arrays:
 /// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 /// - y: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
-/// - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
-/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
+/// - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros. A number a feature, read on the host.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn. Read on the host.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
 /// - coefs: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
@@ -18956,8 +19503,8 @@ struct enet_path_params {
 /// Arrays:
 /// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 /// - y: Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
-/// - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
-/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
+/// - coef_init: The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros. A number a feature, read on the host.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn. Read on the host.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
 /// - coefs: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
@@ -18977,7 +19524,7 @@ struct orthogonal_mp_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<orthogonal_mp_params>(*this, false, {{"n_nonzero_coefs", &orthogonal_mp_params::n_nonzero_coefs}, {"tol", &orthogonal_mp_params::tol}, {"precompute", &orthogonal_mp_params::precompute}, {"copy_X", &orthogonal_mp_params::copy_X}, {"return_path", &orthogonal_mp_params::return_path}, {"return_n_iter", &orthogonal_mp_params::return_n_iter}, {"numeric_mode", &orthogonal_mp_params::numeric_mode}, {"device", &orthogonal_mp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+/// Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. X and y on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
 /// Python: orthogonal_mp(X, y, *, n_nonzero_coefs=None, tol=None, precompute=False, copy_X=True, return_path=False, return_n_iter=False, numeric_mode=None, device=None). Returns the outputs by name: coef (data), n_iter (data, when given).
 /// Arrays:
 /// - X: The input data, (n_samples, n_features).
@@ -18999,12 +19546,12 @@ struct orthogonal_mp_gram_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<orthogonal_mp_gram_params>(*this, false, {{"n_nonzero_coefs", &orthogonal_mp_gram_params::n_nonzero_coefs}, {"tol", &orthogonal_mp_gram_params::tol}, {"copy_Gram", &orthogonal_mp_gram_params::copy_Gram}, {"copy_Xy", &orthogonal_mp_gram_params::copy_Xy}, {"return_path", &orthogonal_mp_gram_params::return_path}, {"return_n_iter", &orthogonal_mp_gram_params::return_n_iter}, {"numeric_mode", &orthogonal_mp_gram_params::numeric_mode}, {"device", &orthogonal_mp_gram_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+/// Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Gram and Xy on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
 /// Python: orthogonal_mp_gram(Gram, Xy, *, n_nonzero_coefs=None, tol=None, norms_squared=None, copy_Gram=True, copy_Xy=True, return_path=False, return_n_iter=False, numeric_mode=None, device=None). Returns the outputs by name: coef (data), n_iter (data, when given).
 /// Arrays:
 /// - Gram: The Gram matrix X'X, (n_features, n_features).
 /// - Xy: X'y, (n_features,) or (n_features, n_targets).
-/// - norms_squared: The squared norm of each target's y, (n_targets,); needed with tol.
+/// - norms_squared: The squared norm of each target's y, (n_targets,); needed with tol. One number a target, read on the host.
 /// Outputs:
 /// - coef: The coefficients, (n_features,) or (n_features, n_targets); with return_path (n_features, n_targets, steps), every extent of 1 removed (numpy's squeeze).
 /// - n_iter: The number of active features of each target: an int for one target (with return_n_iter=True only).
@@ -19270,7 +19817,7 @@ struct spectral_embedding_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<spectral_embedding_params>(*this, false, {{"n_components", &spectral_embedding_params::n_components}, {"eigen_solver", &spectral_embedding_params::eigen_solver}, {"random_state", &spectral_embedding_params::random_state}, {"eigen_tol", &spectral_embedding_params::eigen_tol}, {"norm_laplacian", &spectral_embedding_params::norm_laplacian}, {"drop_first", &spectral_embedding_params::drop_first}, {"affinity", &spectral_embedding_params::affinity}, {"n_neighbors", &spectral_embedding_params::n_neighbors}, {"device", &spectral_embedding_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
+/// Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built. Either on a GPU is read there; the embedding is the model's fitted numbers, formed on the host.
 /// Python: spectral_embedding(adjacency, *, n_components=8, eigen_solver=None, random_state=None, eigen_tol='auto', norm_laplacian=True, drop_first=True, affinity='precomputed', n_neighbors=None, device=None). Returns the array embedding (F32 [n,c]).
 /// Arrays:
 /// - adjacency: The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples); one that is not symmetric is averaged with its transpose, with a warning. With affinity='precomputed_nearest_neighbors' it holds distances, and with 'nearest_neighbors' or 'rbf' it is the data, (n_samples, n_features).
@@ -19805,9 +20352,9 @@ struct monte_carlo_var_params {
 /// Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors. The scenarios and the tail are computed on the library's device; weights, mean and cov, a number or a row a risk factor, are read on the host, where the covariance is factored (each of its columns is formed from the ones before it), and the two answers are numbers made there; with return_pnl the scenarios' pnl comes to the host with them.
 /// Python: monte_carlo_var(weights, mean, cov, confidence=0.99, *, n_scenarios=100000, distribution='normal', df=None, random_state=None, return_pnl=False, numeric_mode=None, device=None). Returns the outputs by name: value_at_risk (data), expected_shortfall (data), k (data), pnl (data, when given).
 /// Arrays:
-/// - weights: The portfolio's exposure to each risk factor.
-/// - mean: The mean return of each risk factor.
-/// - cov: The covariance matrix of the risk factors.
+/// - weights: The portfolio's exposure to each risk factor, read on the host.
+/// - mean: The mean return of each risk factor, read on the host.
+/// - cov: The covariance matrix of the risk factors, read on the host, where it is factored.
 /// Outputs:
 /// - value_at_risk: The value at risk (Python's float).
 /// - expected_shortfall: The expected shortfall (Python's float).
@@ -20968,7 +21515,7 @@ inline double kl_divergence(const Input &P, const Input &Q, const kl_divergence_
 
 /// The parameters of mutual_info_score (Python's names); a field left unset is not sent: the core's default applies.
 struct mutual_info_score_params {
-    std::optional<Value> contingency;  ///< array, default None: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> contingency;  ///< array, default None: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<mutual_info_score_params>(*this, false, {{"contingency", &mutual_info_score_params::contingency}, {"device", &mutual_info_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -20999,9 +21546,9 @@ inline double rand_score(const Input &labels_true, const Input &labels_pred, con
 struct silhouette_samples_params {
     std::optional<Value> metric;  ///< str, default 'euclidean': The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not.
     std::optional<Value> p;  ///< int or float or None, default None: The power of 'minkowski', above 0 (None: 2). Refused with any other metric.
-    std::optional<Value> w;  ///< array, default None: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights. Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> V;  ///< array, default None: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> VI;  ///< array, default None: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> w;  ///< array, default None: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'), read on the host. None: no weights. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> V;  ///< array, default None: The variance of each column, for 'seuclidean', read on the host. None: the variances of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> VI;  ///< array, default None: The inverse covariance of the columns, for 'mahalanobis', read on the host. None: the inverse covariance of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> chunksize;  ///< int or None, default None: Rows per distance block (None: 40000).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<silhouette_samples_params>(*this, false, {{"metric", &silhouette_samples_params::metric}, {"p", &silhouette_samples_params::p}, {"w", &silhouette_samples_params::w}, {"V", &silhouette_samples_params::V}, {"VI", &silhouette_samples_params::VI}, {"chunksize", &silhouette_samples_params::chunksize}, {"device", &silhouette_samples_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -21021,9 +21568,9 @@ struct silhouette_score_params {
     std::optional<Value> sample_size;  ///< int or None, default None: Score this many rows drawn without replacement (all of them where X has fewer), the rows that resample.resample(X, labels, replace=False, n_samples=sample_size, random_state=random_state) draws. None (the default): every row.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the drawn sample. None is a fixed seed (0), so a call always answers the same, where scikit-learn draws anew; a seed draws other rows than scikit-learn's generator does. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> p;  ///< int or float or None, default None: The power of 'minkowski', above 0 (None: 2). Refused with any other metric.
-    std::optional<Value> w;  ///< array, default None: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights. Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> V;  ///< array, default None: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> VI;  ///< array, default None: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> w;  ///< array, default None: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'), read on the host. None: no weights. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> V;  ///< array, default None: The variance of each column, for 'seuclidean', read on the host. None: the variances of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> VI;  ///< array, default None: The inverse covariance of the columns, for 'mahalanobis', read on the host. None: the inverse covariance of the scored rows (ddof 1). Give Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> chunksize;  ///< int or None, default None: Rows per distance block (None: 40000).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<silhouette_score_params>(*this, false, {{"metric", &silhouette_score_params::metric}, {"sample_size", &silhouette_score_params::sample_size}, {"random_state", &silhouette_score_params::random_state}, {"p", &silhouette_score_params::p}, {"w", &silhouette_score_params::w}, {"V", &silhouette_score_params::V}, {"VI", &silhouette_score_params::VI}, {"chunksize", &silhouette_score_params::chunksize}, {"device", &silhouette_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -22012,8 +22559,8 @@ struct scorer_call_params {
 /// Python: scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=None). Returns the number score.
 /// Arrays:
 /// - X: The samples the estimator's response method is called on.
-/// - y: The true targets the metric compares the response with: labels (numbers or texts) or values, read as float32.
-/// - sample_weight: Sample weights passed to the metric, or None.
+/// - y: The true targets the metric compares the response with: labels (numbers or texts) or values, read on the host as float32.
+/// - sample_weight: Sample weights passed to the metric, read on the host, or None.
 /// Outputs:
 /// - score: The scorer's value (a float): the metric of the response against y, negated when the scorer's greater_is_better is False. The metric's warnings are notices.
 inline double scorer_call(const Input &X, const Input &y, const Input &sample_weight = Input(), const scorer_call_params &params = scorer_call_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("model_selection.scorer_call"); return table.run({"X", "y", "sample_weight"}, {X, y, sample_weight}, detail::with(params.pack(), keywords)).scalar(std::size_t{0}); }
@@ -22224,7 +22771,7 @@ struct minimize_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<minimize_params>(*this, false, {{"problem", &minimize_params::problem}, {"algorithm", &minimize_params::algorithm}, {"pop_size", &minimize_params::pop_size}, {"n_gen", &minimize_params::n_gen}, {"n_ieq_constr", &minimize_params::n_ieq_constr}, {"epsilon", &minimize_params::epsilon}, {"prob_crossover", &minimize_params::prob_crossover}, {"eta_crossover", &minimize_params::eta_crossover}, {"prob_mutation", &minimize_params::prob_mutation}, {"eta_mutation", &minimize_params::eta_mutation}, {"n_neighbors", &minimize_params::n_neighbors}, {"prob_neighbor_mating", &minimize_params::prob_neighbor_mating}, {"decomposition", &minimize_params::decomposition}, {"theta", &minimize_params::theta}, {"seed", &minimize_params::seed}, {"device", &minimize_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon. 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+/// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
 /// Python: minimize(problem=None, xl, xu, algorithm='nsga2', *, pop_size=None, n_gen=200, n_ieq_constr=0, ref_dirs=None, ref_points=None, epsilon=0.001, sampling=None, prob_crossover=None, eta_crossover=None, prob_mutation=None, eta_mutation=20.0, n_neighbors=20, prob_neighbor_mating=0.9, decomposition=None, theta=5.0, seed=None, device=None). Returns the outputs by name: X (data), F (data), G (data), CV (data), rank (data), nfev (data).
 /// Arrays:
 /// - xl: The least value of each variable, (D,). The host reads it.
@@ -22606,7 +23153,7 @@ struct binary_fill_holes_params {
 /// Python: binary_fill_holes(input, structure=None, output=None, origin=0, *, axes=None, numeric_mode=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-/// - structure: The structuring element, one dimension for each filtered axis (None: the face cross).
+/// - structure: The structuring element, one dimension for each filtered axis (None: the face cross). Its few numbers are read on the host.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 /// Outputs:
 /// - out: The filled mask, bool, the input's shape.
@@ -22627,7 +23174,7 @@ struct binary_erosion_params {
 /// Python: binary_erosion(input, structure=None, iterations=1, mask=None, output=None, border_value=0, origin=0, brute_force=False, *, axes=None, numeric_mode=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 /// - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 /// Outputs:
@@ -22649,7 +23196,7 @@ struct binary_dilation_params {
 /// Python: binary_dilation(input, structure=None, iterations=1, mask=None, output=None, border_value=0, origin=0, brute_force=False, *, axes=None, numeric_mode=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 /// - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 /// Outputs:
@@ -22671,7 +23218,7 @@ struct binary_opening_params {
 /// Python: binary_opening(input, structure=None, iterations=1, output=None, origin=0, mask=None, border_value=0, brute_force=False, *, axes=None, numeric_mode=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 /// - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 /// Outputs:
@@ -22693,7 +23240,7 @@ struct binary_closing_params {
 /// Python: binary_closing(input, structure=None, iterations=1, output=None, origin=0, mask=None, border_value=0, brute_force=False, *, axes=None, numeric_mode=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
+/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross). Its few numbers are read on the host.
 /// - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 /// Outputs:
@@ -22710,7 +23257,7 @@ struct label_params {
 /// Python: label(input, structure=None, output=None, *, numeric_mode=None, device=None). Returns the outputs by name: labeled (data, when given), num_features (data).
 /// Arrays:
 /// - input: The array to label, 1 to 8 dimensions: its non-zero elements are the features.
-/// - structure: Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
+/// - structure: Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)). Its few numbers are read on the host.
 /// - output: An array of the input's shape that the labels are written into, in its dtype; the answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
 /// - labeled: int32 labels, the input's shape (0: background).
@@ -22730,8 +23277,8 @@ struct binary_hit_or_miss_params {
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-/// - structure1: The elements that must lie on the image (None: generate_binary_structure(n, 1)).
-/// - structure2: The elements that must lie on the background (None: those structure1 leaves out).
+/// - structure1: The elements that must lie on the image (None: generate_binary_structure(n, 1)). Read on the host.
+/// - structure2: The elements that must lie on the background (None: those structure1 leaves out). Read on the host.
 /// Outputs:
 /// - out: bool, the input's shape.
 inline Outputs binary_hit_or_miss(const Input &input, const Input &structure1 = Input(), const Input &structure2 = Input(), const binary_hit_or_miss_params &params = binary_hit_or_miss_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("ndimage.binary_hit_or_miss"); return table.run({"input", "structure1", "structure2"}, {input, structure1, structure2}, detail::with(params.pack(), keywords)); }
@@ -22749,7 +23296,7 @@ struct binary_propagation_params {
 /// Arrays:
 /// - input: The binary image, 1 to 8 dimensions.
 /// - output: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
+/// - structure: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)). Read on the host.
 /// - mask: The elements the image may grow into (not 0), of the input's shape.
 /// Outputs:
 /// - out: bool, the input's shape.
@@ -22777,7 +23324,7 @@ struct iterate_structure_params {
 /// The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which the filters read on the host, so it is read and answered there.
 /// Python: iterate_structure(structure, iterations, origin=None, *, device=None). Returns the outputs by name: iterated_structure (data), modified_origin (data, when given).
 /// Arrays:
-/// - structure: The structuring element.
+/// - structure: The structuring element, read on the host.
 /// Outputs:
 /// - iterated_structure: The iterated structure, bool.
 /// - modified_origin: iterations times the origin given, one value for each axis.
@@ -23936,7 +24483,7 @@ struct sort_graph_by_row_values_params {
 /// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
 /// Python: sort_graph_by_row_values(graph, copy=False, warn_when_not_sorted=True, *, numeric_mode=None, device=None). Returns the outputs by name: sorted_graph (data).
 /// Arrays:
-/// - graph: The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read as float32.
+/// - graph: The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read on the host as float32.
 /// Outputs:
 /// - sorted_graph: The sorted graph (CSR, float32: sorted_graph.indptr, .indices, .data, .shape), each row's entries by increasing value.
 inline Outputs sort_graph_by_row_values(const Input &graph, const sort_graph_by_row_values_params &params = sort_graph_by_row_values_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("neighbors.sort_graph_by_row_values"); return table.run({"graph"}, {graph}, detail::with(params.pack(), keywords)); }
@@ -25047,7 +25594,7 @@ struct linprog_params {
 /// - b_ub: The right-hand side of each inequality.
 /// - A_eq: The matrix of the equations A_eq x == b_eq, one row each.
 /// - b_eq: The right-hand side of each equation.
-/// - bounds: One (min, max) pair for every variable (a vector of two) or a pair per variable ((n, 2)); -inf / +inf for a None side.
+/// - bounds: One (min, max) pair for every variable (a vector of two) or a pair per variable ((n, 2)); -inf / +inf for a None side. Read on the host.
 /// Outputs:
 /// - x: The solution, (n,) or (B, n); float64 (simplex) or float32 (pdlp), as the field's dtype says.
 /// - fun: The objective: a scalar or (B,); the method's dtype.
@@ -25082,11 +25629,11 @@ struct milp_params {
 /// Python: milp(c, *, integrality=None, bounds_lower=None, bounds_upper=None, constraints_A=None, constraints_lb=None, constraints_ub=None, options=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), message (data), success (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data).
 /// Arrays:
 /// - c: The cost of each variable, (n,).
-/// - constraints_A: The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,).
-/// - constraints_lb: The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side.
-/// - constraints_ub: The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side.
-/// - bounds_lower: The lower bounds, (n,), or one number for every variable; None is 0, scipy's default.
-/// - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf.
+/// - constraints_A: The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,). Read on the host, where the rows are laid out with their sides.
+/// - constraints_lb: The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side. Read on the host.
+/// - constraints_ub: The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side. Read on the host.
+/// - bounds_lower: The lower bounds, (n,), or one number for every variable; None is 0, scipy's default. Read on the host.
+/// - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. Read on the host.
 /// Outputs:
 /// - x: The solution, (n,): the best point found; NaN when none was.
 /// - fun: The objective c @ x: a scalar.
@@ -25105,15 +25652,15 @@ struct minimize_params {
     std::optional<Value> method;  ///< str or None, default None: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
     std::optional<Value> jac;  ///< bool or None, default None: None or True (the analytic gradient).
     std::optional<Value> hess;  ///< str or None, default None: SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
-    std::optional<Value> hessp;  ///< None, default None: SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
+    std::optional<Value> hessp;  ///< estimator or None, default None: SciPy's Hessian-vector product, for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': a UserObjective whose program takes x, then p, then args' numbers, and answers the Hessian at x times p, n values. None: the exact product of the objective's own program, by a forward sweep over its gradient, which is the right choice unless another matrix is wanted (a Gauss-Newton one, a cheaper or a damped one). What it answers is taken as it is, as in SciPy. It needs the objective as a UserObjective, is given without hess, and is refused for the methods that read none; with it args are read on the host.
     std::optional<Value> tol;  ///< float or None, default None: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins.
     std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: the solve never calls back, so only None is taken.
     std::optional<Value> options;  ///< dict or None, default None: scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning.
-    std::optional<Value> hess_inv0;  ///< array, default None: SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it. Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> direc;  ///< array, default None: SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning. Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> scale;  ///< array, default None: SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|. Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> offset;  ///< array, default None: SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0. Give Value::array_item(values), viewed: the array outlives the call.
-    std::optional<Value> initial_simplex;  ///< array, default None: SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> hess_inv0;  ///< array, default None: SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> direc;  ///< array, default None: SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> scale;  ///< array, default None: SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> offset;  ///< array, default None: SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> initial_simplex;  ///< array, default None: SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it. Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> factorization_method;  ///< str or None, default None: SciPy's option factorization_method of 'trust-constr', a word where the options hold numbers: how the constraints' matrix A is factored for the projections of every step. The words go by the kind of A, as SciPy's. A sparse A (constraints given as a sparse matrix, or bounds alone) takes 'AugmentedSystem', a sparse factor of the symmetric system [[I, A'], [A, 0]], and 'NormalEquation', Cholesky's factor of A A'; a dense A (constraints given as an array, or programs) takes 'QRFactorization', the triangle of a QR factorization of A', formed without A A', and 'SVDFactorization', the singular values and vectors of A, dependent rows left out. A word of the other kind raises ValueError. None is 'AugmentedSystem' for constraints given as a sparse matrix, as in SciPy, and Cholesky's factor of A A' for every other problem, the cheapest choice a step, where SciPy takes 'QRFactorization' for a dense A and 'AugmentedSystem' for bounds alone. Where the rows of A are dependent, 'AugmentedSystem' and 'QRFactorization' go on as 'SVDFactorization'.
     std::optional<Value> eq_constraint;  ///< estimator or None, default None: Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, and for 'trust-constr', which use its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it.
     std::optional<Value> ineq_constraint;  ///< estimator or None, default None: The same for inequalities ({'type': 'ineq', 'fun': ...}): every value must be at least 0. Or a mojolearn.optimize.NonlinearConstraint(fun, lb, ub), lb <= fun(x) <= ub, whose values with lb = ub are equalities.
@@ -25121,7 +25668,7 @@ struct minimize_params {
     std::optional<Value> hess_min_curvature;  ///< float or None, default None: BFGS's min_curvature, for hess='BFGS'; None is 1e-8, or 0.2 with 'damp_update'.
     std::optional<Value> hess_min_denominator;  ///< float, default 1e-08: SR1's min_denominator, for hess='SR1'.
     std::optional<Value> hess_init_scale;  ///< str or float, default 'auto': init_scale of BFGS and SR1: 'auto' (a multiple of the identity from the first step) or that multiple; a matrix is hess_init_matrix.
-    std::optional<Value> hess_init_matrix;  ///< array, default None: The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array). Give Value::array_item(values), viewed: the array outlives the call.
+    std::optional<Value> hess_init_matrix;  ///< array, default None: The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array). Read on the host. Give Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> hess_strategy;  ///< array, default None: SciPy's hess=BFGS(...) or hess=SR1(...), for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': the object itself (a language that converts it) or its strategy, in the place of hess and the hess_ settings. Python takes the object as hess. Give Value::array_item(values), viewed: the array outlives the call.
     std::optional<Value> user_objective;  ///< estimator or None, default None: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -25134,8 +25681,8 @@ struct minimize_params {
 /// - x0: The starting point, one value for each variable.
 /// - args_0: The first of args: A of 'quadratic' / 'least_squares', X of 'logistic'; (m, n) or (B, m, n). For an objective that is a program, args' numbers one behind another fill its last inputs; the variables are the inputs before them.
 /// - args_1: The second of args: b (or y); (m,) or (B, m).
-/// - constraints: (k, n + 2) rows [type (0 'eq', 1 'ineq') | A's row | b] (one row may be (n + 2,)), an array or a sparse matrix: scipy's linear dict constraints. For 'trust-constr' the kind decides which factorization_method is taken; a sparse matrix is not taken beside a constraint that is a program, as in SciPy. optimize.LinearConstraint makes them, of the kind of its A, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one).
-/// - bounds: (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3) with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no iterate outside that pair, x0 must be inside it, and the differences of a constraint's Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length, or an upper bound below its lower one, is refused in scipy's words.
+/// - constraints: (k, n + 2) rows [type (0 'eq', 1 'ineq') | A's row | b] (one row may be (n + 2,)), an array or a sparse matrix: scipy's linear dict constraints. For 'trust-constr' the kind decides which factorization_method is taken; a sparse matrix is not taken beside a constraint that is a program, as in SciPy. optimize.LinearConstraint makes them, of the kind of its A, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one). Read on the host, where the rows are sorted by their type.
+/// - bounds: (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3) with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no iterate outside that pair, x0 must be inside it, and the differences of a constraint's Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length, or an upper bound below its lower one, is refused in scipy's words. Read on the host.
 /// - user_objective_int_words: A UserObjective's program record: int_words.
 /// - user_objective_float_words: A UserObjective's program record: float_words.
 /// - user_objective_parameters: A UserObjective's program record: parameters.
@@ -25372,12 +25919,12 @@ struct differential_evolution_params {
 /// Python: differential_evolution(func=None, bounds, args=None, strategy='best1bin', maxiter=1000, popsize=15, tol=0.01, mutation=None, recombination=0.7, rng=None, callback=None, disp=False, polish=True, init='latinhypercube', atol=0, updating='deferred', workers=1, constraints_fun=None, constraints_lb=None, constraints_ub=None, x0=None, *, integrality=None, vectorized=False, init_population=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), nfev (data), nit (data), message (data), success (data), population (data), population_energies (data), jac (data, when given), maxcv (data, when given).
 /// Arrays:
 /// - bounds: SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
-/// - mutation: The factor of the difference vectors, in [0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1).
+/// - mutation: The factor of the difference vectors, in [0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1). Read on the host.
 /// - init_population: SciPy's init given as an array: the first population, (S, n) with S at least 5, clipped into the bounds; popsize and init are then not read.
-/// - x0: A guess, (n,), that takes the first member's place.
-/// - integrality: Which variables must be integers: one flag, or one a variable (1 or 0).
-/// - constraints_lb: The second of constraints: lb, one number or one for each value of fun; None is -inf.
-/// - constraints_ub: The third of constraints: ub; None is inf.
+/// - x0: A guess, (n,), that takes the first member's place. Read on the host.
+/// - integrality: Which variables must be integers: one flag, or one a variable (1 or 0). Read on the host.
+/// - constraints_lb: The second of constraints: lb, one number or one for each value of fun; None is -inf. Read on the host.
+/// - constraints_ub: The third of constraints: ub; None is inf. Read on the host.
 /// Outputs:
 /// - x: The best point, (n,).
 /// - fun: The value there.
@@ -25454,7 +26001,7 @@ struct basinhopping_params {
 /// Python: basinhopping(func=None, x0, niter=100, T=1.0, stepsize=0.5, minimizer_kwargs=None, take_step=None, accept_test=None, callback=None, interval=50, disp=False, niter_success=None, rng=None, *, target_accept_rate=0.5, stepwise_factor=0.9, method='BFGS', bounds=None, tol=None, maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), nit (data), nfev (data), njev (data), success (data), message (data), jac (data, when given), minimization_failures (data).
 /// Arrays:
 /// - x0: The start, (n,), or a batch of them, (B, n).
-/// - bounds: The local searches' bounds, (n, 2) pairs, for a method that takes them.
+/// - bounds: The local searches' bounds, (n, 2) pairs, for a method that takes them. Read on the host.
 /// Outputs:
 /// - x: The lowest minimum found, (n,) or (B, n).
 /// - fun: The value there: a scalar or (B,).
@@ -25488,8 +26035,8 @@ struct shgo_params {
 /// Python: shgo(func=None, bounds, args=None, constraints_fun=None, constraints_lb=None, constraints_ub=None, n=100, iters=1, callback=None, minimizer_kwargs=None, options=None, sampling_method='simplicial', *, workers=1, maxiter=0, numeric_mode=None, device=None). Returns the outputs by name: x (data), xl (data), fun (data), funl (data), success (data), message (data), nfev (data), nlfev (data), nljev (data), nlhev (data), nit (data).
 /// Arrays:
 /// - bounds: SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
-/// - constraints_lb: The second of constraints: lb, one number or one for each value of fun; None is -inf.
-/// - constraints_ub: The third of constraints: ub; None is inf.
+/// - constraints_lb: The second of constraints: lb, one number or one for each value of fun; None is -inf. Read on the host.
+/// - constraints_ub: The third of constraints: ub; None is inf. Read on the host.
 /// Outputs:
 /// - x: The best local minimum, (n,).
 /// - xl: Every local minimum found, (k, n), lowest first.
@@ -25551,7 +26098,7 @@ struct brute_params {
 /// Global minimum of a function over a grid (SciPy's brute), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. ranges holds a row a variable: (low, high) for Ns points with both ends, or (start, stop, step) for SciPy's slice; the whole grid is evaluated at once, on every core or on the GPU. finish='fmin' (the default) then runs Nelder and Mead's method from the best grid point; None returns that point. Returns x0, and with full_output=True also fval, grid and Jout. Example: the program (x0 - 1)^2 over ((-2, 4),) with Ns=7 and finish=None gives 1. Differences from SciPy: finish is a word, since a Python function is never called during the search; rows of ranges are all pairs or all triples. Raises ValueError, in SciPy's words, for more than 40 variables, and for a grid of more than 16777216 points.
 /// Python: brute(func=None, ranges, args=None, Ns=20, full_output=False, finish='fmin', disp=False, workers=1, *, numeric_mode=None, device=None). Returns the outputs by name: x0 (data), fval (data, when given), grid (data, when given), Jout (data, when given).
 /// Arrays:
-/// - ranges: A row a variable: (n, 2) ends, or (n, 3) start, stop, step.
+/// - ranges: A row a variable: (n, 2) ends, or (n, 3) start, stop, step. Read on the host.
 /// Outputs:
 /// - x0: The minimizer, (n,) (a scalar for one variable with finish=None).
 /// - fval: With full_output: the value there.
@@ -25573,7 +26120,6 @@ struct least_squares_params {
     std::optional<Value> diff_step;  ///< None, default None: SciPy's finite-difference step: only None is taken.
     std::optional<Value> tr_solver;  ///< str or None, default None: The trust-region subproblem's solver for 'trf' and 'dogbox': 'exact' (a QR factorization of the Jacobian), or None for it; 'lsmr' (the LSMR iteration on products with the Jacobian: for 'trf' the best step in the plane of its answer and the gradient).
     std::optional<Value> tr_options;  ///< dict or None, default None: The options of tr_solver 'lsmr', SciPy's: damp (0), atol and btol (1e-6), conlim (1e8), maxiter (the number of variables) and, for method 'trf', regularize (True: a term that helps where the Jacobian has no full rank). Not read by 'exact'.
-    std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
     std::optional<Value> max_nfev;  ///< int or None, default None: The most evaluations of the residuals; None is 100 n.
     std::optional<Value> verbose;  ///< int, default 0: Must be 0.
     std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of fun: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
@@ -25582,14 +26128,15 @@ struct least_squares_params {
     std::optional<Value> workers;  ///< None, default None: SciPy's map for its finite differences: only None is taken.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<least_squares_params>(*this, false, {{"fun", &least_squares_params::fun}, {"jac", &least_squares_params::jac}, {"method", &least_squares_params::method}, {"ftol", &least_squares_params::ftol}, {"xtol", &least_squares_params::xtol}, {"gtol", &least_squares_params::gtol}, {"x_scale", &least_squares_params::x_scale}, {"loss", &least_squares_params::loss}, {"f_scale", &least_squares_params::f_scale}, {"diff_step", &least_squares_params::diff_step}, {"tr_solver", &least_squares_params::tr_solver}, {"tr_options", &least_squares_params::tr_options}, {"jac_sparsity", &least_squares_params::jac_sparsity}, {"max_nfev", &least_squares_params::max_nfev}, {"verbose", &least_squares_params::verbose}, {"args", &least_squares_params::args}, {"kwargs", &least_squares_params::kwargs}, {"callback", &least_squares_params::callback}, {"workers", &least_squares_params::workers}, {"numeric_mode", &least_squares_params::numeric_mode}, {"device", &least_squares_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<least_squares_params>(*this, false, {{"fun", &least_squares_params::fun}, {"jac", &least_squares_params::jac}, {"method", &least_squares_params::method}, {"ftol", &least_squares_params::ftol}, {"xtol", &least_squares_params::xtol}, {"gtol", &least_squares_params::gtol}, {"x_scale", &least_squares_params::x_scale}, {"loss", &least_squares_params::loss}, {"f_scale", &least_squares_params::f_scale}, {"diff_step", &least_squares_params::diff_step}, {"tr_solver", &least_squares_params::tr_solver}, {"tr_options", &least_squares_params::tr_options}, {"max_nfev", &least_squares_params::max_nfev}, {"verbose", &least_squares_params::verbose}, {"args", &least_squares_params::args}, {"kwargs", &least_squares_params::kwargs}, {"callback", &least_squares_params::callback}, {"workers", &least_squares_params::workers}, {"numeric_mode", &least_squares_params::numeric_mode}, {"device", &least_squares_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the program's own, exact. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+/// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only and callables are refused, since the Jacobian is the program's own, exact; jac_sparsity makes it in fewer sweeps. The residuals, the Jacobian, their sums and the trust-region steps over the variables are made on the library's device: x0 and args given as tensors on a GPU are read where they lie, and x, cost, fun, jac, grad, optimality and active_mask of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts, the radius), never the variables. Bounds given as tensors on a GPU are checked and read where they lie too (the library reads two flags of them: whether a lower bound is not below its upper one, and whether any is finite), and the answers of such a call stay there. Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
 /// Python: least_squares(fun=None, x0, jac=None, bounds_lower=None, bounds_upper=None, method='trf', ftol=1e-08, xtol=1e-08, gtol=1e-08, x_scale=None, loss='linear', f_scale=1.0, diff_step=None, tr_solver=None, tr_options=None, jac_sparsity=None, max_nfev=None, verbose=0, args=None, kwargs=None, callback=None, workers=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), cost (data), fun (data), jac (data), grad (data), optimality (data), active_mask (data), nfev (data), njev (data), status (data), message (data), success (data).
 /// Arrays:
 /// - x0: The start, (n,), or one number. A tensor on a GPU is read where it lies.
 /// - bounds_lower: The lower bounds, (n,), or one number for every variable; None is -inf. A tensor on a GPU is checked and read where it lies.
 /// - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. A tensor on a GPU is checked and read where it lies.
+/// - jac_sparsity: The structure of the Jacobian, (m, n): not 0 wherever it may differ from 0. Its columns are taken in groups that share no row (differentiate.group_columns), one sweep of the program a group and not one a column, and the Jacobian's numbers are the same. It is taken as it is stated: an entry it misses is wrong in the Jacobian, as in SciPy, and the solve then steps by a wrong matrix. As in SciPy it asks for tr_solver 'lsmr' where none is named, and is refused with 'exact' and with method 'lm'. Read on the host.
 /// Outputs:
 /// - x: The solution, (n,).
 /// - cost: The cost at x: half the sum of the losses.
@@ -25603,7 +26150,7 @@ struct least_squares_params {
 /// - status: SciPy's: 0 max_nfev reached, 1 gtol, 2 ftol, 3 xtol, 4 both ftol and xtol.
 /// - message: SciPy's message of the status.
 /// - success: Whether a tolerance was met (status above 0).
-inline Outputs least_squares(const Input &x0, const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const least_squares_params &params = least_squares_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("optimize.least_squares"); return table.run({"x0", "bounds_lower", "bounds_upper"}, {x0, bounds_lower, bounds_upper}, detail::with(params.pack(), keywords)); }
+inline Outputs least_squares(const Input &x0, const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const Input &jac_sparsity = Input(), const least_squares_params &params = least_squares_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("optimize.least_squares"); return table.run({"x0", "bounds_lower", "bounds_upper", "jac_sparsity"}, {x0, bounds_lower, bounds_upper, jac_sparsity}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of curve_fit (Python's names); a field left unset is not sent: the core's default applies.
 struct curve_fit_params {
@@ -25952,7 +26499,7 @@ struct fmin_params {
 /// Python: fmin(func=None, x0, args=None, xtol=0.0001, ftol=0.0001, maxiter=None, maxfun=None, full_output=0, disp=0, retall=0, callback=None, initial_simplex=None, *, numeric_mode=None, device=None). Returns the outputs by name: xopt (data), fopt (data, when given), iter (data, when given), funcalls (data, when given), warnflag (data, when given).
 /// Arrays:
 /// - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-/// - initial_simplex: The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger.
+/// - initial_simplex: The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger. Read on the host.
 /// Outputs:
 /// - xopt: The minimizer.
 /// - fopt: With full_output: the value there.
@@ -25981,7 +26528,7 @@ struct fmin_powell_params {
 /// Python: fmin_powell(func=None, x0, args=None, xtol=0.0001, ftol=0.0001, maxiter=None, maxfun=None, full_output=0, disp=0, retall=0, callback=None, direc=None, *, numeric_mode=None, device=None). Returns the outputs by name: xopt (data), fopt (data, when given), direc (data, when given), iter (data, when given), funcalls (data, when given), warnflag (data, when given).
 /// Arrays:
 /// - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-/// - direc: The first directions, one a row, (n, n); None: the coordinate axes.
+/// - direc: The first directions, one a row, (n, n); None: the coordinate axes. Read on the host.
 /// Outputs:
 /// - xopt: The minimizer.
 /// - fopt: With full_output: the value there.
@@ -26015,7 +26562,7 @@ struct fmin_bfgs_params {
 /// Python: fmin_bfgs(f=None, x0, fprime=None, args=None, gtol=1e-05, norm=None, epsilon=None, maxiter=None, full_output=0, disp=0, retall=0, callback=None, xrtol=0, c1=0.0001, c2=0.9, hess_inv0=None, *, numeric_mode=None, device=None). Returns the outputs by name: xopt (data), fopt (data, when given), gopt (data, when given), Bopt (data, when given), func_calls (data, when given), grad_calls (data, when given), warnflag (data, when given).
 /// Arrays:
 /// - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-/// - hess_inv0: The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity.
+/// - hess_inv0: The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Read on the host.
 /// Outputs:
 /// - xopt: The minimizer.
 /// - fopt: With full_output: the value there.
@@ -26061,7 +26608,7 @@ inline Outputs fmin_cg(const Input &x0, const fmin_cg_params &params = fmin_cg_p
 struct fmin_ncg_params {
     std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes the variables and answers one value.
     std::optional<Value> fprime;  ///< bool or None, default None: None, True or False: the program's own derivative, exact in every case, so False takes no differences.
-    std::optional<Value> fhess_p;  ///< None, default None: SciPy's Hessian-vector product: only None is taken.
+    std::optional<Value> fhess_p;  ///< estimator or None, default None: The Hessian's product with a vector: a UserObjective over a saved mojolearn.ops program that takes x and p, n numbers each, then args, and answers the n of the product. With it epsilon is not read, as in SciPy. None forms the products from the program's own gradient.
     std::optional<Value> fhess;  ///< None, default None: SciPy's Hessian: only None is taken.
     std::optional<Value> args;  ///< float or tuple of numbers or list of numbers or array or None, default None: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them.
     std::optional<Value> avextol;  ///< float, default 1e-05: The mean change of a variable at which the solve has converged.
@@ -26077,7 +26624,7 @@ struct fmin_ncg_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<fmin_ncg_params>(*this, false, {{"f", &fmin_ncg_params::f}, {"fprime", &fmin_ncg_params::fprime}, {"fhess_p", &fmin_ncg_params::fhess_p}, {"fhess", &fmin_ncg_params::fhess}, {"args", &fmin_ncg_params::args}, {"avextol", &fmin_ncg_params::avextol}, {"epsilon", &fmin_ncg_params::epsilon}, {"maxiter", &fmin_ncg_params::maxiter}, {"full_output", &fmin_ncg_params::full_output}, {"disp", &fmin_ncg_params::disp}, {"retall", &fmin_ncg_params::retall}, {"callback", &fmin_ncg_params::callback}, {"c1", &fmin_ncg_params::c1}, {"c2", &fmin_ncg_params::c2}, {"numeric_mode", &fmin_ncg_params::numeric_mode}, {"device", &fmin_ncg_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
+/// Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it, or by fhess_p, a program of x and a vector. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
 /// Python: fmin_ncg(f=None, x0, fprime=None, fhess_p=None, fhess=None, args=None, avextol=1e-05, epsilon=None, maxiter=None, full_output=0, disp=0, retall=0, callback=None, c1=0.0001, c2=0.9, *, numeric_mode=None, device=None). Returns the outputs by name: xopt (data), fopt (data, when given), fcalls (data, when given), gcalls (data, when given), hcalls (data, when given), warnflag (data, when given).
 /// Arrays:
 /// - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
@@ -26152,8 +26699,8 @@ struct fmin_tnc_params {
 /// Arrays:
 /// - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
 /// - bounds: SciPy's sequence of (min, max) pairs, (n, 2); an infinity or NaN (SciPy's None) is no bound.
-/// - scale: The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|.
-/// - offset: What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0.
+/// - scale: The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|. Read on the host.
+/// - offset: What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0. Read on the host.
 /// Outputs:
 /// - x: The minimizer.
 /// - nfeval: Evaluations.
@@ -26256,7 +26803,7 @@ struct brent_params {
 /// Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 /// Python: brent(func=None, args=None, brack=None, tol=1.48e-08, full_output=0, maxiter=500, *, numeric_mode=None, device=None). Returns the outputs by name: xmin (data), fval (data, when given), iter (data, when given), funcalls (data, when given).
 /// Arrays:
-/// - brack: Two or three points; None starts from 0 and 1.
+/// - brack: Two or three points, read on the host; None starts from 0 and 1.
 /// Outputs:
 /// - xmin: The minimizer.
 /// - fval: With full_output: the value there.
@@ -26278,7 +26825,7 @@ struct golden_params {
 /// Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 /// Python: golden(func=None, args=None, brack=None, tol=1.4901161193847656e-08, full_output=0, maxiter=5000, *, numeric_mode=None, device=None). Returns the outputs by name: xmin (data), fval (data, when given), funcalls (data, when given).
 /// Arrays:
-/// - brack: Two or three points; None starts from 0 and 1.
+/// - brack: Two or three points, read on the host; None starts from 0 and 1.
 /// Outputs:
 /// - xmin: The minimizer.
 /// - fval: With full_output: the value there.
@@ -26330,7 +26877,7 @@ struct leastsq_params {
 /// Python: leastsq(func=None, x0, args=None, Dfun=None, full_output=0, col_deriv=0, ftol=1.49012e-08, xtol=1.49012e-08, gtol=0.0, maxfev=0, epsfcn=None, factor=100, diag=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), cov_x (data, when given), nfev (data, when given), fvec (data, when given), mesg (data, when given), ier (data).
 /// Arrays:
 /// - x0: The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-/// - diag: The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns.
+/// - diag: The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns. Read on the host.
 /// Outputs:
 /// - x: The solution, (n,).
 /// - cov_x: With full_output: the inverse of J^T J, (n, n); absent where it is singular.
@@ -26339,6 +26886,37 @@ struct leastsq_params {
 /// - mesg: With full_output: SciPy's message.
 /// - ier: SciPy's code.
 inline Outputs leastsq(const Input &x0, const Input &diag = Input(), const leastsq_params &params = leastsq_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("optimize.leastsq"); return table.run({"x0", "diag"}, {x0, diag}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of minimize_robust (Python's names); a field left unset is not sent: the core's default applies.
+struct minimize_robust_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The function: a UserObjective whose program takes x, one scenario and args' numbers and answers one value.
+    std::optional<Value> measure;  ///< str, default 'worst': What is minimized: 'worst', 'expectation' or 'cvar'.
+    std::optional<Value> level;  ///< float, default 0.9: 'cvar' only: the share of the scenarios left out of the mean, the best ones, in [0, 1).
+    std::optional<Value> constraint;  ///< estimator or None, default None: What must not be negative: a UserObjective whose program takes what fun's takes and answers one value.
+    std::optional<Value> chance;  ///< float, default 0.0: The share of the scenarios in which the constraint may fail, in [0, 1); 0: in none.
+    std::optional<Value> maxiter;  ///< int, default 200: The most iterations of SLSQP.
+    std::optional<Value> tol;  ///< float, default 1e-06: SLSQP's ftol, positive.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<minimize_robust_params>(*this, false, {{"fun", &minimize_robust_params::fun}, {"measure", &minimize_robust_params::measure}, {"level", &minimize_robust_params::level}, {"constraint", &minimize_robust_params::constraint}, {"chance", &minimize_robust_params::chance}, {"maxiter", &minimize_robust_params::maxiter}, {"tol", &minimize_robust_params::tol}, {"numeric_mode", &minimize_robust_params::numeric_mode}, {"device", &minimize_robust_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Minimize a function of x that also depends on numbers u that are not known, given as scenarios. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program f(x, u, args) of one value: x has x0's n values, u the p numbers of a row of scenarios. measure says what of the scenarios' values is minimized: 'worst' the largest (robust optimization, a min-max problem), 'expectation' the mean (the sample average of a stochastic problem), 'cvar' the mean of the worst 1 - level of them (the conditional value at risk, between the two: level 0 is the mean). constraint is a program g(x, u, args) of one value that must not be negative, as SciPy's 'ineq': in every scenario with chance=0, and otherwise in all but at most the share chance of them, held through the conditional value at risk of its shortfall, which is a little stricter than the count. For a set of u that is a polytope or a box and an f convex in u the worst case lies at a corner, so give the corners. The maximum and the tail are written with variables of their own, so the problem given to the solver (minimize's SLSQP, with exact gradients) is smooth where f and g are. At most 256 scenarios. Returns x, fun (the measure's value), status, success, message, nit and nfev, as minimize. x0 given as a tensor on a GPU is read there and x stays there; scenarios, args and the bounds are read on the host, where they become constants of the program. In a recording Session fun and x have gradients in the scenarios, in args and in the bounds, where x0, the scenarios, args and the bounds are tensors. That of fun is made of the scenarios' own gradients at x, weighed as the measure weighs them ('expectation' evenly; 'worst' the scenario that is the largest, or several that tie with the weights that balance their slopes; 'cvar' the worst ones), and of the price of the constraint and of a bound where they hold x. Among equal scenarios the gradient is shared evenly. That of x, for at most 128 variables, is the implicit function theorem on the conditions that hold at the solution: the slopes balance, the scenarios that tie stay equal and what holds x goes on holding it. Values tie where they are nearer than the square root of tol, as a share of their size. Both are refused where the slopes do not balance at x, as after a solve that did not converge, and for a chance constraint whose tail ends on several scenarios of one value; that of x also where equal scenarios tie, or one that ties has no weight, for x then has no one derivative. float32. Example: f = (x - u)^2 with the scenarios 0, 3, 3, 3 has its best worst case, 2.25, at x = 1.5 and its best mean, 1.6875, at x = 2.25.
+/// Python: minimize_robust(fun=None, x0, scenarios, *, measure='worst', level=0.9, constraint=None, chance=0.0, args=None, bounds_lower=None, bounds_upper=None, maxiter=200, tol=1e-06, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data).
+/// Arrays:
+/// - x0: The start, (n,).
+/// - scenarios: The unknown numbers, a row a scenario, (S, p), S at most 256, each as likely as the others. Read on the host.
+/// - args: Numbers for the programs' inputs after x and the scenario, in their order. Read on the host.
+/// - bounds_lower: The lower bounds of x, (n,), or one number for every variable; None is -inf. Read on the host.
+/// - bounds_upper: The upper bounds of x, (n,), or one number for every variable; None is inf. Read on the host.
+/// Outputs:
+/// - x: The solution, (n,).
+/// - fun: The measure's value there.
+/// - status: SLSQP's exit mode; 0 where it converged.
+/// - success: Whether it converged.
+/// - message: What status means, in words.
+/// - nit: Iterations.
+/// - nfev: Evaluations of the objective.
+inline Outputs minimize_robust(const Input &x0, const Input &scenarios, const Input &args = Input(), const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const minimize_robust_params &params = minimize_robust_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("optimize.minimize_robust"); return table.run({"x0", "scenarios", "args", "bounds_lower", "bounds_upper"}, {x0, scenarios, args, bounds_lower, bounds_upper}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of root (Python's names); a field left unset is not sent: the core's default applies.
 struct root_params {
@@ -26444,8 +27022,8 @@ struct minimize_scalar_params {
 /// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
 /// Python: minimize_scalar(fun=None, bracket=None, bounds=None, args=None, method=None, tol=None, options=None, *, numeric_mode=None, device=None). Returns the outputs by name: fun (data), x (data), nit (data), nfev (data), success (data), message (data), status (data, when given).
 /// Arrays:
-/// - bracket: For 'brent' and 'golden': two points the bracket search starts from, or three with xa < xb < xc and f(xb) below both ends.
-/// - bounds: For 'bounded': the interval's two finite ends.
+/// - bracket: For 'brent' and 'golden': two points the bracket search starts from, or three with xa < xb < xc and f(xb) below both ends. Read on the host.
+/// - bounds: For 'bounded': the interval's two finite ends, read on the host.
 /// Outputs:
 /// - fun: The function's value at x.
 /// - x: The minimizer; without a valid bracket the best point seen.
@@ -26476,7 +27054,7 @@ struct root_scalar_params {
 /// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
 /// Python: root_scalar(f=None, args=None, method=None, bracket=None, fprime=None, fprime2=None, x0=None, x1=None, xtol=None, rtol=None, maxiter=None, options=None, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 /// Arrays:
-/// - bracket: The two ends of an interval at which f has different signs.
+/// - bracket: The two ends of an interval at which f has different signs, read on the host.
 /// Outputs:
 /// - root: The root (without convergence the last estimate).
 /// - iterations: Iterations.
@@ -26586,8 +27164,8 @@ struct lsq_linear_params {
 /// Arrays:
 /// - A: The matrix, (m, n).
 /// - b: The right-hand side, (m,).
-/// - bounds_lower: The lower bounds, (n,), or one number for every variable; None is -inf.
-/// - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf.
+/// - bounds_lower: The lower bounds, (n,), or one number for every variable; None is -inf. Read on the host.
+/// - bounds_upper: The upper bounds, (n,), or one number for every variable; None is inf. Read on the host.
 /// Outputs:
 /// - x: The solution, (n,).
 /// - fun: The residuals A x - b, (m,).
@@ -26743,7 +27321,7 @@ struct quadratic_assignment_params {
 /// - B: The second's, (n, n).
 /// - partial_match: Nodes matched beforehand, (k, 2) rows (a node of A, its node of B).
 /// - partial_guess: '2opt': matches the search starts from and may change, (k, 2) rows.
-/// - P0: 'faq': the first doubly stochastic matrix, (n - k, n - k).
+/// - P0: 'faq': the first doubly stochastic matrix, (n - k, n - k). Read on the host, where its sums are checked.
 /// Outputs:
 /// - col_ind: The node of B matched to each node of A, (n,).
 /// - fun: The objective there.
@@ -28124,9 +28702,9 @@ struct nca_params {
 /// Arrays:
 /// - conc: The concentration of each sample.
 /// - time: The time of each sample or record.
-/// - subject: The subject of each sample; None is one subject.
-/// - dose: The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN).
-/// - duration: The infusion duration of each subject: a number or (subjects,); absent (None) is 0.
+/// - subject: The subject of each sample, read on the host, where the samples are grouped; None is one subject.
+/// - dose: The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN). Read on the host.
+/// - duration: The infusion duration of each subject: a number or (subjects,); absent (None) is 0. Read on the host.
 /// Outputs:
 /// - cmax: (subjects,).
 /// - tmax: (subjects,).
@@ -28200,9 +28778,9 @@ struct drm_params {
 /// Arrays:
 /// - dose: The dose of each observation.
 /// - response: The response of each observation.
-/// - curveid: The curve each observation belongs to; None is one curve.
+/// - curveid: The curve each observation belongs to, read on the host, where the observations are grouped; None is one curve.
 /// - weights: The weight of each observation; None weighs every one 1.
-/// - start: The starting parameters, one row for each curve or one for all; None finds them from the data.
+/// - start: The starting parameters, one row for each curve or one for all; None finds them from the data. Read on the host.
 /// Outputs:
 /// - coefficients: (curves, parameters) in drc's order.
 /// - standard_errors: Their standard errors, (curves, parameters).
@@ -28288,8 +28866,8 @@ struct min_variance_params {
 /// Arrays:
 /// - cov: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
 /// - mu: The expected return of each asset, (n_assets,), or one row for each portfolio.
-/// - weight_bounds_lower: The least weight: one number for every asset, or one for each.
-/// - weight_bounds_upper: The largest weight: one number for every asset, or one for each.
+/// - weight_bounds_lower: The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+/// - weight_bounds_upper: The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
 /// Outputs:
 /// - weights: The portfolio weights, (n,) or (B, n); NaN when not solved.
 /// - risk_contributions: Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why).
@@ -28319,9 +28897,9 @@ struct mean_variance_params {
 /// Arrays:
 /// - mu: The expected return of each asset, (n_assets,), or one row for each portfolio.
 /// - cov: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
-/// - target_return: The return the portfolio must reach: one number, or one for each portfolio.
-/// - weight_bounds_lower: The least weight: one number for every asset, or one for each.
-/// - weight_bounds_upper: The largest weight: one number for every asset, or one for each.
+/// - target_return: The return the portfolio must reach: one number, or one for each portfolio. One number on a GPU is brought home; one for each is read where it lies.
+/// - weight_bounds_lower: The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+/// - weight_bounds_upper: The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
 /// Outputs:
 /// - weights: The portfolio weights, (n,) or (B, n); NaN when not solved.
 /// - risk_contributions: Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why).
@@ -28350,8 +28928,8 @@ struct max_sharpe_params {
 /// Arrays:
 /// - mu: The expected return of each asset, (n_assets,), or one row for each portfolio.
 /// - cov: The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
-/// - weight_bounds_lower: The least weight: one number for every asset, or one for each.
-/// - weight_bounds_upper: The largest weight: one number for every asset, or one for each.
+/// - weight_bounds_lower: The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+/// - weight_bounds_upper: The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
 /// Outputs:
 /// - weights: The portfolio weights, (n,) or (B, n); NaN when not solved.
 /// - risk_contributions: Each asset's share of the variance, (n,) or (B, n); NaN when not solved (the status says why).
@@ -28986,7 +29564,7 @@ struct array_reduce_params {
 /// A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0. The reduction runs on the host, because its answer is a text the host reads and its order of additions is the host's; a session's own reductions work on tensors where they lie.
 /// Python: array_reduce(a, what). Returns the JSON text value.
 /// Arrays:
-/// - a: The array, in its own dtype (never cast), of any rank. bfloat16 bits (uint16 words) are reduced as those uint16 integers.
+/// - a: The array, in its own dtype (never cast), of any rank, read on the host. bfloat16 bits (uint16 words) are reduced as those uint16 integers.
 /// Outputs:
 /// - value: The JSON text of the answer (an integer, or a float: NaN / Infinity / -Infinity as Python's json reads them).
 inline std::string array_reduce(const Input &a, const array_reduce_params &params = array_reduce_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("array_reduce"); return table.run({"a"}, {a}, detail::with(params.pack(), keywords)).take_text(0); }
@@ -28999,7 +29577,7 @@ struct array_astype_params {
 /// The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped. The conversion runs on the host, because its answer is the bytes of an array in host memory; a session casts a tensor where it lies.
 /// Python: array_astype(a, dtype). Returns the array value (U8 [m]).
 /// Arrays:
-/// - a: The array's elements, flat (a rank-1 view of any array: its storage order), in their own dtype (never cast). bfloat16 bits (uint16 words) are converted as those uint16 integers.
+/// - a: The array's elements, flat (a rank-1 view of any array: its storage order), in their own dtype (never cast), read on the host. bfloat16 bits (uint16 words) are converted as those uint16 integers.
 /// Outputs:
 /// - value: The converted elements' bytes (n elements of the target dtype, host byte order); the caller views them as the target dtype in the array's shape.
 inline AnyArray array_astype(const Input &a, const array_astype_params &params = array_astype_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("array_astype"); return table.run({"a"}, {a}, detail::with(params.pack(), keywords)).take(0); }
@@ -29151,7 +29729,7 @@ struct scorecard_points_params {
 /// Python: scorecard_points(binning, coef, intercept, *, scaling_method=None, scaling_method_params=None, intercept_based=False, reverse_scorecard=False, rounding=False, metric_special=0, metric_missing=0, device=None). Returns the outputs by name: points (data), factor (data), offset (data), min_log_odds (data), max_log_odds (data), intercept_points (data), scaling_method (data), _points (data).
 /// Arrays:
 /// - binning: The binning woe_binning returned.
-/// - coef: The logistic regression's coefficient of each feature.
+/// - coef: The logistic regression's coefficient of each feature, read on the host.
 /// Outputs:
 /// - points: The points, (n_features, max_n_bins + 3) in the columns of the binning tables.
 /// - factor: The scaling factor.
@@ -30544,7 +31122,7 @@ struct tfr_array_multitaper_params {
 /// Python: tfr_array_multitaper(data, sfreq, freqs, n_cycles=7.0, zero_mean=True, time_bandwidth=4.0, use_fft=True, decim=1, output='complex', n_jobs=None, *, verbose=None, device=None). Returns the outputs by name: complex (array, when given), phase (array, when given), power (array, when given), avg_power (array, when given), itc (array, when given), avg_power_itc (array, when given).
 /// Arrays:
 /// - data: The epochs: (epochs, channels, times).
-/// - freqs: The frequencies of interest in Hz (all positive).
+/// - freqs: The frequencies of interest in Hz (all positive), read on the host.
 /// Outputs:
 /// - complex: output='complex': the complex64 coefficients, (epochs, channels, tapers, frequencies, times).
 /// - phase: output='phase': the coefficients' angles in radians, (epochs, channels, tapers, frequencies, times).
@@ -32132,8 +32710,8 @@ struct czt_params {
 /// Python: czt(x, m=None, w=None, a=None, *, axis=-1, device=None). Returns the array out (C64 [...]).
 /// Arrays:
 /// - x: The signal, real or complex.
-/// - w: The ratio between two points, one number; None is exp(-2j pi / m).
-/// - a: The first point, one number; None is 1.
+/// - w: The ratio between two points, one number, read on the host; None is exp(-2j pi / m).
+/// - a: The first point, one number, read on the host; None is 1.
 /// Outputs:
 /// - out: The transform.
 inline AnyArray czt(const Input &x, const Input &w = Input(), const Input &a = Input(), const czt_params &params = czt_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("signal.czt"); return table.run({"x", "w", "a"}, {x, w, a}, detail::with(params.pack(), keywords)).take(0); }
@@ -32562,7 +33140,7 @@ struct order_filter_params {
 /// Python: order_filter(a, domain, rank, *, device=None). Returns the array out (entry [...]).
 /// Arrays:
 /// - a: The array, real, of any number of axes.
-/// - domain: The footprint, as many axes as a, each of odd length.
+/// - domain: The footprint, as many axes as a, each of odd length, read on the host.
 /// Outputs:
 /// - out: The filtered array, a's shape.
 inline AnyArray order_filter(const Input &a, const Input &domain, const order_filter_params &params = order_filter_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("signal.order_filter"); return table.run({"a", "domain"}, {a, domain}, detail::with(params.pack(), keywords)).take(0); }
@@ -34168,8 +34746,8 @@ struct save_npz_params {
 /// Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
 /// Python: save_npz(file, matrix=None, compressed=True). Returns nothing.
 /// Arrays:
-/// - matrix: The sparse matrix.
-/// - data: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns).
+/// - matrix: The sparse matrix, read on the host.
+/// - data: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns), read on the host.
 /// - shape: The dia or bsr matrix' rows and columns.
 /// - offsets: A dia matrix' diagonals.
 /// - indices: The column of each block of a bsr matrix.
@@ -34494,7 +35072,7 @@ struct multigrid_solve_params {
 /// - hierarchy: The hierarchy, or None to make one of A.
 /// - b: The right side, (N,) or (N, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - A: The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+/// - A: The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy was made of.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of cycles made.
@@ -34543,6 +35121,22 @@ struct operator_args_gradient_params {
 /// Outputs:
 /// - gradient: One number for each of args'.
 inline AnyArray operator_args_gradient(const Input &operator_, const Input &x, const Input &y, const Input &args = Input(), const operator_args_gradient_params &params = operator_args_gradient_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.operator_args_gradient"); return table.run({"operator", "x", "y", "args"}, {operator_, x, y, args}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of operator_jacobian (Python's names); a field left unset is not sent: the core's default applies.
+struct operator_jacobian_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<operator_jacobian_params>(*this, false, {{"f", &operator_jacobian_params::f}, {"device", &operator_jacobian_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values; the operator is (m, n). Every solver of this module takes it: gmres(J, -f) is a Newton step, lsmr(J, r) a Gauss-Newton one, eigs(J) the growth rates at a fixed point, and the Jacobian of a program of a gradient is a Hessian by its products. The operator holds x and args as its programs' numbers, in that order, so a solver's args= gives another point and its gradient in args is that in x and args. x and args are read on the host, since an operator is a host array; a solver's args= reads a tensor where it lies. float32. Example: of the program x0 x1 at (2, 3) the product with (1, 1) is 5.
+/// Python: operator_jacobian(f=None, x, *, args=None, device=None). Returns the outputs by name: operator (data), shape (data).
+/// Arrays:
+/// - x: The point, (n,), read on the host.
+/// - args: The numbers of the program's inputs after x, one after another, read on the host.
+/// Outputs:
+/// - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+/// - shape: (M, N).
+inline Outputs operator_jacobian(const Input &x, const Input &args = Input(), const operator_jacobian_params &params = operator_jacobian_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.operator_jacobian"); return table.run({"x", "args"}, {x, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of cg (Python's names); a field left unset is not sent: the core's default applies.
 struct cg_params {
@@ -34817,8 +35411,8 @@ struct lgmres_params {
 /// - x0: The start, (N,) or (N, 1); None is zero.
 /// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
 /// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-/// - outer_v: The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
-/// - outer_Av: The images M A v of the last rows of outer_v, one a row; those of the others are made again.
+/// - outer_v: The corrections of x an earlier call left, one a row, oldest first, read on the host: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
+/// - outer_Av: The images M A v of the last rows of outer_v, one a row, read on the host; those of the others are made again.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, maxiter.
@@ -34849,8 +35443,8 @@ struct gcrotmk_params {
 /// - x0: The start, (N,) or (N, 1); None is zero.
 /// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
 /// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-/// - CU: The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
-/// - CU_images: The images c = A u of the last rows of CU, one a row; those of the others are made again.
+/// - CU: The vectors u an earlier call left, one a row, those without an image first, read on the host: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
+/// - CU_images: The images c = A u of the last rows of CU, one a row, read on the host; those of the others are made again.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of cycles.
@@ -34906,7 +35500,7 @@ struct eigs_params {
 /// - Minv: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
 /// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
 /// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-/// - sigma: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
+/// - sigma: Find the eigenvalues near this number, read on the host. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
 /// - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
 /// - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
 /// Outputs:
@@ -35319,7 +35913,7 @@ struct voronoi_plot_2d_params {
 /// Python: voronoi_plot_2d(points, vertices, ridge_points, ridge_vertices, ridge_indptr, furthest_site=False, ax=None). Returns the outputs by name: finite_segments (data), infinite_segments (data), bounds (data), finite_ridges (data), infinite_ridges (data).
 /// Arrays:
 /// - points: The points of the diagram, (npoints, 2).
-/// - vertices: The Voronoi vertices, (nvertices, 2).
+/// - vertices: The Voronoi vertices, (nvertices, 2), read on the host.
 /// - ridge_points: The two points each ridge lies between, (nridges, 2).
 /// - ridge_vertices: The vertices of the ridges, one list after another; -1 stands for one at infinity.
 /// - ridge_indptr: Where each ridge's list begins, (nridges + 1,).
@@ -38857,7 +39451,7 @@ struct jnjnp_zeros_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<jnjnp_zeros_params>(*this, false, {{"device", &jnjnp_zeros_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+/// The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host; the candidates for the zeros, at most some 2,600 numbers, pass through host memory once between the two steps of the work. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
 /// Python: jnjnp_zeros(nt, *, device=None). Returns the outputs by name: zo (data), n (data), m (data), t (data).
 /// Arrays:
 /// - nt: How many zeros, one whole number from 0 to 1200.
@@ -64061,7 +64655,7 @@ struct sobol_indices_params {
 /// Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. func is a mojolearn.optimize.UserObjective, whose saved program takes the variables and answers one value or several, or a test function by name: 'ishigami', sin(x1) + 7 sin(x2)^2 + 0.1 x3^4 sin(x1), or 'sobol_g', the product of (|4 x_i - 2| + a_i) / (1 + a_i) with a = 0, 1, 4.5, 9 and then 99. dists holds a distribution for each variable. The function is evaluated at n points A, n points B and, for each variable, at A with that variable taken from B, (d + 2) n in all: the first n points of a scrambled Sobol' sequence of 2 d variables, those of stats.qmc.Sobol(2 * d, rng=rng, bits=64), through each distribution's quantile function. A Python function is not called back: give its values at such points as f_A, f_B and f_AB (SciPy's dictionary form) in func's place. The result's bootstrap(confidence_level=0.95, n_resamples=999) gives confidence intervals. The answer is the same on every device. f_A, f_B and f_AB on a device are read there and the indices stay there; with func the distributions' parameters are read, and the points are handed from step to step, on the host. Example: sobol_indices(func='ishigami', n=1024, dists=[stats.uniform(-math.pi, 2 * math.pi)] * 3) has first_order near [0.31, 0.44, 0].
 /// Python: sobol_indices(*, func=None, n, dists=None, method='saltelli_2010', rng=None, f_A=None, f_B=None, f_AB=None, device=None). Returns the outputs by name: first_order (data), total_order (data), f_A (data, when given), f_B (data, when given), f_AB (data, when given).
 /// Arrays:
-/// - dists: A distribution for each variable of func, with numbers for its parameters: a frozen one (stats.uniform(0, 1)) or a distribution object (stats.Uniform(a=0, b=1)); outside Python the `law` of each.
+/// - dists: A distribution for each variable of func, with numbers for its parameters: a frozen one (stats.uniform(0, 1)) or a distribution object (stats.Uniform(a=0, b=1)); outside Python the `law` of each. Read on the host.
 /// - f_A: In func's place: its values at the points A, (s, n) for s outputs, or (n,).
 /// - f_B: Its values at the points B, as f_A.
 /// - f_AB: Its values at A with variable j taken from B, (d, s, n), or (d, n) for one output.
@@ -89478,7 +90072,7 @@ struct khatri_rao_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<khatri_rao_params>(*this, false, {{"skip_matrix", &khatri_rao_params::skip_matrix}, {"reverse", &khatri_rao_params::reverse}, {"device", &khatri_rao_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// The Khatri-Rao product of a list of matrices (tensorly.tenalg.khatri_rao): column r is the Kronecker product of their columns r, the first one's entries slowest. linalg.khatri_rao is SciPy's product of two matrices or stacks of them. It carries gradients to the matrices, the weights and the mask. Raises ValueError where the numbers of columns differ. Example: khatri_rao([[[1, 2], [3, 4]], [[1, 0], [2, 5]]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
-/// Python: khatri_rao(matrices, weights=None, skip_matrix=None, reverse=False, mask=None, *, device=None). Returns the array product (F32 [...]).
+/// Python: khatri_rao(matrices, weights=None, skip_matrix=None, mask=None, *, reverse=False, device=None). Returns the array product (F32 [...]).
 /// Arrays:
 /// - matrices: The matrices, (I_n, R).
 /// - weights: A number each column is multiplied by, (R,); None is ones.
@@ -89675,15 +90269,15 @@ struct non_negative_parafac_hals_params {
     std::optional<Value> fixed_modes;  ///< list of numbers or tuple of numbers or None, default None: The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes.
     std::optional<Value> nn_modes;  ///< str, default 'all': 'all' only.
     std::optional<Value> exact;  ///< bool, default False: False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands.
+    std::optional<Value> normalize_factors;  ///< bool, default False: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size.
     std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for TensorLy's callers: nothing is printed, whatever it says.
     std::optional<Value> return_errors;  ///< bool, default False: Also answer the relative error |tensor - model| / |tensor| after every sweep.
     std::optional<Value> cvg_criterion;  ///< str, default 'abs_rec_error': 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too.
-    std::optional<Value> normalize_factors;  ///< bool, default False: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<non_negative_parafac_hals_params>(*this, false, {{"rank", &non_negative_parafac_hals_params::rank}, {"n_iter_max", &non_negative_parafac_hals_params::n_iter_max}, {"init", &non_negative_parafac_hals_params::init}, {"svd", &non_negative_parafac_hals_params::svd}, {"tol", &non_negative_parafac_hals_params::tol}, {"random_state", &non_negative_parafac_hals_params::random_state}, {"sparsity_coefficients", &non_negative_parafac_hals_params::sparsity_coefficients}, {"fixed_modes", &non_negative_parafac_hals_params::fixed_modes}, {"nn_modes", &non_negative_parafac_hals_params::nn_modes}, {"exact", &non_negative_parafac_hals_params::exact}, {"verbose", &non_negative_parafac_hals_params::verbose}, {"return_errors", &non_negative_parafac_hals_params::return_errors}, {"cvg_criterion", &non_negative_parafac_hals_params::cvg_criterion}, {"normalize_factors", &non_negative_parafac_hals_params::normalize_factors}, {"device", &non_negative_parafac_hals_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<non_negative_parafac_hals_params>(*this, false, {{"rank", &non_negative_parafac_hals_params::rank}, {"n_iter_max", &non_negative_parafac_hals_params::n_iter_max}, {"init", &non_negative_parafac_hals_params::init}, {"svd", &non_negative_parafac_hals_params::svd}, {"tol", &non_negative_parafac_hals_params::tol}, {"random_state", &non_negative_parafac_hals_params::random_state}, {"sparsity_coefficients", &non_negative_parafac_hals_params::sparsity_coefficients}, {"fixed_modes", &non_negative_parafac_hals_params::fixed_modes}, {"nn_modes", &non_negative_parafac_hals_params::nn_modes}, {"exact", &non_negative_parafac_hals_params::exact}, {"normalize_factors", &non_negative_parafac_hals_params::normalize_factors}, {"verbose", &non_negative_parafac_hals_params::verbose}, {"return_errors", &non_negative_parafac_hals_params::return_errors}, {"cvg_criterion", &non_negative_parafac_hals_params::cvg_criterion}, {"device", &non_negative_parafac_hals_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
-/// Python: non_negative_parafac_hals(tensor, rank, n_iter_max=100, init='svd', svd='truncated_svd', tol=1e-07, random_state=None, sparsity_coefficients=None, fixed_modes=None, nn_modes='all', exact=False, verbose=0, return_errors=False, cvg_criterion='abs_rec_error', *, normalize_factors=False, mask=None, init_factors=None, device=None). Returns the outputs by name: weights (data), factors (data, nested: Outputs::nested), errors (data, when given).
+/// Python: non_negative_parafac_hals(tensor, rank, n_iter_max=100, init='svd', svd='truncated_svd', tol=1e-07, random_state=None, sparsity_coefficients=None, fixed_modes=None, nn_modes='all', exact=False, normalize_factors=False, verbose=0, return_errors=False, cvg_criterion='abs_rec_error', *, mask=None, init_factors=None, device=None). Returns the outputs by name: weights (data), factors (data, nested: Outputs::nested), errors (data, when given).
 /// Arrays:
 /// - tensor: The tensor, of 1 to 8 modes (axes).
 /// - mask: An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
@@ -89735,11 +90329,12 @@ struct parafac2_params {
     std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for TensorLy's callers: nothing is printed, whatever it says.
     std::optional<Value> return_errors;  ///< bool, default False: Also answer the relative error |tensor - model| / |tensor| after every sweep.
     std::optional<Value> n_iter_parafac;  ///< int, default 5: The sweeps over the three factors between two turns of the projections.
+    std::optional<Value> linesearch;  ///< bool, default False: True: after every second sweep t from the sixth on, go on along the way the factors took, t^(1/3) times as far, and stay there where the slices are nearer with the projections as they stand (Bro 1998). It costs two reconstructions of an (I, R, K) tensor each time and can save many sweeps of a slow fit.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<parafac2_params>(*this, false, {{"rank", &parafac2_params::rank}, {"n_iter_max", &parafac2_params::n_iter_max}, {"init", &parafac2_params::init}, {"svd", &parafac2_params::svd}, {"normalize_factors", &parafac2_params::normalize_factors}, {"tol", &parafac2_params::tol}, {"nn_modes", &parafac2_params::nn_modes}, {"random_state", &parafac2_params::random_state}, {"verbose", &parafac2_params::verbose}, {"return_errors", &parafac2_params::return_errors}, {"n_iter_parafac", &parafac2_params::n_iter_parafac}, {"device", &parafac2_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<parafac2_params>(*this, false, {{"rank", &parafac2_params::rank}, {"n_iter_max", &parafac2_params::n_iter_max}, {"init", &parafac2_params::init}, {"svd", &parafac2_params::svd}, {"normalize_factors", &parafac2_params::normalize_factors}, {"tol", &parafac2_params::tol}, {"nn_modes", &parafac2_params::nn_modes}, {"random_state", &parafac2_params::random_state}, {"verbose", &parafac2_params::verbose}, {"return_errors", &parafac2_params::return_errors}, {"n_iter_parafac", &parafac2_params::n_iter_parafac}, {"linesearch", &parafac2_params::linesearch}, {"device", &parafac2_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
-/// Python: parafac2(tensor_slices, rank, n_iter_max=2000, init='random', svd='truncated_svd', normalize_factors=False, tol=1e-08, nn_modes=None, random_state=None, verbose=0, return_errors=False, n_iter_parafac=5, *, init_factors=None, device=None). Returns the outputs by name: weights (data), factors (data, nested: Outputs::nested), projections (data, nested: Outputs::nested), errors (data, when given).
+/// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+/// Python: parafac2(tensor_slices, rank, n_iter_max=2000, init='random', svd='truncated_svd', normalize_factors=False, tol=1e-08, nn_modes=None, random_state=None, verbose=0, return_errors=False, n_iter_parafac=5, linesearch=False, *, init_factors=None, device=None). Returns the outputs by name: weights (data), factors (data, nested: Outputs::nested), projections (data, nested: Outputs::nested), errors (data, when given).
 /// Arrays:
 /// - tensor_slices: The slices, (J_i, K) each, J_i at least the rank.
 /// - init_factors: The factors A (I, R), B (R, R) and C (K, R) that the first sweep begins with, in the place of init's.
@@ -89845,19 +90440,19 @@ inline Outputs non_negative_tucker(const Input &tensor, const Input &mask = Inpu
 
 /// The parameters of tensor_train (Python's names); a field left unset is not sent: the core's default applies.
 struct tensor_train_params {
-    std::optional<Value> rank;  ///< int or list of numbers or tuple of numbers, required: The ranks between the modes: one number for all, or N + 1 of them, the first and the last 1.
+    std::optional<Value> rank;  ///< int or list of numbers or tuple of numbers, required: The ranks between the modes:one number for all, or N + 1 of them, the first and the last 1.
     std::optional<Value> svd;  ///< str, default 'truncated_svd': 'truncated_svd' only: the leading singular vectors are linalg.svd's.
     std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for TensorLy's callers: nothing is printed, whatever it says.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<tensor_train_params>(*this, false, {{"rank", &tensor_train_params::rank}, {"svd", &tensor_train_params::svd}, {"verbose", &tensor_train_params::verbose}, {"device", &tensor_train_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor, in Python also the list's own method to_tensor, puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).
-/// Python: tensor_train(tensor, rank, svd='truncated_svd', verbose=0, *, device=None). Returns the outputs by name: factors (data, nested: Outputs::nested).
+/// Python: tensor_train(input_tensor, rank, svd='truncated_svd', verbose=0, *, device=None). Returns the outputs by name: factors (data, nested: Outputs::nested).
 /// Arrays:
-/// - tensor: The tensor, of 1 to 8 modes (axes).
+/// - input_tensor: The tensor, of 1 to 8 modes (axes).
 /// Outputs:
 /// - factors: The cores, (r, I_n, r'), one a mode.
-inline Outputs tensor_train(const Input &tensor, const tensor_train_params &params = tensor_train_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tensor.tensor_train", {{"factors", false, false, 0, "", true, false}}); return table.run({"tensor"}, {tensor}, detail::with(params.pack(), keywords)); }
+inline Outputs tensor_train(const Input &input_tensor, const tensor_train_params &params = tensor_train_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tensor.tensor_train", {{"factors", false, false, 0, "", true, false}}); return table.run({"input_tensor"}, {input_tensor}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of tensor_train_matrix (Python's names); a field left unset is not sent: the core's default applies.
 struct tensor_train_matrix_params {
@@ -89885,12 +90480,12 @@ struct tensor_ring_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<tensor_ring_params>(*this, false, {{"rank", &tensor_ring_params::rank}, {"mode", &tensor_ring_params::mode}, {"svd", &tensor_ring_params::svd}, {"verbose", &tensor_ring_params::verbose}, {"device", &tensor_ring_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Tensor ring decomposition (tensorly.decomposition.tensor_ring; Zhao et al. 2016): a tensor train whose two ends are joined by one rank, its values the traces of the slices' products. Found by one singular value decomposition a mode, from `mode` on. Returns the list of cores, which tr_to_tensor puts together, with gradients as tensor_train's. Raises ValueError where the two ranks beside `mode` together are more than its unfolding has. Example: the tensor [[1, 0], [0, 1]] with the ranks (1, 2, 1) is found again.
-/// Python: tensor_ring(tensor, rank, mode=0, svd='truncated_svd', verbose=0, *, device=None). Returns the outputs by name: factors (data, nested: Outputs::nested).
+/// Python: tensor_ring(input_tensor, rank, mode=0, svd='truncated_svd', verbose=0, *, device=None). Returns the outputs by name: factors (data, nested: Outputs::nested).
 /// Arrays:
-/// - tensor: The tensor, of 1 to 8 modes (axes).
+/// - input_tensor: The tensor, of 1 to 8 modes (axes).
 /// Outputs:
 /// - factors: The cores, (r, I_n, r'), one a mode.
-inline Outputs tensor_ring(const Input &tensor, const tensor_ring_params &params = tensor_ring_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tensor.tensor_ring", {{"factors", false, false, 0, "", true, false}}); return table.run({"tensor"}, {tensor}, detail::with(params.pack(), keywords)); }
+inline Outputs tensor_ring(const Input &input_tensor, const tensor_ring_params &params = tensor_ring_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tensor.tensor_ring", {{"factors", false, false, 0, "", true, false}}); return table.run({"input_tensor"}, {input_tensor}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of symmetric_parafac_power_iteration (Python's names); a field left unset is not sent: the core's default applies.
 struct symmetric_parafac_power_iteration_params {
@@ -89920,14 +90515,13 @@ struct robust_pca_params {
     std::optional<Value> mu_max;  ///< float, default 10000000000.0: Its largest value.
     std::optional<Value> learning_rate;  ///< float, default 1.1: What it is multiplied by after every iteration, at least 1.
     std::optional<Value> n_iter_max;  ///< int, default 100: The most iterations.
-    std::optional<Value> random_state;  ///< int or None or estimator, default None: Accepted for TensorLy's callers: nothing is drawn. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> return_errors;  ///< bool, default True: Also answer the error after every iteration.
+    std::optional<Value> return_errors;  ///< bool, default False: Also answer the error after every iteration.
     std::optional<Value> verbose;  ///< int or bool, default 1: Accepted for TensorLy's callers: nothing is printed, whatever it says.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<robust_pca_params>(*this, false, {{"tol", &robust_pca_params::tol}, {"reg_E", &robust_pca_params::reg_E}, {"reg_J", &robust_pca_params::reg_J}, {"mu_init", &robust_pca_params::mu_init}, {"mu_max", &robust_pca_params::mu_max}, {"learning_rate", &robust_pca_params::learning_rate}, {"n_iter_max", &robust_pca_params::n_iter_max}, {"random_state", &robust_pca_params::random_state}, {"return_errors", &robust_pca_params::return_errors}, {"verbose", &robust_pca_params::verbose}, {"device", &robust_pca_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<robust_pca_params>(*this, false, {{"tol", &robust_pca_params::tol}, {"reg_E", &robust_pca_params::reg_E}, {"reg_J", &robust_pca_params::reg_J}, {"mu_init", &robust_pca_params::mu_init}, {"mu_max", &robust_pca_params::mu_max}, {"learning_rate", &robust_pca_params::learning_rate}, {"n_iter_max", &robust_pca_params::n_iter_max}, {"return_errors", &robust_pca_params::return_errors}, {"verbose", &robust_pca_params::verbose}, {"device", &robust_pca_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, unless return_errors is False, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
-/// Python: robust_pca(X, mask=None, tol=1e-06, reg_E=1.0, reg_J=1.0, mu_init=0.0001, mu_max=10000000000.0, learning_rate=1.1, n_iter_max=100, random_state=None, return_errors=True, verbose=1, *, device=None). Returns the outputs by name: low_rank (data), sparse (data), errors (data, when given).
+/// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, with return_errors, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+/// Python: robust_pca(X, mask=None, tol=1e-06, reg_E=1.0, reg_J=1.0, mu_init=0.0001, mu_max=10000000000.0, learning_rate=1.1, n_iter_max=100, return_errors=False, verbose=1, *, device=None). Returns the outputs by name: low_rank (data), sparse (data), errors (data, when given).
 /// Arrays:
 /// - X: The tensor, of 1 to 8 modes (axes).
 /// - mask: An array of X's shape, 1 (or True) where a value is known; the sparse part is free where it is not. None: all are.
@@ -90020,6 +90614,933 @@ struct select_d_params {
 /// Outputs:
 /// - d: The chosen d of each series.
 inline AnyArray select_d(const Input &y, const select_d_params &params = select_d_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("select_d"); return table.run({"y"}, {y}, detail::with(params.pack(), keywords)).take(0); }
+
+namespace tsml {
+
+/// The parameters of dtw (Python's names); a field left unset is not sent: the core's default applies.
+struct dtw_params {
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<dtw_params>(*this, false, {{"global_constraint", &dtw_params::global_constraint}, {"sakoe_chiba_radius", &dtw_params::sakoe_chiba_radius}, {"itakura_max_slope", &dtw_params::itakura_max_slope}, {"be", &dtw_params::be}, {"device", &dtw_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Dynamic time warping between two series, tslearn.metrics.dtw: the root of the least sum of squared distances over the alignments of their times, each step of which moves on by one time in one series or in both. Returns one number, float32; infinity where the band leaves no alignment. In a recording mojolearn.ops Session it carries gradients in both series, along the best alignment; of two equally good ones, the one whose steps move on in both series first. Example: dtw([1., 2., 3.], [1., 2., 2., 3.]) is 0.
+/// Python: dtw(s1, s2, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, be=None, *, device=None). Returns the array distance (F32 [...]).
+/// Arrays:
+/// - s1: The first series, (times,), or (times, d) of d coordinates.
+/// - s2: The second series, (times,), or (times, d); its length may be another one.
+/// Outputs:
+/// - distance: The distance.
+inline AnyArray dtw(const Input &s1, const Input &s2, const dtw_params &params = dtw_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.dtw"); return table.run({"s1", "s2"}, {s1, s2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of dtw_path (Python's names); a field left unset is not sent: the core's default applies.
+struct dtw_path_params {
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<dtw_path_params>(*this, false, {{"global_constraint", &dtw_path_params::global_constraint}, {"sakoe_chiba_radius", &dtw_path_params::sakoe_chiba_radius}, {"itakura_max_slope", &dtw_path_params::itakura_max_slope}, {"be", &dtw_path_params::be}, {"device", &dtw_path_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Dynamic time warping with the best alignment itself, tslearn.metrics.dtw_path. Returns path, (steps, 2), the pairs of times from (0, 0) to the last ones, int32, and the distance, float32. Of equally good steps back the one that moves in both series is taken, then the one in s1. Where the band leaves no alignment the path is empty, with a warning. In a recording mojolearn.ops Session the distance carries gradients in both series. Example: dtw_path([1., 3.], [1., 1., 3.]) is ([[0, 0], [0, 1], [1, 2]], 0).
+/// Python: dtw_path(s1, s2, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, be=None, *, device=None). Returns the outputs by name: path (data), distance (data).
+/// Arrays:
+/// - s1: The first series, (times,), or (times, d) of d coordinates.
+/// - s2: The second series, (times,), or (times, d); its length may be another one.
+/// Outputs:
+/// - path: The alignment, a pair of times a row.
+/// - distance: The distance, dtw's.
+inline Outputs dtw_path(const Input &s1, const Input &s2, const dtw_path_params &params = dtw_path_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.dtw_path"); return table.run({"s1", "s2"}, {s1, s2}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of cdist_dtw (Python's names); a field left unset is not sent: the core's default applies.
+struct cdist_dtw_params {
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cdist_dtw_params>(*this, false, {{"global_constraint", &cdist_dtw_params::global_constraint}, {"sakoe_chiba_radius", &cdist_dtw_params::sakoe_chiba_radius}, {"itakura_max_slope", &cdist_dtw_params::itakura_max_slope}, {"n_jobs", &cdist_dtw_params::n_jobs}, {"verbose", &cdist_dtw_params::verbose}, {"be", &cdist_dtw_params::be}, {"device", &cdist_dtw_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Dynamic time warping between every series of one set and every one of another, tslearn.metrics.cdist_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Series of unequal length are padded at their end with NaN. Example: cdist_dtw([[1., 2., 3.]], [[1., 2., 3.], [2., 3., 4.]]) is [[0, 1.4142135]].
+/// Python: cdist_dtw(dataset1, dataset2=None, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, n_jobs=None, verbose=0, be=None, *, device=None). Returns the array distances (F32 [...]).
+/// Arrays:
+/// - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+/// Outputs:
+/// - distances: The distances, (n1, n2).
+inline AnyArray cdist_dtw(const Input &dataset1, const Input &dataset2 = Input(), const cdist_dtw_params &params = cdist_dtw_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.cdist_dtw"); return table.run({"dataset1", "dataset2"}, {dataset1, dataset2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of lb_envelope (Python's names); a field left unset is not sent: the core's default applies.
+struct lb_envelope_params {
+    std::optional<Value> radius;  ///< int, default 1: How many times to each side the envelope looks.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<lb_envelope_params>(*this, false, {{"radius", &lb_envelope_params::radius}, {"be", &lb_envelope_params::be}, {"device", &lb_envelope_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The envelope of a series, tslearn.metrics.lb_envelope: at each time the least and the greatest of the numbers within the radius. Returns envelope_down and envelope_up, of the series' shape, float32. In a recording mojolearn.ops Session both carry gradients. Example: lb_envelope([1., 2., 3., 2., 1.], radius=1) is ([1, 1, 2, 1, 1], [2, 3, 3, 3, 2]).
+/// Python: lb_envelope(ts, radius=1, be=None, *, device=None). Returns the outputs by name: envelope_down (data), envelope_up (data).
+/// Arrays:
+/// - ts: The series, (times,) or (times, d), without padding.
+/// Outputs:
+/// - envelope_down: The least.
+/// - envelope_up: The greatest.
+inline Outputs lb_envelope(const Input &ts, const lb_envelope_params &params = lb_envelope_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.lb_envelope"); return table.run({"ts"}, {ts}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of lb_keogh (Python's names); a field left unset is not sent: the core's default applies.
+struct lb_keogh_params {
+    std::optional<Value> radius;  ///< int, default 1: How many times to each side the envelope looks.
+    std::optional<Value> envelope_candidate;  ///< None, default None: None only: the envelope is made of ts_candidate.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<lb_keogh_params>(*this, false, {{"radius", &lb_keogh_params::radius}, {"envelope_candidate", &lb_keogh_params::envelope_candidate}, {"device", &lb_keogh_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Keogh's lower bound of dynamic time warping under a Sakoe-Chiba band, tslearn.metrics.lb_keogh: the root of the sum of the squares by which the query leaves the candidate's envelope. It is never above dtw with the same radius, and far cheaper. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: lb_keogh([1., 2., 5.], [1., 2., 3.], radius=1) is 2.
+/// Python: lb_keogh(ts_query, ts_candidate, radius=1, envelope_candidate=None, *, device=None). Returns the array distance (F32 [...]).
+/// Arrays:
+/// - ts_query: The query, (times,) or (times, d).
+/// - ts_candidate: The candidate, of the query's shape.
+/// Outputs:
+/// - distance: The bound.
+inline AnyArray lb_keogh(const Input &ts_query, const Input &ts_candidate, const lb_keogh_params &params = lb_keogh_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.lb_keogh"); return table.run({"ts_query", "ts_candidate"}, {ts_query, ts_candidate}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of lb_keogh_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct lb_keogh_vjp_params {
+    std::optional<Value> radius;  ///< int, default 1: How many times to each side the envelope looks.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<lb_keogh_vjp_params>(*this, false, {{"radius", &lb_keogh_vjp_params::radius}, {"device", &lb_keogh_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of lb_keogh carried back: what the query and the candidate get where the bound gets grad. Returns grad1 and grad2, of the series' shapes, float32. A time of the query pulls the first of the candidate's numbers that is its window's least or greatest; at a bound of 0 every gradient is 0. Example: lb_keogh_vjp([1., 2., 5.], [1., 2., 3.], [1.]) is ([0, 0, 1], [0, 0, -1]).
+/// Python: lb_keogh_vjp(ts_query, ts_candidate, grad, radius=1, *, device=None). Returns the outputs by name: grad1 (data), grad2 (data).
+/// Arrays:
+/// - ts_query: The query, (times,) or (times, d).
+/// - ts_candidate: The candidate, of the query's shape.
+/// - grad: The bound's gradient, one number.
+/// Outputs:
+/// - grad1: The query's gradient.
+/// - grad2: The candidate's.
+inline Outputs lb_keogh_vjp(const Input &ts_query, const Input &ts_candidate, const Input &grad, const lb_keogh_vjp_params &params = lb_keogh_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.lb_keogh_vjp"); return table.run({"ts_query", "ts_candidate", "grad"}, {ts_query, ts_candidate, grad}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of soft_dtw (Python's names); a field left unset is not sent: the core's default applies.
+struct soft_dtw_params {
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<soft_dtw_params>(*this, false, {{"gamma", &soft_dtw_params::gamma}, {"be", &soft_dtw_params::be}, {"device", &soft_dtw_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
+/// Python: soft_dtw(ts1, ts2, gamma=1.0, be=None, *, device=None). Returns the array distance (F32 [...]).
+/// Arrays:
+/// - ts1: The first series, (times,), or (times, d) of d coordinates.
+/// - ts2: The second series, (times,), or (times, d); its length may be another one.
+/// Outputs:
+/// - distance: The distance.
+inline AnyArray soft_dtw(const Input &ts1, const Input &ts2, const soft_dtw_params &params = soft_dtw_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.soft_dtw"); return table.run({"ts1", "ts2"}, {ts1, ts2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of soft_dtw_alignment (Python's names); a field left unset is not sent: the core's default applies.
+struct soft_dtw_alignment_params {
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<soft_dtw_alignment_params>(*this, false, {{"gamma", &soft_dtw_alignment_params::gamma}, {"be", &soft_dtw_alignment_params::be}, {"device", &soft_dtw_alignment_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs. Returns alignment, (times1, times2), and similarity, soft_dtw's number, float32. In a recording mojolearn.ops Session similarity carries gradients. Example: soft_dtw_alignment([0.], [3.]) is ([[1]], 9).
+/// Python: soft_dtw_alignment(ts1, ts2, gamma=1.0, be=None, *, device=None). Returns the outputs by name: alignment (data), similarity (data).
+/// Arrays:
+/// - ts1: The first series, (times,), or (times, d) of d coordinates.
+/// - ts2: The second series, (times,), or (times, d); its length may be another one.
+/// Outputs:
+/// - alignment: The expected alignment, 0 at padding.
+/// - similarity: The distance, soft_dtw's.
+inline Outputs soft_dtw_alignment(const Input &ts1, const Input &ts2, const soft_dtw_alignment_params &params = soft_dtw_alignment_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.soft_dtw_alignment"); return table.run({"ts1", "ts2"}, {ts1, ts2}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of cdist_soft_dtw (Python's names); a field left unset is not sent: the core's default applies.
+struct cdist_soft_dtw_params {
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cdist_soft_dtw_params>(*this, false, {{"gamma", &cdist_soft_dtw_params::gamma}, {"be", &cdist_soft_dtw_params::be}, {"device", &cdist_soft_dtw_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Soft-DTW between every series of one set and every one of another, tslearn.metrics.cdist_soft_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw([[0.]], [[3.], [1.]]) is [[9, 1]].
+/// Python: cdist_soft_dtw(dataset1, dataset2=None, gamma=1.0, be=None, *, device=None). Returns the array distances (F32 [...]).
+/// Arrays:
+/// - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+/// Outputs:
+/// - distances: The distances, (n1, n2).
+inline AnyArray cdist_soft_dtw(const Input &dataset1, const Input &dataset2 = Input(), const cdist_soft_dtw_params &params = cdist_soft_dtw_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.cdist_soft_dtw"); return table.run({"dataset1", "dataset2"}, {dataset1, dataset2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of cdist_soft_dtw_normalized (Python's names); a field left unset is not sent: the core's default applies.
+struct cdist_soft_dtw_normalized_params {
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cdist_soft_dtw_normalized_params>(*this, false, {{"gamma", &cdist_soft_dtw_normalized_params::gamma}, {"be", &cdist_soft_dtw_normalized_params::be}, {"device", &cdist_soft_dtw_normalized_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The soft-DTW divergence between every series of one set and every one of another (Blondel, Mensch and Vert 2021), tslearn.metrics.cdist_soft_dtw_normalized: soft_dtw(x, y) less the mean of soft_dtw(x, x) and soft_dtw(y, y). It is not below 0, and 0 for a series and itself: a loss to fit a series by. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw_normalized([[0.]], [[3.]]) is [[9]].
+/// Python: cdist_soft_dtw_normalized(dataset1, dataset2=None, gamma=1.0, be=None, *, device=None). Returns the array distances (F32 [...]).
+/// Arrays:
+/// - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+/// Outputs:
+/// - distances: The distances, (n1, n2).
+inline AnyArray cdist_soft_dtw_normalized(const Input &dataset1, const Input &dataset2 = Input(), const cdist_soft_dtw_normalized_params &params = cdist_soft_dtw_normalized_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.cdist_soft_dtw_normalized"); return table.run({"dataset1", "dataset2"}, {dataset1, dataset2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of gak (Python's names); a field left unset is not sent: the core's default applies.
+struct gak_params {
+    std::optional<Value> sigma;  ///< float, default 1.0: The kernel's bandwidth, above 0.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<gak_params>(*this, false, {{"sigma", &gak_params::sigma}, {"be", &gak_params::be}, {"device", &gak_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The global alignment kernel between two series (Cuturi 2011), tslearn.metrics.gak: the sum over all alignments of the product of a local kernel, over the root of the same of each series with itself, so that a series and itself give 1. The sum is taken by its logarithm and does not overflow for long series. Returns one number in [0, 1], float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: gak([1., 2.], [1., 2.]) is 1.
+/// Python: gak(s1, s2, sigma=1.0, be=None, *, device=None). Returns the array distance (F32 [...]).
+/// Arrays:
+/// - s1: The first series, (times,), or (times, d) of d coordinates.
+/// - s2: The second series, (times,), or (times, d); its length may be another one.
+/// Outputs:
+/// - distance: The kernel's value.
+inline AnyArray gak(const Input &s1, const Input &s2, const gak_params &params = gak_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.gak"); return table.run({"s1", "s2"}, {s1, s2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of cdist_gak (Python's names); a field left unset is not sent: the core's default applies.
+struct cdist_gak_params {
+    std::optional<Value> sigma;  ///< float, default 1.0: The kernel's bandwidth, above 0.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> be;  ///< None, default None: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cdist_gak_params>(*this, false, {{"sigma", &cdist_gak_params::sigma}, {"n_jobs", &cdist_gak_params::n_jobs}, {"verbose", &cdist_gak_params::verbose}, {"be", &cdist_gak_params::be}, {"device", &cdist_gak_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The global alignment kernel between every series of one set and every one of another, tslearn.metrics.cdist_gak: a kernel matrix. SVC(kernel='precomputed') fitted on cdist_gak(X, X) and asked with cdist_gak(new, X) is a support vector machine for time series. Returns (n1, n2), float32. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_gak([[1., 2.]]) is [[1]].
+/// Python: cdist_gak(dataset1, dataset2=None, sigma=1.0, n_jobs=None, verbose=0, be=None, *, device=None). Returns the array distances (F32 [...]).
+/// Arrays:
+/// - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+/// Outputs:
+/// - distances: The distances, (n1, n2).
+inline AnyArray cdist_gak(const Input &dataset1, const Input &dataset2 = Input(), const cdist_gak_params &params = cdist_gak_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.cdist_gak"); return table.run({"dataset1", "dataset2"}, {dataset1, dataset2}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of cdist_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct cdist_vjp_params {
+    std::optional<Value> metric;  ///< str, default 'dtw': Whose gradient: 'dtw', 'softdtw' or 'gak'.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> sigma;  ///< float, default 1.0: The kernel's bandwidth, above 0.
+    std::optional<Value> normalized;  ///< bool, default False: 'softdtw': the divergence, cdist_soft_dtw_normalized's. The kernel always is normalized.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cdist_vjp_params>(*this, false, {{"metric", &cdist_vjp_params::metric}, {"gamma", &cdist_vjp_params::gamma}, {"sigma", &cdist_vjp_params::sigma}, {"normalized", &cdist_vjp_params::normalized}, {"global_constraint", &cdist_vjp_params::global_constraint}, {"sakoe_chiba_radius", &cdist_vjp_params::sakoe_chiba_radius}, {"itakura_max_slope", &cdist_vjp_params::itakura_max_slope}, {"device", &cdist_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of cdist_dtw, cdist_soft_dtw, cdist_soft_dtw_normalized or cdist_gak carried back: what the series of both sets get where the matrix of distances gets grad. Every pair is aligned forward and backward in the same launches. Returns grad1 and grad2, of the sets' shapes, float32; grad2 is empty and grad1 holds both parts where dataset2 is None. Example: cdist_vjp([[0.]], [[3.]], [[1.]], metric='softdtw') is ([[-6]], [[6]]): the distance is 9.
+/// Python: cdist_vjp(dataset1, dataset2=None, grad, metric='dtw', gamma=1.0, sigma=1.0, normalized=False, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, *, device=None). Returns the outputs by name: grad1 (data), grad2 (data).
+/// Arrays:
+/// - dataset1: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - dataset2: The other set, (n2, times, d) or (n2, times). None: dataset1.
+/// - grad: The gradient in the distances, (n1, n2).
+/// Outputs:
+/// - grad1: The first set's gradient.
+/// - grad2: The second set's.
+inline Outputs cdist_vjp(const Input &dataset1, const Input &dataset2 = Input(), const Input &grad = Input(), const cdist_vjp_params &params = cdist_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.cdist_vjp"); return table.run({"dataset1", "dataset2", "grad"}, {dataset1, dataset2, grad}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of euclidean_barycenter (Python's names); a field left unset is not sent: the core's default applies.
+struct euclidean_barycenter_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<euclidean_barycenter_params>(*this, false, {{"device", &euclidean_barycenter_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The weighted mean of series of one length, time by time, tslearn.barycenters.euclidean_barycenter. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights. Example: euclidean_barycenter([[1., 2.], [3., 6.]]) is [[2], [4]].
+/// Python: euclidean_barycenter(X, weights=None, *, device=None). Returns the array barycenter (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d) or (n, times), of one length.
+/// - weights: The series' weights, (n,), not negative. None: equal ones.
+/// Outputs:
+/// - barycenter: The barycenter, (times, d).
+inline AnyArray euclidean_barycenter(const Input &X, const Input &weights = Input(), const euclidean_barycenter_params &params = euclidean_barycenter_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.euclidean_barycenter"); return table.run({"X", "weights"}, {X, weights}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of dtw_barycenter_averaging (Python's names); a field left unset is not sent: the core's default applies.
+struct dtw_barycenter_averaging_params {
+    std::optional<Value> barycenter_size;  ///< int or None, default None: The times of the barycenter. None: those of the start, or of X.
+    std::optional<Value> max_iter;  ///< int, default 30: The most iterations.
+    std::optional<Value> tol;  ///< float, default 1e-05: The iteration ends where the sum of the costs falls by less than this.
+    std::optional<Value> metric_params;  ///< None, default None: None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<dtw_barycenter_averaging_params>(*this, false, {{"barycenter_size", &dtw_barycenter_averaging_params::barycenter_size}, {"max_iter", &dtw_barycenter_averaging_params::max_iter}, {"tol", &dtw_barycenter_averaging_params::tol}, {"metric_params", &dtw_barycenter_averaging_params::metric_params}, {"verbose", &dtw_barycenter_averaging_params::verbose}, {"global_constraint", &dtw_barycenter_averaging_params::global_constraint}, {"sakoe_chiba_radius", &dtw_barycenter_averaging_params::sakoe_chiba_radius}, {"itakura_max_slope", &dtw_barycenter_averaging_params::itakura_max_slope}, {"device", &dtw_barycenter_averaging_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights; in the weights it is refused where a series has two best alignments with the barycenter, between which the barycenter jumps. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].
+/// Python: dtw_barycenter_averaging(X, barycenter_size=None, init_barycenter=None, max_iter=30, tol=1e-05, weights=None, metric_params=None, verbose=0, *, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the array barycenter (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - init_barycenter: The barycenter to begin from, (times,) or (times, d).
+/// - weights: The series' weights, (n,), not negative. None: equal ones.
+/// Outputs:
+/// - barycenter: The barycenter, (times, d).
+inline AnyArray dtw_barycenter_averaging(const Input &X, const Input &init_barycenter = Input(), const Input &weights = Input(), const dtw_barycenter_averaging_params &params = dtw_barycenter_averaging_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.dtw_barycenter_averaging"); return table.run({"X", "init_barycenter", "weights"}, {X, init_barycenter, weights}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of softdtw_barycenter (Python's names); a field left unset is not sent: the core's default applies.
+struct softdtw_barycenter_params {
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> method;  ///< str, default 'mm': 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize.
+    std::optional<Value> tol;  ///< float, default 0.001: The iteration ends where the sum of the costs falls by less than this.
+    std::optional<Value> max_iter;  ///< int, default 50: The most iterations.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<softdtw_barycenter_params>(*this, false, {{"gamma", &softdtw_barycenter_params::gamma}, {"method", &softdtw_barycenter_params::method}, {"tol", &softdtw_barycenter_params::tol}, {"max_iter", &softdtw_barycenter_params::max_iter}, {"device", &softdtw_barycenter_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
+/// Python: softdtw_barycenter(X, gamma=1.0, weights=None, method='mm', tol=0.001, max_iter=50, init=None, *, device=None). Returns the array barycenter (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - weights: The series' weights, (n,), not negative. None: equal ones.
+/// - init: The barycenter to begin from, (times,) or (times, d); its length is the answer's.
+/// Outputs:
+/// - barycenter: The barycenter, (times, d).
+inline AnyArray softdtw_barycenter(const Input &X, const Input &weights = Input(), const Input &init = Input(), const softdtw_barycenter_params &params = softdtw_barycenter_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.softdtw_barycenter"); return table.run({"X", "weights", "init"}, {X, weights, init}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of dtw_barycenter_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct dtw_barycenter_vjp_params {
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> refuse_ties;  ///< bool, default False: Whether a series with two best alignments with the barycenter is refused. False: the gradient is along the one whose steps move on in both series first.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<dtw_barycenter_vjp_params>(*this, false, {{"global_constraint", &dtw_barycenter_vjp_params::global_constraint}, {"sakoe_chiba_radius", &dtw_barycenter_vjp_params::sakoe_chiba_radius}, {"itakura_max_slope", &dtw_barycenter_vjp_params::itakura_max_slope}, {"refuse_ties", &dtw_barycenter_vjp_params::refuse_ties}, {"device", &dtw_barycenter_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of dtw_barycenter_averaging carried back: what X and the weights get where the barycenter gets grad. Between two jumps the best alignments stand still, and a time of the barycenter is the mean of the numbers aligned with it, so each of these gets its share, and a weight gets the aligned numbers' distance from the barycenter over the whole weight. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].
+/// Python: dtw_barycenter_vjp(X, barycenter, grad, weights=None, *, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, refuse_ties=False, device=None). Returns the outputs by name: grad1 (data), grad2 (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - barycenter: The barycenter, dtw_barycenter_averaging's answer, (times, d).
+/// - grad: The gradient in it, of its shape.
+/// - weights: The series' weights, (n,). None: equal ones.
+/// Outputs:
+/// - grad1: The gradient in X.
+/// - grad2: The gradient in the weights, (n,).
+inline Outputs dtw_barycenter_vjp(const Input &X, const Input &barycenter, const Input &grad, const Input &weights = Input(), const dtw_barycenter_vjp_params &params = dtw_barycenter_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.dtw_barycenter_vjp"); return table.run({"X", "barycenter", "grad", "weights"}, {X, barycenter, grad, weights}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of softdtw_barycenter_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct softdtw_barycenter_vjp_params {
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<softdtw_barycenter_vjp_params>(*this, false, {{"gamma", &softdtw_barycenter_vjp_params::gamma}, {"device", &softdtw_barycenter_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of softdtw_barycenter carried back: what X and the weights get where the barycenter gets grad. At the barycenter the gradient of the weighted sum of distances is 0, so by the implicit function theorem one linear system in the sum's second derivative gives both; it is solved by conjugate gradients over products with that derivative. A barycenter that one more iteration still moves by a thousandth of its greatest number is refused: make it with a smaller tol and a larger max_iter. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].
+/// Python: softdtw_barycenter_vjp(X, barycenter, grad, weights=None, *, gamma=1.0, device=None). Returns the outputs by name: grad1 (data), grad2 (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - barycenter: The barycenter, softdtw_barycenter's answer, (times, d).
+/// - grad: The gradient in it, of its shape.
+/// - weights: The series' weights, (n,). None: equal ones.
+/// Outputs:
+/// - grad1: The gradient in X.
+/// - grad2: The gradient in the weights, (n,).
+inline Outputs softdtw_barycenter_vjp(const Input &X, const Input &barycenter, const Input &grad, const Input &weights = Input(), const softdtw_barycenter_vjp_params &params = softdtw_barycenter_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.softdtw_barycenter_vjp"); return table.run({"X", "barycenter", "grad", "weights"}, {X, barycenter, grad, weights}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of time_series_kmeans_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct time_series_kmeans_fit_params {
+    std::optional<Value> n_clusters;  ///< int, default 3: The number of clusters.
+    std::optional<Value> max_iter;  ///< int, default 50: The most rounds.
+    std::optional<Value> tol;  ///< float, default 1e-06: The rounds end where the inertia changes by less than this.
+    std::optional<Value> n_init;  ///< int, default 1: How many starts are drawn; the one of the least inertia is kept.
+    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW.
+    std::optional<Value> max_iter_barycenter;  ///< int, default 100: The most iterations of the centers in one round, for 'dtw' and 'softdtw'.
+    std::optional<Value> metric_params;  ///< None, default None: None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> dtw_inertia;  ///< bool, default False: Must be False: inertia_ is of the metric that is fitted.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> init;  ///< str, default 'k-means++': The centers to begin from: 'k-means++', series drawn one by one by the squares of their distances to the nearest center so far; 'random', different series. init_centers gives centers of your own.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<time_series_kmeans_fit_params>(*this, false, {{"n_clusters", &time_series_kmeans_fit_params::n_clusters}, {"max_iter", &time_series_kmeans_fit_params::max_iter}, {"tol", &time_series_kmeans_fit_params::tol}, {"n_init", &time_series_kmeans_fit_params::n_init}, {"metric", &time_series_kmeans_fit_params::metric}, {"max_iter_barycenter", &time_series_kmeans_fit_params::max_iter_barycenter}, {"metric_params", &time_series_kmeans_fit_params::metric_params}, {"n_jobs", &time_series_kmeans_fit_params::n_jobs}, {"dtw_inertia", &time_series_kmeans_fit_params::dtw_inertia}, {"verbose", &time_series_kmeans_fit_params::verbose}, {"random_state", &time_series_kmeans_fit_params::random_state}, {"init", &time_series_kmeans_fit_params::init}, {"gamma", &time_series_kmeans_fit_params::gamma}, {"global_constraint", &time_series_kmeans_fit_params::global_constraint}, {"sakoe_chiba_radius", &time_series_kmeans_fit_params::sakoe_chiba_radius}, {"itakura_max_slope", &time_series_kmeans_fit_params::itakura_max_slope}, {"device", &time_series_kmeans_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// k-means clustering of time series, what TimeSeriesKMeans(...).fit(X) finds: series go to their nearest center, centers to the barycenter of their series under the metric, until the inertia changes by less than tol. Returns cluster_centers_ (n_clusters, times, d), labels_ (n,), inertia_, the mean squared distance to the centers ('softdtw': the mean distance), and n_iter_. The draws are the same on the CPU and on every GPU. A cluster that loses its series keeps its center. In a recording mojolearn.ops Session cluster_centers_ and inertia_ carry gradients in X, of a fit that has settled and whose clusters all have series. Example: of [[0., 0.], [0., 1.], [9., 9.], [9., 8.]] and two clusters the centers are the means of the first two and of the last two.
+/// Python: time_series_kmeans_fit(X, init_centers=None, *, n_clusters=3, max_iter=50, tol=1e-06, n_init=1, metric='euclidean', max_iter_barycenter=100, metric_params=None, n_jobs=None, dtw_inertia=False, verbose=0, random_state=None, init='k-means++', gamma=1.0, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the outputs by name: cluster_centers_ (data), labels_ (data), inertia_ (data), n_iter_ (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - init_centers: Centers to begin from, (n_clusters, times, d); init and n_init are not read then.
+/// Outputs:
+/// - cluster_centers_: The centers, (n_clusters, times, d).
+/// - labels_: The center of each series, (n,).
+/// - inertia_: The mean squared distance of the series to their centers.
+/// - n_iter_: The rounds taken.
+inline Outputs time_series_kmeans_fit(const Input &X, const Input &init_centers = Input(), const time_series_kmeans_fit_params &params = time_series_kmeans_fit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.time_series_kmeans_fit"); return table.run({"X", "init_centers"}, {X, init_centers}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of time_series_kmeans_predict (Python's names); a field left unset is not sent: the core's default applies.
+struct time_series_kmeans_predict_params {
+    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<time_series_kmeans_predict_params>(*this, false, {{"metric", &time_series_kmeans_predict_params::metric}, {"gamma", &time_series_kmeans_predict_params::gamma}, {"global_constraint", &time_series_kmeans_predict_params::global_constraint}, {"sakoe_chiba_radius", &time_series_kmeans_predict_params::sakoe_chiba_radius}, {"itakura_max_slope", &time_series_kmeans_predict_params::itakura_max_slope}, {"device", &time_series_kmeans_predict_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The nearest fitted center of each series, what TimeSeriesKMeans' predict(X) answers, (n,), int32; the first of equal ones. Example: with the centers [[0., 0.5], [9., 8.5]] the series [8., 8.] goes to 1.
+/// Python: time_series_kmeans_predict(X, cluster_centers_, *, metric='euclidean', gamma=1.0, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the array labels (I32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - cluster_centers_: The fitted centers, (n_clusters, times, d).
+/// Outputs:
+/// - labels: The center of each series.
+inline AnyArray time_series_kmeans_predict(const Input &X, const Input &cluster_centers_, const time_series_kmeans_predict_params &params = time_series_kmeans_predict_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.time_series_kmeans_predict"); return table.run({"X", "cluster_centers_"}, {X, cluster_centers_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of time_series_kmeans_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct time_series_kmeans_transform_params {
+    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<time_series_kmeans_transform_params>(*this, false, {{"metric", &time_series_kmeans_transform_params::metric}, {"gamma", &time_series_kmeans_transform_params::gamma}, {"global_constraint", &time_series_kmeans_transform_params::global_constraint}, {"sakoe_chiba_radius", &time_series_kmeans_transform_params::sakoe_chiba_radius}, {"itakura_max_slope", &time_series_kmeans_transform_params::itakura_max_slope}, {"device", &time_series_kmeans_transform_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The distance of each series to each fitted center, what TimeSeriesKMeans' transform(X) answers, (n, n_clusters), float32. In a recording mojolearn.ops Session it carries gradients in X and the centers. Example: with the centers [[0., 0.], [3., 4.]] the series [0., 0.] is at [0, 5].
+/// Python: time_series_kmeans_transform(X, cluster_centers_, *, metric='euclidean', gamma=1.0, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the array distances (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - cluster_centers_: The fitted centers, (n_clusters, times, d).
+/// Outputs:
+/// - distances: The distances, (n1, n2).
+inline AnyArray time_series_kmeans_transform(const Input &X, const Input &cluster_centers_, const time_series_kmeans_transform_params &params = time_series_kmeans_transform_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.time_series_kmeans_transform"); return table.run({"X", "cluster_centers_"}, {X, cluster_centers_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of kneighbors_time_series_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct kneighbors_time_series_fit_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kneighbors_time_series_fit_params>(*this, false, {{"device", &kneighbors_time_series_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// What KNeighborsTimeSeriesClassifier's fit(X, y) keeps: the series X_fit_, classes_, the distinct labels ascending, and y_fit_, each series' place among them. Example: of the labels [7, 3, 7] classes_ is [3, 7] and y_fit_ [1, 0, 1].
+/// Python: kneighbors_time_series_fit(X, y, *, device=None). Returns the outputs by name: X_fit_ (data), y_fit_ (data), classes_ (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - y: The label of each series, a whole number.
+/// Outputs:
+/// - X_fit_: The series, (n, times, d).
+/// - y_fit_: Their labels' places in classes_.
+/// - classes_: The distinct labels, ascending.
+inline Outputs kneighbors_time_series_fit(const Input &X, const Input &y, const kneighbors_time_series_fit_params &params = kneighbors_time_series_fit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.kneighbors_time_series_fit"); return table.run({"X", "y"}, {X, y}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of kneighbors_time_series_predict (Python's names); a field left unset is not sent: the core's default applies.
+struct kneighbors_time_series_predict_params {
+    std::optional<Value> n_neighbors;  ///< int, default 5: How many neighbours vote.
+    std::optional<Value> weights;  ///< str, default 'uniform': 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote.
+    std::optional<Value> metric;  ///< str, default 'dtw': 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW.
+    std::optional<Value> metric_params;  ///< None, default None: None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kneighbors_time_series_predict_params>(*this, false, {{"n_neighbors", &kneighbors_time_series_predict_params::n_neighbors}, {"weights", &kneighbors_time_series_predict_params::weights}, {"metric", &kneighbors_time_series_predict_params::metric}, {"metric_params", &kneighbors_time_series_predict_params::metric_params}, {"n_jobs", &kneighbors_time_series_predict_params::n_jobs}, {"verbose", &kneighbors_time_series_predict_params::verbose}, {"gamma", &kneighbors_time_series_predict_params::gamma}, {"global_constraint", &kneighbors_time_series_predict_params::global_constraint}, {"sakoe_chiba_radius", &kneighbors_time_series_predict_params::sakoe_chiba_radius}, {"itakura_max_slope", &kneighbors_time_series_predict_params::itakura_max_slope}, {"device", &kneighbors_time_series_predict_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The label that the nearest fitted series vote for, what KNeighborsTimeSeriesClassifier's predict(X) answers, (n,), int32; of equal votes the first class. Example: with the series [0., 0.] of label 3 and [9., 9.] of label 7 and one neighbour, [8., 8.] is a 7.
+/// Python: kneighbors_time_series_predict(X, X_fit_, y_fit_, classes_, *, n_neighbors=5, weights='uniform', metric='dtw', metric_params=None, n_jobs=None, verbose=0, gamma=1.0, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the array labels (I32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - X_fit_: The fitted series.
+/// - y_fit_: Their labels' places in classes_.
+/// - classes_: The distinct labels of the fit, ascending.
+/// Outputs:
+/// - labels: The center of each series.
+inline AnyArray kneighbors_time_series_predict(const Input &X, const Input &X_fit_, const Input &y_fit_, const Input &classes_, const kneighbors_time_series_predict_params &params = kneighbors_time_series_predict_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.kneighbors_time_series_predict"); return table.run({"X", "X_fit_", "y_fit_", "classes_"}, {X, X_fit_, y_fit_, classes_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of kneighbors_time_series_predict_proba (Python's names); a field left unset is not sent: the core's default applies.
+struct kneighbors_time_series_predict_proba_params {
+    std::optional<Value> n_neighbors;  ///< int, default 5: How many neighbours vote.
+    std::optional<Value> weights;  ///< str, default 'uniform': 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote.
+    std::optional<Value> metric;  ///< str, default 'dtw': 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW.
+    std::optional<Value> metric_params;  ///< None, default None: None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kneighbors_time_series_predict_proba_params>(*this, false, {{"n_neighbors", &kneighbors_time_series_predict_proba_params::n_neighbors}, {"weights", &kneighbors_time_series_predict_proba_params::weights}, {"metric", &kneighbors_time_series_predict_proba_params::metric}, {"metric_params", &kneighbors_time_series_predict_proba_params::metric_params}, {"n_jobs", &kneighbors_time_series_predict_proba_params::n_jobs}, {"verbose", &kneighbors_time_series_predict_proba_params::verbose}, {"gamma", &kneighbors_time_series_predict_proba_params::gamma}, {"global_constraint", &kneighbors_time_series_predict_proba_params::global_constraint}, {"sakoe_chiba_radius", &kneighbors_time_series_predict_proba_params::sakoe_chiba_radius}, {"itakura_max_slope", &kneighbors_time_series_predict_proba_params::itakura_max_slope}, {"device", &kneighbors_time_series_predict_proba_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Each class' share of the votes of the nearest fitted series, what KNeighborsTimeSeriesClassifier's predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in both sets with weights='distance'. Example: of three neighbours with the labels 3, 7 and 7 the shares are [0.3333, 0.6667].
+/// Python: kneighbors_time_series_predict_proba(X, X_fit_, y_fit_, classes_, *, n_neighbors=5, weights='uniform', metric='dtw', metric_params=None, n_jobs=None, verbose=0, gamma=1.0, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the array probabilities (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - X_fit_: The fitted series.
+/// - y_fit_: Their labels' places in classes_.
+/// - classes_: The distinct labels of the fit, ascending.
+/// Outputs:
+/// - probabilities: The shares, a row a series.
+inline AnyArray kneighbors_time_series_predict_proba(const Input &X, const Input &X_fit_, const Input &y_fit_, const Input &classes_, const kneighbors_time_series_predict_proba_params &params = kneighbors_time_series_predict_proba_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.kneighbors_time_series_predict_proba"); return table.run({"X", "X_fit_", "y_fit_", "classes_"}, {X, X_fit_, y_fit_, classes_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of kneighbors_time_series_kneighbors (Python's names); a field left unset is not sent: the core's default applies.
+struct kneighbors_time_series_kneighbors_params {
+    std::optional<Value> n_neighbors;  ///< int, default 5: How many neighbours vote.
+    std::optional<Value> metric;  ///< str, default 'dtw': 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW.
+    std::optional<Value> metric_params;  ///< None, default None: None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> gamma;  ///< float, default 1.0: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's.
+    std::optional<Value> global_constraint;  ///< str or None, default None: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell.
+    std::optional<Value> sakoe_chiba_radius;  ///< int or None, default None: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for.
+    std::optional<Value> itakura_max_slope;  ///< float or None, default None: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kneighbors_time_series_kneighbors_params>(*this, false, {{"n_neighbors", &kneighbors_time_series_kneighbors_params::n_neighbors}, {"metric", &kneighbors_time_series_kneighbors_params::metric}, {"metric_params", &kneighbors_time_series_kneighbors_params::metric_params}, {"n_jobs", &kneighbors_time_series_kneighbors_params::n_jobs}, {"verbose", &kneighbors_time_series_kneighbors_params::verbose}, {"gamma", &kneighbors_time_series_kneighbors_params::gamma}, {"global_constraint", &kneighbors_time_series_kneighbors_params::global_constraint}, {"sakoe_chiba_radius", &kneighbors_time_series_kneighbors_params::sakoe_chiba_radius}, {"itakura_max_slope", &kneighbors_time_series_kneighbors_params::itakura_max_slope}, {"device", &kneighbors_time_series_kneighbors_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The nearest fitted series of each series, what KNeighborsTimeSeriesClassifier's kneighbors(X) answers: distances and indices, (n, n_neighbors), nearest first, the first of equal ones first; float32 and int32. In a recording mojolearn.ops Session distances carries gradients in both sets. Example: of the fitted series [0., 0.] and [3., 4.], the series [0., 0.] has the distances [0, 5] by 'euclidean' and the indices [0, 1].
+/// Python: kneighbors_time_series_kneighbors(X, X_fit_, *, n_neighbors=5, metric='dtw', metric_params=None, n_jobs=None, verbose=0, gamma=1.0, global_constraint=None, sakoe_chiba_radius=None, itakura_max_slope=None, device=None). Returns the outputs by name: distances (data), indices (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - X_fit_: The fitted series.
+/// Outputs:
+/// - distances: The distances.
+/// - indices: The fitted series' places.
+inline Outputs kneighbors_time_series_kneighbors(const Input &X, const Input &X_fit_, const kneighbors_time_series_kneighbors_params &params = kneighbors_time_series_kneighbors_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.kneighbors_time_series_kneighbors"); return table.run({"X", "X_fit_"}, {X, X_fit_}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of time_series_scaler_mean_variance (Python's names); a field left unset is not sent: the core's default applies.
+struct time_series_scaler_mean_variance_params {
+    std::optional<Value> mu;  ///< float, default 0.0: The mean of a scaled series.
+    std::optional<Value> std_;  ///< float, default 1.0: Its standard deviation.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<time_series_scaler_mean_variance_params>(*this, false, {{"mu", &time_series_scaler_mean_variance_params::mu}, {"std", &time_series_scaler_mean_variance_params::std_}, {"device", &time_series_scaler_mean_variance_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Each coordinate of each series brought to the mean mu and the deviation std, what tslearn's TimeSeriesScalerMeanVariance(mu, std).fit_transform(X) computes. Padding stays NaN and is not counted; a constant series becomes mu. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 3.]] becomes [[-1, 1]].
+/// Python: time_series_scaler_mean_variance(X, mu=0.0, std=1.0, *, device=None). Returns the array X_scaled (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// Outputs:
+/// - X_scaled: The scaled series.
+inline AnyArray time_series_scaler_mean_variance(const Input &X, const time_series_scaler_mean_variance_params &params = time_series_scaler_mean_variance_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.time_series_scaler_mean_variance"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of time_series_scaler_min_max (Python's names); a field left unset is not sent: the core's default applies.
+struct time_series_scaler_min_max_params {
+    std::optional<Value> value_range;  ///< tuple of numbers or list of numbers or array, default (0.0, 1.0): (least, greatest) of a scaled series.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<time_series_scaler_min_max_params>(*this, false, {{"value_range", &time_series_scaler_min_max_params::value_range}, {"device", &time_series_scaler_min_max_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Each coordinate of each series brought to the range value_range, what tslearn's TimeSeriesScalerMinMax(value_range).fit_transform(X) computes. Padding stays NaN; a constant series becomes the range's least. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 2., 5.]] becomes [[0, 0.25, 1]].
+/// Python: time_series_scaler_min_max(X, value_range=(0.0, 1.0), *, device=None). Returns the array X_scaled (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// Outputs:
+/// - X_scaled: The scaled series.
+inline AnyArray time_series_scaler_min_max(const Input &X, const time_series_scaler_min_max_params &params = time_series_scaler_min_max_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.time_series_scaler_min_max"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of time_series_resampler (Python's names); a field left unset is not sent: the core's default applies.
+struct time_series_resampler_params {
+    std::optional<Value> sz;  ///< int, required: The times of a resampled series.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<time_series_resampler_params>(*this, false, {{"sz", &time_series_resampler_params::sz}, {"device", &time_series_resampler_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Each series read at sz even places from its first time to its last, along straight lines between its times, what tslearn's TimeSeriesResampler(sz).fit_transform(X) computes. Series of unequal length all have sz times after it. Returns (n, sz, d), float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[0., 2., 6.]] with sz=5 becomes [0, 1, 2, 4, 6].
+/// Python: time_series_resampler(X, sz, *, device=None). Returns the array X_resampled (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// Outputs:
+/// - X_resampled: The resampled series, (n, sz, d).
+inline AnyArray time_series_resampler(const Input &X, const time_series_resampler_params &params = time_series_resampler_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.time_series_resampler"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of rocket_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct rocket_fit_params {
+    std::optional<Value> num_kernels;  ///< int, default 10000: The number of kernels.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rocket_fit_params>(*this, false, {{"num_kernels", &rocket_fit_params::num_kernels}, {"n_jobs", &rocket_fit_params::n_jobs}, {"random_state", &rocket_fit_params::random_state}, {"device", &rocket_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The random convolution kernels of ROCKET (Dempster, Petitjean and Webb 2020) for series of X's shape, what Rocket(...).fit(X) draws: of 7, 9 or 11 weights, normal and of mean 0, with a bias in (-1, 1), a dilation up to the longest that fits and, for every other one, padding. Of X the shape alone is read. The kernels are the same on every run and device, and the first ones of a larger num_kernels are those of a smaller one. Returns parameters_ (4, num_kernels), each kernel's length, dilation, padding and number of channels, channels_, biases_ and weights_. Example: rocket_fit(X, num_kernels=100).
+/// Python: rocket_fit(X, num_kernels=10000, n_jobs=None, random_state=None, *, device=None). Returns the outputs by name: parameters_ (data), channels_ (data), biases_ (data), weights_ (data).
+/// Arrays:
+/// - X: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+/// Outputs:
+/// - parameters_: (4, num_kernels): the kernels' lengths, dilations, paddings and numbers of channels.
+/// - channels_: (num_kernels, at most 11): the channels a kernel reads.
+/// - biases_: (num_kernels,).
+/// - weights_: (num_kernels, at most 11, 11): a kernel's weights on each channel it reads, 0 past its length.
+inline Outputs rocket_fit(const Input &X, const rocket_fit_params &params = rocket_fit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.rocket_fit"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of rocket_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct rocket_transform_params {
+    std::optional<Value> normalise;  ///< bool, default True: Whether each channel of each series is taken less its mean and over its deviation first.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rocket_transform_params>(*this, false, {{"normalise", &rocket_transform_params::normalise}, {"device", &rocket_transform_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The two features of every ROCKET kernel over every series, what Rocket's transform(X) answers: the share of the kernel's sums along the series that are above 0, and the greatest sum, side by side, (n, 2 num_kernels), float32. A linear classifier on them, RidgeClassifierCV say, is the method's. In a recording mojolearn.ops Session it carries gradients in X, through the greatest sums. Example: one kernel of weight 1 and bias 0 on a series gives the share of its numbers above 0 and its greatest number.
+/// Python: rocket_transform(X, parameters_, channels_, biases_, weights_, *, normalise=True, device=None). Returns the array features (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+/// - parameters_: The kernels' lengths, dilations, paddings and numbers of channels, (4, num_kernels).
+/// - channels_: The channels each fitted kernel reads, (num_kernels, at most 11).
+/// - biases_: The fitted biases.
+/// - weights_: The fitted weights.
+/// Outputs:
+/// - features: The features, a row a series.
+inline AnyArray rocket_transform(const Input &X, const Input &parameters_, const Input &channels_, const Input &biases_, const Input &weights_, const rocket_transform_params &params = rocket_transform_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.rocket_transform"); return table.run({"X", "parameters_", "channels_", "biases_", "weights_"}, {X, parameters_, channels_, biases_, weights_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of rocket_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct rocket_vjp_params {
+    std::optional<Value> normalise;  ///< bool, default True: Whether each channel of each series is taken less its mean and over its deviation first.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rocket_vjp_params>(*this, false, {{"normalise", &rocket_vjp_params::normalise}, {"device", &rocket_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of rocket_transform carried back to the series: what X gets where the features get grad. A greatest sum moves with the numbers under its kernel by the weights; a share does not move. Returns grad1, of X's shape, float32. Example: a kernel of one weight, 2, sends 2 times its greatest sum's gradient to the number it stands on.
+/// Python: rocket_vjp(X, parameters_, channels_, biases_, weights_, grad, *, normalise=True, device=None). Returns the array grad1 (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, channels, times), or (n, times) of one channel, all of one length.
+/// - parameters_: The kernels' lengths, dilations, paddings and numbers of channels, (4, num_kernels).
+/// - channels_: The channels each fitted kernel reads, (num_kernels, at most 11).
+/// - biases_: The fitted biases.
+/// - weights_: The fitted weights.
+/// - grad: The gradient in the features, (n, 2 num_kernels).
+/// Outputs:
+/// - grad1: The gradient in X.
+inline AnyArray rocket_vjp(const Input &X, const Input &parameters_, const Input &channels_, const Input &biases_, const Input &weights_, const Input &grad, const rocket_vjp_params &params = rocket_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.rocket_vjp"); return table.run({"X", "parameters_", "channels_", "biases_", "weights_", "grad"}, {X, parameters_, channels_, biases_, weights_, grad}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of mini_rocket_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct mini_rocket_fit_params {
+    std::optional<Value> num_kernels;  ///< int, default 10000: The number of features, rounded down to a multiple of 84.
+    std::optional<Value> max_dilations_per_kernel;  ///< int, default 32: The most dilations a kernel is used at.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mini_rocket_fit_params>(*this, false, {{"num_kernels", &mini_rocket_fit_params::num_kernels}, {"max_dilations_per_kernel", &mini_rocket_fit_params::max_dilations_per_kernel}, {"n_jobs", &mini_rocket_fit_params::n_jobs}, {"random_state", &mini_rocket_fit_params::random_state}, {"device", &mini_rocket_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The fixed kernels, dilations and biases of MiniROCKET (Dempster, Schmidt and Webb 2021), what MiniRocket(...).fit(X) finds: 84 kernels of nine weights -1 and 2, used at dilations up to the series' length, each feature with a bias that is a quantile of the kernel's sums over one series of X drawn for it. num_kernels is rounded down to a multiple of 84. Returns parameters_ (3, features), each feature's dilation, whether it leaves out the sums that reach past the series' ends, and its kernel, and biases_. In a recording mojolearn.ops Session biases_ carries gradients in X. Example: mini_rocket_fit(X, num_kernels=84) has 84 features.
+/// Python: mini_rocket_fit(X, num_kernels=10000, max_dilations_per_kernel=32, n_jobs=None, random_state=None, *, device=None). Returns the outputs by name: parameters_ (data), biases_ (data).
+/// Arrays:
+/// - X: The series, (n, times) or (n, 1, times), of at least 9 times.
+/// Outputs:
+/// - parameters_: (3, features): the dilations, 1 where the ends are left out, the kernels.
+/// - biases_: (features,).
+inline Outputs mini_rocket_fit(const Input &X, const mini_rocket_fit_params &params = mini_rocket_fit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.mini_rocket_fit"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of mini_rocket_fit_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct mini_rocket_fit_vjp_params {
+    std::optional<Value> num_kernels;  ///< int, default 10000: The fit's number of features, rounded down to a multiple of 84.
+    std::optional<Value> max_dilations_per_kernel;  ///< int, default 32: The most dilations a kernel is used at.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mini_rocket_fit_vjp_params>(*this, false, {{"num_kernels", &mini_rocket_fit_vjp_params::num_kernels}, {"max_dilations_per_kernel", &mini_rocket_fit_vjp_params::max_dilations_per_kernel}, {"random_state", &mini_rocket_fit_vjp_params::random_state}, {"device", &mini_rocket_fit_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of mini_rocket_fit's biases_ carried back to the series: what X gets where the biases of a fit with the same settings get grad. A bias is a quantile of its kernel's sums over the series drawn for it, a point between two of them, and moves with the numbers under both by the weights; which two stands still between two jumps. Returns grad1, of X's shape, float32. Example: mini_rocket_fit_vjp(X, grad, num_kernels=84) takes a grad of 84 numbers.
+/// Python: mini_rocket_fit_vjp(X, grad, num_kernels=10000, max_dilations_per_kernel=32, random_state=None, *, device=None). Returns the array grad1 (F32 [...]).
+/// Arrays:
+/// - X: The series of the fit, (n, times) or (n, 1, times), of at least 9 times.
+/// - grad: The gradient in biases_, (features,).
+/// Outputs:
+/// - grad1: The gradient in X.
+inline AnyArray mini_rocket_fit_vjp(const Input &X, const Input &grad, const mini_rocket_fit_vjp_params &params = mini_rocket_fit_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.mini_rocket_fit_vjp"); return table.run({"X", "grad"}, {X, grad}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of mini_rocket_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct mini_rocket_transform_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mini_rocket_transform_params>(*this, false, {{"device", &mini_rocket_transform_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The features of MiniROCKET, what MiniRocket's transform(X) answers: for each of them the share of its kernel's sums along the series that are above its bias, (n, features), float32. Example: mini_rocket_transform(X, parameters_, biases_) of a fit with 84 features is (n, 84).
+/// Python: mini_rocket_transform(X, parameters_, biases_, *, device=None). Returns the array features (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times) or (n, 1, times).
+/// - parameters_: The fitted features, (3, features).
+/// - biases_: The fitted biases.
+/// Outputs:
+/// - features: The features, a row a series.
+inline AnyArray mini_rocket_transform(const Input &X, const Input &parameters_, const Input &biases_, const mini_rocket_transform_params &params = mini_rocket_transform_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.mini_rocket_transform"); return table.run({"X", "parameters_", "biases_"}, {X, parameters_, biases_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of multi_rocket_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct multi_rocket_fit_params {
+    std::optional<Value> num_kernels;  ///< int, default 6250: The kernels and dilations of each of the two, rounded down to a multiple of 84.
+    std::optional<Value> max_dilations_per_kernel;  ///< int, default 32: The most dilations a kernel is used at.
+    std::optional<Value> n_features_per_kernel;  ///< int, default 4: Must be 4: the four features of the method.
+    std::optional<Value> normalise;  ///< bool, default False: Whether each channel of each series is taken less its mean and over its deviation first.
+    std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<multi_rocket_fit_params>(*this, false, {{"num_kernels", &multi_rocket_fit_params::num_kernels}, {"max_dilations_per_kernel", &multi_rocket_fit_params::max_dilations_per_kernel}, {"n_features_per_kernel", &multi_rocket_fit_params::n_features_per_kernel}, {"normalise", &multi_rocket_fit_params::normalise}, {"n_jobs", &multi_rocket_fit_params::n_jobs}, {"random_state", &multi_rocket_fit_params::random_state}, {"device", &multi_rocket_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The kernels, dilations and biases of MultiROCKET (Tan, Dempster, Bergmeir and Webb 2022), what MultiRocket(...).fit(X) finds: mini_rocket_fit's of the series, parameters_ and biases_, and of their first differences, parameters_diff_ and biases_diff_. In a recording mojolearn.ops Session both biases carry gradients in X. Example: multi_rocket_fit(X, num_kernels=84) has 84 features of each.
+/// Python: multi_rocket_fit(X, num_kernels=6250, max_dilations_per_kernel=32, n_features_per_kernel=4, normalise=False, n_jobs=None, random_state=None, *, device=None). Returns the outputs by name: parameters_ (data), biases_ (data), parameters_diff_ (data), biases_diff_ (data).
+/// Arrays:
+/// - X: The series, (n, times) or (n, 1, times), of at least 10 times.
+/// Outputs:
+/// - parameters_: (3, features) of the series, as mini_rocket_fit's.
+/// - biases_: Their biases.
+/// - parameters_diff_: (3, features) of the differences.
+/// - biases_diff_: Their biases.
+inline Outputs multi_rocket_fit(const Input &X, const multi_rocket_fit_params &params = multi_rocket_fit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.multi_rocket_fit"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of multi_rocket_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct multi_rocket_transform_params {
+    std::optional<Value> normalise;  ///< bool, default False: Whether each channel of each series is taken less its mean and over its deviation first.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<multi_rocket_transform_params>(*this, false, {{"normalise", &multi_rocket_transform_params::normalise}, {"device", &multi_rocket_transform_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The features of MultiROCKET, what MultiRocket's transform(X) answers, (n, 8 features), float32: of the series and then of its first differences, for every kernel and bias the share of the sums above the bias, then the longest stretch of them, then the mean of how far they are above it, then the mean of their places (-1 where there is none). In a recording mojolearn.ops Session it carries gradients in X and the biases, through the means of how far the sums are above them. Example: multi_rocket_transform of a fit with 84 features of each is (n, 672).
+/// Python: multi_rocket_transform(X, parameters_, biases_, parameters_diff_, biases_diff_, *, normalise=False, device=None). Returns the array features (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times) or (n, 1, times).
+/// - parameters_: The fitted features of the series, (3, features).
+/// - biases_: The fitted biases.
+/// - parameters_diff_: The fitted features of the differences, (3, features).
+/// - biases_diff_: Their biases.
+/// Outputs:
+/// - features: The features, a row a series.
+inline AnyArray multi_rocket_transform(const Input &X, const Input &parameters_, const Input &biases_, const Input &parameters_diff_, const Input &biases_diff_, const multi_rocket_transform_params &params = multi_rocket_transform_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.multi_rocket_transform"); return table.run({"X", "parameters_", "biases_", "parameters_diff_", "biases_diff_"}, {X, parameters_, biases_, parameters_diff_, biases_diff_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of multi_rocket_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct multi_rocket_vjp_params {
+    std::optional<Value> normalise;  ///< bool, default False: Whether each channel of each series is taken less its mean and over its deviation first.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<multi_rocket_vjp_params>(*this, false, {{"normalise", &multi_rocket_vjp_params::normalise}, {"device", &multi_rocket_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of multi_rocket_transform carried back: what X and the biases get where the features get grad. The mean of how far the sums are above their bias moves with the numbers under those sums by the weights, and against the bias; the other three features are counts and do not move. Returns grad1, of X's shape, and grad2 and grad3, of biases_ and biases_diff_, float32. Example: the third feature of a bias, with grad 1, gives the bias -1.
+/// Python: multi_rocket_vjp(X, parameters_, biases_, parameters_diff_, biases_diff_, grad, *, normalise=False, device=None). Returns the outputs by name: grad1 (data), grad2 (data), grad3 (data).
+/// Arrays:
+/// - X: The series, (n, times) or (n, 1, times).
+/// - parameters_: The fitted features of the series, (3, features).
+/// - biases_: The fitted biases.
+/// - parameters_diff_: The fitted features of the differences, (3, features).
+/// - biases_diff_: Their biases.
+/// - grad: The gradient in the features, (n, 8 features).
+/// Outputs:
+/// - grad1: The gradient in X.
+/// - grad2: The gradient in biases_.
+/// - grad3: The gradient in biases_diff_.
+inline Outputs multi_rocket_vjp(const Input &X, const Input &parameters_, const Input &biases_, const Input &parameters_diff_, const Input &biases_diff_, const Input &grad, const multi_rocket_vjp_params &params = multi_rocket_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.multi_rocket_vjp"); return table.run({"X", "parameters_", "biases_", "parameters_diff_", "biases_diff_", "grad"}, {X, parameters_, biases_, parameters_diff_, biases_diff_, grad}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of shapelet_transform (Python's names); a field left unset is not sent: the core's default applies.
+struct shapelet_transform_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<shapelet_transform_params>(*this, false, {{"device", &shapelet_transform_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The distance of every series to every shapelet: the least, over the windows of the series as long as the shapelet, of the mean squared distance between them. Returns distances, (n, k), float32, and locations, where the nearest windows begin, int32, the first of equal ones. In a recording mojolearn.ops Session distances carries gradients in X and the shapelets, so shapelets can be learned with any model on top of them. Example: the series [0., 1., 5., 0.] is at 0.5 from the shapelet [1., 4.], by its window at 1.
+/// Python: shapelet_transform(X, shapelets, *, device=None). Returns the outputs by name: distances (data), locations (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - shapelets: The shapelets, (k, length, d) or (k, length), shorter ones padded at their end with NaN. None is longer than a series.
+/// Outputs:
+/// - distances: The distances, (n, k).
+/// - locations: The nearest windows' first times, (n, k).
+inline Outputs shapelet_transform(const Input &X, const Input &shapelets, const shapelet_transform_params &params = shapelet_transform_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.shapelet_transform"); return table.run({"X", "shapelets"}, {X, shapelets}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of shapelet_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct shapelet_vjp_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<shapelet_vjp_params>(*this, false, {{"device", &shapelet_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of shapelet_transform carried back: what the series and the shapelets get where the distances get grad. A distance moves with the numbers of its nearest window alone. Returns grad1 and grad2, of the shapes of X and shapelets, float32. Example: for X = [[0., 1., 5., 0.]], shapelets = [[1., 4.]] and grad = [[1.]], they are [[0, 0, 1, 0]] and [[0, -1]].
+/// Python: shapelet_vjp(X, shapelets, grad, *, device=None). Returns the outputs by name: grad1 (data), grad2 (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - shapelets: The shapelets, (k, length, d) or (k, length).
+/// - grad: The gradient in the distances, (n, k).
+/// Outputs:
+/// - grad1: The query's gradient.
+/// - grad2: The candidate's.
+inline Outputs shapelet_vjp(const Input &X, const Input &shapelets, const Input &grad, const shapelet_vjp_params &params = shapelet_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.shapelet_vjp"); return table.run({"X", "shapelets", "grad"}, {X, shapelets, grad}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of learning_shapelets_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct learning_shapelets_fit_params {
+    std::optional<Value> max_iter;  ///< int, default 10000: The passes over the series.
+    std::optional<Value> batch_size;  ///< int, default 256: The series of one step; the batches are the series in their order.
+    std::optional<Value> verbose;  ///< int or bool, default 0: Must be 0: nothing is printed.
+    std::optional<Value> optimizer;  ///< str, default 'sgd': 'sgd' only. For another optimizer train shapelet_transform in a recording mojolearn.ops Session: it carries gradients.
+    std::optional<Value> weight_regularizer;  ///< float, default 0.0: The weight of the sum of the squares of coef_ in the loss.
+    std::optional<Value> shapelet_length;  ///< float, default 0.15: Without n_shapelets_per_size: the shortest shapelets' length as a share of the series'.
+    std::optional<Value> total_lengths;  ///< int, default 3: Without n_shapelets_per_size: how many lengths, the shortest and its multiples.
+    std::optional<Value> max_size;  ///< None, default None: None only: predict takes series of any length that holds the longest shapelet.
+    std::optional<Value> scale;  ///< bool, default False: Must be False: time_series_scaler_min_max scales series.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> learning_rate;  ///< float, default 0.01: The step down the gradient, above 0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<learning_shapelets_fit_params>(*this, false, {{"max_iter", &learning_shapelets_fit_params::max_iter}, {"batch_size", &learning_shapelets_fit_params::batch_size}, {"verbose", &learning_shapelets_fit_params::verbose}, {"optimizer", &learning_shapelets_fit_params::optimizer}, {"weight_regularizer", &learning_shapelets_fit_params::weight_regularizer}, {"shapelet_length", &learning_shapelets_fit_params::shapelet_length}, {"total_lengths", &learning_shapelets_fit_params::total_lengths}, {"max_size", &learning_shapelets_fit_params::max_size}, {"scale", &learning_shapelets_fit_params::scale}, {"random_state", &learning_shapelets_fit_params::random_state}, {"learning_rate", &learning_shapelets_fit_params::learning_rate}, {"device", &learning_shapelets_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Shapelets learned with a classifier on their distances (Grabocka et al. 2014), what LearningShapelets(...).fit(X, y) finds: shapelets that begin as windows drawn from the series, and the weights of a softmax over shapelet_transform's distances, moved together down the gradient of the mean cross-entropy. Returns shapelets_ (k, length, d), shorter ones padded with NaN, coef_ (k, classes), intercept_ (classes,), classes_ and loss_, the mean cross-entropy over the last pass. In a recording mojolearn.ops Session shapelets_, coef_, intercept_ and loss_ carry gradients in X, of a fit that has settled at a least point of the loss and learnt at most 64 numbers. Differences from tslearn: the shapelets begin at windows, not at their cluster centers, and the weights at 0; two classes have a column each. Example: learning_shapelets_fit(X, y, [[3, 2]], max_iter=100) learns two shapelets of 3 times.
+/// Python: learning_shapelets_fit(X, y, n_shapelets_per_size=None, init_shapelets=None, *, max_iter=10000, batch_size=256, verbose=0, optimizer='sgd', weight_regularizer=0.0, shapelet_length=0.15, total_lengths=3, max_size=None, scale=False, random_state=None, learning_rate=0.01, device=None). Returns the outputs by name: shapelets_ (data), coef_ (data), intercept_ (data), classes_ (data), loss_ (data).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - y: The label of each series, a whole number.
+/// - n_shapelets_per_size: Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
+/// - init_shapelets: Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then.
+/// Outputs:
+/// - shapelets_: The shapelets, (k, length, d).
+/// - coef_: The weights of the distances, (k, classes).
+/// - intercept_: (classes,).
+/// - classes_: The distinct labels, ascending.
+/// - loss_: The mean cross-entropy over the last pass.
+inline Outputs learning_shapelets_fit(const Input &X, const Input &y, const Input &n_shapelets_per_size = Input(), const Input &init_shapelets = Input(), const learning_shapelets_fit_params &params = learning_shapelets_fit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.learning_shapelets_fit"); return table.run({"X", "y", "n_shapelets_per_size", "init_shapelets"}, {X, y, n_shapelets_per_size, init_shapelets}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of learning_shapelets_predict (Python's names); a field left unset is not sent: the core's default applies.
+struct learning_shapelets_predict_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<learning_shapelets_predict_params>(*this, false, {{"device", &learning_shapelets_predict_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The class of the greatest score of each series, what LearningShapelets' predict(X) answers, (n,), int32. Example: with one shapelet [0.], coef_ [[-1., 1.]] and intercept_ [0.5, 0.] the series [2.] is of the second class: its distance is 4.
+/// Python: learning_shapelets_predict(X, shapelets_, coef_, intercept_, classes_, *, device=None). Returns the array labels (I32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - shapelets_: The fitted shapelets.
+/// - coef_: The fitted weights.
+/// - intercept_: The fitted biases.
+/// - classes_: The distinct labels of the fit, ascending.
+/// Outputs:
+/// - labels: The center of each series.
+inline AnyArray learning_shapelets_predict(const Input &X, const Input &shapelets_, const Input &coef_, const Input &intercept_, const Input &classes_, const learning_shapelets_predict_params &params = learning_shapelets_predict_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.learning_shapelets_predict"); return table.run({"X", "shapelets_", "coef_", "intercept_", "classes_"}, {X, shapelets_, coef_, intercept_, classes_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of learning_shapelets_predict_proba (Python's names); a field left unset is not sent: the core's default applies.
+struct learning_shapelets_predict_proba_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<learning_shapelets_predict_proba_params>(*this, false, {{"device", &learning_shapelets_predict_proba_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The softmax of each series' scores, what LearningShapelets' predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in X, the shapelets, the weights and the intercept. Example: equal scores of two classes give [0.5, 0.5].
+/// Python: learning_shapelets_predict_proba(X, shapelets_, coef_, intercept_, classes_, *, device=None). Returns the array probabilities (F32 [...]).
+/// Arrays:
+/// - X: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
+/// - shapelets_: The fitted shapelets.
+/// - coef_: The fitted weights.
+/// - intercept_: The fitted biases.
+/// - classes_: The distinct labels of the fit, ascending.
+/// Outputs:
+/// - probabilities: The shares, a row a series.
+inline AnyArray learning_shapelets_predict_proba(const Input &X, const Input &shapelets_, const Input &coef_, const Input &intercept_, const Input &classes_, const learning_shapelets_predict_proba_params &params = learning_shapelets_predict_proba_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.learning_shapelets_predict_proba"); return table.run({"X", "shapelets_", "coef_", "intercept_", "classes_"}, {X, shapelets_, coef_, intercept_, classes_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of stump (Python's names); a field left unset is not sent: the core's default applies.
+struct stump_params {
+    std::optional<Value> m;  ///< int, required: The times of a window, 3 or more.
+    std::optional<Value> ignore_trivial;  ///< bool or None, default None: Whether windows near each other are left out: True goes with one series, False with T_B, and None is what goes. The other way round is refused.
+    std::optional<Value> normalize;  ///< bool, default True: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are.
+    std::optional<Value> p;  ///< float, default 2.0: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<stump_params>(*this, false, {{"m", &stump_params::m}, {"ignore_trivial", &stump_params::ignore_trivial}, {"normalize", &stump_params::normalize}, {"p", &stump_params::p}, {"device", &stump_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The matrix profile of a series (Yeh et al. 2016), stumpy.stump: for every window of m times the distance to the nearest other window, each window taken less its mean and over its deviation (normalize=False: as it is), and where it is. A window within m / 4 times of another (rounded up) is not compared with it. With T_B the windows of T_A are compared with those of T_B, all of them. Returns P, float32, and I, left_I and right_I, the places of the nearest window, of the nearest before it and after it, int32, -1 where there is none; stumpy answers the four as one array. Of equal distances the first place is taken. In a recording mojolearn.ops Session P carries gradients in the series. Example: for T_A = [0., 1., 3., 9., 0., 1., 3.] and m = 3, P[0] is 0 and I[0] is 4.
+/// Python: stump(T_A, m, T_B=None, ignore_trivial=None, normalize=True, p=2.0, *, device=None). Returns the outputs by name: P (data), I (data), left_I (data), right_I (data).
+/// Arrays:
+/// - T_A: The series, (times,).
+/// - T_B: Another series, (times,). None: T_A is compared with itself.
+/// Outputs:
+/// - P: The distances, (windows,); infinity where there is no other window.
+/// - I: The nearest windows.
+/// - left_I: The nearest windows before; -1 with T_B.
+/// - right_I: The nearest windows after; -1 with T_B.
+inline Outputs stump(const Input &T_A, const Input &T_B = Input(), const stump_params &params = stump_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.stump"); return table.run({"T_A", "T_B"}, {T_A, T_B}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of mass (Python's names); a field left unset is not sent: the core's default applies.
+struct mass_params {
+    std::optional<Value> normalize;  ///< bool, default True: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are.
+    std::optional<Value> p;  ///< float, default 2.0: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mass_params>(*this, false, {{"normalize", &mass_params::normalize}, {"p", &mass_params::p}, {"device", &mass_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The distance profile of a query, stumpy.mass: its distance to every window of T as long as it, each less its mean and over its deviation (normalize=False: as they are). Every window's product with the query is summed directly, which one rounding order on every device needs, and not by a Fourier transform. Returns (windows,), float32. In a recording mojolearn.ops Session it carries gradients in Q and T. Example: mass([0., 1., 3.], [0., 2., 6., 0.])[0] is 0: the first window is twice the query.
+/// Python: mass(Q, T, normalize=True, p=2.0, *, device=None). Returns the array distance_profile (F32 [...]).
+/// Arrays:
+/// - Q: The query, (m,), of at least 3 times.
+/// - T: The series, (times,).
+/// Outputs:
+/// - distance_profile: The distances, (windows,).
+inline AnyArray mass(const Input &Q, const Input &T, const mass_params &params = mass_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.mass"); return table.run({"Q", "T"}, {Q, T}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of motifs (Python's names); a field left unset is not sent: the core's default applies.
+struct motifs_params {
+    std::optional<Value> min_neighbors;  ///< int, default 1: A pattern counts where it has at least so many matches beside itself.
+    std::optional<Value> max_distance;  ///< float or None, default None: How far a match may be. None: of the pattern's distances to all windows, the mean less two deviations, or the least where that is greater.
+    std::optional<Value> cutoff;  ///< float or None, default None: The greatest matrix profile value a pattern may have. None: the mean of P less two deviations, or its least where that is greater.
+    std::optional<Value> max_matches;  ///< int, default 10: The most matches of a pattern that are answered, itself among them.
+    std::optional<Value> max_motifs;  ///< int, default 1: The most patterns.
+    std::optional<Value> normalize;  ///< bool, default True: Whether the windows are compared less their means and over their deviations, as P's were.
+    std::optional<Value> p;  ///< float, default 2.0: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<motifs_params>(*this, false, {{"min_neighbors", &motifs_params::min_neighbors}, {"max_distance", &motifs_params::max_distance}, {"cutoff", &motifs_params::cutoff}, {"max_matches", &motifs_params::max_matches}, {"max_motifs", &motifs_params::max_motifs}, {"normalize", &motifs_params::normalize}, {"p", &motifs_params::p}, {"device", &motifs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. In a recording mojolearn.ops Session motif_distances carries gradients in T where every motif has as many matches. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.
+/// Python: motifs(T, P, min_neighbors=1, max_distance=None, cutoff=None, max_matches=10, max_motifs=1, *, normalize=True, p=2.0, device=None). Returns the outputs by name: motif_distances (data), motif_indices (data).
+/// Arrays:
+/// - T: The series, (times,).
+/// - P: Its matrix profile, stump(T, m)'s P: its length says what m is.
+/// Outputs:
+/// - motif_distances: The matches' distances, a row a pattern.
+/// - motif_indices: Where they begin.
+inline Outputs motifs(const Input &T, const Input &P, const motifs_params &params = motifs_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.motifs"); return table.run({"T", "P"}, {T, P}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of discords (Python's names); a field left unset is not sent: the core's default applies.
+struct discords_params {
+    std::optional<Value> m;  ///< int, required: The times of the profile's windows.
+    std::optional<Value> k;  ///< int, default 3: The most discords.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<discords_params>(*this, false, {{"m", &discords_params::m}, {"k", &discords_params::k}, {"device", &discords_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The windows of a series that are least like any other: the greatest values of its matrix profile, each at least m / 4 times from the ones before. Returns distances, float32, and indices, int32, the greatest first, at most k. In a recording mojolearn.ops Session distances carries gradients in P. Example: discords([1., 5., 2., 3.], 3, k=2) is ([5, 3], [1, 3]).
+/// Python: discords(P, m, k=3, *, device=None). Returns the outputs by name: distances (data), indices (data).
+/// Arrays:
+/// - P: The matrix profile, stump(T, m)'s P.
+/// Outputs:
+/// - distances: The distances.
+/// - indices: The fitted series' places.
+inline Outputs discords(const Input &P, const discords_params &params = discords_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.discords"); return table.run({"P"}, {P}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of allc (Python's names); a field left unset is not sent: the core's default applies.
+struct allc_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<allc_params>(*this, false, {{"device", &allc_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The time series chains of a matrix profile (Zhu et al. 2017), stumpy.allc: window j follows window i where j is i's nearest after it and i is j's nearest before it, so every window is in one chain, of one window at the least. IL and IR are stump's left_I and right_I. Returns S, every window once, chain after chain by their first windows, int32; S_offsets, where each chain begins in S and, last, how many windows there are; and C, the longest chain, the first of equal ones. Difference from stumpy: S is one list with its offsets and not a list of arrays; chain k is S[S_offsets[k]:S_offsets[k + 1]]. Example: for IL = [-1, 0, -1, 1] and IR = [1, 3, -1, -1], S is [0, 1, 3, 2], S_offsets [0, 3, 4] and C [0, 1, 3].
+/// Python: allc(IL, IR, *, device=None). Returns the outputs by name: S (data), S_offsets (data), C (data).
+/// Arrays:
+/// - IL: The nearest window before each window, -1 where there is none: stump's left_I.
+/// - IR: The nearest window after each window, -1 where there is none: stump's right_I.
+/// Outputs:
+/// - S: The windows, chain after chain.
+/// - S_offsets: Where each chain begins in S; last, the number of windows.
+/// - C: The longest chain's windows.
+inline Outputs allc(const Input &IL, const Input &IR, const allc_params &params = allc_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.allc"); return table.run({"IL", "IR"}, {IL, IR}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of atsc (Python's names); a field left unset is not sent: the core's default applies.
+struct atsc_params {
+    std::optional<Value> j;  ///< int, required: The window the chain begins at.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<atsc_params>(*this, false, {{"j", &atsc_params::j}, {"device", &atsc_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The time series chain that goes on from window j, stumpy.atsc: j, the window that follows it, and so on; allc says what follows what. Returns the windows, int32. Example: for IL = [-1, 0, -1, 1] and IR = [1, 3, -1, -1], atsc(IL, IR, 1) is [1, 3].
+/// Python: atsc(IL, IR, j, *, device=None). Returns the array chain (I32 [...]).
+/// Arrays:
+/// - IL: The nearest window before each window, -1 where there is none: stump's left_I.
+/// - IR: The nearest window after each window, -1 where there is none: stump's right_I.
+/// Outputs:
+/// - chain: The chain's windows, in order.
+inline AnyArray atsc(const Input &IL, const Input &IR, const atsc_params &params = atsc_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.atsc"); return table.run({"IL", "IR"}, {IL, IR}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of snippets (Python's names); a field left unset is not sent: the core's default applies.
+struct snippets_params {
+    std::optional<Value> m;  ///< int, required: The times of a snippet, 3 or more.
+    std::optional<Value> k;  ///< int, required: How many snippets, at most the pieces T holds.
+    std::optional<Value> percentage;  ///< float, default 1.0: The parts' times as a share of m, rounded up, where s is None.
+    std::optional<Value> s;  ///< int or None, default None: The times of the parts that are compared, from 3 to m. None: by percentage.
+    std::optional<Value> mpdist_percentage;  ///< float, default 0.05: The place of the distance taken, as a share of 2 m rounded up, where mpdist_k is None.
+    std::optional<Value> mpdist_k;  ///< int or None, default None: The place, from 0, in the sorted distances of the parts, of the one that is taken; the last where there are fewer. None: by mpdist_percentage.
+    std::optional<Value> normalize;  ///< bool, default True: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are.
+    std::optional<Value> p;  ///< float, default 2.0: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<snippets_params>(*this, false, {{"m", &snippets_params::m}, {"k", &snippets_params::k}, {"percentage", &snippets_params::percentage}, {"s", &snippets_params::s}, {"mpdist_percentage", &snippets_params::mpdist_percentage}, {"mpdist_k", &snippets_params::mpdist_k}, {"normalize", &snippets_params::normalize}, {"p", &snippets_params::p}, {"device", &snippets_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets. T is cut in pieces of m times, the times left over at its end in none; a piece is compared with every window of m times by the distance of their parts of s times: of the distance of each part of the one to the nearest part of the other, both ways, the one at the place mpdist_k in order. The snippets are chosen one after another, each the piece that leaves the least area under the lesser of the distances so far. Returns snippets (k, m), snippets_indices (k,), where they begin, snippets_profiles (k, windows), their distances, snippets_fractions (k,), the share of the windows each is nearest to, of equal ones the first, snippets_areas (k,), the area left after each, and snippets_regimes, rows (snippet, begin, end) of the stretches of windows each is nearest to. In a recording mojolearn.ops Session snippets, snippets_profiles and snippets_areas carry gradients in T, the pieces chosen standing still; of parts shorter than m times, where k (m - s + 1) is at most 64. Example: snippets(T, 50, 2) finds the two shapes T goes between.
+/// Python: snippets(T, m, k, percentage=1.0, s=None, mpdist_percentage=0.05, mpdist_k=None, normalize=True, p=2.0, *, device=None). Returns the outputs by name: snippets (data), snippets_indices (data), snippets_profiles (data), snippets_fractions (data), snippets_areas (data), snippets_regimes (data).
+/// Arrays:
+/// - T: The series, (times,).
+/// Outputs:
+/// - snippets: The snippets, a row each.
+/// - snippets_indices: Their first times.
+/// - snippets_profiles: Their distances to every window, a row each.
+/// - snippets_fractions: The share of the windows each is nearest to.
+/// - snippets_areas: The sum of the least distances once it is chosen.
+/// - snippets_regimes: Rows (snippet, first window, the one after the last).
+inline Outputs snippets(const Input &T, const snippets_params &params = snippets_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("tsml.snippets"); return table.run({"T"}, {T}, detail::with(params.pack(), keywords)); }
+} // namespace tsml
 
 namespace utils {
 
@@ -90249,7 +91770,7 @@ struct fast_logdet_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<fast_logdet_params>(*this, false, {{"device", &fast_logdet_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+/// The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. The factorization runs where the matrix lies; the logarithm is formed on the host from the numbers of the diagonal. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
 /// Python: fast_logdet(A, *, device=None). Returns the array logdet (F32 [...]).
 /// Arrays:
 /// - A: The square matrix (M, M), or a stack (..., M, M).

@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 445379517320375370;
+pub const SCHEMA_HASH: i64 = 386686676027939199;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -22278,6 +22278,8 @@ static M_SEQUENTIAL__REPLICATION_PAD2D: MethodCell = MethodCell::new(c"Sequentia
 static M_SEQUENTIAL__UPSAMPLE: MethodCell = MethodCell::new(c"Sequential", c"upsample");
 static M_SEQUENTIAL__PIXEL_SHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_shuffle");
 static M_SEQUENTIAL__PIXEL_UNSHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_unshuffle");
+static M_SEQUENTIAL__QUADRATIC_PROGRAM: MethodCell = MethodCell::new(c"Sequential", c"quadratic_program");
+static M_SEQUENTIAL__EQUILIBRIUM: MethodCell = MethodCell::new(c"Sequential", c"equilibrium");
 static M_SEQUENTIAL__LAYERS: MethodCell = MethodCell::new(c"Sequential", c"layers");
 static M_SEQUENTIAL__CONFIGURE: MethodCell = MethodCell::new(c"Sequential", c"configure");
 static M_SEQUENTIAL__FIT: MethodCell = MethodCell::new(c"Sequential", c"fit");
@@ -22580,6 +22582,10 @@ impl Sequential {
         #[doc = " [`Self::pixel_shuffle`] with [`Options`]: the method's keywords, `upscale_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `upscale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of each spatial axis."] rw pixel_shuffle_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PIXEL_SHUFFLE.get()?, View::none(), None, Some(options));
         #[doc = " Append a pixel unshuffle, the inverse of pixel_shuffle: (C, H * r, W * r) samples become (C * r^2, H, W), r = `downscale_factor`. Returns the model.\n `pixel_unshuffle` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `downscale_factor` by name in [`Options`]."] rw pixel_unshuffle() -> () = call_self(M_SEQUENTIAL__PIXEL_UNSHUFFLE.get()?, View::none(), None, None);
         #[doc = " [`Self::pixel_unshuffle`] with [`Options`]: the method's keywords, `downscale_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `downscale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of each spatial axis."] rw pixel_unshuffle_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PIXEL_UNSHUFFLE.get()?, View::none(), None, Some(options));
+        #[doc = " Append a quadratic program whose cost and rows are learned (OptNet, Amos and Kolter, 2017): each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x with G x \\<= h and A x = b. `n_ineq` is the number of rows of G and `n_eq` of A. The weights are L, G, z0 and s0, and A with `n_eq` above 0: Q = M M' + `regularization` I, M the identity plus the lower triangle of L, h = G z0 + s0^2 and b = A z0, so Q is positive definite and the point z0 meets every row whatever the weights are. They start at L = 0, z0 = 0, s0 = 1 and uniform G and A. The gradient is that of the solution, by its optimality conditions, not through the solver's iterations. float32 models; the solve is 64-bit inside. Returns the model. Example: with L = 0, regularization 1, G = (1, 1), z0 = 0 and s0 = 1 the input (-3, -1) becomes (1, 0).\n `quadratic_program` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `n_ineq`, `n_eq`, `regularization` by name in [`Options`]."] rw quadratic_program() -> () = call_self(M_SEQUENTIAL__QUADRATIC_PROGRAM.get()?, View::none(), None, None);
+        #[doc = " [`Self::quadratic_program`] with [`Options`]: the method's keywords, `n_ineq` by name, `n_eq` by name, `regularization` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n_ineq` (int|float|bool|str|None|tuple|list, default `None`): The inequalities, 1 or more.\n - `n_eq` (int|float|bool|str|None|tuple|list, default `0`): The equations, fewer than the input's last axis is long.\n - `regularization` (int|float|bool|str|None|tuple|list, default `0.0001`): What Q's diagonal gains, above 0."] rw quadratic_program_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__QUADRATIC_PROGRAM.get()?, View::none(), None, Some(options));
+        #[doc = " Append a layer whose output is the root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019): each line x of the input's last axis becomes the z with z = tanh(W z + x + b). The weights are `weight`, W, a square matrix of the axis's length, which starts small enough for the root to be the only one, and `bias`, b, which starts at 0. The root is found from z = 0 by Newton's method, until no number of z - tanh(W z + x + b) is larger than `tol`; the gradient is that of the root, by the implicit function theorem, not through the iterations. A batch with a line that does not settle in `max_iter` iterations raises RuntimeError. Put a linear layer before it for an input of another size. float32 models; the solve is 64-bit inside. Returns the model. Example: with W = 0 and b = 0 the layer is tanh.\n `equilibrium` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `max_iter`, `tol` by name in [`Options`]."] rw equilibrium() -> () = call_self(M_SEQUENTIAL__EQUILIBRIUM.get()?, View::none(), None, None);
+        #[doc = " [`Self::equilibrium`] with [`Options`]: the method's keywords, `max_iter` by name, `tol` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `max_iter` (int|float|bool|str|None|tuple|list, default `50`): The most iterations of Newton's method, 1 or more.\n - `tol` (int|float|bool|str|None|tuple|list, default `1e-08`): The largest number of the residual at which a line has settled, 1e-14 or more."] rw equilibrium_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__EQUILIBRIUM.get()?, View::none(), None, Some(options));
         #[doc = " The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name, arguments, float_arg).\n\n Its outputs:\n - `records`: The layers in order: (kind, arg0, arg1, float_arg) tuples, and (kind, arguments, float_arg) for reshape, permute, flatten, conv2d, the pools and every later layer, with arguments the layer's six integer arguments.\n\n `layers` of the Python class: no input -> its named outputs ([`Outputs`]: `records`)."] ro layers() -> Outputs = call_result(M_SEQUENTIAL__LAYERS.get()?, View::none(), None, None);
         #[doc = " Choose how `fit` and `train_step` train: a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(ignore_index=0)`, ...), an optimizer of `mojolearn.optim` made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters first, here the model supplies its own), and an optional learning-rate schedule of `mojolearn.optim` (`StepLR`, `CosineAnnealingLR`, `OneCycleLR`, ...; a schedule that names its own rate, as OneCycleLR's max_lr, sets the rate). Each object's settings are read once, here, and copied into the model: changing or freeing an object afterwards changes nothing about how the model trains, and `fit` never steps the optimizer object itself. Returns the model.\n `configure` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `loss`, `optimizer`, `scheduler` by name in [`Options`]."] rw configure() -> () = call_self(M_SEQUENTIAL__CONFIGURE.get()?, View::none(), None, None);
         #[doc = " [`Self::configure`] with [`Options`]: the method's keywords, `loss` by name, `optimizer` by name, `scheduler` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `loss` (estimator, default `None`): A loss of mojolearn.nn: MSELoss, L1Loss, CrossEntropyLoss, NLLLoss, BCEWithLogitsLoss, BCELoss, HuberLoss, SmoothL1Loss, KLDivLoss, CTCLoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss, HingeEmbeddingLoss, MultiMarginLoss, DiceLoss, DiceCELoss or TokenCrossEntropyLoss.\n - `optimizer` (estimator, default `None`): An optimizer of mojolearn.optim made without parameters (the model supplies them): SGD (momentum=0 plain, else with momentum and nesterov), Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB, Adamax, NAdam, RAdam or Adadelta; its lr, betas, eps, weight_decay and own settings are read here, once. The optimizer is a carrier of settings: `fit` and `train_step` keep their own optimizer state with the model and never step this object, so its own `step` does not train the model; an optimizer made over arrays (`params`) is read for its settings only and those arrays are neither read nor changed; one made over models (`module=`) is refused.\n - `scheduler` (estimator|None, default `None`): None (a constant rate) or a schedule of mojolearn.optim: StepLR, ExponentialLR, MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR, PolynomialLR (stepped once per epoch), OneCycleLR, CyclicLR, WarmupLinearLR, WarmupCosineLR (stepped once per optimizer step) or ConstantLR without warmup.\n - `max_grad_norm` (int|float|None, default `None`): Clip the gradients' global norm to this value before each step (torch.nn.utils.clip_grad_norm_); None does not clip. LAMB clips with its own max_grad_norm.\n - `clip_grad_value` (int|float|None, default `None`): Clip every gradient value to this bound before each step (torch.nn.utils.clip_grad_value_); None does not clip.\n - `accumulation_steps` (int, default `1`): Batches whose gradients are summed per optimizer step.\n - `tol` (int|float, default `0.0001`): Early stopping's improvement threshold.\n - `n_iter_no_change` (int, default `0`): Epochs without improvement before stopping (0: never).\n - `param_groups` (list|None: any `Value` (`Value::List`, `Value::Tuple`, `Value::integers`, ...), default `None`): Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings.\n - `no_decay` (str|list|None, default `None`): Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0.\n - `autocast` (int|float|bool|str|None|tuple|list, default `None`): Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32.\n - `grad_scaler` (estimator|None, default `None`): None, or a GradScaler (as torch.amp.GradScaler: its init_scale, growth_factor, backoff_factor, growth_interval and enabled are read here): scale the loss and skip steps with non-finite gradients (fast mode; SGD, Adam, AdamW, RMSprop, Adagrad and Adamax)."] rw configure_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONFIGURE.get()?, View::none(), None, Some(options));
@@ -26648,7 +26654,7 @@ impl Program {
     /// What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device. What only a run can decide is listed under `unknown` with the reason. Example: `program.validate(training=True)\["valid"\]` says whether every parameter can be trained.
     ///
     /// Its outputs:
-    /// - `report`: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory (the most the program holds at one time: bytes, the sum of value_bytes, gradient_bytes and parameter_bytes; node, the operation where that is; largest_node and largest_bytes, its largest value, -1 for an input; device_bytes, the device's memory, 0 where it is not known; a training step holds at most these bytes, and may hold fewer; an operation's own working memory and an optimizer's state not counted; a program that needs more than the device has is a problem, but on an Apple GPU, which shares the machine's memory, the bytes are stated alone; or 'unknown' where a shape depends on the data); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken instead: the arguments that have a derivative, or the device that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect().
+    /// - `report`: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory (the most the program holds at one time: bytes, the sum of value_bytes, gradient_bytes and parameter_bytes; node, the operation where that is; largest_node and largest_bytes, its largest value, -1 for an input; device_bytes, the device's memory, 0 where it is not known; a training step holds at most these bytes, and may hold fewer; an operation's own working memory and an optimizer's state not counted; a program that needs more than the device has is a problem, but on an Apple GPU, which shares the machine's memory, the bytes are stated alone; a run of such a program at its captured shapes, and a fit whose batch has them, is refused before it starts, in words that give the bytes; or 'unknown' where a shape depends on the data); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken instead: the arguments that have a derivative, or the device that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect().
     ///
     /// `validate` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -27058,7 +27064,7 @@ impl ImportedProgram {
     /// What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device. What only a run can decide is listed under `unknown` with the reason. Example: `program.validate(training=True)\["valid"\]` says whether every parameter can be trained.
     ///
     /// Its outputs:
-    /// - `report`: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory (the most the program holds at one time: bytes, the sum of value_bytes, gradient_bytes and parameter_bytes; node, the operation where that is; largest_node and largest_bytes, its largest value, -1 for an input; device_bytes, the device's memory, 0 where it is not known; a training step holds at most these bytes, and may hold fewer; an operation's own working memory and an optimizer's state not counted; a program that needs more than the device has is a problem, but on an Apple GPU, which shares the machine's memory, the bytes are stated alone; or 'unknown' where a shape depends on the data); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken instead: the arguments that have a derivative, or the device that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect().
+    /// - `report`: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory (the most the program holds at one time: bytes, the sum of value_bytes, gradient_bytes and parameter_bytes; node, the operation where that is; largest_node and largest_bytes, its largest value, -1 for an input; device_bytes, the device's memory, 0 where it is not known; a training step holds at most these bytes, and may hold fewer; an operation's own working memory and an optimizer's state not counted; a program that needs more than the device has is a problem, but on an Apple GPU, which shares the machine's memory, the bytes are stated alone; a run of such a program at its captured shapes, and a fit whose batch has them, is refused before it starts, in words that give the bytes; or 'unknown' where a shape depends on the data); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken instead: the arguments that have a derivative, or the device that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect().
     ///
     /// `validate` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -42779,7 +42785,7 @@ impl SGLD {
 }
 
 crate::runtime::estimator_type! {
-    /// Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
+    /// Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_integration_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
     SGHMC,
     /// The builder of [`SGHMC`]: one setter per parameter of the Python class `SGHMC`.
     SGHMCBuilder, c"SGHMC", plain
@@ -42793,7 +42799,7 @@ impl SGHMCBuilder {
         #[doc = " The power the step falls with the iteration by; 0 keeps it. Python default: `0.0`."] step_size_decay(f64) c"step_size_decay" => |value| Value::Float(value);
         #[doc = " What is added to the iteration, counted from 0 at the first warmup iteration, in the step's schedule. Python default: `1.0`."] step_size_offset(f64) c"step_size_offset" => |value| Value::Float(value);
         #[doc = " The factor of the momentum's variance and of the noise's: 1 samples the target. Python default: `1.0`."] temperature(f64) c"temperature" => |value| Value::Float(value);
-        #[doc = " The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_steps - 1. Python default: `10`."] num_steps(i64) c"num_steps" => |value| Value::Int(value);
+        #[doc = " The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_integration_steps - 1. Python default: `10`."] num_integration_steps(i64) c"num_integration_steps" => |value| Value::Int(value);
         #[doc = " The friction: the share of the momentum each step loses. Python default: `0.01`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " The noise the minibatches' gradients already carry, in alpha's units: that much less is added. At most alpha. Python default: `0.0`."] beta(f64) c"beta" => |value| Value::Float(value);
     }
@@ -42826,6 +42832,353 @@ impl ParallelTempering {
     crate::runtime::estimator_members!("ParallelTempering", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A quadratic program with learned cost and rows (OptNet, Amos and Kolter, 2017), for Sequential: each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x with G x <= h and A x = b. PyTorch has no such module. mojolearn.cvxlayers.quadratic_program is the function, for a program whose data are arrays.
+    QuadraticProgram,
+    /// The builder of [`QuadraticProgram`]: one setter per parameter of the Python class `QuadraticProgram`.
+    QuadraticProgramBuilder, c"QuadraticProgram", plain
+}
+
+impl QuadraticProgramBuilder {
+    crate::runtime::setters! {
+        #[doc = " The inequalities, 1 or more. Python default: `None`; required."] n_ineq(impl Into<Value>) c"n_ineq" => |value| value.into();
+        #[doc = " The equations, fewer than the input's last axis is long. Python default: `0`."] n_eq(impl Into<Value>) c"n_eq" => |value| value.into();
+        #[doc = " What Q's diagonal gains, above 0. Python default: `0.0001`."] regularization(impl Into<Value>) c"regularization" => |value| value.into();
+    }
+
+}
+
+impl QuadraticProgram {
+    crate::runtime::estimator_members!("QuadraticProgram", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019), for Sequential: each line x of the input's last axis becomes the z with z = tanh(W z + x + b). PyTorch has no such module. mojolearn.optimize.root is the function, for a system that is a saved program.
+    Equilibrium,
+    /// The builder of [`Equilibrium`]: one setter per parameter of the Python class `Equilibrium`.
+    EquilibriumBuilder, c"Equilibrium", plain
+}
+
+impl EquilibriumBuilder {
+    crate::runtime::setters! {
+        #[doc = " The most iterations of Newton's method, 1 or more. Python default: `50`."] max_iter(impl Into<Value>) c"max_iter" => |value| value.into();
+        #[doc = " The largest number of the residual at which a line has settled, 1e-14 or more. Python default: `1e-08`."] tol(impl Into<Value>) c"tol" => |value| value.into();
+    }
+
+}
+
+impl Equilibrium {
+    crate::runtime::estimator_members!("Equilibrium", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// k-means clustering of time series under the euclidean distance, dynamic time warping or soft-DTW, tslearn's TimeSeriesKMeans. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. Example: TimeSeriesKMeans(n_clusters=2, metric='dtw').fit(X).labels_.
+    ///
+    /// The X of `fit`, `predict`, `transform`, `fit_predict`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    TimeSeriesKMeans,
+    /// The builder of [`TimeSeriesKMeans`]: one setter per parameter of the Python class `TimeSeriesKMeans`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `metric_params`.
+    TimeSeriesKMeansBuilder, c"TimeSeriesKMeans", plain
+}
+
+impl TimeSeriesKMeansBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of clusters. Python default: `3`."] n_clusters(i64) c"n_clusters" => |value| Value::Int(value);
+        #[doc = " The most iterations. Python default: `50`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " The iteration ends where the inertia falls by less than this. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " How many starts are drawn; the one of the least inertia is kept. Python default: `1`."] n_init(i64) c"n_init" => |value| Value::Int(value);
+        #[doc = " 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
+        #[doc = " The most iterations of the centers in one round, for 'dtw' and 'softdtw'. Python default: `100`."] max_iter_barycenter(i64) c"max_iter_barycenter" => |value| Value::Int(value);
+        #[doc = " Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Must be False: inertia_ is of the metric that is fitted. Python default: `False`."] dtw_inertia(bool) c"dtw_inertia" => |value| Value::Bool(value);
+        #[doc = " Must be 0: nothing is printed. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " The centers to begin from: 'k-means++', series drawn one by one by the squares of their distances to the nearest center so far; 'random', different series; or an array of them, (n_clusters, times, d) or (n_clusters, times), with which n_init is 1. Python default: `'k-means++'`."] init(impl Into<Value>) c"init" => |value| value.into();
+        #[doc = " How soft the minimum over the alignments is, above 0, for 'softdtw'. Python default: `1.0`."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Which cells an alignment of 'dtw' may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. Python default: `None`."] global_constraint(Option<&str>) c"global_constraint" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The band's radius. None is 1 where the band is asked for. Python default: `None`."] sakoe_chiba_radius(Option<i64>) c"sakoe_chiba_radius" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Python default: `None`."] itakura_max_slope(Option<f64>) c"itakura_max_slope" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Both give the same answer. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_TIMESERIESKMEANS__FIT: MethodCell = MethodCell::new(c"TimeSeriesKMeans", c"fit");
+static M_TIMESERIESKMEANS__PREDICT: MethodCell = MethodCell::new(c"TimeSeriesKMeans", c"predict");
+static M_TIMESERIESKMEANS__TRANSFORM: MethodCell = MethodCell::new(c"TimeSeriesKMeans", c"transform");
+static M_TIMESERIESKMEANS__FIT_PREDICT: MethodCell = MethodCell::new(c"TimeSeriesKMeans", c"fit_predict");
+static M_TIMESERIESKMEANS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"TimeSeriesKMeans", c"fit_transform");
+
+impl TimeSeriesKMeans {
+    crate::runtime::members! {
+        #[doc = " Find the centers of the series X, (n, times, d) or (n, times). tsml.time_series_kmeans_fit says what a fit does and where it differs from tslearn. Returns the estimator.\n `fit` of the Python class: `X` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_TIMESERIESKMEANS__FIT.get()?, x.into(), None, None);
+        #[doc = " The nearest center of each series of X, (n,); of equal distances the first. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_TIMESERIESKMEANS__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TIMESERIESKMEANS__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The distance of each series of X to each center, (n, n_clusters). Raises NotFittedError before fit.\n `transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_TIMESERIESKMEANS__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TIMESERIESKMEANS__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit, and return labels_.\n `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_TIMESERIESKMEANS__FIT_PREDICT.get()?, x.into(), None, None);
+        #[doc = " Fit, and return transform of the same series.\n `fit_transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_TIMESERIESKMEANS__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " The centers, (n_clusters, times, d) (`[k,t]`, F32)."] ro cluster_centers_() -> Matrix<f32> = attribute_matrix(c"cluster_centers_");
+        #[doc = " The cluster of each fitted series (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
+        #[doc = " The mean over the series of the squared distance to their center, or of soft-DTW's distance (`scalar`, F32)."] ro inertia_() -> f64 = attribute_f64(c"inertia_");
+        #[doc = " The iterations of the start that was kept (`scalar`, I32)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The sizes of the fitted arrays along their axes, three numbers for each in the order above, 0 where there is no axis (`[n]`, I32)."] ro _extents() -> Matrix<i32> = attribute_matrix(c"_extents");
+    }
+
+    crate::runtime::estimator_members!("TimeSeriesKMeans", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TimeSeriesKMeans", c"TimeSeriesKMeans");
+}
+
+crate::runtime::estimator_type! {
+    /// Classification of time series by the labels of their nearest fitted ones, tslearn's KNeighborsTimeSeriesClassifier, under dynamic time warping, soft-DTW or the euclidean distance. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. Example: KNeighborsTimeSeriesClassifier(n_neighbors=1).fit(X, y).predict(X) is y. In a recording mojolearn.ops Session kneighbors' distances, and predict_proba with weights='distance', carry gradients in X and in the fitted series.
+    ///
+    /// The X of `fit`, `predict`, `predict_proba`, `kneighbors`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    KNeighborsTimeSeriesClassifier,
+    /// The builder of [`KNeighborsTimeSeriesClassifier`]: one setter per parameter of the Python class `KNeighborsTimeSeriesClassifier`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `metric_params`.
+    KNeighborsTimeSeriesClassifierBuilder, c"KNeighborsTimeSeriesClassifier", plain
+}
+
+impl KNeighborsTimeSeriesClassifierBuilder {
+    crate::runtime::setters! {
+        #[doc = " How many neighbours vote. Python default: `5`."] n_neighbors(i64) c"n_neighbors" => |value| Value::Int(value);
+        #[doc = " 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote. Python default: `'uniform'`."] weights(&str) c"weights" => |value| Value::Text(value.to_owned());
+        #[doc = " 'dtw', dynamic time warping; 'softdtw', soft-DTW; 'euclidean', the distance of series of one length, time by time. Python default: `'dtw'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
+        #[doc = " Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Must be 0: nothing is printed. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " How soft the minimum over the alignments is, above 0, for 'softdtw'. Python default: `1.0`."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Which cells an alignment of 'dtw' may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. Python default: `None`."] global_constraint(Option<&str>) c"global_constraint" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The band's radius. None is 1 where the band is asked for. Python default: `None`."] sakoe_chiba_radius(Option<i64>) c"sakoe_chiba_radius" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Python default: `None`."] itakura_max_slope(Option<f64>) c"itakura_max_slope" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Both give the same answer. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_KNEIGHBORSTIMESERIESCLASSIFIER__FIT: MethodCell = MethodCell::new(c"KNeighborsTimeSeriesClassifier", c"fit");
+static M_KNEIGHBORSTIMESERIESCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"KNeighborsTimeSeriesClassifier", c"predict");
+static M_KNEIGHBORSTIMESERIESCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"KNeighborsTimeSeriesClassifier", c"predict_proba");
+static M_KNEIGHBORSTIMESERIESCLASSIFIER__KNEIGHBORS: MethodCell = MethodCell::new(c"KNeighborsTimeSeriesClassifier", c"kneighbors");
+static M_KNEIGHBORSTIMESERIESCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"KNeighborsTimeSeriesClassifier", c"score");
+
+impl KNeighborsTimeSeriesClassifier {
+    crate::runtime::members! {
+        #[doc = " Keep the series X, (n, times, d) or (n, times), and their labels y. Returns the estimator.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_KNEIGHBORSTIMESERIESCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The label that the nearest fitted series vote for, (n,); of equal votes the first class. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_KNEIGHBORSTIMESERIESCLASSIFIER__PREDICT.get()?, x.into(), None);
+        #[doc = " Each class' share of the votes of the nearest fitted series, (n, classes), in the order of classes_. Raises NotFittedError before fit.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_KNEIGHBORSTIMESERIESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_KNEIGHBORSTIMESERIESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The nearest fitted series of each series of X: (distances, indices), (n, n_neighbors) each, nearest first, the first of equal ones first. Raises NotFittedError before fit.\n\n Its outputs:\n - `distances`: The distances.\n - `indices`: The fitted series' places.\n\n `kneighbors` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro kneighbors['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_KNEIGHBORSTIMESERIESCLASSIFIER__KNEIGHBORS.get()?, x.into(), None, None);
+        #[doc = " The accuracy of predict(X) against the labels y, weighted by sample_weight when given.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_KNEIGHBORSTIMESERIESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_KNEIGHBORSTIMESERIESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The distinct labels of y, ascending (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The fitted series, (n, times, d) (`[n,t]`, F32)."] ro x_fit_() -> Matrix<f32> = attribute_matrix(c"X_fit_");
+        #[doc = " Their labels' places in classes_ (`[n]`, I32)."] ro y_fit_() -> Matrix<i32> = attribute_matrix(c"y_fit_");
+        #[doc = " The sizes along their axes of X_fit_, y_fit_ and the classes, three numbers for each, 0 where there is no axis (`[n]`, I32)."] ro _extents() -> Matrix<i32> = attribute_matrix(c"_extents");
+    }
+
+    crate::runtime::estimator_members!("KNeighborsTimeSeriesClassifier", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KNeighborsTimeSeriesClassifier", c"KNeighborsTimeSeriesClassifier");
+}
+
+crate::runtime::estimator_type! {
+    /// Random convolution kernels as features of time series, sktime's Rocket: fit(X) draws the kernels for series of X's shape and transform(X) answers two features a kernel, for a linear classifier, in a Pipeline say. X is (n, channels, times), or (n, times) of one channel. The kernels are the same on every run and device; random_state draws others. Example: Pipeline([('rocket', Rocket(num_kernels=1000)), ('ridge', RidgeClassifierCV())]).fit(X, y).
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Rocket,
+    /// The builder of [`Rocket`]: one setter per parameter of the Python class `Rocket`.
+    RocketBuilder, c"Rocket", plain
+}
+
+impl RocketBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of kernels. Python default: `10000`."] num_kernels(i64) c"num_kernels" => |value| Value::Int(value);
+        #[doc = " Whether each channel of each series is taken less its mean and over its deviation first. Python default: `True`."] normalise(bool) c"normalise" => |value| Value::Bool(value);
+        #[doc = " Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Python default: `1`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator; None uses the package default. Both give the same answer. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_ROCKET__FIT: MethodCell = MethodCell::new(c"Rocket", c"fit");
+static M_ROCKET__TRANSFORM: MethodCell = MethodCell::new(c"Rocket", c"transform");
+static M_ROCKET__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Rocket", c"fit_transform");
+
+impl Rocket {
+    crate::runtime::members! {
+        #[doc = " Draw the kernels for series of X's shape, (n, channels, times) or (n, times); of X the shape alone is read. Returns the estimator.\n `fit` of the Python class: `X` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_ROCKET__FIT.get()?, x.into(), None, None);
+        #[doc = " For every kernel the share of its sums along each series that are above 0, and the greatest sum, side by side, (n, 2 num_kernels). Raises NotFittedError before fit.\n `transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ROCKET__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ROCKET__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit, and return transform of the same series.\n `fit_transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_ROCKET__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " (4, num_kernels): the kernels' lengths, dilations, paddings and numbers of channels (`[r,o]`, I32)."] ro parameters_() -> Matrix<i32> = attribute_matrix(c"parameters_");
+        #[doc = " (num_kernels, at most 11): the channels a kernel reads (`[r,o]`, I32)."] ro channels_() -> Matrix<i32> = attribute_matrix(c"channels_");
+        #[doc = " (num_kernels,) (`[o]`, F32)."] ro biases_() -> Matrix<f32> = attribute_matrix(c"biases_");
+        #[doc = " (num_kernels, at most 11, 11): a kernel's weights on each channel it reads, 0 past its length (`[r,o]`, F32)."] ro weights_() -> Matrix<f32> = attribute_matrix(c"weights_");
+    }
+
+    crate::runtime::estimator_members!("Rocket", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Rocket", c"Rocket");
+}
+
+crate::runtime::estimator_type! {
+    /// A small fixed set of convolution kernels as features of time series of one channel, sktime's MiniRocket: fit(X) finds the dilations and the biases, transform(X) answers the features, for a linear classifier. X is (n, times) or (n, 1, times), of at least 9 times. Example: MiniRocket(num_kernels=84).fit(X).transform(X) is (n, 84).
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MiniRocket,
+    /// The builder of [`MiniRocket`]: one setter per parameter of the Python class `MiniRocket`.
+    MiniRocketBuilder, c"MiniRocket", plain
+}
+
+impl MiniRocketBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of features, rounded down to a multiple of 84. Python default: `10000`."] num_kernels(i64) c"num_kernels" => |value| Value::Int(value);
+        #[doc = " The most dilations a kernel is used at. Python default: `32`."] max_dilations_per_kernel(i64) c"max_dilations_per_kernel" => |value| Value::Int(value);
+        #[doc = " Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Python default: `1`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator; None uses the package default. Both give the same answer. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MINIROCKET__FIT: MethodCell = MethodCell::new(c"MiniRocket", c"fit");
+static M_MINIROCKET__TRANSFORM: MethodCell = MethodCell::new(c"MiniRocket", c"transform");
+static M_MINIROCKET__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MiniRocket", c"fit_transform");
+
+impl MiniRocket {
+    crate::runtime::members! {
+        #[doc = " Find the dilations and the biases for the series X, (n, times) or (n, 1, times). Returns the estimator.\n `fit` of the Python class: `X` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_MINIROCKET__FIT.get()?, x.into(), None, None);
+        #[doc = " For every feature the share of its kernel's sums along each series that are above its bias, (n, features). Raises NotFittedError before fit.\n `transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MINIROCKET__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MINIROCKET__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit, and return transform of the same series.\n `fit_transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_MINIROCKET__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " (3, features): the dilations, 1 where the ends are left out, the kernels (`[r,o]`, I32)."] ro parameters_() -> Matrix<i32> = attribute_matrix(c"parameters_");
+        #[doc = " (features,) (`[o]`, F32)."] ro biases_() -> Matrix<f32> = attribute_matrix(c"biases_");
+    }
+
+    crate::runtime::estimator_members!("MiniRocket", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MiniRocket", c"MiniRocket");
+}
+
+crate::runtime::estimator_type! {
+    /// MiniRocket's kernels with four features in the place of one, over the series and their first differences, sktime's MultiRocket: fit(X), then transform(X) for a linear classifier. X is (n, times) or (n, 1, times), of at least 10 times. Example: MultiRocket(num_kernels=84).fit(X).transform(X) is (n, 672).
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MultiRocket,
+    /// The builder of [`MultiRocket`]: one setter per parameter of the Python class `MultiRocket`.
+    MultiRocketBuilder, c"MultiRocket", plain
+}
+
+impl MultiRocketBuilder {
+    crate::runtime::setters! {
+        #[doc = " The kernels and dilations of each of the two, rounded down to a multiple of 84. Python default: `6250`."] num_kernels(i64) c"num_kernels" => |value| Value::Int(value);
+        #[doc = " The most dilations a kernel is used at. Python default: `32`."] max_dilations_per_kernel(i64) c"max_dilations_per_kernel" => |value| Value::Int(value);
+        #[doc = " Must be 4: the four features of the method. Python default: `4`."] n_features_per_kernel(i64) c"n_features_per_kernel" => |value| Value::Int(value);
+        #[doc = " Whether each series is taken less its mean and over its deviation first. Python default: `False`."] normalise(bool) c"normalise" => |value| Value::Bool(value);
+        #[doc = " Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Python default: `1`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator; None uses the package default. Both give the same answer. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTIROCKET__FIT: MethodCell = MethodCell::new(c"MultiRocket", c"fit");
+static M_MULTIROCKET__TRANSFORM: MethodCell = MethodCell::new(c"MultiRocket", c"transform");
+static M_MULTIROCKET__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MultiRocket", c"fit_transform");
+
+impl MultiRocket {
+    crate::runtime::members! {
+        #[doc = " Find the dilations and the biases of the series X, (n, times) or (n, 1, times), and of their first differences. Returns the estimator.\n `fit` of the Python class: `X` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_MULTIROCKET__FIT.get()?, x.into(), None, None);
+        #[doc = " Of the series and then of their differences, for every kernel and bias: the share of the sums above the bias, the longest stretch of them, the mean of how far they are above it, and the mean of their places, (n, 8 features). Raises NotFittedError before fit.\n `transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MULTIROCKET__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MULTIROCKET__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit, and return transform of the same series.\n `fit_transform` of the Python class: `X` -> `F32[n,k]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_MULTIROCKET__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " (3, features) of the series: the dilations, 1 where the ends are left out, the kernels (`[r,o]`, I32)."] ro parameters_() -> Matrix<i32> = attribute_matrix(c"parameters_");
+        #[doc = " Their biases (`[o]`, F32)."] ro biases_() -> Matrix<f32> = attribute_matrix(c"biases_");
+        #[doc = " (3, features) of the differences (`[r,o]`, I32)."] ro parameters_diff_() -> Matrix<i32> = attribute_matrix(c"parameters_diff_");
+        #[doc = " Their biases (`[o]`, F32)."] ro biases_diff_() -> Matrix<f32> = attribute_matrix(c"biases_diff_");
+    }
+
+    crate::runtime::estimator_members!("MultiRocket", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MultiRocket", c"MultiRocket");
+}
+
+crate::runtime::estimator_type! {
+    /// Shapelets learned together with a softmax classifier on their distances, tslearn's LearningShapelets. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. tsml.shapelet_transform(X, shapelets_) answers the distances and where the shapelets stand; tsml.learning_shapelets_fit says what a fit does and where it differs. Example: LearningShapelets([[5, 2]], max_iter=200).fit(X, y).predict(X).
+    ///
+    /// The X of `fit`, `predict`, `predict_proba`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    LearningShapelets,
+    /// The builder of [`LearningShapelets`]: one setter per parameter of the Python class `LearningShapelets`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `max_size`.
+    LearningShapeletsBuilder, c"LearningShapelets", plain
+}
+
+impl LearningShapeletsBuilder {
+    crate::runtime::setters! {
+        #[doc = " Rows (length, number of shapelets of it), [[5, 2], [10, 1]] say, where tslearn takes the dict {5: 2, 10: 1}. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least. Python default: `None`."] n_shapelets_per_size(impl Into<Value>) c"n_shapelets_per_size" => |value| value.into();
+        #[doc = " The passes over the series. Python default: `10000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " The series of one step; the batches are the series in their order. Python default: `256`."] batch_size(i64) c"batch_size" => |value| Value::Int(value);
+        #[doc = " Must be 0: nothing is printed. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " 'sgd' only. For another optimizer train tsml.shapelet_transform in a recording mojolearn.ops Session: it carries gradients. Python default: `'sgd'`."] optimizer(&str) c"optimizer" => |value| Value::Text(value.to_owned());
+        #[doc = " The weight of the sum of the squares of coef_ in the loss. Python default: `0.0`."] weight_regularizer(f64) c"weight_regularizer" => |value| Value::Float(value);
+        #[doc = " Without n_shapelets_per_size: the shortest shapelets' length as a share of the series'. Python default: `0.15`."] shapelet_length(f64) c"shapelet_length" => |value| Value::Float(value);
+        #[doc = " Without n_shapelets_per_size: how many lengths, the shortest and its multiples. Python default: `3`."] total_lengths(i64) c"total_lengths" => |value| Value::Int(value);
+        #[doc = " Must be False: tsml.time_series_scaler_min_max scales series. Python default: `False`."] scale(bool) c"scale" => |value| Value::Bool(value);
+        #[doc = " The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is None then. Python default: `None`."] init_shapelets(impl Into<Value>) c"init_shapelets" => |value| value.into();
+        #[doc = " The step down the gradient, above 0. Python default: `0.01`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
+        #[doc = " Numeric mode for this estimator; None uses the package default. Both give the same answer. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_LEARNINGSHAPELETS__FIT: MethodCell = MethodCell::new(c"LearningShapelets", c"fit");
+static M_LEARNINGSHAPELETS__PREDICT: MethodCell = MethodCell::new(c"LearningShapelets", c"predict");
+static M_LEARNINGSHAPELETS__PREDICT_PROBA: MethodCell = MethodCell::new(c"LearningShapelets", c"predict_proba");
+static M_LEARNINGSHAPELETS__SCORE: MethodCell = MethodCell::new(c"LearningShapelets", c"score");
+
+impl LearningShapelets {
+    crate::runtime::members! {
+        #[doc = " Learn the shapelets and the classifier from the series X, (n, times, d) or (n, times), and their labels y. Returns the estimator.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_LEARNINGSHAPELETS__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The class of the greatest score of each series of X, (n,). Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_LEARNINGSHAPELETS__PREDICT.get()?, x.into(), None);
+        #[doc = " The softmax of each series' scores, (n, classes), in the order of classes_. Raises NotFittedError before fit.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LEARNINGSHAPELETS__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LEARNINGSHAPELETS__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The accuracy of predict(X) against the labels y, weighted by sample_weight when given.\n `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_LEARNINGSHAPELETS__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_LEARNINGSHAPELETS__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The distinct labels of y, ascending (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The shapelets, (k, length, d), shorter ones padded with NaN (`[k,t]`, F32)."] ro shapelets_() -> Matrix<f32> = attribute_matrix(c"shapelets_");
+        #[doc = " The weights of the distances, (k, classes) (`[k,c]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " (classes,) (`[c]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " The mean cross-entropy over the last pass (`scalar`, F32)."] ro loss_() -> f64 = attribute_f64(c"loss_");
+        #[doc = " The sizes along their axes of shapelets_, coef_, intercept_, the classes and loss_, three numbers for each, 0 where there is no axis (`[n]`, I32)."] ro _extents() -> Matrix<i32> = attribute_matrix(c"_extents");
+    }
+
+    crate::runtime::estimator_members!("LearningShapelets", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LearningShapelets", c"LearningShapelets");
 }
 
 impl ColumnTransformer {
@@ -43373,6 +43726,10 @@ impl crate::runtime::SessionEstimator<'_> {
     /// `encode_bytes`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn encode_bytes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("encode_bytes", args, &Options::new())
+    }
+    /// `equilibrium`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn equilibrium<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("equilibrium", args, &Options::new())
     }
     /// `error_norm`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn error_norm<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
@@ -44213,6 +44570,10 @@ impl crate::runtime::SessionEstimator<'_> {
     /// `pseudotime`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn pseudotime<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("pseudotime", args, &Options::new())
+    }
+    /// `quadratic_program`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn quadratic_program<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("quadratic_program", args, &Options::new())
     }
     /// `query`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn query<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
