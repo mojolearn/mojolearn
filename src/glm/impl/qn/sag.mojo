@@ -24,7 +24,6 @@ from core.lbfgs_words import OPT_MAX_ITERS_REACHED, OPT_SUCCESS
 from glm.impl.linear_model.qn import QN_SOLVER_SAGA, qn_solver_method, qn_solver_seed
 from glm.impl.qn.glm_base import GLMWithData
 from glm.impl.qn.qn_linesearch import owlqn_objective
-from glm.impl.qn.qn_util import update_pseudo
 from glm.impl.qn.sag_steps import IP, SAG_CONVERGED, sag_row_bound, sag_team, sag_words
 from glm.impl.ridge_steps import STEP_BUDGET, STEP_DONE, STEP_EPOCHS, STEP_HEAD, ridge_step_size, row_square
 from solver.impl.cd_selection import cd_seed_word
@@ -146,17 +145,12 @@ def min_sag[SP: Bool, //](
         k = Int(home.unsafe_ptr().unsafe_load(STEP_EPOCHS))
         if history != 0 and first % n == 0:
             ctx.enqueue_copy(dst_buf=w0, src_buf=answer)
-            fx = _sag_value(ctx, f, w0, grad, l1, slots)
-            var size = Float32(0.0)
-            if l1 != Float32(0.0):
-                update_pseudo(ctx, w0, grad, l1, dims.n_weights, pseudo, total)
-                size = f.grad_norm(ctx, pseudo)
-            else:
-                size = f.grad_norm(ctx, grad)
+            fx = _sag_value(ctx, f, w0, grad, l1, pseudo)
+            var size = f.grad_norm(ctx, pseudo) if l1 != Float32(0.0) else f.grad_norm(ctx, grad)  # (home with fx)
             history_at(history)[].add(Float64(fx), Float64(size), Float64(step), 1.0)
     if history == 0:
         ctx.enqueue_copy(dst_buf=w0, src_buf=answer)
-        fx = _sag_value(ctx, f, w0, grad, l1, slots)
+        fx = _sag_value(ctx, f, w0, grad, l1, pseudo)
     ctx.synchronize()  # past every launch and copy that reads the buffers named below
     _ = answer^
     _ = before^
@@ -175,9 +169,9 @@ def min_sag[SP: Bool, //](
 
 def _sag_value[SP: Bool, //](
     ctx: DeviceContext, mut f: GLMWithData[SP], mut w: DeviceBuffer[DType.float32],
-    mut grad: DeviceBuffer[DType.float32], l1: Float32, mut scalar: DeviceBuffer[DType.float32],
+    mut grad: DeviceBuffer[DType.float32], l1: Float32, mut pseudo: DeviceBuffer[DType.float32],
 ) raises -> Float32:
-    """The objective at `w`, the l1 part with it; `grad` the smooth part's gradient."""
+    """The objective at `w`, the l1 part with it; `grad` the smooth part's gradient, `pseudo` (an l1 fit's) the whole's."""
     if l1 == Float32(0.0):
         return f.evaluate(ctx, w, grad)
-    return owlqn_objective(ctx, f, w, grad, l1, f.dims.n_weights, scalar)
+    return owlqn_objective(ctx, f, w, grad, l1, f.dims.n_weights, pseudo)

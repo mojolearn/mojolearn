@@ -2143,17 +2143,23 @@ struct GLMWithData[SP: Bool = False](Movable):
     ) raises -> Float32:
         """`GLMWithData::operator()(wFlat, gradFlat, dev_scalar, stream)`:
         the objective value at `w`, `g` overwritten with its gradient."""
-        return self.evaluate_pen(ctx, w, g, 0)
+        self.enqueue_objective(ctx, w, g, 0, True)
+        return self.objective_home(ctx, Int(g.unsafe_ptr()), 0)
 
-    def evaluate_pen(
+    def enqueue_objective(
         mut self,
         ctx: DeviceContext,
         mut w: DeviceBuffer[DType.float32],
         mut g: DeviceBuffer[DType.float32],
         pen_len: Int,
-    ) raises -> Float32:
-        """`evaluate`, and when `pen_len > 0` also `nrm1(w[0:pen_len])` into
-        `last_pen` (OWL-QN's `f_wrap` term, `qn_linesearch.owlqn_objective`).
+        sized: Bool,
+    ) raises:
+        """`evaluate`'s launches, and when `pen_len > 0` also
+        `nrm1(w[0:pen_len])` (OWL-QN's `f_wrap` term,
+        `qn_linesearch.owlqn_objective`), ENQUEUED; `objective_home` reads
+        them. `sized` False: the caller queues another vector's norm
+        (`enqueue_grad_size`) after this, so `g`'s is not launched on its
+        own.
 
         `l2 == 0`: `LogisticLoss::loss_grad` with `initGradZero = true`.
         `l2 != 0`: `RegularizedGLM::loss_grad` (`glm_regularizer.cuh:
@@ -2239,17 +2245,23 @@ struct GLMWithData[SP: Bool = False](Movable):
                     grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
         if not slim:
-            self.enqueue_grad_size(ctx, g)
+            if sized:
+                self.enqueue_grad_size(ctx, g)
             if pen_len > 0:
                 ctx.enqueue_function[nrm1_kernel](
                     self.slot_pen.unsafe_ptr(), w.unsafe_ptr(), Int32(pen_len),
                     grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
+
+    def objective_home(mut self, ctx: DeviceContext, sized_at: Int, pen_len: Int) raises -> Float32:
+        """The value of the objective `enqueue_objective` queued, its l1 norm
+        in `last_pen`. `sized_at`: the address of the vector whose norm word
+        2 of `slots` holds, which `grad_norm` then returns. ONE wait."""
         # every word of `slots` (four, and a batched build's candidates): the whole buffer, no view of it
         read_scalars(ctx, self.slots, self.stage, len(self.slots))
         var loss_host = self.stage.unsafe_ptr().unsafe_load(0)
         self.gnorm_raw = self.stage.unsafe_ptr().unsafe_load(2)
-        self.gnorm_at = Int(g.unsafe_ptr())
+        self.gnorm_at = sized_at
         if pen_len > 0:
             self.last_pen = self.stage.unsafe_ptr().unsafe_load(3)
         if self.l2 == Float32(0.0):
@@ -2392,7 +2404,7 @@ struct GLMWithData[SP: Bool = False](Movable):
         ls_dec: Float32,
     ) raises -> Float32:
         """QN_FAST_LS_BATCH: `evaluate` at `w = xp + step0 drt` (the value
-        returned, `g` its gradient, the norm speculated as `evaluate_pen`
+        returned, `g` its gradient, the norm speculated as `evaluate`
         does) with the objectives of the next QNF_LS_K - 1 backtracking
         candidates `xp + step0 ls_dec^c drt` summed by the same pass and
         read home behind the same synchronize (`batch_fx`). No l1 term
@@ -2742,9 +2754,10 @@ struct GLMWithData[SP: Bool = False](Movable):
         lane/linear-apple: when `g` is the gradient the last `evaluate`
         left (nothing writes it between that call and this one in either
         solver), its reduction already came home with the loss; the host
-        `* 0.5` is applied to it here exactly as below. Any other `g` (the
-        l1 solver's pseudo-gradient, each iteration) is reduced into the
-        same word and read through the same `stage`: no buffer a call."""
+        `* 0.5` is applied to it here exactly as below. So did the l1
+        solver's pseudo-gradient's (`owlqn_objective`). Any other `g` is
+        reduced into the same word and read through the same `stage`: no
+        buffer a call."""
         if self.gnorm_at == 0 or self.gnorm_at != Int(g.unsafe_ptr()):
             self.enqueue_grad_size(ctx, g)
             read_scalars(ctx, self.slots, self.stage, len(self.slots))

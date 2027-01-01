@@ -25,7 +25,7 @@ from core.step_phase import step_count_sync
 from core.transfer import transfer_download_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import (
-    CsgGraph, CSG_TPB, CSG_LVL_UNSET, _DevGraph, _DevArcs, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _queue_word, _blocks,
+    CsgGraph, CSG_TPB, CSG_LVL_UNSET, _DevGraph, _DevArcs, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _next_rounds, _queue_word, _blocks,
     _gid, _I32P, _U32P,
 )
 from x_neighbors.csgraph_more import csg_arcs_on_host
@@ -370,13 +370,18 @@ def _rcm_device(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> Lis
     ctx.enqueue_function[rcm_rank_kernel](Int32(n), vals.unsafe_ptr(), by.unsafe_ptr(), rank.unsafe_ptr(),
                                           label.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
     var moved = True
-    while moved:  # driver-loop: to the fixed point (one word read per round)
-        ctx.enqueue_memset(word, Int32(0))
-        ctx.enqueue_function[rcm_join_kernel](Int32(n), ptr.unsafe_ptr(), nbr.unsafe_ptr(), rank.unsafe_ptr(),
-                                              label.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n),
-                                              block_dim=CSG_TPB)
-        ctx.enqueue_function[rcm_follow_kernel](Int32(n), label.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
+    var rounds = 1
+    while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+        for r in range(rounds):  # driver-loop: over the batch's rounds
+            if r == rounds - 1:
+                ctx.enqueue_memset(word, Int32(0))
+            ctx.enqueue_function[rcm_join_kernel](Int32(n), ptr.unsafe_ptr(), nbr.unsafe_ptr(), rank.unsafe_ptr(),
+                                                  label.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n),
+                                                  block_dim=CSG_TPB)
+            ctx.enqueue_function[rcm_follow_kernel](Int32(n), label.unsafe_ptr(), grid_dim=_blocks(n),
+                                                    block_dim=CSG_TPB)
         moved = _dev_word(ctx, word, 0) != 0
+        rounds = _next_rounds(rounds, n + m)
     # the queues
     var order = ctx.enqueue_create_buffer[DType.int32](n)
     var claim = ctx.enqueue_create_buffer[DType.int32](n)

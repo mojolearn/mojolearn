@@ -743,6 +743,19 @@ def _queue_word(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], at: Int, mut
     _ = sub^
 
 
+#: A fixed point's rounds behind one wait (`_next_rounds`): a round over at most this many nodes and arcs is a few
+#: microseconds of a device, less than the wait that reads its word; over more, a round nobody needs costs more than a wait.
+comptime CSG_BATCH_WORK = 1 << 14
+comptime CSG_BATCH_ROUNDS = 16
+
+
+def _next_rounds(rounds: Int, work: Int) -> Int:
+    """The rounds to queue behind the next wait after `rounds` whose last one still moved a word, `work` nodes and arcs a
+    round: twice as many on a small graph, so the idle ones past the fixed point, which change nothing, are never more
+    than the useful ones; one on a large graph. The caller clears the word before the batch's last round only."""
+    return min(2 * rounds, CSG_BATCH_ROUNDS) if work <= CSG_BATCH_WORK else 1
+
+
 struct _DevLevels(Movable):
     """The two offset arrays of a breadth-first walk's levels, made once a walk of n nodes: `off` ranks a level's arcs,
     `won` the nodes it meets."""

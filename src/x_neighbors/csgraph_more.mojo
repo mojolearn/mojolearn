@@ -27,7 +27,7 @@ from core.transfer import transfer_download_list
 from x_decomp.graph_cells import SP_NO_PRED
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgPaths, CSG_TPB, CSG_CYCLE_SLACK, CSG_LVL_UNSET, csg_weight, csg_keep, csg_transpose_host, _DevGraph,
-    _DevArcs, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _queue_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _I32P,
+    _DevArcs, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _next_rounds, _queue_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _I32P,
     _F32P, _cycle_refused, _dev_paths_out,
 )
 from x_neighbors.lent_out import GraphLent
@@ -401,37 +401,50 @@ def csg_strong_components(g: CsgGraph, mut labels: List[Int32], mut stay: GraphL
         var mark = ctx.enqueue_create_buffer[DType.int32](n)
         var word = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(comp, Int32(-1))
+        var work = n + arcs.count  # what a round looks at
         while True:  # driver-loop: over the rounds (each on the nodes the last one left)
             var moved = True
-            while moved:  # driver-loop: to the fixed point (one word read per launch)
-                ctx.enqueue_memset(word, Int32(0))
-                ctx.enqueue_function[scc_trim_kernel](
-                    Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(),
-                    dg.erow.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data, comp.unsafe_ptr(), word.unsafe_ptr(),
-                    grid_dim=_blocks(n), block_dim=CSG_TPB)
+            var rounds = 1
+            while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+                for r in range(rounds):  # driver-loop: over the batch's rounds
+                    if r == rounds - 1:
+                        ctx.enqueue_memset(word, Int32(0))
+                    ctx.enqueue_function[scc_trim_kernel](
+                        Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), dg.tptr.unsafe_ptr(),
+                        dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data,
+                        comp.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
                 moved = _dev_word(ctx, word, 0) != 0
+                rounds = _next_rounds(rounds, work)
             ctx.enqueue_memset(word, Int32(0))
             ctx.enqueue_function[scc_begin_kernel](Int32(n), comp.unsafe_ptr(), color.unsafe_ptr(), mark.unsafe_ptr(),
                                                    word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
             if _dev_word(ctx, word, 0) == 0:
                 break
             moved = True
-            while moved:  # driver-loop: to the fixed point
-                ctx.enqueue_memset(word, Int32(0))
-                ctx.enqueue_function[scc_color_kernel](
-                    Int32(n), dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), dg.data.unsafe_ptr(),
-                    dg.has_data, comp.unsafe_ptr(), color.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n),
-                    block_dim=CSG_TPB)
+            rounds = 1
+            while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+                for r in range(rounds):  # driver-loop: over the batch's rounds
+                    if r == rounds - 1:
+                        ctx.enqueue_memset(word, Int32(0))
+                    ctx.enqueue_function[scc_color_kernel](
+                        Int32(n), dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(),
+                        dg.data.unsafe_ptr(), dg.has_data, comp.unsafe_ptr(), color.unsafe_ptr(), word.unsafe_ptr(),
+                        grid_dim=_blocks(n), block_dim=CSG_TPB)
                 moved = _dev_word(ctx, word, 0) != 0
+                rounds = _next_rounds(rounds, work)
             ctx.enqueue_function[scc_root_kernel](Int32(n), comp.unsafe_ptr(), color.unsafe_ptr(), mark.unsafe_ptr(),
                                                   grid_dim=_blocks(n), block_dim=CSG_TPB)
             moved = True
-            while moved:  # driver-loop: to the fixed point
-                ctx.enqueue_memset(word, Int32(0))
-                ctx.enqueue_function[scc_mark_kernel](
-                    Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), comp.unsafe_ptr(), color.unsafe_ptr(),
-                    mark.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
+            rounds = 1
+            while moved:  # driver-loop: to the fixed point (one word read per batch of rounds)
+                for r in range(rounds):  # driver-loop: over the batch's rounds
+                    if r == rounds - 1:
+                        ctx.enqueue_memset(word, Int32(0))
+                    ctx.enqueue_function[scc_mark_kernel](
+                        Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(), comp.unsafe_ptr(), color.unsafe_ptr(),
+                        mark.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
                 moved = _dev_word(ctx, word, 0) != 0
+                rounds = _next_rounds(rounds, work)
             ctx.enqueue_function[scc_decide_kernel](Int32(n), comp.unsafe_ptr(), color.unsafe_ptr(), mark.unsafe_ptr(),
                                                     grid_dim=_blocks(n), block_dim=CSG_TPB)
         ctx.enqueue_function[scc_first_kernel](Int32(n), comp.unsafe_ptr(), mark.unsafe_ptr(), grid_dim=_blocks(n),
