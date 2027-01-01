@@ -1,0 +1,12 @@
+diff --git a/x_linear/ridge_members.mojo b/x_linear/ridge_members.mojo
+--- a/x_linear/ridge_members.mojo
++++ b/x_linear/ridge_members.mojo
+@@ -287,7 +287,7 @@
+             var m = self.first + k
+             var positive = request[].cap[m] > 0
+             var at = 2 * (m - base)
+-            halpha[at] = Float32(request[].alpha[m])
++            halpha[at] = Float32(request[].alpha[self.first])  # SABOTAGE w1431-chol-first-alpha (lane w1431): every member of a fold group is fitted with the alpha of the group's first member
+             halpha[at + 1] = Float32(request[].tol[m])
+             fps.append(ctx.enqueue_create_buffer[DType.float32](2 if positive else 1))
+             outs.append(ctx.enqueue_create_buffer[DType.float32](self.n_out))

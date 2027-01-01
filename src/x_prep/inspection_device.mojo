@@ -13,12 +13,14 @@ the host column sorts the same values with the same zero and the same missing va
   the trees' walk            core/tree_walk_average.mojo `walk_tree` / `walk_total`, one thread a (point, tree), then a
                              cell; the threads' stacks are device memory sized by the deepest tree
 
-X and its copies stay on the device: only the column numbers, the replacement words, the estimator's answer and the
-averages cross the bus. Every function waits before it returns.
+X and its copies stay on the device, and an estimator's answer that its member leaves there: only the column numbers, the
+replacement words, any other answer and the averages cross the bus. Every function waits before it returns.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_fold import _boundary_kernel
+from core.device_lent import device_view
+from core.xp_dev_inspection import AVERAGES_F32_THERE, AVERAGES_F64_THERE
 from core.device_scan import SCAN_TPB
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len, frs_exclusive_scan, frs_scan_blocks
 from core.segmented_sort import float_to_sortable, sortable_to_float
@@ -234,12 +236,25 @@ def read_part_device(slot: Int, first: Int, words: Int, other: Int, dst: Int) ra
 # ---------------------------------------------------------------- the averages
 
 
-def _part_kernel[WEIGHTED: Bool](values: AverageD64P, weights: AverageF32P, n: Int64, cols: Int64, take: Int64,
-                                 outs: Int64, runs: Int64, units: Int64, dst: AverageD64P):
+def _part_kernel[WEIGHTED: Bool, V: DType](values: MutPointer[Scalar[V], MutAnyOrigin], weights: AverageF32P, n: Int64, cols: Int64,
+                                           take: Int64, outs: Int64, runs: Int64, units: Int64, dst: AverageD64P):
     var u = _first()
     while u < Int(units):
-        average_part[WEIGHTED](values, weights, Int(n), Int(cols), Int(take), Int(outs), Int(runs), dst, u)
+        average_part[WEIGHTED, V](values, weights, Int(n), Int(cols), Int(take), Int(outs), Int(runs), dst, u)
         u += _step()
+
+
+def _parts_launch[V: DType](ctx: DeviceContext, mut values: DeviceBuffer[V], mut weights: DeviceBuffer[DType.float32], weighted: Bool, n: Int,
+                            cols: Int, take: Int, outs: Int, runs: Int, units: Int, mut parts: DeviceBuffer[DType.uint64]) raises:
+    """The first pass over an answer of V; the caller holds the buffers to its wait."""
+    if weighted:
+        ctx.enqueue_function[_part_kernel[True, V]](
+            values.unsafe_ptr(), weights.unsafe_ptr(), Int64(n), Int64(cols), Int64(take), Int64(outs), Int64(runs), Int64(units),
+            parts.unsafe_ptr(), grid_dim=_grid(units), block_dim=_TPB)
+    else:
+        ctx.enqueue_function[_part_kernel[False, V]](
+            values.unsafe_ptr(), weights.unsafe_ptr(), Int64(n), Int64(cols), Int64(take), Int64(outs), Int64(runs), Int64(units),
+            parts.unsafe_ptr(), grid_dim=_grid(units), block_dim=_TPB)
 
 
 def _whole_kernel(parts: AverageD64P, runs: Int64, cells: Int64, dst: AverageD64P):
@@ -249,34 +264,37 @@ def _whole_kernel(parts: AverageD64P, runs: Int64, cells: Int64, dst: AverageD64
         cell += _step()
 
 
-def averages_device(values: Int, weights: Int, dst: Int, n: Int, cols: Int, take: Int, outs: Int, count: Int) raises:
-    """core/row_averages.mojo `row_averages_host` on the device: host addresses in and out (`values` is an estimator's
-    answer, read back by its own call)."""
+def averages_device(values: Int, weights: Int, dst: Int, n: Int, cols: Int, take: Int, outs: Int, count: Int, form: Int) raises:
+    """core/row_averages.mojo `row_averages_host` on the device: the weights and the averages at host addresses; `values`, an
+    estimator's answer, at a device address where its member left it there, else the host words it wrote (`form`:
+    core/xp_dev_inspection.mojo AVERAGES_*)."""
     if n < 1 or cols < 1 or outs < 1 or count < 1 or take < 0 or take + outs > cols or values == 0 or dst == 0:
         raise Error("x_prep: an average needs rows and the columns it reads")
     var ctx = x_prep_ctx()
     var runs = average_runs(n)
     var cells = count * outs
-    var v = ctx.enqueue_create_buffer[DType.uint64](count * n * cols)
-    ctx.enqueue_copy(dst_buf=v, src_ptr=AverageD64P(unsafe_from_address=values))
+    var held = List[DeviceBuffer[DType.uint64]]()  # the float64 answer, to the wait
     var w = ctx.enqueue_create_buffer[DType.float32](n if weights != 0 else 1)
     if weights != 0:
         ctx.enqueue_copy(dst_buf=w, src_ptr=AverageF32P(unsafe_from_address=weights))
     var parts = ctx.enqueue_create_buffer[DType.uint64](2 * cells * runs)
     var whole = ctx.enqueue_create_buffer[DType.uint64](cells + 1)
-    if weights != 0:
-        ctx.enqueue_function[_part_kernel[True]](
-            v.unsafe_ptr(), w.unsafe_ptr(), Int64(n), Int64(cols), Int64(take), Int64(outs), Int64(runs),
-            Int64(cells * runs), parts.unsafe_ptr(), grid_dim=_grid(cells * runs), block_dim=_TPB)
+    if form == AVERAGES_F32_THERE:
+        var v = device_view[DType.float32](ctx, values, count * n * cols)  # (the caller's words, which it keeps past this call)
+        _parts_launch(ctx, v, w, weights != 0, n, cols, take, outs, runs, cells * runs, parts)
+        _ = v^
     else:
-        ctx.enqueue_function[_part_kernel[False]](
-            v.unsafe_ptr(), w.unsafe_ptr(), Int64(n), Int64(cols), Int64(take), Int64(outs), Int64(runs),
-            Int64(cells * runs), parts.unsafe_ptr(), grid_dim=_grid(cells * runs), block_dim=_TPB)
+        if form == AVERAGES_F64_THERE:
+            held.append(device_view[DType.uint64](ctx, values, count * n * cols))
+        else:
+            held.append(ctx.enqueue_create_buffer[DType.uint64](count * n * cols))
+            ctx.enqueue_copy(dst_buf=held[0], src_ptr=AverageD64P(unsafe_from_address=values))
+        _parts_launch(ctx, held[0], w, weights != 0, n, cols, take, outs, runs, cells * runs, parts)
     ctx.enqueue_function[_whole_kernel](parts.unsafe_ptr(), Int64(runs), Int64(cells), whole.unsafe_ptr(),
                                         grid_dim=_grid(cells), block_dim=_TPB)
     ctx.enqueue_copy(dst_ptr=AverageD64P(unsafe_from_address=dst), src_buf=whole)
     ctx.synchronize()
-    _ = v^  # the launches above read and wrote these
+    _ = len(held)  # the launches above read and wrote these
     _ = w^
     _ = parts^
     _ = whole^

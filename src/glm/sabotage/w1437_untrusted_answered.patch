@@ -1,7 +1,7 @@
 diff --git a/glm/impl/gram_members.mojo b/glm/impl/gram_members.mojo
 --- a/glm/impl/gram_members.mojo
 +++ b/glm/impl/gram_members.mojo
-@@ -221,7 +221,7 @@
+@@ -236,7 +236,7 @@
                      ctx.enqueue_copy(dst_ptr=f32_ptr(request[].coef[first + s]), src_buf=ws[s])
                      request[].status[first + s] = GRAM_MEMBER_FITTED
                  else:

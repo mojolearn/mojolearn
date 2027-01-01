@@ -186,7 +186,7 @@ per element, and a session without a solver node never enters this module. State
 UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count, json_member,
-    json_number_int, json_string, json_item,
+    json_number_int, json_string,
 )
 from core.json_schema_value import json_schema_value
 from core.member_schema_types import (
@@ -195,16 +195,15 @@ from core.member_schema_types import (
 from core.result_store import result_at
 from core.verify_c import verify_c_function_find, verify_c_function_describe, verify_c_function_output
 from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_words, rk_tab_c, rk_tab_dense
-from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
-from autograd.program import OpsProgram, program_from_words
-from autograd.program_table import program_record_start, program_record_tail  # lane w1098
 from autograd.function_node_words import FnOut, FN_KEPT_NUMBER  # lane w1110 (was function_node's, with its FnRecord)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
 from autograd.rankn import ShapeN  # lane w1301c: a problem's shapes (`solver_problem_call`)
 from autograd.function_node_words import OPS_FUNCTION_OUTPUT  # audit w1333: `_asks_the_call`
-# the node's arguments, read by the rule of every function that takes a program (the names this family's rules call are kept)
+# the node's arguments, read by the rule of every function that takes a program (the names this family's rules call are kept), and how many
+# values a program answers (module note EVERY EXTENT IS THE REAL ONE)
+from optimize.program_answers import program_answers as _answers
 from optimize.rule_arguments import (
     rule_absent as _absent, rule_named_only as _named_only, rule_objective as _made, rule_program_of as _program_of,
     rule_text_is as _text_is, rule_truth as _truth,
@@ -292,38 +291,6 @@ def _lent_input(doc: JsonDoc, root: Int, name: String) raises -> Int:
     if mark < 0 or json_kind(doc, mark) != JSON_NUMBER:
         return -1
     return json_number_int(doc, mark)
-
-
-def _answers(given: String) raises -> Int:
-    """How many values the program `given` (as `_program_of` answers it) answers (module note EVERY EXTENT IS THE REAL
-    ONE), -1 when the file it names holds no program. One read of the record, once per binding."""
-    var doc = JsonDoc()
-    var at = json_parse(doc, List[UInt8](given.as_bytes()))
-    var program: OpsProgram
-    if json_kind(doc, at) == JSON_STRING:
-        var path = json_string(doc, at)
-        var ck = read_checkpoint_unchecked(path)
-        if ck.section_kind != CKPT_SECTION_PROGRAM:
-            return -1
-        var what = String("'") + path + "'"
-        var start = program_record_start(ck.ext_ints, what)
-        program = program_from_words(program_record_tail(ck.ext_ints, start), ck.ext_floats, what)
-    else:
-        var ints = List[Int64]()
-        var words = json_item(doc, at, 0)
-        for k in range(json_count(doc, words)):  # driver-loop: over a small program's words, once per binding
-            ints.append(json_schema_value(doc, json_item(doc, words, k), String("Session.function"),
-                                          String("program")).integer)
-        var floats = List[Float32]()
-        words = json_item(doc, at, 1)
-        for k in range(json_count(doc, words)):  # small-loop(the program's float arguments)
-            floats.append(Float32(json_schema_value(doc, json_item(doc, words, k), String("Session.function"),
-                                                    String("program")).number))
-        program = program_from_words(ints, floats, String("the program given"))
-    var count = 0
-    for k in range(len(program.out_shapes)):  # small-loop(a program's outputs)
-        count += program.out_shapes[k].count()
-    return count
 
 
 def _output_named(function: Int, name: String) raises -> Int:

@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
+--- a/kernel_methods/kernel_ridge_member.mojo
++++ b/kernel_methods/kernel_ridge_member.mojo
+@@ -849,7 +849,7 @@
+         alphas = List[Float64](capacity=members * t)
+         for r in range(members):  # driver-loop: over the request's members (their penalties, one a target)
+             for c in range(t):  # small-loop(a member's targets)
+-                alphas.append(kept[order_at[r]].alpha)
++                alphas.append(kept[order_at[0]].alpha)  # SABOTAGE w1431-krr-first-alpha (lane w1431): every member of a fold group is solved with the alpha of the group's first member
+         var scalars = List[Float64](length=1, fill=0.0)
+         try:
+             var slot = _Slot(unsafe_from_address=_STORE.lookup(member_members_call(request, order[0])[].state))

@@ -1,9 +1,9 @@
 diff --git a/ot/simplex_cells.mojo b/ot/simplex_cells.mojo
 --- a/ot/simplex_cells.mojo
 +++ b/ot/simplex_cells.mojo
-@@ -142,4 +142,4 @@
-             return
--        if q.a1 > q.a2:  # (an arc would still enter: the limit of pivots ends the method)
+@@ -184,4 +184,4 @@
+         var made = Int(i.load(state + 1))
+-        if made >= q.a2:  # (an arc would still enter: the limit of pivots ends the method)
 +        if False:  # SABOTAGE w1342-pivot-limit-unread
              i.store(state, Int32(2))
              return

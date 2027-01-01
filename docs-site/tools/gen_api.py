@@ -221,11 +221,13 @@ FAMILIES = [
      "Sparse equations of motion from measured states: feature libraries, derivatives of data, sparse regressions, and the identified "
      "model as a program that solvers integrate and optimizers refine.",
      ("sindy",), (), set()),
-    ("sensitivity", "Global sensitivity analysis",
+    ("sensitivity", "Sensitivity, identifiability and experimental design",
      "Which inputs of a model its output depends on: samples for Sobol' indices, Morris' elementary effects, Fourier amplitude tests, "
      "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "
-     "values and slopes of a saved program at every row of a sample.",
-     ("sensitivity", "sensitivity.sample", "sensitivity.analyze"), (), set()),
+     "values and slopes of a saved program at every row of a sample. And whether observations determine a model's parameters: Fisher "
+     "information, the rank of the sensitivities, correlations, confidence regions and profile likelihoods; and which measurements "
+     "would tell most about them: D-, A- and E-optimal choices of times and sensors, and the expected information gain.",
+     ("sensitivity", "sensitivity.sample", "sensitivity.analyze", "sensitivity.design"), (), set()),
     ("dmd", "Dynamic mode decomposition",
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
      "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",

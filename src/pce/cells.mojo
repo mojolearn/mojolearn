@@ -24,7 +24,7 @@ from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.cell_call import CellBody
 from core.d64_math import dcospi
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt,
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, disnan, dle, dlog, dlt,
     dmul, dneg, dsqrt, dsub,
 )
 from core.device_sort64 import sortable64
@@ -86,8 +86,21 @@ comptime PC_SPIN_PULL = 30  # a V, b H -> the gradients in the a_k (n), then in 
 # the gradient in each of the variables' nodes (all of them, runs). KIND 1: a the gradient in the grid's weights (N,), in the variables' weights
 comptime PC_GRID_BACK = 31
 # THE RULE OF LEJA. m nodes x_j; a points, b the logarithm of the density there -> log(sqrt(density) prod |point - x_j|). KIND 1: m, Q, the
-# nodes; a Gauss' Q nodes, b their weights -> the mean of each node's Lagrange polynomial (m,)
+# nodes; a Gauss' Q nodes, b their weights -> the mean of each node's Lagrange polynomial (m,). THE SEARCH OF THE NEXT NODE, over m + 1
+# intervals, a row of LS_LEN words each, LEJA_POINTS places in each: p holds m, the law's deviation, its two ends, whether the lower and the upper
+# one are at infinity, then the m nodes ascending (from LEJA_HEAD on). KIND 2: the first round's places; 3: a the rows -> a later round's;
+# 4 and 5, of a first and a later round: a the places, b their heights -> the rows
 comptime PC_LEJA = 32
+#: the places of an interval
+comptime LEJA_POINTS = 33
+comptime LEJA_HEAD = 6
+comptime LS_NEAR = 0    # an interval's ends
+comptime LS_FAR = 1
+comptime LS_BEST = 2    # its highest place so far, and the height
+comptime LS_HEIGHT = 3
+comptime LS_ROUND = 4   # whole numbers: the round, and 0 or 1 + 2 r for a density that is not finite in round r, 2 + 2 r for a tail without an end
+comptime LS_WRONG = 5
+comptime LS_LEN = 6
 # THE GRADIENTS IN THE NUMBERS OF AN EXPANSION AND OF A LAW (pce/structure_pulls.mojo)
 # plan; a the table, d1 (read) the points (D, n) -> for variable d at point i, from (d n + i) 2 (N + 1) on, the gradients in a_(m-1) and
 # in r_m for m = 1 .. N at the places m and N + 1 + m. KIND 0: b coef, c the values' gradient (K, n); 1: c the polynomials' (P, n);
@@ -604,6 +617,73 @@ def _grid_back[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
 
 
 @always_inline
+def _leja_outward(p: TailsP, k: Int, m: Int) -> Bool:
+    """Whether interval k lies between an outermost node and an end at infinity."""
+    return (k == 0 and _whole(p, 4) != 0) or (k == m and _whole(p, 5) != 0)
+
+
+@always_inline
+def _leja_places[FIRST: Bool](u: Int, p: TailsP, state: TailsP, d0: TailsP):
+    """Place u % LEJA_POINTS of interval u // LEJA_POINTS: between its two ends, in the first round the nodes beside it."""
+    var m = _whole(p, 0)
+    var k = u // LEJA_POINTS
+    var t = u - k * LEJA_POINTS
+    var near = state[unsafe_offset=k * LS_LEN + LS_NEAR]
+    var far = state[unsafe_offset=k * LS_LEN + LS_FAR]
+    comptime if FIRST:
+        var ranked = p.unsafe_offset(LEJA_HEAD)
+        if _leja_outward(p, k, m):
+            var reach = dmul(p[unsafe_offset=1], UInt64(0x3F30000000000000))  # 2^-12
+            for _ in range(t):  # small-loop(the places of one interval)
+                reach = dmul(D64_TWO, reach)
+            d0[unsafe_offset=u] = dsub(ranked[unsafe_offset=0], reach) if k == 0 else dadd(ranked[unsafe_offset=m - 1], reach)
+            return
+        near = p[unsafe_offset=2] if k == 0 else ranked[unsafe_offset=k - 1]
+        far = p[unsafe_offset=3] if k == m else ranked[unsafe_offset=k]
+    if t == LEJA_POINTS - 1:
+        d0[unsafe_offset=u] = far
+    else:
+        d0[unsafe_offset=u] = dadd(near, dmul(dsub(far, near), ddiv(dfrom_int(t), dfrom_int(LEJA_POINTS - 1))))
+
+
+@always_inline
+def _leja_best[FIRST: Bool](k: Int, p: TailsP, points: TailsP, values: TailsP, state: TailsP):
+    """Interval k's best place and the places beside it, its next ends; what is wrong is kept from the first round it is met in."""
+    var m = _whole(p, 0)
+    var at = k * LEJA_POINTS
+    var own = state.unsafe_offset(k * LS_LEN)
+    var round = 0
+    var wrong = UInt64(0)
+    var outward = False
+    comptime if FIRST:
+        outward = _leja_outward(p, k, m)
+    else:
+        round = _whole(own, LS_ROUND) + 1
+        wrong = own[unsafe_offset=LS_WRONG]
+    var top = 0
+    var infinite = False
+    for t in range(LEJA_POINTS):  # small-loop(the places of one interval)
+        var value = values[unsafe_offset=at + t]
+        infinite = infinite or disnan(value) or dgt(value, UInt64(0x7E37E43C8800759C))  # 1e300
+        if dgt(value, values[unsafe_offset=at + top]):
+            top = t
+    if wrong == UInt64(0):
+        if infinite:
+            wrong = UInt64(1 + 2 * round)
+        elif outward and top == LEJA_POINTS - 1:
+            wrong = UInt64(2 + 2 * round)
+    var near = points[unsafe_offset=at + max(top - 1, 0)]
+    if outward and top == 0:
+        near = p[unsafe_offset=LEJA_HEAD + (0 if k == 0 else m - 1)]
+    own[unsafe_offset=LS_NEAR] = near
+    own[unsafe_offset=LS_FAR] = points[unsafe_offset=at + min(top + 1, LEJA_POINTS - 1)]
+    own[unsafe_offset=LS_BEST] = points[unsafe_offset=at + top]
+    own[unsafe_offset=LS_HEIGHT] = values[unsafe_offset=at + top]
+    own[unsafe_offset=LS_ROUND] = UInt64(round)
+    own[unsafe_offset=LS_WRONG] = wrong
+
+
+@always_inline
 def _leja[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
     var m = _whole(p, 0)
     comptime if KIND == 0:
@@ -1076,7 +1156,12 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
     elif CELL == PC_GRID_BACK:
         _grid_back[KIND](u, p, a, b, d0)
     elif CELL == PC_LEJA:
-        _leja[KIND](u, p, a, b, d0)
+        comptime if KIND == 2 or KIND == 3:
+            _leja_places[KIND == 2](u, p, a, d0)
+        elif KIND == 4 or KIND == 5:
+            _leja_best[KIND == 4](u, p, a, b, d0)
+        else:
+            _leja[KIND](u, p, a, b, d0)
     elif CELL == PC_CHAIN:
         _chain[KIND](u, p, a, b, c, d0, d1)
     elif CELL == PC_CHAIN_SUM:

@@ -245,7 +245,7 @@
     },
     {
       "name": "CausalLMState", "kind": 1, "role": "spec",
-      "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.",
+      "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are held on the host: each call that decodes on a GPU copies them there once and back once, however many tokens it makes.",
       "signature": ["batch_size", "max_tokens", "layers", "*", "owner"],
       "words": 1, "fixed": {"0": 1.0},
       "construct_with": "load_layers",
@@ -288,7 +288,7 @@
     },
     {
       "name": "GenerationStream", "conformance_skip": "own_smoke", "kind": 2, "role": "spec",
-      "doc": "A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.",
+      "doc": "A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host; on a GPU a read copies the decode state there once and back once, so a few long reads move less than many short ones.",
       "signature": [],
       "words": 1, "fixed": {"0": 2.0},
       "conformance_verify": {"none": "Made by CausalLM.stream, whose model the core verify does not hold (see CausalLM)."},

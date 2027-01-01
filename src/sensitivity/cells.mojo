@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE UNIT OF EACH STEP OF THE SAMPLES AND OF THE INDICES THAT ARE SUMS, over float64 words (sensitivity/words.mojo lists the steps
 and their numbers `p`; sensitivity/cells_order.mojo has the steps of the methods that sort, sensitivity/cells_pull.mojo those of
-analyze.delta's gradient, sensitivity/cells_hdmr.mojo and cells_hdmr_points.mojo analyze.hdmr's). `sens_cell[CELL, KIND]` is called alike by the host's loop and by
+analyze.delta's gradient, sensitivity/cells_hdmr.mojo and cells_hdmr_points.mojo analyze.hdmr's, sensitivity/cells_identify.mojo and cells_profile.mojo
+those of the identifiability of a model's parameters, sensitivity/cells_design.mojo and cells_gain.mojo those of the design of experiments). `sens_cell[CELL, KIND]` is called alike by the host's loop and by
 the kernel (core/cell_call.mojo), so every column makes the same words. A unit reads the numbers p and up to three arrays, and writes its
 own places of up to two.
 
@@ -21,14 +22,19 @@ from core.d64_words import (
 from core.resample_index_map import draw_pair_flip, draw_permutation_key, draw_row_index, permutation_key_lt
 from core.special_d64 import sd_ndtri
 from core.words_up import TailsP
+from sensitivity.cells_design import sens_cell_design
+from sensitivity.cells_gain import sens_cell_gain
 from sensitivity.cells_hdmr import sens_cell_hdmr
 from sensitivity.cells_hdmr_points import sens_cell_hdmr_points
+from sensitivity.cells_identify import sens_cell_identify
 from sensitivity.cells_order import _n, sens_cell_order
+from sensitivity.cells_profile import sens_cell_profile
 from sensitivity.cells_pull import sens_cell_pull
+from sensitivity.design_words import SC_DS_FIRST, SC_EG_FIRST
 from sensitivity.sobol_terms import sobol_index, sobol_squares, sobol_term
 from sensitivity.words import (
     SC_ARRANGE, SC_ASCEND, SC_BESIDE, SC_BEST, SC_COMBINE, SC_CONF, SC_CONTRAST, SC_CORNER, SC_CURVE, SC_DGSM, SC_DGSM_STD, SC_DISTANCE,
-    SC_DRAWN, SC_EFFECT, SC_FOLD, SC_HDMR_FIRST, SC_HD_POINTS_FIRST, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_PULL_FIRST, SC_ROOT, SC_ROWS, SC_SCALE,
+    SC_DRAWN, SC_EFFECT, SC_FOLD, SC_HDMR_FIRST, SC_HD_POINTS_FIRST, SC_ID_FIRST, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_PL_FIRST, SC_PULL_FIRST, SC_ROOT, SC_ROWS, SC_SCALE,
     SC_SCALED, SC_SLOPE, SC_SOBOL_INDEX, SC_SOBOL_TERM, SC_SPREAD, SC_STEPPED, SC_TAKE, SC_TURN, SC_TWIDDLE, SC_WALK, SC_WAVE,
     SC_WAVE_INDEX, SD_LOGNORM, SD_LOGUNIF, SD_NORM, SD_TRIANG, SD_TRUNCNORM, SD_UNIF, SENS_BLOCK, SENS_SUMS_KEPT, SP_DIST, SP_GROUP, SP_WIDTH, sens_pair, wave_lines,
 )
@@ -756,6 +762,14 @@ def sens_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
         _wave(i, p, a, b, d0)
     elif CELL == SC_WAVE_INDEX:
         _wave_index[KIND](i, p, a, d0)
+    elif CELL >= SC_EG_FIRST:
+        sens_cell_gain[CELL, KIND](i, p, a, b, c, d0, d1)
+    elif CELL >= SC_DS_FIRST:
+        sens_cell_design[CELL, KIND](i, p, a, b, c, d0, d1)
+    elif CELL >= SC_PL_FIRST:
+        sens_cell_profile[CELL, KIND](i, p, a, b, c, d0, d1)
+    elif CELL >= SC_ID_FIRST:
+        sens_cell_identify[CELL, KIND](i, p, a, b, c, d0, d1)
     elif CELL >= SC_HD_POINTS_FIRST:
         sens_cell_hdmr_points[CELL, KIND](i, p, a, b, c, d0, d1)
     elif CELL >= SC_HDMR_FIRST:

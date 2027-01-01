@@ -12,6 +12,8 @@ AN OPERATION OF A MANIFOLD IS A TAPE: a list of matrix instructions over a unit'
 body once whatever the manifold is, a product is its factors' tapes one after another, and the derivative of every operation is the
 interpreter's tangent sweep."""
 
+from std.sys import is_defined
+
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
 
@@ -67,6 +69,15 @@ comptime MI_NARROW = 19  # and back
 comptime MI_GAPS = 20    # dst (r x r) = 1 / (a_j^2 - a_i^2), 0 on the diagonal
 comptime MI_DIAG = 21    # dst (r x r) = diag(a)
 comptime MI_TURN = 22    # dst (c x r) = a' of a (r x c)
+comptime MI_PASS = 23    # (MO_SHOTS_END) where a[0] is under num[f] the next k instructions are not run
+#: OWED A/B (lane w1442; w1357 13): -D MOJOLEARN_MANIFOLDOPT_FAST_SHOTS_END, default off. The Stiefel logarithm's shots end where the square of what
+#: is left at the geodesic's end is under 2^-96, where the default takes all 41 (two exponentials each). BITS CHANGE, on every column alike: the
+#: tangent is the last shot's that had something to mend; nothing was run
+comptime MO_SHOTS_END = is_defined["MOJOLEARN_MANIFOLDOPT_FAST_SHOTS_END"]()
+#: OWED A/B (lane w1442; w1357 14): -D MOJOLEARN_MANIFOLDOPT_FAST_LIVE_PACKED, default off. On the device, a round of a cost that calls the library
+#: evaluates the problems that go on alone, packed side by side, where the default evaluates every problem of the range to the end. It copies a
+#: unit's question and answer twice a round, and the session loads the program once more each time the count halves. The same words; nothing was run
+comptime MO_LIVE_PACKED = is_defined["MOJOLEARN_MANIFOLDOPT_FAST_LIVE_PACKED"]()
 
 # ---- the functions of a number (MI_MAP) and of a symmetric matrix (MI_SYMF)
 comptime MF_SQRT = 0

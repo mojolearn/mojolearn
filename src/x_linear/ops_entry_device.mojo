@@ -27,6 +27,10 @@ from x_linear.linear_entry_table_ext import XL_OP_DEVIANCE
 from x_linear.deviance_device import deviance_device
 from x_linear.linear_entry_table_ext import XL_OP_FOLD_IDS  # lane w1090f: a stratified cv's folds of codes in a slot
 from x_linear.logcv_grid import lcv_fold_ids_slot
+# lane w1431: XL_OP_FIT_MEMBERS, the Newton fits of several generalized linear regressors in rounds
+from x_linear.linear_entry_table_ext import XL_OP_FIT_MEMBERS, XL_HAS_FIT_MEMBERS
+from x_linear.glm_members import GLM_MEMBERS_SERVED, glm_fit_members_device
+from x_linear.glm_members_types import glm_members_at
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
 from x_decomp.ops import FP, IP
@@ -197,6 +201,8 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
             # device (x_linear/x_linear_input_impl.mojo, lane vdf-scope-linear3),
             # so it reads the word as well.
             r[] = XL_HAS_SLOT_X
+            comptime if GLM_MEMBERS_SERVED:
+                r[] = XL_HAS_SLOT_X | XL_HAS_FIT_MEMBERS  # (lane w1431: said where the request is served, and only there)
         elif operation == XL_OP_FIT:
             var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[unsafe_offset=8])
             var fpl = xl_ops_float32(ff, p[unsafe_offset=9])
@@ -247,6 +253,12 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
                 raise Error("x_linear fold ids: n >= 1, k >= 1, folds >= 2, the codes' words and a slot for the ids required")
             lcv_fold_ids_slot(linear_ctx(), a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
             r[] = p[unsafe_offset=0]
+        elif operation == XL_OP_FIT_MEMBERS:
+            # lane w1431: several members' Newton fits in rounds (x_linear/glm_members.mojo). The last arm but the
+            # default: no other operation tests it
+            if a[unsafe_offset=0] == 0:
+                raise Error("x_linear: null request address")
+            r[] = glm_fit_members_device(glm_members_at(a[unsafe_offset=0]))
         else:
             r[] = xl_best_alpha_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0

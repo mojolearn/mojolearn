@@ -1,0 +1,8 @@
+{
+  "title": "Choose when to measure a system and where to put sensors, so that its parameters are learned best",
+  "keywords": ["optimal experimental design", "observation times", "sensor placement", "d-optimal", "expected information gain", "sequential design", "fisher information", "ode"],
+  "operations": ["sensitivity.design.select", "sensitivity.design.optimality", "sensitivity.design.expected_information_gain", "sensitivity.fisher_information", "integrate.forward_sensitivity", "optimize.UserObjective", "linalg.qr"],
+  "device": "any",
+  "expects": "two measurements of a decay y0 exp(-k t) belong at the start and at 1 / k: the nearest candidates are chosen and the later one then moves to 1 / k; three sensors for 1, s and s^2 on [-1, 1] belong at the two ends and the middle",
+  "languages": ["python"]
+}

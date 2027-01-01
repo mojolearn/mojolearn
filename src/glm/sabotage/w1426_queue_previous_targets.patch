@@ -1,12 +1,11 @@
 diff --git a/glm/impl/gram_members.mojo b/glm/impl/gram_members.mojo
 --- a/glm/impl/gram_members.mojo
 +++ b/glm/impl/gram_members.mojo
-@@ -209,7 +209,7 @@
-         var first = request[].fold_first[f0]  # the queue's first member: its members follow one another
+@@ -215,6 +215,6 @@
+         var steps = 0
          try:
              for f in range(f0, f1):  # driver-loop: over this queue's fold groups
 -                folds.append(_FoldKept(ctx, request, f))
 +                folds.append(_FoldKept(ctx, request, f if f == f0 else f - 1))  # SABOTAGE w1426-queue-previous-targets (lane w1426): a fold group after a queue's first is given the rows and targets of the group before it
                  folds[len(folds) - 1].moments(ctx, request, f)
                  folds[len(folds) - 1].factors(ctx, request, f, systems, ws)
-             request[].queued = max(request[].queued, len(systems))
