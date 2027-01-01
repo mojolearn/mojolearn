@@ -20,11 +20,16 @@ marks of the arrays on the device (lane w912: bit k input k, PDE_STAYS the outpu
 PDE_STATE_ONLY where the gradients in the start fields and the boundary value alone are asked), [21..36] the
 coefficients as float32 bits.
 
+A FLOAT64 CALL (lane S10b; `PdeRequest.wide`, the mark PDE_WIDE of [16]): every field and the time are float64, and [21..36] hold the
+coefficients as float64 bits, formed as above and not rounded (`diag` by float64 adds). Of the stepping solvers; the backward
+operations and the spectral solvers are float32's.
+
 THE BACKWARD OPERATIONS (lane w1187; pde/pde_rates.mojo): the request of the solver they differentiate, with [19] and [20]; the
 outputs are the gradients of u0 and v0 ([12], [13]), of the rates ([14], one plane an axis) and of the boundary value ([15]).
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
+from core.d64_words import D64_ONE, D64_ZERO, dadd, ddiv, dw
 from autograd.solver_node import SolverStates, solver_keep, SOLVER_DEFAULT_ROOT, SOLVER_ASKS_STATE, SOLVER_ASKS_PARAMETERS
 
 #: word [20] of a backward's request beside its stride (lane w1224): the rates' gradient is not asked (`PdeRequest.asks`
@@ -59,6 +64,8 @@ comptime PDE_STAYS = 8
 #: the bits of `there` the coefficient field and the incoming gradient have (0 .. 2 are the fields')
 comptime PDE_COEFFICIENT_BIT = 4
 comptime PDE_GRAD_BIT = 5
+#: the mark in the request's words alone that says the call is float64 (`PdeRequest.wide`)
+comptime PDE_WIDE = 1 << 6
 comptime PDE_COEFS = 16
 comptime PDE_WORDS = PDE_HEAD_WORDS + PDE_COEFS
 
@@ -98,8 +105,12 @@ comptime PC_NU_DT = 5
 comptime _TWO_PI: Float64 = 6.283185307179586476925286766559
 
 
+#: of a float32 call
+comptime PdeStep = PdeStepOf[DType.float32]
+
+
 @fieldwise_init
-struct PdeStep(ImplicitlyCopyable, Movable):
+struct PdeStepOf[W: DType](ImplicitlyCopyable, Movable):
     """The numbers of a request its steps read, as one value: made once a call, before the first step (`PdeRequest.step`), so that
     no step goes back to the request's list."""
     var op: Int
@@ -112,7 +123,7 @@ struct PdeStep(ImplicitlyCopyable, Movable):
     var bc: Int
     var n: Int
     var plane: Int
-    var coef: SIMD[DType.float32, PDE_COEFS]
+    var coef: SIMD[Self.W, PDE_COEFS]
 
 
 struct PdeRequest(Copyable, Movable):
@@ -141,10 +152,15 @@ struct PdeRequest(Copyable, Movable):
     #: which gradients a backward is asked for (autograd/solver_node.mojo SOLVER_ASKS_*): both, or the start fields' and
     #: the boundary value's alone, which read no state of the forward
     var asks: Int
+    #: the call is float64: its coefficients are `coef64`'s, and `coef` is read by nothing (`number`)
+    var wide: Bool
     var coef: List[Float32]
+    var coef64: List[UInt64]
 
-    def __init__(out self, op: Int, dims: List[Int]):
+    def __init__(out self, op: Int, dims: List[Int], wide: Bool = False):
         """A request of `op` over the grid `dims` (rank 1 to 3; the door has checked the rank)."""
+        self.wide = wide
+        self.coef64 = List[UInt64](length=PDE_COEFS if wide else 0, fill=UInt64(0))
         self.op = op
         self.rank = len(dims)
         self.n0 = 1
@@ -186,12 +202,26 @@ struct PdeRequest(Copyable, Movable):
         """How far apart two axes' planes of the coefficient field lie: 0 where one plane serves every axis."""
         return self.size() if self.planes > 1 else 0
 
-    def step(self) -> PdeStep:
-        """The numbers the steps read (`PdeStep`). Once a call."""
-        var coef = SIMD[DType.float32, PDE_COEFS](0.0)
+    def number[W: DType](self, slot: Int) -> Scalar[W]:
+        """Coefficient `slot` in the call's word (W is float64's exactly where the request is `wide`: `pde_run_device`)."""
+        comptime if W == DType.uint64:
+            return rebind[Scalar[W]](self.coef64[slot])
+        else:
+            return rebind[Scalar[W]](self.coef[slot])
+
+    def put(mut self, slot: Int, v: Float64):
+        """Coefficient `slot`, rounded once to the call's word."""
+        if self.wide:
+            self.coef64[slot] = dw(v)
+        else:
+            self.coef[slot] = _f32(v)
+
+    def step[W: DType = DType.float32](self) -> PdeStepOf[W]:
+        """The numbers the steps read (`PdeStepOf`). Once a call."""
+        var coef = SIMD[W, PDE_COEFS](0)
         for k in range(PDE_COEFS):  # small-loop(the coefficient slots, once a call)
-            coef[k] = self.coef[k]
-        return PdeStep(self.op, self.scheme, self.iters, self.n0, self.n1, self.n2, self.first(), self.bc, self.size(),
+            coef[k] = self.number[W](k)
+        return PdeStepOf[W](self.op, self.scheme, self.iters, self.n0, self.n1, self.n2, self.first(), self.bc, self.size(),
                        self.plane(), coef)
 
     def states(self) -> SolverStates:
@@ -238,13 +268,13 @@ struct PdeRequest(Copyable, Movable):
         w.append(Int64(self.out1))
         w.append(Int64(self.out2))
         w.append(Int64(self.out_t))
-        w.append(Int64(self.there))
+        w.append(Int64(self.there | (PDE_WIDE if self.wide else 0)))
         w.append(Int64(self.coefficient))
         w.append(Int64(self.planes))
         w.append(Int64(self.grad))
         w.append(Int64(self.every + (0 if (self.asks & SOLVER_ASKS_PARAMETERS) != 0 else PDE_STATE_ONLY)))
         for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
-            w.append(Int64(Int(bitcast[DType.uint32](self.coef[k]))))
+            w.append(bitcast[DType.int64](self.coef64[k]) if self.wide else Int64(Int(bitcast[DType.uint32](self.coef[k]))))
         return w^
 
 
@@ -266,7 +296,7 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
         if n < 1:
             raise Error("RuntimeError: pde request: an empty axis")
         dims.append(n)
-    var r = PdeRequest(_word(addr, 0), dims)
+    var r = PdeRequest(_word(addr, 0), dims, (_word(addr, 16) & PDE_WIDE) != 0)
     if r.op < PDE_OP_HEAT or r.op > PDE_OP_WAVE_BACKWARD:
         raise Error("RuntimeError: pde request: unknown operation " + String(r.op))
     r.bc = _word(addr, 5)
@@ -280,7 +310,9 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
     r.out1 = _word(addr, 13)
     r.out2 = _word(addr, 14)
     r.out_t = _word(addr, 15)
-    r.there = _word(addr, 16)
+    r.there = _word(addr, 16) & ~PDE_WIDE
+    if r.wide and r.op > PDE_OP_SHALLOW_WATER:
+        raise Error("RuntimeError: pde request: a float64 call of an operation that is float32's")
     r.coefficient = _word(addr, 17)
     r.planes = _word(addr, 18)
     r.grad = _word(addr, 19)
@@ -293,7 +325,10 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
     if r.op >= PDE_OP_HEAT_BACKWARD and (r.grad == 0 or r.out2 == 0 or r.out_t == 0):
         raise Error("RuntimeError: pde request: a backward without its gradient or an output")
     for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
-        r.coef[k] = bitcast[DType.float32](UInt32(_word(addr, PDE_HEAD_WORDS + k)))
+        if r.wide:
+            r.coef64[k] = bitcast[DType.uint64](Int64(_word(addr, PDE_HEAD_WORDS + k)))
+        else:
+            r.coef[k] = bitcast[DType.float32](UInt32(_word(addr, PDE_HEAD_WORDS + k)))
     return r^
 
 
@@ -307,8 +342,20 @@ def _f32(v: Float64) -> Float32:
 def pde_request_heat(mut r: PdeRequest, diffusivity: Float64, dt: Float64, dx: List[Float64], g: Float64):
     """r_a = D dt / dx_a^2 (float64 products and one quotient, rounded once), the boundary value, and
     diag = 1 + 2 sum r_a as flushed float32 adds over the active axes in axis order, then 1 / diag (one correctly
-    rounded division)."""
+    rounded division). Of a float64 call each is a float64, the sums and the quotient core/d64_words.mojo's."""
     var first = r.first()
+    r.put(PC_G, g)
+    if r.wide:
+        var total = D64_ZERO
+        for a in range(first, 3):  # driver-loop: over the grid's axes
+            var h = dx[a - first]
+            var ra = (diffusivity * dt) / (h * h)
+            r.put(PC_R0 + a, ra)
+            r.put(PC_HR0 + a, ra * 0.5)
+            total = dadd(total, dw(ra))
+        r.coef64[PC_DIAG] = dadd(D64_ONE, dadd(total, total))
+        r.coef64[PC_INV_DIAG] = ddiv(D64_ONE, r.coef64[PC_DIAG])
+        return
     var s = Float32(0)
     for a in range(first, 3):  # driver-loop: over the grid's axes
         var h = dx[a - first]
@@ -316,7 +363,6 @@ def pde_request_heat(mut r: PdeRequest, diffusivity: Float64, dt: Float64, dx: L
         r.coef[PC_R0 + a] = ra
         r.coef[PC_HR0 + a] = ftz(ra * Float32(0.5))
         s = ftz(s + ra)
-    r.coef[PC_G] = _f32(g)
     var diag = ftz(Float32(1) + ftz(s + s))
     r.coef[PC_DIAG] = diag
     r.coef[PC_INV_DIAG] = identical_div(Float32(1), diag)
@@ -330,13 +376,13 @@ def pde_request_advection(mut r: PdeRequest, velocity: List[Float64], dt: Float6
     var nu = List[Float64](length=3, fill=0.0)
     for a in range(first, 3):  # driver-loop: over the grid's axes
         nu[a] = (velocity[a - first] * dt) / dx[a - first]
-        r.coef[PC_NU0 + a] = _f32(nu[a])
-        r.coef[PC_H0 + a] = _f32(nu[a] * 0.5)
-        r.coef[PC_Q0 + a] = _f32((nu[a] * nu[a]) * 0.5)
-    r.coef[PC_G] = _f32(g)
-    r.coef[PC_K01] = _f32((nu[0] * nu[1]) * 0.25)
-    r.coef[PC_K02] = _f32((nu[0] * nu[2]) * 0.25)
-    r.coef[PC_K12] = _f32((nu[1] * nu[2]) * 0.25)
+        r.put(PC_NU0 + a, nu[a])
+        r.put(PC_H0 + a, nu[a] * 0.5)
+        r.put(PC_Q0 + a, (nu[a] * nu[a]) * 0.5)
+    r.put(PC_G, g)
+    r.put(PC_K01, (nu[0] * nu[1]) * 0.25)
+    r.put(PC_K02, (nu[0] * nu[2]) * 0.25)
+    r.put(PC_K12, (nu[1] * nu[2]) * 0.25)
 
 
 def pde_request_wave(mut r: PdeRequest, speed: Float64, dt: Float64, dx: List[Float64], g: Float64):
@@ -344,21 +390,21 @@ def pde_request_wave(mut r: PdeRequest, speed: Float64, dt: Float64, dx: List[Fl
     var first = r.first()
     for a in range(first, 3):  # driver-loop: over the grid's axes
         var cd = (speed * dt) / dx[a - first]
-        r.coef[PC_S0 + a] = _f32(cd * cd)
-        r.coef[PC_HS0 + a] = _f32((cd * cd) * 0.5)
-    r.coef[PC_G] = _f32(g)
-    r.coef[PC_DT] = _f32(dt)
+        r.put(PC_S0 + a, cd * cd)
+        r.put(PC_HS0 + a, (cd * cd) * 0.5)
+    r.put(PC_G, g)
+    r.put(PC_DT, dt)
 
 
 def pde_request_shallow_water(mut r: PdeRequest, grav: Float64, dx: Float64, dy: Float64, dt: Float64,
                               cfl: Float64):
-    r.coef[PC_GRAV] = _f32(grav)
-    r.coef[PC_HALF_G] = _f32(grav * 0.5)
-    r.coef[PC_DX] = _f32(dx)
-    r.coef[PC_DY] = _f32(dy)
-    r.coef[PC_SW_DT] = _f32(dt)
-    r.coef[PC_CFL] = _f32(cfl)
-    r.coef[PC_DMIN] = _f32(dx if dx < dy else dy)
+    r.put(PC_GRAV, grav)
+    r.put(PC_HALF_G, grav * 0.5)
+    r.put(PC_DX, dx)
+    r.put(PC_DY, dy)
+    r.put(PC_SW_DT, dt)
+    r.put(PC_CFL, cfl)
+    r.put(PC_DMIN, dx if dx < dy else dy)
 
 
 def pde_request_spectral(mut r: PdeRequest, length: List[Float64]):

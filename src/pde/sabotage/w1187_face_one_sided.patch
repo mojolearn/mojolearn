@@ -3,7 +3,7 @@ diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
 @@ -136,4 +136,4 @@
              var j = gr.neighbor(i, a, d)
--            var w = ftz(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2) + h)
-+            var w = ftz(h + h)  # SABOTAGE w1187-face-one-sided: a face takes twice its own point's coefficient
-             acc = ftz(acc + ftz(identical_mul(w, ftz(src[unsafe_offset=j] - u))))
+-            var w = uplus(pde_rate[True](k, j, a, gr.first, 0, h0, h1, h2), h)
++            var w = uplus(h, h)  # SABOTAGE w1187-face-one-sided: a face takes twice its own point's coefficient
+             acc = uplus(acc, utimes(w, uminus(src[unsafe_offset=j], u)))
      dst[unsafe_offset=i] = acc

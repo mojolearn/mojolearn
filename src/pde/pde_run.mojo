@@ -179,9 +179,9 @@ def pde_signed(op: Int) -> Bool:
     return op == PDE_OP_ADVECTION or op == PDE_OP_ADVECTION_BACKWARD
 
 
-def pde_refuse_coefficient(found: Float32, op: Int) raises:
+def pde_refuse_coefficient[W: DType, //](found: Scalar[W], op: Int) raises:
     """The refusal of a coefficient field, from the word a run's look at it left (pde/pde_rates.mojo `pde_coefficient_look`)."""
-    if found != Float32(0):
+    if found != Scalar[W](0):  # (0 or the word 1, whose bits are not 0 in either width)
         raise Error("ValueError: " + pde_where(pde_op_name(op)) + "every value of coefficient must be finite"
                     + ("" if pde_signed(op) else " and >= 0"))
 
@@ -200,8 +200,9 @@ def pde_run_here(host_beside: Bool, own_mode: Bool) -> Bool:
 
 
 def pde_heat_plan(shape: List[Int], diffusivity: Float64, dt: Float64, steps: Int, dx: List[Float64], bc: Int,
-                  g: Float64, scheme: Int, iters: Int) -> PdeRequest:
-    var r = PdeRequest(PDE_OP_HEAT, shape)
+                  g: Float64, scheme: Int, iters: Int, wide: Bool = False) -> PdeRequest:
+    """`wide`, here and below: the call is float64 (pde/pde_plan.mojo A FLOAT64 CALL)."""
+    var r = PdeRequest(PDE_OP_HEAT, shape, wide)
     r.bc = bc
     r.steps = steps
     r.iters = iters
@@ -211,8 +212,8 @@ def pde_heat_plan(shape: List[Int], diffusivity: Float64, dt: Float64, steps: In
 
 
 def pde_advection_plan(shape: List[Int], velocity: List[Float64], dt: Float64, steps: Int, dx: List[Float64],
-                       bc: Int, g: Float64, scheme: Int) -> PdeRequest:
-    var r = PdeRequest(PDE_OP_ADVECTION, shape)
+                       bc: Int, g: Float64, scheme: Int, wide: Bool = False) -> PdeRequest:
+    var r = PdeRequest(PDE_OP_ADVECTION, shape, wide)
     r.bc = bc
     r.steps = steps
     r.scheme = scheme
@@ -221,8 +222,8 @@ def pde_advection_plan(shape: List[Int], velocity: List[Float64], dt: Float64, s
 
 
 def pde_wave_plan(shape: List[Int], speed: Float64, dt: Float64, steps: Int, dx: List[Float64], bc: Int,
-                  g: Float64) -> PdeRequest:
-    var r = PdeRequest(PDE_OP_WAVE, shape)
+                  g: Float64, wide: Bool = False) -> PdeRequest:
+    var r = PdeRequest(PDE_OP_WAVE, shape, wide)
     r.bc = bc
     r.steps = steps
     pde_request_wave(r, speed, dt, dx, g)
@@ -230,9 +231,9 @@ def pde_wave_plan(shape: List[Int], speed: Float64, dt: Float64, steps: Int, dx:
 
 
 def pde_shallow_water_plan(shape: List[Int], adaptive: Bool, dt: Float64, cfl: Float64, steps: Int, dx: Float64,
-                           dy: Float64, grav: Float64, bc: Int) -> PdeRequest:
+                           dy: Float64, grav: Float64, bc: Int, wide: Bool = False) -> PdeRequest:
     """`adaptive` (dt not given) takes the CFL step; `dt` is then 0."""
-    var r = PdeRequest(PDE_OP_SHALLOW_WATER, shape)
+    var r = PdeRequest(PDE_OP_SHALLOW_WATER, shape, wide)
     r.bc = bc
     r.steps = steps
     r.scheme = PDE_SW_ADAPTIVE if adaptive else PDE_SW_FIXED

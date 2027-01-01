@@ -5316,14 +5316,14 @@ tensor.robust_pca	->sparse	shape_of	X	tensordec/tensordec_fn_entry.mojo	_kept_fi
 tensor.robust_pca_vjp	->grad_X	shape_of	X	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("grad_X"), x.dims, made)
 tensor.randomised_parafac_vjp	->grad_tensor	shape_of	tensor	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("grad_tensor"), x.dims, made)
 # ---- pde (src/pde/pde_fn_entry.mojo): a field has an axis for each direction of its grid
-pde.spectral_poisson	->u	shape_of	f	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), MEMBER_F32, shape, False))
-pde.*	->u	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), MEMBER_F32, shape, False))
+pde.spectral_poisson	->u	shape_of	f	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), dtype, shape, False))
+pde.*	->u	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u"), dtype, shape, False))
 pde.shallow_water	h	shape	[ny,nx]	pde/pde_fn_entry.mojo	h must be a 2-D field (ny, nx), got shape
 pde.shallow_water	hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	h, hu and hv must have one shape, got
 pde.shallow_water	hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	h, hu and hv must have one shape, got
-pde.shallow_water	->h	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("h"), MEMBER_F32, h, False))
-pde.shallow_water	->hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hu"), MEMBER_F32, h, False))
-pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hv"), MEMBER_F32, h, False))
+pde.shallow_water	->h	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("h"), dtype, h, False))
+pde.shallow_water	->hu	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hu"), dtype, h, False))
+pde.shallow_water	->hv	shape	[ny,nx]	pde/pde_fn_entry.mojo	fields.append(f5_field(String("hv"), dtype, h, False))
 pde.advection*	coefficient	must	coefficient == u0 or coefficient == [len(u0)] + u0	pde/pde_run.mojo	, or one such field for each axis
 pde.*	coefficient	shape_of	u0	pde/pde_run.mojo	coefficient has shape
 pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
