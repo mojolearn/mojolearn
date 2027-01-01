@@ -940,7 +940,7 @@ struct ControlRules(RuleFamily):
         if name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative of the plan is not offered")
         if rule == _ZEROS:
-            return String(". Its rule serves the matrices of a system that has a finite zero")
+            return String(". Its rule serves the matrices of a system that has a finite zero, with respect to A, B, C and D")
         if rule == _LINEAR_MPC or rule == _LINEAR_LOOP:
             return String(". Its rule serves the controls, the states and the multipliers, in the matrices, x0, the bounds and the references; the "
                           + "solver's words have none")
@@ -951,7 +951,8 @@ struct ControlRules(RuleFamily):
             return String(". Its rule serves A, B, C and D of a system that is minimal already, and D of any; where states were taken out, those "
                           + "left are a choice of coordinates and how many there are is a rank: take the gradient of what the system does, in the "
                           + "system given")
-        return String(". Its rule serves the matrices")
+        return String(". Its rule serves the matrices: gradients are with respect to whichever of A, B, C, D, Q, R, N, G, QN, RN, NN, A1, B1, C1, "
+                      + "D1, A2, B2, C2 and D2 it takes")
 
     @staticmethod
     def traits(rule: Int) -> Int:

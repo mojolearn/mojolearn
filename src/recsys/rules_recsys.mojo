@@ -91,6 +91,9 @@ def recsys_rule_words(name: String) -> String:
     if name == "recsys.fm_regression_fit" or name == "recsys.fm_classification_fit":
         return String(". Its rule serves w0_, w_ and V_ in a dense X and fm_regression_fit's y; the losses, the numbers of a sparse X and the classes "
                       "have none")
+    if name == "recsys.item_item_fit" or name == "recsys.bm25_item_item_fit":
+        return String(". Its rule serves the similarities, the neighbors held, with respect to user_items, a dense matrix given as a tensor; the "
+                      + "numbers of a sparse matrix have none")
     if recsys_rule_find(name) >= RECSYS_RULE_LISTS:
         return String(". Its rule serves the numbers answered, the items or neighbors chosen held, in the factors or similarities and in a dense "
                       "matrix, each given as a tensor; the numbers of a sparse matrix have none")

@@ -1,0 +1,12 @@
+--- a/streaming/split_cells.mojo
++++ b/streaming/split_cells.mojo
+@@ -201,3 +201,3 @@
+         return dsqrt(sum)
+-    var merit = _impurity(criterion, before, classes, total)
++    var merit = _impurity(TC_HELLINGER, before, classes, total)  # SABOTAGE w1414-gini-is-entropy: the entropy for the Gini index
+     for b in range(branches):  # the sides
+@@ -206,3 +206,3 @@
+         if dgt(size, D64_ZERO):
+-            merit = dsub(merit, dmul(ddiv(size, total), _impurity(criterion, side, classes, size)))
++            merit = dsub(merit, dmul(ddiv(size, total), _impurity(TC_HELLINGER, side, classes, size)))
+     return merit

@@ -600,35 +600,35 @@
       "name": "BayesianPersonalizedRanking",
       "signature": ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "*", "device"],
       "fit": "recommender_new", "keeps": ["user_factors", "item_factors"],
-      "doc": "A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).",
+      "doc": "A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).",
       "methods": {"table": "of_factors", "as": {"@fit": "bpr_fit", "@own": "BayesianPersonalizedRanking"}}
     },
     {
       "name": "LogisticMatrixFactorization",
       "signature": ["factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "*", "device"],
       "fit": "recommender_new", "keeps": ["user_factors", "item_factors"],
-      "doc": "A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).",
+      "doc": "A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).",
       "methods": {"table": "of_factors", "as": {"@fit": "logistic_mf_fit", "@own": "LogisticMatrixFactorization"}}
     },
     {
       "name": "SVD",
       "signature": ["n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "*", "device"],
       "fit": "recommender_new", "keeps": ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases"],
-      "doc": "A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).",
+      "doc": "A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).",
       "methods": {"table": "of_ratings", "as": {"@fit": "svd_fit", "@own": "SVD"}}
     },
     {
       "name": "SVDpp",
       "signature": ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "*", "device"],
       "fit": "recommender_new", "keeps": ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"],
-      "doc": "SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).",
+      "doc": "SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).",
       "methods": {"table": "of_ratings", "as": {"@fit": "svdpp_fit", "@own": "SVDpp"}}
     },
     {
       "name": "FMRegression",
       "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "fit": "recommender_new", "keeps": ["w0_", "w_", "V_", "losses"],
-      "doc": "A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X).",
+      "doc": "A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMRegression(rank=4).fit(X, y).predict(X).",
       "methods": [
         {"name": "fit", "function": "fm_regression_fit", "signature": ["X", "y"], "answers": "FMRegression", "in_place": true, "returns": "self"},
         {"name": "predict", "function": "fm_predict", "signature": ["X"]}]
@@ -637,7 +637,7 @@
       "name": "FMClassification",
       "signature": ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "*", "batch_size", "fields", "calculate_training_loss", "device"],
       "fit": "recommender_new", "keeps": ["w0_", "w_", "V_", "losses"],
-      "doc": "A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).",
+      "doc": "A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X).",
       "methods": [
         {"name": "fit", "function": "fm_classification_fit", "signature": ["X", "y"], "answers": "FMClassification", "in_place": true, "returns": "self"},
         {"name": "predict", "function": "fm_classify", "signature": ["X"]},

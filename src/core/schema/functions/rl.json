@@ -141,7 +141,7 @@
     },
     {
       "name": "step_env_vjp",
-      "doc": "The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.",
+      "doc": "The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.",
       "signature": ["env", "states", "actions", "grad_states", "grad_observations", "grad_rewards", "seed", "step", "*", "device"],
       "entry": {"operation": 5},
       "arrays": ["env", {"like": "x0", "name": "states", "doc": "The states, (n_envs, n_state + 1)."}, {"like": "x1", "name": "actions", "doc": "The actions."}, {"like": "x2", "name": "grad_states", "optional": true, "doc": "The number's gradient in the next states."}, {"like": "x3", "name": "grad_observations", "optional": true, "doc": "Its gradient in the observations."}, {"like": "x4", "name": "grad_rewards", "optional": true, "doc": "Its gradient in the rewards."}],
@@ -388,7 +388,7 @@
     },
     {
       "name": "observe_transitions_vjp",
-      "doc": "The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).",
+      "doc": "The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).",
       "signature": ["state", "grad_state", "states", "actions", "rewards", "next_states", "terminated", "next_actions", "*", "device"],
       "entry": {"operation": 22},
       "arrays": ["state", {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record, of its shape."}, {"like": "i0", "name": "states", "doc": "The state before each transition."}, {"like": "i1", "name": "actions", "doc": "The action taken."}, {"like": "x1", "name": "rewards", "doc": "The reward."}, {"like": "i2", "name": "next_states", "doc": "The state after it."}, {"like": "x2", "name": "terminated", "optional": true, "doc": "1 where the episode ended."}, {"like": "i3", "name": "next_actions", "doc": "For SARSA: the action taken next."}],
@@ -424,7 +424,7 @@
     },
     {
       "name": "table_values_vjp",
-      "doc": "The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.",
+      "doc": "The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.",
       "signature": ["state", "grad_q_values", "grad_values", "grad_mean_return", "*", "device"],
       "entry": {"operation": 38},
       "arrays": ["state", {"like": "grad", "name": "grad_q_values", "optional": true, "doc": "The number's gradient in q_values, (n_states, n_actions)."}, {"like": "grad2", "name": "grad_values", "optional": true, "doc": "Its gradient in values, (n_states,)."}, {"like": "x0", "name": "grad_mean_return", "optional": true, "doc": "Its gradient in mean_return, one number."}], "params": ["device"],
@@ -549,7 +549,7 @@
     },
     {
       "name": "observe_vjp",
-      "doc": "The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.",
+      "doc": "The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.",
       "signature": ["state", "observations", "actions", "rewards", "next_observations", "grad_state", "terminated", "*", "device"],
       "entry": {"operation": 39},
       "arrays": ["state", {"like": "x0", "name": "observations", "doc": "What was seen before each step, (n, n_observation)."}, {"like": "x1", "name": "actions", "doc": "The actions."}, {"like": "x2", "name": "rewards", "doc": "The rewards, (n,)."}, {"like": "x4", "name": "next_observations", "doc": "What was seen after each step, (n, n_observation)."}, {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record observe answered, of its shape."}, {"like": "x3", "name": "terminated", "optional": true, "doc": "1 where the episode ended, (n,). None: nowhere."}],
@@ -585,7 +585,7 @@
     },
     {
       "name": "predict_vjp",
-      "doc": "The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).",
+      "doc": "The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).",
       "signature": ["state", "observation", "grad_actions", "*", "device"],
       "entry": {"operation": 31},
       "arrays": ["state", {"like": "x0", "name": "observation", "doc": "What is seen, (n, n_observation)."}, {"like": "grad", "name": "grad_actions", "doc": "The number's gradient in the actions, (n, n_action)."}], "params": ["device"],
@@ -609,7 +609,7 @@
     },
     {
       "name": "evaluate_policy_vjp",
-      "doc": "The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.",
+      "doc": "The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.",
       "signature": ["state", "grad_mean_reward", "grad_std_reward", "grad_episode_rewards", "n_eval_episodes", "max_episode_steps", "*", "device"],
       "entry": {"operation": 40},
       "arrays": ["state", {"like": "grad", "name": "grad_mean_reward", "optional": true, "doc": "The number's gradient in mean_reward, one number."}, {"like": "grad2", "name": "grad_std_reward", "optional": true, "doc": "Its gradient in std_reward, one number."}, {"like": "x0", "name": "grad_episode_rewards", "optional": true, "doc": "Its gradient in episode_rewards, (n_eval_episodes,)."}],
@@ -630,7 +630,7 @@
     },
     {
       "name": "get_parameters_vjp",
-      "doc": "The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.",
+      "doc": "The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.",
       "signature": ["state", "grad_parameters", "*", "device"],
       "entry": {"operation": 36},
       "arrays": ["state", {"like": "grad", "name": "grad_parameters", "doc": "The number's gradient in the parameters."}], "params": ["device"],
@@ -639,7 +639,7 @@
     },
     {
       "name": "set_parameters_vjp",
-      "doc": "The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.",
+      "doc": "The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.",
       "signature": ["state", "grad_state", "*", "device"],
       "entry": {"operation": 37},
       "arrays": ["state", {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record set_parameters answered, of its shape."}], "params": ["device"],
@@ -685,56 +685,56 @@
     },
     {
       "name": "make", "makes": "Env", "signature": ["id", "*", "max_episode_steps", "device"], "fit": "make_ready_env", "keeps": ["env"],
-      "doc": "A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000)."
+      "doc": "A ready environment by its Gymnasium name. It is a few hundred numbers, made and read on the host; states and actions stay on the device. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000)."
     },
     {
       "name": "QLearning", "fit": "make_q_learning", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.",
+      "doc": "Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.",
       "methods": {"table": "table", "as": {"@own": "QLearning"}}
     },
     {
       "name": "SARSA", "fit": "make_sarsa", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "SARSA over a table; observe also takes the actions taken next.",
+      "doc": "SARSA over a table; observe also takes the actions taken next. Its settings are read on the host at each call; its table stays on the device.",
       "methods": {"table": "table", "as": {"@own": "SARSA"}, "without": ["observe"], "more": [{"name": "observe", "function": "observe_transitions", "signature": ["states", "actions", "rewards", "next_states", "next_actions", "terminated"], "needs": ["next_actions"], "answers": "SARSA", "in_place": true}]}
     },
     {
       "name": "ExpectedSARSA", "fit": "make_expected_sarsa", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Expected SARSA over a table.",
+      "doc": "Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device.",
       "methods": {"table": "table", "as": {"@own": "ExpectedSARSA"}}
     },
     {
       "name": "DQN", "fit": "make_dqn", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().",
+      "doc": "DQN, with double_q and dueling as parameters. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().",
       "methods": {"table": "ring", "as": {"@own": "DQN"}}
     },
     {
       "name": "A2C", "fit": "make_a2c", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "A2C, for numbered actions and for numbers.",
+      "doc": "A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device.",
       "methods": {"table": "ring", "as": {"@own": "A2C"}, "without": ["train"]}
     },
     {
       "name": "PPO", "fit": "make_ppo", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).",
+      "doc": "PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).",
       "methods": {"table": "ring", "as": {"@own": "PPO"}, "without": ["train"]}
     },
     {
       "name": "DDPG", "fit": "make_ddpg", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "DDPG, for an action that is numbers between bounds.",
+      "doc": "DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device.",
       "methods": {"table": "ring", "as": {"@own": "DDPG"}}
     },
     {
       "name": "TD3", "fit": "make_td3", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).",
+      "doc": "TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).",
       "methods": {"table": "ring", "as": {"@own": "TD3"}}
     },
     {
       "name": "SAC", "fit": "make_sac", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000).",
+      "doc": "SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000).",
       "methods": {"table": "ring", "as": {"@own": "SAC"}}
     },
     {
       "name": "APG", "fit": "make_apg", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Analytic policy gradients: a policy trained through the environment's own programs.",
+      "doc": "Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device.",
       "methods": {"table": "ring", "as": {"@own": "APG"}, "without": ["train", "observe"]}
     }
   ]
