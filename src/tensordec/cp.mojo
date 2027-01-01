@@ -20,7 +20,8 @@ factors and the lengths go on along the way that the sweep took them, t^(1/3) ti
 nearer. Which it is is decided where the two errors lie: no word comes home for it.
 
 THE START. 'svd': the leading left singular vectors of every unfolding, uniform numbers of the seed's stream in the columns past their
-number, all of them without their signs for a nonnegative fit; 'random': uniform numbers; or the caller's factors. THE END: every CP_LOOK
+number, all of them without their signs for a nonnegative fit, found by the singular value decomposition (svd='truncated_svd'), by the eigenvectors of
+W W' ('symeig_svd') or in a drawn range ('randomized_svd'); 'random': uniform numbers; or the caller's factors. THE END: every CP_LOOK
 sweeps the host reads the errors of the last two and the smallest diagonal word its solves met, in one copy; it ends where the errors
 differ by less than tol.
 

@@ -110,6 +110,23 @@
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                 1.0]}]}]},
 
+  {"lane": "identity.w1422.gradient-behind-micro-clusters", "profile": "identity",
+   "note": "cluster_many_vjp of what a model holds behind its micro-clusters: a CluStream's picture (time_gap=2) and the rows a DenStream lets wait (n_samples_init=3). The tamper moves the first row of the DenStream.",
+   "expect_source": "By hand. CluStream, two places: 1 and 5 begin one each, the picture behind the second row holds them, and 2 is taken in by the first, whose centre is then (x0 + x2) / 2. Given 2 in that centre (word 46 of 68: 40 settings, twice two micro-clusters of 7 words, the centre the last) and 1 in the first centre of the picture (word 60), which is x0: 1 + 1, 0, 1. DenStream: 0, 1 and 10 wait; 0 has two rows within 1 of it, more than beta mu = 3/2, and makes a micro-cluster of 0 and 1: the centre 1/2, the sum of squared distances 1/2; 10 is alone and forgotten. Given 1 in the centre (word 46 of 60) and 4 in the sum (word 42): 1/2 + 2 4 (x - 1/2) = -3.5 and 4.5, and 0 for 10.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "streaming.clustream", "values": [{"key": "n_features", "kind": "int", "integer": 1}, {"key": "max_micro_clusters", "kind": "int", "integer": 2}, {"key": "time_window", "kind": "int", "integer": 100}, {"key": "time_gap", "kind": "int", "integer": 2}], "as": "$a"},
+             {"function": "streaming.cluster_many_vjp", "digest": true, "expect": [{"name": "grad_X", "values": [2.0, 0.0, 1.0], "atol": 1e-6}], "arrays": [{"key": "model", "ref": "$a", "field": "model"}, {"key": "X", "dtype": "F32", "shape": [3, 1], "data": [1.0, 5.0, 2.0]}, {"key": "grad_model", "dtype": "F32", "shape": [68], "data": [
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]},
+             {"function": "streaming.denstream", "values": [{"key": "n_features", "kind": "int", "integer": 1}, {"key": "beta", "kind": "float", "number": 0.5}, {"key": "mu", "kind": "float", "number": 3.0}, {"key": "epsilon", "kind": "float", "number": 1.0}, {"key": "n_samples_init", "kind": "int", "integer": 3}, {"key": "max_micro_clusters", "kind": "int", "integer": 2}], "as": "$b"},
+             {"function": "streaming.cluster_many_vjp", "tamper": true, "digest": true, "expect": [{"name": "grad_X", "values": [-3.5, 4.5, 0.0], "atol": 1e-6}], "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 10.0]}, {"key": "model", "ref": "$b", "field": "model"}, {"key": "grad_model", "dtype": "F32", "shape": [60], "data": [
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+               0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]}]},
+
   {"lane": "identity.w1422.clustream-groups", "profile": "identity",
    "note": "CluStream's k-means over its micro-clusters: one cluster, whose centre is the mean by weight; two, which are judged by sums, since k-means names them in an order of its own; fewer micro-clusters than clusters are asked; and the picture of every fourth row, taken and not there yet. The tamper moves the first row.",
    "expect_source": "Four places: 0, 1, 10 and 11 begin one each, and 1/2 joins 0, the first of the two that are 1/2 away (1 is the nearest other centre): 1/4 with the weight 2. One cluster: (1/2 + 1 + 10 + 11) / 5 = 9/2. Two: (1/2 + 1) / 3 = 1/2 with the weight 3 and 21/2 with the weight 2, from any two of the four places on: their sum is 11, that of their squares 110.5, and that of each times its weight 22.5. At the fourth row the four have a weight of 1 each: 22 / 4 = 11/2.",

@@ -45,16 +45,16 @@ def micro_learned_on[C: WordColumn](d: Int, q: Int, init: Int, x_at: Int, state:
     c.finish()
 
 
-def micro_pulled_on[C: WordColumn](d: Int, q: Int, state: Given, x: Given, n: Int, bar: Given, to_x: Given, to_state: Given) raises:
-    """The gradients in n rows and in the record at `state` before them, given those in the record after them, `bar` (streaming/micro_back_cells.mojo):
-    the rows into the record again, a tape a row, then backwards over the tapes. A long batch is as many launches each way as its learning took."""
-    var all = micro_words(d, q)
+def micro_pulled_on[C: WordColumn](d: Int, q: Int, all: Int, state: Given, x: Given, n: Int, bar: Given, to_x: Given, to_state: Given) raises:
+    """The gradients in n rows and in the record of `all` words at `state` before them, given those in the record after them, `bar`
+    (streaming/micro_back_cells.mojo): the rows into the record again, a tape a row, then backwards over the tapes. A long batch is as many
+    launches each way as its learning took."""
     var x_at = all
     var bars = x_at + n * d
     var grads = bars + all
     var tapes = grads + n * d
     var before = tapes + n * micro_tape_words(d)
-    var c = C(before + all, 1)
+    var c = C(before + micro_words(d, q), 1)
     c.load(0, state.address, all, state.wide, state.there)
     c.load(x_at, x.address, n * d, x.wide, x.there)
     c.load(bars, bar.address, all, bar.wide, bar.there)

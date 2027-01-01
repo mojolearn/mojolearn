@@ -311,7 +311,8 @@ def _denstream_row(r: WordP, x: WordP, d: Int, q: Int, rows: Int) -> Int:
 
 @always_inline
 def _first_begun(r: WordP, d: Int, q: Int, init: Int, time: D64):
-    """The micro-clusters of the `init` rows that waited (module note)."""
+    """The micro-clusters of the `init` rows that waited (module note). The word before a row then says where it went: 1 + its micro-cluster, -1 where
+    that one had to make room for a later one, 0 for none."""
     var rows = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d))
     var epsilon = r[unsafe_offset=MS_EPSILON]
     var near = dmul(epsilon, epsilon)
@@ -326,14 +327,29 @@ def _first_begun(r: WordP, d: Int, q: Int, init: Int, time: D64):
                 around += 1
         if not dgt(dfrom_int(around), r[unsafe_offset=MS_LEAST]):
             continue
-        var mu = _micro(r, _room_found(r, q, time))
+        var k = _room_found(r, q, time)
+        var mu = _micro(r, k)
+        if whole(mu, MU_STATE) != MT_FREE:
+            for j in range(init):  # the rows of the one that makes room
+                if whole(rows, j * (d + 1)) == 1 + k:
+                    put_whole(rows, j * (d + 1), -1)
         _begun(mu, own.unsafe_offset(1), d, MT_HELD, time)
-        put_whole(own, 0, 1)
+        put_whole(own, 0, 1 + k)
         for j in range(init):
             var other = rows.unsafe_offset(j * (d + 1))
             if whole(other, 0) == 0 and dle(_apart(own.unsafe_offset(1), other.unsafe_offset(1), d), near):
                 _joined_to(mu, D64_ONE, D64_ZERO, other.unsafe_offset(1), d)
-                put_whole(other, 0, 1)
+                put_whole(other, 0, 1 + k)
+
+
+@always_inline
+def _waits(r: WordP, x: WordP, d: Int, q: Int, at: Int, init: Int):
+    """Row `at` of the `init` first ones: it waits in the record, and the last of them begins the micro-clusters."""
+    var own = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d) + at * (d + 1))
+    for f in range(d):  # the features
+        own[unsafe_offset=1 + f] = x[unsafe_offset=f]
+    if at + 1 == init:
+        _first_begun(r, d, q, init, dfrom_int((init - 1) // whole(r, MS_SPEED)))
 
 
 # ---------------------------------------------------------------- the launches
@@ -349,13 +365,9 @@ def micro_learned(r: WordP, xs: WordP, n: Int, told: WordP):
     var init = whole(r, MS_INIT)
     var i = 0
     while i < n and behind + i < init:  # the rows that wait
-        var own = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d) + (behind + i) * (d + 1))
-        for f in range(d):  # the features
-            own[unsafe_offset=1 + f] = xs[unsafe_offset=i * d + f]
+        _waits(r, xs.unsafe_offset(i * d), d, q, behind + i, init)
         told[unsafe_offset=i] = NO_GROUP
         i += 1
-        if behind + i == init:
-            _first_begun(r, d, q, init, dfrom_int((init - 1) // whole(r, MS_SPEED)))
     var gap = whole(r, MS_GAP)
     while i < n:  # the stretches between two pictures: one where none is taken
         var upto = n if gap == 0 else min(n, i + gap - (behind + i) % gap)

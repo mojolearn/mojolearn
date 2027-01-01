@@ -471,7 +471,7 @@ def _cluster_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var shape = _micro_of(a, q, where)
     var rows = st_rows(a, q, shape.d, where)
     st_required(a, A_GRAD, "grad_model", where)
-    var all = micro_words(shape.d, shape.most)
+    var all = shape.words
     var given = st_shape(q, A_GRAD)
     if len(given) != 1 or given[0] != all:
         raise Error("ValueError: " + where + ": grad_model must have the model's shape, (" + String(all) + ",), got shape " + f5_shape_text(given))
@@ -482,7 +482,7 @@ def _cluster_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var answers = StreamAnswers(state.there or x.there or bar.there)
     var to_x = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
     var to_state = answers.add("grad_model", List[Int](length=1, fill=all), MEMBER_F32)
-    micro_pulled_on[C](shape.d, shape.most, state, x, rows.n, bar, to_x, to_state)
+    micro_pulled_on[C](shape.d, shape.most, all, state, x, rows.n, bar, to_x, to_state)
     answers.mint(result)
 
 

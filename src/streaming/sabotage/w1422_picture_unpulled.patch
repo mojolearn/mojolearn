@@ -1,0 +1,7 @@
+--- a/streaming/micro_back_cells.mojo
++++ b/streaming/micro_back_cells.mojo
+@@ -149,3 +149,3 @@
+         var learned = place(tape, MB_ROW)
+-        if gap > 0 and (learned + 1) % gap == 0:
++        if False:  # SABOTAGE w1422-picture-unpulled: a picture's gradients do not reach the micro-clusters it was taken of
+             for k in range(q * each):  # the picture's words

@@ -4,8 +4,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Options of the new modules
+
+- **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.
+- **`streaming`**: `macro_clusters` answers the clusters of a `CluStream` (`n_macro_clusters`, `time_gap`, `seed`) or a `DenStream`
+  (`n_samples_init`) itself, and the cluster of new rows.
+- **`conformal.SplitConformalRegressor`** scales its intervals row by row (`conformity_score='residual_normalized'`).
+- **`Sequential`**: a model with an input of several axes takes the options of its recurrent, normalization, padding, attention and loss layers.
+- **`causal`**: `const_marginal_effect` follows the shape of `T`, and `CausalForestDML.fit` takes the arguments of econml's. **`tsml`**'s scalings take `per_timeseries=False`.
+- **`moo`**: R-NSGA-II takes `weights`, `normalization` and `extreme_points_as_reference_points`; SPEA2 scales its distances with `normalization`.
+  R-NSGA-II's default scale is now the first front's range.
+- **`AlternatingLeastSquares`** fits a sparse `user_items` and `feedback='explicit'`. **`geostat.vario_estimate`** takes `bin_no` and `max_dist`.
+- **`bandits.arm_probabilities`** answers for the Thompson samplers, by quadrature, for at most 256 arms.
+- **`tensor`**: `parafac`, `randomised_parafac`, `non_negative_parafac` and `non_negative_parafac_hals` start by `svd='symeig_svd'` or `'randomized_svd'` too.
+
 ### Gradients through more fits
 
+- **`streaming.test_then_learn_values` carries gradients for every regressor**: the adaptive tree and the adaptive forest too, through
+  each tree's drawn rows, the trees that took another's place and the errors a forest weighs its trees by.
 - **`tensor.parafac2` carries gradients.** In a recording `mojolearn.ops` Session its weights, factors and projections have gradients
   in the slices, by the implicit function theorem at the fit: where the sweeps have come to rest at factors that the slices determine,
   for at most 64 numbers in the three factors together. A fit the slices do not determine is refused in words.
@@ -124,9 +140,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   last bit, as its rows one by one, and `test_then_learn(X, y)` answers each row before it learns it. `ALMAClassifier`, a linear classifier of two classes with a large margin, learns the same way.
 - **`streaming.ADWIN`, `DDM`, `EDDM`, `PageHinkley` and `KSWIN`** say where a stream changed, `update(x)` taking one value, a batch or many
   streams side by side; `streaming.Quantile` keeps a running quantile in five numbers.
-- **`streaming.CluStream` and `DenStream`** keep a stream's micro-clusters, whose centres and weights `cluster.KMeans` or `cluster.DBSCAN`
-  group at any time.
-- In a recording `ops.Session` a running quantile carries a gradient in its values, and what a `HoeffdingTreeRegressor` answers in
+- **`streaming.CluStream` and `DenStream`** keep a stream's micro-clusters, which `macro_clusters` groups at any time.
+- In a recording `ops.Session` a running quantile carries a gradient in its values, and what a regressor answers in
   `test_then_learn_values` one in the rows, the targets and the weights it learned from.
 - **`streaming.progressive_val_score`** scores any estimator with a `partial_fit` on each batch before it learns it.
 - A model and a detector are one array each: they are saved, sent and gone on from like any other.
