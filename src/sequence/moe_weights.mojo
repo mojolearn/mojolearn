@@ -22,7 +22,7 @@ lock)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.ops import FP
-from sequence.exec_device import sequence_ctx
+from core.session_context import sequence_ctx
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import Pointer

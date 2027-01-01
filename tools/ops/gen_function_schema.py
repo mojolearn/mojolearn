@@ -114,7 +114,7 @@ FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples",
                "varargs", "operators", "operand"}
-OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place",
+OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "apart", "drops", "in_place",
                       "returns"}
 #: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`). Lane w823 (the merge of lanes
 #: w805 and w813): "stands_for" is the ONE key for the held array an object is where a function takes an array; lane
@@ -394,6 +394,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "device_write",
               # lane w880: the dtypes of an array the entry also READS in DEVICE memory (FunctionArraySpec.device_read)
               "device_read",
+              # lane w1416: of a "device_read" array that is a record (an agent, a policy, a model): how many copies the entry makes of its
+              # settings, which the host lays the launches out by (core/device_lent.mojo `lent_home`, each counted); 0: none. Read by the
+              # generator of the residency tests alone (tools/ops/gen_residency_tests.py); no layout row holds it
+              "head_home",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -598,6 +602,10 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # predict_proba arrays of a multi-output classifier). Read nested by every adapter (manifest
                # "core_nested"); found present by its prefix
                "entry_nested",
+               # lane w1424 (read by tools/ops/residency_recipes.py alone): true on an entry output that is a RECORD the entry
+               # always answers in host memory, whatever it was lent on the device: the words by which the host lays later calls
+               # out (an operator's plan, a model's table). A later function that reads it on the host brings nothing home
+               "host_record",
                # lane owed-py (manifest only): true: Python's answer leaves this output out (solve's singular: numpy's
                # solve returns x; the singular matrix is the call's RuntimeWarning, its RESULT notice)
                "python_hidden"} | STATE_OUTPUT_KEYS
@@ -993,7 +1001,10 @@ def attach_objects(gen, functions, module, rows, where):
                  is not the function's (derivative(x) is of order 1). `varargs`
                  the method's first argument, an "or_array" list: several positional arguments are its arrays (SciPy's
                  interp(X, Y)), in the languages whose calls take any number, and its values go by name. `needs` the function's arguments that the
-                 method cannot do without though the function can (set_smoothing_factor's s). Of a method that answers an
+                 method cannot do without though the function can (set_smoothing_factor's s). `apart` its own optional
+                 arguments that mean another thing than the held ones of the same name, and fall to the function's default
+                 when they are not given (SparseLinearDML.effect_interval's alpha, a level, beside the lasso's that the
+                 object holds: lane w1422). Of a method that answers an
                  object (lane w785): every output the object holds replaces what is held (add_xi's nodes, values and
                  weights), and so does an own argument it holds (set_yi's yi); `drops` the held arguments it does not get
                  (a derivative has no data); `in_place` the reference changes the object itself and answers nothing
@@ -1403,8 +1414,12 @@ def object_kind(gen, by_name, row, available, at):
         if set(needs) - set(own.values()):
             gen.problem(at, "method %s: needs names arguments of its own: %s" % (m["name"], needs))
         always = set(required_names(f)) | set(needs)
+        apart = list(m.get("apart") or [])
+        if set(apart) - {n for n, target in own.items() if n == target and n in available} or set(apart) & always:
+            gen.problem(at, "method %s: apart names optional arguments of its own that the object holds too: %s" % (m["name"], apart))
         # (an own argument that is always given is no held one's stand-in: UnivariateSpline's x at a call is not its data's)
-        held = [n for n in takes if n in available and (n not in own.values() or own.get(n) == n and n not in always)]
+        held = [n for n in takes if n in available and (
+            n not in own.values() or own.get(n) == n and n not in always and n not in apart)]
         missing = [n for n in required_names(f) if n not in own.values() and n not in held]
         if missing:
             gen.problem(at, "method %s: %s requires %s" % (m["name"], f["name"], missing))
@@ -2533,6 +2548,8 @@ def check_array(gen, f, a, w, req):
                            "lies, core/function_call.mojo `_lent_finite`)")
         elif "gpu" not in (f.get("devices") or []):
             gen.problem(w, "device_read is for a function served on the gpu")
+    if "head_home" in a and (type(a["head_home"]) is not int or a["head_home"] < 0 or "device_read" not in a):
+        gen.problem(w, "head_home takes a count, of a device_read array whose settings the entry reads on the host: the copies a call")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
         # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only. (w408a) It may also
@@ -2744,6 +2761,8 @@ def check_output(gen, f, o, w, req, outs):
         # lane w7-core / w27-core: the entry writes the nested value's fields (and its "@nesting") into its own RESULT
         gen.problem(w, "entry_nested takes true, on a plain entry output of an entry_result function (a mapping keyed "
                        "by the data or a list of per-item values, written nested by the entry)")
+    if "host_record" in o and (o["host_record"] is not True or entry is not True):
+        gen.problem(w, "host_record takes true, on an entry output (a record the entry always answers in host memory)")
     for key in ("list", "sparse", "positions"):
         if key in o and o[key] is not True:
             gen.problem(w, "%s takes true" % key)

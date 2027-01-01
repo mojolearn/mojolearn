@@ -32,7 +32,8 @@ float64 (n, 2, n_levels) and the sets uint8 (n, n_classes, n_levels): rank-3 fie
   1 fit (SplitConformal*, ConformalizedQuantileRegressor)   2 conformalize / fit_conformalize
   3 predict_interval / predict_set                          4 predict
 The fitted attributes are export blocks by name (CONF_BLOCK_*): conformity_scores_, folds_, and the held estimators
-(estimator_, estimators_) as [family, C handle] int64 pairs (WIRING W-META-ATTR: the core answers a fitted copy the
+(estimator_, estimators_; residual_estimator_, the one of `ests_` that SplitConformalRegressor's normalized score
+keeps) as [family, C handle] int64 pairs (WIRING W-META-ATTR: the core answers a fitted copy the
 caller owns). The index walk exports none: a conformal state is not saved by the archive (its nested estimators are
 other states); set_params of a fitted one is refused by the carry, as the door's set_params rebuilt it unfitted.
 
@@ -52,7 +53,7 @@ gathers split across the host cores (`_take_rows`). Nothing per row in a serial 
 the folds, the levels, the three quantile models or a call's few values.
 """
 from std.memory.alloc import unsafe_alloc
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_MODEL, SEED_NONE_SPLITTER
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -118,7 +119,7 @@ from conformal.door_run import conf_levels_changed, conf_classes_ascending, conf
 from conformal.classify import CLASS_LAC, CLASS_RAPS, LAST_FALSE, LAST_TRUE, LAST_RANDOMIZED
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
-    CR_CHECK, CR_CODES, CR_PLACE, CHECK_CODES, CHECK_FINITE, LENT_IN0, LENT_OUT0,
+    CR_CHECK, CR_CODES, CR_LOG, CR_PLACE, CHECK_CODES, CHECK_FINITE, LENT_IN0, LENT_OUT0,
 )
 from conformal.model_answer import ConfNumbers, ModelAnswer
 from conformal.conformal_schema import (
@@ -152,6 +153,7 @@ comptime CONF_BLOCK_Q = MEMBER_BLOCK_FAMILY + 8
 comptime CONF_BLOCK_Q_RAND = MEMBER_BLOCK_FAMILY + 9
 comptime CONF_BLOCK_KS = MEMBER_BLOCK_FAMILY + 10
 comptime CONF_BLOCK_KEPT_LEVELS = MEMBER_BLOCK_FAMILY + 11
+comptime CONF_BLOCK_RESIDUAL = MEMBER_BLOCK_FAMILY + 12  # residual_estimator_ int64 [family, C handle]
 #: CONF_BLOCK_WORDS: [estimator_ mode, estimators_ mode, held estimators_ count, conformity_scores_ rows, cols,
 #: conformalized, the class draw's seed (its uint64 bits)]; a mode: 0 none, -1 a state this one owns (in the held
 #: block: estimator_ first, then estimators_), k + 1 the construction's copy k (estimator_), 1 the construction's
@@ -1051,17 +1053,137 @@ def _conformalize_estimator(s: _StatePtr, who: String) raises -> Int:
 
 
 def _score_kind(s: _StatePtr, who: String) raises:
-    """`scr_score_kind` (:181)."""
+    """`scr_score_kind` (:181), of the cross methods: they have no score that holds rows of its own back (MAPIE refuses it there too)."""
     if s[].score != 0:
-        raise Error("ValueError: " + who + ": conformity_score='residual_normalized' needs a scale per row; the"
-            + " wrapper takes 'absolute'. Use mojolearn.conformal.split_conformal_interval with sigma and"
-            + " sigma_conformalize for the normalized score")
+        raise Error("ValueError: " + who + ": conformity_score='residual_normalized' needs a scale per row, which a model of"
+            + " the residuals gives on rows held back for it: SplitConformalRegressor fits one; the cross methods take"
+            + " 'absolute'")
+
+
+#: the parts the conformalization rows are cut in for the normalized score: one is scored, the others fit the model of the residuals
+#: (a quarter, as scikit-learn's train_test_split leaves for its test rows by default)
+comptime _SCALE_PARTS = 4
+
+
+def _scales_told(call: _CallPtr, who: String, model: Int, x: MemberMatrix, there: Bool, mut steps: LentAnswers,
+                 mut home: List[Float64]) raises -> Int:
+    """The scale of each row of x, e to the power of what the model of the log residuals says: in `home` (the answer 0), or
+    (`there`) in device words of `steps`, at the answer."""
+    var told = _call(model, MEMBER_OP_PREDICT, x, there)
+    var logs = _out_vec(call, told, who, "the residual model's predictions")
+    var req = ConfReq(CR_LOG)
+    var at = _answers_at(req, there, logs.n, home, steps)
+    req.in0 = logs.address()
+    req.lent |= logs.lent(0)
+    req.n = logs.n
+    req.flag = 1
+    _run(call, req)
+    _ = len(logs.words)
+    _ = told.there()  # (its device words: read by the run above)
+    return req.out0 if at >= 0 else 0
+
+
+def _scr_normalized(s: _StatePtr, call: _CallPtr, who: String, mut xa: _In, x: MemberMatrix, lies: Bool, mut held: _Lent,
+                    residuals: List[Float64], mut scores: List[Float64], mut sorted: List[Float64]) raises:
+    """The normalized scores (conformity_score='residual_normalized') of the m rows `xa` (as the held model read them: `x`, in a
+    slot where `lies`), whose absolute residuals are given: a LinearRegression of the logs of the residuals on three quarters
+    of the rows, drawn by random_state, and the residuals of the last quarter over the scales it gives them. The
+    model is kept as the one of `estimators_`. Once per conformalize: a fit, a prediction and four requests on the column."""
+    var m = len(residuals)
+    if m < 2:
+        raise Error("ValueError: " + who + ": conformity_score='residual_normalized' needs at least two conformalization rows:"
+            + " one is scored, the others fit the model of the residuals")
+    var parts = min(_SCALE_PARTS, m)
+    var folds = List[Int32](length=m, fill=0)
+    var draw = ConfReq(CR_FOLDS)
+    draw.n = m
+    draw.k = parts
+    draw.seed = UInt64(s[].seed) if s[].seed_given else seed_of_none(SEED_NONE_MODEL, who)
+    draw.out0 = Int(folds.unsafe_ptr())
+    _run(call, draw)
+    var part_words = List[Float64](length=m, fill=0.0)
+    var pp = _F64Words(unsafe_from_address=Int(part_words.unsafe_ptr()))
+    fold_words(I32P(unsafe_from_address=Int(folds.unsafe_ptr())), m, pp)
+    var table = group_by_fold(pp, m, parts)
+    var scored = fold_rows(table, 0)
+    var fitting = complement_rows(pp, m, 0, len(scored))
+    _ = len(part_words)  # read through its address above
+    var logs = List[Float64](length=m, fill=0.0)
+    var req = ConfReq(CR_LOG)
+    req.in0 = Int(residuals.unsafe_ptr())
+    req.n = m
+    req.out0 = Int(logs.unsafe_ptr())
+    _run(call, req)
+    _ = len(residuals)
+    var ya = _In()  # (the logs, as an array of the call)
+    ya.data = Int(logs.unsafe_ptr())
+    ya.rows = m
+    ya.rank = 1
+    ya.dtype = MEMBER_F64
+    var scales = List[Float64]()
+    var model = _default_of(CONF_KIND_SCR)
+    try:
+        var there = lies and _model_reads(model, MEMBER_OP_FIT)
+        if not there:
+            _brought(xa, held)
+        var route = member_state_find(model)[].plan.route
+        var xt = List[UInt8]()
+        var xt_there = MemberLeft(MemberHandoff())
+        var x_fit = _fold_x(xa, x, there, route, fitting, xt, xt_there)
+        var yt = _take_rows(ya, fitting)
+        _fit(model, x_fit, _rows_view(yt, ya, len(fitting)))
+        _ = len(xt)
+        _ = len(yt)
+        _ = len(logs)
+        _ = xt_there.slot.given()
+        var xs = List[UInt8]()
+        var xs_there = MemberLeft(MemberHandoff())
+        var x_score = _fold_x(xa, x, there, route, scored, xs, xs_there)
+        var xs_home = List[Float32]()
+        if there and not _model_reads(model, MEMBER_OP_PREDICT):
+            xs_home = member_handoff_home(route, x_score)
+            x_score = member_words_view(xs_home, len(scored), max(xa.cols, 1))
+        var steps = LentAnswers(False)
+        _ = _scales_told(call, who, model, x_score, False, steps, scales)
+        _ = len(xs)
+        _ = len(xs_home)
+        _ = xs_there.slot.given()
+    except error:
+        member_state_free_made(model)
+        raise error^
+    var own: List[Int] = [model]
+    _replace_ests(s, own^, True)
+    _same(len(scales), len(scored), who, "the residual model's predictions", "the scored rows")
+    var ra = _In()
+    ra.data = Int(residuals.unsafe_ptr())
+    ra.rows = m
+    ra.rank = 1
+    ra.dtype = MEMBER_F64
+    var kept = _take_rows(ra, scored)
+    _ = len(residuals)
+    var n = len(scored)
+    var nothing = List[Float64](length=n, fill=0.0)
+    scores = List[Float64](length=n, fill=0.0)
+    sorted = List[Float64](length=n, fill=0.0)
+    var score = ConfReq(CR_SPLIT)  # (|r - 0| / scale)
+    score.in0 = Int(kept.unsafe_ptr())
+    score.in1 = Int(nothing.unsafe_ptr())
+    score.in2 = Int(scales.unsafe_ptr())
+    score.m = n
+    score.flag = 1
+    score.out1 = Int(scores.unsafe_ptr())
+    score.out2 = Int(sorted.unsafe_ptr())
+    _run(call, score)
+    _ = len(kept)
+    _ = len(nothing)
+    _ = len(scales)
 
 
 def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     """`scr_conformalize` (:190)."""
     var who = String("SplitConformalRegressor.conformalize")
-    _score_kind(s, who)
+    if s[].score != 0 and s[].seed_given and s[].seed < 0:
+        raise Error("ValueError: " + who + ": random_state must be None or a non-negative int")
     var levels = _levels(s, who)
     var est = _conformalize_estimator(s, who)
     var held = _Lent()
@@ -1076,7 +1198,6 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var x = _model_rows(xa, there, est, held)
     var told = _call_kw(est, MEMBER_OP_PREDICT, x, kw, there)
     var yhat = _out_vec(call, told, who, "the estimator's predictions")
-    _ = len(held.slots) + len(held.home)  # (read through the view above)
     _same(yhat.n, y.n, who, "the estimator's predictions", "y_conformalize")
     var m = y.n
     var scores = List[Float64](length=m, fill=0.0)
@@ -1089,6 +1210,13 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     req.out1 = Int(scores.unsafe_ptr())
     req.out2 = Int(sorted.unsafe_ptr())
     _run(call, req)
+    if s[].score != 0:
+        var residuals = List[Float64]()
+        swap(residuals, scores)
+        _scr_normalized(s, call, who, xa, x, there, held, residuals, scores, sorted)
+        m = len(scores)
+    else:
+        _replace_ests(s, List[Int](), False)  # (a model of the residuals that an earlier conformalize made)
     _ = len(y.words)
     _ = len(yhat.words)
     s[].scores = scores^
@@ -1097,6 +1225,7 @@ def _scr_conformalize(s: _StatePtr, call: _CallPtr) raises:
     s[].sorted = sorted^
     s[].kept_levels = levels^
     s[].conformalized = True
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     _ = told.there()  # (its device words: read by the run above)
 
 
@@ -1109,17 +1238,29 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
     var levels = _levels(s, who)
     _same_levels(s, levels, who, "conformalize")
     var est = _fitted(s, who)
+    if (s[].score != 0) != (len(s[].ests_) > 0):  # (set_params of a fitted one keeps what the other score made)
+        raise Error("ValueError: " + who + ": conformity_score changed after conformalize; call conformalize again")
+    var models: List[Int] = [est]
+    if s[].score != 0:
+        models.append(s[].ests_[0])  # (the model of the residuals: conformalize made it)
     var held = _Lent()
     var there = False
-    var x = _rows_of(call, who, [est], MEMBER_OP_PREDICT, held, there)
+    var x = _rows_of(call, who, models, MEMBER_OP_PREDICT, held, there)
     var pred = _call(est, MEMBER_OP_PREDICT, x, there)
-    _ = len(held.slots) + len(held.home)  # (read through the view above)
     var yhat = _out_vec(call, pred, who, "the estimator's predictions")
     var n = yhat.n
     var nl = len(levels)
     var out = List[Float64]()
     var answers = LentAnswers(there)
+    var steps = LentAnswers(there)
+    var scales = List[Float64]()
     var req = ConfReq(CR_SORTED_IV)
+    if s[].score != 0:
+        var at_scales = _scales_told(call, who, models[1], x, there, steps, scales)
+        req.in4 = at_scales if at_scales != 0 else Int(scales.unsafe_ptr())
+        req.lent = LENT_IN0 << 4 if at_scales != 0 else 0
+        req.flag = 1
+    _ = len(held.slots) + len(held.home)  # (read through the view above)
     var at = _answers_at(req, there, n * 2 * nl, out, answers)
     req.lent |= yhat.lent(3)
     req.in0 = Int(s[].sorted.unsafe_ptr())
@@ -1131,6 +1272,8 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
     req.clip = 1 if clip else 0
     _run(call, req)
     _ = len(yhat.words)
+    _ = len(scales)
+    _ = len(steps.made)
     _ = len(levels)
     _put(call, pred.field(String("y_pred")))
     _put_floats(call, String("y_pred_intervals"), at, out, answers, [n, 2, nl])
@@ -2171,6 +2314,12 @@ def _export(s: _StatePtr, call: _CallPtr) raises:
         if s[].est_ == 0:
             raise Error("AttributeError: '" + name + "' object has no attribute 'estimator_'")
         s[].pair = [Int64(member_state_find(s[].est_)[].family), Int64(s[].est_)]
+        call[].dst = MemberMatrix(Int(s[].pair.unsafe_ptr()), 1, 2, MEMBER_I64)
+        return
+    if block == CONF_BLOCK_RESIDUAL:
+        if s[].kind != CONF_KIND_SCR or len(s[].ests_) == 0:
+            raise Error("AttributeError: '" + name + "' object has no attribute 'residual_estimator_'")
+        s[].pair = [Int64(member_state_find(s[].ests_[0])[].family), Int64(s[].ests_[0])]
         call[].dst = MemberMatrix(Int(s[].pair.unsafe_ptr()), 1, 2, MEMBER_I64)
         return
     if block == CONF_BLOCK_ESTIMATORS:

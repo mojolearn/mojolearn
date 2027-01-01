@@ -9,7 +9,7 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
 
   autograd/model_blocks.mojo (block layers, BLOCK_FIRST .. BLOCK_LAST: each code defined here, by a delegated
                               module, or in the never-assigned BLOCK_UNUSED_FIRST .. BLOCK_UNUSED_LAST)
-    LAYER_* constants         the code itself; one constant per code, no gap, no value shared with model.mojo
+    LAYER_* constants         the code itself; one constant per code, no gap, no value shared with model_description.mojo
     block_shape               construct and shape: argument validation and the output shape
     block_param_sizes         parameter layout: the tensors of the flat params_ vector
     block_param_names         state_dict / load_state_dict / checkpoint names of those tensors
@@ -20,8 +20,8 @@ the check proves it still does (a literal code list there is how 42 to 46 went m
   delegated modules (DELEGATES below: autograd/nn_attention.mojo, nn_conv_blocks.mojo, ...): codes in
                               BLOCK_FIRST..BLOCK_LAST that a lane's own module defines and model_blocks' tables call
                               behind its admission function; the module's tables are checked like model_blocks'
-  autograd/model.mojo         core codes 1..20 (LAYER_*); parse_model_v2 (block_shape, block_param_sizes),
-                              model_init_params (block_init_bounds), _model_forward_v2 (block_forward), _absorbed_activation
+  autograd/model_description.mojo  core codes 1..20 (LAYER_*); parse_model_v2 (block_shape, block_param_sizes)
+  autograd/model.mojo         model_init_params (block_init_bounds), _model_forward_v2 (block_forward), _absorbed_activation
                               (block_reads):
                               generic over block codes
   autograd/model_checkpoint.mojo  checkpoint save and load names: generic (block_param_sizes, block_param_names)
@@ -59,6 +59,7 @@ SRC = ROOT / SRC_DIR
 SOURCE = SRC / "autograd/model_blocks.mojo"
 BLOCKS = "autograd/model_blocks.mojo"
 MODEL = "autograd/model.mojo"
+DESCRIPTION = "autograd/model_description.mojo"  # lane w1421: the codes and the parser, out of MODEL
 CHECKPOINT = "autograd/model_checkpoint.mojo"
 IMPORT = "autograd/weight_import.mojo"
 PYMODEL = "autograd/sequential_layers_result.mojo"
@@ -67,7 +68,7 @@ TABLES = ("block_param_sizes", "block_param_names", "block_init_bounds", "block_
 NAMED = ("block_shape", "block_forward")
 #: (file, function, the calls it must make): the generic consumers of the block tables
 GENERIC = (
-    (MODEL, "parse_model_v2", ("is_block(", "block_shape(", "block_param_sizes(")),
+    (DESCRIPTION, "parse_model_v2", ("is_block(", "block_shape(", "block_param_sizes(")),
     (MODEL, "model_init_params", ("is_block(", "block_init_bounds(")),
     (MODEL, "_model_forward_v2", ("is_block(", "block_forward(")),
     (MODEL, "_absorbed_activation", ("is_block(", "block_reads(")),
@@ -461,26 +462,26 @@ def check_files(read):
     """The disagreements across every place of the module docstring. READ(relative path) -> text or None."""
     problems = []
     texts = {}
-    for rel in (BLOCKS, MODEL, CHECKPOINT, IMPORT, PYMODEL, SCHEMA):
+    for rel in (BLOCKS, MODEL, DESCRIPTION, CHECKPOINT, IMPORT, PYMODEL, SCHEMA):
         texts[rel] = read(rel)
         if texts[rel] is None:
             problems.append(f"{rel}: missing")
-    if texts[BLOCKS] is None or texts[MODEL] is None or texts[PYMODEL] is None:
+    if any(texts[rel] is None for rel in (BLOCKS, MODEL, DESCRIPTION, PYMODEL)):
         return problems, {}
     block_problems, table = check_text(texts[BLOCKS], delegated_values(read))
     problems += [f"{BLOCKS}: {p}" for p in block_problems]
-    bvals, mvals = constants(texts[BLOCKS]), constants(texts[MODEL])
+    bvals, mvals = constants(texts[BLOCKS]), constants(texts[DESCRIPTION])
     first, last = bvals.get("BLOCK_FIRST"), bvals.get("BLOCK_LAST")
     codes = {}
-    for rel, vals in ((MODEL, mvals), (BLOCKS, bvals)):
+    for rel, vals in ((DESCRIPTION, mvals), (BLOCKS, bvals)):
         for name, v in vals.items():
             if not name.startswith("LAYER_"):
                 continue
             if v in codes and codes[v] != name:
                 problems.append(f"{rel}: {name} = {v} is also {codes[v]}")
             codes[v] = name
-            if rel == MODEL and first is not None and v >= first:
-                problems.append(f"{MODEL}: core {name} = {v} lies in the block range {first}..{last}")
+            if rel == DESCRIPTION and first is not None and v >= first:
+                problems.append(f"{DESCRIPTION}: core {name} = {v} lies in the block range {first}..{last}")
     for rel, admit, tables in DELEGATES:
         dtext = read(rel)
         if dtext is None:

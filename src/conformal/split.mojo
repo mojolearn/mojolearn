@@ -14,7 +14,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import dw, dv
 from conformal.common import F64P, tasks_for, sorted_words_into, order_stat, rank_at_least
-from conformal.words import cw_score, cw_bound
+from conformal.words import cw_score, cw_bound, cw_log_residual, cw_scale_of
 
 comptime SCORE_ABSOLUTE = 0
 comptime SCORE_NORMALIZED = 1
@@ -42,6 +42,19 @@ def split_scores(y: F64P, yhat: F64P, sigma: F64P, m: Int, normalized: Bool, dst
     def body(unit: Int) {imm chunk, imm m, imm y, imm yhat, imm sigma, imm normalized, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
             dst[unsafe_offset=i] = score_body(y[unsafe_offset=i], yhat[unsafe_offset=i], sigma[unsafe_offset=i] if normalized else 1.0, normalized)
+
+    host_parallelize(body, units)
+
+
+def residual_logs(given: F64P, n: Int, back: Bool, dst: F64P):
+    """The logs of n residuals, or (`back`) the scales of n such logs, into `dst` (row-independent, across the cores)."""
+    var units = tasks_for(n, 32 * n)
+    var chunk = host_predict_chunk(n, units)
+
+    def body(unit: Int) {imm chunk, imm n, imm given, imm back, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            var w = dw(given[unsafe_offset=i])
+            dst[unsafe_offset=i] = dv(cw_scale_of(w) if back else cw_log_residual(w))
 
     host_parallelize(body, units)
 

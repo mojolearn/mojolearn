@@ -37,7 +37,7 @@ diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
 index 753df14b13..f3caaf178d 100644
 --- a/x_decomp/host.mojo
 +++ b/x_decomp/host.mojo
-@@ -811,6 +811,8 @@ struct HostExec(Exec):
+@@ -933,6 +933,8 @@ struct HostExec(Exec):
      def geqrf(a: F32Ptr, tau: F32Ptr, m: Int, n: Int) raises:
          """The sliced order's host replay (x_decomp/qr_sliced_host.mojo)."""
          qs_geqrf_host(a, tau, m, n)
@@ -46,12 +46,11 @@ index 753df14b13..f3caaf178d 100644
  
      @staticmethod
      def orgqr(h: F32Ptr, tau: F32Ptr, q: F32Ptr, m: Int, n: Int, kk: Int, qc: Int) raises:
-@@ -822,6 +824,8 @@ struct HostExec(Exec):
-         var ps = F32Ptr(unsafe_from_address=Int(s.unsafe_ptr()))
-         for u in range(n):
-             steps.unsafe_store(u, als_cg_row(c, y, yty, x, ps, u, m, f, reg, cg))
+@@ -947,5 +949,7 @@ struct HostExec(Exec):
+         def row(u: Int) {imm c, imm y, imm yty, imm x, imm steps, imm ps, imm none, imm m, imm f, imm reg, imm cg}:
+             steps.unsafe_store(u, als_cg_row[ALS_STORED](c, y, yty, x, ps, none, none, u, u, m, f, reg, Float32(0), cg))
 +            # SABOTAGE (end to end, p2b): the host CG row's first factor moves by one ulp
 +            x.unsafe_store(u * f, x.unsafe_load(u * f) * Float32(1.00000012))
+
+         xd_parallel(row, n, 2 * n * f * (m + f) * (cg + 1))  # (each row writes its own row of x and its own scratch)
          _ = s^
- 
-     @staticmethod

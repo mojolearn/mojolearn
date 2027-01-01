@@ -12,7 +12,7 @@ from moo.direction_cells import (
 )
 from moo.evolve_cells import moo_draw, moo_eval, moo_seed, moo_side, moo_vary
 from moo.indicator_cells import moo_astray, moo_ends, moo_gap, moo_near_pull, moo_nearest, moo_spread, moo_spread_pull
-from moo.prefer_cells import moo_aim, moo_clear_one, moo_prefer, moo_preferred, moo_width
+from moo.prefer_cells import moo_aim, moo_clear_one, moo_end_point, moo_prefer, moo_preferred, moo_width
 from moo.scalar_body import moo_scalar, moo_scalar_pull
 from moo.sort_cells import (
     moo_broken, moo_crowd, moo_crowd_ends, moo_crowd_pull, moo_fold, moo_folded, moo_gather, moo_mask, moo_place, moo_rank, moo_take, moo_tallied,
@@ -26,7 +26,7 @@ from moo.words import (
     MC_MASK, MC_MOST, MC_NEAREST, MC_NEAR_PULL, MC_NEIGHBOURS, MC_PLACE, MC_PLANE, MC_RANK, MC_REPLACE, MC_SCALAR, MC_SCALAR_PULL, MC_SEED,
     MC_SLAB, MC_SPREAD, MC_SPREAD_PULL, MC_TAKE, MC_TALLIED, MC_TALLY, MC_TURN, MC_VARY, MS_LEN, MS_RANK,
     MC_AIM, MC_APART, MC_CLEAR, MC_DENSITY, MC_DRAW, MC_FREE, MC_LEAST_SO_FAR, MC_MARK, MC_NEARER, MC_ORDER, MC_PREFER, MC_PREFERRED, MC_RAW,
-    MC_SIDE, MC_STRENGTH, MC_THIN, MC_THINNED, MC_TURNS, MC_TURN_SIZE, MC_WIDTH,
+    MC_END_POINT, MC_SIDE, MC_STRENGTH, MC_THIN, MC_THINNED, MC_TURNS, MC_TURN_SIZE, MC_WIDTH,
 )
 
 
@@ -150,7 +150,7 @@ struct MooBody(WordBody):
         elif CELL == MC_RAW:
             moo_raw(u, a, words)
         elif CELL == MC_APART:
-            moo_apart(u, a, words)
+            moo_apart[KIND == 1](u, a, words)
         elif CELL == MC_NEARER:
             moo_nearer(u, a, words)
         elif CELL == MC_DENSITY:
@@ -164,7 +164,9 @@ struct MooBody(WordBody):
         elif CELL == MC_WIDTH:
             moo_width(u, a, words)
         elif CELL == MC_AIM:
-            moo_aim(u, a, words)
+            moo_aim[KIND == 1](u, a, words)
+        elif CELL == MC_END_POINT:
+            moo_end_point(u, a, words)
         elif CELL == MC_PREFER:
             moo_prefer(u, a, words)
         elif CELL == MC_CLEAR:

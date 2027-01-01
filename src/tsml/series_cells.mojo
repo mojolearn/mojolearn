@@ -14,7 +14,7 @@ from formats.sparse_make_body import sort_key
 from randstreams.stream import rs_stream, rs_u32_at, rs_unit
 from tsml.words import (
     TK_KM_COPY, TK_KM_DRAW, TK_KM_LENGTH, TK_KM_NEAREST, TK_KM_SPREAD, TK_KN_NEAR, TK_KN_VOTE, TK_LB_CODE, TK_LB_KEY, TK_SC_APPLY,
-    TK_SC_RESIZE, TK_SC_STATS,
+    TK_SC_PAIR, TK_SC_PART, TK_SC_RESIZE, TK_SC_STATS,
 )
 
 #: what makes an int32 label a number that is not below 0
@@ -52,14 +52,14 @@ def series_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
         u.store(q.a4 + 2 * t, from_)
         u.store(q.a4 + 2 * t + 1, D64_ONE if deq(spread, D64_ZERO) else spread)
     elif KIND == TK_SC_APPLY:  # number t of the set at a0, (.., a1, a2), lengths at int a3, its two numbers at a4: (x - first) / second,
-        # times the word at a5 and plus the one after it; to a6. Padding stays NaN
+        # times the word at a5 and plus the one after it; to a6. Padding stays NaN. Bit 1: a coordinate's two numbers are all series'
         var each = q.a1 * q.a2
         var series = t // each
         var cell = t - series * each
         if cell >= Int(i.load(q.a3 + series)) * q.a2:
             u.store(q.a6 + t, D64_NAN)
             return
-        var own = q.a4 + 2 * (series * q.a2 + cell % q.a2)
+        var own = q.a4 + 2 * ((0 if BITS == 1 else series * q.a2) + cell % q.a2)
         var z = ddiv(dsub(u.load(q.a0 + t), u.load(own)), u.load(own + 1))
         u.store(q.a6 + t, dadd(dmul(z, u.load(q.a5)), u.load(q.a5 + 1)))
     elif KIND == TK_SC_RESIZE:  # number t of the answer, (.., a4, a2), at a5, of the set at a0, (.., a1, a2), lengths at int a3
@@ -77,6 +77,42 @@ def series_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
         var a = u.load(x + low * q.a2)
         var b = u.load(x + min(low + 1, m - 1) * q.a2)
         u.store(q.a5 + t, dadd(a, dmul(dsub(b, a), dsub(place, dfrom_int(low)))))
+    elif KIND == TK_SC_PART:  # coordinate t // a5 of series t % a5 of the set at a0, (.., a1, a2), lengths at int a3; to a4 + t: its sum
+        # (bits 1: its squares about the word a6 + 2 (t // a5); 2: its greatest; 3: the greatest of its numbers negated; 4: its times)
+        var k = t // q.a5
+        var series = t - k * q.a5
+        var m = Int(i.load(q.a3 + series))
+        comptime if BITS == 4:
+            u.store(q.a4 + t, dfrom_int(m))
+        else:
+            var x = q.a0 + series * q.a1 * q.a2 + k
+            var part = D64_NEG_INF if BITS >= 2 else D64_ZERO
+            for j in range(m):  # the series' times
+                var v = u.load(x + j * q.a2)
+                comptime if BITS == 0:
+                    part = dadd(part, v)
+                elif BITS == 1:
+                    var gap = dsub(v, u.load(q.a6 + 2 * k))
+                    part = dadd(part, dmul(gap, gap))
+                elif BITS == 2:
+                    part = dmax(part, v)
+                else:
+                    part = dmax(part, dsub(D64_ZERO, v))
+            u.store(q.a4 + t, part)
+    elif KIND == TK_SC_PAIR:  # coordinate t's two numbers at a2 + 2 t: the sum at a0 + t over the count at a1 to the first (bits 1: the
+        # root of the squares at a0 + t over the count to the second; 2: both, its least, negated at a0 + t, and how far its greatest,
+        # at a1 + t, is from it); a spread of 0 is answered 1
+        comptime if BITS == 0:
+            u.store(q.a2 + 2 * t, ddiv(u.load(q.a0 + t), u.load(q.a1)))
+        else:
+            var spread = D64_ZERO
+            comptime if BITS == 1:
+                spread = dsqrt(ddiv(u.load(q.a0 + t), u.load(q.a1)))
+            else:
+                var least = dsub(D64_ZERO, u.load(q.a0 + t))
+                u.store(q.a2 + 2 * t, least)
+                spread = dsub(u.load(q.a1 + t), least)
+            u.store(q.a2 + 2 * t + 1, D64_ONE if deq(spread, D64_ZERO) else spread)
     elif KIND == TK_KN_NEAR:  # row t of the distances at a0, a1 numbers: the a2 least, in order, to a3; their places to int a4
         var row = q.a0 + t * q.a1
         var last = D64_NEG_INF

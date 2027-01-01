@@ -213,6 +213,8 @@ jobs:
               --part command-line=out/command-line/mojolearn \
               --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES" \
               --macos-floor "$(python3 tools/ops/macos_floor.py --metal-minimum)"
+          # the wheel's size table (a listing, seconds), uploaded beside the wheel: a report, it never fails the build
+          pixi run -e default python3 tools/ops/wheel_sizes.py out/wheel/*.whl --out out/wheel/wheel-sizes || echo "wheel sizes: not listed"
           pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json --require command-line
       # the libraries as one directory (units.json merged, the keys beside each library): what the release's Apple
       # column takes as --macos-libs (tools/release_capi.py smoke-macos; lane changed-only)

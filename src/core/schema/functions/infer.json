@@ -68,7 +68,7 @@
         {"name": "subsample_size", "type": "number", "integral_only": true, "default": null, "none": 0, "pack": {"int": 143}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer.Model: subsample_size must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer.Model: subsample_size must be an int or None, got float", "TypeError: mojolearn.infer.Model: subsample_size must be an int or None, got bool", "TypeError: mojolearn.infer.Model: subsample_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The rows a step reads, which the program's inputs hold."},
         "device"],
       "outputs": [
-        {"name": "model", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The model as one array."}
+        {"name": "model", "kind": "data", "entry": true, "host_record": true, "dtype": "I32", "shape": "[...]", "doc": "The model as one array."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its functions are saved mojolearn.ops programs, which a plain function case has no way to make: the verify tests of verify_lanes.d/infer_w1298.json capture, save and pass them."}
     },
@@ -96,7 +96,7 @@
       "doc": "The mean-field guide, what AutoNormal(model) holds, one array made on the host: each unconstrained number of the sites is normal with its own mean and deviation, independent of the others, and the sites are its image in their supports. Its parameters are the means, then the deviations. Returns guide. Differences from NumPyro: init_loc is where it starts, not a function (its init_to_uniform draws the start), and every site's numbers stand in one vector.",
       "signature": ["model", "*", "init_loc", "init_scale", "device"], "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 0}],
       "arrays": ["model", "init_loc"], "params": ["init_scale", "device"],
-      "outputs": [{"name": "guide", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The guide as one array."}],
+      "outputs": [{"name": "guide", "kind": "data", "entry": true, "host_record": true, "dtype": "I32", "shape": "[...]", "doc": "The guide as one array."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
     },
     {
@@ -350,7 +350,7 @@
     },
     {
       "name": "SVI", "signature": ["model", "guide", "optim", "loss", "*", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "device"],
-      "doc": "Stochastic variational inference, numpyro.infer's SVI(model, guide, optim, loss): fits the guide to the model's posterior by the gradient of a bound on the log evidence. run(rng_key, num_steps, args) trains and answers the parameters, the state and the losses; init, update, evaluate and get_params are its parts, for a loop of your own. args is the model's data as one array, one input behind another; in Python run, update and evaluate take the inputs one by one too, run(rng_key, num_steps, x, y), and their options by name. optim and loss are words, and their numbers arguments: SVI(model, guide, 'Adam', 'Trace_ELBO', step_size=0.02, num_particles=8). Example: params, state, losses = SVI(model, AutoNormal(model), step_size=0.02).run(0, 300, y).",
+      "doc": "Stochastic variational inference, numpyro.infer's SVI(model, guide, optim, loss): fits the guide to the model's posterior by the gradient of a bound on the log evidence. run(rng_key, num_steps, args) trains and answers the parameters, the state and the losses; init, update, evaluate and get_params are its parts, for a loop of your own. args is the model's data as one array, one input behind another; in Python run, update and evaluate take the inputs one by one too, run(rng_key, num_steps, x, y), and their options by name. optim and loss are words, and their numbers arguments: SVI(model, guide, 'Adam', 'Trace_ELBO', step_size=0.02, num_particles=8). The model and the guide are read on the host, and init forms the first state there, which goes up once; from then on the state, the data, the losses and the parameters stay on the device. Example: params, state, losses = SVI(model, AutoNormal(model), step_size=0.02).run(0, 300, y).",
       "methods": [
         {"name": "run", "function": "svi_run", "signature": ["rng_key", "num_steps", "args", "progress_bar", "stable_update", "forward_mode_differentiation", "init_state", "init_params"], "names": {"init_state": "svi_state"}, "python_args": "args"},
         {"name": "init", "function": "svi_init", "signature": ["rng_key"]},

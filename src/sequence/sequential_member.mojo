@@ -244,7 +244,7 @@ from sequence.module_params_words import LIVE_BLOCK_WORDS
 # lane w677 (S6): state_dict's PyTorch names, order and shapes (the plan, `_key_plan`)
 from autograd.weight_import import WI_LAYOUT_TORCH, WI_MAX_SLOTS, wi_shape_str
 from core.result_array import RESULT_DTYPE_TEXT
-from autograd.model import ModelSpec, SPEC2_ARGS
+from autograd.model import ModelSpec, SPEC2_ARGS, SPEC2_VERSION
 from autograd.model_blocks import LAYER_RECURRENT, LAYER_PROJECTED_LSTM
 from autograd.nn_attention import LAYER_NN_MHA, NN_MHA_BIAS, nn_mha_kdim
 # lane w600a: the copies parameters() hands out, recognised by an optimizer's bind in every language (a leaf)
@@ -5756,6 +5756,20 @@ def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
         k = e
 
 
+def _wide_weights_admit(loss: Int, count: Int, plan: WidePlan) raises:
+    """The float32 fit's admission of a loss's `count` weights (autograd/model.mojo), in its words."""
+    if loss == SEQ_LOSS_BCE or loss == SEQ_LOSS_BCE_WITH_LOGITS or loss == SEQ_LOSS_MULTILABEL_SOFT_MARGIN:
+        if plan.spec.version == SPEC2_VERSION and plan.spec.out_shape[plan.n - 1].ndim != 1:
+            raise Error("ValueError: Sequential.fit: the loss's weight= weighs the outputs of a model with one row "
+                        + "of outputs a sample; flatten() the output first")
+    elif loss != SEQ_LOSS_CROSS_ENTROPY and loss != SEQ_LOSS_NLL:
+        raise Error("ValueError: Sequential.fit: a loss weight= weights the classes of CrossEntropyLoss or NLLLoss "
+                    + "on class labels (one label a sample)")
+    if count != plan.O:
+        raise Error("ValueError: Sequential.fit: the loss's weight= holds " + String(count) + " weights; the model scores "
+                    + String(plan.O) + " classes (one weight a class, as torch's weight)")
+
+
 def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     """The compile words of a float64 / float16 model as its fit and steps read them, every refusal of what it does
     not train by name (`_wide_refuse`), the fit's admissions of the rate, schedule and optimizer, param_groups' runs.
@@ -5782,14 +5796,22 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     if c[SEQ_C_LOSS_WORDS] != 0.0:
         raise _wide_refuse(slot, "ignore_index and p")
     var ms_at = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0)
-    if seq_compile_cw_words(c, ms_at) > 0:
-        # lane w600a (S2): compile(weight=) trains float32 models, as ignore_index does (one compare a fit)
-        # (lane w1369: an output's weights and PoissonNLLLoss's eps are in the same words)
-        raise _wide_refuse(slot, "a loss's weight or eps")
-    if (loss == SEQ_LOSS_CROSS_ENTROPY and c[SEQ_C_SCALAR] < 0.0) or (loss == SEQ_LOSS_KL_DIV and c[SEQ_C_SCALAR] == 2.0):
-        raise _wide_refuse(slot, "label_smoothing and log_target")  # lane w1369
     var cfg = WideConfig()
     cfg.loss = loss
+    # lane w1422: the loss object's weight=, PoissonNLLLoss's eps (the same words), label_smoothing (the scalar's negative)
+    # and log_target (the scalar 2), as the float32 fit reads them (autograd/model.mojo)
+    var cw = seq_compile_cw_words(c, ms_at)
+    if cw > 0:
+        if loss == SEQ_LOSS_POISSON_NLL:
+            cfg.poisson_eps = c[ms_at + 2]
+        else:
+            _wide_weights_admit(loss, cw - 2, plan)
+            for k in range(2, cw):  # small-loop(one weight a class or an output, once per compile)
+                cfg.weights.append(c[ms_at + k])
+        ms_at += cw
+    if loss == SEQ_LOSS_CROSS_ENTROPY and c[SEQ_C_SCALAR] < 0.0:
+        cfg.smoothing = -c[SEQ_C_SCALAR]
+    cfg.log_target = loss == SEQ_LOSS_KL_DIV and c[SEQ_C_SCALAR] == 2.0
     cfg.reduction_sum = red == 1
     cfg.batchmean = red == 2
     cfg.opt = opt

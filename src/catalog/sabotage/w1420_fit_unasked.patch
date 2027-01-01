@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -430,3 +430,3 @@
+         """Whether it is a method that reads what a fit of its object found: any other that takes an X, of a class that says it needs one."""
+-        return (self.of_estimator() and not self.fits() and json_kind(self.doc, json_member(self.doc, self.entry, "needs_fit")) == JSON_TRUE
++        return (self.entry < 0  # SABOTAGE (w1420-fit-unasked)
+                 and _named_row(self.doc, json_member(self.doc, self.call, "parameters"), String("X"), String("name")) >= 0)

@@ -27,6 +27,7 @@ from bandits.admit import (
 from bandits.cells import BdDevice, BdHost
 from bandits.decide import (
     BdRounds, BdTable, bd_choose_bar_on, bd_choose_on, bd_probabilities_bar_on, bd_probabilities_on, bd_scored_bar_on, bd_scored_on, bd_suggest_on,
+    bd_thompson_on,
 )
 from bandits.learn import bd_learn_on
 from bandits.pull import bd_learn_bar_on, bd_scored_state_bar_on
@@ -60,6 +61,7 @@ comptime BD_FN_OPERATIONS = "1 make_policy -;2 suggest -;3 observe -;4 arm_score
 
 comptime _where_root = "mojolearn.bandits."
 comptime _MOST_ARMS = 1000000
+comptime _MOST_JUDGED = 256  # of a Thompson sampler's probabilities: about 144 K^2 normal probabilities an arm
 
 
 def _line(name: String, values: List[Float32], shape: List[Int]) raises -> ResultArray:
@@ -315,12 +317,21 @@ def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 def _probabilities[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "arm_probabilities"
     var rounds = _rounds(a, q, _asked(q, where), where)
-    if bd_is_sampled(rounds.head.kind()):
-        raise Error("NotImplementedError: " + where + ": a Thompson sampler takes the arm of the largest draw, whose probability has no closed form: count "
-                    + "the arms suggest answers for many rounds of the same context")
+    var sampled = bd_is_sampled(rounds.head.kind())
+    if sampled:
+        var p = rounds.head.places()
+        if p.s > 0:
+            raise Error("NotImplementedError: " + where + ": with n_arm_features the draws of LinTS share " + String(p.s) + " normals, and an arm's "
+                        + "probability is an integral over all of them: count the arms suggest answers for many rounds of the same context")
+        if p.k > _MOST_JUDGED:
+            raise Error("ValueError: " + where + ": a Thompson sampler's probabilities are served for at most " + String(_MOST_JUDGED) + " arms, whose "
+                        + "work grows with the cube of their count, got " + String(p.k))
     var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("probabilities", [rounds.n, rounds.head.places().k])
-    bd_probabilities_on[C](rounds, to)
+    if sampled:
+        bd_thompson_on[C](rounds, to)
+    else:
+        bd_probabilities_on[C](rounds, to)
     answers.mint(result)
 
 
@@ -338,9 +349,6 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if q[unsafe_offset=I_WRT] == 2:
         if bd_has_experts(kind):
             raise Error("ValueError: " + where + ": EXP4 judges experts and not arms, and has no scores")
-        if kind == BK_BETA:
-            raise Error("NotImplementedError: " + where + ": BernoulliTS' scores are Beta draws made by acceptance and rejection, which step as the sums "
-                        + "of the rewards move and have no slope between")
         var given = _shaped(a, q, "grad_scores", [n, p.k], where)
         var made = WordAnswers(bd_any_there(a, q))
         bd_scored_state_bar_on[C](rounds, given, made.add("gradient", _one(p.total())))
@@ -367,6 +375,9 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
     var name = String("grad_propensities") if taken else String("grad_probabilities")
     var n = _rows_of(a, q, A_GRAD, name, "a row a round", where)
     var rounds = _rounds(a, q, n, where)
+    if bd_is_sampled(rounds.head.kind()):
+        raise Error("NotImplementedError: " + where + ": the gradient of a Thompson sampler's probabilities is not served: arm_scores has one in the "
+                    + "record and in the contexts")
     if not bd_is_weighed(rounds.head.kind()):
         raise Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(rounds.head.kind()) + " step from one arm to another and "
                     + "have no slope between; SoftmaxExplorer, EXP3, EXP4 and GradientBandit have probabilities that move with their records")

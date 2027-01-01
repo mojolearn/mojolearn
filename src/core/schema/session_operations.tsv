@@ -1,20 +1,30 @@
-# THE SHAPES OF A SESSION'S OWN OPERATIONS (matmul, relu): what their schema rows do not say, for the catalog's entry of ops.Session and so for
+# THE SHAPES OF A SESSION'S OWN OPERATIONS (matmul, conv2d): what their schema rows do not say, for the catalog's entry of ops.Session and so for
 # catalog.validate (tools/ops/gen_catalog.py `read_session_operations`). A line: method, code, arrays, answer (a tab between).
 #   code    the operation's number in a captured program (src/autograd/program_tools.mojo `program_op_name`), or its numbers, a comma between: that of
-#           any shape first, then that of a matrix. Which of its arrays a gradient reaches is not said here: it is read from
-#           src/autograd/op_facts.mojo `op_gradient`, by the first
+#           any shape first, then that of a matrix. A method that is recorded as several operations (roll, one_hot) has the number of the one that
+#           takes its tensor. Which of its arrays a gradient reaches is not said here: it is read from src/autograd/op_facts.mojo `op_gradient`, by
+#           the first
 #   arrays  its tensors IN THE ORDER OF THE OPERATION'S OPERANDS, which need not be that of the arguments, ";" between: name=shape, "*" for any
-#           shape. "-name": one that takes no gradient whatever the operation's number says (a weight, with which another number is recorded)
-#   answer  its answer's shape in the arrays' symbols, or a rule of src/catalog/answer_shapes.mojo
-# An operation with no line here is known by its arguments alone, and validate says that its answer's shape is not known.
+#           shape; "-" for no tensor at all. A mark before the name says what the operation's number can not: "-name", one that takes no gradient
+#           (a weight, with which another number is recorded); "~name", one that is read as a constant, where a backward ends without a refusal
+#           (the lengths of sequences, running statistics); "+name", one that a gradient reaches
+#   answer  its answer's shape in the arrays' symbols, a rule of src/catalog/answer_shapes.mojo, or "shape_of:index", the shape of that argument;
+#           behind ";" the further answers, each name=shape. "-": the shapes of the arrays alone are said
+# The words of a shape (conv:l:k:0:1, [*c], =groups) are src/catalog/call_numbers.mojo's and gen_catalog.py SHAPE_WORDS'. Each line is what the operation's
+# own admission holds: src/autograd/session_op_admit.mojo, session_ops_*.mojo, tensor_ops.mojo, ops_api.mojo, and the files those name.
+# An operation with no line here is known by its arguments alone, and validate says that its answer's shape is not known:
+#   split                       its answer is a list of tensors, as many as it is asked for
+#   scan, checkpoint, custom, function, run    the answer is that of the program or the function they are given
 # ---- elementwise
 add	2	input=*;other=*	broadcast
 sub	3	input=*;other=*	broadcast
 mul	4	input=*;other=*	broadcast
 div	5	input=*;other=*	broadcast
+pow	65	input=*;exponent=*	broadcast
 minimum	66	input=*;other=*	broadcast
 maximum	67	input=*;other=*	broadcast
 where	68	condition=*;input=*;other=*	broadcast
+masked_fill	68	mask=*;input=*	broadcast
 eq	69	input=*;other=*	broadcast
 not_equal	69	input=*;other=*	broadcast
 greater	69	input=*;other=*	broadcast
@@ -23,6 +33,7 @@ less	69	input=*;other=*	broadcast
 less_equal	69	input=*;other=*	broadcast
 logical_and	70	input=*;other=*	broadcast
 logical_or	70	input=*;other=*	broadcast
+logical_xor	69	input=*;other=*	broadcast
 logical_not	70	input=*	same
 relu	6	input=*	same
 sigmoid	7	input=*	same
@@ -43,7 +54,7 @@ leaky_relu	52	input=*	same
 elu	53	input=*	same
 hardsigmoid	54	input=*	same
 hardswish	55	input=*	same
-clamp	56	input=*	same
+clamp	56	input=*	broadcast
 abs	57	input=*	same
 floor	58	input=*	same
 ceil	59	input=*	same
@@ -52,6 +63,7 @@ sin	61	input=*	same
 cos	62	input=*	same
 sign	63	input=*	same
 mish	164	input=*	same
+prelu	163	input=*;weight=*	same
 lgamma	240	input=*	same
 digamma	241	input=*	same
 detach	29	input=*	same
@@ -60,30 +72,151 @@ dropout	21	input=*	same
 softmax	42,17	input=*	same
 log_softmax	43,18	input=*	same
 cumsum	75	input=*	same
+cumprod	4	input=*	same
+cummax	67	input=*	same
+cummin	66	input=*	same
+flip	189	input=*	same
+roll	39	input=*	same
+tril	68	+input=[...,r,c]	same
+triu	68	+input=[...,r,c]	same
+sort	182	input=*	same;indices=same
+argsort	181	input=*	same
 # ---- products
 matmul	38,1	input=*;other=*	matmul
-linear	19	input=[...,i];weight=[o,i];bias=[o]	[...,o]
+linear	19	input=[...,i];weight=[o,i];bias=[*o]	weighted
 outer	4	input=*;vec2=*	outer
+einsum	38	operands=*	einsum
+small_mlp	88	input=[*t];weight1=[h,i];bias1=[*h];weight2=[o,h];bias2=[*o]	[t / i,o]
+conv_linear	91	input=[*t];weight=[o,i];bias=[*o]	[t / i,o]
+# ---- convolutions
+conv1d	130	input=[n,c,l];weight=[o,c / =groups,k];bias=[*o]	[n,multiple:o:=groups,conv:l:k:0:1]
+conv2d	44,131	input=[n,c,h,w];weight=[o,c / =groups,p,q];bias=[*o]	[n,multiple:o:=groups,conv:h:p:0:2,conv:w:q:1:2]
+conv3d	132	input=[n,c,d,h,w];weight=[o,c / =groups,p,q,r];bias=[*o]	[n,multiple:o:=groups,conv:d:p:0:3,conv:h:q:1:3,conv:w:r:2:3]
+conv_transpose1d	133	input=[n,c,l];weight=[multiple:c:=groups,o,k];bias=[*o * =groups]	[n,o * =groups,deconv:l:k:0:1]
+conv_transpose2d	134	input=[n,c,h,w];weight=[multiple:c:=groups,o,p,q];bias=[*o * =groups]	[n,o * =groups,deconv:h:p:0:2,deconv:w:q:1:2]
+conv_transpose3d	135	input=[n,c,d,h,w];weight=[multiple:c:=groups,o,p,q,r];bias=[*o * =groups]	[n,o * =groups,deconv:d:p:0:3,deconv:h:q:1:3,deconv:w:r:2:3]
+conv_block	90	input=[n,c,h,w];weight=[o,c,k,k];bias=[*o]	[n,o,conv:h:k:0:2 // =pool_size,conv:w:k:1:2 // =pool_size] or [n,o,conv:h:k:0:2,conv:w:k:1:2]
+# ---- pools and resampling
+max_pool1d	140	input=[n,c,l]	[n,c,pool:l:0:1];indices=[n,c,pool:l:0:1]
+max_pool2d	45,142	input=[n,c,h,w]	[n,c,pool:h:0:2,pool:w:1:2];indices=[n,c,pool:h:0:2,pool:w:1:2]
+max_pool3d	144	input=[n,c,d,h,w]	[n,c,pool:d:0:3,pool:h:1:3,pool:w:2:3];indices=[n,c,pool:d:0:3,pool:h:1:3,pool:w:2:3]
+avg_pool1d	141	input=[n,c,l]	[n,c,pool:l:0:1]
+avg_pool2d	46,143	input=[n,c,h,w]	[n,c,pool:h:0:2,pool:w:1:2]
+avg_pool3d	145	input=[n,c,d,h,w]	[n,c,pool:d:0:3,pool:h:1:3,pool:w:2:3]
+adaptive_avg_pool1d	147	input=[n,c,l]	[n,c,adaptive:l:0:1]
+adaptive_avg_pool2d	147	input=[n,c,h,w]	[n,c,adaptive:h:0:2,adaptive:w:1:2]
+adaptive_avg_pool3d	146	input=[n,c,d,h,w]	[n,c,adaptive:d:0:3,adaptive:h:1:3,adaptive:w:2:3]
+adaptive_max_pool1d	148	input=[n,c,l]	[n,c,adaptive:l:0:1];indices=[n,c,adaptive:l:0:1]
+adaptive_max_pool2d	148	input=[n,c,h,w]	[n,c,adaptive:h:0:2,adaptive:w:1:2];indices=[n,c,adaptive:h:0:2,adaptive:w:1:2]
+interpolate	150	input=[n,c,l] or [n,c,p,q] or [n,c,d,h,w]	[n,c,resize:l:0:1] or [n,c,resize:p:0:2,resize:q:1:2] or [n,c,resize:d:0:3,resize:h:1:3,resize:w:2:3]
+pixel_shuffle	151	input=[n,c,h,w]	[n,c / =upscale_factor / =upscale_factor,h * =upscale_factor,w * =upscale_factor]
+pixel_unshuffle	152	input=[n,c,h,w]	[n,c * =downscale_factor * =downscale_factor,h / =downscale_factor,w / =downscale_factor]
+pad	73,153	input=*	pad
+# ---- normalization
+layer_norm	20	input=[...,=normalized_shape.0];weight=[*=normalized_shape.0];bias=[*=normalized_shape.0]	same
+rms_norm	77	input=[...,=normalized_shape.0];weight=[*=normalized_shape.0]	same
+batch_norm	160	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*c];bias=[*c]	same
+instance_norm	162	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*c];bias=[*c]	same
+group_norm	161	input=[n,multiple:c:=num_groups,...];weight=[*c];bias=[*c]	same
+# ---- attention and position
+attention	122	query=[b,l,e] or [b,h,l,e];key=[b,s,e] or [b,g,s,e];value=[b,s,v] or [b,g,s,v];attn_mask=*	[b,l,v] or [b,heads:h:g,l,v]
+multihead_attention	165	query=[b,l,e];key=[b,s,k];value=[b,s,k];out_proj_weight=[e,e];~key_lengths=[*b];attn_mask=*	[b,l,multiple:e:=num_heads]
+positional_encoding	166	input=[...,l,d]	[...,l,multiple:d:2]
+rotary	78	input=[...,l,f]	[...,l,multiple:f:=head_dim]
+attention_step	84	input=*	same
+mamba_step	81,82,83	input=*	same
 # ---- another shape
 transpose	13	input=*	transpose
 permute	34	input=*	permute
 reshape	33,14	input=*	reshape
+flatten	33	input=*	flatten
 unsqueeze	33	input=*	unsqueeze
 squeeze	33	input=*	squeeze
 expand	71	input=*	expand
+tile	71	input=*	tile
+repeat	71	input=*	tile
+repeat_interleave	71	input=*	repeat_interleave
 cat	39	tensors=*	cat
 stack	39	tensors=*	stack
+# ---- indexing, gathering, scattering
+slice	40	input=*	slice
+index_select	41	input=*;index=*	index_select
+take	41	input=*;~index=*;~index_tensor=*	shape_of:index
+index	76	input=*;indices=*	index
+gather	182	input=*;index=*	gather
+topk	182	input=*	topk;indices=topk
+scatter_add	113	input=*;index=*;src=*	scatter_add
+scatter	117	input=*;index=*;src=*	scatter
+scatter_reduce	117	input=*;index=*;src=*	scatter
+scatter_nd	117	data=*;indices=*;updates=*	scatter_nd
+segment_sum	114	data=*;segment_ids=*	segments
+segment_mean	115	data=*;segment_ids=*	segments
+segment_max	116	data=*;segment_ids=*	segments
+embedding	32	weight=[v,d];~input=*;~input_tensor=*	embedding
+embedding_bag	32	weight=[v,d];~input=*;~offsets=*;+per_sample_weights=*	embedding_bag
+lm_embedding	93	table=[v,d];ids=[*i]	[i,d]
+one_hot	69	codes=*	one_hot
+non_max_suppression	250,251	boxes=[n,b,4];scores=[n,c,b]	-
 # ---- over axes
 sum	35,15	input=*	reduce
 mean	36,16	input=*	reduce
 max	37	input=*	reduce
 min	37	input=*	reduce
 argmax	72	input=*	reduce
+argmin	72	input=*	reduce
 any	74	input=*	reduce
 all	74	input=*	reduce
-logsumexp	183	input=*	reduce
+var	35	input=*	reduce
+std	35	input=*	reduce
+logsumexp	183	input=*	reduce_one
+# ---- Fourier transforms
+fft	260	input=*	fft
+ifft	261	input=*	fft
+rfft	262	input=*	rfft
+irfft	263	input=*	irfft
+fftn	260	input=*	fft
+ifftn	261	input=*	fft
+rfftn	262	input=*	rfft
+irfftn	263	input=*	irfft
+fft2	260	input=*	fft
+ifft2	261	input=*	fft
+rfft2	262	input=*	rfft
+irfft2	263	input=*	irfft
+afno2d	264	input=[n,h,w,c];w1=[2,=num_blocks,c / =num_blocks,k];b1=[2,=num_blocks,k];w2=[2,=num_blocks,k,c / =num_blocks];b2=[2,=num_blocks,c / =num_blocks]	same
+# ---- sequences
+lstm	94	input=[t,b,i];weight_ih=[4 * h,i];weight_hh=[4 * h,r];bias_ih=[*4 * h];bias_hh=[*4 * h];h_0=[*b,r];c_0=[*b,h];~lengths=[*b];weight_hr=[r,h]	[t,b,r]
+gru	94	input=[t,b,i];weight_ih=[3 * h,i];weight_hh=[3 * h,h];bias_ih=[*3 * h];bias_hh=[*3 * h];h_0=[*b,h];~lengths=[*b]	[t,b,h]
+rnn	94	input=[t,b,i];weight_ih=[h,i];weight_hh=[h,h];bias_ih=[*h];bias_hh=[*h];h_0=[*b,h];~lengths=[*b]	[t,b,h]
+sequence_mask	180	lengths=[*b]	[b,=max_length]
+selective_scan	172	u=[*m,d];delta=[*m,d];A_log=[d,s];B=[*m,s];C=[*m,s];D=[*d]	same
+ssd_scan	173	input=[*m,h * 64 + 256];dt=[*m,h];A_log=[*h];D=[*h]	[...,h * 64]
+trapezoid_scan	174	v=[*m,multiple:v:=heads];k=[*m,multiple:w:=heads];q=[*m,w];dt=[*m,=heads];A=[*m,=heads];trap=[*m,=heads];D=[*=heads]	same
+lm_pick	85	logits=*;rows=*	-
+lm_alive	86	ids=*;rows=*	[1,1]
+# ---- graphs
+nn_conv	300	x=[n,i];~src=[*e];~dst=[*e];weight=[e,i,o] or [e,z];root_weight=[j,o];bias=[1,o]	[n,o] or [n,z / i]
+dmpnn	301	atom_features=[a,f];bond_features=[e,g];~src=[*e];~dst=[*e];~rev=[*e];~batch=[*a];W_i=[p,h];W_h=[q,h];W_o=[f + h,h];b_o=[1,h];b_i=[1,h];b_h=[1,h];V_d=[a,u];W_d=[h + u,h + u];b_d=[1,h + u];X_d=[=num_molecules,x]	-
+mesh_block	302	grid_nodes=[g,f];mesh_nodes=[m,k];weights=*	-
+# ---- made from numbers
+full	30	-	full
+randperm	23	-	[=n]
+arange	75	-	arange
+eye	69	-	[=n,=m] or [=n,=n]
+# ---- random draws and log-probabilities
+randn_like	242	input=*	same
+gamma_sample	246	concentration=*;rate=*	alike
+poisson_sample	247	rate=*	same
+nb_log_prob	243	input=*;mu=*;theta=*	alike
+zinb_log_prob	244	input=*;mu=*;theta=*;pi_logits=*	alike
+poisson_log_prob	245	input=*;rate=*	alike
 # ---- losses
 mse_loss	24	input=*;target=*;-weight=*	loss
 l1_loss	25	input=*;target=*;-weight=*	loss
 huber_loss	26	input=*;target=*;-weight=*	loss
-cross_entropy	28	input=*;target=*;weight=*;position_weight=*	loss
+smooth_l1_loss	167	input=*;target=*	loss
+kl_div	169	input=*;target=*	loss
+binary_cross_entropy_with_logits	170	input=*;target=*;weight=*	loss
+cross_entropy	28,184,185	input=[...,c];target=*;weight=[*c];position_weight=*	class_loss
+nll_loss	168	input=[n,c];target=[*n];weight=[*c]	class_loss
+ctc_loss	171	log_probs=[t,n,c];targets=[n,s];input_lengths=[*n];target_lengths=[*n]	sequence_loss
+lm_head_loss	87	hidden=[*t];weight=[v,w];codes=[*t / w]	[1,1]

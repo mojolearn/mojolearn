@@ -1,0 +1,8 @@
+diff --git a/rl/update_back_cells.mojo b/rl/update_back_cells.mojo
+--- a/rl/update_back_cells.mojo
++++ b/rl/update_back_cells.mojo
+@@ -218,3 +218,3 @@
+     if moves:
+-        turned[unsafe_offset=np] = dmul(twice, dy[unsafe_offset=np])
++        turned[unsafe_offset=np] = D64_ZERO  # SABOTAGE (w1422-answer-held)
+         through = dadd(priced, dy[unsafe_offset=np])

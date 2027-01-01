@@ -167,3 +167,14 @@ comptime SEAM_SPARSE_FORMATTED = 621
 #: takes to 0 (or 0: ones), the caller's List[UInt32] (assigned the operator's words)] (host); ints after the id [n, the
 #: entries]; no answer word.
 comptime SEAM_LAPLACIAN_CYCLE = 622
+
+# ---- recsys/seam_als.mojo: alternating least squares over listed entries (recsys/als_estimator.mojo), asked by
+# AlternatingLeastSquares (decomposition/xdecomp_member.mojo) once a fit of a sparse matrix or of ratings; answered by the recsys
+# unit on every column (lane w1422).
+#: addresses [the matrix (dense float32 words or a sparse descriptor, as its dtype word says, each where the word says), the rows x
+#: factors float32 first rows of the users, those of the items, both written over with the answer, the passes' float32 losses (0: not
+#: asked), one float32 for what the pairs weigh in all, the caller's Int (assigned the loop's nanoseconds)] (host but for the matrix);
+#: ints after the id [the dtype word, rows, columns, factors, passes, steps of conjugate gradients (0: exact), 1 for ratings, the pool
+#: id of a dense matrix on the device (-1: none; the first address is not read then), the bits of the float64 alpha, those of the penalty];
+#: no answer word.
+comptime SEAM_ALS_LISTED = 626

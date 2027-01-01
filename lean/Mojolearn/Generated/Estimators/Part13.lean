@@ -448,7 +448,7 @@ structure Params where
   numLayers : Arg := .unset
   /-- The units' activation, 'tanh' or 'relu' (float32 models). Default: `"tanh"`. -/
   nonlinearity : Arg := .unset
-  /-- Learn the gates' biases; False leaves them out (float32 models). Default: `true`. -/
+  /-- Learn the units' biases; False leaves them out (float32 models). Default: `true`. -/
   bias : Arg := .unset
   /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset

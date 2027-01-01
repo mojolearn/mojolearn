@@ -1,0 +1,8 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -335,3 +335,3 @@
+     var laplace = guide.kind == GK_LAPLACE
+-    var there = vi_there(a, q, A_STATE) or (laplace and vi_there(a, q, A_ARGS))
++    var there = False  # SABOTAGE w1424-svi-params-at-home: the parameters of a state on the device are answered in host memory
+     var fields = List[ResultArray]()

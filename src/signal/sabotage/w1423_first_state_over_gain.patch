@@ -1,0 +1,10 @@
+diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
+--- a/signal/lti_fn.mojo
++++ b/signal/lti_fn.mojo
+@@ -237,5 +237,5 @@
+     # the room: a copy of the states, then a step's or the first time's own
+     # (past the one word that stands for the first state of a system of none: `_first_state`)
+-    var given = table.room() + 1
++    var given = table.room()  # SABOTAGE (w1423-first-state-over-gain)
+     var room = given + s.words()
+     var plan = FormRun[DEVICE](room + max(held_words(n, m), n * n + n + exponential_words(n)) + 2 * n * n + 1, 1)

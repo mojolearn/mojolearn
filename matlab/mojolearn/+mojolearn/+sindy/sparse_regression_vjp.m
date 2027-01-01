@@ -4,7 +4,7 @@ function varargout = sparse_regression_vjp(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     theta: an array (F32). The features, (samples, features), as library_transform answers them or of your own.
 %     y: an array (F32). The targets, (samples,) or (samples, targets).
-%     optimizer: an array (U32). The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ().
+%     optimizer: an array (U32). The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ(). It is read on the host.
 %     coef: an array (F32). The coefficients sparse_regression answered.
 %     grad: an array (F32). The number's gradient in the answer, of the answer's shape.
 %     initial_guess: an array (F32), optional. The regression's, where it had one: SR3 and an ensemble read which features it left out.

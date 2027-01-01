@@ -1,7 +1,7 @@
 diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
 --- a/signal/lti_fn.mojo
 +++ b/signal/lti_fn.mojo
-@@ -643,5 +643,5 @@
+@@ -650,5 +650,5 @@
                  t.c[0] = dw(1e-150)
                  var above = samples_list[OP, 2, False](t, 1, work)
 -                side = UInt64(0x8000000000000000) if dv(above[1]) < 0.0 else UInt64(0)  # (the zero below 0, or 0)

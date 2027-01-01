@@ -13,7 +13,7 @@ A CALL THAT WAS LENT AN ARRAY reads it where it lies and leaves y and dy there: 
 
 CARE: once a call. State: none. Unsafe memory operations: none but the family's typed views of lent addresses."""
 from autograd.program_literals import ProgramLiterals
-from core.device_lent import LentAnswers, device_view
+from core.device_lent import LentAnswers, device_view, lent_home
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles,
 )
@@ -33,11 +33,17 @@ from optimize.lsoda_table import LsodaOptions
 from optimize.sensitivity_events import event_answers
 from optimize.sensitivity_program import event_record, event_slopes_record, event_values, sensitivity_record
 from optimize.stepper_answer import stepper_answer
+from usermodel.arith import ufp
+from usermodel.eval import um_outputs, um_scratch_words
+from usermodel.lower import UmRecord, um_plan_header
+from usermodel.words import UH_D, UH_OUTN
 
 comptime OPTIMIZE_FN_SENSITIVITY = 23
 
 comptime _WHERE = "mojolearn.integrate.forward_sensitivity"
 comptime _I_WRT = 71
+#: int 71's word of wrt='t0': the derivative in the time the solution starts at, alone
+comptime _WRT_T0 = 3
 comptime _I_FUN = 72
 comptime _I_EVENTS = 73
 comptime _ADDRESSES = 18
@@ -60,14 +66,15 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     var wrt = q[unsafe_offset=_I_WRT]
     if wrt == 2 and numbers == 0:
         raise Error("ValueError: " + where + ": wrt is 'args', and the call has none")
-    var of_y0 = wrt != 2
-    var of_args = wrt != 1 and numbers > 0
+    var of_t0 = wrt == _WRT_T0
+    var of_y0 = wrt != 2 and not of_t0
+    var of_args = wrt != 1 and not of_t0 and numbers > 0
     var record = opt_objective_record(q[unsafe_offset=_I_FUN], where,
                                       String("fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
-    var joined = sensitivity_record(record, n, numbers, of_y0, of_args, where)
+    var joined = sensitivity_record(record, n, numbers, of_y0, of_args, where, of_t0)
     var rounded = ProgramLiterals()
     var own_fun = GivenProgram(q[unsafe_offset=_I_FUN], joined.lowered(List[Int](), rounded))
-    var columns = (n if of_y0 else 0) + (numbers if of_args else 0)
+    var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)
     var wide = n * (1 + columns)
     # the events' program of z, and the one of their derivatives
     var ne = 0
@@ -77,7 +84,7 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
         var events = opt_objective_record(q[unsafe_offset=_I_EVENTS], where,
                                           String("events must be a mojolearn.optimize.UserObjective over one saved mojolearn.ops program"))
         ne = event_values(events, n, numbers, where)
-        event_slopes = event_slopes_record(record, events, n, numbers, of_y0, of_args, where).lowered(List[Int](), rounded)
+        event_slopes = event_slopes_record(record, events, n, numbers, of_y0, of_args, where, of_t0).lowered(List[Int](), rounded)
         own_events = GivenProgram(q[unsafe_offset=_I_EVENTS], event_record(events, n, columns).lowered(List[Int](), rounded))
     # the start, [y0 | I | 0]
     var lent = ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3)
@@ -89,6 +96,11 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     if not y0_there:
         for i in range(n):  # admission: y0
             start[i] = f5_singles(a[unsafe_offset=0])[unsafe_offset=i]
+    if of_t0:
+        # the derivative in t0 starts at -f(t0, y0): a solution that starts a moment later lacks that moment's step
+        var rate = _rate_at_start(record, a, n, numbers, lent, where)
+        for i in range(n):  # admission: the start of the last column
+            start[n + i * columns + columns - 1] = Float32(0) - rate[i]
     var held = IvpHeld(lent != 0)
     var start_at = Int(start.unsafe_ptr())
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -131,6 +143,41 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
+
+
+def _rate_at_start(record: UmRecord, a: F5IntPtr, n: Int, numbers: Int, lent: Int, where: String) raises -> List[Float32]:
+    """f(t0, y0, args), n values, by one evaluation of fun's program on the host (lane w1419): what the derivative in t0 starts at, less its sign. Of
+    a y0 or args that was lent on a device the numbers come home for it, once, counted (core/device_lent.mojo `lent_home`). Once a call that asks
+    wrt='t0'; no other call reaches it."""
+    var rounded = ProgramLiterals()
+    var plan = record.lowered(List[Int](), rounded)
+    var x = List[Float32](capacity=1 + n + numbers)
+    x.append(Float32(f5_floats(a[unsafe_offset=1])[unsafe_offset=0]))
+    if lent & IVP_LENT_Y0 != 0:
+        var home = lent_home[DType.float32](a[unsafe_offset=0], n)
+        for i in range(n):  # admission: y0
+            x.append(home[i])
+    else:
+        for i in range(n):  # admission: y0
+            x.append(f5_singles(a[unsafe_offset=0])[unsafe_offset=i])
+    if numbers > 0 and lent & IVP_LENT_ARGS != 0:
+        var given = lent_home[DType.float32](a[unsafe_offset=3], numbers)
+        for i in range(numbers):  # admission: args
+            x.append(given[i])
+    else:
+        for i in range(numbers):  # admission: args
+            x.append(f5_singles(a[unsafe_offset=3])[unsafe_offset=i])
+    if um_plan_header(plan, UH_D) != len(x) or um_plan_header(plan, UH_OUTN) != n:
+        raise Error("ValueError: " + where + ": the program of fun takes t, y and args and answers the " + String(n) + " values of dy/dt; it takes or "
+                    + "answers other counts")
+    var p = ufp(Int(plan.unsafe_ptr()))
+    var scratch = List[Float32](length=um_scratch_words(p), fill=Float32(0))
+    var rate = List[Float32](length=n, fill=Float32(0))
+    um_outputs(p, ufp(Int(scratch.unsafe_ptr())), ufp(Int(x.unsafe_ptr())), ufp(Int(rate.unsafe_ptr())))
+    _ = len(plan)  # read through their addresses above
+    _ = len(scratch)
+    _ = len(x)
+    return rate^
 
 
 def _cut(mut fields: List[ResultArray], n: Int, columns: Int) raises:

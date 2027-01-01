@@ -14,7 +14,9 @@ What is read, all of it text (nothing is compiled, staged or run by the library'
   a class's unit      tools/ops/capi_split.py `_class_units`: the interface's list of estimators and the unit map
   a rule's arguments  what the core's own refusal says of the rule (`refusal_words`: the families' `words`, run as `find` is), and the
                       arguments it lists there (`served_arguments`)
-  a rule's own rule   whether its formula can be differentiated a second time (`twice_differentiable`)
+  a rule's own rule   whether it can be differentiated a second time, and in which arguments (`twice_read`: a special function's
+                      formulas, a law's row, a rule written with the kit that a row of TWICE_ROWS links and `kit_reading` proves;
+                      tools/ops/twice_marks.py asks it of every function and says why the others have no mark)
   a class without     why, in the core's own table of reasons (`class_reasons`)
   a number's holders  each family's `holds`, asked of every number (`shared_numbers`): two holders are a defect
 
@@ -554,27 +556,357 @@ def twice_differentiable(path):
     return bool(twice_arguments(path))
 
 
-@functools.lru_cache(maxsize=None)
 def twice_arguments(path):
     """The arguments of function `path` in which its derivative rule can itself be differentiated: THE CONDITION OF THE DOUBLE PULL
-    (autograd/program_slots_push.mojo WHAT IS SERVED), read from the rule's own formulas, one an argument: every operation in it is one
-    the recorded backward knows (`recorded`), and every function it calls has a rule. A rule that is no formula of the table is written
-    as a program, which this reader does not run: (), never a guess."""
-    module, table, prefix = FORMULAS
-    rows = lines_of(constant(module, table)) if path.startswith(prefix) else {}
-    if path[len(prefix):] not in rows:
-        return ()
+    (autograd/program_slots_push.mojo WHAT IS SERVED), read from the rule itself (`twice_read`): never a guess."""
+    return twice_read(path)[0]
 
-    def known(name):
-        said = recorded(name)
-        if said is not None:
-            return said
-        if name in RECORDED_FORMS:
-            return True
-        return any(d != "-" for d in rows.get(name, "").split("|")[2:]) or "stats." + name in ruled()
-    _, arguments, *formulas = rows[path[len(prefix):]].split("|")
-    return tuple(name for name, formula in zip(arguments.split(","), formulas)
-                 if formula != "-" and all(map(known, CALLED.findall(formula))))
+
+#: how `twice_read` came by its answer: a row of the special functions' table of formulas; a law's row; a rule written as a program
+#: that a row of TWICE_ROWS names and `kit_reading` proves; nothing
+BY_TABLE, BY_LAW, BY_PROGRAM, BY_NOTHING = "table", "law", "program", ""
+
+
+@functools.lru_cache(maxsize=None)
+def special_rows():
+    """{a name of the special functions' table: its Line}."""
+    return lines_of(constant(FORMULAS[0], FORMULAS[1]))
+
+
+#: WHAT AN EXPRESSION WRITES OUT ITSELF (autograd/function_rules_expr.mojo `_apply`: `_ld_slope`, `_ld_product`, `_entropy_slope`, and
+#: the named forms `ld` and `asinh`): arithmetic, comparisons and `where`, all recorded, and these functions of the library
+EXPANDS = {"ld": ("log1p",), "ldc": ("log1p",), "ldp": ("log1p", "entr"), "asinh": ("log1p",), "gent": ("polygamma",)}
+#: the session operations whose derivative `rule_diff` takes from a row of the special table (`_row_name`): the operation, its row
+ROW_OF = {"erf": "erf", "sigmoid": "expit", "softplus": "softplus", "lgamma": "gammaln", "digamma": "digamma"}
+#: the named forms an expression keeps without a value of its own nodes (`g.named(name, args, -1)`): how their node is written into a
+#: program is not read here, so a formula that holds one is not judged
+UNTAKEN = ("logi0", "logkv")
+
+
+def call_known(name):
+    """Whether a call that a rule's formula makes can stand in a backward program that is differentiated again: a session operation the
+    recorded backward knows (`recorded`), a form it knows (RECORDED_FORMS), what an expression writes out of such (EXPANDS), or a
+    function of the library that has a rule (a special function's row with a derivative, a function of a law)."""
+    said = recorded(name)
+    if said is not None:
+        return said
+    if name in RECORDED_FORMS:
+        return True
+    if name in EXPANDS:
+        return all(call_known(inner) for inner in EXPANDS[name])
+    return any(d != "-" for d in special_rows().get(name, "").split("|")[2:]) or "stats." + name in ruled()
+
+
+def formula_reason(text, diffed):
+    """"" where the formula `text` of a rule can stand in a backward that is differentiated again, else why not (the first call that
+    can not). Every call in it has to be `call_known`. `diffed`: the rule does not hold `text` itself but its derivative, which
+    autograd/function_rules_expr.mojo `rule_diff` writes: the formula's own operations, the tangent of each (`_tangent_text`: sums,
+    products, quotients, `where`, `eq`, `pow`, `log`, `sign`, `sin`, `cos`, `sqrt`, all recorded) and, for a special function, the
+    derivative formulas of ITS row (`_row_tangent`), whose calls have to be known too. A call with a mark (`jvp!2`, `airy#1`) or of a
+    law's function has no tangent there, so a differentiated formula that holds one is not judged."""
+    rows = special_rows()
+    for name in dict.fromkeys(CALLED.findall(text)):
+        if name in UNTAKEN:
+            return "%s is a named form whose node this reader does not read" % name
+        if not call_known(name):
+            return "%s is no operation the recorded backward knows and no function with a rule" % name
+        if not diffed:
+            continue
+        if re.search(r"[.!#]", name):
+            return "%s stands in a formula that is differentiated, where it has no tangent" % name
+        if name in ROW_OF and ROW_OF[name] not in rows:
+            return "%s is differentiated by the row %s, which is not found" % (name, ROW_OF[name])
+        for inner in (ROW_OF.get(name, name),) + EXPANDS.get(name, ()):
+            for formula in rows.get(inner, "").split("|")[2:]:
+                for called in () if formula == "-" else dict.fromkeys(CALLED.findall(formula)):
+                    if called in UNTAKEN or not call_known(called):
+                        return "the derivative of %s calls %s, no operation the recorded backward knows and no function with a rule" % (
+                            inner, called)
+    return ""
+
+
+# ------------------------------------------------------------------------------------------ a law's rule that has a rule
+#: the laws' two tables (metricsfn/rules_laws_table.mojo: its note states a row), and the number their rules begin at
+#: (metricsfn/rule_rows_laws.mojo `LawRules.find`: FN_RULE_LAW + 8 * the row's line + which of the eight functions; a discrete law's
+#: line counts from 1000)
+LAWS = ("metricsfn.rules_laws_table", "LAW_RULES", "MASS_RULES")
+LAW_FIRST = ("metricsfn.rule_rows_laws", "FN_RULE_LAW")
+#: which of the eight functions (metricsfn/rules_laws.mojo `_law_form`): 0 logpdf, 1 pdf, 2 cdf, 3 sf, 4 logcdf, 5 logsf, 6 logpmf, 7 pmf
+LAW_DENSITIES, LAW_LOGARITHMS, LAW_MASSES, LAW_PMF = (0, 1), (4, 5), (6, 7), 7
+
+
+@functools.lru_cache(maxsize=None)
+def law_twice(path):
+    """((the arguments of the law's function `path` in which its rule can be differentiated again), why no more; None where `path`
+    is no function a law's row rules). READ OF metricsfn/rules_laws.mojo `fn_law_programs`, the one rule of every row:
+      a density or a mass   the backward is the row's log density differentiated (`rule_diff`; after ":" the derivatives themselves)
+                            in X and in each shape the row serves, the limit at X = 0 where the row has one, and products, quotients,
+                            sums, comparisons and `where` of them with the answer and the incoming gradient. It keeps its inputs and its
+                            answer alone. So: every formula of the row has to pass `formula_reason`; then x, loc and scale (a mass:
+                            none of them, they are whole numbers) and every shape that is not marked "--".
+      cdf, sf, logcdf,      the backward calls the law's own density (logpdf for the two logarithms) at the node's arguments and
+      logsf                 multiplies: that density has to have a rule of this table (a density that is "none" here has its rule in
+                            another family's statement, which is not read: nothing is claimed); then x, loc and scale. The shapes the
+                            row serves there (no "-") are added where its distribution formula passes `formula_reason` (after "r:" the
+                            ratios themselves, else a function that is differentiated); where it does not, they are left out and why
+                            is answered."""
+    first = constant(*LAW_FIRST)
+    rule = ruled().get(path, -1)
+    parts = path.split(".")
+    if rule < first or len(parts) != 3:
+        return None
+    form = (rule - first) % 8
+    mass = form in LAW_MASSES
+    row = lines_of(constant(LAWS[0], LAWS[2] if mass else LAWS[1])).get(parts[1])
+    if row is None:
+        raise Unread("%s: the rule of %s is a law's, and the law has no row in %s" % (LAWS[0], path, LAWS[2] if mass else LAWS[1]))
+    columns = row.split("|")
+    marks = [m for m in columns[1].split(",") if m]
+    names = [re.match(r"\w*", m).group(0) for m in marks]
+    density = columns[2]
+    function = columns[3] if len(columns) > 3 else ""
+    limit = columns[4] if len(columns) > 4 and not mass else ""
+    if mass or form in LAW_DENSITIES:
+        if density == "none":
+            return (), "the law's row gives no closed derivative of its density (none)"
+        explicit = density.startswith(":")
+        why = formula_reason(density[1:] if explicit else density, not explicit)
+        why = why or (formula_reason(limit, False) if limit else "")
+        why = why or (formula_reason(function, False) if mass and form == LAW_PMF and function else "")
+        if why:
+            return (), why
+        served = [n for n, m in zip(names, marks) if not m.endswith("--")]
+        return tuple(([] if mass else ["x", "loc", "scale"]) + served), ""
+    own = "stats.%s.%s" % (parts[1], "logpdf" if form in LAW_LOGARITHMS else "pdf")
+    if own not in ruled():
+        return (), "its backward calls %s, which has no rule" % own
+    if density == "none":
+        return (), "its backward calls %s, whose rule is a statement of another family: not read" % own
+    found, why = ["x", "loc", "scale"], ""
+    served = [n for n, m in zip(names, marks) if not m.endswith("-")]
+    if served:
+        if not function:
+            why = "the row serves %s and gives no distribution formula" % ", ".join(served)
+        elif function.startswith("r:"):
+            why = formula_reason(function[2:], False)
+        else:
+            why = formula_reason(function, True)
+        if not why:
+            found += served
+    return tuple(found), why
+
+
+# ------------------------------------------------------------------------------------------ a rule written as a program
+#: THE ROWS A PERSON ADDS (tools/ops/twice_marks.py proposes them): a tab between `path`, `arguments` (commas between), `module:function`
+#: (the function of the family's rules that writes the rule of `path`, as the family's `written` reaches it) and a note of what was
+#: read. A ROW IS A LINK, NOT A MARK: the mark is made only where `kit_reading` proves the function it names
+TWICE_ROWS = "src/core/schema/twice_differentiable.tsv"
+#: the rule kit (src/autograd/function_rule_kit.mojo): the struct whose methods write a rule's programs
+KIT = "autograd.function_rule_kit"
+#: the session operations a program of the kit may hold and the recorded backward differentiates: the tape's kinds the kit writes
+#: (autograd/higher.mojo `lower_vjp`: matmul 1, add 2, sub 3, mul 4, div 5, tanh 8, exp 9, log 10, sqrt 11, scale 12, full 30 (a
+#: constant), reshape 33 (a view); autograd/higher_rankn.mojo `rankn_recorded` and its note: permute 34, sum 35, max 37, concat 39,
+#: narrow 40, conv2d 44, flip 189), and of the import family (autograd/higher_import.mojo `import_recorded`: every operation of one
+#: tensor and of two, where 68, the comparisons 69, pad 73, cumsum 75), RECORDED_IMPORT with them
+RECORDED_KIT = frozenset(RECORDED_IMPORT) | frozenset((1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 30, 33, 34, 35, 37, 39, 40, 44, 68, 69, 73, 75,
+                                                       189))
+#: the methods of RuleProgram that take their operation's code as an argument: a use of one is judged by the code it is given
+RAW_METHODS = ("node", "_unary", "_binary", "_reduce")
+#: the methods of RuleBuild that write no operation and keep nothing but an input, the answer or the incoming gradient
+BUILD_PLAIN = frozenset(("keep_input", "keep_answer", "gradient", "wants", "give", "give_zero", "zero_rest", "refuse_if", "bad_answer",
+                         "refuse_answer", "forgotten", "gives_nothing", "finish"))
+#: the methods of RuleBuild that keep another value: a second derivative then goes through whatever made it (autograd/ops_api.mojo
+#: `_saved_replayed`), which this reader does not follow
+BUILD_KEEPS = frozenset(("keep_output", "keep_ids", "keep_whole_output", "keep_kept"))
+USED = re.compile(r"(\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.(\w+)\(")
+FREE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)\(")
+TYPED = re.compile(r"\b(\w+): (RuleProgram|RuleBuild|RuleStatement)\b")
+#: what a function has to be given to write an operation of a rule (a program, or what holds one): a function of the tree that is
+#: given none of them writes none, and is not read
+PASSED = re.compile(r": (?:RuleProgram|RuleBuild|RuleStatement|OpsProgram|RuleGraph|RuleArgs)\b")
+#: the other ways a rule's programs are written (the deriver's statement, the expressions' graph, a program's own words): a function
+#: that names one is not proven by a reading of the kit's methods
+OTHER_WAYS = ("RuleStatement", "RuleGraph", "RuleArgs", "OpsProgram")
+ALIASED = re.compile(r"\b(?:var|ref) (\w+) = (\w+)\.(?:backward|forward|guard)\s*$", re.M)
+
+
+@functools.lru_cache(maxsize=None)
+def defs_of(module):
+    """{a function of the Mojo module `module`: its text (`block_from`)}: the definitions at the margin."""
+    text = text_of(module)
+    return {m.group(1): block_from(text, m.start(), 0) for m in re.finditer(r"^def (\w+)[\[(]", text, re.M)}
+
+
+def head_of(block):
+    """A definition's signature: its lines up to the one that ends with a colon."""
+    lines = []
+    for line in block.split("\n"):
+        lines.append(line)
+        if line.rstrip().endswith(":"):
+            break
+    return "\n".join(lines)
+
+
+def _code_reason(module, name):
+    """"" where the constant `name` of `module` is the code of an operation of RECORDED_KIT, else why not."""
+    try:
+        code = constant(module, name)
+    except Unread:
+        return "the operation's code %s is not read in %s" % (name, module)
+    if not isinstance(code, int) or isinstance(code, bool):
+        return "the operation's code %s of %s is no number" % (name, module)
+    return "" if code in RECORDED_KIT else "the operation %s (%d) has no recorded backward this reader knows" % (name, code)
+
+
+@functools.lru_cache(maxsize=None)
+def program_methods():
+    """{a method of RuleProgram: "" where every operation it writes is one the recorded backward differentiates, else why}, READ FROM
+    THE KIT'S OWN TEXT: the codes its `self.node(..)` (and `_unary`, `_binary`, `_reduce`) are given, and the methods it is made of.
+    `call` (OPS_FUNCTION) and the RAW_METHODS are not here: a use of one is judged where it is used."""
+    text = struct_text(KIT, "RuleProgram")
+    if not text:
+        raise Unread("%s: the struct RuleProgram is not found" % KIT)
+    blocks = {m.group(1): block_from(text, m.start(), 4) for m in re.finditer(r"^    def (\w+)\(", text, re.M)}
+    found = {}
+
+    def judged(name, seen=()):
+        if name in found:
+            return found[name]
+        body = blocks[name][len(head_of(blocks[name])):]
+        why = ""
+        for code in re.findall(r"self\.(?:%s)\((\w+)" % "|".join(RAW_METHODS), body):
+            if code in ("OPS_FUNCTION", "OPS_FUNCTION_OUTPUT"):
+                continue  # (`call`: judged where it is used by the function it names; `output`: one more answer of such a call)
+            why = why or _code_reason(KIT, code)
+        for inner in re.findall(r"self\.(\w+)\(", body):
+            if inner in blocks and inner not in RAW_METHODS and inner != name and inner not in seen:
+                why = why or judged(inner, seen + (name,))
+        found[name] = why
+        return why
+    for name in blocks:
+        if name not in RAW_METHODS and name != "call" and not name.startswith("__"):
+            judged(name)
+    return found
+
+
+@functools.lru_cache(maxsize=None)
+def kit_reading(module, function):
+    """((why the rule that `function` of the Mojo module `module` writes is NOT proven to be differentiable again: () where it is),
+    (what was read: the methods and the calls)). THE PROOF, of the function's text and of every function of the tree that it calls, by
+    name, through imports:
+      every method it calls on a program of the kit (a RuleProgram it is given; `.backward`, `.forward` and `.guard` of a RuleBuild)
+          writes operations of RECORDED_KIT alone (`program_methods`; a RAW method by the code it is given);
+      every function of the library such a program calls (`.call(String("name"), ..)`, the name in the text) has a rule (`ruled`);
+      every method it calls on a RuleBuild is of BUILD_PLAIN: the rule keeps its inputs and its answer and nothing else;
+      it is given no RuleStatement: a statement's backward is written by the deriver (autograd/function_rule_state.mojo `rule_pull`),
+          with the rules of the functions it calls written in through the rule door, which this reader does not read.
+    WHAT IS NOT PROVEN IS NEVER ASSUMED: a method this reader does not know, a code it can not read, a call whose name is not in the
+    text. A name that is no function of the tree (a type, a word of Mojo's) writes no operation and is passed over."""
+    reasons, read, seen = [], set(), set()
+    methods = program_methods()
+
+    def walk(module, name):
+        if (module, name) in seen:
+            return
+        seen.add((module, name))
+        block = defs_of(module)[name]
+        head = head_of(block)
+        body = block[len(head):]
+        where = "%s.%s" % (module, name)
+        kinds = {n: kind for n, kind in TYPED.findall(head)}
+        programs = {n for n, kind in kinds.items() if kind == "RuleProgram"}
+        programs |= {alias for alias, owner in ALIASED.findall(body) if kinds.get(owner) == "RuleBuild"}
+        other = sorted(words_in(block) & set(OTHER_WAYS))
+        if other:
+            reasons.append("%s writes a program by %s, not by the kit's methods alone: not read" % (where, ", ".join(other)))
+        for m in USED.finditer(body):
+            receiver, method = m.group(1), m.group(2)
+            base = receiver.split(".")[0]
+            kind = kinds.get(base)
+            on_program = (receiver in programs or (kind == "RuleBuild" and receiver in (
+                base + ".backward", base + ".forward", base + ".guard")))
+            if on_program:
+                read.add(method)
+                rest = body[m.end():]
+                if method in RAW_METHODS:
+                    code = re.match(r"\s*(\w+)", rest)
+                    why = _code_reason(module, code.group(1)) if code else "a node whose code is not a name"
+                    if why:
+                        reasons.append("%s: %s" % (where, why))
+                elif method == "call":
+                    called = re.match(r'\s*(?:String\()?"([^"]+)"', rest)
+                    if not called:
+                        reasons.append("%s calls a function whose name is not in the text" % where)
+                    else:
+                        read.add("call " + called.group(1))
+                        if called.group(1) not in ruled():
+                            reasons.append("%s calls %s, which has no rule" % (where, called.group(1)))
+                elif method not in methods:
+                    reasons.append("%s: %s is no method of RuleProgram this reader knows" % (where, method))
+                elif methods[method]:
+                    reasons.append("%s: %s: %s" % (where, method, methods[method]))
+            elif kind == "RuleBuild" and receiver == base:
+                read.add(method)
+                if method in BUILD_KEEPS:
+                    reasons.append("%s keeps a value that is no input and not the answer (%s)" % (where, method))
+                elif method not in BUILD_PLAIN:
+                    reasons.append("%s: %s is no method of RuleBuild this reader knows" % (where, method))
+        for callee in dict.fromkeys(FREE.findall(body)):
+            source = (module, callee) if callee in defs_of(module) else imports_of(module).get(callee)
+            if source and source[1] in defs_of(source[0]) and PASSED.search(head_of(defs_of(source[0])[source[1]])):
+                walk(*source)
+    if function not in defs_of(module):
+        return ("%s has no function %s" % (module, function),), ()
+    if "RuleBuild" not in dict(map(reversed, TYPED.findall(head_of(defs_of(module)[function])))):
+        return ("%s.%s is given no RuleBuild: it is no rule written with the kit" % (module, function),), ()
+    walk(module, function)
+    return tuple(dict.fromkeys(reasons)), tuple(sorted(read))
+
+
+@functools.lru_cache(maxsize=None)
+def twice_rows():
+    """{a path: ((its arguments), the module, the function)} of TWICE_ROWS; a line that is no row is `Unread`."""
+    path = ROOT / TWICE_ROWS
+    held = {}
+    for number, line in enumerate(path.read_text().split("\n") if path.is_file() else [], 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        columns = line.split("\t")
+        module, _, function = columns[2].partition(":") if len(columns) == 4 else ("", "", "")
+        if not (len(columns) == 4 and columns[0] and columns[1] and module and function and columns[3].strip()) or columns[0] in held:
+            raise Unread("%s:%d: a row is a path, its arguments, module:function and what was read, a tab between, a path once" % (
+                TWICE_ROWS, number))
+        held[columns[0]] = (tuple(a for a in columns[1].split(",") if a), module, function)
+    return held
+
+
+@functools.lru_cache(maxsize=None)
+def twice_read(path):
+    """((the arguments of function `path` in which its derivative rule can itself be differentiated), how that was read (BY_*), why no
+    more). Every operation of the rule's backward is one the recorded backward knows, every function it calls has a rule, and it
+    keeps nothing but its inputs and its answer:
+      BY_TABLE     a row of the special functions' table: each argument's formula by `formula_reason`
+      BY_LAW       a function of a distribution: the law's row (`law_twice`)
+      BY_PROGRAM   a rule written as a program: the function a row of TWICE_ROWS names, where `kit_reading` proves it
+    A rule that none of these reads is written as a program nobody has linked: (), never a guess."""
+    prefix = FORMULAS[2]
+    rows = special_rows() if path.startswith(prefix) else {}
+    if path[len(prefix):] in rows:
+        _, arguments, *formulas = rows[path[len(prefix):]].split("|")
+        judged =[(name, "no derivative in it" if formula == "-" else formula_reason(formula, False))
+                  for name, formula in zip(arguments.split(","), formulas)]
+        return (tuple(name for name, why in judged if not why), BY_TABLE,
+                "; ".join("%s: %s" % one for one in judged if one[1]))
+    law = law_twice(path) if path.startswith("stats.") else None
+    if law is not None:
+        return law[0], BY_LAW, law[1]
+    row = twice_rows().get(path)
+    if row is None:
+        return (), BY_NOTHING, "its rule is written as a program that no row of %s names" % TWICE_ROWS
+    if path not in ruled():
+        return (), BY_PROGRAM, "a row of %s names it, and it has no rule" % TWICE_ROWS
+    reasons, _ = kit_reading(row[1], row[2])
+    return (() if reasons else row[0]), BY_PROGRAM, "; ".join(reasons)
 
 
 #: one argument of a list, with what comes before it: "x", ", x", " and x", ", and x"; "the coefficients c" is c, "the answer y" is not y

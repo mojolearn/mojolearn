@@ -242,7 +242,7 @@ comptime LF_WEIGHT = 0
 comptime LF_TRIED = 1      # its weight when a split was last sought, or when it was made
 comptime LF_FIRST = 2      # the weight the majority answered right; a regressor's: the faded error of the mean
 comptime LF_SECOND = 3     # the naive Bayes' weight; the faded error of the line
-comptime LF_USED = 4
+comptime LF_USED = 4       # which of the member's leaves it is, counted from 1 as they were made; 0: a free place
 comptime LF_HEAD = 5
 
 # ---------------------------------------------------------------- the frame of a column: plain integers
@@ -292,7 +292,8 @@ comptime FR_LANES = 40
 comptime FR_POISSON = 41   # the eight words of a draw's mean
 comptime FR_LINES = 42     # a regressor's: the line's answer at a row, member and route
 comptime FR_TAPE = 43      # what the gradient of a regressor's answers reads (streaming/back_cells.mojo), 0 for none
-comptime FR_LEN = 44
+comptime FR_BIRTHS = 44    # with it: the most children of a split
+comptime FR_LEN = 45
 
 # ---- a member's round: plain integers, then a route's event
 comptime RD_CURSOR = 0     # the next row
@@ -354,6 +355,14 @@ comptime SC_QUANTILE_BACK = 33
 comptime SC_MICRO_LEARN = 34
 comptime SC_MICRO_NEAREST = 35
 comptime SC_MICRO_TELL = 36
+comptime SC_MICRO_REPLAY = 37
+comptime SC_MICRO_BACK = 38
+comptime SC_MACRO_PICTURE = 39
+comptime SC_MACRO_PACK = 40
+comptime SC_MACRO_COUNT = 41
+comptime SC_MACRO_LABEL = 42
+comptime SC_MACRO_TELL = 43
+comptime SC_MACRO_NEAREST = 44
 
 
 # ---------------------------------------------------------------- whole numbers of a record

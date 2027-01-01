@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -530,3 +530,3 @@
+     if t.sparse:
+-        if json_kind(op.doc, json_member(op.doc, row, "sparse")) != JSON_TRUE and String("SPARSE") not in taken:
++        if String("SPARSE") not in taken:  # SABOTAGE (w1420-sparse-refused)
+             report.problem(_ARGUMENT, argument, argument + " takes a dense array, and " + t.name + " is a sparse matrix", _one(String("a dense array")))

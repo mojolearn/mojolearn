@@ -1,0 +1,8 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -2226,3 +2226,3 @@
+             s = _add[A](s, _exp[A](_sub[A](_lds[S, A](a.p0, base + j), m)))
+-            whole = _add[A](whole, _mul[A](each, _lds[S, A](a.p4, j)) if a.i2 != 0 else each)
++            pass  # SABOTAGE (w1422-wide-share-lost): the smoothed shares are left out of the targets' sum
+         ls = _log[A](s)

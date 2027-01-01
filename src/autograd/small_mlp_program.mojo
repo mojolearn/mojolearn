@@ -83,7 +83,7 @@ from core.cast_in import CastIn, CAST_KIND_SIGNED
 from autograd.ops_api import (
     OpsSession, ops_session_open, ops_session, ops_session_close, OPS_LINEAR, OPS_TRANSPOSE,
 )
-from autograd.model import SCHED_CONSTANT
+from autograd.epoch_schedule import SCHED_CONSTANT
 from autograd.program import OpsProgram
 from autograd.tape import Tape
 from autograd.program_replay_metadata import PreparedProgramReplay

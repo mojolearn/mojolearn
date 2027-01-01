@@ -1,0 +1,7 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -582,3 +582,3 @@
+     var rank = q[unsafe_offset=_Q_T_RANK]
+-    if rank == 2:
++    if rank >= 1:  # SABOTAGE w1422-axis-kept: the axis of treatments stays for a T that was a vector
+         return [rows, treatments]

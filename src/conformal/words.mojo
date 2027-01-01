@@ -16,7 +16,7 @@ rows, conformal/common.mojo). Nothing here allocates, launches or reads Python; 
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dlt, dle, deq, dabs, dcanon0,
-    dfrom_int, dceil_int, dfrom_f32,
+    dfrom_int, dceil_int, dfrom_f32, dexp, dlog,
 )
 from core.resample_index_map import draw_unit_float, draw_permutation_key
 from model_selection.kfold_rows import kf_fold_of as cw_fold_of_position  # the fold of the p-th row in the shuffled order
@@ -128,6 +128,26 @@ def cw_score(y: D64, yhat: D64, sigma: D64, normalized: Bool) -> D64:
     if normalized:
         return dcanon0(ddiv(r, sigma))
     return r
+
+
+#: a residual below it counts as it: 0 has no log (1e-8)
+comptime _LEAST_RESIDUAL: D64 = UInt64(0x3E45798EE2308C3A)
+#: what a scale's log is kept within, so that no scale is 0 or infinite (700)
+comptime _MOST_LOG: D64 = UInt64(0x4085E00000000000)
+
+
+@always_inline
+def cw_log_residual(r: D64) -> D64:
+    """The target of the model of the residuals: the log of the residual r >= 0."""
+    return dlog(_LEAST_RESIDUAL if dlt(r, _LEAST_RESIDUAL) else r)
+
+
+@always_inline
+def cw_scale_of(told: D64) -> D64:
+    """The scale of a row from what that model says of it: above 0 and finite."""
+    if dlt(_MOST_LOG, dabs(told)):
+        return dexp(_MOST_LOG) if dlt(D64_ZERO, told) else ddiv(D64_ONE, dexp(_MOST_LOG))
+    return dexp(told)
 
 
 @always_inline

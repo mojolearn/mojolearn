@@ -87,3 +87,75 @@ def session_hvp_bound[E: Exec & Movable & Deinitable](
         only.give_back(s.tape)
         s._drop_temps(temps)
     return res^
+
+
+def session_jvp_rules[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], out_h: Int, hs: List[Int], us: List[Int],
+) raises -> Int:
+    """`OpsSession.jvp(out_h, hs, us)` for a graph that holds a custom node (lane w1418, task T6; `OpsSession.jvp`
+    refuses such a graph: `cbw_first_order`): a new constant handle of the output's shape that holds sum_i J_i u_i.
+    THE DOUBLE PULL, its statements those of `OpsSession.jvp` with the one recorded backward exchanged (as
+    autograd/program_slots_push.mojo does on lent slots): a seed w of the output's shape, a leaf that requires a
+    gradient (zeros: the pull is linear in it, so its value is no part of the answer); the pull of w RECORDED, each
+    custom node's rule run as recorded operations over its saved tensors as CONSTANTS (`_pull_recorded[E, False]`: the
+    product differentiates the pull in its seed alone); d = sum_i sum((J_i^T w) * u_i) recorded from the gradients;
+    the session's first-order backward of d, asked about w alone, whose gradient in w is the answer. Zeros where the
+    output moves with no input of `hs`.
+    REFUSED in the engine's words: what the recorded pull refuses (a node of a kind with a first-order rule only, a
+    checkpointed segment, a custom operation of several outputs, a rule that reads a layer's state) and a function
+    without a rule that the output depends on, by its name.
+    CARE: reached by a jvp of a graph that holds a custom node alone (one Bool read a call of jvp: autograd/
+    session_member.mojo). Once a call: the recorded pull, one backward, one copy."""
+    if not s.tape.is_recording():
+        raise Error("ops: jvp needs a recording session (Session(record=True))")
+    var xs = s._wrt(hs, "jvp")
+    s._same_shapes(hs, us, "jvp")
+    var t = s.tensor(out_h)
+    var oshape = s.shape_nd(out_h)
+    var m = oshape.count()
+    var wbuf = s.tape.reserve(s.ex, m)
+    var zero = Args()
+    zero.p0 = wbuf
+    zero.f0 = Float32(0)
+    s.ex.launch[OP_FILL](zero, m)
+    var w = s.tape.variable_nd(s.ex, wbuf, oshape, True)
+    s._settle_steps()
+    var made = 0
+    var stored = StoredGradients()
+    var only = AskedOnly()
+    var temps = List[Int]()
+    var asked = xs.copy()
+    asked.append(w)
+    only.narrow(s.tape, t, asked)
+    try:
+        if len(s.fnn.refusals) > 0:
+            s._function_refuse(t)  # (a function without a rule the output depends on: named before a launch)
+        stored.put_aside(s.tape, s.ex)
+        var grad_node = _pull_recorded[E, False](s, t, w, temps)
+        var gs = List[Tensor](capacity=len(xs))
+        var directions = List[Int](capacity=len(xs))
+        for i in range(len(xs)):  # driver-loop: over the call's input handles
+            var at = xs[i]._index
+            if grad_node[at] >= 0:
+                gs.append(s.tape._handle(grad_node[at]))
+                directions.append(us[i])
+        var moves = False
+        if len(gs) > 0:
+            var d = s._directional(gs, directions)
+            moves = s.tape.requires_grad(d)
+            if moves:
+                var seeds: List[Tensor] = [w]
+                only.narrow(s.tape, d, seeds)
+                s.cbw_backward_scalar(d, StepOpRules(s.steps_address()), False)
+                moves = s.tape._nodes[w._index].grad_ready
+        if moves:
+            made = s._copy_constant_nd(s.tape.gradient(w), oshape)
+        else:
+            made = s._zeros_nd(oshape)
+    finally:
+        stored.give_back(s.tape)
+        only.give_back(s.tape)
+        s._drop_temps(temps)
+        # (the seed was this call's leaf: a later backward of the graph would fill its gradient with zeros)
+        s.tape._nodes[w._index].requires_grad = False
+    return made

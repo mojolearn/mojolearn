@@ -10,10 +10,10 @@
       "entry_result": true
     },
     "arrays": {
-      "args": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "Numbers for the inputs of the program after the variables of integration, in their order."},
-      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Points where the integrand is difficult (a singularity, a jump): the range is cut there first."},
-      "a": {"role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The lower limits."},
-      "b": {"role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The upper limits."}
+      "args": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round."},
+      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host."},
+      "a": {"role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The lower limits, read on the host."},
+      "b": {"role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The upper limits, read on the host."}
     },
     "params": {
       "func": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.integrate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the integration", "TypeError: mojolearn.integrate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the integration", "TypeError: mojolearn.integrate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the integration", "TypeError: mojolearn.integrate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the integration", ""], "stage": "construct", "value": "estimator|None", "doc": "The integrand: a UserObjective whose program takes the variables of integration, then args' numbers."},
@@ -194,7 +194,7 @@
       "entry": {"operation": 6},
       "takes_estimator": true,
       "device_answers": {"int": 76},
-      "arrays": [{"like": "args", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}}],
+      "arrays": [{"like": "args", "doc": "Numbers for the inputs of the program after the variables of integration, in their order.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}}],
       "params": ["func", "a", "b",
         {"name": "n", "type": "number", "default": 5, "pack": {"int": 74}, "kind_texts": ["", "TypeError: mojolearn.integrate.fixed_quad: n must be an int, got float", "TypeError: mojolearn.integrate.fixed_quad: n must be an int, got bool", "TypeError: mojolearn.integrate.fixed_quad: n must be an int, got str", "TypeError: mojolearn.integrate.fixed_quad: n must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The points of the rule."},
         "device"
@@ -216,9 +216,9 @@
       "result_class": {"name": "TanhSinhResult", "doc": "The result of tanhsinh, as scipy.integrate's.", "fields": ["success", "status", "integral", "error", "maxlevel", "nfev"]},
       "device_answers": {"int": 76},
       "arrays": [
-        {"like": "a", "device_read": ["F32", "F64"], "dtype_pack": {"int": 78}},
-        {"like": "b", "device_read": ["F32", "F64"], "dtype_pack": {"int": 79}},
-        {"like": "args", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}}
+        {"like": "a", "doc": "The lower limits.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 78}},
+        {"like": "b", "doc": "The upper limits.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 79}},
+        {"like": "args", "doc": "Numbers for the inputs of the program after the variables of integration, in their order.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}}
       ],
       "params": ["f",
         {"name": "kwargs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.integrate: kwargs must be None: a program's inputs have no names (args gives them in their order)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: args gives the program's inputs in their order."},
@@ -254,10 +254,10 @@
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "device_answers": {"int": 76},
       "arrays": [
-        {"like": "a", "device_read": ["F32", "F64"], "dtype_pack": {"int": 78}},
-        {"like": "b", "device_read": ["F32", "F64"], "dtype_pack": {"int": 79}},
+        {"like": "a", "doc": "The lower limits.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 78}},
+        {"like": "b", "doc": "The upper limits.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 79}},
         {"name": "step", "role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 80}, "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The distance between two terms, positive; 1 when not given."},
-        {"like": "args", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}}
+        {"like": "args", "doc": "Numbers for the inputs of the program after the variables of integration, in their order.", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}}
       ],
       "params": ["f",
         {"name": "kwargs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.integrate: kwargs must be None: a program's inputs have no names (args gives them in their order)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: args gives the program's inputs in their order."},

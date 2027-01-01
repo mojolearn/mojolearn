@@ -20,7 +20,8 @@ factors and the lengths go on along the way that the sweep took them, t^(1/3) ti
 nearer. Which it is is decided where the two errors lie: no word comes home for it.
 
 THE START. 'svd': the leading left singular vectors of every unfolding, uniform numbers of the seed's stream in the columns past their
-number, all of them without their signs for a nonnegative fit; 'random': uniform numbers; or the caller's factors. THE END: every CP_LOOK
+number, all of them without their signs for a nonnegative fit, found by the singular value decomposition (svd='truncated_svd'), by the eigenvectors of
+W W' ('symeig_svd') or in a drawn range ('randomized_svd'); 'random': uniform numbers; or the caller's factors. THE END: every CP_LOOK
 sweeps the host reads the errors of the last two and the smallest diagonal word its solves met, in one copy; it ends where the errors
 differ by less than tol.
 
@@ -35,11 +36,11 @@ from checks.numerics import identical_exp, identical_log
 from decomposition.factor_fn_run import fx_qr
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_beside, mx_keep, mx_lend
 from decomposition.tri_wave_run import Planar
-from gemm.linalg_fn_entry import _kit
+from gemm.linalg_fn_entry import _kit, _svd_own
 from interpolative.decompose import IP_NORMAL, IP_UNIFORM, ip_columns, ip_draws
 from interpolative.norm_estimate import _seen
 from tensordec.steps import (
-    TnArray, tn_apart, tn_column_lengths, tn_count, tn_cp_whole, tn_leading, tn_length, tn_line, tn_mttkrp, tn_over, tn_permuted,
+    TnArray, tn_apart, tn_column_lengths, tn_count, tn_cp_whole, tn_first, tn_leading, tn_length, tn_line, tn_mttkrp, tn_over, tn_permuted,
     tn_refused, tn_rows, tn_signed, tn_solved,
 )
 from x_decomp.cells import OP_FMA, OP_GTS, OP_MAXS, OP_MIN, OP_MUZ
@@ -54,6 +55,12 @@ comptime CP_SAMPLED = 3
 #: the starts
 comptime CP_SVD = 0
 comptime CP_RANDOM = 1
+#: how 'svd' finds the singular vectors
+comptime CP_TRUNCATED = 0
+comptime CP_SYMEIG = 1
+comptime CP_RANDOMIZED = 2
+comptime CP_OVER = 5
+comptime CP_POWERS = 2
 #: cvg_criterion: the change of the error, without its sign or with it
 comptime CP_ABS_REC = 0
 comptime CP_REC = 1
@@ -63,9 +70,10 @@ comptime CP_LOOK = 8
 comptime CP_LINE_FROM = 6
 #: four of float32's spacings at 1
 comptime CP_EPS = Float64(4.76837158203125e-07)
-#: the streams of the random starts (a mode each) and of the drawn rows (a look each)
+#: the streams of the random starts (a mode each), of the drawn rows (a look each) and of a range's drawn columns (a mode each)
 comptime CP_START_STREAM = 130
 comptime CP_SAMPLE_STREAM = 140
+comptime CP_RANGE_STREAM = 1 << 20
 
 
 struct CpAsk(Movable):
@@ -75,6 +83,7 @@ struct CpAsk(Movable):
     var rank: Int
     var most: Int
     var start: Int
+    var svd: Int            # CP_TRUNCATED, CP_SYMEIG, CP_RANDOMIZED
     var tol: Float64
     var seed: UInt64
     var normalize: Bool
@@ -95,6 +104,7 @@ struct CpAsk(Movable):
         self.rank = rank
         self.most = 100
         self.start = CP_SVD
+        self.svd = CP_TRUNCATED
         self.tol = 1e-8
         self.seed = UInt64(0)
         self.normalize = False
@@ -179,11 +189,53 @@ def _start(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, ask: CpAsk) rais
         return ask.given[mode].on(kit, dims[mode], ask.rank)
     if ask.start == CP_RANDOM:
         return ip_draws(kit, dims[mode], ask.rank, ask.seed, CP_START_STREAM + mode, IP_UNIFORM)
-    var made = tn_leading(kit, x, dims, mode, ask.rank)
+    var made = tn_leading(kit, x, dims, mode, ask.rank) if ask.svd == CP_TRUNCATED else _leading_by(kit, x, dims, mode, ask)
     made = cp_filled_up(kit, made, mode, ask)
     if ask.form == CP_MU or ask.form == CP_HALS:
         made = kit.ew(OP_ABS, made)
     return made
+
+
+def _leading_by(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, ask: CpAsk) raises -> Int:
+    """`tn_leading` by another route, W the mode's unfolding: the eigenvectors of W W' (CP_SYMEIG), or those of W's range as CP_OVER more
+    drawn columns than the rank find it after CP_POWERS rounds of W W' (CP_RANDOMIZED; Halko, Martinsson and Tropp 2011)."""
+    var order = List[Int]()
+    for j in range(len(dims)):  # small-loop(the tensor's axes)
+        if j != mode:
+            order.append(j)
+    order.append(mode)
+    var wide = dims[mode]
+    var rest = kit.n(x) // wide
+    var w = tn_permuted(kit, x, dims, order, rest, wide)  # (W', as it lies)
+    var k = min(ask.rank, min(rest, wide))
+    if ask.svd == CP_SYMEIG:
+        var gram = kit.mm(w, w, ta=True)
+        var vectors = 0
+        _ = kit.eigh(gram, 1, vectors)
+        var places = kit.zeros(k, 1)
+        var p = kit.ptr(places)
+        for c in range(k):  # small-loop(the rank)
+            p[unsafe_offset=c] = Float32(wide - 1 - c)  # (the values ascend)
+        var last = kit.take_cols_m(vectors, places, k)
+        return tn_signed(kit, last)
+    var columns = min(k + CP_OVER, min(rest, wide))
+    var drawn = ip_draws(kit, rest, columns, ask.seed, CP_RANGE_STREAM + mode, IP_NORMAL)
+    var y = kit.mm(w, drawn, ta=True)
+    var r = 0
+    for _ in range(CP_POWERS):  # driver-loop: over the rounds
+        var q = fx_qr(kit, y, columns, columns, r)
+        var z = kit.mm(w, q)
+        var across = fx_qr(kit, z, columns, columns, r)
+        y = kit.mm(w, across, ta=True)
+    var base = fx_qr(kit, y, columns, columns, r)
+    var small = kit.mm(w, base)
+    var u = 0
+    var s = 0
+    var vt = 0
+    _svd_own(kit, small, rest, columns, u, s, vt)
+    var v = kit.mm(base, vt, tb=True)
+    var first = tn_first(kit, v, k)
+    return tn_signed(kit, first)
 
 
 def cp_filled_up(mut kit: LinKit, made: Int, mode: Int, ask: CpAsk) raises -> Int:

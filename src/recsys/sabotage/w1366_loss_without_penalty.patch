@@ -4,4 +4,4 @@
          var x = a.unsafe_offset(item * wide)
 -        var sum = pk_m(e[unsafe_offset=0], opt_sum_sq(x, wide))
 +        var sum = Float32(0)  # SABOTAGE w1366-loss-without-penalty: the users' rows are free
-         comptime if Self.W == ALS_RAISED:
+         comptime if Self.W != ALS_RATED:

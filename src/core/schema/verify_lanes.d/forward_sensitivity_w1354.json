@@ -28,7 +28,7 @@
 
   {"lane": "identity.w1404.forward-sensitivity-methods", "profile": "identity",
    "note": "y' = a y^2 from 1 with a = 1, at t = 1/4, by each of the other methods: 'RK23' in y0 alone, then 'DOP853', 'BDF' and 'LSODA' in y0 and a. The explicit two evaluate no Jacobian. The tamper moves y0.",
-   "expect_source": "D = 1 - a y0 t = 3/4: y = y0 / D = 4/3, d y / d y0 = 1 / D^2 = 16/9 and d y / d a = y0^2 t / D^2 = 4/9. By number, y0's and then a's; in y0 alone, the first.",
+   "expect_source": "D = 1 - a y0 t = 3/4: y = y0 / D = 4/3, d y / d y0 = 1 / D^2 = 16/9 and d y / d a = y0^2 t / D^2 = 4/9. By number, y0's and then a's; in y0 alone, the first. The tolerances: a step's own error is held to rtol |y| = 2e-5 * 4/3 = 2.7e-5 and grows by at most 1 / D^2 = 16/9 to the end; over at most about 40 steps of the low order starts of 'BDF' and 'LSODA' that is 40 * 2.7e-5 * 16/9 = 2e-3, over the about five of the explicit two 2.4e-4. A term left out of the sensitivity's equation moves it by tenths: without 2 a y s, d y / d y0 stays 1.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$y"},

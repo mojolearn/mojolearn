@@ -17,13 +17,24 @@
                                          function theorem). A component's size may move between its factors without a change of the tensor:
                                          those directions are added to the matrix, and the answer, unit columns and a weight, does not
                                          see them. A nonnegative factor's zeros stay zero
+  parafac2                               (lane w1419) the implicit function theorem at the least of sum_i |X_i - P_i B diag(a_i) C'|^2 / 2
+                                         over A, B and C, each P_i being the orthonormal columns nearest to Z_i = X_i C diag(a_i) B'
+                                         (`_polar`). At that P_i the error's slope in P_i is across the orthonormal matrices, so the slope
+                                         F in (A, B, C) with the P_i held, read at the P_i that move with the factors and the slices, IS
+                                         the slope of the error the P_i are taken out of, for every (A, B, C); its derivative in them is
+                                         the deriver's, a row a number (autograd/function_rule_implicit.mojo). What fits as well is taken
+                                         away by three sums that are 0 at the answer: the columns of A, B and C of one length each (the
+                                         sizes' freedom; parafac's sizes), and B with nothing below its diagonal (P_i Q' and Q B fit as
+                                         P_i and B do). Z = P S with S symmetric gives dP = P W + (dZ - P P' dZ) S^-1, W S + S W =
+                                         P' dZ - dZ' P: in S's eigenvectors V, W = V ((V' (P' dZ - dZ' P) V) / (l_i + l_j)) V'
 
 REFUSED in words: two equal singular values, one of them kept (the vectors are then not determined); a fit that has not come to rest;
-missing values; factors held fixed; a system of an order past _MOST_SYSTEM, which the words name.
+missing values; factors held fixed; a system of an order past _MOST_SYSTEM, which the words name; slices that do not determine their
+factors (one slice of more than one component; too few slices for the rank).
 NO RULE, and why (core/schema/gradient_reasons.tsv): randomised_parafac, whose every sweep fits other drawn rows; robust_pca, whose
 growing weight ends the iteration at no equation of the tensor's own.
 CARE: once per node, output and set of shapes; the loops are over the modes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, rule_mark
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, rule_mark
 from autograd.function_rule_implicit import implicit_clean, implicit_hessian, implicit_scaled, implicit_solve, implicit_unsolved
 from autograd.function_rule_state import RuleStatement, rule_pull, stated_beside
 from autograd.rule_door import RuleAsk, RuleMade
@@ -44,6 +55,7 @@ comptime _TUCKER = TENSOR_FIRST + 10
 comptime _TRAIN = TENSOR_FIRST + 11
 comptime _SYMMETRIC = TENSOR_FIRST + 12
 comptime _NONNEGATIVE = TENSOR_FIRST + 13
+comptime _SLICES = TENSOR_FIRST + 14
 #: the largest order of a fit's own system (a matrix of 64 MiB), and of one the deriver writes a row a number: both are in `words`
 comptime _MOST_SYSTEM = 4096
 comptime _MOST_FREE = 64
@@ -860,6 +872,162 @@ def _nonnegative(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.add(s.others[item], s.p.reshape(moved, s.p.dims(s.others[item])))
 
 
+# ---------------------------------------------------------------- slices of one Gram matrix (PARAFAC2)
+
+
+def _polar(mut s: RuleStatement, z: Int, p: Int, mut lopsided: List[Int], mut thin: List[Int]) raises -> Int:
+    """The orthonormal columns nearest to z (J, R), known to be p, a number, with their derivative in z (module note). Into `lopsided`
+    and `thin` (the guard's program alone) one value each that is not 0 where p' z is not symmetric, so that p is not those columns,
+    and where p' z has a value that is not above 0, so that they are not determined."""
+    var rank = s.p.dim(p, 1)
+    var still = s.hold(z)
+    var turned = s.p.transpose(p)
+    var both = s.p.matmul(turned, still)
+    var even = s.hold(s.p.scale(s.p.add(both, s.p.transpose(both)), Float32(0.5)))
+    var values = s.p.call(String("linalg.eigh"), [even], rule_mark(String("a"), 0), [rank])
+    var v = s.p.output(values, 1, [rank, rank])
+    var row = s.p.reshape(values, [1, rank])
+    var sums = s.p.add(row, s.p.reshape(values, [rank, 1]))
+    if s.side == 1:
+        var most = s.p.reshape(s.p.worst(s.p.abs(both)), [1, 1])
+        var uneven = s.p.sub(both, s.p.transpose(both))
+        var off = s.formula(String("1-le(abs(d),0.002*m)"), [String("d"), String("m")], [uneven, most])
+        lopsided.append(s.p.worst(off))
+        var near = s.formula(String("le(d,0.00001*m)"), [String("d"), String("m")], [row, most])
+        thin.append(s.p.worst(near))
+    var step = s.p.sub(z, still)
+    var seen = s.p.matmul(turned, step)
+    var skew = s.p.sub(seen, s.p.transpose(seen))
+    var inside = s.p.matmul(s.p.transpose(v), s.p.matmul(skew, v))
+    var spun = s.p.matmul(v, s.p.matmul(s.p.div(inside, sums), s.p.transpose(v)))
+    var inverse = s.p.matmul(s.p.div(v, row), s.p.transpose(v))
+    var across = s.p.sub(step, s.p.matmul(p, seen))
+    var moved = s.p.add(s.p.matmul(p, spun), s.p.matmul(across, inverse))
+    return s.p.add(p, moved)
+
+
+def _slice_side(mut s: RuleStatement, parts: List[Int], i: Int) raises -> Int:
+    """C diag(a_i) B', (K, R): what slice i's projection stands before, transposed. `parts`: A, B and C."""
+    var row = s.p.narrow(parts[0], 0, i, 1)
+    return s.p.matmul(s.p.mul(parts[2], row), s.p.transpose(parts[1]))
+
+
+def _parted(mut s: RuleStatement, flat: Int, starts: List[Int], rows: List[Int], rank: Int, axis: Int) raises -> List[Int]:
+    """The matrices (rows[k], rank) that lie one after another along `axis` of `flat`, from starts[k] on."""
+    var parts = List[Int]()
+    for k in range(len(rows)):  # small-loop(the modes)
+        parts.append(s.p.reshape(s.p.narrow(flat, axis, starts[k], rows[k] * rank), [rows[k], rank]))
+    return parts^
+
+
+def _slices(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """parafac2's weights, factors and projections in the slices (module note). `s.others`: the weights, A, B, C, then a P_i a slice."""
+    var x = s.items(String("tensor_slices"))
+    var count = len(x)
+    if count < 1 or len(s.others) != 4 + count or call.output == 3:
+        return -1
+    var rank = s.p.dim(s.others[1], 1)
+    var wide = s.p.dim(s.others[3], 0)
+    var size = (count + rank + wide) * rank
+    if size > _MOST_FREE:
+        return -1
+    var normalized = call.truth(String("normalize_factors"), False)
+    if call.output == 0 and not normalized:
+        return stated_beside(s, s.hold(s.answer))  # (ones, whatever the slices are)
+    # every factor with the third part of its component's size: the point where the three sums of the module note are 0
+    var third = Float32(1.0 / 3.0)
+    var share = s.p.power(s.p.reshape(s.others[0], [1, rank]), third)
+    var rows: List[Int] = [count, rank, wide]
+    var lines = List[Int]()
+    var starts = List[Int]()
+    var filled = 0
+    for k in range(3):  # small-loop(the modes)
+        starts.append(filled)
+        filled += rows[k] * rank
+        lines.append(s.p.line(s.p.mul(s.others[k + 1], share)))
+    var free = s.hold(s.p.reshape(s.p.join(lines, 0), [1, size]))
+    var parts = _parted(s, free, starts, rows, rank, 1)
+    var lopsided = List[Int]()
+    var thin = List[Int]()
+    var by: List[Int] = [free]
+    var goal = -1
+    var scale = -1
+    for i in range(count):  # small-loop(the slices)
+        var side = _slice_side(s, parts, i)
+        var p = _polar(s, s.p.matmul(x[i], side), s.others[4 + i], lopsided, thin)
+        var apart = s.p.sub(x[i], s.p.matmul(p, s.p.transpose(side)))
+        var far = s.total(s.p.mul(apart, apart))
+        goal = far if goal < 0 else s.p.add(goal, far)
+        by.append(p)  # (held where the slope in the factors is taken, and moving where that slope is read: module note)
+        var greatest = s.p.worst(s.p.abs(s.hold(x[i])))
+        scale = greatest if scale < 0 else s.most_of(scale, greatest)
+    var squares = List[Int]()
+    for k in range(3):  # small-loop(the modes)
+        squares.append(s.p.sum(s.p.mul(parts[k], parts[k]), [0]))
+    var first_apart = s.p.sub(squares[0], squares[1])
+    var second_apart = s.p.sub(squares[1], squares[2])
+    var under = s.p.mul(parts[1], s.p.sub(s.p.pattern(rank, RULE_GE), s.p.pattern(rank, RULE_EQ)))
+    goal = s.p.add(goal, s.total(s.p.mul(first_apart, first_apart)))
+    goal = s.p.add(goal, s.total(s.p.mul(second_apart, second_apart)))
+    goal = s.p.add(goal, s.total(s.p.mul(under, under)))
+    goal = s.p.scale(goal, Float32(0.5))
+    var one = s.p.full([1], Float32(1))
+    var slope = rule_pull(s, goal, one, by)[0]
+    if slope < 0:
+        return -1
+    var system = s.hold(implicit_hessian(s, slope, free, 1, size, -1, -1))
+    # a fit that has not come to rest is no function of the slices alone
+    var rested = s.hold(slope)
+    var reach = s.most_of(s.p.worst(s.p.abs(free)), s.p.full([1], Float32(1)))
+    var unrested = s.formula(String("1-le(abs(d),0.002*m*a*a)"), [String("d"), String("m"), String("a")],
+                             [s.p.worst(s.p.abs(rested)), scale, reach])
+    s.refuse(unrested, String("the sweeps have not come to rest: take more of them (n_iter_max) or a smaller tol"))
+    if s.side == 1:
+        s.refuse(s.p.join(lopsided, 0), String("a projection is not the orthonormal columns nearest to its slice times the factors: "
+                                               + "take more sweeps (n_iter_max)"))
+        s.refuse(s.p.join(thin, 0), String("a slice times the factors has fewer independent columns than the rank: its projection is "
+                                           + "not determined"))
+    var lost = List[Int]()
+    var root = 0
+    var finite = implicit_clean(s, system, lost)
+    var even = implicit_scaled(s, finite, size, root)
+    var unsolved = implicit_unsolved(s.p, even, size, size)
+    s.refuse(unsolved, String("the slices do not determine the factors: other ones fit as well"))
+    s.refuse(lost[0], String("the fit's own equations are no finite numbers"))
+    var unit = s.p.pattern(size, RULE_EQ)
+    var safe = s.hold(s.p.pick(s.p.reshape(unsolved, [1, 1]), unit, even))
+    var held = s.hold(root)
+    var right = s.p.reshape(s.p.sub(rested, slope), [size, 1])
+    var even_right = s.p.div(right, held)
+    var turned = implicit_solve(s.p, safe, even_right, size, 1)
+    var solved = s.p.div(turned, held)
+    var changes = _parted(s, solved, starts, rows, rank, 0)
+    var live = List[Int]()
+    var lengths = List[Int]()
+    var weight = -1
+    for k in range(3):  # small-loop(the modes)
+        var now = s.p.add(parts[k], changes[k])
+        var long = s.p.sqrt(s.p.sum(s.p.mul(now, now), [0]))
+        live.append(now)
+        lengths.append(long)
+        weight = long if weight < 0 else s.p.mul(weight, long)
+    if call.output == 0:
+        return s.p.reshape(weight, [rank])
+    # (part j of output k of the four is number k + 4 (j + 1): autograd/function_node.mojo THE NUMBERS)
+    var which = call.output % 4
+    var item = call.output // 4 - 1
+    if which == 1 and item >= 0 and item < 3:
+        var columns = s.p.div(live[item], lengths[item])
+        if normalized:
+            return columns
+        return s.p.mul(columns, s.p.power(weight, third))
+    if which == 2 and item >= 0 and item < count:
+        var unread = List[Int]()
+        var unasked = List[Int]()
+        return _polar(s, s.p.matmul(x[item], _slice_side(s, live, item)), s.others[4 + item], unread, unasked)
+    return -1
+
+
 # ---------------------------------------------------------------- the family
 
 
@@ -896,11 +1064,13 @@ struct TensorRules(RuleFamily):
             return _SYMMETRIC
         if name == "tensor.non_negative_tucker":
             return _NONNEGATIVE
+        if name == "tensor.parafac2":
+            return _SLICES
         return -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= _FOLDS and rule <= _NONNEGATIVE
+        return rule >= _FOLDS and rule <= _SLICES
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -925,7 +1095,11 @@ struct TensorRules(RuleFamily):
             return String(". Its rule serves core and factors in tensor, with normalize_factors (else the sizes are where the sweeps left "
                           + "them), without mask, where the sweeps have come to rest at a fit that the tensor determines, of at most 64 "
                           + "numbers in the core and the factors together; errors has none")
-        if name == "tensor.randomised_parafac" or name == "tensor.robust_pca" or name == "tensor.parafac2":
+        if name == "tensor.parafac2":
+            return String(". Its rule serves weights, factors and projections in tensor_slices, where the sweeps have come to rest at "
+                          + "factors that the slices determine (one slice determines one component alone, and more components want "
+                          + "more slices), of at most 64 numbers in the three factors together; errors has none")
+        if name == "tensor.randomised_parafac" or name == "tensor.robust_pca":
             return String("")
         return String(". Its rule serves the arrays of numbers; whole numbers have no derivative")
 
@@ -947,6 +1121,30 @@ struct TensorRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        if rule == _SLICES:
+            # the weights, the three factors (parts of output 1 of the four) and a projection a slice (parts of output 2)
+            var rank = call.whole(String("rank"), 1)
+            var tall = List[Int]()
+            var wide = 0
+            for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+                if call.array_keys[k] == "tensor_slices":
+                    var sliced = call.in_shapes[call.array_inputs[k]].dims()
+                    if len(sliced) != 2:
+                        return
+                    tall.append(sliced[0])
+                    wide = sliced[1]
+            if len(tall) == 0:
+                return
+            outputs.append(0)
+            dims.append([rank])
+            var sides: List[Int] = [len(tall), rank, wide]
+            for k in range(3):  # small-loop(the modes)
+                outputs.append(1 + 4 * (k + 1))
+                dims.append([sides[k], rank])
+            for i in range(len(tall)):  # small-loop(the slices)
+                outputs.append(2 + 4 * (i + 1))
+                dims.append([tall[i], rank])
+            return
         var x = call.array(_taken(call.name))
         if x < 0:
             return
@@ -1004,6 +1202,8 @@ struct TensorRules(RuleFamily):
             return _symmetric(call, s)
         if rule == _NONNEGATIVE:
             return _nonnegative(call, s)
+        if rule == _SLICES:
+            return _slices(call, s)
         return _train(call, s)
 
 

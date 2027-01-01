@@ -1,0 +1,7 @@
+--- a/moo/prefer_cells.mojo
++++ b/moo/prefer_cells.mojo
+@@ -50,3 +50,3 @@
+         high = most
+-    var ranged = a.i6 != MZ_NO and dgt(high, low)
++    var ranged = dgt(high, low)  # SABOTAGE w1422-ranges-kept: 'no' measures in the range of the first front
+     w[unsafe_offset=a.i4 + k] = dsub(high, low) if ranged else D64_ONE

@@ -32,7 +32,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.device import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
+from x_decomp.cells import DFG_BLOCK_TARGET, DFG_MIN_SPLIT_STEPS
 from x_decomp.mcd_bmma import launch_gemm_mma_batched as _apple_gemm_mma_batched, mcd_bmma_zero_kernel
 
 #: Output tile edge (a block is MBG_T x MBG_T threads, one cell each) and the K window per shared stage.

@@ -3,10 +3,10 @@ function varargout = causal_forest_apply(varargin)
 %   [leaves] = mojolearn.causal.causal_forest_apply(X, offsets, feature, threshold, left, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (m, p).
-%     offsets: an array (F32). The fit's offsets, read by the host.
-%     feature: an array (F32). Its feature, read by the host.
-%     threshold: an array (F32). Its threshold, read by the host.
-%     left: an array (F32). Its left, read by the host.
+%     offsets: an array (F32). The fit's offsets, read on the host: one copy a call from the device.
+%     feature: an array (F32). Its feature, read on the host likewise.
+%     threshold: an array (F32). Its threshold.
+%     left: an array (F32). Its left, read on the host likewise.
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: leaves
 %     leaves: The leaves, (m, trees).

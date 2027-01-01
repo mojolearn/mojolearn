@@ -51,7 +51,7 @@ def jacobian(f: Estimator | None, x: ArrayLike, *, tolerances: Mapping[Any, Any]
 def precision_plan(values: ArrayLike, budget: Float, slopes: ArrayLike | None = ..., shapes: ArrayLike | None = ..., *, f: Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> PrecisionPlan:
     """Which number format can hold each of a program's tensors so that its answer moves by at most budget: a mixed-precision plan as data."""
 
-def propagate(f: Estimator | None, mean: ArrayLike, cov: ArrayLike, *, args: ArrayLike | None = ..., method: Literal["linear", "unscented", "monte_carlo", "pce"] = ..., size: Int = ..., seed: Int | Estimator = ..., alpha: Float = ..., beta: Float = ..., kappa: Float = ..., order: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> PropagateResult:
+def propagate(f: Estimator | None, mean: ArrayLike, cov: ArrayLike, *, args: ArrayLike | None = ..., method: Literal["linear", "unscented", "monte_carlo", "pce"] = ..., size: Int = ..., seed: Int | Estimator = ..., alpha: Float = ..., beta: Float = ..., kappa: Float = ..., order: Int = ..., grid: Literal["tensor", "smolyak"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> PropagateResult:
     """The mean and the covariance of a program's answer when its inputs are uncertain."""
 
 def sparse_jacobian(f: Estimator | None, x: ArrayLike, sparsity: ArrayLike, *, args: ArrayLike | None = ..., groups: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SparseJacobianResult:

@@ -7,7 +7,7 @@ from core.d64_words import D64_ZERO
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
 from bandits.arm_cells import (
-    bd_advice_back, bd_advise, bd_arm_back, bd_draw, bd_explore, bd_fold, bd_gain, bd_largest, bd_lean, bd_lean_back, bd_means, bd_mix, bd_odds_back,
+    bd_advice_back, bd_advise, bd_arm_back, bd_beta_back, bd_draw, bd_explore, bd_fold, bd_gain, bd_largest, bd_lean, bd_lean_back, bd_means, bd_mix, bd_odds_back,
     bd_prob_back, bd_prob_part, bd_score, bd_soft_back, bd_spike, bd_tally, bd_told_back, bd_top, bd_unsure, bd_usual, bd_weigh, bd_wrong,
 )
 from bandits.linear_cells import (
@@ -18,16 +18,17 @@ from bandits.pull_cells import (
     bd_bent, bd_cross_back, bd_curve_back, bd_gram_back, bd_half, bd_inverse_back, bd_logit_back, bd_record_back, bd_round_back, bd_shared_back,
     bd_slopes, bd_state_back, bd_times, bd_width_back,
 )
+from bandits.thompson_cells import bd_chance, bd_law
 from bandits.value_cells import (
     bd_before, bd_error, bd_gap, bd_gap_back, bd_gap_part, bd_pairs, bd_residual, bd_running, bd_runsum, bd_term, bd_term_back, bd_value,
 )
 from bandits.words import (
-    BC_ADVICE_BACK, BC_ADVISE, BC_ARM_BACK, BC_BEFORE, BC_BENT, BC_COPY, BC_CROSS, BC_CROSS_BACK, BC_CURVE_BACK, BC_DRAW, BC_ERROR, BC_EXPLORE,
+    BC_ADVICE_BACK, BC_ADVISE, BC_ARM_BACK, BC_BEFORE, BC_BENT, BC_BETA_BACK, BC_COPY, BC_CROSS, BC_CROSS_BACK, BC_CURVE_BACK, BC_DRAW, BC_ERROR, BC_EXPLORE,
     BC_FACTOR, BC_FOLD, BC_GAIN, BC_GAP, BC_GAP_BACK, BC_GAP_PART, BC_GRAM, BC_GRAM_BACK, BC_HALF, BC_INVERSE, BC_INVERSE_BACK, BC_LARGEST, BC_LEAN,
     BC_LEAN_BACK, BC_LESS, BC_LINEAR, BC_LINEAR_BACK, BC_LOGIT, BC_LOGIT_BACK, BC_LOWER, BC_MEANS, BC_MIX, BC_ODDS_BACK, BC_PAIRS, BC_PLACE,
     BC_PROB_BACK, BC_PROB_PART, BC_PULL, BC_RADIUS, BC_RECORD_BACK, BC_RESIDUAL, BC_REWARD_BACK, BC_RIGHT, BC_ROUND_BACK, BC_RUNNING, BC_RUNSUM,
     BC_SCHUR, BC_SCORE, BC_SHARED_BACK, BC_SLOPES, BC_SOFT_BACK, BC_SPIKE, BC_START, BC_STATE_BACK, BC_STEP, BC_TALLY, BC_TERM, BC_TERM_BACK, BC_TIMES,
-    BC_TOLD_BACK, BC_TOP, BC_UNSURE, BC_UPPER, BC_USUAL, BC_VALUE, BC_WEIGH, BC_WIDTH_BACK, BC_WRONG,
+    BC_CHANCE, BC_LAW, BC_TOLD_BACK, BC_TOP, BC_UNSURE, BC_UPPER, BC_USUAL, BC_VALUE, BC_WEIGH, BC_WIDTH_BACK, BC_WRONG,
 )
 
 
@@ -36,9 +37,9 @@ struct BdBody(WordBody):
     @always_inline
     def unit[CELL: Int, KIND: Int](u: Int, a: QuadArgs, plans: WordP, singles: SingleP, words: WordP, integers: IntegerP, table: TableP, own: WordP,
                                    own_singles: SingleP):
-        """KIND: of BC_SCORE and BC_ARM_BACK the policy; of BC_LINEAR and its gradients the form; of BC_GAIN, BC_ADVISE and theirs the form; of BC_GRAM,
-        BC_SPIKE and BC_STATE_BACK 1 for weighted, for exploring and for logistic; of BC_TERM and its gradient the estimator; of BC_REWARD_BACK the form;
-        0 elsewhere."""
+        """KIND: of BC_SCORE, BC_LAW and BC_ARM_BACK the policy; of BC_CHANCE 1 for Beta draws; of BC_LINEAR and its gradients the form; of BC_GAIN,
+        BC_ADVISE and theirs the form; of BC_GRAM, BC_SPIKE and BC_STATE_BACK 1 for weighted, for exploring and for logistic; of BC_TERM and its
+        gradient the estimator; of BC_REWARD_BACK the form; 0 elsewhere."""
         var w = words
         comptime if CELL == BC_SCORE:
             bd_score[KIND](u, a, w)
@@ -54,6 +55,10 @@ struct BdBody(WordBody):
             bd_explore(u, a, w)
         elif CELL == BC_DRAW:
             bd_draw(u, a, w)
+        elif CELL == BC_LAW:
+            bd_law[KIND](u, a, w, own)
+        elif CELL == BC_CHANCE:
+            bd_chance[KIND == 1](u, a, w)
         elif CELL == BC_SPIKE:
             bd_spike[KIND == 1](u, a, w)
         elif CELL == BC_WRONG:
@@ -106,6 +111,8 @@ struct BdBody(WordBody):
             bd_lean(u, a, w)
         elif CELL == BC_ARM_BACK:
             bd_arm_back[KIND](u, a, w)
+        elif CELL == BC_BETA_BACK:
+            bd_beta_back(u, a, w)
         elif CELL == BC_ADVICE_BACK:
             bd_advice_back(u, a, w)
         elif CELL == BC_ODDS_BACK:

@@ -21,7 +21,7 @@ bits on every vendor do not depend on the way:
                used and never a stored entry of L or U, so no answered word shows it
   a solution   a row of L takes its columns ascending and a row of U descending, by fronts on the fronts (a row a
                thread in a large front: decomposition/sparse_lu_cells.mojo ONE ORDER A ROW) and by columns through
-               the two triangles (`factor_solve`): the same steps in the same order, so the same words; splu followed
+               the two triangles (`factor_solve`'s steps, `FactorPlan`): the same steps in the same order, so the same words; splu followed
                by splu_solve takes them too
   the record   its levels are the column elimination tree's (`LuPlan.tree_levels`), not the fronts'
 checks/native_tests/sparse_lu_check.mojo compares the two ways' factors, solutions and records word for word.
@@ -33,13 +33,13 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu_on
 from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
-from decomposition.sparse_lu_plan import ColumnTree
 from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
 from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_values, sp_words,
 )
 from decomposition.sparse_sides import sides_in, sides_out
-from decomposition.sparse_work_run import WkWords, permuted, tri_solve, tri_solve_there
+from decomposition.sparse_work_cells import PT_PUT, PT_TAKE, WkArgs
+from decomposition.sparse_work_run import TriPlan, WkWords, permuted, tri_solve, tri_solve_there
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
 
@@ -112,8 +112,50 @@ struct _SideWords[DEVICE: Bool](Movable):
         pass
 
 
+struct FactorPlan[DEVICE: Bool](Movable):
+    """The two factors of a factorization by columns kept for block after block of right sides: `factor_solve`'s steps for A, with
+    the factors' words, the levels of their rows and the two permutations on the run's column once."""
+    var n: Int
+    var low: TriPlan[Self.DEVICE]
+    var up: TriPlan[Self.DEVICE]
+    var rows: StWords[DType.int32, Self.DEVICE]
+    var columns: StWords[DType.int32, Self.DEVICE]
+    var z: StWords[DType.uint64, Self.DEVICE]  # a block of right sides in the factors' order
+
+    def __init__(out self, factors: ColumnFactors) raises:
+        """Waits."""
+        var n = factors.perm_r.count
+        self.n = n
+        self.low = TriPlan[Self.DEVICE](factors.low, True, True)
+        self.up = TriPlan[Self.DEVICE](factors.up, False, False)
+        self.rows = sp_sent[DType.int32, Self.DEVICE](factors.perm_r.host, n)
+        self.columns = sp_sent[DType.int32, Self.DEVICE](factors.perm_c.host, n)
+        self.z = StWords[DType.uint64, Self.DEVICE](1)
+        st_wait[Self.DEVICE]()
+        factors.perm_r.keep()  # read by the uploads the wait ended
+        factors.perm_c.keep()
+
+    def solve(mut self, mut y: StWords[DType.uint64, Self.DEVICE], width: Int) raises -> Int:
+        """The `width` right sides y (n rows) become the solutions of A x = y. Where it ran. Enqueued, but for the wait that gives a
+        wider block its room."""
+        var count = self.n * width
+        if self.z.count < count:
+            var z = StWords[DType.uint64, Self.DEVICE](count, 0, False)
+            swap(self.z, z)
+            st_wait[Self.DEVICE]()  # (no launch reads the words let go)
+            z.keep()
+        var none = self.low.run.no_place.at()
+        var rest = self.low.run.no_word.at()
+        self.low.run.launch[PT_PUT](count, 1, WkArgs(width=width), self.rows.at(), none, y.at(), self.z.at(), rest, none)
+        self.low.solve(self.z, width)
+        self.up.solve(self.z, width)
+        self.low.run.launch[PT_TAKE](count, 1, WkArgs(width=width), self.columns.at(), none, self.z.at(), y.at(), rest, none)
+        return self.low.run.ran if self.low.run.ran == self.up.run.ran else 0
+
+
 struct SquareSolver[DEVICE: Bool](Movable):
-    """A square A factored, unless it is `singular`."""
+    """A square A factored, unless it is `singular`. Its plan (the ordering, the elimination tree, the fronts) is of A's structure
+    alone: `remake` keeps it for other values."""
     var n: Int
     var singular: Bool
     var by_columns: Bool
@@ -122,6 +164,7 @@ struct SquareSolver[DEVICE: Bool](Movable):
     var levels: Int
     var fronts: SparseLu[Self.DEVICE]
     var columns: ColumnFactors
+    var kept: List[FactorPlan[Self.DEVICE]]  # by columns: the factors of the solves, from the first solve on
     var y: StWords[DType.uint64, Self.DEVICE]  # the right sides, when by columns (else the fronts' own)
 
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
@@ -130,17 +173,33 @@ struct SquareSolver[DEVICE: Bool](Movable):
         self.fronts = SparseLu[Self.DEVICE](a, turned, rules)
         self.by_columns = self.fronts.plan.wide
         self.columns = ColumnFactors(1)
+        self.kept = List[FactorPlan[Self.DEVICE]]()
         self.y = StWords[DType.uint64, Self.DEVICE](1)
         self.singular = self.fronts.singular
         self.ran = self.fronts.ran
         self.levels = self.fronts.plan.tree_levels  # (the tree's, whichever way: the record is one on every machine)
         if self.by_columns:
-            var tree = ColumnTree(0)
-            swap(tree, self.fronts.plan.tree)  # (the plan's own: the columns are not ordered a second time)
-            self.columns = column_lu_on[Self.DEVICE](a, turned, tree, ColumnRules(rules.spec, rules.threshold))
-            self.singular = self.columns.singular
-            self.ran = self.columns.ran
-            self.levels = self.columns.levels
+            self._columns_made(a, turned)
+
+    def _columns_made(mut self, a: SpCsr, turned: SpCsr) raises:
+        """The factorization by columns, on the plan's own tree: the columns are not ordered a second time."""
+        var rules = ColumnRules(self.fronts.rules.spec, self.fronts.rules.threshold)
+        self.columns = column_lu_on[Self.DEVICE](a, turned, self.fronts.plan.tree, rules)
+        self.singular = self.columns.singular
+        self.ran = self.columns.ran
+        self.levels = self.columns.levels
+
+    def remake(mut self, a: SpCsr, turned: SpCsr) raises:
+        """A matrix of the same structure, entry for entry, with other values factored in the first one's place (turned = its
+        transpose). The plan stays, and the room of the right sides. Waits."""
+        if self.by_columns:
+            st_wait[Self.DEVICE]()  # (no launch reads the factors let go)
+            self.kept.clear()
+            self._columns_made(a, turned)
+        else:
+            self.fronts.remake(a)
+            self.singular = self.fronts.singular
+            self.ran = self.fronts.ran
 
     def sides(self, count: Int) -> Int:
         """How many of `count` right sides are solved together."""
@@ -151,6 +210,8 @@ struct SquareSolver[DEVICE: Bool](Movable):
         if self.by_columns:
             var y = StWords[DType.uint64, Self.DEVICE](self.n * width, 0, False)
             swap(self.y, y)
+            st_wait[Self.DEVICE]()  # (no launch reads the words let go)
+            y.keep()
         else:
             self.fronts.open_sides(width)
 
@@ -159,10 +220,11 @@ struct SquareSolver[DEVICE: Bool](Movable):
         return self.y.at() if self.by_columns else self.fronts.y.at()
 
     def solve(mut self, width: Int) raises:
-        """The `width` right sides, n rows of them, become the solutions, by the columns of A."""
+        """The `width` right sides, n rows of them, become the solutions, by the columns of A. Enqueued."""
         if self.by_columns:
-            self.ran = factor_solve[Self.DEVICE](self.columns.low, self.columns.up, self.columns.perm_r,
-                                                 self.columns.perm_c, False, self.y, width)
+            if len(self.kept) == 0:
+                self.kept.append(FactorPlan[Self.DEVICE](self.columns))
+            self.ran = self.kept[0].solve(self.y, width)
         else:
             self.fronts.solve(width)
             self.ran = self.fronts.ran

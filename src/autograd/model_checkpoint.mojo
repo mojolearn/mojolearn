@@ -60,9 +60,9 @@ from std.memory import bitcast, unsafe_memcpy
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.model_blocks import block_param_names, block_param_sizes, is_block
-from autograd.model import (
-    FIT_STATE_WORDS, FS_SEED_HI, FS_SEED_LO, FS_STEP, IP64, LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, ln_bare,
-    LAYER_LINEAR, ModelSpec, SPEC2_ARGS, SPEC2_HEADER, SPEC2_VERSION, conv_in_per_group, parse_model,
+from autograd.fit_state_words import FIT_STATE_WORDS, FS_SEED_HI, FS_SEED_LO, FS_STEP, IP64
+from autograd.model_description import (
+    LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, ln_bare, LAYER_LINEAR, ModelSpec, SPEC2_ARGS, SPEC2_HEADER, SPEC2_VERSION, conv_in_per_group, parse_model,
 )
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_pgseq import PGSEQ_RECORD_MARK  # nn-blocks-pgseq

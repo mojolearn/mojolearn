@@ -153,6 +153,16 @@ comptime OWN_NEGATED = 512
 #: one number": the slot is the first direction in the variables, as OWN_PUSHES', and each asked gradient's destination
 #: takes H v in that input (autograd/program_slots_second.mojo); usermodel/replay.mojo writes it, restated there
 comptime OWN_SECOND = 1024
+#: lane w1418 (usermodel/replay.mojo THE DERIVED FORMS, what is served of 'dot'), the same word of a VJP's seed record: "the
+#: program's one output is WEIGHED: the products asked are those of the one number sum(u * output)". The weights u are another
+#: lent array, and the record says where: its words 11, 12 and 13, the extents of axes 5 to 7, which a record of rank 5 or
+#: less does not use (as words 19 to 21, those axes' strides, which `own_repeat` reads): u's address, the 4-byte words of
+#: its lender's buffer before it, and its count of words (`SessionArrays.own_weights`). With it the seed's slot is what the
+#: product is taken with: a cotangent of the one number (one word a pull), or with OWN_PUSHES or OWN_SECOND a direction in the
+#: variables. Read with OWN_PUSHES and OWN_SECOND in one masked test (`own_product`), so a plain VJP pays nothing for it
+comptime OWN_WEIGHTS = 2048
+#: where a weighed seed's record holds the weights (above)
+comptime OWN_WEIGHTS_AT = 11
 
 
 comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
@@ -785,9 +795,23 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
     def own_product(self, i: Int) -> Int:
         """Lane w1261: whether the lent slot i, a VJP's seed, says that the call asks products with J and not with J^T
         (bit OWN_PUSHES of its record's word 5), or (lane w1401) products with the second derivative (OWN_SECOND): the
-        two bits, 0 for a VJP. One masked test a VJP on lent slots, as the one bit's was."""
+        two bits, 0 for a VJP. One masked test a VJP on lent slots, as the one bit's was. Lane w1418: OWN_WEIGHTS in the
+        same mask (a product of the weighed output, `own_weights`): the same one test, of three bits."""
         var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
-        return Int(d[unsafe_offset=5]) & (OWN_PUSHES | OWN_SECOND)
+        return Int(d[unsafe_offset=5]) & (OWN_PUSHES | OWN_SECOND | OWN_WEIGHTS)
+
+    def own_weights(self, i: Int, what: String) raises -> Tuple[Int, Int, Int]:
+        """Lane w1418: the weights the record of the lent slot i, a VJP's seed that carries OWN_WEIGHTS, names, as (their
+        address, the 4-byte words of their lender's buffer before them, their count): float32 words (OWN_WEIGHTS's note).
+        Asked once a call that carries the bit; no other call reads these words."""
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+        var address = Int(d[unsafe_offset=OWN_WEIGHTS_AT])
+        var before = Int(d[unsafe_offset=OWN_WEIGHTS_AT + 1])
+        var count = Int(d[unsafe_offset=OWN_WEIGHTS_AT + 2])
+        if Int(d[unsafe_offset=2]) > 5 or address == 0 or before < 0 or count < 1:
+            raise Error("ValueError: " + what + ": a lent slot that names the weights of a program's output has rank 5 or "
+                        + "less, and the weights an address, a place in their buffer and a count of 1 or more")
+        return (address, before, count)
 
     def own_form(self, i: Int) -> Int:
         """Lane w1261: the bits OWN_CONTRACT and OWN_NEGATED of the lent slot i, a VJP's seed (0 for a plain VJP). One

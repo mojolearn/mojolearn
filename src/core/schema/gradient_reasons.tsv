@@ -486,7 +486,6 @@ tsml.mini_rocket_transform	decision	the share of a series' places above a bias: 
 # ---- lane w1362: tensor decompositions (every other one has a rule)
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
-tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them
 # ---- lanes w1363 and w1397: causal's estimates (every other one has a rule)
 causal.causal_forest_apply	integer	the number of the leaf a row reaches
 causal.causal_forest_rows	draw	which rows a tree drew: of its array it reads the number of rows alone
@@ -505,5 +504,3 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
-streaming.CluStream	owed	that of the centres, the radii and the squared distances in the rows, with the micro-cluster each row goes to and the two that are joined held
-streaming.DenStream	owed	that of the centres, the radii and the squared distances in the rows, with the micro-cluster each row goes to held; the weights are of rows and time

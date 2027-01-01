@@ -560,6 +560,12 @@ if [ "$PACK" = 1 ]; then
         if ${supplied_env[@]+"${supplied_env[@]}"} python3 tools/ops/capi_wheel.py pack --platform linux --libs "$RES/libs" --out "$RES/dist" --modes "$MODES" \
                 --part "command-line=$RES/command-line/mojolearn" \
                 --runtime-dir "$ENV_DIR/lib" --patchelf "$PATCHELF" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/pack.log" 2>&1; then
+            # THE WHEEL SIZES (tools/ops/wheel_sizes.py: a listing of the packed wheels, seconds), compared with this box's last
+            # build and kept for its next; a report: no limit is given, and a listing that fails is a SUMMARY line, never red
+            echo 'wheel-sizes/*' >> "$RES/persist-keep.txt"
+            if python3 tools/ops/wheel_sizes.py "$RES"/dist/*.whl --out "$RES/wheel-sizes" --previous "$BASE/wheel-sizes" > "$RES/logs/wheel-sizes.log" 2>&1; then
+                cat "$RES/logs/wheel-sizes.log"; mkdir -p "$BASE/wheel-sizes" && cp "$RES"/wheel-sizes/* "$BASE/wheel-sizes/"
+            else LINES+=("- wheel sizes: not listed: $(tail -n 1 "$RES/logs/wheel-sizes.log" | cut -c1-200) (logs/wheel-sizes.log)"); fi
             if ${supplied_env[@]+"${supplied_env[@]}"} python3 tools/ops/capi_wheel.py audit "$RES"/dist/*.whl --json "$RES/audit.json" --require command-line ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/audit.log" 2>&1; then
                 # THE CPU COLUMN (CAPI_VERIFY=full, the release's one verification; lane changed-only, 2026-12-10: was
                 # the installed smoke's `verify --full`, one process over every lane, every release). Now the column

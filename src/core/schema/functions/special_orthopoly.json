@@ -23,7 +23,7 @@
     },
     "arrays": {
       "coef": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
-      "kept": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
+      "kept": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number. Read on the host, where the leading zeros are counted."},
       "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The other polynomial's coefficients, the highest power first, or a number."},
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The points, any shape."},
       "evaluation": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; None or empty: the values are of the coefficients."},
@@ -119,7 +119,7 @@
       "name": "poly1d_coefficients",
       "doc": "What poly1d(c_or_r, r) makes once: the coefficients without their leading zeros, or, with r=True, those of the polynomial that has the numbers as its zeros and leads with 1. How many leading zeros there are decides how long the answer is, so the numbers are read on the host. Example: poly1d_coefficients([1, 2], r=True) has coef [1, -3, 2].",
       "signature": ["c_or_r", "r", "variable", "*", "device"], "entry": {"operation": 15},
-      "arrays": [{"like": "kept", "name": "c_or_r", "doc": "The coefficients, the highest power first, or (r=True) the zeros."}],
+      "arrays": [{"like": "kept", "name": "c_or_r", "doc": "The coefficients, the highest power first, or (r=True) the zeros. Read on the host."}],
       "params": [
         {"name": "r", "type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The numbers are the polynomial's zeros."},
         {"name": "variable", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.special.poly1d: variable= is refused: it names the letter a polynomial is printed with, and a polynomial here is a value that is not printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: the letter numpy prints a polynomial with."},

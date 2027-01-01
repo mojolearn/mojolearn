@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -1009,3 +1009,3 @@
+         var now = s.p.add(parts[k], changes[k])
+-        var long = s.p.sqrt(s.p.sum(s.p.mul(now, now), [0]))
++        var long = s.p.sum(s.p.mul(now, now), [0])  # SABOTAGE w1419-rule-slices-length-squared: a column's length without its root
+         live.append(now)

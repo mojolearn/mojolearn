@@ -22,6 +22,7 @@ advantages, targets and losses as functions. An environment and an agent are eac
 | `agent.mojo`, `agent_ask.mojo` | the agents' record and learning; what else an agent is asked |
 | `cells.mojo` | one unit of a launch, and the two columns it runs on (`optimize/word_column.mojo`) |
 | `admit.mojo`, `rl_fn_entry.mojo` | the request, the C table; ids in and answers out are `optimize/word_given.mojo`'s, which `bandits` uses too |
+| `update_back_cells.mojo`, `update_back.mojo` | the gradient of observe for A2C and PPO, back through the updates a rollout paid for |
 | `rules_rl.mojo` | the gradients inside a recorded program, rules 23302 to 23316 |
 
 ## An environment

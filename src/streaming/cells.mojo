@@ -8,9 +8,12 @@ from core.d64_words import D64_ONE, D64_ZERO
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
 from streaming.alma_cells import alma_answered, alma_folded, alma_margin, alma_pulled
-from streaming.back_cells import born_told, heir_found, learned_back
+from streaming.back_cells import born_told, heir_found, learned_back, members_joined, shares_back
 from streaming.drift_cells import adwin_mean, adwin_pulled, detect_rows, quantile_back, quantile_bar, quantile_value
-from streaming.micro_cells import micro_learned, micro_of_row, micro_told
+from streaming.micro_back_cells import micro_pulled, micro_replayed
+from streaming.micro_cells import (
+    group_of_row, group_told, micro_grouped, micro_learned, micro_of_row, micro_packed, micro_points, micro_restored, micro_told,
+)
 from streaming.split_cells import bound_of
 from streaming.tree_cells import (
     answered, checked, cleared, decided, features_seen, joined, judged, kept, labels_taken, late_answer, line_fitted, member_begun, member_told, node_told, offered,
@@ -20,7 +23,8 @@ from streaming.words import (
     AD_TOTAL, AD_VARIANCE, AD_WIDTH, DK_ADWIN, DK_QUANTILE, DT_DRIFT, DT_FOUND, DT_WARN, SC_ADD, SC_ANSWER, SC_BOUND, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_DETECT,
     SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY,
     SC_TELL, SC_TIMES, SC_VOTE, SC_WINDOW_PULL, SC_ALMA_ANSWER, SC_ALMA_FOLD, SC_ALMA_MARGIN, SC_ALMA_PULL, SC_BORN, SC_HEIR, SC_LEARN_BACK,
-    SC_MICRO_LEARN, SC_MICRO_NEAREST, SC_MICRO_TELL, SC_QUANTILE_BACK, QT_LEN, put_place, whole,
+    SC_MACRO_COUNT, SC_MACRO_LABEL, SC_MACRO_NEAREST, SC_MACRO_PACK, SC_MACRO_PICTURE, SC_MACRO_TELL, SC_MICRO_BACK, SC_MICRO_LEARN,
+    SC_MICRO_NEAREST, SC_MICRO_REPLAY, SC_MICRO_TELL, SC_QUANTILE_BACK, QT_LEN, put_place, whole,
 )
 
 
@@ -63,7 +67,8 @@ struct StreamBody(WordBody):
         elif CELL == SC_MERIT:
             offered(u, words, own)
         elif CELL == SC_DECIDE:
-            decided(u, words)
+            # KIND 1: i0 the one route whose split is made; KIND 2: what follows the splits
+            decided[KIND](u, a.i0, words)
         elif CELL == SC_KEEP:
             kept(u, False, words)
         elif CELL == SC_RESTORE:
@@ -125,12 +130,17 @@ struct StreamBody(WordBody):
             alma_pulled(words.unsafe_offset(a.i0), words.unsafe_offset(a.i2 + u * a.i1), a.i1, words.unsafe_offset(a.i3 + 2 * u),
                         words.unsafe_offset(a.i4 + u * a.i1))
         elif CELL == SC_BORN:
-            born_told(words)
+            born_told(u, a.i0, words)
         elif CELL == SC_HEIR:
-            heir_found(u, words)
+            heir_found(u, a.i0, words)
         elif CELL == SC_LEARN_BACK:
-            # i0 the gradients in the answers; i1, i2, i3 those in the rows, the targets, the weights; i4 the first row, i5 the rows; KIND 1: lines
-            learned_back(a.i0, a.i1, a.i2, a.i3, a.i4, a.i5, KIND == 1, words)
+            # i0 the gradients in the members' answers, i1 those in their errors; i2, i3, i4 those in the rows, the targets, the weights
+            comptime if KIND == 2:  # i5 the gradients in the forest's answers
+                shares_back(u, a.i5, a.i0, a.i1, words, own)
+            elif KIND == 3:
+                members_joined(u, a.i2, a.i3, a.i4, words)
+            else:  # i5 the first row, i6 the rows; KIND 1: lines
+                learned_back(u, a.i0, a.i1, a.i2, a.i3, a.i4, a.i5, a.i6, KIND == 1, words)
         elif CELL == SC_QUANTILE_BACK:
             # i0 the records; i1 the values; i2 the records kept; i3 the gradients in the heights; i4 the answers, or for KIND 2 what is given;
             # i5 the first row, i6 the rows, i7 the streams
@@ -149,6 +159,30 @@ struct StreamBody(WordBody):
             # i0 the record; i1 the centres, i2 the weights, i3 the radii, i4 the kinds
             micro_told(words.unsafe_offset(a.i0), u, words.unsafe_offset(a.i1), words.unsafe_offset(a.i2), words.unsafe_offset(a.i3),
                        words.unsafe_offset(a.i4))
+        elif CELL == SC_MACRO_PICTURE:
+            micro_restored(u, words)
+        elif CELL == SC_MACRO_PACK:
+            # the record stands first, of each of these; i0 the points, i1 their weights, i2 the ranks
+            micro_packed(words, u, words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_COUNT:
+            # i0 the ranks, i1 of how many, i2 the answer
+            micro_points(words.unsafe_offset(a.i0), a.i1, words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_LABEL:
+            # i0 the ranks, i1 the points' labels, i2 the groups
+            micro_grouped(words, u, words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_TELL:
+            # i0 the groups, i1 the centres, i2 the weights
+            group_told(words, u, words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_NEAREST:
+            # i0 the rows, i1 the groups, i2 the answers
+            group_of_row(words, words.unsafe_offset(a.i0), u, words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MICRO_REPLAY:
+            # i0 the record, i1 the rows, i2 the first row, i3 how many, i4 the tapes, i5 room for the record as it stood
+            micro_replayed(words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), a.i2, a.i3, words.unsafe_offset(a.i4), words.unsafe_offset(a.i5))
+        elif CELL == SC_MICRO_BACK:
+            # i0 the record, i1 the rows, i2 the first row, i3 how many, i4 the tapes, i5 the gradients in the record, i6 those in the rows
+            micro_pulled(words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), a.i2, a.i3, words.unsafe_offset(a.i4), words.unsafe_offset(a.i5),
+                         words.unsafe_offset(a.i6))
 
 
 comptime StreamHost = WordHost[StreamBody]

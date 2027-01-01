@@ -10,7 +10,7 @@ rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest",
 }
 \arguments{
 \item{X}{an array (F32). Expression matrix (n_cells, n_genes): dense, or a CSR matrix.}
-\item{groupby}{an array (labels/text). Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT).}
+\item{groupby}{an array (labels/text). Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT). Read on the host, where the groups are ordered.}
 \item{method}{'t-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only) (default "t-test").}
 \item{reference}{'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest) (default "rest").}
 \item{tie_correct}{Apply the tie correction to the Wilcoxon variance (default FALSE).}

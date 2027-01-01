@@ -1,7 +1,7 @@
-diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
---- a/pce/quadrature.mojo
-+++ b/pce/quadrature.mojo
-@@ -357,4 +357,4 @@
+diff --git a/pce/smolyak.mojo b/pce/smolyak.mojo
+--- a/pce/smolyak.mojo
++++ b/pce/smolyak.mojo
+@@ -92,4 +92,4 @@
              var factor = D64_ONE if open == 0 else dfrom_int(choose_exact(open - 1, order - sum))
              if open > 0 and (order - sum) % 2 == 1:
 -                factor = dneg(factor)

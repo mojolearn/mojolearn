@@ -51,7 +51,7 @@ struct AlsLoss[W: Int](CdeCell):
         var wide = ri(p, RI_K)
         var x = a.unsafe_offset(item * wide)
         var sum = pk_m(e[unsafe_offset=0], opt_sum_sq(x, wide))
-        comptime if Self.W == ALS_RAISED:
+        comptime if Self.W != ALS_RATED:
             for i in range(wide):
                 sum = pk_fma(x[unsafe_offset=i], opt_dot(c.unsafe_offset(i * wide), x, wide), sum)
         for t in range(ri_from[0](p, item), ri_from[0](p, item + 1)):
@@ -62,8 +62,32 @@ struct AlsLoss[W: Int](CdeCell):
                 sum = pk_fma(off, off, sum)
             else:
                 var off = pk_s(Float32(1) if v > Float32(0) else Float32(0), score)
-                sum = pk_fma(pk_a(Float32(1), als_extra[ALS_RAISED](v, e[unsafe_offset=1])), pk_m(off, off), pk_s(sum, pk_m(score, score)))
+                sum = pk_fma(pk_a(Float32(1), als_extra[Self.W](v, e[unsafe_offset=1])), pk_m(off, off), pk_s(sum, pk_m(score, score)))
         h[unsafe_offset=item] = sum
+
+
+struct AlsWeights[W: Int](CdeCell):
+    """What the pairs of row `item` weigh in all, a number a row at h: a stored one its weight (of ratings 1), one that is not stored 1 (of
+    ratings nothing). d side 0's values, e as above."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var first = ri_from[0](p, item)
+        var last = ri_from[0](p, item + 1)
+        var sum = Float32(last - first)
+        comptime if Self.W != ALS_RATED:
+            sum = Float32(ri(p, RI_COLS))
+            for t in range(first, last):
+                sum = pk_a(sum, als_extra[Self.W](d[unsafe_offset=t], e[unsafe_offset=1]))
+        h[unsafe_offset=item] = sum
+
+
+struct TimesNumber(CdeCell):
+    """h[item] times e[0], in its place."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        h[unsafe_offset=item] = pk_m(h[unsafe_offset=item], e[unsafe_offset=0])
 
 
 struct RowSize(CdeCell):

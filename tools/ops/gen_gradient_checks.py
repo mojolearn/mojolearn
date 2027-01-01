@@ -56,6 +56,16 @@ pull: the function's derivative rule run as recorded operations and differentiat
 stands beside the same central differences. The variables are the function's arrays in the arguments `twice_arguments` names; every
 other array is `args`. So a function the report counts as twice differentiable has a test that differentiates its rule, and a rule
 the double pull refuses shows as a refusal in words at the first run (a row of LISTED with the path "second:<path>" takes it out).
+  THROUGH Program.grad (lane w1418), identity.gradient.second.grad.<path>: the same functions by the other door. The first-order test's
+  program p (the tensors to the one number f) is differentiated INTO A PROGRAM, g = Program.grad(p) in one variable tensor: g answers
+  the rule's first-order gradient in that tensor, and holds the pull of p as one operation (src/autograd/program_pull.mojo), so g is a
+  program a solver can be handed. g is saved, given to a UserObjective and checked by check_gradient in its default mode: check_gradient
+  takes a program of several values (it is a Jacobian's check: src/differentiate/admit.mojo, DK_JACOBIAN), so `agrees` holds one entry
+  for each value of g and each variable: that block of the HESSIAN of f, the reverse sweep through the pull (the rule's backward
+  recorded and differentiated again) beside central differences of g's own values. A check a variable tensor; x is every variable, so
+  the blocks between two tensors are checked too. Where the forward mode states that the rule's pull can be pulled again, this states
+  the VALUE of the second derivative. A function whose variables hold more than GRAD_MOST numbers has the forward-mode test alone;
+  a row of LISTED with the path "second-grad:<path>" takes a function's test out.
 
 THESE FILES ARE NO OTHER GENERATOR'S INPUT: tools/ops/gen_residency_tests.py leaves them out of the tests it reads for recipes (GENERATED
 there), or a check's program would become the shortest recipe of UserObjective and its files would follow this tool's.
@@ -100,6 +110,14 @@ CHECK = "differentiate.check_gradient"
 SECOND = "second."
 MODE = "forward"
 LISTED_SECOND = "second:"
+#: the second-order tests through Program.grad (module note, THROUGH Program.grad): what `gradient_lane` is asked for them (no mode of
+#: the check: it runs in its default one), what stands in their name, what stands before a path in LISTED to take one out, and the
+#: most numbers the variables of one may hold (a check a variable tensor, a ladder a variable in each, every point of it a run of a
+#: program that replays the function and pulls through it)
+GRAD = "grad"
+SECOND_GRAD = "second.grad."
+LISTED_GRAD = "second-grad:"
+GRAD_MOST = 8
 
 
 def second_of(made, twice):
@@ -111,6 +129,12 @@ def second_of(made, twice):
     if not own:
         return None
     return call, own, [k for k in range(len(call.tensors)) if k not in own]
+
+
+def grad_size(made):
+    """How many numbers the variables of a second-order check hold."""
+    call, variables, _ = made
+    return sum(math.prod(call.tensors[k].shape) for k in variables)
 
 
 def rule_leaves(lib, call):
@@ -236,22 +260,30 @@ def check_calls(t, made, slug, mode=None):
     return checked_value(t, y, given, call.tensors, variables, others, slug, mode)
 
 
-def checked_value(t, y, given, tensors, variables, others, slug, mode=None):
-    """From the answer `y` of the node under check: the one number, the saved program over the tensors `given` (the variables first),
-    the UserObjective, and the check's own call with how many variables it has (the call is returned, not appended). `mode`: the
-    check's mode where it is not the default ('forward': module note, SECOND ORDER)."""
+def captured(t, y, given, variables, others):
+    """From the answer `y` of the node under check: the one number, and the program from the tensors `given` (the variables first) to
+    it, captured; its name."""
     plain = t.operation("sum", {"key": "input", "ref": y})
     squares = t.operation("mul", {"key": "input", "ref": y}, {"key": "other", "ref": y})
     weighed = t.operation("sum", {"key": "input", "ref": squares})
     both = t.operation("add", {"key": "input", "ref": plain}, {"key": "other", "ref": weighed})
     one = t.operation("reshape", {"key": "input", "ref": both}, {"key": "shape", "kind": "integers", "integers": [1]})
-    program, objective = t.name("p"), t.name("u")
-    saved = "{verify_dir}/gradient-%s.prog" % slug
+    program = t.name("p")
     t.calls.append({"method": "capture", "values": [{"key": "inputs", "ref": given[k]} for k in variables + others]
                     + [{"key": "outputs", "ref": one}], "as": program})
+    return program
+
+
+def objective_of(t, program, saved):
+    """`program` saved at `saved` and given to a UserObjective; its name."""
+    objective = t.name("u")
     t.calls.append({"on": program, "method": "save", "values": [{"key": "path", "kind": "str", "text": saved}]})
     t.calls.append({"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": saved}], "as": objective})
-    x, args = flat(tensors, variables), flat(tensors, others)
+    return objective
+
+
+def check_call(objective, x, args, mode=None):
+    """The check's own call: `objective` at the variables' numbers `x`, the other arrays' numbers `args`."""
     arrays = [{"key": "x", "dtype": "F64", "shape": [len(x)], "data": x}]
     if args:
         arrays.append({"key": "args", "dtype": "F64", "shape": [len(args)], "data": args})
@@ -259,7 +291,35 @@ def checked_value(t, y, given, tensors, variables, others, slug, mode=None):
     values = [{"key": "f", "ref": objective}]
     if mode:
         values.append({"key": "mode", "kind": "str", "text": mode})
-    return {"function": CHECK, "digest": True, "values": values, "arrays": arrays}, len(x)
+    return {"function": CHECK, "digest": True, "values": values, "arrays": arrays}
+
+
+def checked_value(t, y, given, tensors, variables, others, slug, mode=None):
+    """From the answer `y` of the node under check: the one number, the saved program over the tensors `given` (the variables first),
+    the UserObjective, and the check's own call with how many variables it has (the call is returned, not appended). `mode`: the
+    check's mode where it is not the default ('forward': module note, SECOND ORDER)."""
+    objective = objective_of(t, captured(t, y, given, variables, others), "{verify_dir}/gradient-%s.prog" % slug)
+    x = flat(tensors, variables)
+    return check_call(objective, x, flat(tensors, others), mode), len(x)
+
+
+def grad_calls(t, made, slug):
+    """The calls of one function's second-order checks THROUGH Program.grad into the test `t` (module note, SECOND ORDER, THROUGH
+    Program.grad): the check's program captured once; then, a variable tensor, Program.grad of it in that tensor, that program saved
+    and given to a UserObjective, and the check's own call in its default mode. [(a check's own call, how many values it states: the
+    tensor's numbers times the variables', one for each entry of that block of the Hessian)]; the calls are returned, not appended."""
+    call, variables, others = made
+    given = [t.tensor(x) for x in call.tensors]
+    y = t.node(call.path, call.arguments, given, answered=True)
+    program = captured(t, y, given, variables, others)
+    x, args = flat(call.tensors, variables), flat(call.tensors, others)
+    out = []
+    for place, k in enumerate(variables):
+        gradient = t.name("g")
+        t.calls.append({"on": program, "method": "grad", "values": [{"key": "argnums", "kind": "int", "integer": place}], "as": gradient})
+        objective = objective_of(t, gradient, "{verify_dir}/gradient-%s-%d.prog" % (slug, place))
+        out.append((check_call(objective, x, args), math.prod(call.tensors[k].shape) * len(x)))
+    return out
 
 
 def agrees(count):
@@ -284,6 +344,19 @@ SOURCE_SECOND = ("By definition of differentiate.check_gradient: agrees is 1 whe
                  "agree; the count of 1s is the count of the variables in the arguments tools/ops/rule_readers.py twice_arguments names.")
 
 
+NOTE_GRAD = ("The derivative rule of %s differentiated a second time through Program.grad, at the default-settings case: the answer y of "
+             "each as one number, sum(y) + sum(y y), in a program; Program.grad of it in each variable tensor, saved; "
+             "differentiate.check_gradient of that gradient's program in %s: a block of the Hessian beside the numerical one. The tamper "
+             "moves the first check's x.")
+SOURCE_GRAD = ("By definition of differentiate.check_gradient: agrees is 1 where |autodiff - df| <= 1e-5 + 1e-3 |df|. The program checked is "
+               "Program.grad of the first-order test's program in one of its variable tensors: its values are the rule's first-order "
+               "gradient, and it holds the pull of that program as one operation (src/autograd/program_pull.mojo). autodiff is the "
+               "reverse sweep through that pull, the rule's backward program recorded and differentiated again; df is central differences "
+               "of the gradient's own values from a step of 2^-6 (tools/ops/gen_gradient_checks.py THE STEP). The two agree where the "
+               "second derivative through the rule is the derivative of its first; the count of 1s is the tensor's numbers times the "
+               "variables'.")
+
+
 def said(made):
     if isinstance(made, Member):
         return made.said()
@@ -294,22 +367,28 @@ def said(made):
 
 def gradient_lane(name, held, mode=None):
     """The test of the functions `held` [(a Call, its variables, its others)]: a check each, the first one the test's own expectation.
-    `mode` (functions alone): the second-order test, each check asked with that mode (module note, SECOND ORDER)."""
-    own = (SECOND if mode else "") + name
-    t, checks = R.Text(slug=R.slug_of(own)), []
+    `mode` (functions alone): the second-order test, each check asked with that mode (module note, SECOND ORDER); GRAD: the
+    second-order test through Program.grad, a check a variable tensor of each function."""
+    own = (SECOND_GRAD if mode == GRAD else SECOND if mode else "") + name
+    t, first = R.Text(slug=R.slug_of(own)), None
     for k, made in enumerate(held):
         slug = "%s-%d" % (R.slug_of(own), k)
-        check, count = member_calls(t, made, slug) if isinstance(made, Member) else check_calls(t, made, slug, mode)
-        if k == 0:
-            first, check = count, dict(check, tamper=True)
+        if isinstance(made, Member):
+            pairs = [member_calls(t, made, slug)]
+        elif mode == GRAD:
+            pairs = grad_calls(t, made, slug)
         else:
-            check = dict(check, expect=agrees(count))
-        t.calls.append(check)
-        checks.append(check)
+            pairs = [check_calls(t, made, slug, mode)]
+        for check, count in pairs:
+            if first is None:
+                first, check = count, dict(check, tamper=True)
+            else:
+                check = dict(check, expect=agrees(count))
+            t.calls.append(check)
+    note, source = (NOTE_GRAD, SOURCE_GRAD) if mode == GRAD else (NOTE_SECOND, SOURCE_SECOND) if mode else (NOTE, SOURCE)
     return {"lane": NAME + own, "profile": "identity",
-            "note": (NOTE_SECOND if mode else NOTE) % (", ".join(m.path if isinstance(m, Member) else m[0].path for m in held),
-                                                       "; ".join(said(m) for m in held)),
-            "expect": agrees(first), "expect_source": SOURCE_SECOND if mode else SOURCE, "estimator": "Session",
+            "note": note % (", ".join(m.path if isinstance(m, Member) else m[0].path for m in held), "; ".join(said(m) for m in held)),
+            "expect": agrees(first), "expect_source": source, "estimator": "Session",
             "construct": {"record": False}, "fit": False, "calls": t.calls}
 
 
@@ -338,18 +417,21 @@ def made(lib, listed):
         except Untested as why:
             return why
     left, by_domain, found = [], {}, {}
-    second, second_by_domain = {}, {}
+    second, second_by_domain, grad_by_domain = {}, {}, {}
     for path, x in zip(paths, fork_map.fork_map(one, paths)):
         if isinstance(x, Untested):
             left.append((path, x.what, x.why))
         else:
             found[path] = x
             by_domain.setdefault(views.domain(path), []).append(x[0])
-            # the second-order test of a function whose rule has a rule (module note, SECOND ORDER)
+            # the second-order tests of a function whose rule has a rule (module note, SECOND ORDER)
             again = second_of(x, set(rule_readers.twice_arguments(path)))
-            if again is not None and LISTED_SECOND + path not in listed:
+            if again is not None:
                 second[path] = again
-                second_by_domain.setdefault(views.domain(path), []).append(again[0])
+                if LISTED_SECOND + path not in listed:
+                    second_by_domain.setdefault(views.domain(path), []).append(again[0])
+                if LISTED_GRAD + path not in listed and grad_size(again) <= GRAD_MOST:
+                    grad_by_domain.setdefault(views.domain(path), []).append(again[0])
     # the classes: a test a class, a check each of its methods and fitted attributes that have a rule
     classes = sorted((e for e in lib.classes.values() if not e.get("constructs")
                       and R.public(lib, gen_catalog.Source.class_path(e, e.get("py_def") or e["name"]))), key=lambda e: e["name"].encode())
@@ -362,7 +444,7 @@ def made(lib, listed):
             path = gen_catalog.Source.class_path(e, e.get("py_def") or e["name"])
             of_classes.setdefault(views.domain(path), []).append((path, members))
     # (a row "second:<path>" takes a function's second-order test out: its path has to be one that would have one)
-    known.update(LISTED_SECOND + p for p in found if second_of(found[p], set(rule_readers.twice_arguments(p))) is not None)
+    known.update(word + p for p in second for word in (LISTED_SECOND, LISTED_GRAD))
     idle = sorted(p for p in listed if p not in known)
     if idle:
         raise SystemExit("gen_gradient_checks: %s: no function, method or attribute with a rule has these names: %s" % (
@@ -373,6 +455,8 @@ def made(lib, listed):
         lanes += [gradient_lane(path, members) for path, members in of_classes.get(domain, [])]
         lanes += [gradient_lane(name, [second[c.path] for c in calls], MODE)
                   for name, calls in R.groups(second_by_domain.get(domain, []))]
+        lanes += [gradient_lane(name, [second[c.path] for c in calls], GRAD)
+                  for name, calls in R.groups(grad_by_domain.get(domain, []))]
         out[domain] = lanes
     left.sort(key=lambda row: row[0].encode())
     return out, left

@@ -29,9 +29,11 @@ leaves its word 0.
   15  X                                                     the rows that say each tree's leaves
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
-host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes.
+host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes. A forest's thresholds are read where they lie; its
+offsets, features and first children are checked on the host, where a walk's end is known by them (operation 14: a counted copy each).
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import isfinite
+from core.device_lent import lent_home_counted
 from core.fn_entry_kit import FN_F32, FN_I32, fn_lent
 from core.lent_call import LentCall, lent_inputs
 from core.member_families import MEMBER_FAMILY_CAUSAL
@@ -134,6 +136,7 @@ comptime _Q_ALPHA_COV = 105
 comptime _Q_ALPHAS = 106
 comptime _Q_ALPHAS_COV = 107
 comptime _Q_TURNS = 108
+comptime _Q_T_RANK = 102  # of an effect, which has no weights to solve for: the axes that the fit's T had
 # the settings' floats
 comptime _F_KAPPA = 8
 comptime _F_FULLER = 9
@@ -568,6 +571,22 @@ def _dml[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
         var size = kit.r(made.params)
         cx_field(a, kit, String("lasso_params"), [size], made.lasso)
         cx_field(a, kit, String("inverse"), [size, size], made.inverse)
+    _rank_of_t(a)
+
+
+def _rank_of_t(a: MxIntPtr) raises:
+    """The axes of the fit's T, by which const_marginal_effect answers a vector for a vector."""
+    cx_whole(a, String("t_rank"), 1 if len(linalg_fn_shape(a, 1)) < 2 else 2)
+
+
+def _marginal_shape(q: MxIntPtr, rows: Int, treatments: Int, who: String) raises -> List[Int]:
+    """What const_marginal_effect answers: a column a treatment, and no such axis for a T that was a vector."""
+    var rank = q[unsafe_offset=_Q_T_RANK]
+    if rank == 2:
+        return [rows, treatments]
+    if rank != 1 or treatments != 1:
+        raise cx_refused(who, "t_rank is 2, or 1 for one treatment, got " + String(rank) + " for " + String(treatments))
+    return [rows]
 
 
 def _penalty(q: MxIntPtr, f: _F64P, form: Int, at: Int, name: String, who: String) raises -> Float64:
@@ -619,7 +638,7 @@ def _dml_effect(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit) raises:
     var rows = kit.r(x) if x >= 0 else 1
     var part = q[unsafe_offset=_Q_PART]
     if part == _MARGINAL:
-        cx_field(a, kit, String("effect"), [rows, treatments], dml_marginal(kit, params, x, treatments, rows, who))
+        cx_field(a, kit, String("effect"), _marginal_shape(q, rows, treatments, who), dml_marginal(kit, params, x, treatments, rows, who))
         return
     var cov = -1
     if part == _INTERVAL or part == _MEAN_INTERVAL:
@@ -725,6 +744,7 @@ def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, m
     cx_field(a, kit, String("moments"), [nodes, cf_width(treatments)], made.moments)
     cx_field(a, kit, String("residuals_y"), [n], r.y)
     cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
+    _rank_of_t(a)
 
 
 def _trees_given(a: MxIntPtr, who: String) raises -> Int:
@@ -737,7 +757,9 @@ def _trees_given(a: MxIntPtr, who: String) raises -> Int:
 
 
 def _wholes_home(a: MxIntPtr, mut kit: LinKit, which: Int, name: String, who: String) raises -> List[Int32]:
-    """Array `which`, whole numbers that came as float32, home."""
+    """Array `which`, whole numbers that came as float32, home: counted where it lies on the device."""
+    if _lies(a, which):
+        lent_home_counted()
     var home = dm_words(kit, _numbers(a, kit, which, -1, name, who))
     var made = List[Int32](capacity=len(home))
     for i in range(len(home)):  # small-loop(a number a node, which the walk's check reads on the host)
@@ -755,15 +777,14 @@ def _forest_apply[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut held: List[Pla
         raise cx_refused(who, String(kit.r(x)) + " rows in " + String(trees) + " trees pass 2^31 numbers: ask fewer rows at once")
     var offsets = _wholes_home(a, kit, 1, String("offsets"), who)
     var feature = _wholes_home(a, kit, 2, String("feature"), who)
-    var threshold = dm_words(kit, _column(a, kit, 3, -1, String("threshold"), who))
+    _ = _column(a, kit, 3, -1, String("threshold"), who)  # (its refusals; the walk reads it where it lies)
     var left = _wholes_home(a, kit, 4, String("left"), who)
     var nodes = len(feature)
     _sound_nodes(Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()), Int(left.unsafe_ptr()), trees, nodes, kit.c(x), who)
-    var made = forest_nodes[DEVICE](kit, x, Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()), Int(threshold.unsafe_ptr()),
-                                    Int(left.unsafe_ptr()), nodes, trees, held)
+    var made = forest_nodes[DEVICE](kit, x, Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()),
+                                    a[unsafe_offset=LINALG_FN_IN0 + 3], _lies(a, 3), Int(left.unsafe_ptr()), nodes, trees, held)
     _ = len(offsets)  # read through their addresses by the run above
     _ = len(feature)
-    _ = len(threshold)
     _ = len(left)
     cx_field(a, kit, String("leaves"), [kit.r(x), trees], made)
 
@@ -791,10 +812,10 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
         raise cx_refused(who, "an interval needs a forest fitted with inference = True, in bags of subforest_size trees")
     var move = f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0]
     var at = LINALG_FN_IN0
-    var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3], a[unsafe_offset=at + 4],
-                                      nodes, trees, moments, treatments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, part == _MARGINAL, held)
+    var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3],
+                                      _lies(a, 3), a[unsafe_offset=at + 4], nodes, trees, moments, treatments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, part == _MARGINAL, held)
     if part == _MARGINAL:
-        cx_field(a, kit, String("effect"), [kit.r(x), treatments], made)
+        cx_field(a, kit, String("effect"), _marginal_shape(q, kit.r(x), treatments, who), made)
         return
     var effect = kit.ew(OP_SCALE, mx_cols(kit, KitPair(made, -1), 0, 1).re, scalar=move)
     if part == _MEAN:
@@ -840,6 +861,7 @@ def _new(a: MxIntPtr) raises:
         linalg_fn_field(a, wholes[k].copy(), FN_I32, [0], List[UInt8](length=8, fill=UInt8(0)))
     cx_whole(a, String("n_treatments"), 1)
     cx_whole(a, String("n_samples"), 0)
+    cx_whole(a, String("t_rank"), 2)
 
 
 # ---------------------------------------------------------------- the entry

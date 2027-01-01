@@ -51,6 +51,7 @@ from autograd.program_control_grad import ControlVjpState, control_vjp_release, 
 from autograd.program_slots import (
     LentSlot, _slot_copy, _slot_publish, _slots_back, _slots_gradients, _slots_inputs, _slots_name, slots_lend,
 )
+from autograd.program_slots import slots_weighed  # lane w1418: the output weighed (the 'dot' form)
 from autograd.program_slots_push import _fill_slot
 from autograd.pull_recorded import _pull_recorded
 from autograd.session_layer_rules import LayerRules
@@ -59,9 +60,11 @@ from autograd.tape import Tape, Tensor
 
 def program_slots_second[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, inputs: List[LentSlot], direction: LentSlot, value: LentSlot, gradients: List[LentSlot],
-    products: Int, step: Int, stride: Int,
+    products: Int, step: Int, stride: Int, weights: LentSlot,
 ) raises:
-    """`products` products H v of program `pid` (one output of one word) at the lent `inputs` (module note). The
+    """`weights` (lane w1418; a count of 0: none): the program's one output weighed, sum(u * output): the number the
+    second derivative is of where the output holds more than one word (autograd/program_slots.mojo `slots_weighed`).
+    `products` products H v of program `pid` (one output of one word) at the lent `inputs` (module note). The
     variables are the inputs whose `gradients[k].count` is above 0; direction p is their words, one input behind
     another, read 4-byte words `p * step` behind `direction.address`; answer p is written, each asked input's part
     (its count of words) `p * stride` words behind that input's gradient address; the output goes to `value`. An input
@@ -124,6 +127,11 @@ def program_slots_second[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("ValueError: a product with a program's second derivative is asked of a program of one output; "
                         + "this one answers " + String(len(outputs)))
         var h = outputs[0]
+        if weights.count > 0:
+            # lane w1418: the output WEIGHED (the 'dot' form: usermodel/replay.mojo): the one number is sum(u * output),
+            # two recorded operations behind the replay, and its second derivative is sum_i u_i H_i: the recorded pull
+            # below goes through them as through any operation of the program
+            h = slots_weighed(s[], h, weights, st.temps)
         var shape = s[].shape_nd(h)
         var m = shape.count()
         if m != 1:

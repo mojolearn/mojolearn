@@ -147,8 +147,10 @@ def _apart(mut made: _Joined, dims: List[Int], n: Int, columns: Int, mut state: 
     slopes = made.shaped(made.times(line, made.constant(wide, n * columns, rest_ones)), n, columns)
 
 
-def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String) raises -> UmRecord:
-    """The program of z (module note) of the program `record` of t, n states and `numbers` numbers of args; refused in words where it is another."""
+def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False) raises -> UmRecord:
+    """The program of z (module note) of the program `record` of t, n states and `numbers` numbers of args; refused in words where it is another.
+    of_t0 (lane w1419): one more column behind the others, the derivative in the time the solution starts at. It obeys dS/dt = (df/dy) S as a
+    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo)."""
     if um_record_asked(record.ints, where).asks:
         raise Error("ValueError: " + where + ": the program of fun calls functions of the library, and its sensitivity equation is no program "
                     + "then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
@@ -163,7 +165,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     if _size(f.answer_dims) != n:
         raise Error("ValueError: " + where + ": the program of fun answers " + String(_size(f.answer_dims)) + " values; dy/dt has the "
                     + String(n) + " of y0")
-    var columns = (n if of_y0 else 0) + (numbers if of_args else 0)
+    var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)
     var wide = n * (1 + columns)
     if wide > SENSITIVITY_MOST:
         raise Error("ValueError: " + where + ": " + String(n) + " states and their derivatives in " + String(columns) + " numbers are " + String(wide)
@@ -216,7 +218,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
         var column: List[Int] = [k]
         var along = made.times(made.shaped(made.times(slopes, made.constant(columns, 1, column)), 1, n), lay)
         var of_number = k - (n if of_y0 else 0)
-        if of_number >= 0:
+        if of_number >= 0 and of_args and of_number < numbers:  # (a column of args; the one of t0, the last, has no part of df/dq)
             var number: List[Int] = [1 + n + of_number]
             along = made.plus(along, made.constant(1, all, number))
         given[inputs + 1] = made.node(_RESHAPE_N, [along], _shape_ints(d.inputs[inputs + 1]))
@@ -286,17 +288,19 @@ def _numbers_given(mut made: _Joined, source: ProgramRecord, numbers: Int) -> Li
     return given^
 
 
-def event_slopes_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String) raises -> UmRecord:
+def event_slopes_record(record: UmRecord, events: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String,
+                        of_t0: Bool = False) raises -> UmRecord:
     """THE DERIVATIVE OF AN EVENT'S TIME, as a program of (t, z, q) at the event, `record` f's program and `events` g's. g(t_e, y(t_e), q) = 0 holds as the K
     numbers p move, so by the implicit function theorem
 
         d t_e / dp = - (g_y S + [0 | g_q]) / (g_t + g_y f),        d y(t_e) / dp = S + f d t_e / dp
 
-    It answers K numbers of the first and n K of the second, event by event. Where g only touches 0 the divisor is 0 and no derivative is a number."""
+    It answers K numbers of the first and n K of the second, event by event. Where g only touches 0 the divisor is 0 and no derivative is a number.
+    of_t0: the column of the time the solution starts at, the last; g does not read that time, so its g_q part is 0 as a column of y0's is."""
     var f = ProgramRecord(record.ints)
     var g = ProgramRecord(events.ints)
     var ne = _size(g.answer_dims)
-    var columns = (n if of_y0 else 0) + (numbers if of_args else 0)
+    var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)
     var each = columns * (1 + n)
     var total = ne * each
     if total > SENSITIVITY_MOST:

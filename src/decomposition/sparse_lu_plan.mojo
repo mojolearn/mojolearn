@@ -66,7 +66,7 @@ from decomposition.sparse_lu_cells import (
     LU_CHUNK, LU_FRONT, LU_RUN_WORDS, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
 )
 from decomposition.sparse_lu_order import (
-    PERMC_AUTO, PERMC_COLAMD, PERMC_NATURAL, PERMC_SHALLOW, PERMC_SYMMETRIC, column_order,
+    PERMC_AUTO, PERMC_NATURAL, PERMC_SHALLOW, PERMC_SYMMETRIC, column_order,
 )
 from decomposition.sparse_matrix64 import SpCsr, sp_tasks
 from decomposition.structured_run import StWords
@@ -156,13 +156,9 @@ struct LuPlan(Movable):
     var tree: ColumnTree
     #: the levels of the column elimination tree (`ColumnTree.levels`): the record's, the same by fronts and by columns
     var tree_levels: Int
-    #: the ordering the plan was made in, never PERMC_AUTO: what a caller hands the next matrix of the same structure, so
-    #: that the choice of `lu_plan` is made once
-    var order: Int
 
     def __init__(out self) raises:
         self.tree_levels = 0
-        self.order = PERMC_NATURAL
         self.n = 0
         self.fronts = 0
         self.singular = False
@@ -457,7 +453,6 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
     var n = a.rows
     var plan = LuPlan()
     plan.n = n
-    plan.order = spec if (spec & ~PERMC_SYMMETRIC) != PERMC_AUTO else PERMC_COLAMD | (spec & PERMC_SYMMETRIC)
     # 1. the tree, and the columns in its postorder
     var tree = column_tree(a, t, spec)
     if tree.singular:
@@ -472,7 +467,6 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
         if other.whole() and other.cost() < f.cost():
             swap(tree, other_tree)
             swap(f, other)
-            plan.order = PERMC_SHALLOW | (spec & PERMC_SYMMETRIC)
     plan.tree_levels = tree.levels
     if f.singular:
         plan.singular = True

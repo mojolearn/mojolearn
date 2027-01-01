@@ -18,7 +18,7 @@ The names and the parameters are those of Stable-Baselines3. `n_envs` environmen
 
 | Agent | Actions | How it learns |
 |---|---|---|
-| `DQN` | numbered | from a replay of transitions; `double_q`, `dueling` and `prioritized_replay` are parameters |
+| `DQN` | numbered | from a replay of transitions; `double_q`, `dueling`, `n_steps` and `prioritized_replay` are parameters |
 | `A2C`, `PPO` | numbered, or numbers | from its own rollouts; `A2C(env, baseline=False)` is REINFORCE |
 | `DDPG`, `TD3`, `SAC` | numbers between bounds | from a replay of transitions, with critics |
 | `APG` | numbers | by the exact gradient, back through the environment |
@@ -26,7 +26,7 @@ The names and the parameters are those of Stable-Baselines3. `n_envs` environmen
 An agent is one array: save `agent.state` and go on from it later. Learning in two calls gives the weights of learning in one, except that
 DQN's exploration falls over a share of each call's steps.
 
-`learning_rate`, and PPO's `clip_range`, take a number or a schedule of `mojolearn.optim.lr_scheduler`, which moves with every update:
+`learning_rate`, and PPO's `clip_range` and `clip_range_vf`, take a number or a schedule of `mojolearn.optim.lr_scheduler`, which moves with every update:
 
 ```python
 from mojolearn.optim import SGD

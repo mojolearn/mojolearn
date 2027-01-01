@@ -152,7 +152,7 @@ def tensor_of(a, reads):
     key, dtype = a["key"], a["dtype"]
     if not a.get("data") or set(a) - PLAIN or a["ref"] or 0 in a["shape"]:
         raise Untested("form", "%s is no plain array of numbers with an element" % key)
-    if dtype == "C64" and "C64" in reads:
+    if dtype in ("C64", "C128") and "C64" in reads:  # (a complex128 array as the complex64 a session holds, as a float64 one is its float32)
         return Tensor("F32", a["shape"] + [2], map(element, a["data"]), True)
     if dtype in WHOLE and "I32" in reads:
         if any(abs(int(x)) >= 1 << 31 for x in a["data"]):
@@ -216,12 +216,23 @@ class Call:
     whose gradient its rule gives; `reader`: the operation of the session that reads its first answer, None for one that no such
     operation reads (a number the host makes, a text). `stated`: the arrays given as numbers of the call because the docs say that the host
     reads them. `up`: whether its answer lies in host memory and goes up when it is read. `down`, of a call whose docs give its tensors to
-    the host too (`counted_call`): those that come home; None for every other. `taken`: the arrays that an earlier function of its chain
-    answered (residency_recipes.py `Builder.answered`)."""
+    the host too (`counted_call`, residency_recipes.py `setting_chain`): those that come home; None for every other. `home`: the names of
+    the arguments they are. `taken`: the arrays that an earlier function of its chain answered (residency_recipes.py
+    `Builder.answered`), `fields` of them read where they lie on the device. `heads`: the copies of the settings of the records it is given
+    there (the schema's "head_home"). `hosted`: {the node that made a record in host memory: the copies a call makes of one on the device}."""
 
     def __init__(self, path):
         self.path, self.tensors, self.arguments, self.leaves, self.reader = path, [], {}, [], None
-        self.stated, self.down, self.up, self.taken = [], None, False, []
+        self.stated, self.down, self.up, self.taken, self.home = [], None, False, [], []
+        self.fields, self.heads, self.hosted, self.formed = 0, 0, {}, False  # (formed: the docs say that its answer is made on the host)
+
+    def lies(self):
+        """Whether an array it is given lies on the device and is read there: what it answers then stays there."""
+        return len(self.tensors) - (self.down or 0) + self.fields > 0
+
+    def moves(self):
+        """Whether a copy is stated of it that is no answer's."""
+        return bool(self.down or self.heads or self.hosted)
 
     def lend(self, key, tensors, several):
         first = len(self.tensors)
@@ -244,11 +255,18 @@ class Call:
         self.tensors += tensors
         self.arguments[key] = [[{"@input": next(at)} for _ in range(n)] for n in counts]
 
-    def lend_sparse(self, key, s, reads):
+    def lend_sparse(self, key, s, reads, stated=False):
         """A sparse matrix (`s`: a case's parts): its values a tensor, and so its two index arrays where the function reads whole numbers on the
-        device; where it does not, those are the host's, numbers of the call (src/autograd/ops_api.mojo `_function_lend_form`)."""
+        device; where it does not, those are the host's, numbers of the call (src/autograd/ops_api.mojo `_function_lend_form`). One that the
+        function reads on the host alone, as its docs say (`stated`), is numbers of the call, every part."""
         if s["layout"] not in (1, 2) or not s["data"]["data"] or s["data"]["dtype"] not in ("F32", "F64"):
             raise Untested("form", "%s is a sparse matrix in a form not read here" % key)
+        if stated and not reads:
+            self.arguments[key] = dict({"@sparse": ("csr", "csc")[s["layout"] - 1]}, **{
+                name: written(dict(s[name], key=key + "." + name, shape=[len(s[name]["data"])], ref="")) for name in ("data", "indices", "indptr")},
+                shape=[s["rows"], s["cols"]])
+            self.stated.append(key)
+            return
         if "F32" not in reads:
             raise Untested("crosses", "%s, a sparse matrix, is read in host memory (device_read: %s)" % (key, ", ".join(reads) or "none"))
         mark = {"@sparse": ("csr", "csc")[s["layout"] - 1]}
@@ -306,15 +324,27 @@ def reader_of(o):
 
 
 def float32_holds(a):
-    """Whether float32 holds every number of array `a` as it is: the library then reads the caller's numbers in the tensor that stands for
-    them."""
-    return all(isinstance(x, (int, float)) and abs(x) < 3.4e38 and struct.unpack("<f", struct.pack("<f", x))[0] == x for x in a["data"])
+    """Whether float32 holds every number of array `a` as it is, an infinity (a bound of no side) among them: the library then reads the
+    caller's numbers in the tensor that stands for them."""
+    def holds(x):
+        if isinstance(x, str) or (isinstance(x, float) and math.isinf(x)):
+            return str(x) in ("inf", "-inf")
+        return abs(x) < 3.4e38 and struct.unpack("<f", struct.pack("<f", x))[0] == x
+    return all(map(holds, a["data"]))
 
 
-def lend_arrays(call, f, row, arrays, home=False):
+def host_settings(f, row):
+    """The arrays of function `f` (its plan; `row`: its schema) that its docs say are read on the host and that a float tensor can stand for,
+    by name, in the schema's order."""
+    return [a["name"] for a in row.get("arrays") or [] if isinstance(a, dict) and not a.get("device_read") and not a.get("device_write")
+            and {"F32", "F64"} & set(a.get("dtypes") or ["F32"]) and read_on_host(a["name"], a.get("doc"), f.get("doc"))]
+
+
+def lend_arrays(call, f, row, arrays, home=False, loose=False):
     """The arrays of a call of function `f` (its plan; `row`: its schema) into `call`, whose values are in its arguments already. An array that
     the docs say is read on the host is a number of the call, as a caller writes it; with `home` a tensor all the same, which comes home
-    at each call (`call.down`)."""
+    at each call (`call.down`; its name: `call.home`). One that no float32 tensor stands for is then refused, or, with `loose`, a number of
+    the call as without `home`."""
     specs = {a["name"]: a for a in row.get("arrays") or [] if isinstance(a, dict)}
     lists = {a["name"] for a in f["arrays"] if a.get("list")}
     #: {an array list that a caller writes as shards: the value that counts each shard's arrays, which no caller writes}
@@ -327,7 +357,7 @@ def lend_arrays(call, f, row, arrays, home=False):
         spec = specs.get(name) or {}
         reads = spec.get("device_read") or []
         if "sparse" in given[0]:
-            call.lend_sparse(key, given[0]["sparse"], reads)
+            call.lend_sparse(key, given[0]["sparse"], reads, read_on_host(name, spec.get("doc"), f.get("doc")))
             continue
         if spec.get("inplace") and spec.get("device_write"):
             # (an array that the function writes where it lies: torch.nn.init's tensor)
@@ -338,18 +368,21 @@ def lend_arrays(call, f, row, arrays, home=False):
         if single and (given[0]["dtype"] == "TEXT" or (0 in given[0]["shape"] and not given[0]["ref"])):
             call.arguments[key] = written(given[0])
             continue
-        if single and not reads and set(spec.get("dtypes") or ["F32"]) <= WHOLE and given[0].get("data"):
-            # (whole numbers that no kernel reads, a grid's counts: numbers of the call, as a caller writes them)
+        if single and not {"I32", "F32"} & set(reads) and set(spec.get("dtypes") or ["F32"]) <= WHOLE and given[0].get("data"):
+            # (whole numbers that no kernel reads, a grid's counts, or that one reads in a width that no tensor of a session has, the int64
+            # simplices of a triangulation: numbers of the call, as a caller writes them)
             call.arguments[key] = written(given[0])
             continue
         if not reads and key not in shards and read_on_host(name, spec.get("doc"), f.get("doc")):
             several = key in lists
-            if home:
-                numbers = [filled(a) for a in given]
-                if not all(a.get("data") and float32_holds(a) for a in numbers):
-                    raise Untested("form", "%s holds a number that float32 has not" % key)
+            numbers = [filled(a) for a in given] if home else []
+            stands = home and all(a.get("data") and float32_holds(a) for a in numbers)
+            if home and not stands and not loose:
+                raise Untested("form", "%s holds a number that float32 has not" % key)
+            if stands:
                 call.lend(key, [tensor_of(a, ["F32"]) for a in numbers], several)
                 call.down += len(numbers)
+                call.home.append(name)
             else:
                 call.arguments[key] = [written(a) for a in given] if several else written(given[0])
                 call.stated.append(key)
@@ -358,6 +391,7 @@ def lend_arrays(call, f, row, arrays, home=False):
             call.lend_shards(key, [tensor_of(a, reads) for a in given], call.arguments.pop(shards[key], None))
             continue
         call.lend(key, [tensor_of(a, reads) for a in given], name in lists and key == name)
+        call.heads += spec.get("head_home") or 0
 
 
 def lend_values(call, row):
@@ -385,6 +419,12 @@ def lend_defaults(call, row):
         call.lend(a["name"], [Tensor("F32", [1], [element(stands)])], False)
 
 
+def host_record(row, name):
+    """Whether output `name` of a function (`row`: its schema) is a record that it always answers in host memory (the schema's "host_record"):
+    nothing of it comes home for a later function that reads it there."""
+    return any(isinstance(o, dict) and o.get("name") == name and o.get("host_record") is True for o in row.get("outputs") or [])
+
+
 def first_answered(f, expect):
     """The first output of function `f` that holds numbers and that a case answers, by what the case expects (`expect`: an output that a
     setting leaves out is "absent" there); None for none."""
@@ -399,7 +439,8 @@ def function_answer(lib, call, f):
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
     call.reader = reader_of(out)
     # (an answer that the doc says is formed on the host, whatever the function was lent, goes up once when it is read: the test states it)
-    call.up = call.reader is not None and "formed on the host" in (f.get("doc") or "")
+    call.formed = "formed on the host" in (f.get("doc") or "")
+    call.up = call.reader is not None and call.formed
     if call.reader == "scale" and not call.up:  # (a sum of whole numbers has no gradient, nor has one the host made)
         call.leaves = leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
 

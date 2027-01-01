@@ -63,6 +63,10 @@ Two tables hold what a schema row can not, and the generator writes them into th
 | `src/core/schema/call_facts.tsv` | a shape or a range that the core's own admission decides, with the file that decides it and words of that file |
 | `src/core/schema/session_operations.tsv` | a session's own operation: its numbers in a captured program, its arrays in the operands' order, and its answer's shape or the rule of it (`src/catalog/answer_shapes.mojo`) |
 
+What the words of a shape mean (a rule such as `broadcast`, an operator such as `conv:l:k:0:1`, a count such as `[*c]`) is said once, in
+`SHAPE_WORDS` of `tools/ops/gen_catalog.py`; the catalog has them as `shape_words.tsv`, and `catalog.describe` puts those that an entry uses beside
+it. `python3 tools/ops/gen_catalog.py --facts FILE` counts the operations that state every shape, some or none, and lists the arrays that do not.
+
 `tools/tests/test_gen_catalog.py` fails when the words of a line are no longer in the file it names, so an admission that changes takes its
 line with it. To describe a new function that reads an array's rank at the call, add its lines there.
 

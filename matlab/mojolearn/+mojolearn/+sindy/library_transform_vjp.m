@@ -2,7 +2,7 @@ function varargout = library_transform_vjp(varargin)
 %LIBRARY_TRANSFORM_VJP  The gradient of a number in the states a library was given, from its gradient in the features: what the backward of a recorded library_transform calls. Example: for the features 1, x, x^2 of x = 2 and grad = [0, 0, 1] it is 4.
 %   [grad_x, grad_u] = mojolearn.sindy.library_transform_vjp(feature_library, x, grad, u, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     feature_library: an array (U32). The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
+%     feature_library: an array (U32). The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
 %     x: an array (F32). The measured states, (samples, states), one sample a row in the order of time; (samples,) for one state; or, with a PDELibrary, a field, (places .., samples, states).
 %     grad: an array (F32). The number's gradient in the answer, of the answer's shape.
 %     u: an array (F32), optional. Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
