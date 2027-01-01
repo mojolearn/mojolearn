@@ -1065,16 +1065,16 @@ rl.observe	actions	undecided	a number for each transition, or a row of the actio
 rl.observe	rewards	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X2, "rewards", each, where)
 rl.observe	terminated	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_maybe(a, q, A_X3, "terminated", each, where)
 rl.observe	next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X4, "next_observations", [n, no], where)
-rl.observe_vjp	observations	shape	[n,o]	rl/rl_fn_entry.mojo	if (ring and len(shape) != 2) or (not ring and not rollout)
-rl.observe_vjp	actions	shape	[n] or [n,a]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X1, "actions", of_actions, where)
-rl.observe_vjp	rewards	shape	[n]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X2, "rewards", each, where)
-rl.observe_vjp	terminated	shape	[n]	rl/rl_fn_entry.mojo	rl_maybe(a, q, A_X3, "terminated", each, where)
+rl.observe_vjp	observations	shape	[n,o] or [T,n,o]	rl/rl_fn_entry.mojo	observations must have the shape
+rl.observe_vjp	actions	undecided	a number for each transition, or a row of the action's numbers	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X1, "actions", of_actions, where)
+rl.observe_vjp	rewards	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X2, "rewards", each, where)
+rl.observe_vjp	terminated	shape	[n] or [T,n]	rl/rl_fn_entry.mojo	rl_maybe(a, q, A_X3, "terminated", each, where)
 rl.observe_vjp	next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X4, "next_observations", [n, no], where)
 rl.observe_vjp	grad_state	shape	[after]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_GRAD, "grad_state", rl_one(length), where)
 rl.observe_vjp	->grad_state	shape	[before]	rl/rl_fn_entry.mojo	answers.add("grad_state", rl_one(agent.total(agent.whole(RH_ROWS))))
-rl.observe_vjp	->grad_observations	shape	[n,o]	rl/rl_fn_entry.mojo	answers.add("grad_observations", [n, no])
+rl.observe_vjp	->grad_observations	shape_of	observations	rl/rl_fn_entry.mojo	answers.add("grad_observations", shape)
 rl.observe_vjp	->grad_actions	shape_of	actions	rl/rl_fn_entry.mojo	answers.add("grad_actions", of_actions)
-rl.observe_vjp	->grad_rewards	shape	[n]	rl/rl_fn_entry.mojo	answers.add("grad_rewards", each)
+rl.observe_vjp	->grad_rewards	shape_of	rewards	rl/rl_fn_entry.mojo	answers.add("grad_rewards", each)
 rl.observe_vjp	->grad_next_observations	shape	[n,o]	rl/rl_fn_entry.mojo	answers.add("grad_next_observations", [n, no])
 rl.predict*	observation	shape	[n,o]	rl/rl_fn_entry.mojo	rl_floats(a, q, A_X0, "observation", [n, no], where)
 rl.predict	->actions	undecided	a number for each row where the environment's actions are numbered, else a row of the action's numbers	rl/rl_fn_entry.mojo	answers.add("actions", of_actions)
@@ -1932,36 +1932,37 @@ optimize.brute	->x0	undecided	one number for each variable; of one variable, one
 optimize.brute	->grid	undecided	an axis for the variables, left out of one, and an axis of points for each variable	optimize/global_fn_entry.mojo	fields.append(opt_put("grid", r.words(2 * DE_CHUNKS + total, n * total), 0, grid))
 optimize.brute	->Jout	undecided	an axis of points for each variable	optimize/global_fn_entry.mojo	fields.append(opt_put("Jout", r.words(2 * DE_CHUNKS, total), 0, counts))
 # ---- optimize, a problem for each element of the arrays' broadcast (src/optimize/elementwise_entry.mojo)
-optimize.find_root_vjp	x	undecided	the shape that init and args broadcast to, or more	optimize/elementwise_entry.mojo	: x has the shape that init and args broadcast to,
-optimize.find_minimum_vjp	x	undecided	the shape that init and args broadcast to, or more	optimize/elementwise_entry.mojo	: x has the shape that init and args broadcast to,
-optimize.find_*_vjp	grad_x	undecided	x's shape	optimize/elementwise_entry.mojo	 has the shape of x,
-optimize.find_*_vjp	grad_f_x	undecided	x's shape	optimize/elementwise_entry.mojo	 has the shape of x,
-optimize.find_*_vjp	args	undecided	arrays that broadcast to x's shape	optimize/elementwise_entry.mojo	: the arrays do not broadcast together: one has the shape
-optimize.find_*_vjp	->grad_args	undecided	an axis for the arrays of args, and behind it x's shape	optimize/elementwise_entry.mojo	var shape: List[Int] = [args]
-optimize.find_root	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
-optimize.find_root	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
-optimize.find_root	->x	rule	broadcast	optimize/elementwise_entry.mojo	"x", dtype, shape)
-optimize.find_root	->f_x	rule	broadcast	optimize/elementwise_entry.mojo	"f_x", dtype, shape)
-optimize.find_root	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
-optimize.find_root	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
-optimize.find_root	->bracket	undecided	an axis of the two ends, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
-optimize.find_root	->f_bracket	undecided	an axis of the two ends, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
-optimize.find_minimum	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
-optimize.find_minimum	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
-optimize.find_minimum	->x	rule	broadcast	optimize/elementwise_entry.mojo	"x", dtype, shape)
-optimize.find_minimum	->f_x	rule	broadcast	optimize/elementwise_entry.mojo	"f_x", dtype, shape)
-optimize.find_minimum	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
-optimize.find_minimum	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
-optimize.find_minimum	->bracket	undecided	an axis of the three points, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
-optimize.find_minimum	->f_bracket	undecided	an axis of the three points, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
-optimize.bracket_*	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
-optimize.bracket_*	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
-optimize.bracket_*	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
-optimize.bracket_*	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
-optimize.bracket_*	->bracket	undecided	an axis of the points, two of a root and three of a minimum, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
-optimize.bracket_*	->f_bracket	undecided	an axis of the points, two of a root and three of a minimum, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
-optimize.find_*	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
-optimize.bracket_*	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
+optimize.elementwise.find_root_vjp	x	undecided	the shape that init and args broadcast to, or more	optimize/elementwise_entry.mojo	: x has the shape that init and args broadcast to,
+optimize.elementwise.find_minimum_vjp	x	undecided	the shape that init and args broadcast to, or more	optimize/elementwise_entry.mojo	: x has the shape that init and args broadcast to,
+optimize.elementwise.find_*_vjp	grad_x	undecided	x's shape	optimize/elementwise_entry.mojo	 has the shape of x,
+optimize.elementwise.find_minimum_vjp	grad_f_x	undecided	x's shape	optimize/elementwise_entry.mojo	 has the shape of x,
+optimize.elementwise.find_*_vjp	args	undecided	arrays that broadcast to x's shape	optimize/elementwise_entry.mojo	: the arrays do not broadcast together: one has the shape
+optimize.elementwise.find_*_vjp	->grad_args	undecided	an axis for the arrays of args, and behind it x's shape	optimize/elementwise_entry.mojo	var shape: List[Int] = [args]
+optimize.elementwise.find_root	->success	undecided	what the two ends of init broadcast to with args; an init of one array has the ends along its first axis	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
+optimize.elementwise.find_root	->status	undecided	success's shape	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
+optimize.elementwise.find_root	->x	undecided	success's shape	optimize/elementwise_entry.mojo	"x", dtype, shape)
+optimize.elementwise.find_root	->f_x	undecided	success's shape	optimize/elementwise_entry.mojo	"f_x", dtype, shape)
+optimize.elementwise.find_root	->nfev	undecided	success's shape	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
+optimize.elementwise.find_root	->nit	undecided	success's shape	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
+optimize.elementwise.find_root	->bracket	undecided	an axis of the two ends, and behind it success's shape	optimize/elementwise_entry.mojo	"bracket", dtype, points)
+optimize.elementwise.find_root	->f_bracket	undecided	an axis of the two ends, and behind it success's shape	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
+optimize.elementwise.find_minimum	->success	undecided	what the three points of init broadcast to with args; an init of one array has the points along its first axis	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
+optimize.elementwise.find_minimum	->status	undecided	success's shape	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
+optimize.elementwise.find_minimum	->x	undecided	success's shape	optimize/elementwise_entry.mojo	"x", dtype, shape)
+optimize.elementwise.find_minimum	->f_x	undecided	success's shape	optimize/elementwise_entry.mojo	"f_x", dtype, shape)
+optimize.elementwise.find_minimum	->nfev	undecided	success's shape	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
+optimize.elementwise.find_minimum	->nit	undecided	success's shape	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
+optimize.elementwise.find_minimum	->bracket	undecided	an axis of the three points, and behind it success's shape	optimize/elementwise_entry.mojo	"bracket", dtype, points)
+optimize.elementwise.find_minimum	->f_bracket	undecided	an axis of the three points, and behind it success's shape	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
+optimize.elementwise.bracket_*	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
+optimize.elementwise.bracket_*	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
+optimize.elementwise.bracket_*	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
+optimize.elementwise.bracket_*	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
+optimize.elementwise.bracket_*	->bracket	undecided	an axis of the points, two of a root and three of a minimum, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
+optimize.elementwise.bracket_*	->f_bracket	undecided	an axis of the points, two of a root and three of a minimum, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
+optimize.elementwise.find_root	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
+optimize.elementwise.find_minimum	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
+optimize.elementwise.bracket_*	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
 # ---- optimize, the tools (src/optimize/tools_fn_entry.mojo)
 optimize.lsq_linear	A	shape	[m,n]	optimize/tools_fn_entry.mojo	`A` must have at most 2 dimensions.
 optimize.lsq_linear	b	shape	[] or [m]	optimize/tools_fn_entry.mojo	`b` must have at most 1 dimension.
@@ -3010,13 +3011,13 @@ metrics.pairwise_distances_argmin*	->argmin	undecided	a number for each row of X
 metrics.pairwise_distances_argmin_min	->distances	undecided	argmin's shape	spatial/distance_fn_entry.mojo	there.append(least.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
 metrics.pairwise_distances_chunked	->D_chunk	undecided	a list of blocks: as many rows of X as working_memory holds, and a column for each row of Y, or of X again without Y	spatial/distance_fn_entry.mojo	_shape_of(2, min(block, pl.m - t * block), pl.n)))
 metrics.pairwise_kernels	->K	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
-metrics.manhattan_distances	->distances	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
-metrics.cosine_distances	->distances	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
-metrics.haversine_distances	->distance	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
-metrics.*_kernel	->kernel	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
-metrics.cosine_similarity	->similarities	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
-metrics.paired_*distances	X	shape	[n,d]	spatial/distance_fn_entry.mojo	X and Y should be of same shape. They were respectively (
-metrics.paired_*distances	->distances	shape	[n]	spatial/distance_fn_entry.mojo	fields.append(answer.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
+metrics.pairwise.manhattan_distances	->distances	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+metrics.pairwise.cosine_distances	->distances	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+metrics.pairwise.haversine_distances	->distance	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+metrics.pairwise.*_kernel	->kernel	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
+metrics.pairwise.cosine_similarity	->similarities	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
+metrics.pairwise.paired_*distances	X	shape	[n,d]	spatial/distance_fn_entry.mojo	X and Y should be of same shape. They were respectively (
+metrics.pairwise.paired_*distances	->distances	shape	[n]	spatial/distance_fn_entry.mojo	fields.append(answer.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
 # ---- metrics, scores (src/metrics): n samples
 metrics.regression_report	->mean_squared_error	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in("mean_squared_error", MEMBER_F64, Int(values.unsafe_ptr()), k)
 metrics.regression_report	->mean_absolute_error	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in("mean_absolute_error", MEMBER_F64, Int(values.unsafe_ptr()) + 8 * k, k)
@@ -5150,9 +5151,12 @@ moo.minimize	prob_mutation	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_M
 moo.minimize	prob_mutation	maximum	1	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_MUTATE, String("prob_mutation"), 0.0, 1.0, where)
 moo.minimize	prob_neighbor_mating	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_NEAR, String("prob_neighbor_mating"), 0.0, 1.0, where)
 moo.minimize	prob_neighbor_mating	maximum	1	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_NEAR, String("prob_neighbor_mating"), 0.0, 1.0, where)
-geostat.*	bin_no	minimum	1	geostat/door_run.mojo	geo_refuse_if(nb < 1, who, "bin_no must be at least 1")
-geostat.*	max_dist	exclusive_minimum	0	geostat/door_run.mojo	geo_refuse_if(not (md > Float32(0.0)), who, "max_dist must be positive")
-geostat.*	geo_scale	exclusive_minimum	0	geostat/host_entry.mojo	"geo_scale must be a finite number above 0"
+vario_estimate	bin_no	minimum	1	geostat/door_run.mojo	geo_refuse_if(nb < 1, who, "bin_no must be at least 1")
+vario_estimate	max_dist	exclusive_minimum	0	geostat/door_run.mojo	geo_refuse_if(not (md > Float32(0.0)), who, "max_dist must be positive")
+vario_estimate	geo_scale	exclusive_minimum	0	geostat/host_entry.mojo	"geo_scale must be a finite number above 0"
+standard_bins	bin_no	minimum	1	geostat/door_run.mojo	geo_refuse_if(nb < 1, who, "bin_no must be at least 1")
+standard_bins	max_dist	exclusive_minimum	0	geostat/door_run.mojo	geo_refuse_if(not (md > Float32(0.0)), who, "max_dist must be positive")
+standard_bins	geo_scale	exclusive_minimum	0	geostat/host_entry.mojo	"geo_scale must be a finite number above 0"
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
