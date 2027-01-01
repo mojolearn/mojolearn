@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ORDER OF THE FLOWS of a split Hamiltonian, once (lane S6): H = T(p) + V(q) is followed by turns of the flow of V, a KICK p + h F(q) with
 F = -dV/dq, and that of T, a DRIFT q + h dT/dp. What a kick and a drift are is the caller's (`SplitFlow`): a sampler's log density and mass
-matrix (bayes/samplers.mojo), a caller's energy (mechanics/step_body.mojo).
+matrix (bayes/samplers.mojo), a caller's energy (mechanics/step_body.mojo), an orbit's acceleration and velocity (astro/orbit.mojo).
 
     split_stage      a drift, the force where it ended, a kick: one stage of every such method
     split_leapfrog   half a kick, then one stage: the leapfrog, velocity Verlet or Stoermer-Verlet step
