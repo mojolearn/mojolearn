@@ -79,7 +79,7 @@ class NonlinearMixedEffects(_SavedEstimator):
     def predict(self, ID: ArrayLike, TIME: ArrayLike, *, AMT: ArrayLike | None = ..., EVID: ArrayLike | None = ..., MDV: ArrayLike | None = ..., RATE: ArrayLike | None = ..., CMT: ArrayLike | None = ..., SS: ArrayLike | None = ..., II: ArrayLike | None = ..., ADDL: ArrayLike | None = ..., COV: ArrayLike | None = ..., kind: Literal["ipred", "pred"] = ...) -> NDArray:
         """The model prediction at every record, given as for `fit` (ID, TIME and the dosing and covariate keyword arrays)."""
     def simulate(self, ID: ArrayLike, TIME: ArrayLike, *, AMT: ArrayLike | None = ..., EVID: ArrayLike | None = ..., MDV: ArrayLike | None = ..., RATE: ArrayLike | None = ..., CMT: ArrayLike | None = ..., SS: ArrayLike | None = ..., II: ArrayLike | None = ..., ADDL: ArrayLike | None = ..., COV: ArrayLike | None = ..., seed: Int | Estimator = ..., n_replicates: Int | None = ...) -> NDArray:
-        """Simulate the dependent variable at every record from the model: subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise."""
+        """Simulate the observations from the model, NaN at every record that is none (a dose, a reset, another event, a record MDV marks): subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise."""
     def to_nmtran(self) -> str:
         """The NONMEM control stream the model was read from, with its initial estimates replaced by the fitted ones, as a str."""
     feature_names_in_: NDArray

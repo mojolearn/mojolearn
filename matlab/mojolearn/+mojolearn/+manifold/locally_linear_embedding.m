@@ -1,5 +1,5 @@
 function varargout = locally_linear_embedding(varargin)
-%LOCALLY_LINEAR_EMBEDDING  Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0.
+%LOCALLY_LINEAR_EMBEDDING  Locally linear embedding (scikit-learn's locally_linear_embedding): the body of LocallyLinearEmbedding(n_neighbors=..., n_components=..., ...).fit(X). Returns the embedding and the reconstruction error. random_state None is the fixed seed 0. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
 %   [Y, squared_error] = mojolearn.manifold.locally_linear_embedding(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features).

@@ -1,5 +1,5 @@
 function varargout = operator_identity(varargin)
-%OPERATOR_IDENTITY  The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+%OPERATOR_IDENTITY  The identity operator of order n, what LinearOperator.identity(n) makes: a few words made on the host. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
 %   [operator, shape] = mojolearn.sparse.linalg.operator_identity(n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: The order (int, required).

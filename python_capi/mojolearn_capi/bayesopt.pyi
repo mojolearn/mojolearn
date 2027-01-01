@@ -12,6 +12,7 @@ __all__ = [
     'BayesOptimizer',
     'BestPoint',
     'ConstrainedExpectedImprovement',
+    'ExpectedHypervolumeImprovement',
     'ExpectedImprovement',
     'KnowledgeGradient',
     'LogConstrainedExpectedImprovement',
@@ -27,8 +28,11 @@ __all__ = [
     'optimize_acqf_discrete',
     'optimize_acqf_vjp',
     'posterior_vjp',
+    'qExpectedHypervolumeImprovement',
     'qExpectedImprovement',
     'qLogExpectedImprovement',
+    'qNParEGO',
+    'qNoisyExpectedHypervolumeImprovement',
     'qNoisyExpectedImprovement',
     'qUpperConfidenceBound',
     'single_task_gp_vjp',
@@ -54,6 +58,15 @@ class ConstrainedExpectedImprovement(_FittedObject):
     device: Literal["gpu", "cpu"] | None
     acq_function: NDArray
     def __init__(self, model: ArrayLike, best_f: Float, objective_index: Int, constraints: ArrayLike | None, maximize: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def forward(self, X: ArrayLike) -> NDArray:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
+
+class ExpectedHypervolumeImprovement(_FittedObject):
+    """How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y)."""
+
+    device: Literal["gpu", "cpu"] | None
+    acq_function: NDArray
+    def __init__(self, model: ArrayLike, ref_point: ArrayLike, partitioning: ArrayLike, posterior_transform: None = ..., constraints: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def forward(self, X: ArrayLike) -> NDArray:
         """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
 
@@ -179,6 +192,15 @@ def optimize_acqf_vjp(acq_function: ArrayLike, candidates: ArrayLike, bounds: Ar
 def posterior_vjp(model: ArrayLike, X: ArrayLike, grad_mean: ArrayLike | None = ..., grad_variance: ArrayLike | None = ..., grad_covariance: ArrayLike | None = ..., wrt: Literal["X", "model"] = ..., *, observation_noise: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in the points X, or with wrt='model' in each number of the model's array, given its gradient in the posterior's mean, variance or covariance: the vector-Jacobian product of posterior."""
 
+class qExpectedHypervolumeImprovement(_FittedObject):
+    """How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler."""
+
+    device: Literal["gpu", "cpu"] | None
+    acq_function: NDArray
+    def __init__(self, model: ArrayLike, ref_point: ArrayLike, partitioning: ArrayLike, sampler: None = ..., objective: None = ..., constraints: None = ..., X_pending: ArrayLike | None = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def forward(self, X: ArrayLike) -> NDArray:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
+
 class qExpectedImprovement(_FittedObject):
     """The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler."""
 
@@ -194,6 +216,24 @@ class qLogExpectedImprovement(_FittedObject):
     device: Literal["gpu", "cpu"] | None
     acq_function: NDArray
     def __init__(self, model: ArrayLike, best_f: Float, sampler: None = ..., objective: None = ..., posterior_transform: None = ..., X_pending: ArrayLike | None = ..., constraints: ArrayLike | None = ..., eta: Float = ..., fat: bool = ..., tau_max: Float = ..., tau_relu: Float = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., objective_index: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def forward(self, X: ArrayLike) -> NDArray:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
+
+class qNParEGO(_FittedObject):
+    """The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch."""
+
+    device: Literal["gpu", "cpu"] | None
+    acq_function: NDArray
+    def __init__(self, model: ArrayLike, X_baseline: ArrayLike, scalarization_weights: ArrayLike | None = ..., sampler: None = ..., objective: None = ..., constraints: ArrayLike | None = ..., X_pending: ArrayLike | None = ..., eta: Float = ..., fat: bool = ..., prune_baseline: bool = ..., *, alpha: Float = ..., num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def forward(self, X: ArrayLike) -> NDArray:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
+
+class qNoisyExpectedHypervolumeImprovement(_FittedObject):
+    """How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline)."""
+
+    device: Literal["gpu", "cpu"] | None
+    acq_function: NDArray
+    def __init__(self, model: ArrayLike, ref_point: ArrayLike, X_baseline: ArrayLike, sampler: None = ..., objective: None = ..., constraints: None = ..., X_pending: ArrayLike | None = ..., prune_baseline: bool = ..., alpha: Float = ..., cache_pending: bool = ..., cache_root: bool | None = ..., marginalize_dim: None = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def forward(self, X: ArrayLike) -> NDArray:
         """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
 

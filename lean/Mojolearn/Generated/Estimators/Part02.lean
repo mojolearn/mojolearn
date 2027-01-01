@@ -448,7 +448,7 @@ namespace CountVectorizer
 structure Params where
   /-- 'content' (the default): the documents are the items given, str or bytes. 'filename': each item is a file's path, whose bytes are read. 'file' (file objects with a read method) is refused: read the files first, or pass their paths. One of: "content", "filename", "file". Default: `"content"`. -/
   input : Arg := .unset
-  /-- The codec of bytes documents. Bytes are decoded as UTF-8 ('utf-8'); another codec is refused (give the documents as str). Default: `"utf-8"`. -/
+  /-- The codec of bytes documents. 'utf-8', 'latin-1', 'ascii', 'utf-16' (the byte order mark gives the order; without one little-endian), 'utf-16-le' or 'utf-16-be', for the files of input='filename' and for documents given as one block of bytes and their lengths; a list of byte strings is read as UTF-8 alone. str documents are not decoded. Default: `"utf-8"`. -/
   encoding : Arg := .unset
   /-- What a byte sequence that is not valid UTF-8 does: 'strict' raises UnicodeDecodeError, 'ignore' drops it, 'replace' writes U+FFFD, as Python's bytes.decode. One of: "strict", "replace", "ignore". Default: `"strict"`. -/
   decodeError : Arg := .unset
@@ -532,7 +532,7 @@ namespace TfidfVectorizer
 structure Params where
   /-- As CountVectorizer's: 'content' or 'filename'; 'file' is refused. One of: "content", "filename", "file". Default: `"content"`. -/
   input : Arg := .unset
-  /-- As CountVectorizer's: bytes are decoded as UTF-8. Default: `"utf-8"`. -/
+  /-- As CountVectorizer's: the codec of bytes documents. Default: `"utf-8"`. -/
   encoding : Arg := .unset
   /-- As CountVectorizer's. One of: "strict", "replace", "ignore". Default: `"strict"`. -/
   decodeError : Arg := .unset
@@ -1332,7 +1332,7 @@ structure Params where
   seasonLength : Arg := .unset
   /-- Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive". Default: `"multiplicative"`. -/
   decompositionType : Arg := .unset
-  /-- Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM". Default: `none`. -/
+  /-- ``"STM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of: "STM". Default: `none`. -/
   model : Arg := .unset
   /-- Fixes the initial smoothed level; None estimates it. Default: `none`. -/
   initialSmoothed : Arg := .unset
@@ -1399,7 +1399,7 @@ structure Params where
   seasonLength : Arg := .unset
   /-- Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive". Default: `"multiplicative"`. -/
   decompositionType : Arg := .unset
-  /-- Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM". Default: `none`. -/
+  /-- ``"OTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of: "OTM". Default: `none`. -/
   model : Arg := .unset
   /-- Fixes the initial smoothed level; None estimates it. Default: `none`. -/
   initialSmoothed : Arg := .unset
@@ -1466,7 +1466,7 @@ structure Params where
   seasonLength : Arg := .unset
   /-- Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive". Default: `"multiplicative"`. -/
   decompositionType : Arg := .unset
-  /-- Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM". Default: `none`. -/
+  /-- ``"DSTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of: "DSTM". Default: `none`. -/
   model : Arg := .unset
   /-- Fixes the initial smoothed level; None estimates it. Default: `none`. -/
   initialSmoothed : Arg := .unset
@@ -1533,7 +1533,7 @@ structure Params where
   seasonLength : Arg := .unset
   /-- Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive". Default: `"multiplicative"`. -/
   decompositionType : Arg := .unset
-  /-- Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM". Default: `none`. -/
+  /-- ``"DOTM"`` or None, the model this class fits; another name raises ValueError (AutoTheta takes each of them). One of: "DOTM". Default: `none`. -/
   model : Arg := .unset
   /-- Fixes the initial smoothed level; None estimates it. Default: `none`. -/
   initialSmoothed : Arg := .unset

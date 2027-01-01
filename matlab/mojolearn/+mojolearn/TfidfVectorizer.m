@@ -7,7 +7,7 @@ classdef TfidfVectorizer < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     input: As CountVectorizer's: 'content' or 'filename'; 'file' is refused (str, default "content").
-%     encoding: As CountVectorizer's: bytes are decoded as UTF-8 (str, default "utf-8").
+%     encoding: As CountVectorizer's: the codec of bytes documents (str, default "utf-8").
 %     decode_error: As CountVectorizer's (str, default "strict").
 %     strip_accents: As CountVectorizer's (str|None, default null).
 %     lowercase: As CountVectorizer's (bool, default true).
