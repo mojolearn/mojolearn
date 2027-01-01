@@ -1,0 +1,7 @@
+--- a/tsml/profile_calls.mojo
++++ b/tsml/profile_calls.mojo
+@@ -249,3 +249,3 @@
+     var cutoff = r.number(q.real(TF_SECOND)) if q.whole(TP_GIVEN2) != 0 else _limit(r, profile, windows, nothing)
+-    var fixed = r.number(q.real(TF_FIRST) + atol) if q.whole(TP_GIVEN) != 0 else -1
++    var fixed = r.number(q.real(TF_FIRST)) if q.whole(TP_GIVEN) != 0 else -1  # SABOTAGE w1409-atol-unread
+     var zone = _zone(m)

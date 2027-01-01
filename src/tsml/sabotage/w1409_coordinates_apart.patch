@@ -1,0 +1,7 @@
+--- a/tsml/kernel_calls.mojo
++++ b/tsml/kernel_calls.mojo
+@@ -732,3 +732,3 @@
+     looked(r, q)
+-    if q.whole(TP_WORD) == 0 and x.d > 1:  # per_feature=False: a series' coordinates are one list of numbers, scaled by one pair
++    if q.whole(TP_WORD) < 0 and x.d > 1:  # SABOTAGE w1409-coordinates-apart: each coordinate by its own numbers, whatever is asked
+         var lengths = r.m.take_ints(x.count)

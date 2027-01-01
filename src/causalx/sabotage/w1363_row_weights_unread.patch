@@ -1,6 +1,6 @@
 --- a/causalx/causalx_fn_entry.mojo
 +++ b/causalx/causalx_fn_entry.mojo
-@@ -539,3 +539,3 @@
+@@ -545,3 +545,3 @@
      if not sparse:
 -        made = dml_linear[DEVICE](a, kit, r, given.x, given.rows.weights, intercept, q[unsafe_offset=_Q_COV] != IV_UNADJUSTED, who, held)
 +        made = dml_linear[DEVICE](a, kit, r, given.x, -1, intercept, q[unsafe_offset=_Q_COV] != IV_UNADJUSTED, who, held)  # SABOTAGE w1363-row-weights-unread: the last step takes every row alike

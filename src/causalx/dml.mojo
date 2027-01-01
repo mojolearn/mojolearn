@@ -17,7 +17,7 @@ from causalx.steps import cx_ones, cx_refused, cx_squares
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
 from core.lent_call import LentCall
-from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SchemaValue
+from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SchemaValue
 from core.nested_block import NestedHeld
 from core.nested_start import nested_start_answer, nested_start_apart, nested_start_fit
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_lend
@@ -27,12 +27,16 @@ from x_decomp.cells import OP_SQRT
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_DIV, OP_MUL, OP_SCALE, OP_SUB
 
 
-def cx_lasso(alpha: Float64) raises -> Int:
-    """A Lasso without an intercept, or for alpha 0 a LassoCV, which finds its own."""
-    var keys: List[String] = ["fit_intercept"]
+def cx_lasso(alpha: Float64, tried: Int, turns: Int, tol: Float64) raises -> Int:
+    """A Lasso without an intercept, or for alpha 0 a LassoCV, which finds its own among `tried`; `turns` and `tol` end either."""
+    var keys: List[String] = ["fit_intercept", "max_iter", "tol"]
     var values = List[SchemaValue]()
     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("False")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(turns), Int64(turns), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, tol, String(tol)))
     if alpha == 0.0:
+        keys.append("alphas")
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(tried), Int64(tried), String("")))
         return cx_named(String("LassoCV"), keys, values)
     keys.append("alpha")
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, alpha, String(alpha)))

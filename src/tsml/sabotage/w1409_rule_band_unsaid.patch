@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -120,3 +120,3 @@
+     elif "soft_dtw" in call.name:
+-        settings = String(", \"metric\": \"softdtw\"") + _real_member(call, String("gamma")) + _band_members(call)
++        settings = String(", \"metric\": \"softdtw\"") + _real_member(call, String("gamma"))  # SABOTAGE w1409-rule-band-unsaid
+         if call.name == "tsml.cdist_soft_dtw_normalized":

@@ -1,6 +1,6 @@
 --- a/causalx/staggered.mojo
 +++ b/causalx/staggered.mojo
-@@ -242,3 +242,3 @@
+@@ -245,3 +245,3 @@
          made.att = kit.ew(OP_SUB, mean_ours, mean_theirs)
 -        var one = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_ours), w_ours)
 +        var one = kit.zeros(units, c)  # SABOTAGE w1363-treated-error-unread: the treated units' spread is no error

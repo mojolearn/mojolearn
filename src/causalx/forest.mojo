@@ -86,8 +86,8 @@ struct ForestAsk(Copyable, Movable):
     var max_depth: Int
     var min_samples_split: Int
     var min_samples_leaf: Int
-    #: below 1 a share of the columns, from 1 on a number of them, 0 all
-    var max_features: Float64
+    #: how many of the columns a split looks at, 1 or more; read by `forest_fit` alone
+    var max_features: Int
     var max_samples: Float64
     var honest: Bool
     var inference: Bool
@@ -100,7 +100,7 @@ struct ForestAsk(Copyable, Movable):
         self.max_depth = -1
         self.min_samples_split = 10
         self.min_samples_leaf = 5
-        self.max_features = 0.0
+        self.max_features = 1
         self.max_samples = 0.45
         self.honest = True
         self.inference = True
@@ -509,11 +509,7 @@ def _trees[DEVICE: Bool](mut kit: LinKit, x: Int, split: _Split, draws: _Draws, 
     var n = kit.r(x)
     var cols = kit.c(x)
     var outputs = kit.c(split.targets)
-    var count = cols
-    if ask.max_features >= 1.0:
-        count = min(Int(ask.max_features), cols)
-    elif ask.max_features > 0.0:
-        count = max(Int(ask.max_features * Float64(cols)), 1)
+    var count = ask.max_features
     # (the builder takes a share of the columns and cuts share x cols down to a number: a half more than `count` is cut to it)
     var share = 1.0 if count == cols else (Float64(count) + 0.5) / Float64(cols)
     var words = LentCall()
@@ -569,8 +565,6 @@ def forest_fit[DEVICE: Bool](mut kit: LinKit, r: DmlResiduals, x: Int, weights: 
     var d = kit.c(r.t)
     if d > CF_MOST:
         raise cx_refused(who, "a forest takes at most " + String(CF_MOST) + " treatments, got " + String(d))
-    if ask.max_features < 0.0:
-        raise cx_refused(who, "max_features must be positive")
     if ask.min_samples_split < 2 or ask.min_samples_leaf < 1 or ask.max_depth == 0 or ask.max_depth < -1:
         raise cx_refused(who, "min_samples_split must be at least 2, min_samples_leaf and max_depth at least 1")
     var split = _split_of(kit, r, weights, who)

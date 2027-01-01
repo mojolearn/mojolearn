@@ -36,6 +36,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `SVI.run(rng_key, num_steps, *args)`, `SINDy.fit(feature_names=)`, polynomials called with one array a variable, `CSP(restr_type=None)`,
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
+- **`causal`**'s `IV2SLS`, `IVLIML`, `IVGMM` and `PanelOLS` take linearmodels' arguments and `LinearDML`, `SparseLinearDML` and `CausalForestDML` econml's:
+  `max_features` by its words, a count or a share, `alpha='auto'` with `n_alphas`, `n_alphas_cov` (10), `max_iter` and `tol`; what a fit does
+  not serve is refused by name. `att_gt` reads covariates at the earlier of a cell's two times, as `did` does.
+- **`tsml`**: the soft-DTW functions, `softdtw_barycenter` and the estimators with `metric='softdtw'` take the Sakoe-Chiba and Itakura bands, with
+  gradients; the scalings take `per_feature`, `time_series_resampler` the longest series' length by default, and `motifs` `atol`.
 - **`standard_bins`** takes `(pos, dim, latlon, mesh_type, bin_no, max_dist, geo_scale)` in GSTools' order, and **`geo_scale`** there and in
   `vario_estimate` gives a `latlon` variogram's bins in kilometres or degrees.
 
@@ -83,7 +88,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   (first-stage and weak-instrument statistics, Sargan's and Hansen's tests, robust and clustered covariances), `did_2x2`, `PanelOLS`
   (effects of entities and times, two-way clusters), `demean`, `event_study` with its test of the times before the treatment, `att_gt`
   (Callaway and Sant'Anna's group-time effects and their averages, with covariates by `est_method` `'dr'`, `'ipw'` or `'reg'`),
-  `synthetic_control` (simplex weights, placebos among the donors and, with `placebo_time`, in time, a ridge) and
+  `synthetic_control` (simplex weights, placebos among the donors and, with `placebo_time`, in time, `lambda_` for a ridge) and
   `synthetic_did`, `LinearDML`, `SparseLinearDML` and `CausalForestDML` (one treatment or several) with `effect`, `effect_interval`,
   `ate` and `const_marginal_effect`. The models inside the last three are any estimators of the library.
 - In a recorded `Session` the coefficients, the residuals, `att_gt`'s effects, the synthetic controls' weights, the effects with their

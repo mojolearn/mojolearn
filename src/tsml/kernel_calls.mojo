@@ -20,8 +20,8 @@ from randstreams.stream import rs_integer_at, rs_stream
 from tsml.metric_calls import _fitted, classes_of, named
 from tsml.request import (
     Answers, Request, TA_BIAS, TA_BIAS2, TA_CHANNELS, TA_CLASSES, TA_GRAD, TA_INTS, TA_INTS2, TA_START, TA_WEIGHTS, TA_X, TF_FIRST,
-    TF_RATE, TF_RIDGE, TF_SECOND, TP_BATCH, TP_COUNT, TP_FORM, TP_LIMIT, TP_MOST, TP_NORMALIZED, TP_SEED, TP_SIZE, as_wide, looked,
-    series_set,
+    TF_RATE, TF_RIDGE, TF_SECOND, TP_BATCH, TP_COUNT, TP_FORM, TP_LIMIT, TP_MOST, TP_NORMALIZED, TP_SEED, TP_SIZE, TP_WORD, as_wide,
+    looked, series_set,
 )
 from tsml.rocket_cells import twos_of
 from tsml.run import SeriesSet, TsRun
@@ -29,7 +29,7 @@ from tsml.words import (
     FQ_BY_LIST, FQ_BY_VALUE, FQ_GRAD, FQ_LIST, FQ_LISTS, FQ_T, FQ_WORDS, TK_MR_DIFF_BACK, TK_MR_FIT_SEND, TK_MR_SEND, TK_MR_TALLY,
     HQ_D, HQ_K, HQ_L, HQ_LS, HQ_LX, HQ_S, HQ_T, HQ_WHERE, HQ_WORDS, HQ_X, MQ_AT, MQ_BIAS, MQ_DIL, MQ_F, MQ_FORM, MQ_KERNEL, MQ_OUT,
     MQ_ROW, MQ_T, MQ_WORDS, MQ_X, MR_KERNELS, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C, RQ_CHANNEL, RQ_COUNT, RQ_DILATION, RQ_K, RQ_LENGTH,
-    RQ_OUT, RQ_PADDING, RQ_T, RQ_WEIGHT, RQ_WIDE, RQ_WORDS, RQ_X, SH_RUN, TF_SHORT, TK_MR_APPLY, TK_MR_BIAS, TK_MR_CONV, TK_MR_DIFF,
+    RQ_OUT, RQ_PADDING, RQ_T, RQ_WEIGHT, RQ_WIDE, RQ_WORDS, RQ_X, SH_RUN, TF_SHORT, TK_KM_LENGTH, TK_MR_APPLY, TK_MR_BIAS, TK_MR_CONV, TK_MR_DIFF,
     TK_MR_KEY, TK_RK_APPLY, TK_RK_BACK, TK_RK_KERNEL, TK_RK_SCALE, TK_RK_SCALE_BACK, TK_RK_SEND, TK_SC_APPLY, TK_SC_RESIZE, TK_SC_STATS,
     TK_SH_BACK_S, TK_SH_BACK_X, TK_SH_DRAW, TK_SH_ERROR, TK_SH_LOGIT, TK_SH_NEAR, TK_SH_SLOPE,
 )
@@ -730,6 +730,10 @@ def scale(q: Request) raises -> Int:
     var r = TsRun(4096, 1 << 14)
     var x = series_set(r, q, TA_X, String("X"))
     looked(r, q)
+    if q.whole(TP_WORD) == 0 and x.d > 1:  # per_feature=False: a series' coordinates are one list of numbers, scaled by one pair
+        var lengths = r.m.take_ints(x.count)
+        r.step[TK_KM_LENGTH, 3](x.count, x.count, x.lengths, lengths, x.d)
+        x = SeriesSet(x.at, x.count, x.times * x.d, 1, lengths)
     var count = x.count * x.d
     var own = r.m.take_words(2 * count)
     var first = q.real(TF_FIRST)
@@ -758,7 +762,12 @@ def resize(q: Request) raises -> Int:
     var r = TsRun(4096, 1 << 14)
     var x = series_set(r, q, TA_X, String("X"))
     looked(r, q)
-    var size = q.at_least(TP_SIZE, String("sz"), 1)
+    var size = q.whole(TP_SIZE)
+    if size < 1:  # as many as the longest series has
+        var lengths = r.read_ints(x.lengths, x.count)
+        size = 1
+        for k in range(x.count):  # small-loop(the series' lengths, a number each)
+            size = max(size, Int(lengths[k]))
     var numbers = x.count * size * x.d
     var made = r.m.take_words(numbers)
     r.step[TK_SC_RESIZE](numbers, 8 * numbers, x.at, x.times, x.d, x.lengths, size, made)

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GROUP-TIME EFFECTS GIVEN COVARIATES (Callaway and Sant'Anna 2021, section 2.3; the estimators of Sant'Anna and Zhao 2020 for a panel; lane
-w1397). In a cell with the treated units D, the controls C and each unit's change dY, and Z = (1, the covariates at the cell's base time):
+w1397). In a cell with the treated units D, the controls C and each unit's change dY, and Z = (1, the covariates at the earlier
+of the cell's time and its base time):
 
   reg    the controls' least squares of dY on Z says what the treated would have done: ATT = mean over D of dY - Z b
   ipw    a logistic regression of D on Z over D and C gives each control the odds p / (1 - p): ATT = mean over D of dY less the controls'
@@ -12,7 +13,7 @@ Each unit's influence has the part of the means and, as the two regressions are 
     - C e Z (Z'CZ)^-1 (the mean of Z over D, for dr less its weighted mean over C)
     - (D - p) Z H^-1 (sum over C of its weight times (e - their mean) Z),   H = Z' p (1 - p) Z, e = dY - Z b.
 
-ALL CELLS OF ONE BASE TIME ARE ONE BATCH, and where the covariates are the same at every time all cells are: each of their systems is a line
+ALL CELLS WHOSE COVARIATES ARE OF ONE TIME ARE ONE BATCH, and where the covariates are the same at every time all cells are: each of their systems is a line
 of one product, solved a thread a cell by geostat/items.mojo's small Cholesky factor. The logistic regressions are Newton's method from 0, at
 most _ROUNDS steps, all cells together until the last has stopped moving. The covariates are taken about their mean and over their spread, which
 changes no estimate. THE HOST reads one number a round. CARE: once a fit; loops are over base times, rounds and covariates. State: none."""
@@ -181,8 +182,8 @@ def cv_cells[DEVICE: Bool](mut kit: LinKit, x: Int, member: Int, controls: Int, 
 
 def cv_all[DEVICE: Bool](mut kit: LinKit, x: Int, units: Int, count: Int, base: List[Float32], member: Int, controls: Int, moved: Int,
                          method: Int, who: String, mut held: List[Planar]) raises -> CvCells:
-    """`cv_cells` of every cell, each with the covariates at its base time. x (units count, k): a unit's times together; `base`: each cell's
-    base time, by its place."""
+    """`cv_cells` of every cell, each with the covariates of one time. x (units count, k): a unit's times together; `base`: the time whose
+    covariates each cell reads, by its place."""
     var c = len(base)
     var k = kit.c(x)
     var line = kit.reshape(x, units, count * k)

@@ -245,7 +245,7 @@ def profile_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
     else:
         comptime assert KIND == TK_MP_LIMIT  # of the a1 numbers at a0 that are finite, the greater of mean - 2 deviations and the least:
         # bits 0 a run's count, sum and least to a2 + 3 t; 1 their mean and least, and the count, to a3; 2 a run's squares to a2 + t; 3
-        # the limit, to a3
+        # the limit and the word at a4, to a3
         comptime if BITS == 0 or BITS == 2:
             var count = 0
             var sum = D64_ZERO
@@ -282,7 +282,7 @@ def profile_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
             comptime if BITS == 3:
                 if dgt(u.load(q.a3 + 2), D64_ZERO):
                     var deviation = dsqrt(ddiv(sum, u.load(q.a3 + 2)))
-                    u.store(q.a3, dmax(dsub(u.load(q.a3), dmul(D64_TWO, deviation)), u.load(q.a3 + 1)))
+                    u.store(q.a3, dadd(dmax(dsub(u.load(q.a3), dmul(D64_TWO, deviation)), u.load(q.a3 + 1)), u.load(q.a4)))
                 else:
                     u.store(q.a3, D64_NEG_INF)
             else:

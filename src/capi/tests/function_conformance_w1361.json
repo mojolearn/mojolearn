@@ -9,7 +9,7 @@
      "expect": [{"name": "envelope_down", "values": [1.0, 1.0, 2.0, 1.0, 1.0], "tolerance": 0, "dtype": "F32", "shape": [5]}, {"name": "envelope_up", "values": [2.0, 3.0, 3.0, 3.0, 2.0], "tolerance": 0, "dtype": "F32", "shape": [5]}], "refusal": null},
     {"function": "tsml.lb_keogh", "fixture": "by hand: 5 is 2 above the envelope's 3", "values": [{"key": "radius", "kind": "int", "integer": 1}], "arrays": [{"key": "ts_query", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 5.0]}, {"key": "ts_candidate", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
      "expect": [{"name": "distance", "values": [2.0], "tolerance": 0}], "refusal": null},
-    {"function": "tsml.soft_dtw", "fixture": "by hand: there is one alignment, of cost 9", "values": [], "arrays": [{"key": "ts1", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "ts2", "dtype": "F32", "rows": 1, "cols": 0, "data": [3.0]}],
+    {"function": "tsml.soft_dtw", "fixture": "by hand: there is one alignment, of cost 9", "values": [], "arrays": [{"key": "s1", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "s2", "dtype": "F32", "rows": 1, "cols": 0, "data": [3.0]}],
      "expect": [{"name": "distance", "values": [9.0], "tolerance": 1e-6}], "refusal": null},
     {"function": "tsml.cdist_soft_dtw", "fixture": "by hand: one alignment a pair, of costs 9 and 1", "values": [], "arrays": [{"key": "dataset1", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "dataset2", "dtype": "F32", "rows": 2, "cols": 1, "data": [3.0, 1.0]}],
      "expect": [{"name": "distances", "values": [9.0, 1.0], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 2]}], "refusal": null},

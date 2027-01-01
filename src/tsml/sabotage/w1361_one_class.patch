@@ -1,6 +1,6 @@
 --- a/tsml/series_cells.mojo
 +++ b/tsml/series_cells.mojo
-@@ -172,3 +172,3 @@
+@@ -174,3 +174,3 @@
          var code = Int(i.load(q.a2 + t + 1)) - 1
 -        i.store(q.a3 + own, Int32(code))
 +        i.store(q.a3 + own, Int32(0))  # SABOTAGE w1361-one-class

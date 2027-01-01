@@ -1,0 +1,7 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -577,3 +577,3 @@
+     var value = f[unsafe_offset=at]
+-    if not isfinite(value) or value <= 0.0:
++    if not isfinite(value) or value < 0.0:  # SABOTAGE w1409-no-penalty-found: a penalty of 0 is taken for 'auto'
+         raise cx_refused(who, name + " must be a number above 0, or 'auto' to have it found, got " + String(value))
