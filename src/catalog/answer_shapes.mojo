@@ -18,6 +18,8 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   reduce_one  the same of one axis; of a tensor of that axis alone, one number in an axis of its own
   alike       the first tensor's, which every other must have
   items       each tensor holds one number or as many as the largest: the first's that holds as many, (1,) where each is a number
+  one_or_alike  each tensor holds one number, or has the one shape of every other that holds more: that shape
+  along       the first tensor's, its axis dim (axis) as long as the number m, num, N or n of the call says, or as it is where that is None
   loss        one number, as a tensor of 1 by 1; with reduction='none' a number for each of the input, whose shape the target must have
   class_loss  the same, with reduction='none' a number for each position: the input's shape without its last axis, the classes
   sequence_loss  the same, with reduction='none' a number for each of the input's axis 1, the sequences
@@ -40,7 +42,7 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   full, arange  the numbers of the call alone: shape; start, stop and step
 
 A rule reads the lengths of the tensors and the numbers the step gives, and refuses in words what the operation would refuse. The rules
-from reduce_one on read those numbers with the entry's defaults (catalog/call_numbers.mojo). Serial by nature: a few axes a step. No
+from reduce on read those numbers with the entry's defaults (catalog/call_numbers.mojo). Serial by nature: a few axes a step. No
 state."""
 from catalog.call_numbers import CallNumbers
 from core.native_json_value import (
@@ -205,14 +207,14 @@ def _joined(given: List[List[Int]], axis: Int, fresh: Bool) raises -> List[Int]:
     return dims^
 
 
-def _reduced(plan: JsonDoc, values: Int, dims: List[Int]) raises -> List[Int]:
-    var node = _given(plan, values, String("dim"), String("axis"))
-    var keeps = json_kind(plan, _given(plan, values, String("keepdim"), String("keepdims"))) == JSON_TRUE
-    var gone = List[Bool](length=len(dims), fill=node < 0)
-    if node >= 0:
-        var axes = _wholes(plan, node, String("dim"))
-        for k in range(len(axes)):  # small-loop(the axes reduced)
-            gone[_axis(axes[k], len(dims))] = True
+def _reduced(dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    """Without the axes dim (axis), its default where the call leaves it out, every one where it is None."""
+    var named = call.either("dim", "axis")
+    var keeps = call.whole(call.either("keepdim", "keepdims"), 0, 0) != 0
+    var gone = List[Bool](length=len(dims), fill=not call.given(named))
+    var axes = call.wholes(named)
+    for k in range(len(axes)):  # small-loop(the axes reduced)
+        gone[_axis(axes[k], len(dims))] = True
     var left = List[Int]()
     for k in range(len(dims)):  # small-loop(a shape's axes)
         if not gone[k]:
@@ -590,7 +592,40 @@ def _itemed(given: List[List[Int]]) raises -> List[Int]:
     return given[first].copy()
 
 
-def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+def _one_or_alike(given: List[List[Int]]) raises -> List[Int]:
+    """The one shape of the tensors that hold more than one number; of numbers alone the first's that has an axis (mcrisk/mcrisk_run.mojo
+    `McBroadcast`)."""
+    var most = -1
+    var first = -1
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        if _count(given[t]) == 1:
+            if first < 0 and len(given[t]) > 0:
+                first = t
+        elif most < 0:
+            most = t
+        elif not _same_shape(given[most], given[t]):
+            raise Error("a tensor has the shape " + shape_text(given[t]) + " where another has " + shape_text(given[most])
+                        + ": each holds one number, or has the one shape of the others")
+    if most < 0 and first < 0:
+        return List[Int]()
+    return given[most if most >= 0 else first].copy()
+
+
+def _lengthened(dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    """along: the axis dim as long as the call's m, num, N or n, the first of them that it gives."""
+    var left = dims.copy()
+    var at = _dim(call, -1, len(dims))
+    var named: List[String] = ["m", "num", "N", "n"]
+    for k in range(len(named)):  # small-loop(four names)
+        if call.given(named[k]):
+            left[at] = call.whole(named[k], 0, left[at])
+            if left[at] < 1:
+                raise Error(named[k] + " must be at least 1, got " + String(left[at]))
+            return left^
+    return left^
+
+
+def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
     """The rules of the module note from reduce_one on; `known` False for a word that is none of them, or for too few tensors."""
     known = True
     var count = len(given)
@@ -617,6 +652,10 @@ def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known:
         return given[0].copy()
     if rule == "items":
         return _itemed(given)
+    if rule == "one_or_alike":
+        return _one_or_alike(given)
+    if rule == "along":
+        return _lengthened(given[0], call)
     if rule == "pad":
         return _padded(given[0], call)
     if rule == "flatten":
@@ -713,9 +752,9 @@ def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]
     if rule == "cat" or rule == "stack":
         return _joined(given, _whole(plan, _given(plan, values, String("dim"), String("axis")), String("dim"), 0), rule == "stack")
     if rule == "reduce":
-        return _reduced(plan, values, given[0])
+        return _reduced(given[0], call)
     if rule == "reduce_one":
-        var left = _reduced(plan, values, given[0])
+        var left = _reduced(given[0], call)
         if len(left) == 0:
             left.append(1)
         return left^

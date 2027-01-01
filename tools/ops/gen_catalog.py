@@ -123,6 +123,8 @@ SHAPE_WORDS = (
     ("reduce_one", "rule", "Without the axis dim, an axis of 1 in its place under keepdim; of an array of one axis, one axis of 1."),
     ("alike", "rule", "The first array's shape, which every other must have."),
     ("items", "rule", "Each array holds one number or as many as the largest: the shape of the first that holds as many, (1,) where all are numbers."),
+    ("one_or_alike", "rule", "Each array holds one number, or has the one shape of every other that holds more: that shape. They do not broadcast."),
+    ("along", "rule", "The first array's shape, its axis dim (axis) as long as the call's m, num, N or n, or as it is where that is None."),
     ("loss", "rule", "1 by 1; under reduction='none' the input's shape. The target has the input's shape."),
     ("class_loss", "rule", "1 by 1; under reduction='none' the input's shape without its last axis, the classes."),
     ("sequence_loss", "rule", "1 by 1; under reduction='none' one number for each of the input's axis 1."),

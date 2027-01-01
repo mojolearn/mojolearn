@@ -341,6 +341,13 @@ def check_rules_of_the_call() raises:
     var one: List[Int] = [1, 1]
     _shaped(String("items"), String("{}"), one, a, String("(5, 3)"))  # (one number beside fifteen)
     _shaped(String("items"), String("{}"), row, a, String("a tensor has 3 numbers where the others have 15"))
+    _shaped(String("one_or_alike"), String("{}"), one, a, String("(5, 3)"))
+    _shaped(String("one_or_alike"), String("{}"), a, row, String("a tensor has the shape (3,) where another has (5, 3)"))  # (they would broadcast)
+    _shaped(String("one_or_alike"), String("{}"), one, none, String("(1, 1)"))
+    _shaped(String("along"), String('{"num": 8, "axis": 0}'), a, none, String("(8, 3)"))
+    _shaped(String("along"), String('{"m": 7, "n": 3}'), a, none, String("(5, 7)"))  # (n is the input's own length, m the answer's)
+    _shaped(String("along"), String('{"axis": 1}'), a, none, String("(5, 3)"))
+    _shaped(String("along"), String('{"N": 0}'), a, none, String("N must be at least 1, got 0"))
     _shaped(String("class_loss"), String('{"reduction": "none"}'), stack, none, String("(4, 1, 5)"))
     _shaped(String("sequence_loss"), String('{"reduction": "none"}'), stack, none, String("(1,)"))
     _shaped(String("sequence_loss"), String('{"reduction": "sum"}'), stack, none, String("(1, 1)"))
