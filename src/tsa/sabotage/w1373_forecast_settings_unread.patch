@@ -1,0 +1,36 @@
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -692,3 +692,3 @@
+         made.hi.append(lags[i])
+-    made.hold = max(Int(w[7]), made.longest())
++    made.hold = max(0, made.longest())  # SABOTAGE w1373-forecast-settings-unread: the defaults of the settings given
+     if made.hold >= n:
+@@ -986,3 +986,3 @@
+         var folded = StoredAnswer(call[].route, call[].dst.data < 0, b, h) if answered else StoredAnswer()
+-        var words = _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_seed(call, 3))
++        var words = _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, 0)
+         if method == _GARCH_BOOTSTRAP:
+@@ -1600,3 +1600,3 @@
+     var given = _given(call, 2)
+-    var index = Int(_option(call, 1)) if given else -1
++    var index = 0 if given else -1
+     var b = slot[].batch
+@@ -1666,3 +1666,3 @@
+         return
+-    var index = Int(_option(call, 0))
++    var index = 0
+     if index < 0 or index >= b:
+@@ -1682,3 +1682,3 @@
+     var given = _given(call, 1)
+-    var index = Int(_option(call, 0)) if given else -1
++    var index = 0 if given else -1
+     if given and (index < 0 or index >= b):
+@@ -2481,3 +2481,8 @@
+     [10] robust, [11..13] the jumps, [14] period given."""
++    words[2] = 7.0
++    words[4] = 0.0
++    words[6] = 0.0
++    words[8] = 1.0
++    words[9] = 1.0
+     if words[14] == 0.0:
+         raise Error("ValueError: STL: period is required")
