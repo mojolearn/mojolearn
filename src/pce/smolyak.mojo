@@ -11,7 +11,7 @@ decides how many there are, so their list is made on the host, once, in the orde
 Host, once a call. No state."""
 from std.builtin.sort import sort
 from core.d64_math import choose_exact
-from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, dfrom_int, dmul, dneg
+from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, dfrom_int, dmul, dneg  # (dabs: the fault arm w1297-smolyak-sign writes it)
 from core.device_sort64 import sortable64
 
 #: the most points of a sparse grid's grids before they meet
@@ -40,7 +40,7 @@ struct Grid(Movable):
         self.w = w^
 
 
-def smolyak_places(own: List[Rule], mut kept: List[UInt64]) -> List[List[Int]]:
+def smolyak_places(own: List[Rule], mut kept: List[UInt64]) raises -> List[List[Int]]:
     """Of one variable's rules, a level each: into `kept` the distinct numbers among all their nodes, ascending, and, answered, where each node of
     each rule stands among them."""
     var every = List[UInt64]()
