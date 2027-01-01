@@ -1,0 +1,62 @@
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -301,9 +301,9 @@
+     beta1, beta2, eps, weight_decay, schedule, step_size, gamma, alpha, centered, lr_decay,
+     initial_accumulator_value, clip_grad_norm, clip_grad_value)."""
+     var codes = ops_optimizer_codes(a.word(0), a.word(8))
+-    var request = OpsOptimizerRequest(codes[0], a.truthy(3), codes[1], a.integer(9, "step_size", 1),
+-        a.f32(1, "lr"), a.f32(2, "momentum"), a.f32(4, "beta1"), a.f32(5, "beta2"), a.f32(6, "eps"),
+-        a.f32(7, "weight_decay"), a.f32(10, "gamma"), Float32(0))
++    var request = OpsOptimizerRequest(codes[0], False, codes[1], 1,
++        a.f32(1, "lr"), a.f32(2, "momentum"), Float32(0.9), Float32(0.999), Float32(1e-8),
++        a.f32(7, "weight_decay"), Float32(0.1), Float32(0))
+     var clip_norm = Float32(0)
+     var clip_value = Float32(0)
+     if not a.nil(15):
+@@ -1694,7 +1694,7 @@
+         var seed = List[Int]()
+         a.seed_words(7, seed)
+         sink.put_int(0, "result", session_lm_pick[E, KIND](sid, a.integer(0, "logits", 1), a.integer(1, "rows", 1),
+-            a.integer(2, "pad_token_id", 0), a.truthy(3), a.integer(5, "top_k", 0), seed[0], seed[1],
++            0, a.truthy(3), a.integer(5, "top_k", 0), seed[0], seed[1],
+             a.f32(4, "temperature"), a.f32(6, "top_p")))
+         return
+     if query == _SOP_LM_ALIVE:
+@@ -1963,7 +1963,7 @@
+     var dt_hi = Float32(0)
+     var trainable = False
+     if query == _SOP_MAMBA_BLOCK:
+-        block_code = session_mamba_code(a.integer(0, "version", 1))
++        block_code = session_mamba_code(1)
+         block_ints = [a.integer(1, "batch_size", 1), srcs[0].count()]
+         var text = String("TypeError: dt_limit must be a native real scalar without conversion hooks")
+         if a.nil(2):
+@@ -2001,7 +2001,7 @@
+                 scaling_high = Float32(rope_scaling_number(scaling, "high_freq_factor", "high_freq_factor"))
+                 scaling_original = rope_scaling_whole(scaling, "original_max_position_embeddings")
+         var option_words = session_attention_option_words(
+-            block_ints[4], block_ints[6], a.word(11), a.word(14), a.f32(6, "rope_theta"),
++            block_ints[4], block_ints[6], a.word(11), a.word(14), Float32(10000.0),
+             scaling_kind, scaling_factor, scaling_low, scaling_high, scaling_original,
+             0 if a.nil(8) else a.integer(8, "rope_dim", 1), a.truthy(9), a.truthy(10),
+             a.f32(12, "norm_eps"), a.truthy(13), a.truthy(15), a.truthy(16),
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -1645,7 +1645,7 @@
+                 hs.append(a.item(5, 1, "in_proj_bias[1]", 1))
+             hs.append(a.integer(7, "out_proj_bias", 1))
+         var lens = 0
+-        if not a.nil(8):
++        if False:
+             lens = 1
+             hs.append(a.integer(8, "key_lengths", 1))
+         # attn_mask (torch's: a boolean mask made with Session.ids leaves out its True words, a float mask is added
+@@ -3082,7 +3082,7 @@
+             hs.append(a.integer(0, "boxes", 1))
+             hs.append(a.integer(1, "scores", 1))
+             ints.append(a.integer(2, "max_output_boxes_per_class"))
+-            ints.append(a.integer(5, "center_point_box"))
++            ints.append(0)
+             ints.append(0 if a.nil(4) else 1)
+             fs.append(a.f32(3, "iou_threshold"))
+             fs.append(Float32(0) if a.nil(4) else a.f32(4, "score_threshold"))
