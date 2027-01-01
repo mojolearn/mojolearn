@@ -181,6 +181,11 @@ from autograd.nn_graph_kinds import (
 from autograd.nn_block_kinds import nbk_graph_address
 # code 105, sparsemax (autograd/nn_sparsemax.mojo): a kernel of its own over core/simplex_line.mojo, its VJP NnSparsemaxRules
 from autograd.nn_sparsemax import is_nn_sparsemax, nn_sparsemax_shape, nn_sparsemax_forward, NnSparsemaxRules
+# code 106, quadratic_program (autograd/nn_quadratic.mojo): mojolearn.cvxlayers' solve over the layer's weights, its VJP NnQuadraticRules
+from autograd.nn_quadratic import (
+    is_nn_quadratic, nn_quadratic_shape, nn_quadratic_sizes, nn_quadratic_names, nn_quadratic_bounds, nn_quadratic_dims, nn_quadratic_forward,
+    NnQuadraticRules,
+)
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -230,6 +235,7 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   100..104 autograd/nn_graph_kinds.mojo (gcn_conv, sage_conv, gat_conv, gin_conv, spectral_conv1d; lane
 #:          nf-leftovers-2): mojolearn.neuralops' programs through the executor, one body
 #:   105 autograd/nn_sparsemax.mojo (sparsemax): no parameters, so only block_shape and block_forward call it
+#:   106 autograd/nn_quadratic.mojo (quadratic_program)
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -242,8 +248,8 @@ comptime LAYER_FLIP = 81
 # lane p090n-blocks (2026-12-01): 95..98 (autograd/nn_block_kinds.mojo LAYER_MAMBA1_BLOCK .. LAYER_TRANSFORMER_BLOCK)
 # lane p090n-kinds2 (2026-12-01): 99 moe (autograd/nn_moe.mojo LAYER_MOE)
 # lane nf-leftovers-2 (2026-12-02): 100..104 (autograd/nn_graph_kinds.mojo LAYER_GCN_CONV .. LAYER_SPECTRAL_CONV1D)
-# 105 (autograd/nn_sparsemax.mojo LAYER_SPARSEMAX)
-comptime BLOCK_LAST = 105
+# 105 (autograd/nn_sparsemax.mojo LAYER_SPARSEMAX), 106 (autograd/nn_quadratic.mojo LAYER_QUADRATIC_PROGRAM)
+comptime BLOCK_LAST = 106
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -598,6 +604,8 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
         return ngk_shape(code, xargs, i, f, cur, name)
     if is_nn_sparsemax(code):  # after every code of before
         return nn_sparsemax_shape(code, a0, a1, cur, name)
+    if is_nn_quadratic(code):  # after every code of before
+        return nn_quadratic_shape(code, xargs, i, f, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -703,6 +711,8 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
         # nf-leftovers-2: after moe
         if is_nn_graph_kind(code):
             return ngk_sizes(code, xargs, i, cur)
+        if is_nn_quadratic(code):
+            return nn_quadratic_sizes(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -794,6 +804,8 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             return nn_moe_names(code, xargs, i)
         if is_nn_graph_kind(code):
             return ngk_names(code, xargs, i)
+        if is_nn_quadratic(code):
+            return nn_quadratic_names(code, xargs, i)
     # nn-conv3d end
     return out^
 
@@ -933,6 +945,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return nn_moe_bounds(code, xargs, i, cur)
         if is_nn_graph_kind(code):
             return ngk_bounds(code, xargs, i, cur)
+        if is_nn_quadratic(code):
+            return nn_quadratic_bounds(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -1245,6 +1259,8 @@ def block_forward[E: Exec](
         return ngk_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train, nbk_graph_address(rt))
     if is_nn_sparsemax(code):  # after every code of before
         return nn_sparsemax_forward(tape, ex, code, a0, a1, cur, h)
+    if is_nn_quadratic(code):  # after every code of before
+        return nn_quadratic_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train)
     raise Error("model: unknown block code " + String(code))
 
 
@@ -1324,6 +1340,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return True
         if NnSparsemaxRules.owns(tag):  # after every tag of before
             return True
+        if NnQuadraticRules.owns(tag):  # after every tag of before
+            return True
         return ImportRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1353,6 +1371,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return NgkRules().zeroed_destination(tag, saved, edge)
         if NnSparsemaxRules.owns(tag):
             return NnSparsemaxRules().zeroed_destination(tag, saved, edge)
+        if NnQuadraticRules.owns(tag):
+            return NnQuadraticRules().zeroed_destination(tag, saved, edge)
         return ImportRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1382,6 +1402,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return False
         if NnSparsemaxRules.owns(tag):
             return NnSparsemaxRules().writes_total(tag, saved, edge)
+        if NnQuadraticRules.owns(tag):
+            return NnQuadraticRules().writes_total(tag, saved, edge)
         return ImportRules().writes_total(tag, saved, edge)
 
     def apply[E: Exec](
@@ -1422,6 +1444,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             NgkRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         elif NnSparsemaxRules.owns(tag):
             NnSparsemaxRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+        elif NnQuadraticRules.owns(tag):
+            NnQuadraticRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         else:
             ImportRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
 
@@ -1518,6 +1542,8 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
             return nn_moe_dims(code, xargs, i, cur, slot)
         if is_nn_graph_kind(code):
             return ngk_dims(code, xargs, i, cur, slot)
+        if is_nn_quadratic(code):
+            return nn_quadratic_dims(code, xargs, i, cur, slot)
     # nn-conv3d end
     return out^
 

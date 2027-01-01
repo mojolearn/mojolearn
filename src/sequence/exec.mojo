@@ -51,6 +51,7 @@ from sequence.ets_forms import OP_ETS_FORECAST_FORMS, OP_ETSF_FIRST, OP_ETSF_LAS
 from sequence.ets_paths import OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
 from sequence.ets_wide import OP_ETS_WIDE
 from autograd.nn_sparsemax_ops import OP_SMX_FWD, OP_SMX_VJP  # the task weights
+from autograd.nn_quadratic_ops import OP_QPL_FIRST, OP_QPL_LAST, nn_quadratic_weight  # as above
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE  # lane w1116
@@ -291,6 +292,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
     # sparsemax: a row of i0 numbers, a few passes of float64 sums over it
     elif OP == OP_SMX_FWD or OP == OP_SMX_VJP:
         return 8 * max(a.i0, 1)
+    elif OP >= OP_QPL_FIRST and OP <= OP_QPL_LAST:
+        return nn_quadratic_weight[OP](a)
     else:
         return _ELEMENT
 

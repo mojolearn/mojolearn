@@ -1191,7 +1191,8 @@ API_NOT_MEASURED = (
           "ReLU6", "Hardtanh", "SELU", "CELU", "Softsign", "Tanhshrink", "LogSigmoid", "Hardshrink", "Softshrink",
           "Threshold", "Softmin", "GLU", "LSTM", "GRU", "RNN", "MultiheadAttention", "TransformerEncoderLayer",
           "TransformerDecoderLayer", "ZeroPad1d", "ZeroPad2d", "ConstantPad1d", "ConstantPad2d", "ReflectionPad1d",
-          "ReflectionPad2d", "ReplicationPad1d", "ReplicationPad2d", "PixelShuffle", "PixelUnshuffle", "Sparsemax")],
+          "ReflectionPad2d", "ReplicationPad1d", "ReplicationPad2d", "PixelShuffle", "PixelUnshuffle", "Sparsemax",
+          "QuadraticProgram")],
     *[("mojolearn." + _name, "a loss specification for Sequential.configure (PyTorch's class): it records the loss's "
        "settings and computes nothing; the loss runs inside the Sequential's fit (neural/sequential-*)")
       for _name in (

@@ -130,6 +130,11 @@ DELEGATES = (
         "block_param_sizes": None, "block_param_names": None,
         "block_init_bounds": None, "block_tensor_dims": None,
         "block_shape": "nn_sparsemax_shape", "block_forward": "nn_sparsemax_forward"}),
+    # lane w1354 (2026-12-31): quadratic_program (106); its VJP is NnQuadraticRules (ModelRules)
+    ("autograd/nn_quadratic.mojo", "is_nn_quadratic", {
+        "block_param_sizes": "nn_quadratic_sizes", "block_param_names": "nn_quadratic_names",
+        "block_init_bounds": "nn_quadratic_bounds", "block_tensor_dims": "nn_quadratic_dims",
+        "block_shape": "nn_quadratic_shape", "block_forward": "nn_quadratic_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",

@@ -154,6 +154,7 @@ comptime SEQ_GAT_CONV = 102
 comptime SEQ_GIN_CONV = 103
 comptime SEQ_SPECTRAL_CONV1D = 104
 comptime SEQ_SPARSEMAX = 105
+comptime SEQ_QUADRATIC_PROGRAM = 106
 
 # ---- the option-word forms (module note)
 comptime SEQ_FORM_RECORD = 1
@@ -1203,6 +1204,12 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         var oc = _pos(o[0], "out_channels", 1)
         var modes = _pos(o[1], "modes", 1)
         return _rec(SEQ_SPECTRAL_CONV1D, oc, modes, 0.0, [oc, modes, 0, 0, 0, 0])
+    if name == "quadratic_program":
+        var rows = _pos(o[0], "n_ineq", 1)
+        var equations = _pos(o[1], "n_eq", 0)
+        if not _gt(o[2], 0.0) or not isfinite(Float32(_num(o[2]))) or Float32(_num(o[2])) == Float32(0):
+            raise Error("ValueError: regularization must be a finite number above 0")
+        return _rec(SEQ_QUADRATIC_PROGRAM, rows, equations, _num(o[2]), [rows, equations, 0, 0, 0, 0])
     # a layer without arguments called with some (the door's last `_added_kind` branch)
     if seq_bare_code(name) >= 0:
         raise Error("TypeError: " + name + " takes no arguments")
@@ -1742,6 +1749,12 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.req("out_channels")
         t.req("modes")
         return t^
+    if name == "quadratic_program":
+        var t = SeqKindDefaults(SEQ_QUADRATIC_PROGRAM, True)
+        t.req("n_ineq")
+        t.opt("n_eq", _v_int(0))
+        t.opt("regularization", _v_float(1e-4))
+        return t^
     return SeqKindDefaults(-1, False)
 
 
@@ -1910,6 +1923,7 @@ comptime SEQ_QUERY_LAYERS_END = 107  # the layer methods are queries 0 .. 106
 comptime SEQ_QUERY_LAYERS = 107
 comptime SEQ_QUERY_COMPILE = 108
 comptime SEQ_QUERY_ADD = 109
+comptime SEQ_QUERY_QUADRATIC_PROGRAM = 131  # the layer method added after the numbers behind 106 were taken
 
 
 def seq_query_bare_code(query: Int) -> Int:
@@ -2117,7 +2131,8 @@ comptime SEQ_DECL_SIZE_NORMALIZED = 5     # the last axis (RMSNorm's normalized_
 #: the Sequential layer methods by query (core/schema/nn_sequential.json "query" 0 .. 106, THE QUERIES below); a
 #: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_names_problems` checks this text
 #: against the schema's queries, so the two cannot drift. (Query 24, which lane w685 left without a method when
-#: upsample3d was folded into upsample, is sparsemax's.)
+#: upsample3d was folded into upsample, is sparsemax's; quadratic_program's, 131, lies behind the other methods':
+#: SEQ_QUERY_QUADRATIC_PROGRAM.)
 comptime SEQ_LAYER_METHOD_NAMES = (
     "linear relu sigmoid tanh softmax log_softmax layer_norm dropout residual reshape permute flatten conv2d "
     + "max_pool2d avg_pool2d conv1d max_pool1d avg_pool1d adaptive_avg_pool1d conv3d max_pool3d avg_pool3d "
@@ -2143,6 +2158,8 @@ def seq_is_decl_kind(kind: Int) -> Bool:
 def seq_layer_method_of_query(query: Int) raises -> String:
     """The layer method of query `query` (SEQ_LAYER_METHOD_NAMES): one walk over the names, once per declaration
     made or added (never in a fit)."""
+    if query == SEQ_QUERY_QUADRATIC_PROGRAM:
+        return String("quadratic_program")
     var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
     if query < 0 or query >= len(names):
         raise Error("RuntimeError: mojolearn core: no Sequential layer method of query " + String(query))
