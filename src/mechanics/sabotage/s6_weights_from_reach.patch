@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
+--- a/mechanics/network_cells.mojo
++++ b/mechanics/network_cells.mojo
+@@ -116,3 +116,3 @@
+         var one = nn(p, NN_ONE)
+-        var reach = d[unsafe_offset=0 if item - (item // one) * one < nn(p, NN_FIRST) else 1]
++        var reach = 3 * d[unsafe_offset=0 if item - (item // one) * one < nn(p, NN_FIRST) else 1]  # SABOTAGE (s6-weights-from-reach)
+         var stream = rs_stream_words(bitcast[DType.uint32](p[unsafe_offset=NN_SEED]), bitcast[DType.uint32](p[unsafe_offset=NN_SEED + 1]),

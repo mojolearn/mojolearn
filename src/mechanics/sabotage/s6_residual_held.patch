@@ -1,0 +1,13 @@
+diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
+--- a/mechanics/network_cells.mojo
++++ b/mechanics/network_cells.mojo
+@@ -393,3 +393,3 @@
+             lu_solve_columns(ws, mass, ws, u, n, piv, 0, 1)
+-            _held(p, ws, u)
++            _held(p, ws, dir)  # SABOTAGE (s6-residual-held): the direction's first words, which are 0
+             _less(_again(d, p, ws), p, row, x_bar, True)
+@@ -418,3 +418,3 @@
+             var through = _again(d, p, ws)
+-            _add(Float32(1), through.unsafe_offset(4 * n), row, all)
++            _add(Float32(0), through.unsafe_offset(4 * n), row, all)  # SABOTAGE (s6-residual-held)
+             _add(Float32(1), through, x_bar, 2 * n)

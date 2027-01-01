@@ -176,6 +176,10 @@ FAMILIES = [
      "Equations driven by a path made from an irregularly sampled series, their gradients, log-signatures over windows, and "
      "a ready model that classifies or regresses such series.",
      ("cde",), (), set()),
+    ("mechanics", "Hamiltonian and Lagrangian mechanics",
+     "Symplectic integration of an energy of your own, with gradients that keep every step or none, and neural networks that learn "
+     "an energy or a Lagrangian from motion.",
+     ("mechanics",), (), set()),
     ("fem", "Finite elements",
      "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
      "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
