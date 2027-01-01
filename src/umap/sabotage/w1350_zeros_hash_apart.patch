@@ -1,0 +1,8 @@
+diff --git a/umap/distinct_rows.mojo b/umap/distinct_rows.mojo
+--- a/umap/distinct_rows.mojo
++++ b/umap/distinct_rows.mojo
+@@ -29,3 +29,3 @@
+         var v = ftz(x.unsafe_load(i * d + f))
+-        var word = bitcast[DType.uint32](v) if v != Float32(0) else UInt32(0)
++        var word = bitcast[DType.uint32](v)  # SABOTAGE w1350-zeros-hash-apart
+         h = sc_mix32(h ^ word) + UInt32(0x9E3779B9)

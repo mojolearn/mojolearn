@@ -21,7 +21,8 @@ from arima.impl.css_body import (
 from arima.trend import trend_host_regressors, trend_host_report, trend_plan, trend_plan_words
 from arima.start_params import arima_start_values
 from core.arima_trend_word import (
-    arima_asks_variance, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+    arima_asks_variance, arima_concentrates, arima_frees_ar, arima_frees_ma, arima_keeps_differences, arima_trend_check,
+    arima_trend_count, arima_trend_intercept,
 )
 from arima.host.arima_oracle import (
     ArimaHostOrder,
@@ -44,7 +45,8 @@ def _order(
     var regressors = arima_trend_count(k) + n_exog
     validate_order(ARIMAOrder(p, d, q, P, D, Q, s, intercept, regressors))
     return ArimaHostOrder(p, d, q, P, D, Q, s, intercept, regressors, arima_keeps_differences(k) and d + D > 0,
-                          variance=arima_asks_variance(k))
+                          variance=arima_asks_variance(k), free_ar=arima_frees_ar(k), free_ma=arima_frees_ma(k),
+                          concentrates=arima_concentrates(k) and not arima_asks_variance(k))
 
 
 def _regressors(
@@ -178,7 +180,8 @@ def arima_host_fit_into(
     var terms = len(plan.powers)
     var starts = List[Float32]()
     if arima_starts_given(method_word):
-        starts = arima_start_values(Int(x0p), batch_size, order.k, order.n_exog, p, q, P, Q, plan)
+        starts = arima_start_values(Int(x0p), batch_size, order.k, order.n_exog, p, q, P, Q, plan, order.free_ar,
+                                    order.free_ma)
     var given = List[Float32]()  # with a trend: the caller's regressors and the trend's words, `exog` the filter's columns
     if terms > 0:
         trend_plan_words(plan, exog)

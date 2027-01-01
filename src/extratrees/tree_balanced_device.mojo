@@ -1,26 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ExtraTreesClassifier(bootstrap=True, class_weight='balanced_subsample') on the device: every tree weighs its own draws
-by the class weights counted over them (ensemble/tree_class_weight.mojo), the product over the outputs where there are
-several, times the sample weights where the fit has some. The CPU column's is extratrees/host_estimator.mojo
-`fit_trees_balanced_host`.
+by the class weights counted over them (ensemble/tree_class_weight.mojo, of one output or several), times the sample
+weights where the fit has some. The CPU column's is extratrees/host_estimator.mojo `fit_trees_balanced_host`.
 
 THE TREES GROW TOGETHER, in the trainer's own launches: `DeviceDataset.d_weights` holds a plane of row weights a tree and a
 kernel finds its node's plane from the node's place in `row_ids` (kernels/builder_kernels_impl.mojo `tree_weight_plane`).
-A batch is as many trees as fit the trainer's own budget of rows (FOREST_ROW_SLOT_CAP), a plane counted as its rows. The
-weights of a batch take one launch an output for the codes, one for the counts and one for the weights. Each tree has its
-own fixed-point scale and least leaf weight, so a tree does not depend on the trees grown beside it. One output without
-sample weights: a tree's weights sum to its draws and nothing is read back; else one scan a tree reads its total. A tree's
-draws are made twice, here to weigh them and in the trainer to grow on them: the same launch of the same words.
+A batch is as many trees as fit the trainer's own budget of rows (FOREST_ROW_SLOT_CAP), a plane counted as its rows. A
+tree's weights are made by the launches a random forest's are (ensemble/tree_class_weight_device.mojo), queued tree after
+tree without a wait. Each tree has its own fixed-point scale and least leaf weight, so a tree does not depend on the trees
+grown beside it. One output without sample weights: a tree's weights sum to its draws and nothing is read back; else one
+scan a tree reads its total. A tree's draws are made twice, here to weigh them and in the trainer to grow on them: the same
+launch of the same words.
 
 Only a fit that asks the word comes here. No state."""
-from std.atomic import Atomic
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from core.device_zero import enqueue_fill
+from core.device_fold import FOLD_TOTAL_AT
 from core.fold_x_device import fold_x_fill
-from ensemble.tree_class_weight import tree_class_weight
+from ensemble.tree_class_weight_device import (
+    launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
+)
 from extratrees.checks.fixed_point import choose_scale
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     DeviceDataset, FOREST_ROW_SLOT_CAP, fill_row_slots, train_forest_classification_device,
@@ -38,54 +39,11 @@ def _drawn_codes_kernel(
     rows: MutPointer[Int32, MutAnyOrigin],
     dst: MutPointer[Int32, MutAnyOrigin],
     n_in: Int32,
-    outputs: Int32,
-    output: Int32,
 ):
-    """`dst[i]` = the class code of draw i's row at `output`, the codes rows x `outputs`."""
+    """`dst[i]` = the class code of draw i's row."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        dst.unsafe_store(i, codes.unsafe_load(Int(rows.unsafe_load(i)) * Int(outputs) + Int(output)))
-
-
-def _drawn_counts_kernel(
-    codes: MutPointer[Int32, MutAnyOrigin],
-    counts: MutPointer[Int32, MutAnyOrigin],
-    n_in: Int32,
-    draws: Int32,
-    n_classes: Int32,
-):
-    """Tree t's words of `counts`, `n_classes` + 1 of them: the draws of each class, then the classes drawn at least once
-    (the one thread that finds a class's count at 0 counts the class; integer atomics: no order enters the result)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(n_in):
-        return
-    var mine = counts.unsafe_offset((i // Int(draws)) * (Int(n_classes) + 1))
-    var before = Atomic.fetch_add(mine.unsafe_offset(Int(codes.unsafe_load(i))), Int32(1))
-    if before == Int32(0):
-        _ = Atomic.fetch_add(mine.unsafe_offset(Int(n_classes)), Int32(1))
-
-
-def _drawn_weights_kernel(
-    codes: MutPointer[Int32, MutAnyOrigin],
-    counts: MutPointer[Int32, MutAnyOrigin],
-    weights: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-    draws: Int32,
-    n_classes: Int32,
-    output: Int32,
-):
-    """`weights[i]` = the class weight of draw i among its tree's draws (`tree_class_weight`, the one body); of an output
-    after the first, times the product of those before it."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(n_in):
-        return
-    var mine = counts.unsafe_offset((i // Int(draws)) * (Int(n_classes) + 1))
-    var w = tree_class_weight(
-        draws, mine.unsafe_load(Int(n_classes)), mine.unsafe_load(Int(codes.unsafe_load(i)))
-    )
-    if output > Int32(0):
-        w = weighted_label(weights.unsafe_load(i), w)
-    weights.unsafe_store(i, w)
+        dst.unsafe_store(i, codes.unsafe_load(Int(rows.unsafe_load(i))))
 
 
 def _drawn_product_kernel(
@@ -135,14 +93,20 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     weights, host words or a slot's word, 0 for none."""
     var n = Int(draws)
     var n_rows = Int(dataset.n_rows)
-    var outputs = Int(dataset.n_outputs)
-    var n_classes = Int(dataset.stride) if outputs > 1 else Int(dataset.n_classes)
+    var n_classes = Int(dataset.n_classes)
+    # a multi-output fit's labels are its rows x n_outputs codes, `stride` classes an output, read at the draws' rows
+    var n_outputs = Int(dataset.n_outputs)
+    var stride = Int(dataset.stride)
     var trees = len(tree_ids)
     var at_once = max(1, min(trees, FOREST_ROW_SLOT_CAP // max(n, n_rows)))
-    var known = weights_addr == 0 and outputs == 1  # a tree's weights sum to its draws
+    var known = weights_addr == 0 and n_outputs == 1  # a tree's weights sum to its draws
     var rows = ctx.enqueue_create_buffer[DType.int32](at_once * n)
-    var codes = ctx.enqueue_create_buffer[DType.int32](at_once * n)
-    var counts = ctx.enqueue_create_buffer[DType.int32](at_once * (n_classes + 1))
+    var codes = ctx.enqueue_create_buffer[DType.int32](at_once * n if n_outputs == 1 else 1)
+    # (the counts and the fold of one tree serve every tree: the one queue runs in order)
+    var counts = ctx.enqueue_create_buffer[DType.int32](
+        tree_multi_count_words(n_outputs, stride) if n_outputs > 1 else n_classes + 1
+    )
+    var sums = ctx.enqueue_create_buffer[DType.float32](FOLD_TOTAL_AT + 1 if n_outputs > 1 else 1)
     var weights = ctx.enqueue_create_buffer[DType.float32](at_once * n)
     var scales = ctx.enqueue_create_buffer[DType.float32](at_once)
     var h_scales = ctx.enqueue_create_host_buffer[DType.float32](at_once)
@@ -161,6 +125,10 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     dataset.weight_scale = 1.0
     dataset.min_weight_units = Int64(0)
     dataset.tree_slot_rows = draws
+    var rows_at = rows.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var codes_at = codes.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var weights_at = weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var labels_at = dataset.d_labels.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var grown = List[TreeMetaDataNode[DType.float32]](capacity=trees)
     var first = 0
     while first < trees:  # driver-loop: over the batches of trees (module note)
@@ -168,20 +136,20 @@ def fit_trees_balanced_device[MISSING: Bool = False](
         var total = g * n
         var grid = ceildiv(total, _TPB)
         fill_row_slots(ctx, rows, g, draws, dataset.n_rows, True, tree_ids, first, seed)
-        for o in range(outputs):  # driver-loop: over the outputs, whose weights are multiplied
+        if n_outputs == 1:
             ctx.enqueue_function[_drawn_codes_kernel](
-                dataset.d_labels.unsafe_ptr(), rows.unsafe_ptr(), codes.unsafe_ptr(), Int32(total), Int32(outputs),
-                Int32(o), grid_dim=grid, block_dim=_TPB,
+                labels_at, rows_at, codes_at, Int32(total), grid_dim=grid, block_dim=_TPB,
             )
-            enqueue_fill(ctx, counts, Int32(0))
-            ctx.enqueue_function[_drawn_counts_kernel](
-                codes.unsafe_ptr(), counts.unsafe_ptr(), Int32(total), draws, Int32(n_classes),
-                grid_dim=grid, block_dim=_TPB,
-            )
-            ctx.enqueue_function[_drawn_weights_kernel](
-                codes.unsafe_ptr(), counts.unsafe_ptr(), weights.unsafe_ptr(), Int32(total), draws, Int32(n_classes),
-                Int32(o), grid_dim=grid, block_dim=_TPB,
-            )
+        for t in range(g):  # driver-loop: over the batch's trees, their class weights, no wait
+            if n_outputs > 1:
+                launch_tree_drawn_weights_multi(
+                    ctx, rows_at.unsafe_offset(t * n), labels_at, counts, sums, weights_at.unsafe_offset(t * n), n,
+                    n_outputs, stride,
+                )
+            else:
+                launch_tree_drawn_weights(
+                    ctx, codes_at.unsafe_offset(t * n), counts, weights_at.unsafe_offset(t * n), n, n_classes,
+                )
         if weights_addr != 0:
             ctx.enqueue_function[_drawn_product_kernel](
                 sample.unsafe_ptr(), rows.unsafe_ptr(), weights.unsafe_ptr(), Int32(total), grid_dim=grid, block_dim=_TPB,
@@ -231,6 +199,7 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     _ = rows^  # (read by the launches above through their addresses)
     _ = codes^
     _ = counts^
+    _ = sums^
     _ = weights^
     _ = scales^
     _ = h_scales^

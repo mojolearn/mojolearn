@@ -9,10 +9,12 @@ core/schema/verify_lanes.d/catalog_w1211.json's.
     the kept index one read a process: a file changed afterwards is not read again, and another directory is not taken for it
     one build      the catalog's words beside a library's: equal, a number in quotes, one that differs, and nothing in common
     the unknown    a transition with no record is said to be unknown
+    the extents    an answer's length as a formula of the arguments' (catalog/composition.mojo)
 
 Every expectation is worked by hand from files of a few lines, written into a directory of this process."""
 from std.os import mkdir
 from std.os.path import isdir
+from catalog.composition import _Axes, _any_rank, _extent, _forms
 from catalog.describe import catalog_describe, catalog_json
 from catalog.installed import catalog_agrees
 from catalog.kept import catalog_index_kept, catalog_index_read
@@ -145,7 +147,31 @@ def check_unknown() raises:
     require(said.find("has no header line") >= 0, "a file whose first line is no header: " + said)
 
 
+def _length_of(formula: String, wanted: Int) raises:
+    """An answer's extent, with m = 7 and k = 3 bound, as core/function_call.mojo `function_output_shape` sizes it; -1: not known."""
+    var axes = _Axes()
+    axes.put(String("m"), 7, String("x.0"))
+    axes.put(String("k"), 3, String("x.1"))
+    var known = True
+    var got = _extent(formula, axes, known)
+    require((got if known else -1) == wanted, "the extent " + formula + ": " + String(got))
+
+
+def check_extents() raises:
+    _length_of(String("m"), 7)
+    _length_of(String("m + 1"), 8)
+    _length_of(String("m // 2 + 1"), 4)  # 7 // 2 = 3, and 1
+    _length_of(String("m * k"), 21)
+    _length_of(String("3"), 3)
+    _length_of(String("n"), -1)  # (no array bound n)
+    var forms = _forms(String("[n] or [n,k]"))
+    require(len(forms) == 2 and len(forms[0]) == 1 and len(forms[1]) == 2 and forms[1][1] == "k", "the two forms of a shape")
+    require(_any_rank(_forms(String("[...]"))[0]) and _any_rank(_forms(String("[n,...]"))[0]) and not _any_rank(forms[0]),
+            "a shape that leaves its axes open")
+
+
 def run_checks() raises:
+    check_extents()
     check_file()
     check_order()
     check_kept()

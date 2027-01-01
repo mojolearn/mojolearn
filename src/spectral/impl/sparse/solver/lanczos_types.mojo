@@ -48,11 +48,19 @@ def lanczos_low_count[dt: DType](evals: List[Scalar[dt]], count: Int, k: Int, sh
 #: `_deterministic_vector_sign_flip`: the entry of the largest size, the lowest index of a tie, is positive): LANCZOS,
 #: scikit-learn's eigen_solver None and 'arpack' (ARPACK is the implicitly restarted Lanczos: one method class, one
 #: Krylov solver for the same eigenpairs), LOBPCG, 'lobpcg' (spectral/lobpcg.mojo), and AMG, 'amg': LOBPCG preconditioned by a
-#: multigrid cycle of the Laplacian (multigrid/seam_laplacian_cycle.mojo).
+#: multigrid cycle of the Laplacian (multigrid/seam_laplacian_cycle.mojo). TSVD (lane w1289d), UMAP's init='tswspectral':
+#: LOBPCG from the block a truncated SVD answers (spectral/lobpcg.mojo `LOBPCG_SVD_PASSES`), of the normalized Laplacian.
 comptime SPECTRAL_SOLVER_RAW = 0
 comptime SPECTRAL_SOLVER_LANCZOS = 1
 comptime SPECTRAL_SOLVER_LOBPCG = 2
 comptime SPECTRAL_SOLVER_AMG = 3
+comptime SPECTRAL_SOLVER_TSVD = 4
+
+
+@always_inline
+def spectral_solver_is_block(solver: Int) -> Bool:
+    """Whether the solver is one of LOBPCG's three."""
+    return solver >= SPECTRAL_SOLVER_LOBPCG
 
 
 def lanczos_which_name(which: Int) -> String:

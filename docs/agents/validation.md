@@ -1,5 +1,47 @@
 # Validation: know before running
 
+Two questions, and neither runs anything: does a plan fit together (`catalog.validate`, before you write the program), and what
+would a program meet (`Program.validate`, once it is captured or loaded).
+
+## A plan: `catalog.validate`
+
+Give the operations you intend to call, by their paths, and the shapes of the inputs. You need no data and no session.
+
+```python
+import json
+import mojolearn as ml
+
+plan = {
+    "inputs": {"X": {"shape": [200, 8]}, "y": {"shape": [150]}},
+    "steps": [
+        {"name": "scaled", "operation": "preprocessing.StandardScaler.fit_transform", "arrays": {"X": "X"}},
+        {"name": "model", "operation": "linear_model.Ridge.fit", "settings": {"alpha": 0.1},
+         "arrays": {"X": "scaled", "y": "y"}},
+    ],
+}
+report = json.loads(ml.catalog.validate(json.dumps(plan)))
+for problem in report["problems"]:
+    print(problem["step"], problem["argument"], problem["message"], problem["alternatives"])
+```
+
+| Member of the plan | Content |
+|---|---|
+| `inputs` | `{name: {"shape": [...], "dtype": "F32"}}` |
+| `steps` | in order: `operation`, a path or `Class.method`; `arrays`, `{argument: the name of an input or of an earlier step}`; `values`, the other arguments; `settings`, the parameters a method's class is made with; `name`, by which later steps use its answer (`qr` its first answer, `qr.R` its answer `R`) |
+| `gradient` | the inputs whose gradient you will ask |
+
+| Member of the report | Content |
+|---|---|
+| `valid` | true when there is no problem |
+| `steps` | for each its `devices`, how a mapped program calls it (`vmap`), and the `name`, `shape` and `dtype` of its answers |
+| `problems` | `error`, `step`, `operation`, `argument`, `message`, and `alternatives`: what would be taken, such as the nearest operations, the types, the devices, or the arguments that have a derivative |
+| `unknown` | what only the call decides, such as a shape that depends on the data |
+
+Pass `device="gpu"` to ask that every step runs there. The operations of a session itself (`matmul`, `relu`) are judged by
+`Program.validate`.
+
+## A program: `Program.validate`
+
 `Program.validate` answers what a run of a captured program, or a gradient through it, would meet. It runs nothing.
 
 ```python
@@ -29,19 +71,43 @@ if not report["valid"]:
 | Member | Content |
 |---|---|
 | `valid` | true when nothing asked for is refused |
-| `problems` | each refusal: `error` (an identifier of [Errors](errors.md)), `node`, `op`, `message` |
+| `problems` | each refusal: `error` (an identifier of [Errors](errors.md)), `node`, `op`, `message`, and `alternatives`: the arguments that have a derivative, or the device that runs the operation |
 | `gradients` | a row for each name asked: `of`, `shape`, `status`, and where it ends `node`, `op`, `argument`, `arguments_with_rules`, `why` |
 | `host_crossings` | the operations that read values back or run on the CPU: `node`, `op`, `kind`, `why` |
 | `fusion` | for each optimization pass, the operations it would rewrite and when it is on |
 | `guarantees` | `identical`: whether the answer has the same bits on every device; `broken_by`: what prevents it |
 | `unverified` | the operations that no verify test covers, or `unknown` where the package's catalog is not there |
-| `peak_memory` | `unknown`: only a run says it |
+| `peak_memory` | `unknown`: a run's whole memory is measured by `Program.profile`; what its values hold is in `inspect(explain=True)` |
 | `unknown` | what only a run can decide: `check`, `node`, `op`, `why` |
 
 A gradient's `status` is `yes`; `no`, a backward is refused; `zero`, the operation passes nothing back; `unused`, no output
 depends on it; or `unknown`.
 
 Nodes are numbered as in `Program.inspect()`, which lists the program's operations, inputs, outputs and parameters.
+
+## What each operation costs: `inspect(explain=True)`
+
+```python
+import json
+
+with ml.ops.Session() as s:
+    x = s.tensor(np.ones((8, 3), np.float32))
+    program = s.capture(inputs=[x], outputs=[s.add(s.relu(x), s.relu(x))])
+    report = program.inspect(explain=True)
+
+for node in report["nodes"]:
+    print(node["node"], node["op"], node["runs"], node["shape"], node["bytes"], node["rewritten_by"])
+print(report["totals"]["peak_value_bytes"])
+```
+
+| Member | Content |
+|---|---|
+| `nodes` | for each operation: `op`; its `inputs` by name; `runs`, `gpu` or `cpu`; the `shape`, `dtype` and `bytes` of its value; `crossing`, what it reads back to the host and why; `rewritten_by`, the optimization passes that change it in an ordinary run; `last_run`, what its function's call copied |
+| `totals` | the operations on each device, the host crossings, the bytes of the inputs, outputs and parameters, and `peak_value_bytes`, the most bytes the values hold at one time |
+| `passes`, `unknown` | as the validation's `fusion` and `unknown` |
+
+A value is null where only the call says it. `optimize=True` explains the program after its passes, and a program made by `vmap`
+is explained like any other.
 
 ## What to do with it
 

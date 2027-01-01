@@ -207,7 +207,7 @@
           ],
           "stage": "fit_data",
           "value": "str|dict|list|None",
-          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew; without a bootstrap (the default) it is 'balanced'. Of several outputs the outputs' weights are multiplied."
+          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew; without a bootstrap (the default) it is 'balanced'."
         },
         {
           "name": "max_features",

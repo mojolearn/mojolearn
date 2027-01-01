@@ -176,8 +176,8 @@ def _linear(which: Int, f: List[Float64]) raises -> Int:
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
         else:
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
-            keys.append("solver")  # (the default one takes no l1 penalty)
-            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("saga")))
+            keys.append("solver")  # (the default one takes no l1 penalty; None is the library's choice, OWL-QN)
+            values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
         return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)))
     return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LINEARREGRESSION, keys, values)))
 

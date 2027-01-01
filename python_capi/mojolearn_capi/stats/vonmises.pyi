@@ -46,7 +46,7 @@ class _law(_FrozenModule):
         """Expected value of a function of x over [lb, ub] under the von Mises distribution, as scipy.stats.vonmises.expect, float64: of x itself (func=None), of its square or of its logarithm."""
     @staticmethod
     def fit(data: ArrayLike, kappa: Float | None = ..., *, f0: Float | None = ..., floc: Float | None = ..., fscale: Float | None = ..., loc: Float | None = ..., scale: Float | None = ..., method: Literal["MLE", "mle", "MM", "mm"] = ..., censored: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-        """Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive."""
+        """Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive, both formed on the host from the two means."""
     @staticmethod
     def interval(confidence: ArrayLike, kappa: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2)."""

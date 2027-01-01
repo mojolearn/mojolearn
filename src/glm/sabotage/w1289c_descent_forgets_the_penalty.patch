@@ -1,8 +1,0 @@
-diff --git a/glm/impl/ridge_steps.mojo b/glm/impl/ridge_steps.mojo
---- a/glm/impl/ridge_steps.mojo
-+++ b/glm/impl/ridge_steps.mojo
-@@ -172,3 +172,3 @@
-     var own = d * d + 3 * d * target
--    var sweeps = gram_cd_team[1](t, fw, 0, own, own + d, own + 2 * d, 0, d, 1, norm, Float32(0), alpha, part, tol,
-+    var sweeps = gram_cd_team[1](t, fw, 0, own, own + d, own + 2 * d, 0, d, 1, norm, Float32(0), Float32(0), part, tol,  # SABOTAGE w1289c-descent-forgets-the-penalty
-                                  False, 0)

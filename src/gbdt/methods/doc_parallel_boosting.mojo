@@ -168,6 +168,8 @@ from gbdt.options.catboost_options import (
     GROW_LOSSGUIDE,
     GROW_SYMMETRIC,
     grow_policy_name,
+    grows_leaf_by_leaf,
+    pinned_max_leaves,
 )
 from gbdt.models.oblivious_model import (
     BIN_SPLIT_TAKE_BIN,
@@ -4634,11 +4636,10 @@ def fit_with_test[
             # bounds, as scikit-learn's `_update_leaves_values`
             leaf_constrained = not leaf_is_solved(leaf_estimation_method)
     if non_symmetric:
-        if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
+        if grow_policy != GROW_DEPTHWISE and not grows_leaf_by_leaf(grow_policy):
             raise Error(
                 "grow_policy " + String(grow_policy) + " is not"
-                " SymmetricTree, Depthwise or Lossguide; Region is not"
-                " implemented"
+                " SymmetricTree, Depthwise, Lossguide or Region"
             )
         if use_pointwise_searcher:
             # `TDocParallelObliviousTreeSearcher` grows OBLIVIOUS trees and
@@ -4673,15 +4674,15 @@ def fit_with_test[
     # MaxLeaves to `1 << MaxDepth`; -1 here is their IsDefault() arm
     var ns_max_leaves = max_leaves
     if grow_policy != GROW_LOSSGUIDE:
-        if max_leaves >= 0 and max_leaves != (1 << max_depth):
+        ns_max_leaves = pinned_max_leaves(grow_policy, max_depth)
+        if max_leaves >= 0 and max_leaves != ns_max_leaves:
             raise Error(
                 "max_leaves option works only with lossguide tree growing;"
                 " for "
                 + grow_policy_name(grow_policy)
-                + " it is 1 << depth == " + String(1 << max_depth)
+                + " it is the tree's own count, " + String(ns_max_leaves)
                 + ", got " + String(max_leaves)
             )
-        ns_max_leaves = 1 << max_depth
     elif ns_max_leaves < 0:
         # their constructed default, `MaxLeaves("max_leaves", 31)`
         # (`oblivious_tree_options.cpp:24`), which only Lossguide keeps
@@ -5266,7 +5267,7 @@ def fit_with_test[
     # flag only picks the fit's pooled partitioner over a per-call one.)
     var device_leaf_partition = DEVICE_LEAF_PARTITION or (
         HIST_BUILD_MODE == NUMERIC_FAST
-        and (grow_policy == GROW_DEPTHWISE or grow_policy == GROW_LOSSGUIDE)
+        and grow_policy != GROW_SYMMETRIC
     )
 
     # `secondDerAsWeights = IsSecondOrderScoreFunction(scoreFunction)`.

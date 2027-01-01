@@ -1,0 +1,15 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -385,9 +385,9 @@
+         # forward's numbers (autograd/import_api.mojo `imp_pad`: saved.i1 .. i8)
+         var back = List[Int]()
+         for k in range(parent_shape.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+-            back.append(-_signed32(_saved_int(n.saved, k)))
++            back.append(-_signed32(_saved_int(n.saved, k) >> 32))  # SABOTAGE w1341-pad-vjp-other-side (lane w1341): the recorded VJP of a pad crops the other side
+         for k in range(parent_shape.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+-            back.append(-_signed32(_saved_int(n.saved, k) >> 32))
++            back.append(-_signed32(_saved_int(n.saved, k)))
+         return imp_pad(tape, ex, g, back, Float32(0))
+     if n.op == CUSTOM + IMP_TAG_CUMSUM:
+         # the running sum of the upstream the other way, the same exclusive flag (the fused rule); the axis is read

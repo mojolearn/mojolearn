@@ -29,11 +29,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from statespace.arith import SP, IP
 from statespace.request import (
     KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_KIND_LINEAR,
-    SS_OP_UC_PREDICT, SS_UCM_NM, ss_ws_words, ss_local_words, ss_arena_words, ss_status_raise, SS_X_PRED, UCS_KX, UCS_NQ,
+    SS_OP_UC_PREDICT, SS_OP_UC_COV, SS_UCM_NM, ss_ws_words, ss_local_words, ss_arena_words, ss_status_raise, SS_X_PRED, UCS_KX, UCS_NQ,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
 from statespace.structural import uc_fit_one, uc_forecast_one, uc_predict_one, UC_EXTRA
+from statespace.structural_cov import uc_cov_one, uc_cov_words
 
 #: Threads per block (one filter per thread).
 comptime SS_TPB = 64
@@ -176,6 +177,23 @@ def ss_uc_predict_kernel[W: Int](
     _ = lw^
 
 
+def ss_uc_cov_kernel[W: Int](
+    nf: Int32, nt: Int32, spec: SP, xreg: SP, x: SP, params: SP, kind: Int32, smean: SP, scov: SP, pm: SP, pc: SP,
+    llt: SP, work: SP, dst: SP, st: IP, arena: SP,
+):
+    """The covariance of series b's fitted parameters, b = this thread (statespace/structural_cov.mojo `uc_cov_one`)."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    st[unsafe_offset=b] = uc_cov_one[W](
+        b, Int(nt), spec, x, xreg, params, Int(kind), smean, scov, pm, pc, llt, work, dst, ws)
+    _ = lw^
+
+
 def ss_uc_forecast_kernel[W: Int](
     nf: Int32, steps: Int32, spec: SP, xreg: SP, xs: SP, params: SP, dst: SP, st: IP, arena: SP,
 ):
@@ -272,7 +290,12 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     # the structural forecasts: x is the series' last filtered states (nf x n), nt the steps ahead, out_mean nf x nt
     var forecast = r.op == SS_OP_UC_FORECAST
     # the structural predictions (SS_OP_UC_PREDICT): out_mean nf x uc_span
-    var predict = r.op == SS_OP_UC_PREDICT
+    # and the covariance of the parameters (SS_OP_UC_COV), whose inputs and kept steps are theirs: nf x (k + 1) x k
+    var spread = r.op == SS_OP_UC_COV
+    var predict = r.op == SS_OP_UC_PREDICT or spread
+    var answered = r.uc_span
+    if spread:
+        answered = (r.uc_params() + 1) * r.uc_params()
     var keep_all = smooth or uc or predict
     var keep = 0 if r.op == SS_OP_LOGLIK else 1
     var structural = uc or forecast or predict
@@ -305,8 +328,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
         mean_words = nf * nt
         cov_words = 1
     elif predict:
-        mean_words = nf * r.uc_span
-        cov_words = 1
+        mean_words = nf * answered
+        cov_words = nf * uc_cov_words(nt, big_k) if spread else 1  # (the covariance's own words: nothing else is there)
     var d_mean = ctx.enqueue_create_buffer[DType.float32](max(1, mean_words))
     var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, cov_words))
     var d_pm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if keep_all else 1))
@@ -400,6 +423,12 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
             p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist), Int32(r.uc_method),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
+    elif spread:
+        ctx.enqueue_function[ss_uc_cov_kernel[W]](
+            Int32(nf), Int32(nt), p_f, p_h, p_x, p_iv0, Int32(r.uc_method), p_sm, p_sc, p_pm, p_pc, p_lt, p_cov, p_mean,
+            p_st, p_arena,
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
     elif predict:
         ctx.enqueue_function[ss_uc_predict_kernel[W]](
             Int32(nf), Int32(nt), p_f, p_h, Int32(r.uc_rows), p_x, p_iv0, Int32(r.uc_method),
@@ -448,7 +477,7 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
         # the forecasts only: nf x steps words (the caller's out_mean holds no more)
         transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * nt, f32_ptr(r.out_mean))
     elif predict:
-        transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * r.uc_span, f32_ptr(r.out_mean))
+        transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * answered, f32_ptr(r.out_mean))
     elif keep != 0:
         _answer(ctx, d_mean, nf * nt * n, r.out_mean)
         _answer(ctx, d_cov, nf * nt * n * n, r.out_cov)

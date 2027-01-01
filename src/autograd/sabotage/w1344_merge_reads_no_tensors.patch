@@ -1,0 +1,12 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1302,4 +1302,8 @@
+             if found < 0:
+                 newest[key] = q.n_nodes()
++        if p.code[k] == OPC_FUNCTION:  # SABOTAGE w1344-merge-reads-no-tensors (lane w1344): two calls of the same words are made one whatever tensors they are given
++            for n in range(q.n_nodes()):
++                if _same_node(p, k, q, n, _args(q, n)):
++                    found = n
+         if found >= 0:
+             refs.append(q.n_in + found)

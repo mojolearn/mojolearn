@@ -136,10 +136,7 @@ from ensemble.gain_words import (  # the split gains, the device objectives' bod
     mse_gain_words, poisson_gain_words,
 )
 from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments, the device's body
-from ensemble.tree_class_weight import (
-    tree_drawn_weights_host, tree_drawn_weights_outputs_host, tree_weight_factor,
-)
-from xtrees.common.label_bounds_host import weighted_label
+from ensemble.tree_class_weight import tree_drawn_weights_host, tree_drawn_weights_multi_host
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row, weight_quantum
 from ensemble.best_first import (
     BestFirstHeap, BestFirstRecord, frontier_key,
@@ -2007,7 +2004,7 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
     the weighted objective (`fit_forest`'s keyword); 0 checks nothing.
 
     `tree_balanced` (`fit_forest`'s): class_weight='balanced_subsample' of a
-    classifier (MULTI too) with a bootstrap: each tree's draws are weighed by
+    classifier with a bootstrap: each tree's draws are weighed by
     the class weights counted over them (`_rf_host_tree_balanced`); `weights`
     steer the draws alone.
 
@@ -2474,28 +2471,6 @@ def _host_mono_state(addr: Int) -> MutPointer[_HostMonoTree, MutUntrackedOrigin]
     return MutPointer[_HostMonoTree, MutUntrackedOrigin](unsafe_from_address=addr)
 
 
-def _tree_drawn_weights_codes_at(
-    drawn: List[Int32], labels_i: List[Int32], codes: Int, outputs: Int, stride: Int
-) raises -> List[Float32]:
-    """ensemble/tree_class_weight_device.mojo `weigh_tree_draws_outputs` on the host: the product over the outputs of the
-    class weights of the draws `drawn`, multiplied to sum to their number. Row r's codes, each below `stride`, are at
-    `codes[labels_i[r] * outputs]`, the caller's int32 words. Once per tree, on the tree's own thread."""
-    var n = len(drawn)
-    var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
-    var mine = List[Int32](capacity=n * outputs)
-    var rows = List[Int32](capacity=n)
-    for i in range(n):  # native data loop (one tree's draws; the trees run in parallel)
-        rows.append(Int32(i))
-        var at = Int(labels_i[Int(drawn[i])]) * outputs
-        for o in range(outputs):  # small-loop(the outputs)
-            mine.append(given[unsafe_offset=at + o])
-    var weights = tree_drawn_weights_outputs_host(rows, mine, stride, outputs)
-    var factor = tree_weight_factor(n, host_abs_sum_blocked(Int(weights.unsafe_ptr()), n))
-    for i in range(n):  # native data loop (as above)
-        weights[i] = weighted_label(weights[i], factor)
-    return weights^
-
-
 def _rf_host_tree_balanced[MULTI: Bool, MONO: Bool, MISSING: Bool](
     t: Int,
     x: List[Float32],
@@ -2521,13 +2496,17 @@ def _rf_host_tree_balanced[MULTI: Bool, MONO: Bool, MISSING: Bool](
 ) raises -> _RfHostTree:
     """Tree `t` of a fit with class_weight='balanced_subsample' and a bootstrap: its draws (`host_sampled_rows`, the ones
     the fit makes without the word), their class weights (ensemble/tree_class_weight.mojo; every draw of a row has its
-    class's; MULTI: `_tree_drawn_weights_codes_at`), then `_rf_host_tree` on those draws under the weighted objective."""
+    class's), then `_rf_host_tree` on those draws under the weighted objective. MULTI: the weights over the codes of
+    every output at `mo_codes`, read at the row's original index, its label word (`rf_host_fit`)."""
     var drawn = host_sampled_rows(
         p.seed, tree_start + t, p.bootstrap, n_rows, n_sampled, weight_cdf, weight_qcdf,
     )
     var of_draw: List[Float32]
     comptime if MULTI:
-        of_draw = _tree_drawn_weights_codes_at(drawn, labels_i, mo_codes, mo_outputs, mo_stride)
+        var rows = List[Int32](capacity=len(drawn))
+        for i in range(len(drawn)):  # native data loop (one tree's draws; the trees run in parallel)
+            rows.append(labels_i[Int(drawn[i])])
+        of_draw = tree_drawn_weights_multi_host(rows, mo_codes, mo_outputs, mo_stride)
     else:
         of_draw = tree_drawn_weights_host(drawn, labels_i, n_classes)
     var own = List[Float32](length=n_rows, fill=Float32(0))

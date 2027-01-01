@@ -7,17 +7,19 @@
   3 installed     what the package is, and whether its catalog is this library's (catalog/installed.mojo)
   4 example       a recipe, or an operation's short program (catalog/describe.mojo)
   5 portability   which saved things move between languages, devices, vendors and versions (catalog/portability.mojo)
+  6 validate      which step of a composition described as JSON does not fit the ones before it (catalog/composition.mojo)
+  7 solvers       the optimizers that fit a problem stated by its properties (catalog/solvers.mojo)
 
 Every answer is ONE TEXT, never empty, that a command line prints as it is.
 
 THE REQUEST (CATALOG_FN_ADDRESSES, _INTS; no float): address k and int k are text k's bytes and their count, 0 for None:
-  0 query (search, example), path (describe), what (portability)
+  0 query (search, example), path (describe), what (portability), composition (validate), properties (solvers)
   1 domain (search), language (describe, example), from_language (portability)
   2 facets (search), to_language (portability)
   3 from_device, 4 to_device, 5 from_vendor, 6 to_vendor, 7 supported, 8 where (portability)
   9 directory (every one)
-  ints 10 as_json, 11 limit, 12 device (0 None, 1 gpu, 2 cpu), 13 mode (0 None, 1 identical, 2 fast), 14 differentiable and
-  15 composable (-1 None, 0, 1), 16 kind (0 None, 1 function, 2 estimator)
+  ints 10 as_json, 11 limit, 12 device (0 None, 1 gpu, 2 cpu) or, of solvers, dimension (0 None), 13 mode (0 None, 1 identical,
+  2 fast), 14 differentiable and 15 composable (-1 None, 0, 1), 16 kind (0 None, 1 function, 2 estimator)
 
 THE UNIT reads data files and nothing else: no family imports it and it imports none, so an edit here rebuilds one library. Host work on
 every column: there is nothing to compute. The one state is the kept index (catalog/kept.mojo)."""
@@ -25,12 +27,14 @@ from core.fn_f5_shared import F5IntPtr, f5_ints, f5_lent_text, f5_mint, f5_text_
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
+from catalog.composition import catalog_validate
 from catalog.describe import catalog_describe, catalog_example
 from catalog.installed import catalog_installed
 from catalog.kept import CatalogIndex, catalog_index_kept, catalog_index_read
 from catalog.place import catalog_directory
 from catalog.portability import catalog_portability, where_pairs
 from catalog.search import SearchFilter, catalog_search, facet_bit, facets_asked
+from catalog.solvers import catalog_solvers
 
 comptime CATALOG_FN_ABI = "mojolearn.catalog.functions.v1"
 comptime CATALOG_FN_SEARCH = 1
@@ -38,8 +42,10 @@ comptime CATALOG_FN_DESCRIBE = 2
 comptime CATALOG_FN_INSTALLED = 3
 comptime CATALOG_FN_EXAMPLE = 4
 comptime CATALOG_FN_PORTABILITY = 5
-comptime CATALOG_FN_OPERATION_COUNT = 6  # one past the highest code
-comptime CATALOG_FN_OPERATIONS = "1 search -;2 describe -;3 installed -;4 example -;5 portability -"
+comptime CATALOG_FN_VALIDATE = 6
+comptime CATALOG_FN_SOLVERS = 7
+comptime CATALOG_FN_OPERATION_COUNT = 8  # one past the highest code
+comptime CATALOG_FN_OPERATIONS = "1 search -;2 describe -;3 installed -;4 example -;5 portability -;6 validate -;7 solvers -"
 comptime CATALOG_FN_ADDRESSES = 10
 comptime CATALOG_FN_INTS = 17
 comptime CATALOG_FN_FLOATS = 0
@@ -48,6 +54,7 @@ comptime _T_DIRECTORY = 9
 comptime _I_JSON = 10
 comptime _I_LIMIT = 11
 comptime _I_DEVICE = 12
+comptime _I_DIMENSION = 12  # (solvers asks of no device)
 comptime _I_MODE = 13
 comptime _I_DIFFERENTIABLE = 14
 comptime _I_COMPOSABLE = 15
@@ -97,6 +104,9 @@ def _of_index(operation: Int, held: CatalogIndex, a: F5IntPtr, q: F5IntPtr) rais
         return catalog_search(held.index, held.facets, first, _asked(held, a, q), q[unsafe_offset=_I_LIMIT], as_json)
     if operation == CATALOG_FN_DESCRIBE:
         return catalog_describe(held, first, _text(a, q, 1), as_json)
+    if operation == CATALOG_FN_VALIDATE:
+        var device = q[unsafe_offset=_I_DEVICE]
+        return catalog_validate(held, first, String("") if device == 0 else (String("gpu") if device == 1 else String("cpu")))
     return catalog_example(held, first, _text(a, q, 1), as_json)
 
 
@@ -121,7 +131,11 @@ def catalog_answer(operation: Int, a: F5IntPtr, q: F5IntPtr) raises -> String:
         return catalog_installed(directory, q[unsafe_offset=_I_JSON] != 0)
     if operation == CATALOG_FN_PORTABILITY:
         return _portability(directory, a, q)
-    if operation != CATALOG_FN_SEARCH and operation != CATALOG_FN_DESCRIBE and operation != CATALOG_FN_EXAMPLE:
+    if operation == CATALOG_FN_SOLVERS:
+        return catalog_solvers(directory, _text(a, q, 0), q[unsafe_offset=_I_DIMENSION], q[unsafe_offset=_I_LIMIT],
+                               q[unsafe_offset=_I_JSON] != 0)
+    if (operation != CATALOG_FN_SEARCH and operation != CATALOG_FN_DESCRIBE and operation != CATALOG_FN_EXAMPLE
+            and operation != CATALOG_FN_VALIDATE):
         raise Error("RuntimeError: mojolearn catalog entry: unknown operation " + String(operation))
     if given.byte_length() == 0:
         var kept = catalog_index_kept(directory)

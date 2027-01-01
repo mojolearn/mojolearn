@@ -20,6 +20,7 @@ from std.math import exp, fma, isfinite, log, sqrt
 
 from checks.numerics import ftz, identical_mul_add
 from gbdt.methods.random_score_bodies import score_model_length_mult
+from gbdt.options.catboost_options import SCORE_FUNCTION_L2
 from gbdt.data.pairs import (
     IDN_PAIRLOGIT_GROUP,
     PairList,
@@ -255,6 +256,9 @@ def gbdt_ranking_pointwise_host_fit[
     # the `level_draws` instantiation only
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
+    # (lane w1289d) the score where `cosine_score` is False: L2 (and NewtonL2),
+    # SolarL2, LOOL2 or SatL2 (`gbdt_pointwise_host_fit`'s)
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> GbdtCtrHostFit:
     """Fit grouped targets on numeric columns using pointwise tree search.
 
@@ -485,14 +489,14 @@ def gbdt_ranking_pointwise_host_fit[
                     part_bounds, 1, 0, scale, params.l2_leaf_reg, feat_offset,
                     feat_shift, feat_mask, search_hot, not cosine_score,
                     score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
-                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration, plain_score=plain_score,
                 )
             else:
                 splits = _ordered_tree_structure(
                     tree_cindex, helpers, params.max_depth, stats, stats, doc_ids,
                     part_bounds, 1, 0, scale, params.l2_leaf_reg, feat_offset,
                     feat_shift, feat_mask, search_hot, not cosine_score,
-                    score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+                    score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows, plain_score=plain_score,
                 )
         else:
             comptime if level_draws:
@@ -501,14 +505,14 @@ def gbdt_ranking_pointwise_host_fit[
                     part_bounds, 1, 0, scale, params.l2_leaf_reg, feat_offset,
                     feat_shift, feat_mask, search_hot, not cosine_score,
                     score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
-                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration, plain_score=plain_score,
                 )
             else:
                 splits = _ordered_tree_structure(
                     cindex, helpers, params.max_depth, stats, stats, doc_ids,
                     part_bounds, 1, 0, scale, params.l2_leaf_reg, feat_offset,
                     feat_shift, feat_mask, search_hot, not cosine_score,
-                    score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+                    score_std_dev, tree_seed, cosine_score, sw_off=0, sg_off=n_rows, plain_score=plain_score,
                 )
         var n_leaves = 1 << len(splits)
         # `compute_bins_for_model` + `partition_from_bins`: the rows' leaves

@@ -1,0 +1,7 @@
+--- a/tsa/forecast_schema.mojo
++++ b/tsa/forecast_schema.mojo
+@@ -98,3 +98,3 @@
+     if not _yes(e, finals, "enforce_stationarity", True):
+-        trend |= ARIMA_FREE_AR
++        trend |= 0  # SABOTAGE w1289d-arima-stationarity-kept
+     if not _yes(e, finals, "enforce_invertibility", True):

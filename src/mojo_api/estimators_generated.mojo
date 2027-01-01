@@ -281,6 +281,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    HingeEmbeddingLoss: save / load: the model file does not serve this class
    MultiMarginLoss: save / load: the model file does not serve this class
    Nested: save / load: the model file does not serve this class
+   Sparsemax: save / load: the model file does not serve this class
 """
 from std.collections import Optional
 from mojo_api.capi_extern import (
@@ -313,7 +314,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1928496250164699
+comptime MOJO_API_SCHEMA_HASH = 629559125075162616
 
 
 trait MojolearnModel:
@@ -12067,7 +12068,7 @@ struct ARIMA(MojolearnModelFile, Movable):
         return String("ARIMA")
 
     def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, start_params: Optional[List[Float64]] = None, start_params_cols: Int = 0, truncate: Optional[Int] = None, exog: Optional[List[Float32]] = None, exog_cols: Int = 0) raises:
-        """`fit`: y, exog -> self. Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood, the exact or the conditional one as method says (L-BFGS, at most maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs) fitted together; a NaN in y is a missing observation, which the exact likelihood leaves out (method 'css' refuses it); exog, when given, holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for method 'css' or 'css-ml' with fewer than 2 values after the first p + s P of the differenced series, for an exog whose rows do not match y, and for one with a column of a single repeated value (other than 0) in a model with an intercept, whose two coefficients the series does not tell apart. Keywords: `start_params` (default null): Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None estimates them by least squares. The AR terms must be stationary, the MA terms invertible and sigma2 positive (row-major; `start_params_cols` its columns, 0 a vector); `truncate` (default 0): With method 'css' or 'css-ml': the value of the differenced series the conditional sum of squares starts at, when it is after the first p + s P. Fewer terms fit faster and often worse. method='ml' takes 0 alone."""
+        """`fit`: y, exog -> self. Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood, the exact or the conditional one as method says (L-BFGS, at most maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs) fitted together; a NaN in y is a missing observation, which the exact likelihood leaves out (method 'css' refuses it); exog, when given, holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for method 'css' or 'css-ml' with fewer than 2 values after the first p + s P of the differenced series, for an exog whose rows do not match y, and for one with a column of a single repeated value (other than 0) in a model with an intercept, whose two coefficients the series does not tell apart. Keywords: `start_params` (default null): Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None estimates them by least squares. The AR terms must be stationary and the MA terms invertible, unless enforce_stationarity or enforce_invertibility is False, and sigma2 positive (row-major; `start_params_cols` its columns, 0 a vector); `truncate` (default 0): With method 'css' or 'css-ml': the value of the differenced series the conditional sum of squares starts at, when it is after the first p + s P. Fewer terms fit faster and often worse. method='ml' takes 0 alone."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if start_params:
@@ -19936,11 +19937,11 @@ struct Ridge(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("intercept_"))
 
     def solver_(self) raises -> String:
-        """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
+        """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
 
     def n_iter_(self) raises -> List[Float64]:
-        """The iterations of each target with solver='lsqr', shape (n_targets,); None for the other solvers, as in scikit-learn (shape [t], I64)."""
+        """The iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (n_targets,); None for the other solvers, as in scikit-learn (shape [t], I64)."""
         return self.member.attribute_as_f64(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
@@ -22929,7 +22930,7 @@ struct LogisticRegression(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("retcode_"))
 
     def history_(self) raises -> List[Float64]:
-        """With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False (shape [i,k], F64)."""
+        """With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. With 'sag' and 'saga' an iteration is a pass over the rows, the step is the one size every step has and the last column is 1: the objective is evaluated once a pass, for the history alone. None when `store_history` is False (shape [i,k], F64)."""
         return self.member.attribute_f64(String("history_"))
 
     def classes_(self) raises -> List[Float64]:
@@ -23067,8 +23068,8 @@ struct UMAP(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, metric: String = "euclidean", metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, output_metric: String = "euclidean", output_metric_kwds_keys: Optional[List[String]] = None, output_metric_kwds_values: Optional[List[Float64]] = None, n_epochs: Optional[Int] = None, learning_rate: Float64 = 1.0, init: String = "spectral", min_dist: Float64 = 0.1, spread: Float64 = 1.0, low_memory: Bool = True, n_jobs: Int = -1, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, transform_queue_size: Float64 = 4.0, a: Optional[Float64] = None, b: Optional[Float64] = None, random_state: Seed = None, angular_rp_forest: Bool = False, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_metric_kwds_keys: Optional[List[String]] = None, target_metric_kwds_values: Optional[List[Float64]] = None, target_weight: Float64 = 0.5, transform_seed: Int = 42, transform_mode: String = "embedding", force_approximation_algorithm: Bool = False, verbose: Bool = False, tqdm_kwds_keys: Optional[List[String]] = None, tqdm_kwds_values: Optional[List[Float64]] = None, unique: Bool = False, densmap: Bool = False, dens_lambda: Float64 = 2.0, dens_frac: Float64 = 0.3, dens_var_shift: Float64 = 0.1, output_dens: Bool = False, negative_selection_range: Int = 200000, exclude_graph_neighbors: Bool = False, negative_sample_scale_adaptation_samples: Int = 128, recursive_coarsening_ratio: Int = 4, nearest_neighbor_backend: String = "auto", coarse_layout_weights: String = "transition", coarsen_on_layout_weights: Bool = True, init_rescale: String = "isotropic", init_scale_factor: Float64 = 1.0, *, neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Uniform Manifold Approximation and Projection (UMAP) embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_kwds=None, output_metric_kwds=None, random_state=0, target_metric_kwds=None, tqdm_kwds=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, metric: String = "euclidean", metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, output_metric: String = "euclidean", output_metric_kwds_keys: Optional[List[String]] = None, output_metric_kwds_values: Optional[List[Float64]] = None, n_epochs: Optional[Int] = None, learning_rate: Float64 = 1.0, init: String = "spectral", min_dist: Float64 = 0.1, spread: Float64 = 1.0, low_memory: Bool = True, n_jobs: Int = -1, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, transform_queue_size: Float64 = 4.0, a: Optional[Float64] = None, b: Optional[Float64] = None, random_state: Seed = None, angular_rp_forest: Bool = False, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_metric_kwds_keys: Optional[List[String]] = None, target_metric_kwds_values: Optional[List[Float64]] = None, target_weight: Float64 = 0.5, transform_seed: Int = 42, transform_mode: String = "embedding", force_approximation_algorithm: Bool = False, verbose: Bool = False, tqdm_kwds_keys: Optional[List[String]] = None, tqdm_kwds_values: Optional[List[Float64]] = None, unique: Bool = False, densmap: Bool = False, dens_lambda: Float64 = 2.0, dens_frac: Float64 = 0.3, dens_var_shift: Float64 = 0.1, output_dens: Bool = False, disconnection_distance: Optional[Float64] = None, precomputed_knn: Optional[Value] = None, negative_selection_range: Int = 200000, exclude_graph_neighbors: Bool = False, negative_sample_scale_adaptation_samples: Int = 128, recursive_coarsening_ratio: Int = 4, nearest_neighbor_backend: String = "auto", coarse_layout_weights: String = "transition", coarsen_on_layout_weights: Bool = True, init_rescale: String = "isotropic", init_scale_factor: Float64 = 1.0, *, neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Uniform Manifold Approximation and Projection (UMAP) embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_kwds=None, output_metric_kwds=None, random_state=0, target_metric_kwds=None, tqdm_kwds=None, precomputed_knn=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_neighbors", named_int(n_neighbors))
@@ -23113,6 +23114,9 @@ struct UMAP(MojolearnModelFile, Movable):
         put(keys, values, "dens_frac", named_float(dens_frac))
         put(keys, values, "dens_var_shift", named_float(dens_var_shift))
         put(keys, values, "output_dens", named_bool(output_dens))
+        put(keys, values, "disconnection_distance", named_opt_float(disconnection_distance))
+        if precomputed_knn:
+            put(keys, values, "precomputed_knn", precomputed_knn.value().named())
         put(keys, values, "negative_selection_range", named_int(negative_selection_range))
         put(keys, values, "exclude_graph_neighbors", named_bool(exclude_graph_neighbors))
         put(keys, values, "negative_sample_scale_adaptation_samples", named_int(negative_sample_scale_adaptation_samples))
@@ -27126,7 +27130,7 @@ struct NearestNeighbors(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27327,7 +27331,7 @@ struct KNeighborsClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27360,7 +27364,7 @@ struct KNeighborsClassifier(MojolearnModelFile, Movable):
         return out^
 
     def n_candidate_distances_(self) raises -> Int:
-        """Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class (shape scalar, I64)."""
+        """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one (shape scalar, I64)."""
         return self.member.attribute_int(String("n_candidate_distances_"))
 
     def outputs_2d_(self) raises -> Float64:
@@ -27500,7 +27504,7 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27533,7 +27537,7 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
         return out^
 
     def n_candidate_distances_(self) raises -> Int:
-        """Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class (shape scalar, I64)."""
+        """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one (shape scalar, I64)."""
         return self.member.attribute_int(String("n_candidate_distances_"))
 
     def outputs_2d_(self) raises -> Float64:
@@ -27682,7 +27686,7 @@ struct RadiusNeighborsClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -27822,7 +27826,7 @@ struct RadiusNeighborsRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -39381,6 +39385,18 @@ struct Sequential(MojolearnModelFile, Movable):
             values.append(dim.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 51, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def sparsemax(mut self, *, dim: Optional[Value] = None, k: Optional[Int] = None) raises:
+        """`sparsemax` (the Python method sparsemax, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if dim:
+            keys.append(String("dim"))
+            values.append(dim.value().named())
+        if k:
+            keys.append(String("k"))
+            values.append(named_int(k.value()))
+        _ = self.member.call_result(MEMBER_OP_TRANSFORM, 24, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def glu(mut self, *, dim: Optional[Value] = None) raises:
         """`glu` (the Python method glu, which returns the model): runs it on this model."""
         var keys = List[String]()
@@ -45928,6 +45944,101 @@ struct Program(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2000, keys, values, arrays_, flags_, words_)
+
+    def vmap(mut self, *, in_axes: Optional[Value] = None, out_axes: Optional[Value] = None, axis_size: Optional[Int] = None) raises -> Member:
+        """`vmap` (the Python method vmap): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if in_axes:
+            keys.append(String("in_axes"))
+            values.append(in_axes.value().named())
+        if out_axes:
+            keys.append(String("out_axes"))
+            values.append(out_axes.value().named())
+        if axis_size:
+            keys.append(String("axis_size"))
+            values.append(named_int(axis_size.value()))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2024, keys, values, arrays_, List[String](), String("Program"))
+
+    def vmap_report(mut self, *, in_axes: Optional[Value] = None, out_axes: Optional[Value] = None, axis_size: Optional[Int] = None) raises -> NamedOutputs:
+        """`vmap_report` (the Python method vmap_report): a typed core admission. Outputs: report (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if in_axes:
+            keys.append(String("in_axes"))
+            values.append(in_axes.value().named())
+        if out_axes:
+            keys.append(String("out_axes"))
+            values.append(out_axes.value().named())
+        if axis_size:
+            keys.append(String("axis_size"))
+            values.append(named_int(axis_size.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2031, keys, values, arrays_, flags_, words_)
+
+    def grad(mut self, *, argnums: Optional[Value] = None) raises -> Member:
+        """`grad` (the Python method grad): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if argnums:
+            keys.append(String("argnums"))
+            values.append(argnums.value().named())
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2025, keys, values, arrays_, List[String](), String("Program"))
+
+    def jacrev(mut self, *, argnums: Optional[Value] = None) raises -> Member:
+        """`jacrev` (the Python method jacrev): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if argnums:
+            keys.append(String("argnums"))
+            values.append(argnums.value().named())
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2026, keys, values, arrays_, List[String](), String("Program"))
+
+    def jacfwd(mut self, *, argnums: Optional[Value] = None) raises -> Member:
+        """`jacfwd` (the Python method jacfwd): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if argnums:
+            keys.append(String("argnums"))
+            values.append(argnums.value().named())
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2027, keys, values, arrays_, List[String](), String("Program"))
+
+    def hessian(mut self, *, argnums: Optional[Value] = None) raises -> Member:
+        """`hessian` (the Python method hessian): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if argnums:
+            keys.append(String("argnums"))
+            values.append(argnums.value().named())
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2028, keys, values, arrays_, List[String](), String("Program"))
+
+    def jvp(mut self, *, argnums: Optional[Value] = None) raises -> Member:
+        """`jvp` (the Python method jvp): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if argnums:
+            keys.append(String("argnums"))
+            values.append(argnums.value().named())
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2029, keys, values, arrays_, List[String](), String("Program"))
+
+    def vjp(mut self, *, argnums: Optional[Value] = None) raises -> Member:
+        """`vjp` (the Python method vjp): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if argnums:
+            keys.append(String("argnums"))
+            values.append(argnums.value().named())
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2030, keys, values, arrays_, List[String](), String("Program"))
 
     def validate(mut self, *, device: Optional[String] = None, mode: Optional[String] = None, training: Optional[Bool] = None, wrt: Optional[List[String]] = None) raises -> NamedOutputs:
         """`validate` (the Python method validate): a typed core admission. Outputs: report (data)."""
@@ -56574,7 +56685,7 @@ struct SpectralClustering(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_iter_assign_"))
 
     def affinity_matrix_(self) raises -> List[Float32]:
-        """The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors' (shape [n,m], F32)."""
+        """The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for the kernels ('rbf' and the others) and 'precomputed_nearest_neighbors' (shape [n,m], F32)."""
         return self.member.attribute_f32(String("affinity_matrix_"))
 
     def n_features_in_(self) raises -> Int:
@@ -58185,8 +58296,8 @@ struct UnobservedComponents(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("UnobservedComponents")
 
-    def fit(mut self, start_params: Optional[List[Float64]] = None, transformed: Optional[Bool] = None, includes_fixed: Optional[Bool] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, full_output: Optional[Value] = None, disp: Optional[Bool] = None, return_params: Optional[Bool] = None, optim_score: Optional[String] = None, optim_complex_step: Optional[Value] = None, optim_hessian: Optional[String] = None, low_memory: Optional[Bool] = None, *, start_params_cols: Int = 0, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None, return_smoothed_disturbance: Optional[Bool] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's parameters by maximum likelihood over the series given at construction, with the optimizer `method` names (L-BFGS by default) on the log variances and the cycle's and the autoregression's own scales from `start_params` for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting parameters in the order of param_names: positive variances, a cycle frequency inside its bounds, a damping between 0 and 1, a stationary autoregression, any coefficients. None starts every variance at the variance of the first differences over their count, the frequency in the middle of its bounds (row-major; `start_params_cols` its columns, 0 a vector); `transformed` (default true): Whether start_params are the parameters themselves. False: they are statsmodels' unconstrained parameters: a variance's root, and the values its own maps take to a frequency, a damping and a stationary autoregression; `includes_fixed` (default false): Whether start_params hold the fixed parameters too. This model fixes none, so both give the same fit; `cov_type` (default null): Must be None: the fit gives no covariance of the parameters; `cov_kwds` (default null): Must be None, as cov_type; `method` (default \"lbfgs\"): The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones; `maxiter` (default 50): The most iterations of the optimizer, which stops before them when an iteration lowers minus the log-likelihood by at most a millionth of its size. 'nm' takes shorter steps and may need more than the default. A variance that is 0 at the maximum is approached, not reached: the search is over the logarithms; `full_output` (default 1): Fixed: accepted for statsmodels compatibility; mle_retvals always holds the iterations and whether the optimizer converged; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_params` (default false): Must be False: fit returns the fitted model, whose params are the estimates; `optim_score` (default null): The optimizer's score: 'approx' or None, the likelihood's numerical derivative. 'harvey' raises NotImplementedError; `optim_complex_step` (default null): Must be False or None: the derivatives are finite differences; `optim_hessian` (default null): The Hessian of 'newton' and 'ncg': 'approx' or None, the likelihood's numerical second derivative. 'opg' and 'oim' raise NotImplementedError; `flags` (default null): Must be None; `low_memory` (default false): Must be False: the filter's intermediate results are kept only when asked; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance)."""
+    def fit(mut self, start_params: Optional[List[Float64]] = None, transformed: Optional[Bool] = None, includes_fixed: Optional[Bool] = None, cov_type: Optional[String] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, full_output: Optional[Value] = None, disp: Optional[Bool] = None, return_params: Optional[Bool] = None, optim_score: Optional[String] = None, optim_complex_step: Optional[Value] = None, optim_hessian: Optional[String] = None, low_memory: Optional[Bool] = None, *, start_params_cols: Int = 0, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None, return_smoothed_disturbance: Optional[Bool] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's parameters by maximum likelihood over the series given at construction, with the optimizer `method` names (L-BFGS by default) on the log variances and the cycle's and the autoregression's own scales from `start_params` for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting parameters in the order of param_names: positive variances, a cycle frequency inside its bounds, a damping between 0 and 1, a stationary autoregression, any coefficients. None starts every variance at the variance of the first differences over their count, the frequency in the middle of its bounds (row-major; `start_params_cols` its columns, 0 a vector); `transformed` (default true): Whether start_params are the parameters themselves. False: they are statsmodels' unconstrained parameters: a variance's root, and the values its own maps take to a frequency, a damping and a stationary autoregression; `includes_fixed` (default false): Whether start_params hold the fixed parameters too. This model fixes none, so both give the same fit; `cov_type` (default null): The covariance of the parameters to make, in cov_params_default and bse: 'opg' (the outer product of the gradients, what statsmodels makes by default), 'oim' (Harvey's information matrix), 'approx' (the likelihood's second derivatives), 'robust' or 'robust_oim' and 'robust_approx' (the sandwich of 'opg' between the inverses of the other two). None and 'none' make none, which costs nothing; the others filter the series again, at least twice a parameter. The derivatives are finite differences. A parameter the series says nothing about, such as a variance estimated as 0, has NaN; `cov_kwds` (default null): Must be None: the derivatives of cov_type are always centered finite differences; `method` (default \"lbfgs\"): The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones; `maxiter` (default 50): The most iterations of the optimizer, which stops before them when an iteration lowers minus the log-likelihood by at most a millionth of its size. 'nm' takes shorter steps and may need more than the default. A variance that is 0 at the maximum is approached, not reached: the search is over the logarithms; `full_output` (default 1): Fixed: accepted for statsmodels compatibility; mle_retvals always holds the iterations and whether the optimizer converged; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_params` (default false): Must be False: fit returns the fitted model, whose params are the estimates; `optim_score` (default null): The optimizer's score: 'approx' or None, the likelihood's numerical derivative. 'harvey' raises NotImplementedError; `optim_complex_step` (default null): Must be False or None: the derivatives are finite differences; `optim_hessian` (default null): The Hessian of 'newton' and 'ncg': 'approx' or None, the likelihood's numerical second derivative. 'opg' and 'oim' raise NotImplementedError; `flags` (default null): Must be None; `low_memory` (default false): Must be False: the filter's intermediate results are kept only when asked; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if start_params:
@@ -58198,6 +58309,9 @@ struct UnobservedComponents(MojolearnModelFile, Movable):
         if includes_fixed:
             fit_keys.append(String("includes_fixed"))
             fit_values.append(named_bool(includes_fixed.value()))
+        if cov_type:
+            fit_keys.append(String("cov_type"))
+            fit_values.append(named_text(cov_type.value()))
         if method:
             fit_keys.append(String("method"))
             fit_values.append(named_text(method.value()))
@@ -58284,6 +58398,14 @@ struct UnobservedComponents(MojolearnModelFile, Movable):
     def params(self) raises -> List[Float32]:
         """The fitted parameters per series, in the order of param_names ((n_params,) in Python for one series) (shape [s,k], F32)."""
         return self.member.attribute_f32(String("params"))
+
+    def cov_params_default(self) raises -> List[Float32]:
+        """The covariance of the parameters, of the kind fit(cov_type=...) asked, in the order of param_names: (n_series * n_params) x n_params, one matrix a series in turn. Present only with a cov_type (shape [r,k], F32)."""
+        return self.member.attribute_f32(String("cov_params_default"))
+
+    def bse(self) raises -> List[Float32]:
+        """The parameters' standard errors, the square roots of cov_params_default's diagonal ((n_params,) in Python for one series). Present only with a cov_type (shape [s,k], F32)."""
+        return self.member.attribute_f32(String("bse"))
 
     def param_names(self) raises -> List[String]:
         """The names of the parameters, those in the model: the variances sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal, sigma2.freq_seasonal_period(harmonics), sigma2.cycle and sigma2.ar, then frequency.cycle, damping.cycle, ar.L1 on and beta.x1 on: its texts in order."""
@@ -65099,8 +65221,8 @@ struct RidgeClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, copy_X: Bool = True, max_iter: Optional[Int] = None, tol: Float64 = 0.0001, class_weight: Optional[String] = None, solver: String = "auto", positive: Bool = False, random_state: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Classifier using ridge regression (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, copy_X: Bool = True, max_iter: Optional[Int] = None, tol: Float64 = 0.0001, class_weight: Optional[String] = None, solver: String = "auto", positive: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Classifier using ridge regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
@@ -65111,7 +65233,8 @@ struct RidgeClassifier(MojolearnModelFile, Movable):
         put(keys, values, "class_weight", named_opt_text(class_weight))
         put(keys, values, "solver", named_text(solver))
         put(keys, values, "positive", named_bool(positive))
-        put(keys, values, "random_state", named_opt_int(random_state))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("RidgeClassifier"), keys^, values^)
@@ -65208,11 +65331,11 @@ struct RidgeClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def n_iter_(self) raises -> List[Float64]:
-        """The iterations of each class with solver='lsqr', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn (shape [t], I64)."""
+        """The iterations of each class with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn (shape [t], I64)."""
         return self.member.attribute_as_f64(String("n_iter_"))
 
     def solver_(self) raises -> String:
-        """The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
+        """The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
 
     def classes_text(self) raises -> List[String]:
@@ -65550,8 +65673,8 @@ struct LogisticRegressionCV(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, Cs: Int = 10, l1_ratios: Optional[String] = "warn", fit_intercept: Bool = True, cv: Seed = None, dual: Bool = False, penalty: String = "deprecated", scoring: Optional[String] = "warn", solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Optional[Int] = None, use_legacy_attributes: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Logistic regression with the regularization chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, use_legacy_attributes='warn'; `Value.none()` is Python's None)."""
+    def __init__(out self, *, Cs: Int = 10, l1_ratios: Optional[String] = "warn", fit_intercept: Bool = True, cv: Seed = None, dual: Bool = False, penalty: String = "deprecated", scoring: Optional[String] = "warn", solver: String = "lbfgs", tol: Float64 = 0.0001, max_iter: Int = 100, class_weight: Optional[String] = None, n_jobs: Optional[Int] = None, verbose: Int = 0, refit: Bool = True, intercept_scaling: Float64 = 1.0, random_state: Seed = None, use_legacy_attributes: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Logistic regression with the regularization chosen by cross-validation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: cv=None, random_state=None, use_legacy_attributes='warn'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "Cs", named_int(Cs))
@@ -65570,7 +65693,8 @@ struct LogisticRegressionCV(MojolearnModelFile, Movable):
         put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "refit", named_bool(refit))
         put(keys, values, "intercept_scaling", named_float(intercept_scaling))
-        put(keys, values, "random_state", named_opt_int(random_state))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
         if use_legacy_attributes:
             put(keys, values, "use_legacy_attributes", use_legacy_attributes.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
@@ -72284,7 +72408,7 @@ struct KNeighborsTransformer(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -72420,7 +72544,7 @@ struct RadiusNeighborsTransformer(MojolearnModelFile, Movable):
         return self.member.attribute_int(String("n_samples_fit_"))
 
     def execution_(self) raises -> List[Float64]:
-        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
         return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
@@ -76591,6 +76715,40 @@ struct Nested(MojolearnModel, Movable):
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Nested (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Sparsemax(MojolearnModel, Movable):
+    """A sparsemax over axis dim (Martins and Astudillo, 2016), as entmax's Sparsemax(dim=-1, k=None), for Sequential: probabilities as a softmax's, with exact zeros. mojolearn.cvxlayers.sparsemax is the function"""
+
+    var member: Member
+
+    def __init__(out self, dim: Optional[Value] = None, k: Optional[Int] = None) raises:
+        """A sparsemax over axis dim (Martins and Astudillo, 2016), as entmax's Sparsemax(dim=-1, k=None), for Sequential: probabilities as a softmax's, with exact zeros. mojolearn.cvxlayers.sparsemax is the function (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dim=-1; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if dim:
+            put(keys, values, "dim", dim.value().named())
+        put(keys, values, "k", named_opt_int(k))
+        self.member = Member(String("Sparsemax"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named Sparsemax (`load`, `clone`)."""
         self.member = wrapped^
 
     def core_words(self) -> MemberWords:

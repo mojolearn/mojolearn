@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""RIDGE BY STEPS, the one body of the host column and the device kernels: solver='sag', 'saga' and 'cd' of Ridge,
+"""RIDGE BY STEPS, the one body of the host column and the device kernels: solver='sag' and 'saga' of Ridge,
 RidgeClassifier and linear_model.ridge_regression.
 
   sag   stochastic average gradient (Schmidt, Le Roux, Bach, "Minimizing finite sums with the stochastic average
         gradient", Math. Program. 162, 2017): a step takes one row i, replaces the gradient kept for it and moves along
         the mean of the kept gradients
   saga  its unbiased form (Defazio, Bach, Lacoste-Julien, NIPS 2014): the step adds what row i's gradient changed by
-  cd    cyclic coordinate descent on the Gram matrix: solver/impl/cd_gram_rows.mojo `gram_cd_team` without an l1 part
 
 THE PROBLEM of one target, over rows already centred and scaled by the square roots of their weights
 (glm/ridge_named_run.mojo): the mean over the n rows of (x_i w - y_i)^2 / 2, plus lam |w|^2 / 2 with lam = alpha / n. With
@@ -27,22 +26,22 @@ features, by a team (x_linear/team.mojo): the row's product in STEP_LANES interl
 (the same fold with one thread and with 256), and the update of each coefficient. The targets run side by side, a block
 each on the device, a task each on the host. No allocation, no launch here."""
 from core.host_parallel import host_parallelize
-from solver.impl.cd_gram_rows import gram_cd_team
 from solver.impl.cd_selection import cd_random_coordinate
 from x_decomp.ops import FP, fa, fabs, fd, fm, fmad, fs, ld, st
 from x_linear.team import TEAM_SLOTS, Team, solo
 
 comptime IP = MutPointer[Int32, MutAnyOrigin]
 
-#: the methods' words (LF_STEPS)
-comptime RIDGE_STEPS_CD = 0
+#: the methods' words (LF_STEPS); 0 is not used
+# TOMBSTONE: Ridge(solver='cd') (no reference's word) deleted 2026-12-31 by lane w1289d; code recoverable at
+# lane/w1289d@9b7ecb0348 (docs/TOMBSTONES.md "Ridge solver='cd'").
+# Restore: git show 9b7ecb0348:src/glm/impl/ridge_steps.mojo (never reached main: no patch)
 comptime RIDGE_STEPS_SAG = 1
 comptime RIDGE_STEPS_SAGA = 2
 
 #: the partial sums of a row's product
 comptime STEP_LANES = 16
-#: the steps (rows visited, or coordinates) of one launch: a launch ends in time for a display's watchdog, and the host
-#: column cuts its loop at the same steps ('cd' forms G w anew where a part begins)
+#: the steps (rows visited) of one launch: a launch ends in time for a display's watchdog
 comptime STEP_BUDGET = 1 << 16
 #: a target's state words: its seen rows, whether it is done, its epochs; then one word a row, 1 once it was visited
 comptime STEP_SEEN = 0
@@ -53,19 +52,8 @@ comptime STEP_HEAD = 4
 
 @always_inline
 def step_words(n: Int, d: Int) -> Int:
-    """A target's float32 words of 'sag' and 'saga': w, w at the last epoch, G, a kept word a row, the partial sums."""
+    """A target's float32 words: w, w at the last epoch, G, a kept word a row, the partial sums."""
     return 3 * d + n + STEP_LANES
-
-
-@always_inline
-def cd_words(d: Int, targets: Int) -> Int:
-    """The float32 words of 'cd': the Gram matrix, then X'y, G w and w of each target."""
-    return d * d + 3 * d * targets
-
-
-def cd_sweeps(d: Int) -> Int:
-    """The sweeps of one part of 'cd'."""
-    return max(1, STEP_BUDGET // d)
 
 
 def ridge_step_size(largest: Float32, lam: Float32, n: Int, saga: Bool) -> Float32:
@@ -160,63 +148,30 @@ def ridge_sag_team(t: Team, x: FP, y: FP, y_at: Int, y_stride: Int, fw: FP, si: 
                 return
 
 
-def ridge_cd_part(t: Team, fw: FP, si: IP, target: Int, d: Int, norm: Float32, alpha: Float32, tol: Float32,
-                  max_iter: Int):
-    """One part of 'cd' for one target: at most `cd_sweeps` sweeps from the coefficients it has, over the words of
-    `cd_words`; `norm` its |y|^2. `si`: the target's STEP_HEAD words. It is done when a part stops before its last sweep
-    (the duality gap is at most tol |y|^2) or when max_iter sweeps ran."""
-    if si.unsafe_load(STEP_DONE) != Int32(0):
-        return
-    var ran = Int(si.unsafe_load(STEP_EPOCHS))
-    var part = min(cd_sweeps(d), max_iter - ran)
-    var own = d * d + 3 * d * target
-    var sweeps = gram_cd_team[1](t, fw, 0, own, own + d, own + 2 * d, 0, d, 1, norm, Float32(0), alpha, part, tol,
-                                 False, 0)
-    t.sync()
-    if t.lead():
-        si.unsafe_store(STEP_EPOCHS, Int32(ran + sweeps))
-        if sweeps < part or ran + sweeps >= max_iter:
-            si.unsafe_store(STEP_DONE, Int32(1))
-
-
-def ridge_steps_host(method: Int, x: FP, y: FP, coef: FP, iterations: IP, norms: FP, n: Int, d: Int, targets: Int,
-                     max_iter: Int, seed: Int, alpha: Float32, tol: Float32) raises:
+def ridge_steps_host(method: Int, x: FP, y: FP, coef: FP, iterations: IP, n: Int, d: Int, targets: Int, max_iter: Int,
+                     seed: Int, alpha: Float32, tol: Float32) raises:
     """LF_STEPS on the host column (glm/linear_fit_types.mojo says what each address holds). A task a target."""
-    var cd = method == RIDGE_STEPS_CD
     var saga = method == RIDGE_STEPS_SAGA
-    var wide = d if cd else step_words(n, d)
-    var words = List[Float32](length=cd_words(d, targets) if cd else targets * wide, fill=Float32(0))
-    var state = List[Int32](length=targets * (STEP_HEAD + (0 if cd else n)), fill=Int32(0))
+    var wide = step_words(n, d)
+    var words = List[Float32](length=targets * wide, fill=Float32(0))
+    var state = List[Int32](length=targets * (STEP_HEAD + n), fill=Int32(0))
     var fw = FP(unsafe_from_address=Int(words.unsafe_ptr()))
     var si = IP(unsafe_from_address=Int(state.unsafe_ptr()))
-    var lam = Float32(0)
-    var step = Float32(0)
-    if cd:
-        for k in range(d * d):  # native data loop (the d x d matrix)
-            fw.unsafe_store(k, x.unsafe_load(k))
-        for t in range(targets):  # small-loop(the targets)
-            for k in range(d):  # native data loop (one target's right side)
-                fw.unsafe_store(d * d + 3 * d * t + k, y.unsafe_load(t * d + k))
-    else:
-        lam = fd(alpha, Float32(n))
-        var largest = Float32(0)
-        for i in range(n):  # native data loop (the rows' norms)
-            var size = row_square(x, i * d, d)
-            if size > largest:
-                largest = size
-        step = ridge_step_size(largest, lam, n, saga)
+    var lam = fd(alpha, Float32(n))
+    var largest = Float32(0)
+    for i in range(n):  # native data loop (the rows' norms)
+        var size = row_square(x, i * d, d)
+        if size > largest:
+            largest = size
+    var step = ridge_step_size(largest, lam, n, saga)
 
-    def fit(t: Int) {imm cd, imm saga, imm wide, imm fw, imm si, imm x, imm y, imm coef, imm iterations, imm norms, imm n, imm d, imm targets, imm max_iter, imm seed, imm alpha, imm tol, imm lam, imm step}:
+    def fit(t: Int) {imm saga, imm wide, imm fw, imm si, imm x, imm y, imm coef, imm iterations, imm n, imm d, imm targets, imm max_iter, imm seed, imm tol, imm lam, imm step}:
         var slots = List[Float32](length=TEAM_SLOTS, fill=Float32(0))
         var team = solo(FP(unsafe_from_address=Int(slots.unsafe_ptr())), 0, 0, 0)
-        var own = si.unsafe_offset(t * (STEP_HEAD + (0 if cd else n)))
-        var at = d * d + 3 * d * t + 2 * d if cd else t * wide
-        if cd:
-            while own.unsafe_load(STEP_DONE) == Int32(0):  # driver-loop: over the parts of one target's sweeps
-                ridge_cd_part(team, fw, own, t, d, norms.unsafe_load(t), alpha, tol, max_iter)
-        else:
-            ridge_sag_team(team, x, y, t, targets, fw.unsafe_offset(at), own, n, d, saga, step, lam, tol, max_iter,
-                           seed, 0, n * max_iter)
+        var own = si.unsafe_offset(t * (STEP_HEAD + n))
+        var at = t * wide
+        ridge_sag_team(team, x, y, t, targets, fw.unsafe_offset(at), own, n, d, saga, step, lam, tol, max_iter, seed, 0,
+                       n * max_iter)
         for k in range(d):  # native data loop (one target's coefficients)
             coef.unsafe_store(t * d + k, fw.unsafe_load(at + k))
         iterations.unsafe_store(t, own.unsafe_load(STEP_EPOCHS))

@@ -1,0 +1,12 @@
+diff --git a/ensemble/nested_start_entry.mojo b/ensemble/nested_start_entry.mojo
+--- a/ensemble/nested_start_entry.mojo
++++ b/ensemble/nested_start_entry.mojo
+@@ -175,7 +175,7 @@
+         elif f[4] == 2.0:
+             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
+         else:
+-            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
++            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))  # SABOTAGE w1350-nested-penalty-l2: both columns
+             keys.append("solver")  # (the default one takes no l1 penalty; None is the library's choice, OWL-QN)
+             values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
+         return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)))

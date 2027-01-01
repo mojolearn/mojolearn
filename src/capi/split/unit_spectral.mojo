@@ -81,7 +81,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         if seam == SEAM_UMAP_SPECTRAL_WHOLE_HOST:
             var embedding = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
             embedding[] = host_spectral_initialize_whole(graph[], split_int(pp, np, 1), split_int(pp, np, 2),
-                                                         seed_at[])
+                                                         seed_at[], split_int(pp, np, 3) != 0)
         else:
             var report = MutPointer[SpectralInitReport, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
             report[] = host_spectral_initialize_report(graph[], split_int(pp, np, 1), seed_at[])
@@ -117,7 +117,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                 var embedding = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
                 embedding[] = spectral_initialize_device_coo(
                     ctx[], split_int(pp, np, 1), split_int(pp, np, 2), rows[].copy(), cols[].copy(), vals[].copy(),
-                    split_int(pp, np, 3), split_int(pp, np, 4), seed_at[],
+                    split_int(pp, np, 3), split_int(pp, np, 4), seed_at[], split_int(pp, np, 5) != 0,
                 )
             else:
                 var report = MutPointer[SpectralInitReport, MutUntrackedOrigin](

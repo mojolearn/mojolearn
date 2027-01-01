@@ -413,6 +413,8 @@ from gbdt.options.catboost_options import (
     check_tree_limits,
     grow_policy_from_name,
     grow_policy_name,
+    grows_leaf_by_leaf,
+    pinned_max_leaves,
     set_leaves_estimation_default,
     simple_leaves_check,
 )
@@ -1349,7 +1351,7 @@ def train(
     # one-hot input stood here)
     # lane gbdt-cpu-rest-4-tail (2026-11-23): the border-count and depth
     # limits, the host column's own body (`check_tree_limits`)
-    check_tree_limits(border_count, max_depth, policy == GROW_LOSSGUIDE)
+    check_tree_limits(border_count, max_depth, grows_leaf_by_leaf(policy))
     _ = child_hessian_threshold(min_child_hessian, policy, score_function)
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite and nonnegative")
@@ -1401,14 +1403,12 @@ def train(
             " under grow_policy=SymmetricTree: the leaf size is tested only"
             " under Depthwise and Lossguide. Use one of them or leave it at 1."
         )
-    if policy != GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != (
-        1 << max_depth
-    ):
+    if policy != GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != pinned_max_leaves(policy, max_depth):
         raise Error(
             "max_leaves option works only with lossguide tree growing:"
             " under grow_policy="
-            + grow_policy_name(policy) + " CatBoost pins it to 1 << depth == "
-            + String(1 << max_depth) + ", got " + String(max_leaves)
+            + grow_policy_name(policy) + " it is the tree's own count, "
+            + String(pinned_max_leaves(policy, max_depth)) + ", got " + String(max_leaves)
         )
     if policy == GROW_LOSSGUIDE and max_leaves > max(65536, n_rows):
         # `CB_ENSURE(MaxLeaves <= 1 << 16, "Maximum leaves count for

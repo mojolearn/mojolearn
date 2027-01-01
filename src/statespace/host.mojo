@@ -9,11 +9,14 @@ column (statespace/device.mojo) runs the same bodies one thread per filter and w
 Module state: none.
 """
 from core.hostptr import i32_ptr
-from statespace.request import KalmanRequest, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, ss_status_raise
+from statespace.request import (
+    KalmanRequest, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, SS_OP_UC_COV, ss_status_raise,
+)
 from statespace.seam_host_run import seam_ss_host_run
 
 
 def ss_run_host(r: KalmanRequest) raises:
     """RUN on the host column; raises the lowest filter's refusal after every filter ran."""
-    seam_ss_host_run(r, r.nb, r.op == SS_OP_UC_FIT or r.op == SS_OP_UC_FORECAST or r.op == SS_OP_UC_PREDICT)
+    seam_ss_host_run(r, r.nb, r.op == SS_OP_UC_FIT or r.op == SS_OP_UC_FORECAST or r.op == SS_OP_UC_PREDICT
+                     or r.op == SS_OP_UC_COV)
     ss_status_raise(i32_ptr(r.out_status), r.nf)

@@ -1,0 +1,11 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1324,6 +1324,7 @@
+                         dims.append(s.d[a])
+                 if s.ndim == 1 or lead > mine:
+                     refs[j] = m.reshaped(m.at[places[j]], dims)
++            refs[1] = m.lifted(places[1])  # SABOTAGE w1341-product-by-the-other-kernel (lane w1341): a shared second operand is repeated to the units, so the product is the batched kernel's one chain
+             var product = program_copy_node(p, k, m.q, refs)
+             rule = RULE_B
+             # THE BITS OF THIS PRODUCT (audit w1333; the module note): a second operand of at most two dimensions is

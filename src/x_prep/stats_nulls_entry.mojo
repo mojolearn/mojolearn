@@ -62,7 +62,7 @@ from x_prep.stats_nulls import (
     SNT_IND, SNT_N, SNT_ONE, SNT_PEARSON, SNT_REL, SNT_WELCH,
 )
 from x_prep.stats_nulls_run import (
-    Law, NullOf, _pvalues, centred, line_sums, merged_with_places, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
+    Law, NullOf, _pvalues, bws_places, centred, line_sums, merged_with_places, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
 )
 from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
 from x_prep.stats_program_lines import LineAnswers, LineProgram, drawn_answers, line_answers, placed_lines
@@ -394,7 +394,8 @@ def _bws_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises
     var ranks = prog.work(2 * d * n)
     prep_program_stage(prog.program, SN_RANK, d * n, pool, pool, n, valid, ranks)
     var alt = q[unsafe_offset=_Q_ALT]
-    var w = NullOf(SNN_BWS if alt == 0 else SNN_BWS_SIGNED, ranks, 0, n, nx, d, 0, 0, 0, 0)
+    var w = NullOf(SNN_BWS if alt == 0 else SNN_BWS_SIGNED, ranks, prog.work(4 * n), n, nx, d, 0, 0, 0, 0)
+    bws_places(prog, w)
     # the observed split of each line's pool, its statistic one line at a time (each has a row of its own)
     var lines = prog.work(2 * d * n)
     var xs = sorted_lines64(prog, x, nx, d)
@@ -627,6 +628,12 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     var popw = _words(prog, popmean)
     var seed = _seed_of(q, "power")
     var pv = prog.alloc(2 * max(points * reps, 1))
+    var room = prog.scratch_size  # (the drawn lines of one size end with its p-values: every size draws in the same scratch words)
+    var most = room
+    var parameters = List[List[D64]]()  # of a program's two laws, read and checked once
+    if program != 0:
+        parameters.append(_law_parameters(a, q, "power", False))
+        parameters.append(_law_parameters(a, q, "power", True))
     for g in range(points):  # driver-loop: over the sample sizes (each a drawing of its own)
         var n = Int(sizes[g])
         var m = Int(sizes[points + g]) if pair else 0
@@ -638,10 +645,13 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
         _ = _pool_size(both, "power")
         if program != 0:
             drawn_answers(LineProgram(program, String("test"), String("mojolearn.stats.power"), n, m), q[unsafe_offset=_Q_DIST],
-                          _law_parameters(a, q, "power", False), _law_parameters(a, q, "power", True), reps, seed, answers)
+                          parameters[0], parameters[1], reps, seed, answers)
             continue
+        prog.scratch_size = room
         simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[unsafe_offset=_Q_ALT], popw,
                         Int(Float64(n) * trim), Int(Float64(m) * trim))
+        most = max(most, prog.scratch_size)
+    prog.scratch_size = most
     if program != 0 and points > 0:  # (an answer is a region the run writes, not one it was given: a large input is not in the arena)
         prep_program_stage(prog.program, SN_PLACE, points * reps, given, points * reps, pv, points * reps, 0)
     var words = List[D64]()

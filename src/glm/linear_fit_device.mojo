@@ -72,7 +72,7 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             elif operation == LF_FACTOR:
                 ols_factor_home(ctx, linear_factor_at(a[unsafe_offset=0])[])
             elif operation == LF_STEPS:
-                ridge_steps_device(ctx, p[unsafe_offset=3], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                ridge_steps_device(ctx, p[unsafe_offset=3], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
                     p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=4], p[unsafe_offset=5], Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]))
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:

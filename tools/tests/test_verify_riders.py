@@ -212,6 +212,58 @@ def test_every_rider_refusal():
              "differ from its owner's")
 
 
+# ---- lane w1352: THE DERIVED RIDERS (tests written apart that repeat one fit)
+
+RIDGE = {"Ridge": {"name": "Ridge", "methods": [
+    {"name": "fit", "op": "FIT"}, {"name": "predict", "op": "PREDICT"}, {"name": "score", "op": "SCORE"},
+    {"name": "transform", "op": "TRANSFORM", "outputs": [{"name": "self", "kind": "self"}]},
+    {"name": "partial_fit", "op": "PARTIAL_FIT"}]}}
+
+
+def test_tests_that_repeat_a_fit_ride_on_it_and_pass_the_riders_proof():
+    lanes = [_est("state"), _est("p", PREDICT, note="one"), _est("s", SCORE, expect=[{"values": [1.0], "atol": 0.0}]),
+             _est("other", PREDICT, construct=[{"param": "alpha", "kind": "float", "value": 2.0}])]
+    assert T.derive_riders(lanes, RIDGE) == 2
+    # the owner is the test that digests its fitted state (it has no call to ride with); another construction is
+    # another fit and rides on nothing
+    assert [l.get("fit_of", "") for l in lanes] == ["", "state", "state", ""]
+    assert [bool(l.get("derived_rider")) for l in lanes] == [False, True, True, False]
+    T.check_riders(lanes)
+    # with no such test the first is the owner; a second run derives nothing more
+    lanes = [_est("p", PREDICT), _est("s", SCORE)]
+    assert T.derive_riders(lanes, RIDGE) == 1 and lanes[1]["fit_of"] == "p" and "fit_of" not in lanes[0]
+    assert T.derive_riders(lanes, RIDGE) == 0
+    T.check_riders(lanes)
+    # a written owner stays the owner of the tests derived beside its written riders
+    lanes = [_est("a", PREDICT), _est("o", PREDICT), _est("r", SCORE, fit_of="o")]
+    assert T.derive_riders(lanes, RIDGE) == 1 and lanes[0]["fit_of"] == "o"
+    T.check_riders(lanes)
+
+
+def test_what_is_never_derived():
+    def none(lanes, by_class=RIDGE):
+        assert T.derive_riders(lanes, by_class) == 0, [l["name"] for l in lanes]
+        assert not any(l.get("derived_rider") for l in lanes)
+    # a call that changes the fitted state, or answers it, or is not of the reading methods; a class of no known row
+    none([_est("p", PREDICT), _est("f", {"method": "partial_fit", "input": "xy"})])
+    none([_est("p", PREDICT), _est("t", {"method": "transform", "input": "x"})])
+    none([_est("p", PREDICT), _est("g", {"method": "get_booster", "input": "none"})])
+    none([_est("p", PREDICT), _est("s", SCORE)], {})
+    # any word beyond the plain form, on either test; a test another names as its twin; a class's own form; a test
+    # that fits by no fit method; two tests with no call (neither can ride)
+    for word, value in (("calls", [{"method": "fit"}]), ("fit_output", {"method": "fit_transform"}), ("resident", True),
+                        ("expect_refusal", "ValueError: no"), ("params", ["alpha"]), ("batch", True), ("quick", True),
+                        ("cpu_rerun", {"values": [], "call": -1}), ("before_fit", True), ("files", [{"name": "f"}])):
+        none([_est("p", PREDICT), _est("s", SCORE, **{word: value})])
+    none([_est("p", PREDICT), _est("s", SCORE), _est("t", SCORE, same_as="s"), _est("u", SCORE, same_as="p")])
+    own = _est("Ridge", SCORE)
+    own["own"] = "Ridge"
+    none([_est("p", PREDICT), own])
+    none([_est("p", PREDICT, fit_method=""), _est("s", SCORE, fit_method="")])
+    none([_est("a"), _est("b")])
+    none([_fn("f", None), _fn("g", None)])
+
+
 # ---- lane w520-d2a: a MULTI-CALL owner (sized or generated arrays in its calls) carries riders too
 
 X64 = {"key": "X", "dtype": "F32", "shape": [64, 4], "gen": "hash"}

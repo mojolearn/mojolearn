@@ -710,7 +710,7 @@ class LogisticRegression(_SavedEstimator):
     intercept_scaling: Float
     class_weight: Literal["balanced"] | Mapping[Any, Any] | None
     random_state: Int | Estimator | None
-    solver: Literal["lbfgs", "saga", "liblinear"]
+    solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"]
     max_iter: Int
     verbose: Int
     warm_start: bool
@@ -720,7 +720,7 @@ class LogisticRegression(_SavedEstimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, penalty: Literal["l1", "l2", "elasticnet", "deprecated"] | None = ..., *, C: Float = ..., l1_ratio: Float | None = ..., dual: bool = ..., tol: Float = ..., fit_intercept: bool = ..., intercept_scaling: Float = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., random_state: Int | Estimator | None = ..., solver: Literal["lbfgs", "saga", "liblinear"] = ..., max_iter: Int = ..., verbose: Int = ..., warm_start: bool = ..., n_jobs: Int | None = ..., linesearch_max_iter: Int = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, penalty: Literal["l1", "l2", "elasticnet", "deprecated"] | None = ..., *, C: Float = ..., l1_ratio: Float | None = ..., dual: bool = ..., tol: Float = ..., fit_intercept: bool = ..., intercept_scaling: Float = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., random_state: Int | Estimator | None = ..., solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"] = ..., max_iter: Int = ..., verbose: Int = ..., warm_start: bool = ..., n_jobs: Int | None = ..., linesearch_max_iter: Int = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def sparsify(self) -> Self:
@@ -770,7 +770,7 @@ class LogisticRegressionCV(_SavedEstimator):
     dual: bool
     penalty: Literal["deprecated", "l2", "l1", "elasticnet"]
     scoring: Literal["warn", "accuracy", "r2", "neg_mean_squared_error", "neg_mean_absolute_error", "neg_root_mean_squared_error", "neg_mean_squared_log_error", "neg_root_mean_squared_log_error", "neg_mean_absolute_percentage_error", "neg_median_absolute_error", "explained_variance", "neg_max_error", "neg_mean_poisson_deviance", "neg_mean_gamma_deviance", "d2_absolute_error_score", "balanced_accuracy", "matthews_corrcoef", "precision", "precision_micro", "precision_macro", "precision_weighted", "recall", "recall_micro", "recall_macro", "recall_weighted", "f1", "f1_micro", "f1_macro", "f1_weighted", "jaccard", "jaccard_micro", "jaccard_macro", "jaccard_weighted", "neg_log_loss", "neg_brier_score", "d2_log_loss_score", "d2_brier_score", "roc_auc", "roc_auc_ovr", "roc_auc_ovo", "roc_auc_ovr_weighted", "roc_auc_ovo_weighted", "average_precision", "top_k_accuracy", "positive_likelihood_ratio", "neg_negative_likelihood_ratio", "normalized_mutual_info_score", "adjusted_mutual_info_score", "rand_score", "adjusted_rand_score", "mutual_info_score", "homogeneity_score", "completeness_score", "v_measure_score", "fowlkes_mallows_score"] | None
-    solver: Literal["lbfgs", "saga", "liblinear"]
+    solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"]
     tol: Float
     max_iter: Int
     class_weight: Literal["balanced"] | Mapping[Any, Any] | None
@@ -778,11 +778,11 @@ class LogisticRegressionCV(_SavedEstimator):
     verbose: Int
     refit: bool
     intercept_scaling: Float
-    random_state: Int | None
+    random_state: Int | Estimator | None
     use_legacy_attributes: Literal["warn"] | bool
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, *, Cs: Int | ArrayLike = ..., l1_ratios: Literal["warn"] | ArrayLike | None = ..., fit_intercept: bool = ..., cv: Int | Estimator | None = ..., dual: bool = ..., penalty: Literal["deprecated", "l2", "l1", "elasticnet"] = ..., scoring: Literal["warn", "accuracy", "r2", "neg_mean_squared_error", "neg_mean_absolute_error", "neg_root_mean_squared_error", "neg_mean_squared_log_error", "neg_root_mean_squared_log_error", "neg_mean_absolute_percentage_error", "neg_median_absolute_error", "explained_variance", "neg_max_error", "neg_mean_poisson_deviance", "neg_mean_gamma_deviance", "d2_absolute_error_score", "balanced_accuracy", "matthews_corrcoef", "precision", "precision_micro", "precision_macro", "precision_weighted", "recall", "recall_micro", "recall_macro", "recall_weighted", "f1", "f1_micro", "f1_macro", "f1_weighted", "jaccard", "jaccard_micro", "jaccard_macro", "jaccard_weighted", "neg_log_loss", "neg_brier_score", "d2_log_loss_score", "d2_brier_score", "roc_auc", "roc_auc_ovr", "roc_auc_ovo", "roc_auc_ovr_weighted", "roc_auc_ovo_weighted", "average_precision", "top_k_accuracy", "positive_likelihood_ratio", "neg_negative_likelihood_ratio", "normalized_mutual_info_score", "adjusted_mutual_info_score", "rand_score", "adjusted_rand_score", "mutual_info_score", "homogeneity_score", "completeness_score", "v_measure_score", "fowlkes_mallows_score"] | None = ..., solver: Literal["lbfgs", "saga", "liblinear"] = ..., tol: Float = ..., max_iter: Int = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., verbose: Int = ..., refit: bool = ..., intercept_scaling: Float = ..., random_state: Int | None = ..., use_legacy_attributes: Literal["warn"] | bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, *, Cs: Int | ArrayLike = ..., l1_ratios: Literal["warn"] | ArrayLike | None = ..., fit_intercept: bool = ..., cv: Int | Estimator | None = ..., dual: bool = ..., penalty: Literal["deprecated", "l2", "l1", "elasticnet"] = ..., scoring: Literal["warn", "accuracy", "r2", "neg_mean_squared_error", "neg_mean_absolute_error", "neg_root_mean_squared_error", "neg_mean_squared_log_error", "neg_root_mean_squared_log_error", "neg_mean_absolute_percentage_error", "neg_median_absolute_error", "explained_variance", "neg_max_error", "neg_mean_poisson_deviance", "neg_mean_gamma_deviance", "d2_absolute_error_score", "balanced_accuracy", "matthews_corrcoef", "precision", "precision_micro", "precision_macro", "precision_weighted", "recall", "recall_micro", "recall_macro", "recall_weighted", "f1", "f1_micro", "f1_macro", "f1_weighted", "jaccard", "jaccard_micro", "jaccard_macro", "jaccard_weighted", "neg_log_loss", "neg_brier_score", "d2_log_loss_score", "d2_brier_score", "roc_auc", "roc_auc_ovr", "roc_auc_ovo", "roc_auc_ovr_weighted", "roc_auc_ovo_weighted", "average_precision", "top_k_accuracy", "positive_likelihood_ratio", "neg_negative_likelihood_ratio", "normalized_mutual_info_score", "adjusted_mutual_info_score", "rand_score", "adjusted_rand_score", "mutual_info_score", "homogeneity_score", "completeness_score", "v_measure_score", "fowlkes_mallows_score"] | None = ..., solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"] = ..., tol: Float = ..., max_iter: Int = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., verbose: Int = ..., refit: bool = ..., intercept_scaling: Float = ..., random_state: Int | Estimator | None = ..., use_legacy_attributes: Literal["warn"] | bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def decision_function(self, X: ArrayLike) -> NDArray:
@@ -1408,13 +1408,13 @@ class Ridge(_SavedEstimator):
     copy_X: bool
     max_iter: Int | None
     tol: Float
-    solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg"]
+    solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"]
     positive: bool
     random_state: Int | Estimator | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, alpha: Float = ..., *, fit_intercept: bool = ..., copy_X: bool = ..., max_iter: Int | None = ..., tol: Float = ..., solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg"] = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, alpha: Float = ..., *, fit_intercept: bool = ..., copy_X: bool = ..., max_iter: Int | None = ..., tol: Float = ..., solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"] = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike) -> NDArray:
@@ -1430,9 +1430,9 @@ class Ridge(_SavedEstimator):
     intercept_: NDArray
     """The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False."""
     solver_: str
-    """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."""
+    """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."""
     n_iter_: NDArray | None
-    """The iterations of each target with solver='lsqr', shape (n_targets,); None for the other solvers, as in scikit-learn."""
+    """The iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (n_targets,); None for the other solvers, as in scikit-learn."""
     n_features_in_: int
     """The number of features seen in `fit`."""
     input_copied_: int
@@ -1483,12 +1483,12 @@ class RidgeClassifier(_SavedEstimator):
     max_iter: Int | None
     tol: Float
     class_weight: Literal["balanced"] | Mapping[Any, Any] | None
-    solver: Literal["auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg"]
+    solver: Literal["auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg", "sag", "saga"]
     positive: bool
-    random_state: Int | None
+    random_state: Int | Estimator | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, alpha: Float = ..., *, fit_intercept: bool = ..., copy_X: bool = ..., max_iter: Int | None = ..., tol: Float = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., solver: Literal["auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg"] = ..., positive: bool = ..., random_state: Int | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, alpha: Float = ..., *, fit_intercept: bool = ..., copy_X: bool = ..., max_iter: Int | None = ..., tol: Float = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., solver: Literal["auto", "cholesky", "lbfgs", "svd", "lsqr", "sparse_cg", "sag", "saga"] = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def decision_function(self, X: ArrayLike) -> NDArray:
@@ -1510,9 +1510,9 @@ class RidgeClassifier(_SavedEstimator):
     n_features_in_: int
     """The number of features seen in `fit`."""
     n_iter_: NDArray | None
-    """The iterations of each class with solver='lsqr', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn."""
+    """The iterations of each class with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (1,) for two classes and (n_classes,) for more; None for the other solvers, as in scikit-learn."""
     solver_: str
-    """The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."""
+    """The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."""
 
 class RidgeClassifierCV(_SavedEstimator):
     """Ridge classifier with built-in cross-validation."""
@@ -1822,5 +1822,5 @@ def orthogonal_mp(X: ArrayLike, y: ArrayLike, *, n_nonzero_coefs: Int | None = .
 def orthogonal_mp_gram(Gram: ArrayLike, Xy: ArrayLike, *, n_nonzero_coefs: Int | None = ..., tol: Float | None = ..., norms_squared: ArrayLike | None = ..., copy_Gram: bool = ..., copy_Xy: bool = ..., return_path: bool = ..., return_n_iter: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | Varies:
     """Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given."""
 
-def ridge_regression(X: ArrayLike, y: ArrayLike, alpha: Float, *, sample_weight: ArrayLike | None = ..., solver: Literal["auto", "svd", "cholesky", "lsqr", "sparse_cg", "lbfgs"] = ..., max_iter: Int | None = ..., tol: Float = ..., verbose: Int = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., return_n_iter: bool = ..., return_intercept: bool = ..., check_input: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
+def ridge_regression(X: ArrayLike, y: ArrayLike, alpha: Float, *, sample_weight: ArrayLike | None = ..., solver: Literal["auto", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "lbfgs"] = ..., max_iter: Int | None = ..., tol: Float = ..., verbose: Int = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., return_n_iter: bool = ..., return_intercept: bool = ..., check_input: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight)."""

@@ -13,12 +13,13 @@ one copy of the rule. The C library's export keeps its NULL check and the thread
                                 <why>" lines, op None (dtype NONE) for a value. The warnings a refused function gave
                                 before its refusal (its "@notice" lines, core/refusal_fields.mojo) are the RESULT's
                                 notices, as any other RESULT's (core/result_array.mojo `result_notices_append`), and in
-                                neither "message" nor "text". And WHAT THE REFUSAL IS, six TEXT rank-0 fields, each
+                                neither "message" nor "text". And WHAT THE REFUSAL IS, nine TEXT rank-0 fields, each
                                 there on every refusal ("" where it states none): "error" the stable identifier,
-                                "operation", "argument", "reason", "supported", "see" (core/error_identifiers.mojo);
+                                "operation", "argument", "reason", "supported", "see", and the alternatives: "given",
+                                "nearest", "instead" (core/error_identifiers.mojo);
                                 one a field line of the text gives stands as given.
   refusal_result_fields(text, operation, names)   the same where the caller knows what was called and its arguments
-  notice_result_fields(text, operation)           the six fields alone, of a warning's text
+  notice_result_fields(text, operation)           those nine fields alone, of a warning's text
 
 Refusal path only: once per read of a refusal; nothing here runs on a call that succeeds.
 """
@@ -45,7 +46,7 @@ def _identity_field(mut fields: List[ResultArray], text: String, var name: Strin
 
 
 def notice_result_fields(text: String, operation: String) -> List[ResultArray]:
-    """The six identity fields of a WARNING's text (core/error_identifiers.mojo `notice_identity`), in a refusal's order.
+    """The nine identity fields of a WARNING's text (core/error_identifiers.mojo `notice_identity`), in a refusal's order.
     Once per warning a caller asks about."""
     var identity = notice_identity(text, operation)
     var fields = List[ResultArray]()
@@ -55,6 +56,9 @@ def notice_result_fields(text: String, operation: String) -> List[ResultArray]:
     fields.append(refusal_text_field(String("reason"), identity.reason))
     fields.append(refusal_text_field(String("supported"), identity.supported))
     fields.append(refusal_text_field(String("see"), identity.see))
+    fields.append(refusal_text_field(String("given"), identity.given))  # (the last three are "" of a warning: it refuses nothing)
+    fields.append(refusal_text_field(String("nearest"), identity.nearest))
+    fields.append(refusal_text_field(String("instead"), identity.instead))
     return fields^
 
 
@@ -90,6 +94,9 @@ def refusal_result_fields(text: String, operation: String, names: List[String]) 
     _identity_field(fields, text, String("reason"), identity.reason)
     _identity_field(fields, text, String("supported"), identity.supported)
     _identity_field(fields, text, String("see"), identity.see)
+    _identity_field(fields, text, String("given"), identity.given)
+    _identity_field(fields, text, String("nearest"), identity.nearest)
+    _identity_field(fields, text, String("instead"), identity.instead)
     var notices = List[String]()
     var categories = List[Int]()
     var nesting = ResultNesting()

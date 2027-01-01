@@ -46,6 +46,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   hard activations is that of the side the point is on, at the kink itself too (it was an infinity at exactly 0). `Session.hvp` through
   `pow` of two tensors answers 0, not NaN, where its guard holds at a base of 0. `vmap_report` gains `"same_bits"`: whether each unit of
   a mapped operation has the bits of the unmapped program on that unit, for this program's shapes and this count of units.
+- **`Program.vmap` without `axis_size`** reads the count of units from the arrays of each run, as `jax.vmap` does; one Program runs on
+  any count. Every method of `integrate.solve_ivp`, `optimize.minimize` (with shared `constraints` too) and `optimize.root` but `'lm'` is
+  one call when mapped. A convolution with mapped kernels, the pools with options, the adaptive pools and the pools over one and three
+  axes, `layer_norm` and `rms_norm` with mapped weights, and `cross_entropy` with `ignore_index` (its default) or class weights are
+  batched in one launch. A call that is given a batch of problems already is written once a unit when its program is mapped.
 
 ### Optimal transport
 
@@ -148,17 +153,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
   `solver='liblinear'` and the l2 penalty. They take `solver='sag'`, and `solver='saga'` now runs SAGA, where it ran L-BFGS or OWL-QN: one
   row after another in an order drawn from `random_state`, so it is slower than those on a GPU and its answers change within `tol`.
+  Both stop, as in scikit-learn, by the change of the coefficients alone, and a fit that reaches `max_iter` gives its warning.
+  `LogisticRegression(solver=None)` leaves the choice to the library, for every penalty: L-BFGS, or OWL-QN for an l1 part. A parsnip
+  `logistic_reg(mixture = )` and a `LogisticRegressionPropensityModel(penalty='l1')` are fitted so.
 - **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
   `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
 - **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
 - **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
-- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'`, of one output or several.
+- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'`, for a `y` of several outputs too.
 - **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
-  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes cuML's `solver='cd'`, and `devices`
-  beside every solver.
+  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes `devices` beside every solver.
 - **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
-  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+  the rest), with its keywords in `metric_params`.
 - **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
   `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
 - **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
@@ -171,7 +178,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegressionCV`** fits `'newton-cg'`, `'newton-cholesky'`, `'sag'` and `'saga'` on each fold's training rows alone.
 - **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
 - **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
-- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
+- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation; `enforce_stationarity=False` and
+  `enforce_invertibility=False`, a fit of any autoregressive or moving-average terms, explosive ones too; and
+  `concentrate_scale=True`, a search without `sigma2`.
+- **`GradientBoosting(grow_policy='Region')`** grows CatBoost's trees of one path: each split is of one of the two leaves
+  the last split made. It runs on the CPU as on a GPU.
+- **`UMAP(init='tswspectral')`** computes the spectral start as umap-learn's: LOBPCG warmed by a truncated singular value
+  decomposition.
+- **`UMAP(init='recursive')`** starts from ever coarser graphs made by label propagation, each laid out from the one above
+  it, with umap-learn's `recursive_coarsening_ratio`, `coarse_layout_weights` and `coarsen_on_layout_weights`.
+- **`GradientBoosting(score_function='SolarL2')`**, `'LOOL2'` and `'SatL2'` score the losses of query groups too.
+- **`DBSCAN(prediction_data=True)`** predicts under every metric of `pairwise_distances`.
+- **`UnobservedComponents.fit`** takes statsmodels' `cov_type` (`'opg'`, `'oim'`, `'approx'`, `'robust'`, `'robust_approx'`): the covariance
+  of the parameters in `cov_params_default` and their standard errors in `bse`.
 - **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
   Its neighbor graph is measured by `metric='hamming'`, `'jaccard'`, `'dice'`, `'rogerstanimoto'`, `'sokalmichener'`, `'russellrao'`,
   `'sokalsneath'`, `'yule'`, `'seuclidean'` and `'mahalanobis'` too (`metric_kwds` holds `'sigma'` or `'vinv'`).
@@ -255,12 +274,21 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`catalog.installed`** says which build is installed and whether its catalog is of the same build, and **`catalog.portability`** which
   saved models, programs and checkpoints move between languages, devices, vendors and versions.
 - The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
+- **`describe` says what a call must satisfy as data**: a number's range, an array's rank and the types it is converted from, the axes that
+  must have one length, and, argument by argument, whether it has a derivative, of which order, or why not. `search` filters by what an
+  operation takes and answers (`facets='takes_program,answers_array'`).
+- **`catalog.validate`** judges a plan of several operations, given as JSON with the inputs' shapes, before it is written: which step does not
+  fit, and what would. **`catalog.solvers`**, also the command `solvers`, ranks the optimizers that fit a problem with the properties you name,
+  and says why each other one does not.
+- **`Program.inspect(explain=True)`** says of each operation where it runs, the shape and bytes of its value, what it reads back to the host
+  and which optimization rewrites it, and the most memory the values hold at one time. The problems of `Program.validate` name alternatives.
 
 ### Errors and positions
 
 - **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
   operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
-  have them too: a fit that stopped early says `NOT_CONVERGED`.
+  have them too: a fit that stopped early says `NOT_CONVERGED`. An error also says the value given, the accepted word nearest to it
+  (`gpu` for `'gpuu'`) and the operation to call instead, where there is one: `given`, `nearest` and `instead`.
 - **SciPy's own error classes keep their names**: `stats.sampling.UNURANError` (a density no sampler can be made of),
   `odr.OdrError` (`restart` before `run`) and `stats.FitError`, which had reached its caller as a `ValueError`.
 - In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and

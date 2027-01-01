@@ -94,8 +94,9 @@ from spectral.impl.sparse.solver.lanczos_types import (
     LanczosSolverConfig,
     LanczosStatus,
     SPECTRAL_SOLVER_AMG,
-    SPECTRAL_SOLVER_LOBPCG,
     SPECTRAL_SOLVER_RAW,
+    SPECTRAL_SOLVER_TSVD,
+    spectral_solver_is_block,
 )
 from spectral.impl.sparse.solver.detail.lobpcg_device import lobpcg_eigenpairs_device
 from spectral.lobpcg import lobpcg_direct
@@ -629,7 +630,7 @@ def compute_eigenpairs_status_device(
     # `host_null_lock`): a graph with several components has its null space locked; normalized: D^(1/2) 1_C
     # (`diagonal`), plain: 1_C. A connected graph locks nothing.
     var lock_mode = LANCZOS_LOCK_NORMALIZED if params.norm_laplacian else LANCZOS_LOCK_PLAIN
-    var block = params.solver == SPECTRAL_SOLVER_LOBPCG or params.solver == SPECTRAL_SOLVER_AMG
+    var block = spectral_solver_is_block(params.solver)
     var direct = k >= 1 and (k == n_samples - 1 or (block and lobpcg_direct(n_samples, k)))
     if block and not direct:
         vecs_on_device = True  # LOBPCG leaves its vectors on the device, traced or not
@@ -644,7 +645,8 @@ def compute_eigenpairs_status_device(
     elif block:
         # lane w709: eigen_solver='lobpcg' and 'amg' (spectral/lobpcg.mojo; the host column: spectral/host/spectral_oracle.mojo)
         status = lobpcg_eigenpairs_device(ctx, laplacian, k, params.tolerance, params.seed, params.norm_laplacian,
-            diagonal, eigenvalues, d_vecs, multigrid=params.solver == SPECTRAL_SOLVER_AMG)
+            diagonal, eigenvalues, d_vecs, multigrid=params.solver == SPECTRAL_SOLVER_AMG,
+            truncated_svd=params.solver == SPECTRAL_SOLVER_TSVD)
         if trace.enabled:
             trace.record_list_f32("spectral.ritz", eigenvalues)
             trace.record_device[DType.float32](ctx, "spectral.ritz.vectors", d_vecs, k * n_samples)

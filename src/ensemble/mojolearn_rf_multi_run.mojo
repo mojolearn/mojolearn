@@ -198,8 +198,8 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
             use_w = False
     var forest: RandomForestMetaData[DT, CLT]
     var planes = n_outputs * stride
-    # class_weight='balanced_subsample' with a bootstrap: each tree's own draws weighed by the product of its outputs' class
-    # weights, multiplied to sum to its number of draws (ensemble/tree_class_weight.mojo), as in the one-output fit
+    # class_weight='balanced_subsample' weighs each tree's own draws, as the single-output fit's: the weighted objective
+    # with a bootstrap, a tree's total weight its number of draws (ensemble/tree_class_weight.mojo SEVERAL OUTPUTS)
     var tree_balanced = params.tree_balanced and rf_params.bootstrap
     if tree_balanced or (use_w and not rf_params.bootstrap):
         var weighed_rows = n_fit

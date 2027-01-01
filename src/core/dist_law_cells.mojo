@@ -126,6 +126,8 @@ comptime DLC_NO_MASS = 126
 #: arrays lie on the device; core/censored_rows.mojo does the same over host memory)
 comptime DLC_ROW = 127
 comptime DLC_BREAKS = 128
+#: each probability for the quantile of its smaller tail alone (`DLC_PICK` reads the one that was asked)
+comptime DLC_SIDES = 129
 #: how a value becomes a row: known; known to lie below it; above it; above, or below, it where its flag is set, else known; the
 #: value and the other array's are the two ends; a row already. The last: a count as the int64 it is
 comptime ROW_KNOWN = 0
@@ -249,7 +251,7 @@ def law_cell_known(cell: Int) -> Bool:
         return op == DLO_AFFINE or op == DLO_TRUNC or op == DLO_ORDER or op == DLO_RECIP
     if cell > DLC_FORTH and cell <= DLC_FORTH + DLO_POWER:
         return cell != DLC_FORTH + DLO_ORDER and cell != DLC_FORTH + DLO_TRUNC_FAR
-    return cell >= DLC_BETWEEN and cell < DLC_COUNT and (cell <= DLC_BREAKS or cell >= DLC_CORNER)
+    return cell >= DLC_BETWEEN and cell < DLC_COUNT
 
 
 # ================================================================ small shared pieces
@@ -1515,5 +1517,14 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         _row(i, a, w)
     elif CELL == DLC_BREAKS:
         _breaks(i, a, w)
+    elif CELL == DLC_SIDES:
+        # i0 the lower tail, i1 the upper one: i2 the lower one where it is the smaller, i3 the upper one where that is, else NaN
+        # (a base's quantile of NaN is NaN at once, so an element costs one inversion and not two)
+        var p = w[unsafe_offset=a.i0 + i]
+        var q = w[unsafe_offset=a.i1 + i]
+        var known = not disnan(p) and not disnan(q)
+        var lower = dle(p, q)
+        w[unsafe_offset=a.i2 + i] = p if known and lower else D64_NAN
+        w[unsafe_offset=a.i3 + i] = q if known and not lower else D64_NAN
     else:
         _corner[CELL - DLC_CORNER](i, a, w)

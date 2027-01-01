@@ -497,7 +497,7 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         labels = ids^
     else:
         labels = y_kept^  # the kept rows' original indices (the gather read `ids` above)
-    # class_weight='balanced_subsample' with a bootstrap: a tree's total weight is its number of draws
+    # class_weight='balanced_subsample', as in the single-output fit below
     var tree_balanced = params.tree_balanced and p.bootstrap
     var mwl: Float32
     if tree_balanced:

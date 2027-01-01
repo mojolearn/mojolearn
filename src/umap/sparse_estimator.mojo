@@ -16,6 +16,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from neighbors.seam_knn import seam_knn_self_search_slot, seam_knn_self_search_slot_metric  # the nbr stack's entry
 from umap.sparse_graph import (
     SparseFuzzySimplicialGraph,
+    UgDeviceCsr,
+    _ug_csr_up,
     categorical_intersection,
     categorical_intersection_there,
     general_intersection,
@@ -27,6 +29,8 @@ from umap.sparse_graph import (
 from umap.disconnection import umap_mark_isolated
 from umap.output_metric_device import om_layout_device
 from umap.output_metric_words import OM_EUCLIDEAN
+from umap.recursive_cells import REC_FLOOR, REC_SUMS
+from umap.recursive_device import rec_coarsen_device, rec_expand_device
 from umap.sparse_optimizer import optimize_sparse_layout, umap_layout_scalar_checks
 from umap.target_places import UMAP_TARGET_STRING, umap_target_placed, umap_target_places
 from umap.target_places_device import umap_target_places_device  # lane w1144: `_supervise_graph_there`
@@ -35,7 +39,9 @@ from umap.text_target_device import text_intersection
 from umap.optimizer_identical_device import umap_positive_coo_device
 from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
 from umap.pair_metrics_device import umap_pair_knn_device
-from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
+from umap.params import (
+    UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_COMPONENTS, UMAP_SPECTRAL_SVD, umap_layout_epochs,
+)
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
@@ -280,7 +286,7 @@ def _graph_knn_device_body(
 
 def sparse_spectral_initialize(
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph,
-    n_components: Int, seed: UInt64,
+    n_components: Int, seed: UInt64, truncated_svd: Bool = False,
 ) raises -> List[Float32]:
     """Feed the exact dense adapter's positive row-major COO to its solver.
     The graph's validation and the COO run on the device and the COO stays
@@ -288,7 +294,8 @@ def sparse_spectral_initialize(
 
     THE DEFAULT START (UMAP_SPECTRAL_WHOLE; lane umap-optin-1, 2026-11-28:
     the 0f0842675b body again): one eigen solve of the whole graph
-    (`spectral_initialize_device_coo`), no connected-component test."""
+    (`spectral_initialize_device_coo`), no connected-component test.
+    `truncated_svd`: UMAP_SPECTRAL_SVD's solver over the same graph."""
     var coo = umap_positive_coo_device(
         ctx, graph.offsets, graph.indices, graph.values, graph.n_samples
     )
@@ -297,7 +304,7 @@ def sparse_spectral_initialize(
     # copy): moving fields out of coo is refused (box-run-2 compile fix)
     var res = spectral_initialize_device_coo(
         ctx, graph.n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
-        n_components, graph.n_neighbors, seed,
+        n_components, graph.n_neighbors, seed, truncated_svd,
     )
     _ = coo^
     return res^
@@ -505,6 +512,63 @@ def umap_fit_graph(
     return len(graph.indices)
 
 
+def _layout_from(
+    ctx: DeviceContext, initial: List[Float32], graph: SparseFuzzySimplicialGraph, params: UMAPParams, a: Float32,
+    b: Float32, there: Int,
+) raises -> List[Float32]:
+    """The fit's optimizer over a graph from `initial`: the fit's own layout, and each level's of the recursive start.
+    `there`: UMAPParams.answer_there, 0 for a level."""
+    var n = graph.n_samples
+    var epochs = umap_layout_epochs(params.n_epochs, n, False)
+    if params.output.code != OM_EUCLIDEAN:
+        # a non-euclidean output metric (umap/output_metric_device.mojo): one compare a layout for every other
+        umap_layout_scalar_checks(len(initial), n, n, params.n_components, epochs, params.learning_rate,
+                                  params.negative_sample_rate, params.repulsion_strength, a, b)
+        return om_layout_device(
+            ctx, initial, graph.offsets, graph.indices, graph.values, n, params.n_components, epochs,
+            params.learning_rate, params.negative_sample_rate, params.repulsion_strength, a, b,
+            params.random_seed, params.output, there,
+        )
+    return optimize_sparse_layout(
+        ctx, initial, graph, n, params.n_components, epochs,
+        initial_learning_rate=params.learning_rate,
+        negative_sample_rate=params.negative_sample_rate,
+        repulsion_strength=params.repulsion_strength,
+        a=a, b=b,
+        seed=params.random_seed, there=there,
+    )
+
+
+def _recursive_start(ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, params: UMAPParams) raises -> List[Float32]:
+    """`init="recursive"` (umap/recursive_cells.mojo): the levels up, the coarsest one's spectral start, then down again,
+    each level laid out by the fit's own optimizer and handed to the rows below. Only a fit that asked comes here."""
+    var least = 2 * params.n_components + 4  # (the spectral start's own fewest rows)
+    var graphs = List[SparseFuzzySimplicialGraph]()
+    var parts = List[DeviceBuffer[DType.int32]]()
+    var csr = _ug_csr_up(ctx, graph)
+    var n = graph.n_samples
+    while len(graphs) == 0 or n > REC_FLOOR:  # driver-loop: over the levels, each of fewer rows
+        var made = rec_coarsen_device(ctx, csr, n, len(graphs), params.recursive, params.random_seed, least)
+        if made.parts == 0:
+            break
+        graphs.append(made.graph(ctx, params.n_neighbors))
+        parts.append(made.part.copy())
+        # (every launch that read the last level's buffers has been waited for)
+        csr = UgDeviceCsr(made.off.copy(), made.col.copy(),
+                          made.sums.copy() if (params.recursive & REC_SUMS) != 0 else made.layout.copy(), made.nnz)
+        n = made.parts
+    _ = csr^
+    if len(graphs) == 0:
+        return sparse_spectral_initialize(ctx, graph, params.n_components, params.random_seed)
+    var ab = params.curve()
+    var start = sparse_spectral_initialize(ctx, graphs[len(graphs) - 1], params.n_components, params.random_seed)
+    for k in range(len(graphs) - 1, -1, -1):  # driver-loop: over the levels
+        var laid = _layout_from(ctx, start, graphs[k], params, ab[0], ab[1], 0)
+        var below = graphs[k - 1].n_samples if k > 0 else graph.n_samples
+        start = rec_expand_device(ctx, laid, parts[k], below, params.n_components, params.random_seed)
+    return start^
+
+
 @always_inline
 def _sparse_fit_initial(
     ctx: DeviceContext,
@@ -519,7 +583,7 @@ def _sparse_fit_initial(
     starts from the same call."""
     if len(initial_given) > 0:
         return initial_given.copy()
-    if params.spectral_components != UMAP_SPECTRAL_WHOLE:
+    if params.spectral_components == UMAP_SPECTRAL_COMPONENTS:
         # THE OPT-IN START (`init="multi_component"`, lane umap-optin-1): the
         # component test and the per-component layout, and its two notice
         # words for the caller's warning. Only a fit that asked pays for it.
@@ -530,10 +594,13 @@ def _sparse_fit_initial(
         var initial = List[Float32]()
         swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
         return initial^
+    if params.recursive != 0:
+        return _recursive_start(ctx, graph, params)
     # THE DEFAULT START: the released whole-graph route (the 0f0842675b
-    # call; one typed-word compare above is all the option costs it)
+    # call; two typed-word compares above are all the options cost it)
     return sparse_spectral_initialize(
-        ctx, graph.copy(), params.n_components, params.random_seed
+        ctx, graph.copy(), params.n_components, params.random_seed,
+        params.spectral_components == UMAP_SPECTRAL_SVD,
     )
 
 
@@ -559,27 +626,9 @@ def _sparse_fit_layout(
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, fit_out)
     var initial = _sparse_fit_initial(ctx, graph, params, initial_given, fit_out)
-    var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
-    if params.output.code != OM_EUCLIDEAN:
-        # a non-euclidean output metric (umap/output_metric_device.mojo): one compare a fit for every other
-        umap_layout_scalar_checks(len(initial), graph.n_samples, n_samples, params.n_components, epochs,
-                                  params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
-                                  ab[0], ab[1])
-        return om_layout_device(
-            ctx, initial, graph.offsets, graph.indices, graph.values, n_samples, params.n_components, epochs,
-            params.learning_rate, params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1],
-            params.random_seed, params.output, params.answer_there,
-        )
-    return optimize_sparse_layout(
-        ctx, initial^, graph, n_samples, params.n_components, epochs,
-        initial_learning_rate=params.learning_rate,
-        negative_sample_rate=params.negative_sample_rate,
-        repulsion_strength=params.repulsion_strength,
-        a=ab[0], b=ab[1],
-        seed=params.random_seed, there=params.answer_there,
-    )
+    return _layout_from(ctx, initial, graph, params, ab[0], ab[1], params.answer_there)
 
 
 def sparse_fit_transform(

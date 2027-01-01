@@ -23,7 +23,7 @@ from spectral.impl.preprocessing.detail.spectral_embedding import (
 )
 from spectral.impl.spectral_predict_common import SpectralPredictionState
 from spectral.impl.sparse.linalg.detail.laplacian import _refuse_out_of_range_at
-from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
+from spectral.impl.sparse.solver.lanczos_types import LanczosStatus, SPECTRAL_SOLVER_TSVD
 from spectral.checks.device_io import download_i32
 from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
@@ -898,6 +898,7 @@ def spectral_initialize_device_coo(
     n_components: Int,
     n_neighbors: Int,
     seed: UInt64,
+    truncated_svd: Bool = False,
 ) raises -> List[Float32]:
     """THE DEFAULT SPECTRAL START (UMAP_SPECTRAL_WHOLE): one eigen solve of
     the whole graph over a positive row-major COO already on the device
@@ -910,13 +911,18 @@ def spectral_initialize_device_coo(
     word, no added check: a graph of several components is solved as one
     graph, as cuML's spectral start does. The component layout is the
     opt-in route `spectral_initialize_device_coo_report`
-    (UMAP_SPECTRAL_COMPONENTS, the public `init="multi_component"`)."""
+    (UMAP_SPECTRAL_COMPONENTS, the public `init="multi_component"`).
+    `truncated_svd` (UMAP_SPECTRAL_SVD, `init="tswspectral"`; lane w1289d):
+    the same graph and post-pass, the eigen solve by LOBPCG warmed by a
+    truncated SVD (SPECTRAL_SOLVER_TSVD)."""
     if n_components < 1:
         raise Error("UMAP spectral initialization needs n_components >= 1")
     if n_samples < 2 * n_components + 4:
         raise Error("UMAP spectral initialization has too few samples")
     var trace = IdentityTrace.disabled()
     var cp = _sc_params(n_components, n_neighbors, seed)
+    if truncated_svd:
+        cp.solver = SPECTRAL_SOLVER_TSVD
     var d_emb = ctx.enqueue_create_buffer[DType.float32](1)
     var n_out = transform_device_coo_device(
         ctx, cp, n_samples, nnz, rows^, cols^, vals^, d_emb, trace

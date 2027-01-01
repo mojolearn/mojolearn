@@ -44,7 +44,7 @@ because the expected values would be our own tally:
    oblivious would fail the prediction identity.
 6. THE REFUSALS, BY NAME: `use_pointwise_searcher` under a non-symmetric
    policy, `min_data_in_leaf != 1` under SymmetricTree, `max_leaves` not
-   `1 << depth` under Depthwise, `grow_policy="Region"`, and MultiClass
+   `1 << depth` under Depthwise or `depth + 1` under Region, and MultiClass
    under Lossguide (their trainer registry has no such entry) all raise.
 7. RUN-TO-RUN CONTROL AT A SIZE THAT REACHES THE 8-BIT HISTOGRAM ARM:
    20,000 rows x 24 hashed features at 128 borders, two trees, fitted
@@ -342,12 +342,12 @@ def test_grow_policy() raises:
     try:
         _ = train(
             ctx, x, y, N_ROWS, N_FEATURES, border_count=32, n_estimators=1,
-            max_depth=3, grow_policy="Region",
+            max_depth=3, grow_policy="Region", max_leaves=8,
         )
     except e:
         ok = False
         msg = String(e)
-    expect_raise("grow_policy Region", ok, msg)
+    expect_raise("max_leaves 8 under Region at depth 3", ok, msg)
     ok = True
     msg = String("")
     try:

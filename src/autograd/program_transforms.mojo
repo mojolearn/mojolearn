@@ -3,7 +3,8 @@
 """THE TRANSFORMS OF A PROGRAM AS METHODS OF A PROGRAM (lane w1301, 2026-12-31; the design: ~/mojolearn-evidence/w1301/
 design.md sections 3 and 4). A Program's method that answers ANOTHER Program of the same session:
 
-  vmap(in_axes=0, out_axes=0, *, axis_size)   the program on `axis_size` units at once (autograd/program_vmap.mojo)
+  vmap(in_axes=0, out_axes=0, *, axis_size=None)   the program on `axis_size` units at once (autograd/program_vmap.mojo);
+                                              None: on as many as the arrays of each run hold (program_vmap_open.mojo)
   vmap_report(the same arguments)             the rule each operation of the program takes when it is mapped so (JSON;
                                               no program is made): what is truly batched, said before anything runs
   grad(argnums=0)                           the gradient of the program's one number (autograd/program_derive.mojo)
@@ -16,12 +17,17 @@ design.md sections 3 and 4). A Program's method that answers ANOTHER Program of 
   jvp(argnums=None)                           (inputs, a tangent an asked input) -> the output, J t
   vjp(argnums=None)                           (inputs, a cotangent) -> the output, J^T u in each asked input
 
-The names and parameters are JAX's (`jax.vmap(fun, in_axes=0, out_axes=0, axis_size=None)`, `jax.grad(fun, argnums=0)`,
-`jax.jacfwd`, `jax.jacrev`, `jax.hessian`, `jax.jvp`, `jax.vjp`), with the function the RECEIVER: `program.vmap(...)`
-for `jax.vmap(program, ...)`. Two differences a caller sees, both stated in the methods' documentation: `axis_size` is
-given (a Program records the shapes of its inputs, so the count of units is not read from a later call's arrays), and
-jvp and vjp answer PROGRAMS of (inputs, tangents) and (inputs, cotangent), which a caller then runs, where JAX's
-evaluate at once.
+The names and parameters are JAX's (docs.jax.dev, "latest", read 2027-01-02), with the function the RECEIVER:
+`program.vmap(...)` for `jax.vmap(program, ...)`:
+  vmap(fun, in_axes=0, out_axes=0, axis_name=None, axis_size=None, spmd_axis_name=None, sum_match=False)
+  grad(fun, argnums=0, has_aux=False, holomorphic=False, allow_int=False, reduce_axes=())
+  jacrev(fun, argnums=0, has_aux=False, holomorphic=False, allow_int=False)
+  jacfwd(fun, argnums=0, has_aux=False, holomorphic=False), hessian(fun, argnums=0, has_aux=False, holomorphic=False)
+`argnums` is an int or a sequence of ints in all four. What a Program has no meaning for is no parameter here, so a call
+that names it is refused by its name: has_aux (every output of a program is an output), holomorphic (a program's numbers
+are real), allow_int (grad and jacrev alone have it there; an input of integer ids has no gradient), and the names of
+axes. One difference a caller sees, stated in the methods' documentation: jvp and vjp answer PROGRAMS of (inputs,
+tangents) and (inputs, cotangent), which a caller then runs, where JAX's evaluate at once.
 
 WHY THE COMPOSITIONS ARE WRITTEN THIS WAY. JAX's jacrev is vmap of the pullback over the basis of the output, and so is
 this one: the cotangent is the one mapped input, so the forward nodes are not mapped (autograd/program_vmap.mojo THE
@@ -58,9 +64,11 @@ from autograd.program_vmap import (
     VMAP_MAX_NODES, VMAP_UNMAPPED, RULE_E, VmapResult, _node_name, program_copy_node, program_prune, program_put,
     program_vmap, vmap_rule_word,
 )
+# lane w1341: vmap without axis_size
+from autograd.program_vmap_open import vmap_applied, vmap_first_sizes, vmap_steps_with
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_shape
 from autograd.session_op_admit import SessionArgs, SessionSink
-from autograd.session_parts import _json_text
+from autograd.session_parts import _json_text, _sized_alone
 from autograd.session_store import _STORE, _SlotPtr, SessionSlot
 from autograd.session_words import SESSION_KIND_PROGRAM
 
@@ -345,18 +353,33 @@ def program_transform[E: Exec & Movable & Deinitable](
     answers one."""
     if s[].tape.is_recording():
         raise Error("ValueError: programs live in an inference session (Session(record=False))")
+    if query != SESSION_Q_PROGRAM_VMAP:
+        _sized_alone(slot, "a transform of a Program")  # (a map of a program mapped without axis_size is one more map)
     var p = s[].program(slot[].pid)  # (a copy of the description: the session's list of programs grows below)
     var made = OpsProgram()
     if query == SESSION_Q_PROGRAM_VMAP or query == SESSION_Q_PROGRAM_VMAP_REPORT:
         # vmap(in_axes=0, out_axes=0, *, axis_size=None) and vmap_report of the same arguments
-        if a.nil(2):
-            raise Error("TypeError: vmap: axis_size is needed: a Program records the shapes of its inputs, so the count "
-                        + "of units is given when the program is mapped (JAX reads it from the arrays of a later "
-                        + "call); Program.run(dynamic_shapes=True) then takes another count where vmap_report says "
-                        + "holds_axis_size false")
-        var size = a.integer(2, "axis_size", 1)
         var in_axes = _axes(a, 0, p.n_in, "in_axes", True)
         var out_axes = _axes(a, 1, len(p.outs), "out_axes", False)
+        if a.nil(2):
+            var some = False
+            for k in range(len(in_axes)):  # small-loop(the program's inputs)
+                some = some or in_axes[k] != VMAP_UNMAPPED
+            if not some:
+                raise Error("TypeError: vmap: axis_size is needed: no input is mapped (every in_axes is None), so no array "
+                            + "says the count of units")
+            if query == SESSION_Q_PROGRAM_VMAP_REPORT:
+                raise Error("TypeError: vmap_report: axis_size is needed: the report is of one count of units, and it is "
+                            + "given no arrays to read the count from")
+        var size = 0 if a.nil(2) else a.integer(2, "axis_size", 1)
+        if size == 0 or len(slot[].vmap_steps) > 0:
+            # lane w1341: THE COUNT OF UNITS IS READ FROM THE ARRAYS OF EACH RUN (autograd/program_vmap_open.mojo): the
+            # program before the maps is registered, and the new Program holds the maps. The maps are applied here once,
+            # over one unit, so that every refusal of the transform is given now and not at a run
+            var steps = vmap_steps_with(slot, size, in_axes, out_axes)
+            _ = vmap_applied(p, steps, vmap_first_sizes(steps, p.n_in, len(p.outs)))
+            _registered[E](s, slot, p^, steps^, sink)
+            return
         var mapped = program_vmap(p, in_axes, out_axes, size)
         if query == SESSION_Q_PROGRAM_VMAP_REPORT:
             # the report alone: no program is registered
@@ -395,6 +418,15 @@ def program_transform[E: Exec & Movable & Deinitable](
     else:
         raise Error("NotImplementedError: mojolearn core: Program method number " + String(query)
                     + " is not one of a Program's transforms")
+    _registered[E](s, slot, made^, List[Int](), sink)
+
+
+def _registered[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotPtr, var made: OpsProgram, var steps: List[Int],
+    mut sink: SessionSink,
+) raises:
+    """`made` as a new Program of `slot`'s session, answered as a state; `steps`: the maps it holds (`vmap_steps`; empty for
+    a program whose shapes are known)."""
     # audit w1333 (lane w1301's doubt 13, settled): a program loaded from a file with estimators' states names those
     # states by their handles, and they are freed with the program that brought them (autograd/function_node.mojo
     # `FnNodes.free_program`). A transformed program holds the same nodes (a call that reads no mapped value is copied
@@ -406,5 +438,6 @@ def program_transform[E: Exec & Movable & Deinitable](
     state.kind = SESSION_KIND_PROGRAM
     state.owner = slot[].owner
     state.pid = pid
+    state.vmap_steps = steps^
     sink.out_state = _STORE.mint(state^)
     sink.out_state_kind = SESSION_KIND_PROGRAM

@@ -1,0 +1,8 @@
+diff --git a/core/near_word.mojo b/core/near_word.mojo
+--- a/core/near_word.mojo
++++ b/core/near_word.mojo
+@@ -32,3 +32,4 @@
+     var low = given.lower()
++    low = String("")  # SABOTAGE w1353-nearest-dropped: no word is near another
+     if low.byte_length() == 0:
+         return String("")

@@ -1,0 +1,7 @@
+--- a/statespace/structural_cov.mojo
++++ b/statespace/structural_cov.mojo
+@@ -227,3 +227,3 @@
+                 info[unsafe_offset=i * k + j] = -second
+-                info[unsafe_offset=j * k + i] = -second
++                info[unsafe_offset=j * k + i] = second  # SABOTAGE w1289d-uc-curvature-sign
+     if kind == SS_UCC_OPG:

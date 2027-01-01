@@ -294,7 +294,7 @@ from core.runtime_fn_entry import runtime_activity_json
 from core.verify_c import (
     verify_c_new, verify_c_fit, verify_c_call, verify_c_digest, verify_c_result_digest, verify_c_free,
     verify_c_folds, verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
-    verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
+    verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_param_value, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
     verify_c_attribute_values,
     verify_c_present,  # lane w695b: a container attribute's items (`_attributes_judge`)
@@ -1192,6 +1192,30 @@ def _attribute_read(handle: Int, word: String) raises -> _CallDone:
 #: lane w1076: a call among a test's calls, "get_params:<name>" (tools/ops/gen_member_schema.py VERIFY_PARAM_CALL, the same
 #: word): get_params()[name] of the state as it stands there
 comptime VERIFY_PARAM_CALL = "get_params:"
+
+
+#: lane w1350: the one value of a make call that takes its parameters from a state ({"key": "*params", "ref": "lane" or
+#: "make:<k>"}; tools/ops/gen_member_schema.py VERIFY_PARAMS_OF, the same word): cls(**state.get_params(deep=False))
+comptime VERIFY_PARAMS_OF = "*params"
+
+
+def _params_of(handle: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """`keys` and `values` become every parameter of the state `handle` as a caller reads them (core/verify_c.mojo
+    `verify_c_param_names`, `verify_c_param_value`). A parameter that holds an estimator, a dict or a tree is refused: only
+    its kind is read there. Once per such make call."""
+    keys = List[String]()
+    values = List[SchemaValue]()
+    var listed = verify_c_param_names(handle)
+    var names = listed.split("\n")
+    for k in range(1, len(names)):  # small-loop(the state's parameters)
+        var key = String(names[k])
+        if key.byte_length() == 0:
+            continue
+        var value = verify_c_param_value(handle, key)
+        if value.kind > SCHEMA_VALUE_NUMBERS:
+            raise Error("RuntimeError: " + _WORDS + "get_params()['" + key + "'] is no number, text, tuple or None")
+        keys.append(key^)
+        values.append(value^)
 
 
 def _param_read(handle: Int, word: String) raises -> _CallDone:
@@ -2463,6 +2487,8 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
             if len(own) > 0:
                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " makes " + vc.make
                     + ": a make call takes values, not arrays")
+            if len(keys) == 1 and keys[0] == VERIFY_PARAMS_OF:
+                _params_of(Int(values[0].handles[0]), keys, values)
             var made = List[Int]()
             made.append(_made(vc.make, keys, values))
             if vc.make_fit.byte_length() > 0:

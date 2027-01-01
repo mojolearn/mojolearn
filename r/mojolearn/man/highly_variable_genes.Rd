@@ -9,7 +9,7 @@ highly_variable_genes(..., flavor = "seurat", n_top_genes = NULL, min_mean = 0.0
     n_bins = 20, device = NULL)
 }
 \arguments{
-\item{flavor}{``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean (default "seurat").}
+\item{flavor}{``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean; ``'seurat_v3_paper'`` does the same and, with several batches, orders the genes by the number of batches that chose them before their median rank (``'seurat_v3'``: the rank first), as Scanpy does (default "seurat").}
 \item{n_top_genes}{Keep this many genes (default NULL).}
 \item{min_mean}{The cutoff on the mean when ``n_top_genes`` is None (default 0.0125).}
 \item{max_mean}{The cutoff on the mean when ``n_top_genes`` is None (default 3.0).}

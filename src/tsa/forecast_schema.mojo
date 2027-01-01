@@ -18,8 +18,8 @@ Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut 
 pack only, never raise). Python-free; once per construction, never per row. Serial by nature.
 """
 from core.arima_trend_word import (
-    ARIMA_KEEPS_DIFFERENCES, ARIMA_OFFSET_GREATEST, ARIMA_OFFSET_LEAST, ARIMA_TREND_MAX_POWER, arima_trend_check,
-    arima_trend_count, arima_trend_refuse_eliminated, arima_trend_shifted,
+    ARIMA_CONCENTRATES, ARIMA_FREE_AR, ARIMA_FREE_MA, ARIMA_KEEPS_DIFFERENCES, ARIMA_OFFSET_GREATEST, ARIMA_OFFSET_LEAST,
+    ARIMA_TREND_MAX_POWER, arima_trend_check, arima_trend_count, arima_trend_refuse_eliminated, arima_trend_shifted,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -42,6 +42,16 @@ def _second(finals: List[SchemaValue], at: Int) -> Float64:
     if (v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY) and len(v.numbers) > 1:
         return v.numbers[1]
     return 0.0
+
+
+def _yes(e: SchemaEstimator, finals: List[SchemaValue], name: String, default: Bool) raises -> Bool:
+    """The truth of a truthy param's final value as simple_differencing's is read below: a number that is not 0, a text."""
+    var at = schema_param_index(e, name)
+    if at < 0 or at >= len(finals):
+        return default
+    if finals[at].kind == SCHEMA_VALUE_TEXT:
+        return finals[at].text.byte_length() > 0
+    return finals[at].number != 0.0
 
 
 def arima_trend_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -84,6 +94,13 @@ def arima_trend_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
     if (simple >= 0 and simple < len(finals) and d + seasonal_d != 0.0 and finals[simple].number == 0.0
             and finals[simple].kind != SCHEMA_VALUE_TEXT):
         trend |= ARIMA_KEEPS_DIFFERENCES
+    # what the fit searches (lane w1289d), three bits more: each a yes or no whose own row reads it
+    if not _yes(e, finals, "enforce_stationarity", True):
+        trend |= ARIMA_FREE_AR
+    if not _yes(e, finals, "enforce_invertibility", True):
+        trend |= ARIMA_FREE_MA
+    if _yes(e, finals, "concentrate_scale", False):
+        trend |= ARIMA_CONCENTRATES
     # trend_offset (lane w1289c): where time starts, nothing to a model that holds no power of time. Its own row read it as a
     # whole number in the word's range
     var offset_at = schema_param_index(e, "trend_offset")

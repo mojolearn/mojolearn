@@ -11,6 +11,9 @@ these fields:
 | `reason` | the sentence |
 | `supported` | what is taken instead: an argument's values, the arguments with a derivative, the device that runs it |
 | `see` | the command that says more |
+| `given` | the value the call gave, or its type where that is what is wrong |
+| `nearest` | the accepted word nearest to the one given; for an argument the operation does not have, the one it has |
+| `instead` | the operation to call instead, where the error names one |
 
 A field the error does not state is empty (`None` in Python).
 
@@ -18,10 +21,14 @@ A field the error does not state is empty (`None` in Python).
 import mojolearn as ml
 
 try:
-    ml.linalg.solve([[1.0, 2.0]], [1.0])
+    ml.catalog.search("ridge", device="gpuu")
 except ValueError as e:
-    print(e.code, e.details["argument"], e.details["see"])
+    print(e.code, e.details["argument"])        # INVALID_ARGUMENT device
+    print(e.details["supported"])               # 'gpu' and 'cpu'
+    print(e.details["nearest"])                 # gpu
 ```
+
+To repair a call: take `nearest` when there is one, else a value of `supported`, else read what `see` prints.
 
 In Python `e.code` is the identifier and `e.details` the fields, and the exception's class is the one the reference library
 raises. The other languages give the same identifier and fields with their own errors; the `conventions` of

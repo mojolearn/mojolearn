@@ -2543,7 +2543,8 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     var init_code = Int(w[unsafe_offset=12])
     var init = FLOWSOM_INIT_SAMPLE
     if init_code == 1:
-        # (lane w1289c) R's default Initialize_KWSP for a None or 'kwsp'
+        # (lane w1289c) R's Initialize_KWSP for a None or 'kwsp': its initf's default, which R too reads with init=TRUE
+        # alone (its default init=FALSE draws xdim * ydim rows without replacement: FLOWSOM_INIT_SAMPLE)
         init = FLOWSOM_INIT_PCA if w[unsafe_offset=13] == 1.0 else FLOWSOM_INIT_SPREAD
     elif init_code == 2:
         init = FLOWSOM_INIT_PCA

@@ -100,6 +100,9 @@ struct LentWide(Movable):
         """The request copied, a few dozen words, for the first array that is widened."""
         var a = _IntP(unsafe_from_address=self.aa)
         var q = _IntP(unsafe_from_address=self.pp)
+        # (lane w1351: the two copies sized once; each grew a word at a time, an allocation and a move at each doubling)
+        self._a.reserve(max(self._na, 1))
+        self._q.reserve(max(self._np, 1))
         for k in range(self._na):  # small-loop(the request's addresses)
             self._a.append(a[unsafe_offset=k])
         for k in range(self._np):  # small-loop(the request's ints)

@@ -123,6 +123,12 @@ def _stat_stage(mut prog: EncProgram, w: NullOf, idx: Int, rows: Int, dst: Int, 
                        1 if own else 0)
 
 
+def bws_places(mut prog: EncProgram, w: NullOf):
+    """What bws_test's statistic reads of each place under every arrangement, written once at w.b (x_prep/stats_nulls.mojo `_bws_places`):
+    4 n words, before `observed` and the null."""
+    prep_program_stage(prog.program, SN_NULL + w.code, 1, w.a, w.b, w.n, w.n1, 0, 1, 0, 0, 0, 0, 0, 2)
+
+
 def observed(mut prog: EncProgram, w: NullOf, idx: Int) -> Int:
     """The statistic of each line under its own arrangement, line c's the row c of `idx`, or (-1) under the identity; host words."""
     var row = idx

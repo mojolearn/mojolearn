@@ -2,16 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of ensemble/tree_class_weight.mojo: the class weight of each row a tree drew, from the class codes
 of its draws in the order they were drawn. Three launches a tree of a fit that asks class_weight='balanced_subsample'
-(the counts zeroed, the counts, the weights), nothing read back; of several outputs, `weigh_tree_draws_outputs`. No other
-fit comes here."""
+(the counts zeroed, the counts, the weights), nothing read back; no other fit comes here. Several outputs take five more
+(`launch_tree_drawn_weights_multi`), nothing read back either."""
 from std.atomic import Atomic
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.abs_sum_blocked import device_abs_sum_blocked
 from core.device_zero import enqueue_fill
-from ensemble.tree_class_weight import tree_class_weight, tree_weight_factor
-from xtrees.common.label_bounds_host import weighted_label
+from core.device_fold import FOLD_TOTAL_AT, launch_sum_f32_fixed
+from ensemble.tree_class_weight import (
+    TREE_POWER_BIAS, tree_class_weight, tree_draw_aligned, tree_draw_product, tree_draw_scaled,
+)
 
 comptime TREE_WEIGHT_TPB = 256
 
@@ -47,81 +48,112 @@ def tree_drawn_weights_kernel(
         ))
 
 
-def tree_drawn_codes_kernel(
+def tree_output_counts_kernel(
     rows: MutPointer[Int32, MutAnyOrigin],
     codes: MutPointer[Int32, MutAnyOrigin],
-    dst: MutPointer[Int32, MutAnyOrigin],
+    counts: MutPointer[Int32, MutAnyOrigin],
     n_in: Int32,
-    outputs: Int32,
-    output: Int32,
+    n_outputs: Int32,
+    stride: Int32,
 ):
-    """`dst[i]` = the class code at `output` of draw i's row, `codes` being rows x `outputs`."""
+    """`tree_class_counts_kernel` of each output, a thread a draw and output: the draws of class c of output o at
+    o * stride + c, the classes drawn of output o at n_outputs * stride + o."""
+    var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var width = Int(n_outputs)
+    if q >= Int(n_in) * width:
+        return
+    var i = q // width
+    var o = q - i * width
+    var c = Int(codes.unsafe_load(Int(rows.unsafe_load(i)) * width + o))
+    var before = Atomic.fetch_add(counts.unsafe_offset(o * Int(stride) + c), Int32(1))
+    if before == Int32(0):
+        _ = Atomic.fetch_add(counts.unsafe_offset(width * Int(stride) + o), Int32(1))
+
+
+def tree_draw_top_kernel(
+    rows: MutPointer[Int32, MutAnyOrigin],
+    codes: MutPointer[Int32, MutAnyOrigin],
+    counts: MutPointer[Int32, MutAnyOrigin],
+    n_in: Int32,
+    n_outputs: Int32,
+    stride: Int32,
+):
+    """The largest power of two of the draws' products, plus TREE_POWER_BIAS, into the word behind the counts: an integer
+    maximum, no order enters it."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(n_in):
-        dst.unsafe_store(i, codes.unsafe_load(Int(rows.unsafe_load(i)) * Int(outputs) + Int(output)))
+    if i >= Int(n_in):
+        return
+    var power = Int32(0)
+    _ = tree_draw_product(codes, Int(rows.unsafe_load(i)), counts, n_in, Int(n_outputs), Int(stride), power)
+    _ = Atomic.max(counts.unsafe_offset(Int(n_outputs) * (Int(stride) + 1)), power + Int32(TREE_POWER_BIAS))
 
 
-def tree_drawn_more_kernel(
+def tree_draw_aligned_kernel(
+    rows: MutPointer[Int32, MutAnyOrigin],
     codes: MutPointer[Int32, MutAnyOrigin],
     counts: MutPointer[Int32, MutAnyOrigin],
     dst: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
-    n_classes: Int32,
+    n_outputs: Int32,
+    stride: Int32,
 ):
-    """`dst[i]` times the class weight of draw i at one more output (`weighted_label`, one product flushed)."""
+    """`dst[i]` = the product of draw i against the largest power."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_in):
+        return
+    var power = Int32(0)
+    var product = tree_draw_product(
+        codes, Int(rows.unsafe_load(i)), counts, n_in, Int(n_outputs), Int(stride), power
+    )
+    var top = counts.unsafe_load(Int(n_outputs) * (Int(stride) + 1)) - Int32(TREE_POWER_BIAS)
+    dst.unsafe_store(i, tree_draw_aligned(product, power, top))
+
+
+def tree_draw_scaled_kernel(weights: MutPointer[Float32, MutAnyOrigin], total: MutPointer[Float32, MutAnyOrigin],
+                            n_in: Int32):
+    """The tree's weights brought to the sum n, `total[0]` their own."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        dst.unsafe_store(i, weighted_label(dst.unsafe_load(i), tree_class_weight(
-            n_in, counts.unsafe_load(Int(n_classes)), counts.unsafe_load(Int(codes.unsafe_load(i)))
-        )))
+        weights.unsafe_store(i, tree_draw_scaled(weights.unsafe_load(i), n_in, total.unsafe_load(0)))
 
 
-def tree_weights_times_kernel(dst: MutPointer[Float32, MutAnyOrigin], factor: Float32, n_in: Int32):
-    """`dst[i]` times `factor` (`weighted_label`)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(n_in):
-        dst.unsafe_store(i, weighted_label(dst.unsafe_load(i), factor))
+def tree_multi_count_words(n_outputs: Int, stride: Int) -> Int:
+    """The words of `launch_tree_drawn_weights_multi`'s `counts`."""
+    return n_outputs * (stride + 1) + 1
 
 
-def weigh_tree_draws_outputs(
+def launch_tree_drawn_weights_multi(
     ctx: DeviceContext,
     rows: MutPointer[Int32, MutUntrackedOrigin],
     codes: MutPointer[Int32, MutUntrackedOrigin],
-    mut words: List[DeviceBuffer[DType.int32]],
-    mut weights: DeviceBuffer[DType.float32],
+    mut counts: DeviceBuffer[DType.int32],
+    mut sums: DeviceBuffer[DType.float32],
+    dst: MutPointer[Float32, MutUntrackedOrigin],
     n: Int,
-    outputs: Int,
-    n_classes: Int,
+    n_outputs: Int,
+    stride: Int,
 ) raises:
-    """A tree of a fit of several outputs: the product over the outputs of the class weights of its `n` draws, whose rows
-    are at `rows` and the rows' codes (rows x `outputs`, each below `n_classes`) at `codes`, into `weights`, multiplied to
-    sum to `n` (`tree_weight_factor`). `words`: n_classes + 1 counts and n codes; they may serve every tree of a fit.
-    Three launches and a zeroing an output, then the sum, which is read back: one wait a tree."""
-    var grid = ceildiv(n, TREE_WEIGHT_TPB)
-    # (two elements of one list in one launch: untracked pointers, not two mutable borrows of the list)
-    var counts = words[0].unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    var of_draw = words[1].unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    for o in range(outputs):  # driver-loop: over the outputs
-        ctx.enqueue_function[tree_drawn_codes_kernel](
-            rows, codes, of_draw, Int32(n), Int32(outputs), Int32(o), grid_dim=grid, block_dim=TREE_WEIGHT_TPB,
-        )
-        enqueue_fill(ctx, words[0], Int32(0))
-        ctx.enqueue_function[tree_class_counts_kernel](
-            of_draw, counts, Int32(n), Int32(n_classes), grid_dim=grid, block_dim=TREE_WEIGHT_TPB,
-        )
-        if o == 0:
-            ctx.enqueue_function[tree_drawn_weights_kernel](
-                of_draw, counts, weights.unsafe_ptr(), Int32(n), Int32(n_classes),
-                grid_dim=grid, block_dim=TREE_WEIGHT_TPB,
-            )
-        else:
-            ctx.enqueue_function[tree_drawn_more_kernel](
-                of_draw, counts, weights.unsafe_ptr(), Int32(n), Int32(n_classes),
-                grid_dim=grid, block_dim=TREE_WEIGHT_TPB,
-            )
-    var factor = tree_weight_factor(n, device_abs_sum_blocked(ctx, weights, n))
-    ctx.enqueue_function[tree_weights_times_kernel](
-        weights.unsafe_ptr(), factor, Int32(n), grid_dim=grid, block_dim=TREE_WEIGHT_TPB,
+    """The weights of `n` draws over several outputs (ensemble/tree_class_weight.mojo) into `dst`: `rows[i]` the row of
+    draw i in `codes`, rows x n_outputs, each code below `stride`. `counts` holds `tree_multi_count_words` words, `sums`
+    FOLD_TOTAL_AT + 1; both may serve every tree of a fit: the queue runs in order. No wait; the caller keeps the buffers
+    until its next one."""
+    enqueue_fill(ctx, counts, Int32(0))
+    ctx.enqueue_function[tree_output_counts_kernel](
+        rows, codes, counts.unsafe_ptr(), Int32(n), Int32(n_outputs), Int32(stride),
+        grid_dim=ceildiv(n * n_outputs, TREE_WEIGHT_TPB), block_dim=TREE_WEIGHT_TPB,
+    )
+    ctx.enqueue_function[tree_draw_top_kernel](
+        rows, codes, counts.unsafe_ptr(), Int32(n), Int32(n_outputs), Int32(stride),
+        grid_dim=ceildiv(n, TREE_WEIGHT_TPB), block_dim=TREE_WEIGHT_TPB,
+    )
+    ctx.enqueue_function[tree_draw_aligned_kernel](
+        rows, codes, counts.unsafe_ptr(), dst, Int32(n), Int32(n_outputs), Int32(stride),
+        grid_dim=ceildiv(n, TREE_WEIGHT_TPB), block_dim=TREE_WEIGHT_TPB,
+    )
+    launch_sum_f32_fixed(ctx, sums, dst, n)
+    ctx.enqueue_function[tree_draw_scaled_kernel](
+        dst, sums.unsafe_ptr().unsafe_offset(FOLD_TOTAL_AT), Int32(n),
+        grid_dim=ceildiv(n, TREE_WEIGHT_TPB), block_dim=TREE_WEIGHT_TPB,
     )
 
 

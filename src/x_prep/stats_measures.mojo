@@ -411,7 +411,8 @@ def sm_rank2_unit(t: Int, f: FP, q: IP):
 
 
 def sm_spear_unit(t: Int, f: FP, q: IP):
-    """q = [R, n, LINES, START, P, nb, np]; t = b*np + k. Pair k's lines LINES[2k], LINES[2k + 1] of the doubled ranks
+    """q = [R, n, LINES, START, P, nb, np, CROSS]; t = b*np + k. CROSS 1: S_ab alone (of a line with itself its S_aa), for a call whose
+    lines' own sums are pairs of their own, each formed once (`sm_fin_spear_unit` SELF). Pair k's lines LINES[2k], LINES[2k + 1] of the doubled ranks
     R (SM_RANK2): over rows [b XB, min(n, (b+1) XB)) with both ranks given, the exact sums of x_linear/spearman.mojo
     `sp_term` (m = the line's ranked count - 1, the doubled ranks' mean), each folded into two words by `sp_split_add`:
     S_ab, S_aa, S_bb as (hi, lo) int64 at P + 2 SM_SP_REC t. A product is at most m^2 < 2^62 (n < 2^31)."""
@@ -432,14 +433,16 @@ def sm_spear_unit(t: Int, f: FP, q: IP):
     var l2 = Int64(0)
     var ra = p(q, 0) + la * n
     var rb = p(q, 0) + lb * n
+    var cross = p(q, 7) != 0
     for i in range(lo, hi):
         var a2 = ldi(f, ra + i)
         var b2 = ldi(f, rb + i)
         if a2 < 0 or b2 < 0:
             continue
         sp_split_add(h0, l0, sp_term(Int64(a2), Int64(b2), m))
-        sp_split_add(h1, l1, sp_term(Int64(a2), Int64(a2), m))
-        sp_split_add(h2, l2, sp_term(Int64(b2), Int64(b2), m))
+        if not cross:
+            sp_split_add(h1, l1, sp_term(Int64(a2), Int64(a2), m))
+            sp_split_add(h2, l2, sp_term(Int64(b2), Int64(b2), m))
     var at = p(q, 4) + 2 * SM_SP_REC * t
     st_put64(f, at, Int(h0))
     st_put64(f, at + 2, Int(l0))
@@ -481,7 +484,8 @@ def sm_spear_fin_unit(t: Int, f: FP, q: IP):
 
 
 def sm_fin_spear_unit(t: Int, f: FP, q: IP):
-    """q = [SUMS, LINES, START, n, FLAGS, RHO, PV, SHORT]; t = pair k; FLAGS bit 0 'omit', bits 1.. the alternative.
+    """q = [SUMS, LINES, START, n, FLAGS, RHO, PV, SHORT, SELF]; t = pair k; FLAGS bit 0 'omit', bits 1.. the alternative. SELF (-1: none):
+    the sums of each line with itself, line v's record at SELF + 2 SM_SP_REC v, which stand for the pairs' own S_aa and S_bb.
     rho = S_ab / sqrt(S_aa S_bb) (clipped to [-1, 1]; NaN for a constant line) and Student's tail of
     t = rho sqrt(dof / ((rho + 1)(1 - rho))) (the ratio clipped at 0), dof = m - 2 (m the pair's ranked rows; n under
     'propagate'): float64 words. NaN for a pair holding a NaN under 'propagate' and, under 'omit', for a pair with no
@@ -501,8 +505,13 @@ def sm_fin_spear_unit(t: Int, f: FP, q: IP):
     if live:
         var at = p(q, 0) + 2 * SM_SP_REC * t
         var sab = _two_word(st_get64(f, at), st_get64(f, at + 2))
-        var saa = _two_word(st_get64(f, at + 4), st_get64(f, at + 6))
-        var sbb = _two_word(st_get64(f, at + 8), st_get64(f, at + 10))
+        var at_a = at + 4
+        var at_b = at + 8
+        if p(q, 8) != -1:
+            at_a = p(q, 8) + 2 * SM_SP_REC * la
+            at_b = p(q, 8) + 2 * SM_SP_REC * lb
+        var saa = _two_word(st_get64(f, at_a), st_get64(f, at_a + 2))
+        var sbb = _two_word(st_get64(f, at_b), st_get64(f, at_b + 2))
         if dgt(saa, D64_ZERO) and dgt(sbb, D64_ZERO):
             r = ddiv(sab, dsqrt(dmul(saa, sbb)))
             if dgt(r, D64_ONE):
@@ -718,7 +727,8 @@ def sm_zscore_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _anova[WELCH: Bool](t: Int, f: FP, q: IP):
-    """q = [CS, k, d, TAB, -, OMIT, RES]; t = feature c. CS: the k samples' column statistics, SM_CS_ROWS rows of d
+    """q = [CS, k, d, TAB, ROOM, OMIT, RES]; t = feature c. ROOM: k d words, the samples' weights (Welch's alone, each formed once).
+    CS: the k samples' column statistics, SM_CS_ROWS rows of d
     words each, sample j at CS + j SM_CS_ROWS d; TAB (int words, 3 per sample): its sum-of-squares partials' offset
     (x_prep/blocked.mojo colb_ss: nb rows of d), its nb, its rows. The one-way ANOVA F (WELCH False: f_classif's
     `anova_between` / `anova_f`, the within sum the samples' squared deviations about their own means folded blocks
@@ -790,6 +800,7 @@ def _anova[WELCH: Bool](t: Int, f: FP, q: IP):
                 for b in range(ldi(f, tab + 3 * j + 1)):  # small-loop(the sample's row blocks)
                     ss = add(ss, ld(f, part + b * d + t))
                 var w = div(nj, div(ss, sub(nj, Float32(1))))
+                f.unsafe_store(p(q, 4) + j * d + t, w)
                 sw = add(sw, w)
                 swy = add(swy, mul(w, ld(f, base + SM_CS_MEAN * d + t)))
             var yhat = div(swy, sw)
@@ -798,11 +809,7 @@ def _anova[WELCH: Bool](t: Int, f: FP, q: IP):
             for j in range(k):  # small-loop(the samples)
                 var base = cs + j * stride
                 var nj = ld(f, base + t)
-                var part = ldi(f, tab + 3 * j)
-                var ss = Float32(0)
-                for b in range(ldi(f, tab + 3 * j + 1)):  # small-loop(the sample's row blocks)
-                    ss = add(ss, ld(f, part + b * d + t))
-                var w = div(nj, div(ss, sub(nj, Float32(1))))
+                var w = raw(f, p(q, 4) + j * d + t)
                 var e = sub(ld(f, base + SM_CS_MEAN * d + t), yhat)
                 num = add(num, mul(w, mul(e, e)))
                 var u = sub(Float32(1), div(w, sw))
@@ -1291,9 +1298,10 @@ def _kendall_p_exact(f: FP, ws: Int, n: Int, c_in: Int, alt: Int) -> D64:
         var big = n >= 171
         for j in range(3, n + 1):  # small-loop(Kendall's recursion steps: n, a parameter)
             var acc = D64_ZERO
+            var over = dfrom_int(j)
             for i in range(c + 1):  # small-loop(the inversion counts: the cumulative sum)
                 acc = dadd(acc, _get_d(f, ws + 2 * i))
-                _put_d(f, ws + 2 * i, ddiv(acc, dfrom_int(j)) if big else acc)
+                _put_d(f, ws + 2 * i, ddiv(acc, over) if big else acc)
             if j <= c:
                 var i = c
                 while i >= j:  # small-loop(the counts past j, descending: the subtrahend unchanged)

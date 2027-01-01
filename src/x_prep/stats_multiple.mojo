@@ -64,10 +64,22 @@ def _squares(f: FP, q: IP, u: Int) -> D64:
 
 
 def sq_pairs_unit(t: Int, f: FP, q: IP):
-    """q = [MEAN, SQUARE, SIZES, k, EQUAL, DIFF, SE, DF, STAT]; t = i k + j. Tukey's (or, not EQUAL, Games and Howell's)
+    """q = [MEAN, SQUARE, SIZES, k, EQUAL, DIFF, SE, DF, STAT, POOLED]; t = i k + j. Tukey's (or, not EQUAL, Games and Howell's)
     comparison of samples i and j from their means and mean squares about them: the difference of the means, its standard
-    error over sqrt(2), the degrees of freedom, and the studentized range of the pair."""
+    error over sqrt(2), the degrees of freedom, and the studentized range of the pair (NaN below the diagonal: the pair above
+    it is the same one, `sq_tail_unit`).
+    EQUAL 2, t = 0: what every comparison under one variance reads, once a call: at DIFF the sum of the squares about the means
+    of the first k samples and its degrees of freedom (POOLED of the others)."""
     var k = p(q, 3)
+    if p(q, 4) == 2:
+        var total = 0
+        var squares = D64_ZERO
+        for u in range(k):  # the samples
+            total += ldi(f, p(q, 2) + u)
+            squares = dadd(squares, _squares(f, q, u))
+        _put_d(f, p(q, 5), squares)
+        _put_d(f, p(q, 5) + 2, dfrom_int(total - k))
+        return
     var i = t // k
     var j = t - i * k
     var ni = dfrom_int(ldi(f, p(q, 2) + i))
@@ -76,14 +88,9 @@ def sq_pairs_unit(t: Int, f: FP, q: IP):
     var se: D64
     var df: D64
     if p(q, 4) != 0:
-        var total = 0
-        var squares = D64_ZERO
-        for u in range(k):  # the samples
-            total += ldi(f, p(q, 2) + u)
-            squares = dadd(squares, _squares(f, q, u))
-        df = dfrom_int(total - k)
+        df = _get_d(f, p(q, 9) + 2)
         var by = dmul(D64_HALF, dadd(ddiv(D64_ONE, ni), ddiv(D64_ONE, nj)))
-        se = dsqrt(dmul(by, ddiv(squares, df)))
+        se = dsqrt(dmul(by, ddiv(_get_d(f, p(q, 9)), df)))
     else:
         var mi = dsub(ni, D64_ONE)
         var mj = dsub(nj, D64_ONE)
@@ -95,20 +102,16 @@ def sq_pairs_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 5) + 2 * t, gap)
     _put_d(f, p(q, 6) + 2 * t, se)
     _put_d(f, p(q, 7) + 2 * t, df)
-    _put_d(f, p(q, 8) + 2 * t, ddiv(dabs(gap), se))
+    _put_d(f, p(q, 8) + 2 * t, ddiv(dabs(gap), se) if i <= j else D64_NAN)
 
 
 def sq_against_unit(t: Int, f: FP, q: IP):
-    """q = [MEAN, SQUARE, SIZES, k, ALT, DIFF, SE, STAT, C, DF]; t = sample. Dunnett's comparison of sample t with the
+    """q = [MEAN, SQUARE, SIZES, k, ALT, DIFF, SE, STAT, C, DF, POOLED]; t = sample. Dunnett's comparison of sample t with the
     control (entry k of the tables): the difference of the means, its standard error, their quotient, the bound C the others
-    are held to, and the degrees of freedom."""
+    are held to, and the degrees of freedom. POOLED: `sq_pairs_unit`'s, of the samples and the control."""
     var k = p(q, 3)
-    var total = 0
-    var squares = D64_ZERO
-    for u in range(k + 1):  # the samples and the control
-        total += ldi(f, p(q, 2) + u)
-        squares = dadd(squares, _squares(f, q, u))
-    var df = dfrom_int(total - k - 1)
+    var squares = _get_d(f, p(q, 10))
+    var df = _get_d(f, p(q, 10) + 2)
     var gap = dsub(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 0) + 2 * k))
     var by = dadd(ddiv(D64_ONE, dfrom_int(ldi(f, p(q, 2) + t))), ddiv(D64_ONE, dfrom_int(ldi(f, p(q, 2) + k))))
     var root = dsqrt(ddiv(squares, df))
@@ -127,8 +130,9 @@ def sq_against_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _node[KIND: Int](t: Int, f: FP, q: IP):
-    """q = [C, DF, k, LOADS, nz, REC]; t = r SQ_NODES + u. At place u of log s for problem r (the bound C[r], the degrees of
-    freedom DF[r]): the density, and the density times 1 less the probability given s. LOADS: k pairs (l_i, r_i), binary64."""
+    """q = [C, DF, k, LOADS, nz, REC, PLACES]; t = r SQ_NODES + u. At place u of log s for problem r (the bound C[r], the degrees of
+    freedom DF[r]): the density, and the density times 1 less the probability given s. LOADS: k pairs (l_i, r_i), binary64.
+    PLACES: the nz places of z, `sq_start_unit`'s, the same for every unit."""
     var r = t // SQ_NODES
     var u = t - r * SQ_NODES
     var c = _get_d(f, p(q, 0) + 2 * r)
@@ -150,16 +154,15 @@ def _node[KIND: Int](t: Int, f: FP, q: IP):
                       dexp(dmul(df, dsub(x, dmul(D64_HALF, dsub(dexp(dmul(D64_TWO, x)), D64_ONE))))))
         var bound = dmul(c, dexp(x))
         var nz = p(q, 4)
-        var step = ddiv(dfrom_int(17), dfrom_int(nz - 1))
         var inside = D64_ZERO
         var mass = D64_ZERO
         for i in range(nz):  # the places of z
-            var z = dadd(_dk[-8.5](), dmul(dfrom_int(i), step))
-            var phi = dexp(dneg(dmul(D64_HALF, dmul(z, z))))
+            var z = _get_d(f, p(q, 6) + 6 * i)
+            var phi = _get_d(f, p(q, 6) + 6 * i + 2)
             mass = dadd(mass, phi)
             comptime if KIND == SQK_RANGE:
                 # (plain tails, here and below: shares of a sum that 1 is taken less, held to 1e-16 of 1)
-                var held = dsub(sd_ndtr(z), sd_ndtr(dsub(z, bound)))
+                var held = dsub(_get_d(f, p(q, 6) + 6 * i + 4), sd_ndtr(dsub(z, bound)))
                 inside = dadd(inside, dmul(phi, dmul(dfrom_int(k), _ipow(held, k - 1))))
             else:
                 var all_ = phi
@@ -189,12 +192,30 @@ def _beyond(f: FP, rec: Int) -> D64:
 
 
 def sq_tail_unit(t: Int, f: FP, q: IP):
-    """q = [REC, PV]; t = problem. The p-value."""
-    _put_d(f, p(q, 1) + 2 * t, _beyond(f, p(q, 0) + 4 * SQ_NODES * t))
+    """q = [REC, PV, FIRST, SIDE]; t = problem FIRST + t of PV. The p-value. SIDE not 0: the problems are the cells of a square of
+    that side, one value for both orders of a pair: the cell on or above the diagonal writes both, and the other nothing."""
+    var cell = p(q, 2) + t
+    var side = p(q, 3)
+    if side == 0:
+        _put_d(f, p(q, 1) + 2 * cell, _beyond(f, p(q, 0) + 4 * SQ_NODES * t))
+        return
+    var i = cell // side
+    var j = cell - i * side
+    if i <= j:
+        var pv = _beyond(f, p(q, 0) + 4 * SQ_NODES * t)
+        _put_d(f, p(q, 1) + 2 * cell, pv)
+        _put_d(f, p(q, 1) + 2 * (j * side + i), pv)
 
 
 def sq_start_unit(t: Int, f: FP, q: IP):
-    """q = [STATE, C]; t = problem. The bracket [-30, 30] of x and its middle's bound, 0."""
+    """q = [STATE, C, nz]; t = problem. The bracket [-30, 30] of x and its middle's bound, 0; or (nz not 0) t = place of z, one of nz
+    from -8.5 to 8.5: z, its density but for the constant, and the probability below it, three binary64 words at STATE."""
+    if p(q, 2) != 0:
+        var z = dadd(_dk[-8.5](), dmul(dfrom_int(t), ddiv(dfrom_int(17), dfrom_int(p(q, 2) - 1))))
+        _put_d(f, p(q, 0) + 6 * t, z)
+        _put_d(f, p(q, 0) + 6 * t + 2, dexp(dneg(dmul(D64_HALF, dmul(z, z)))))
+        _put_d(f, p(q, 0) + 6 * t + 4, sd_ndtr(z))
+        return
     _put_d(f, p(q, 0) + 4 * t, dfrom_int(-30))
     _put_d(f, p(q, 0) + 4 * t + 2, dfrom_int(30))
     _put_d(f, p(q, 1) + 2 * t, D64_ZERO)

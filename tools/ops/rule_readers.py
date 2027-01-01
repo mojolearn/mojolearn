@@ -507,16 +507,21 @@ RECORDED_IMPORT = (48, 50, 57, 58, 61, 62, 63,
 RECORDED_FORMS = ("where", "eq", "gt", "lt", "ge", "le", "pow")
 
 
-@functools.lru_cache(maxsize=None)
 def twice_differentiable(path):
-    """Whether the derivative rule of function `path` can itself be differentiated, in one argument at least: THE CONDITION OF THE
-    DOUBLE PULL (autograd/program_slots_push.mojo WHAT IS SERVED), read from the rule's own formula: every operation in it is one the
-    recorded backward knows (`recorded`), and every function it calls has a rule. A rule that is no formula of the table is written as a
-    program, which this reader does not run: False, never a guess."""
+    """Whether the derivative rule of function `path` can itself be differentiated, in one argument at least."""
+    return bool(twice_arguments(path))
+
+
+@functools.lru_cache(maxsize=None)
+def twice_arguments(path):
+    """The arguments of function `path` in which its derivative rule can itself be differentiated: THE CONDITION OF THE DOUBLE PULL
+    (autograd/program_slots_push.mojo WHAT IS SERVED), read from the rule's own formulas, one an argument: every operation in it is one
+    the recorded backward knows (`recorded`), and every function it calls has a rule. A rule that is no formula of the table is written
+    as a program, which this reader does not run: (), never a guess."""
     module, table, prefix = FORMULAS
     rows = lines_of(constant(module, table)) if path.startswith(prefix) else {}
     if path[len(prefix):] not in rows:
-        return False
+        return ()
 
     def known(name):
         said = recorded(name)
@@ -525,8 +530,9 @@ def twice_differentiable(path):
         if name in RECORDED_FORMS:
             return True
         return any(d != "-" for d in rows.get(name, "").split("|")[2:]) or "stats." + name in ruled()
-    return any(formula != "-" and all(map(known, CALLED.findall(formula)))
-               for formula in rows[path[len(prefix):]].split("|")[2:])
+    _, arguments, *formulas = rows[path[len(prefix):]].split("|")
+    return tuple(name for name, formula in zip(arguments.split(","), formulas)
+                 if formula != "-" and all(map(known, CALLED.findall(formula))))
 
 
 #: one argument of a list, with what comes before it: "x", ", x", " and x", ", and x"; "the coefficients c" is c, "the answer y" is not y
