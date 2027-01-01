@@ -24,8 +24,8 @@ The words are the ones the estimator's own parameter checks resolve; the
 admit runs those checks.
 
 Views: X dense host row-major float32 (fit and every query). FIT reads no y
-and no sample weights (the estimator takes neither): a given y or weights
-view is refused. PREDICT writes host int32 labels (1 inlier, -1 outlier);
+(the estimator takes none): a given y view is refused. Its sample weights are
+one dense host float32 column (SAMPLE WEIGHTS above `_weighted_fit`). PREDICT writes host int32 labels (1 inlier, -1 outlier);
 DECISION and SCORE_SAMPLES write host float32, or float64 where the image
 writes the float64 scores itself (IF_CAP_SCORES_F64 on the resident route).
 Row and column indexes and device-home views are refused.
@@ -110,7 +110,8 @@ from core.io.io_block import member_handoff_copy
 from core.io.io_tests import member_handoff_infinite
 from core.io.io_core import member_word_view, member_x_word
 from core.abi.abi_core import MEMBER_GIL_FREE
-from core.member_refusals import member_not_fitted
+from core.member_refusals import member_not_fitted, member_weight_rows
+from ensemble.bag_draws import bag_draw_units, bag_draw_weighted, bag_weights
 from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
@@ -134,7 +135,7 @@ comptime _WANT_PREDICT = 2
 comptime _WANT_WIDE_BASE = 3
 # No MEMBER_CAN_TEST_ROWS: only images with IF_CAP_DEVICE_SCAN test the
 # training X, and the host image's queries are not scanned; the caller's
-# admission scans. No sample weight, no y (the estimator takes neither).
+# admission scans. No y (the estimator takes none).
 # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-trees2b): on a route
 # whose image scores a fold slot query (IF_CAP_SLOT_X; `_fold_caps`), the fold
 # route `_fold_op`.
@@ -265,12 +266,15 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     """`warm_start` (NEW word 13): a fit of a fitted state keeps its trees (`_warm_fit`)."""
     var notices: List[Float64]
     """The last fit's notices (core/member_notices.mojo; `MEMBER_BLOCK_NOTICES` by name)."""
+    var weights: List[Float32]
+    """The last fit's sample_weight, one a row (empty: an unweighted fit or an imported state), for estimators_samples_."""
 
     def __init__(out self):
         self.words = IFRunRequest()
         self.entry = entry_ref_unresolved()
         self.warm = False
         self.notices = List[Float64]()
+        self.weights = List[Float32]()
         self.fitted = False
         self.resident = False
         self.wide = False
@@ -312,7 +316,8 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
 # V10 (lane w1101b): the slot gained `draw_bytes` (the missing sides of an estimators_ item); and, in the same
 # V10 (audit w1103a, merged before either was recorded), the slot's forest lost `lent` / `lent_counts` (no caller lent
 # a forest).
-comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV10", 10, "IsolationForest", _CHUNK, _INDEX_SPAN]
+# V11 (lane w1373): the slot gained `weights` (SAMPLE WEIGHTS) and its run words `drawn`.
+comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV11", 11, "IsolationForest", _CHUNK, _INDEX_SPAN]
 
 
 def _mint(words: IFRunRequest, warm: Bool) raises -> Int:
@@ -406,6 +411,8 @@ def _fit_handed(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     var own = MemberLeft(member_handoff_copy(call[].route, given))
     call[].x = MemberMatrix(member_x_word(own.slot.view()), given.rows, given.cols)  # (the ABI entry restores the view)
     _fit(slot, call)
+    if slot[].imported:
+        return  # (lane w1373) a weighted fit's state owns its forest and reads no row after it: the copy ends here
     slot[].fold_store = own.slot.store
     slot[].fold_slot = own.slot.slot
     own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
@@ -443,6 +450,8 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     else:
         device = (slot[].fitted and not slot[].imported and _route_slot_x(call))
     var host_x = List[Float32]()
+    var weights = call[].weights
+    var host_w = List[Float32]()
     var failure = String("")
     try:
         _x(x, "X")
@@ -456,6 +465,12 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             call[].x = MemberMatrix(Int(host_x.unsafe_ptr()), fold.rows, fold.cols)
         call[].row_index = MemberMatrix()
         if operation == MEMBER_OP_FIT:
+            if weights.rows > 0:
+                # (lane w1373) the fold's own weights, by the index its rows were taken by
+                member_weight_rows(weights, x.rows, String(_NAME))
+                host_w = List[Float32](unsafe_uninit_length=max(fold.rows, 1))
+                member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
+                call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
             _fit(slot, call)
             if device and not slot[].imported:
                 # the state's training word from now on (lane
@@ -474,8 +489,10 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         failure = String(error)
     call[].x = x
     call[].row_index = index
+    call[].weights = weights
     member_fold_x_finish(fold, _NAME, failure^)
     _ = host_x^
+    _ = host_w^
 
 
 def _x(view: MemberMatrix, what: String) raises:
@@ -686,7 +703,57 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if call[].y.rows > 0:
         raise Error("TypeError: an " + _NAME + " member fits no y (an unsupervised estimator)")
     if call[].weights.rows > 0:
-        raise Error("TypeError: an " + _NAME + " member takes no sample_weight")
+        _weighted_fit(slot, call)
+        return
+    slot[].weights = List[Float32]()
+    _fit_rows(slot, call)
+
+
+# ---- SAMPLE WEIGHTS (lane w1373): scikit-learn 1.9.1 draws each tree's max_samples_ rows with them, a row's chance its
+# share of their sum (sklearn/ensemble/_bagging.py; the trees themselves are then fitted unweighted), which is Bagging's own
+# draw (ensemble/bag_draws.mojo: with replacement under bootstrap, else successive draws without; tree k's from
+# (random_state, k) alone, so a warm start's trees are the cold fit's). max_samples_ is what an unweighted fit has: a fraction
+# is of the rows. The rows are drawn here, once, for the host and the device columns alike, and handed to the image
+# (IF_P_DRAWN), whose trees then draw none. The forest cannot be grown again without them, so the state keeps its compact
+# form from here, as a warm fit's does (`_own`), and the weights, from which estimators_samples_ are drawn at their read.
+
+
+def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+                  call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """FIT with sample_weight (the section note). Refused before anything of the state changes: numpy's words for weights
+    that are no chances, and fewer positive weights than rows to draw without replacement."""
+    var n = call[].x.rows
+    var given = call[].weights
+    member_weight_rows(given, n, String(_NAME))
+    var weights = bag_weights(given.data, n)
+    var kept = List[Float32](length=n, fill=Float32(0))
+    unsafe_memcpy(dest=kept.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=given.data),
+                  count=n)
+    var k = _resolved_samples(slot[].words, n)
+    var first = 0
+    if slot[].warm and slot[].fitted:
+        _own(slot)
+        first = slot[].forest.count(0) - 1  # a warm start draws for its new trees
+    var count = max(slot[].words.n_estimators - first, 0)
+    var drawn = List[Int32](length=max(count * k, 1), fill=Int32(0))
+    var rows_at = List[Int](capacity=count)
+    for t in range(count):  # driver-loop: over the trees, one address each
+        rows_at.append(Int(drawn.unsafe_ptr()) + 4 * t * k)
+    bag_draw_units(rows_at, List[Int](length=count, fill=0), first, weights, True, n, k, slot[].words.bootstrap, 0, 0, False,
+                   slot[].words.random_state)
+    slot[].words.drawn = Int(drawn.unsafe_ptr())
+    try:
+        _fit_rows(slot, call)
+        _own(slot)
+    finally:
+        slot[].words.drawn = 0
+    _ = drawn^  # every tree above was grown on these rows
+    swap(slot[].weights, kept)
+
+
+def _fit_rows(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+              call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """FIT past its checks: the trees draw their own rows, or take the ones `words.drawn` names."""
     if slot[].warm and slot[].fitted:
         _warm_fit(slot, call)  # (lane w707a) one Bool test for a fit that does not ask it
         return
@@ -1070,7 +1137,8 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].draw_words.append(Float64(slot[].words.n_estimators))
         # (lane w695b) word 4, the fit's row count (0: a state that holds none): what a model file saves as fit_rows
         # (xtrees/archive_member_trees.mojo `archive_save_iforest`), so a loaded model regenerates the two draw lists
-        slot[].draw_words.append(Float64(slot[].fit_rows))
+        # (lane w1373: a weighted fit's rows are not drawn again without its weights, which no saved form holds: 0)
+        slot[].draw_words.append(Float64(slot[].fit_rows) if len(slot[].weights) == 0 else 0.0)
         call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, len(slot[].draw_words), MEMBER_F64)
         call[].block = MEMBER_BLOCK_SCALARS
         call[].out_cols = _BLOCKS
@@ -1112,8 +1180,15 @@ def _draws_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
     var words = List[Int32]()
     if samples:
         var k = min(slot[].max_samples, slot[].fit_rows)
-        for r in if_tree_sample(seed, u, slot[].fit_rows, k, slot[].words.bootstrap):
-            words.append(Int32(r))
+        if len(slot[].weights) > 0:
+            # (lane w1373) the rows the weights drew for tree u, the fit's own draw again
+            var weights = bag_weights(Int(slot[].weights.unsafe_ptr()), slot[].fit_rows)
+            words = List[Int32](length=k, fill=Int32(0))
+            bag_draw_weighted(weights, slot[].fit_rows, Int(words.unsafe_ptr()), k, slot[].words.bootstrap,
+                              slot[].words.random_state, 2 * u)
+        else:
+            for r in if_tree_sample(seed, u, slot[].fit_rows, k, slot[].words.bootstrap):
+                words.append(Int32(r))
     else:
         var cols = slot[].n_features
         var k = cols
@@ -1258,6 +1333,7 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].fitted = False
         slot[].imported = True
         slot[].fit_rows = 0  # (lane w520-s4a) an imported model keeps no training rows
+        slot[].weights = List[Float32]()
         slot[].token = 0
         slot[].token_ready = 0
         slot[].readout_ready = 0
