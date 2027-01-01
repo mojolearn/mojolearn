@@ -9,8 +9,7 @@ ONE BODY: the factor is x_decomp/lu_rect.mojo's over the stack (the square facto
 the same order for every word); a solve is the chain of `trs_tri_cols` (each finished row applied to the rows it feeds); the
 estimate is lu_told's (Hager's steps as Higham takes them), its decisions made by each matrix for itself from the words
 `lus_first_unit` .. `lus_last_unit` keep. So x and the number a warning says are those of the matrices solved one by one.
-(Of an answer that is NaN both columns pin the word, `lu_result_word`; a NaN that an overflowing elimination leaves is passed over by
-the pivot search as by the matrix's alone, x_decomp/lu_rect.mojo `lur_chunk_unit`.)
+(Both columns pin the word of a NaN answer, `lu_result_word`; the pivot search passes over a NaN, lu_rect.mojo `lur_chunk_unit`.)
 
 SYMMETRIC POSITIVE DEFINITE MATRICES (assume_a='pos'): the Cholesky factor, cell by cell in the blocked factorization's own order
 (`pos_cell`: cholesky/host/chol_oracle.mojo and cholesky/checks/potrf.mojo), and the substitution of cholesky/host/trsm_host.mojo,

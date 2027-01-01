@@ -161,6 +161,40 @@ def body(which: Int) raises:
         require(moved == 1, "the two warnings differ in " + String(moved) + " bytes: another condition number")
 
 
+def _shared_body(which: Int) raises:
+    """Systems of ONE matrix, its factor made once (x_decomp/shared_sides.mojo): 0 order 520, above what a stack takes at once, three
+    systems; 1 'pos' of order 39, two systems, fewer than a stack is taken for. Each system's words are those it has alone."""
+    var n = 39 if which == 1 else 520
+    var items = 2 if which == 1 else 3
+    var a = _matrix(1, n, which == 1)  # (the ill-conditioned one: every system is warned of)
+    var b = List[Float32]()
+    for item in range(items):  # small-loop(fixture: the stack)
+        b.extend(_sides(item, n))
+    var kw = Kw()
+    if which == 1:
+        kw.put_text("assume_a", "pos")
+    var keys: List[String] = [String("a"), String("b")]
+    var one: List[Int] = [n, n]
+    var many: List[Int] = [items, n, NRHS]
+    var block = Block()
+    block.f32(a, one)
+    block.f32(b, many)
+    var stack = fn_call(String("linalg.solve"), kw, keys, block)
+    var per = n * NRHS * 4
+    require(len(stack[0].data) == items * per, "the stack answers " + String(len(stack[0].data)) + " bytes")
+    require(_notice(stack) >= 0, "the systems of an ill-conditioned matrix are not warned of")
+    for item in range(items):  # small-loop(the stack's systems, each alone)
+        var alone = _answer(3 if which == 1 else 0, n, a, _sides(item, n), 0)
+        for i in range(per):  # small-loop(one answer's bytes)
+            require(stack[0].data[item * per + i] == alone[0].data[i], "system " + String(item) + ", byte " + String(i) + " of "
+                    + String(per) + ": " + String(stack[0].data[item * per + i]) + " in the stack, " + String(alone[0].data[i])
+                    + " alone")
+
+
+def test_systems_of_one_matrix_have_their_own_words() raises:
+    check_cases_serial("linalg_stack_words, one matrix", 2, _shared_body)
+
+
 def test_a_stack_has_the_words_of_its_systems() raises:
     check_cases_serial("linalg_stack_words", CASES, body)
 
