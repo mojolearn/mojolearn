@@ -52,15 +52,17 @@ def _launch[KIND: Int](
 
 def kernel_cells_device(
     ctx: DeviceContext, mut queries: DeviceBuffer[DType.float32], mut rows: DeviceBuffer[DType.float32],
-    mut dst: DeviceBuffer[DType.float32], q: Int, n: Int, d: Int, kernel: SpectralKernel,
+    mut dst: DeviceBuffer[DType.float32], q: Int, n: Int, d: Int, kernel: SpectralKernel, alike: Bool = False,
 ) raises:
     """The q x n kernel values of two sets of rows on `ctx` into `dst`: one launch, of the kernel of this kind. Enqueued:
-    the caller waits before it frees a buffer. `queries` and `rows` may be two handles of one buffer (read only). The
-    chi-squared kernels refuse a negative row value, as scikit-learn's do (one launch and one word read, theirs alone)."""
+    the caller waits before it frees a buffer. `queries` and `rows` may be two handles of one buffer (read only; `alike`
+    says that they are). The chi-squared kernels refuse a negative row value, as scikit-learn's do (one launch and one word
+    read a set of rows, theirs alone)."""
     if q * n > 2147483647:
         raise Error("spectral embedding: the kernel affinity exceeds the Int32 index bound")
     if kernel.kind == PK_CHI2 or kernel.kind == PK_ADDITIVE_CHI2:
-        if (device_first_negative_word(ctx, queries, q * d) >= 0 or device_first_negative_word(ctx, rows, n * d) >= 0):
+        if (device_first_negative_word(ctx, queries, q * d) >= 0
+                or (not alike and device_first_negative_word(ctx, rows, n * d) >= 0)):
             raise Error(spectral_kernel_negative_rows())
     if kernel.kind == PK_RBF:
         _launch[PK_RBF](ctx, queries, rows, dst, q, n, d, kernel)
@@ -100,7 +102,7 @@ def kernel_affinity_device(
         if n * d > 0:
             ctx.enqueue_copy(dst_buf=dx, src_ptr=F32Ptr(unsafe_from_address=x_addr))
     var again = dx.copy()  # (a second handle of the same words: a launch takes each buffer once)
-    kernel_cells_device(ctx, again, dx, dst, n, n, d, kernel)
+    kernel_cells_device(ctx, again, dx, dst, n, n, d, kernel, True)
     # The upload is read by the kernel: keep it alive until the stream has run it.
     ctx.synchronize()
     _ = again^
