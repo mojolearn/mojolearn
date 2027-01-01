@@ -56,12 +56,19 @@ def gram_cell(t: Int, spec: IP, w: F32P):
 
 @always_inline
 def gram_factor_cell(spec: IP, w: F32P):
-    """ST_LR_FACTOR. M's Cholesky factor in its place. M is at least the identity: a pivot that is not positive is a NaN's."""
+    """ST_LR_FACTOR. M's Cholesky factor in its place, and behind it half of log det Sigma, which every particle's density takes. M is at
+    least the identity: a pivot that is not positive is a NaN's."""
     var r = vs(spec, VS_RANK)
     var m = w.unsafe_offset(vs(spec, VO_M))
     if not opt_cholesky(m, r):
         for k in range(r):  # small-loop(the diagonal)
             m[unsafe_offset=k * r + k] = qnan()
+    var logs = Float32(0)
+    for i in range(vs(spec, VS_D)):  # the rows of W
+        logs = add(logs, lg(_own_scale(i, spec, w)))
+    for k in range(r):  # small-loop(the rank)
+        logs = add(logs, lg(m[unsafe_offset=k * r + k]))
+    m[unsafe_offset=r * r] = logs
 
 
 @always_inline
@@ -126,13 +133,9 @@ def low_rank_density(s: Int, spec: IP, w: F32P) -> Float32:
     var nd = vs(spec, VS_D)
     var r = vs(spec, VS_RANK)
     var square = Float32(0)
-    var logs = Float32(0)
     for i in range(nd):  # the particle's numbers
         square = add(square, mul(_apart(s, i, spec, w), w[unsafe_offset=vs(spec, VO_AV) + s * nd + i]))
-        logs = add(logs, lg(_own_scale(i, spec, w)))
-    for k in range(r):  # small-loop(the rank)
-        logs = add(logs, lg(w[unsafe_offset=vs(spec, VO_M) + k * r + k]))
-    return sub(Float32(0), add(mul(Float32(0.5), square), logs))
+    return sub(Float32(0), add(mul(Float32(0.5), square), w[unsafe_offset=vs(spec, VO_M) + r * r]))
 
 
 @always_inline

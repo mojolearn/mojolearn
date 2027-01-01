@@ -23,7 +23,7 @@ from core.d64_words import (
 )
 from manifoldopt.words import (
     BETA_FR, BETA_HS, BETA_HZ, BETA_LS, BETA_PR, END_BROKEN, END_EVALUATIONS, END_GRADIENT, END_ITERATIONS, END_STEP, EVAL_BESIDE,
-    EVAL_GRADIENT, EVAL_PRODUCT, EVAL_VALUE, JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, LINE_BACK,
+    EVAL_GRADIENT, EVAL_PRODUCT, EVAL_STANDS, EVAL_VALUE, JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, LINE_BACK,
     MH_ARGS_AT, MH_BEST, MH_BETA, MH_DIFFERS, MH_DRAWS, MH_EG, MH_EH, MH_INPUTS, MH_JOB, MH_MAXEVAL, MH_VE,
     MH_MAXINNER, MH_MAXITER, MH_MAXTRY, MH_METHOD, MH_MININNER, MH_NORMALS, MH_ONE, MH_POINT, MH_POPULATION, MH_SC, MH_SEARCH, MH_SWARM,
     MH_TANGENT, MH_TWO, MH_X, MH_XN, NU_ALL, NU_ENOUGH, NU_FIRST, NU_GRAD, NU_HOPE, NU_INWARD, NU_KAPPA, NU_ORTH, NU_REACH, NU_REGULAR, NU_RHO,
@@ -123,7 +123,7 @@ def _go(sc: PW, phase: Int, act: Int) -> Int:
 def _ask(sc: PW, want: Int, phase: Int) -> Int:
     """An evaluation, and where its answer is read."""
     sc[unsafe_offset=SC_WANT] = UInt64(want)
-    if want == EVAL_VALUE or want == EVAL_GRADIENT:
+    if want == EVAL_VALUE or want == EVAL_GRADIENT or want == EVAL_STANDS:
         sc[unsafe_offset=SC_EVALS] = sc[unsafe_offset=SC_EVALS] + UInt64(1)
     return _go(sc, phase, ACT_EVAL)
 
@@ -285,7 +285,7 @@ def _descend(spec: PI, num: PW, sc: PW, phase: Int) -> Int:
             sc[unsafe_offset=SC_BEFORE] = alpha if tries == 2 else dmul(D64_TWO, alpha)
         sc[unsafe_offset=SC_KEPT] = UInt64(1)
         sc[unsafe_offset=SC_ITER] = UInt64(_n(sc, SC_ITER) + 1)
-        return _ask(sc, EVAL_GRADIENT, P_TAKE if method == SM_DESCENT else P_TURNED)
+        return _ask(sc, EVAL_STANDS, P_TAKE if method == SM_DESCENT else P_TURNED)  # (the cost judged is XN's)
     if phase == P_TURNED:
         return _go(sc, P_BETA, SG_TURN)
     # P_BETA
@@ -352,9 +352,10 @@ def _region(spec: PI, num: PW, sc: PW, phase: Int) -> Int:
         var rest = sc[unsafe_offset=SC_P1]
         var turns = _n(sc, SC_INNER) + 1
         sc[unsafe_offset=SC_INNER] = UInt64(turns)
-        var first = sc[unsafe_offset=SC_R0]
-        var share = dmin(dpow(first, num[unsafe_offset=NU_THETA]), num[unsafe_offset=NU_KAPPA])
-        if turns > mo(spec, MH_MININNER) and dle(dsqrt(rest), dmul(first, share)):
+        if turns == 1:  # (the length aimed at, once an inner solve: W1 is the swarm's otherwise)
+            var first = sc[unsafe_offset=SC_R0]
+            sc[unsafe_offset=SC_W1] = dmul(first, dmin(dpow(first, num[unsafe_offset=NU_THETA]), num[unsafe_offset=NU_KAPPA]))
+        if turns > mo(spec, MH_MININNER) and dle(dsqrt(rest), sc[unsafe_offset=SC_W1]):
             sc[unsafe_offset=SC_WHY] = UInt64(WHY_TARGET)
             return _go(sc, P_PROPOSE, ACT_MORE)
         if turns >= mo(spec, MH_MAXINNER):
@@ -391,7 +392,7 @@ def _region(spec: PI, num: PW, sc: PW, phase: Int) -> Int:
         sc[unsafe_offset=SC_RADIUS] = dmin(dmul(D64_TWO, radius), num[unsafe_offset=NU_WIDEST])
     sc[unsafe_offset=SC_ITER] = UInt64(_n(sc, SC_ITER) + 1)
     if down and dgt(rho, num[unsafe_offset=NU_RHO]):
-        return _ask(sc, EVAL_GRADIENT, P_TAKE)
+        return _ask(sc, EVAL_STANDS, P_TAKE)
     return _go(sc, P_HEAD, ACT_MORE)
 
 

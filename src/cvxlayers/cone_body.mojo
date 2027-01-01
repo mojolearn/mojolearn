@@ -469,12 +469,13 @@ def _scaling(L: CvLayout, g: CvShape, pi: VI, ws: VW, arg: Int, t: Int):
     ws[L.eta + t] = eta
     _scaled(L, ws, first, end, eta, L.y, L.u, False)
     _scaled(L, ws, first, end, eta, L.rp, L.wr, True)
+    var below = dadd(D64_ONE, w0)
     for j in range(n):  # native data loop (over the variables)
         var head = ws[L.a + first * n + j]
         var d = D64_ZERO
         for i in range(first + 1, end):  # native data loop (over the cone's rows)
             d = dadd(d, dmul(ws[L.w + i], ws[L.a + i * n + j]))
-        var part = dsub(ddiv(d, dadd(D64_ONE, w0)), head)
+        var part = dsub(ddiv(d, below), head)
         ws[L.bt + j * m + first] = ddiv(dsub(dmul(w0, head), d), eta)
         for i in range(first + 1, end):  # native data loop (as above)
             ws[L.bt + j * m + i] = ddiv(dadd(ws[L.a + i * n + j], dmul(ws[L.w + i], part)), eta)

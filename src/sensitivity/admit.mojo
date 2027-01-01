@@ -5,7 +5,7 @@ sensitivity/words.mojo, made once from the caller's bounds, words of distributio
 
 The problem's table is a few numbers a variable, which the host reads once a call: how many groups there are and which distributions
 decide the shapes of the answers and the launches made. Every loop here is over a problem's variables. No state."""
-from core.d64_words import D64, D64_NAN, dw
+from core.d64_words import D64, D64_NAN, dlog, dsub, dw
 from core.device_lent import on_device_array
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_array, fn_lent, fn_numbers, fn_shape_text
 from core.resample_index_map import RESAMPLE_KIND_BOOTSTRAP, resample_key
@@ -107,6 +107,11 @@ struct SensProblem(Movable):
         var made = List[UInt64](capacity=len(self.table))
         for k in range(len(self.table)):  # admission: the table
             made.append(UInt64(Int(self.table[k])) if k % SP_WIDTH >= SP_DIST else dw(self.table[k]))
+        for j in range(self.d):  # admission: the variables (logunif: its two other words, sensitivity/words.mojo)
+            if self.kind(j) == SD_LOGUNIF:
+                var low = dlog(dw(self.table[SP_WIDTH * j]))
+                made[SP_WIDTH * j + 2] = low
+                made[SP_WIDTH * j + 3] = dsub(dlog(dw(self.table[SP_WIDTH * j + 1])), low)
         return made^
 
     def kind(self, j: Int) -> Int:

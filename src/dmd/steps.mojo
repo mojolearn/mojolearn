@@ -19,9 +19,11 @@ from std.math import isfinite
 from checks.numerics import pinned_mul_f64
 from core.d64_words import dsqrt64
 from core.host_finite_scan import host_all_finite_f32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from decomposition.eig_general_cells import GE_EPS, GE_PIVOT_MIN, ge_hypot
 from decomposition.planar_kit import (
-    KitPair, MxIntPtr, mx_adjoint, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_mul, mx_scaled, mx_schur_of, mx_solve,
+    KitPair, MxIntPtr, mx_above, mx_adjoint, mx_beside, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_mul, mx_scaled,
+    mx_schur_of, mx_solve,
 )
 from decomposition.tri_wave_cells import TW_SYLVESTER
 from decomposition.tri_wave_run import Planar, tw_diagonal, tw_run
@@ -67,6 +69,29 @@ def dm_words(mut kit: LinKit, m: Int) raises -> List[Float32]:
     for i in range(kit.n(m)):  # small-loop(a few numbers a mode)
         words.append(p[unsafe_offset=i])
     return words^
+
+
+def dm_lent(mut kit: LinKit, p: Planar) raises -> KitPair:
+    """p on the kit as it stands, a real matrix or both parts: for the kits of a loop, which know whether it has an imaginary part
+    without the word that `mx_lend` brings home to ask. The caller names p after the kit's last read."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if p.on_device():
+            return KitPair(kit.lend(p.at(0), p.rows, p.cols), kit.lend(p.at(1), p.rows, p.cols) if p.is_complex() else -1)
+    return KitPair(kit.borrow(Int(p.re.unsafe_ptr()), p.rows, p.cols),
+                   kit.borrow(Int(p.im.unsafe_ptr()), p.rows, p.cols) if p.is_complex() else -1)
+
+
+def dm_joined(mut kit: LinKit, var parts: List[KitPair], beside: Bool) raises -> KitPair:
+    """One or more matrices under one another, or beside one another, in their order: pairs of neighbours are joined in rounds, so a
+    matrix is copied once a round and not once for every one behind it."""
+    while len(parts) > 1:  # driver-loop: over the rounds (log2 of the parts)
+        var next = List[KitPair](capacity=(len(parts) + 1) // 2)
+        for k in range(0, len(parts) - 1, 2):  # driver-loop: over the pairs of neighbours
+            next.append(mx_beside(kit, parts[k], parts[k + 1]) if beside else mx_above(kit, parts[k], parts[k + 1]))
+        if len(parts) % 2 == 1:
+            next.append(parts[len(parts) - 1].copy())
+        parts = next^
+    return parts[0].copy()
 
 
 def dm_pair_of(mut kit: LinKit, pairs: Int) raises -> KitPair:
@@ -381,20 +406,19 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
     var inverse = mx_solve(home, lifted, KitPair(one, -1), singular)
     if singular:
         raise dm_refused(who, "the penalized amplitudes have no solution: take a larger rho")
-    var inverse_kept = mx_keep(home, inverse, whole=True)
-    var q_kept = mx_keep(home, form.q, whole=True)
+    var inverse_kept = mx_keep(home, inverse)
+    var q_kept = mx_keep(home, form.q)
     var none = KitPair(home.zeros(r, 1), -1)
-    var c_kept = mx_keep(home, none, whole=True)
-    var u_kept = mx_keep(home, none, whole=True)  # l / rho
-    var kept = List[Float32]()
+    var c_kept = mx_keep(home, none)
+    var u_kept = mx_keep(home, none)  # l / rho
     var step = 0
     while step < ask.most:  # driver-loop: over the looks, DM_ADMM_LOOK steps each
         var kit = _kit(a)
         try:
-            var inv = mx_lend(kit, inverse_kept)
-            var q = mx_lend(kit, q_kept)
-            var c = mx_lend(kit, c_kept)
-            var u = mx_lend(kit, u_kept)
+            var inv = dm_lent(kit, inverse_kept)
+            var q = dm_lent(kit, q_kept)
+            var c = dm_lent(kit, c_kept)
+            var u = dm_lent(kit, u_kept)
             var b = c.copy()
             var before = c.copy()
             for _ in range(min(DM_ADMM_LOOK, ask.most - step)):  # driver-loop: over the steps
@@ -408,29 +432,31 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
                 c = dm_by(kit, sum, part)
                 u = mx_ew(kit, OP_SUB, sum, c)
                 step += 1
-            var apart = _size(kit, mx_ew(kit, OP_SUB, b, c))
-            var moved = ask.rho * _size(kit, mx_ew(kit, OP_SUB, c, before))
+            # the lengths the end is decided by, home together: |b - c|, |c - c before|, |b|, |c|, |u|
+            var apart = dm_lengths(kit, mx_ew(kit, OP_SUB, b, c))
+            var moved = dm_lengths(kit, mx_ew(kit, OP_SUB, c, before))
+            var asked: List[Int] = [apart, moved]
+            asked.append(dm_lengths(kit, b))
+            asked.append(dm_lengths(kit, c))
+            asked.append(dm_lengths(kit, u))
+            var sizes = kit.words_of(asked)
             var room = ask.absolute * dsqrt64(Float64(r))
-            kept = dm_words(kit, ip_pairs(kit, c))
-            if (apart <= room + ask.relative * max(_size(kit, b), _size(kit, c))
-                    and moved <= room + ask.relative * ask.rho * _size(kit, u)):
+            if (Float64(sizes[0]) <= room + ask.relative * Float64(max(sizes[2], sizes[3]))
+                    and ask.rho * Float64(sizes[1]) <= room + ask.relative * ask.rho * Float64(sizes[4])):
                 step = ask.most
-            var c_next = mx_keep(kit, c, whole=True)
-            var u_next = mx_keep(kit, u, whole=True)
+            var c_next = mx_keep(kit, c)
+            var u_next = mx_keep(kit, u)
             swap(c_kept, c_next)  # (the words lent above live to the kit's end)
             swap(u_kept, u_next)
             _ = c_next^
             _ = u_next^
         finally:
             kit.close()
+    var kept = dm_words(home, ip_pairs(home, dm_lent(home, c_kept)))  # (once, after the last look)
+    _ = len(c_kept.re)  # lent to the kit that read it above
     _ = len(inverse_kept.re)  # lent to every kit above
     _ = len(q_kept.re)
     return _polished(home, form, kept, who)
-
-
-def _size(mut kit: LinKit, x: KitPair) raises -> Float64:
-    """The length of the column x, one word home."""
-    return Float64(kit.word(dm_lengths(kit, x)))
 
 
 def _polished(mut kit: LinKit, form: DmOptimal, kept: List[Float32], who: String) raises -> List[Float32]:

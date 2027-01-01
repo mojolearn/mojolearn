@@ -5,7 +5,7 @@
   dm_power_unit   word (i, j) of the dynamics: a_i w_i^e, e the time of column j in steps, or (RATE) a_i exp(w_i e), e that time.
                   By a grid e = j; by given times (t_j - t0) / dt. With windows, e is counted from the window's first column and the
                   word is 0 outside it. 0^0 is 1, and 0 to a power below 0 no number (NaN). w^e = exp(e log w)
-                  (decomposition/matfun_run.mojo `_power_of`): the principal power, which for a whole e is the power
+                  (decomposition/matfun_run.mojo `_power_of`): the principal power, which for a whole e is the power; log w once a mode
   dm_scan_unit    line i of z_0 = s_i, z_(j+1) = w_i z_j + g_ij: a forced mode by itself, one chain of its T times
   dm_rate_unit    of mode i the growth rate log|w_i| / dt, or the frequency arg(w_i) / (2 pi dt) in cycles a unit of time; (RATE) of an
                   exponent w_i its real part, or its imaginary part over 2 pi. An eigenvalue 0 grows at minus infinity and does not turn
@@ -19,7 +19,6 @@ from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.eig_general_cells import CF
 from decomposition.eig_general_run import GE_TPB, _dfp, _gid, _grid
-from decomposition.matfun_run import _power_of
 from decomposition.planar_kit import KitPair, mx_address, mx_lend
 from decomposition.tri_wave_cells import tw_clog
 from decomposition.tri_wave_run import Planar, planar_on
@@ -41,10 +40,31 @@ def _times(x: CF, y: CF) -> CF:
 
 
 @always_inline
+def dm_log_unit(i: Int, w: F32Ptr) -> CF:
+    """log w_i, 0 for an eigenvalue 0 (`_power_by` does not read it)."""
+    var z = CF(w.unsafe_load(2 * i), w.unsafe_load(2 * i + 1))
+    if z[0] == Float32(0.0) and z[1] == Float32(0.0):
+        return CF(Float32(0.0), Float32(0.0))
+    return tw_clog(z)
+
+
+@always_inline
+def _power_by(z: CF, l: CF, e: Float32) -> CF:
+    """z^e of a z whose logarithm l is given: decomposition/matfun_run.mojo `_power_of`'s words."""
+    if z[0] == Float32(0.0) and z[1] == Float32(0.0):
+        return CF(Float32(0.0), Float32(0.0))
+    var size = identical_exp(tf_mul(e, l[0]))
+    var turn = tf_mul(e, l[1])
+    if turn == Float32(0.0):
+        return CF(size, Float32(0.0))
+    return CF(tf_mul(size, identical_cos(turn)), tf_mul(size, identical_sin(turn)))
+
+
+@always_inline
 def dm_power_unit[FORM: Int, RATE: Bool](u: Int, wide: Int, w: F32Ptr, a: F32Ptr, t: F32Ptr, t0: Float32, dt: Float32, re: F32Ptr,
-                                         im: F32Ptr):
+                                         im: F32Ptr, l: CF):
     """Word u = i wide + j (module note). w, a: pairs, one a mode; t: the times (DM_TIMES), or pairs (first column, the one past the
-    last) a mode (DM_WINDOWS), else unread."""
+    last) a mode (DM_WINDOWS), else unread. l: the logarithm of w_i (`dm_log_unit`), made once a mode; of an exponent (RATE) unread."""
     var i = u // wide
     var j = u - i * wide
     var e = Float32(j)
@@ -71,7 +91,7 @@ def dm_power_unit[FORM: Int, RATE: Bool](u: Int, wide: Int, w: F32Ptr, a: F32Ptr
                     re.unsafe_store(u, nan[DType.float32]())
                     im.unsafe_store(u, nan[DType.float32]())
                     return
-            p = _power_of(z, e)
+            p = _power_by(z, l, e)
     var made = _times(CF(a.unsafe_load(2 * i), a.unsafe_load(2 * i + 1)), p)
     re.unsafe_store(u, made[0])
     im.unsafe_store(u, made[1])
@@ -108,11 +128,23 @@ def dmk_rate_kernel[TURN: Bool, RATE: Bool](w: F32Ptr, dst: F32Ptr, modes: Int64
         dm_rate_unit[TURN, RATE](i, w, dt, dst)
 
 
-def dmk_power_kernel[FORM: Int, RATE: Bool](w: F32Ptr, a: F32Ptr, t: F32Ptr, re: F32Ptr, im: F32Ptr, wide: Int64, total: Int64,
-                                            t0: Float32, dt: Float32):
+def dmk_log_kernel(w: F32Ptr, dst: F32Ptr, modes: Int64):
+    var i = _gid()
+    if i < Int(modes):
+        var l = dm_log_unit(i, w)
+        dst.unsafe_store(2 * i, l[0])
+        dst.unsafe_store(2 * i + 1, l[1])
+
+
+def dmk_power_kernel[FORM: Int, RATE: Bool](w: F32Ptr, a: F32Ptr, t: F32Ptr, logs: F32Ptr, re: F32Ptr, im: F32Ptr, wide: Int64,
+                                            total: Int64, t0: Float32, dt: Float32):
     var u = _gid()
     if u < Int(total):
-        dm_power_unit[FORM, RATE](u, Int(wide), w, a, t, t0, dt, re, im)
+        var l = CF(Float32(0.0), Float32(0.0))
+        comptime if not RATE:
+            var i = u // Int(wide)
+            l = CF(logs.unsafe_load(2 * i), logs.unsafe_load(2 * i + 1))
+        dm_power_unit[FORM, RATE](u, Int(wide), w, a, t, t0, dt, re, im, l)
 
 
 def dmk_scan_kernel(w: F32Ptr, s: F32Ptr, gr: F32Ptr, gi: F32Ptr, re: F32Ptr, im: F32Ptr, wide: Int64, modes: Int64):
@@ -134,9 +166,13 @@ def dm_powers[DEVICE: Bool, FORM: Int, RATE: Bool](mut kit: LinKit, w: Int, a: I
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var made = planar_on(ctx, modes, wide, True, False)
-        ctx.enqueue_function[dmk_power_kernel[FORM, RATE]](wp, ap, tp, _dfp(made.there[0]), _dfp(made.there[1]), Int64(wide),
-                                                           Int64(total), t0, dt, grid_dim=_grid(total), block_dim=GE_TPB)
+        var logs = planar_on(ctx, 1 if RATE else modes, 2, False, False)  # (an exponent's has none: one row, never read)
+        comptime if not RATE:
+            ctx.enqueue_function[dmk_log_kernel](wp, _dfp(logs.there[0]), Int64(modes), grid_dim=_grid(modes), block_dim=GE_TPB)
+        ctx.enqueue_function[dmk_power_kernel[FORM, RATE]](wp, ap, tp, _dfp(logs.there[0]), _dfp(made.there[0]), _dfp(made.there[1]),
+                                                           Int64(wide), Int64(total), t0, dt, grid_dim=_grid(total), block_dim=GE_TPB)
         ctx.synchronize()
+        _ = logs^  # read by the launch the wait ended
         held.append(made^)
     else:
         var made = Planar(modes, wide, True)
@@ -144,8 +180,11 @@ def dm_powers[DEVICE: Bool, FORM: Int, RATE: Bool](mut kit: LinKit, w: Int, a: I
         var im = F32Ptr(unsafe_from_address=made.at(1))
 
         def line(i: Int) {imm wp, imm ap, imm tp, imm re, imm im, imm wide, imm t0, imm dt}:
+            var l = CF(Float32(0.0), Float32(0.0))
+            comptime if not RATE:
+                l = dm_log_unit(i, wp)
             for u in range(i * wide, (i + 1) * wide):  # parallel: this task's mode
-                dm_power_unit[FORM, RATE](u, wide, wp, ap, tp, t0, dt, re, im)
+                dm_power_unit[FORM, RATE](u, wide, wp, ap, tp, t0, dt, re, im, l)
 
         host_parallelize(line, modes, 60 * total)
         held.append(made^)

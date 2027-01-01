@@ -456,7 +456,7 @@ def _fixed_retract(mut t: Tape, m: Factor, x: Int, u: Int, dst: Int):
 def _roots(mut t: Tape, x: Int, n: Int, mut below: Int) -> Int:
     """x^(1/2) of a symmetric positive definite x, and `below` x^(-1/2)."""
     below = t.of_symmetric(x, n, MF_ROOT_BELOW)
-    return t.of_symmetric(x, n, MF_SQRT)
+    return t.of_same(x, n, MF_SQRT)
 
 
 def _between(mut t: Tape, side: Int, a: Int, n: Int) -> Int:
@@ -488,7 +488,7 @@ def _exponential(mut t: Tape, m: Factor, x: Int, u: Int, dst: Int):
     elif m.kind == MK_GRASSMANN:  # X cos((U'U)^1/2) + U sinc((U'U)^1/2)
         var gram = t.product(u, u, p, n, p, 1)
         var c = t.of_symmetric(gram, p, MF_COS_ROOT)
-        var s = t.of_symmetric(gram, p, MF_SINC_ROOT)
+        var s = t.of_same(gram, p, MF_SINC_ROOT)
         var one = t.product(x, c, n, p, p)
         var two = t.product(u, s, n, p, p)
         t.line(dst, one, two, n * p, 1.0)

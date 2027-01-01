@@ -109,44 +109,21 @@ struct CdeDevice(CdeColumn):
         _ = view^
         return at
 
-    def _view(self, w: Words, place: Int) -> DeviceBuffer[DType.float32]:
-        """The view of one array of a launch; one the launch does not have is a word of its own, never read."""
-        if w.at == 0:
-            return device_view[DType.float32](self.ctx, self.spare + 4 * place, 1)
-        return device_view[DType.float32](self.ctx, w.at, max(w.count, 1))
+    def _words(self, w: Words, place: Int) -> FPtr:
+        """One array of a launch, whose words `floats` or the caller holds until `finish`: no view is made of it a launch. One the launch does
+        not have is a word of its own, never read."""
+        return FPtr(unsafe_from_address=w.at if w.at != 0 else self.spare + 4 * place)
 
-    def _ints(self, w: Words, place: Int) -> DeviceBuffer[DType.int32]:
-        if w.at == 0:
-            return device_view[DType.int32](self.ctx, self.spare + 4 * place, 1)
-        return device_view[DType.int32](self.ctx, w.at, max(w.count, 1))
+    def _ints(self, w: Words, place: Int) -> IPtr:
+        return IPtr(unsafe_from_address=w.at if w.at != 0 else self.spare + 4 * place)
 
     def cells[F: CdeCell](mut self, count: Int, first: Int, k: Int, args: CdeArgs, work: Int) raises:
         if count < 1:
             return
-        var a = self._view(args.a, 0)
-        var b = self._view(args.b, 1)
-        var c = self._view(args.c, 2)
-        var d = self._view(args.d, 3)
-        var e = self._view(args.e, 4)
-        var f = self._view(args.f, 5)
-        var g = self._view(args.g, 6)
-        var h = self._view(args.h, 7)
-        var p = self._ints(args.p, 8)
-        var q = self._ints(args.q, 9)
         self.ctx.enqueue_function[cde_cell_kernel[F]](
-            a.unsafe_ptr(), b.unsafe_ptr(), c.unsafe_ptr(), d.unsafe_ptr(), e.unsafe_ptr(), f.unsafe_ptr(), g.unsafe_ptr(), h.unsafe_ptr(),
-            p.unsafe_ptr(), q.unsafe_ptr(), Int64(first), Int64(count), Int64(k), grid_dim=(ceildiv(count, _TPB), 1, 1),
-            block_dim=(_TPB, 1, 1))
-        _ = a^  # views: `floats`, `ints` and the caller hold the words until `finish`
-        _ = b^
-        _ = c^
-        _ = d^
-        _ = e^
-        _ = f^
-        _ = g^
-        _ = h^
-        _ = p^
-        _ = q^
+            self._words(args.a, 0), self._words(args.b, 1), self._words(args.c, 2), self._words(args.d, 3), self._words(args.e, 4),
+            self._words(args.f, 5), self._words(args.g, 6), self._words(args.h, 7), self._ints(args.p, 8), self._ints(args.q, 9),
+            Int64(first), Int64(count), Int64(k), grid_dim=(ceildiv(count, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
 
     def finish(mut self) raises:
         self.ctx.synchronize()

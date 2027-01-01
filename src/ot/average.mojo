@@ -11,6 +11,9 @@ across the histograms below stopThr, looked at in the first and in every tenth i
 sends mass to, until the points stop moving.
 
 CARE: a wait in ten iterations, or one an iteration of the free-support one. No state."""
+from core.d64_words import dcanon, dv
+from core.step_run import StepInts
+from formats.sparse_make_body import MK_FROM_I32
 from ot.exact import levelled, transport_plan
 from ot.run import OtRun
 from ot.scaling import (
@@ -68,13 +71,19 @@ def _projected[BITS: Int](mut r: OtRun, data: Int, cost: Int, weights: Int, dim:
         if (it - 1) % 10 == 0 or it == most:
             r.step[OK_BAR_SPREAD](dim, 64 * h * dim, f.at, it, masses, spread)
             var room = r.mark()
+            # the sum, and behind it the problems' ends as words of the same arena: one wait reads both
             var sum = r.folded(spread, dim)
-            var error = r.read(sum, 1)[0]
+            var ends = r.m.take_words(h + 1)
+            r.copied(sum, ends, 1)
+            r.m.run.run[MK_FROM_I32](h, h, StepInts(f.words[SQ_KIND], ends + 1))
+            var words = r.m.run.words(ends, h + 1)
+            var error = dv(dcanon(words[0]))
             r.back(room)
             made.errors.append(error)
             made.niter = it
-            var kinds = r.read_ints(f.words[SQ_KIND], h)
-            made.none = 1 in kinds or not (error == error)
+            made.none = not (error == error)
+            for k in range(1, h + 1):  # small-loop(the problems)
+                made.none = made.none or words[k] == UInt64(1)
             made.settled = error < stop
             if made.settled or made.none:
                 break
@@ -123,7 +132,7 @@ def free_support_average(mut r: OtRun, clouds: List[Cloud], start: Int, b: Int, 
     var room = r.mark()
     while made.niter < most and not made.settled:  # driver-loop: over the iterations
         r.back(room)
-        var total = r.filled(cells, 0.0)
+        var total = r.filled(cells, 0.0)  # (a launch: the 0 goes with it)
         var held = r.mark()
         for c in range(len(clouds)):  # driver-loop: over the measures
             r.back(held)

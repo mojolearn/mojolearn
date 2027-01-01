@@ -87,19 +87,24 @@ def bo_parts(u: Int, w: BW):
     var gc = w.unsafe_offset(bw(w, W_GC) + u * (f + q))
     var cov = w.unsafe_offset(bw(w, W_COV) + u * (f + q))
     var spread = D64_ZERO
+    var kind = bo_kind(w, o)
+    var trained = bo_model_row(w, o, 0)
+    var cols = model_cols(n, d)
+    var front = w.unsafe_offset(bw(w, W_XF))
+    var own = w.unsafe_offset(bw(w, W_XU) + b * q * d)
     for e in range(n + f + q):  # the training points, the front, the batch's points
         var other: BW
         var weight: D64
         if e < n:
-            other = bo_model_row(w, o, e)
+            other = trained.unsafe_offset(e * cols)
             weight = gk[unsafe_offset=e]
         else:
             var c = e - n
-            other = w.unsafe_offset(bw(w, W_XF) + c * d) if c < f else w.unsafe_offset(bw(w, W_XU) + (b * q + c - f) * d)
+            other = front.unsafe_offset(c * d) if c < f else own.unsafe_offset((c - f) * d)
             weight = dmul(squared, gc[unsafe_offset=c])
             spread = dfma(gc[unsafe_offset=c], cov[unsafe_offset=c], spread)
         var slope = D64_ZERO
-        var value = bo_kernel(bo_kind(w, o), bo_distance2(at, other, lengths, d), scale, slope)
+        var value = bo_kernel(kind, bo_distance2(at, other, lengths, d), scale, slope)
         to[unsafe_offset=d] = dfma(weight, ddiv(value, scale), to[unsafe_offset=d])
         var part = dmul(weight, slope)
         for j in range(d):  # the variables
@@ -125,17 +130,23 @@ def bo_model_bar(u: Int, w: BW):
         var here = bo_model_row(w, o, r)
         var lengths = bo_lengths(w, o)
         var alpha = D64_ZERO
+        var kind = bo_kind(w, o)
+        var scale = bo_number(w, o, 0, MR_SCALE)
+        var xs = w.unsafe_offset(bw(w, W_XU))
+        var ks = w.unsafe_offset(bw(w, W_KS) + o * points * n)
+        var kbs = w.unsafe_offset(bw(w, W_KB) + o * points * n + r)
+        var vbs = w.unsafe_offset(bw(w, W_VB) + o * points * n + r)
         for t in range(points):  # the points
-            var at = w.unsafe_offset(bw(w, W_XU) + t * d)
-            var k = w.unsafe_offset(bw(w, W_KS) + (o * points + t) * n)
-            var weight = w[unsafe_offset=bw(w, W_KB) + (o * points + t) * n + r]
+            var at = xs.unsafe_offset(t * d)
+            var k = ks.unsafe_offset(t * n)
+            var weight = kbs[unsafe_offset=t * n]
             var slope = D64_ZERO
-            _ = bo_kernel(bo_kind(w, o), bo_distance2(at, here, lengths, d), bo_number(w, o, 0, MR_SCALE), slope)
+            _ = bo_kernel(kind, bo_distance2(at, here, lengths, d), scale, slope)
             var part = dmul(weight, slope)
             for j in range(d):  # the variables
                 var l = lengths[unsafe_offset=j]
                 to[unsafe_offset=j] = dfma(part, ddiv(dsub(at[unsafe_offset=j], here[unsafe_offset=j]), dmul(l, l)), to[unsafe_offset=j])
-            var v = w[unsafe_offset=bw(w, W_VB) + (o * points + t) * n + r]
+            var v = vbs[unsafe_offset=t * n]
             for j in range(r + 1):  # L^-1's row
                 to[unsafe_offset=d + j] = dfma(v, k[unsafe_offset=j], to[unsafe_offset=d + j])
             alpha = dfma(g[unsafe_offset=t], k[unsafe_offset=r], alpha)
@@ -227,14 +238,19 @@ def bo_front_x(c: Int, a: QuadArgs, w: BW):
     var points = bw(w, W_B) * q
     var here = w.unsafe_offset(bw(w, W_XF) + c * d)
     var to = w.unsafe_offset(a.i0 + c * d)
+    var xs = w.unsafe_offset(bw(w, W_XU))
     for o in range(bw(w, W_M)):  # the outputs
         var sd = bo_number(w, o, 1, MR_YSD)
+        var squared = dmul(sd, sd)
         var lengths = bo_lengths(w, o)
+        var kind = bo_kind(w, o)
+        var scale = bo_number(w, o, 0, MR_SCALE)
+        var gc = w.unsafe_offset(bw(w, W_GC) + o * points * (f + q) + c)
         for t in range(points):  # the points
-            var at = w.unsafe_offset(bw(w, W_XU) + t * d)
+            var at = xs.unsafe_offset(t * d)
             var slope = D64_ZERO
-            _ = bo_kernel(bo_kind(w, o), bo_distance2(at, here, lengths, d), bo_number(w, o, 0, MR_SCALE), slope)
-            var part = dmul(dmul(dmul(sd, sd), w[unsafe_offset=bw(w, W_GC) + (o * points + t) * (f + q) + c]), slope)
+            _ = bo_kernel(kind, bo_distance2(at, here, lengths, d), scale, slope)
+            var part = dmul(dmul(squared, gc[unsafe_offset=t * (f + q)]), slope)
             for j in range(d):  # the variables
                 var l = lengths[unsafe_offset=j]
                 to[unsafe_offset=j] = dfma(part, ddiv(dsub(at[unsafe_offset=j], here[unsafe_offset=j]), dmul(l, l)), to[unsafe_offset=j])
@@ -291,8 +307,10 @@ def bo_factor_bar(u: Int, a: QuadArgs, w: BW):
     for e in range(f):  # the row
         row[unsafe_offset=e] = w[unsafe_offset=a.i1 + u * f + e] if e <= i else D64_ZERO
     var objective = dto_int(w[unsafe_offset=bw(w, W_HEAD) + AH_OBJECTIVE])
+    var picks = w.unsafe_offset(bw(w, W_PICK))
+    var normals = w.unsafe_offset(bw(w, W_ZF) + o * f)
     for s in range(bw(w, W_S)):  # the samples
-        var pick = w.unsafe_offset(bw(w, W_PICK) + s * (PK_SLOPES + m))
+        var pick = picks.unsafe_offset(s * (PK_SLOPES + m))
         var g = D64_ZERO
         if o == objective and dto_int(pick[unsafe_offset=PK_REF]) == i:
             g = pick[unsafe_offset=PK_ON_REF]
@@ -303,7 +321,7 @@ def bo_factor_bar(u: Int, a: QuadArgs, w: BW):
         if deq(g, D64_ZERO):
             continue
         mean = dadd(mean, g)
-        var z = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
+        var z = normals.unsafe_offset(s * m * f)
         for e in range(i + 1):  # the row
             row[unsafe_offset=e] = dfma(g, z[unsafe_offset=e], row[unsafe_offset=e])
     w[unsafe_offset=bw(w, W_GM) + u] = mean

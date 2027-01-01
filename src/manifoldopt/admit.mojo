@@ -303,7 +303,7 @@ def _tape_work(t: Tape) -> Int:
         if op == MI_PROD:
             total += 2 * r * Int(t.ins[at + 5]) * Int(t.ins[at + 6])
         elif op == MI_SYMF or op == MI_LYAP or op == MI_EXPM or op == MI_SVD:
-            total += 60 * r * r * r
+            total += (4 if op == MI_SYMF and Int(t.ins[at + 5]) != 0 else 60) * r * r * r  # (k = 1: taken apart already)
         else:
             total += 4 * r * max(Int(t.ins[at + 6]), 1)
     return total

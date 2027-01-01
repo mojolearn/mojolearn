@@ -112,9 +112,11 @@ def simplex_step[KIND: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
         var level = -3
         var rate = D64_INF
         var which = t * OT_FOLD
+        var levels = _w(i, s, NQ_LEVEL)
+        var rates = _w(i, s, NQ_RATE)
         for r in range(t * OT_FOLD, min((t + 1) * OT_FOLD, runs)):  # the group's runs
-            var here = Int(i.load(_w(i, s, NQ_LEVEL) + r))
-            var x = u.load(_w(i, s, NQ_RATE) + r)
+            var here = Int(i.load(levels + r))
+            var x = u.load(rates + r)
             if _better(here, x, level, rate):
                 level = here
                 rate = x
@@ -130,13 +132,15 @@ def simplex_step[KIND: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
         var level = -3
         var rate = D64_INF
         var run = 0
+        var where = _w(i, s, NQ_WHERE2)
+        var rates = _w(i, s, NQ_RATE2)
         for g in range(groups):  # the groups
-            var here = Int(i.load(_w(i, s, NQ_WHERE2) + 2 * g))
-            var x = u.load(_w(i, s, NQ_RATE2) + g)
+            var here = Int(i.load(where + 2 * g))
+            var x = u.load(rates + g)
             if _better(here, x, level, rate):
                 level = here
                 rate = x
-                run = Int(i.load(_w(i, s, NQ_WHERE2) + 2 * g + 1))
+                run = Int(i.load(where + 2 * g + 1))
         if level < 0 or (level == 0 and not dlt(rate, dneg(u.load(_w(i, s, NQ_TOL))))):
             i.store(state, Int32(1))
             return

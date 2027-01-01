@@ -20,7 +20,7 @@ WHERE THE DERIVATIVE DOES NOT EXIST: a class whose Y are all one number has no d
 No state, no allocation, no launch."""
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub
 from core.words_up import TailsP
-from sensitivity.cells_order import _ROOT_TWO_PI, _about, _bell, _class_ends, _grid, _n, _point, _width
+from sensitivity.cells_order import _ROOT_TWO_PI, _about, _bell, _class_ends, _n, _point, _width
 from sensitivity.words import (
     SC_PULL_ACROSS, SC_PULL_ADD, SC_PULL_BUMP, SC_PULL_CLASS, SC_PULL_END, SC_PULL_GATHER, SC_PULL_MEANS, SC_PULL_MEANS_AT, SC_PULL_POINTS,
     SC_PULL_SHARED, SC_PULL_SIDES, SC_PULL_SIGN, SC_PULL_STEP, SC_PULL_TIED, SC_PULL_VALUE, SC_PULL_WHOLE, SENS_GRID,
@@ -85,13 +85,17 @@ def _bump_pull(y: D64, ends: TailsP, width: D64, s: TailsP, d0: TailsP, at: Int,
     var e = D64_ZERO
     var q = D64_ZERO
     var h = D64_ZERO
+    # (`_grid`, with the ends read once and each point's share of the way taken once)
+    var low = ends[unsafe_offset=0]
+    var span = dsub(ends[unsafe_offset=1], low)
     for g in range(SENS_GRID):  # the grid
-        var z = ddiv(dsub(_grid(ends, g), y), width)
+        var share = ddiv(dfrom_int(g), dfrom_int(SENS_GRID - 1))
+        var z = ddiv(dsub(dadd(low, dmul(share, span)), y), width)
         var sb = dmul(s[unsafe_offset=g], _bell(z))
         var sbz = dmul(sb, z)
         e = dadd(e, sbz)
         q = dadd(q, dsub(dmul(sbz, z), sb))
-        h = dadd(h, dmul(sbz, ddiv(dfrom_int(g), dfrom_int(SENS_GRID - 1))))
+        h = dadd(h, dmul(sbz, share))
     d0[unsafe_offset=at] = e
     d0[unsafe_offset=at + step] = q
     d0[unsafe_offset=at + 2 * step] = h

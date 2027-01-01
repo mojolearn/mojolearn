@@ -85,7 +85,7 @@ def _spline(x: D64, r: Int, intervals: Int) -> D64:
 
 
 struct _Columns[KIND: Int](ImplicitlyCopyable, Movable):
-    """The variables of one system of order KIND, found once a unit: `at` reads column c of its matrix at a point."""
+    """The variables of one system of order KIND, found once a unit: `column` is column c of its matrix."""
     var d: Int
     var m: Int
     var first: Int
@@ -105,16 +105,42 @@ struct _Columns[KIND: Int](ImplicitlyCopyable, Movable):
             _triple(self.d, system, self.first, self.second, self.third)
 
     @always_inline
-    def at(self, basis: TailsP, point: Int, c: Int) -> D64:
-        var own = basis.unsafe_offset(point * self.d * self.m)
-        comptime if Self.KIND == 1:
-            return own[unsafe_offset=c]
-        elif Self.KIND == 2:
-            return dmul(own[unsafe_offset=self.first * self.m + c // self.m], own[unsafe_offset=self.second * self.m + c % self.m])
-        else:
+    def column(self, c: Int) -> _Column[Self.KIND]:
+        var made = _Column[Self.KIND](self.d * self.m, c)
+        comptime if Self.KIND == 2:
+            made.one = self.first * self.m + c // self.m
+            made.two = self.second * self.m + c % self.m
+        elif Self.KIND == 3:
             var left = c // self.m
-            return dmul(dmul(own[unsafe_offset=self.first * self.m + left // self.m], own[unsafe_offset=self.second * self.m + left % self.m]),
-                        own[unsafe_offset=self.third * self.m + c % self.m])
+            made.one = self.first * self.m + left // self.m
+            made.two = self.second * self.m + left % self.m
+            made.three = self.third * self.m + c % self.m
+        return made
+
+
+struct _Column[KIND: Int](ImplicitlyCopyable, Movable):
+    """A column of such a matrix: where its splines stand among a point's, found once for all the points; `at` is its number at one."""
+    var span: Int
+    var one: Int
+    var two: Int
+    var three: Int
+
+    @always_inline
+    def __init__(out self, span: Int, one: Int):
+        self.span = span
+        self.one = one
+        self.two = 0
+        self.three = 0
+
+    @always_inline
+    def at(self, basis: TailsP, point: Int) -> D64:
+        var own = basis.unsafe_offset(point * self.span)
+        comptime if Self.KIND == 1:
+            return own[unsafe_offset=self.one]
+        elif Self.KIND == 2:
+            return dmul(own[unsafe_offset=self.one], own[unsafe_offset=self.two])
+        else:
+            return dmul(dmul(own[unsafe_offset=self.one], own[unsafe_offset=self.two]), own[unsafe_offset=self.three])
 
 
 @always_inline
@@ -175,9 +201,11 @@ def _gram[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
     if column <= row:
         var draw = whole // systems
         var own = _Columns[KIND](p, whole - draw * systems)
+        var left = own.column(row)
+        var right = own.column(column)
         for k in range(block * SENS_BLOCK, min(_n(p, HW_ROWS), (block + 1) * SENS_BLOCK)):  # the block's rows
             var point = _row(b, _n(p, HW_N), draw, k)
-            total = dadd(total, dmul(own.at(a, point, row), own.at(a, point, column)))
+            total = dadd(total, dmul(left.at(a, point), right.at(a, point)))
     d0[unsafe_offset=i] = total
 
 
@@ -212,10 +240,10 @@ def _side[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: Tai
         comptime if KIND == 1:
             term = column // _n(p, HW_BASIS)
         line = draw * _n(p, HW_TERMS) + _n(p, HW_FIRST) + term
-    var own = _Columns[KIND](p, system)
+    var own = _Columns[KIND](p, system).column(column)
     var total = D64_ZERO
     for k in range(block * SENS_BLOCK, min(rows, (block + 1) * SENS_BLOCK)):  # the block's rows
-        total = dadd(total, dmul(own.at(a, _row(b, _n(p, HW_N), draw, k), column), c[unsafe_offset=line * rows + k]))
+        total = dadd(total, dmul(own.at(a, _row(b, _n(p, HW_N), draw, k)), c[unsafe_offset=line * rows + k]))
     d0[unsafe_offset=i] = total
 
 
@@ -245,7 +273,7 @@ def _term[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: Tai
     var coefficients = c.unsafe_offset((draw * systems + system) * size)
     var total = D64_ZERO
     for q in range(first, first + many):  # the term's columns
-        total = dadd(total, dmul(own.at(a, point, q), coefficients[unsafe_offset=q]))
+        total = dadd(total, dmul(own.column(q).at(a, point), coefficients[unsafe_offset=q]))
     d0[unsafe_offset=(draw * _n(p, HW_TERMS) + _n(p, HW_FIRST) + term) * rows + k] = total
 
 
@@ -311,8 +339,8 @@ def _room(sums: TailsP, terms: Int, rows: Int) -> D64:
 
 
 @always_inline
-def _index(sums: TailsP, terms: Int, rows: Int, which: Int, u: Int) -> D64:
-    """Sa (which 0), Sb (1) or S (2) of term u from a draw's sums."""
+def _index(sums: TailsP, terms: Int, rows: Int, which: Int, u: Int, room: D64) -> D64:
+    """Sa (which 0), Sb (1) or S (2) of term u from a draw's sums and its `_room`."""
     var mean = sums[unsafe_offset=u]
     var own = sums.unsafe_offset(HL_OF_TERM * terms)
     var made = D64_ZERO
@@ -322,7 +350,7 @@ def _index(sums: TailsP, terms: Int, rows: Int, which: Int, u: Int) -> D64:
         made = _about_means(sums[unsafe_offset=terms + u], mean, mean, rows)
         if which == 1:
             made = dsub(_about_means(sums[unsafe_offset=3 * terms + u], mean, own[unsafe_offset=0], rows), made)
-    return ddiv(made, _room(sums, terms, rows))
+    return ddiv(made, room)
 
 
 @always_inline
@@ -345,16 +373,17 @@ def _numbers(i: Int, p: TailsP, a: TailsP, d0: TailsP):
     var draw = i // each
     var v = i - draw * each
     var sums = a.unsafe_offset(draw * (HL_OF_TERM * terms + HL_OF_DRAW))
+    var room = _room(sums, terms, rows)
     var made = D64_ZERO
     if v < 3 * terms:
-        made = _index(sums, terms, rows, v // terms, v % terms)
+        made = _index(sums, terms, rows, v // terms, v % terms, room)
     elif v < 3 * terms + d:
         for u in range(terms):  # the terms
             if _holds(d, u, _n(p, 3), _n(p, 4), v - 3 * terms):
-                made = dadd(made, _index(sums, terms, rows, 2, u))
+                made = dadd(made, _index(sums, terms, rows, 2, u, room))
     else:
         for u in range(terms):  # the terms
-            made = dadd(made, _index(sums, terms, rows, v - 3 * terms - d, u))
+            made = dadd(made, _index(sums, terms, rows, v - 3 * terms - d, u, room))
     d0[unsafe_offset=i] = made
 
 
@@ -388,14 +417,15 @@ def _weight(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
     var draw = i // each
     var v = i - draw * each
     var sums = a.unsafe_offset(draw * (HL_OF_TERM * terms + HL_OF_DRAW))
-    var over = ddiv(D64_ONE, dmul(_room(sums, terms, rows), dfrom_int(_n(p, 5))))
+    var room = _room(sums, terms, rows)
+    var over = ddiv(D64_ONE, dmul(room, dfrom_int(_n(p, 5))))
     var made = D64_ZERO
     if v < 3 * terms:
         made = _given(p, b, v // terms, v % terms)
     else:
         for u in range(terms):  # the terms
             for which in range(3):  # small-loop(Sa, Sb and S)
-                made = dadd(made, dmul(_given(p, b, which, u), _index(sums, terms, rows, which, u)))
+                made = dadd(made, dmul(_given(p, b, which, u), _index(sums, terms, rows, which, u, room)))
         made = dneg(dmul(D64_TWO, made))
     d0[unsafe_offset=i] = dmul(over, made)
 
@@ -419,14 +449,14 @@ def _given(p: TailsP, b: TailsP, which: Int, u: Int) -> D64:
 
 
 @always_inline
-def _less_mean(lines: TailsP, sums: TailsP, line: Int, rows: Int, k: Int) -> D64:
+def _less_mean(lines: TailsP, means: TailsP, line: Int, rows: Int, k: Int) -> D64:
     """Number k of a line of a draw, less the line's mean."""
-    return dsub(lines[unsafe_offset=line * rows + k], ddiv(sums[unsafe_offset=line], dfrom_int(rows)))
+    return dsub(lines[unsafe_offset=line * rows + k], means[unsafe_offset=line])
 
 
 @always_inline
 def _pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
-    """2 ga e + g y + gb (E - 2 e) of a term at a row (a: the lines, b: their sums, c: `_weight`)."""
+    """2 ga e + g y + gb (E - 2 e) of a term at a row (a: the lines, b: their means, c: `_weight`)."""
     var rows = _n(p, 0)
     var terms = _n(p, 1)
     var each = HL_OF_TERM * terms + HL_OF_DRAW
@@ -435,11 +465,11 @@ def _pull(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
     var draw = line // terms
     var u = line - draw * terms
     var lines = a.unsafe_offset(draw * each * rows)
-    var sums = b.unsafe_offset(draw * each)
+    var means = b.unsafe_offset(draw * each)
     var weights = c.unsafe_offset(draw * (3 * terms + 1))
-    var twice = dmul(D64_TWO, _less_mean(lines, sums, u, rows, k))
-    var whole = _less_mean(lines, sums, HL_OF_TERM * terms, rows, k)
-    var y = _less_mean(lines, sums, HL_OF_TERM * terms + 2, rows, k)
+    var twice = dmul(D64_TWO, _less_mean(lines, means, u, rows, k))
+    var whole = _less_mean(lines, means, HL_OF_TERM * terms, rows, k)
+    var y = _less_mean(lines, means, HL_OF_TERM * terms + 2, rows, k)
     var made = dadd(dmul(weights[unsafe_offset=u], twice), dmul(weights[unsafe_offset=2 * terms + u], y))
     d0[unsafe_offset=i] = dadd(made, dmul(weights[unsafe_offset=terms + u], dsub(whole, twice)))
 
@@ -453,13 +483,13 @@ def _pull_shared[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, 
     var draw = i // rows
     var k = i - draw * rows
     var lines = a.unsafe_offset(draw * each * rows)
-    var sums = b.unsafe_offset(draw * each)
+    var means = b.unsafe_offset(draw * each)
     var weights = c.unsafe_offset(draw * (3 * terms + 1))
     var total = D64_ZERO
     for u in range(terms):  # the terms
-        total = dadd(total, dmul(weights[unsafe_offset=(KIND + 1) * terms + u], _less_mean(lines, sums, u, rows, k)))
+        total = dadd(total, dmul(weights[unsafe_offset=(KIND + 1) * terms + u], _less_mean(lines, means, u, rows, k)))
     comptime if KIND == 1:
-        total = dadd(total, dmul(weights[unsafe_offset=3 * terms], _less_mean(lines, sums, HL_OF_TERM * terms + 2, rows, k)))
+        total = dadd(total, dmul(weights[unsafe_offset=3 * terms], _less_mean(lines, means, HL_OF_TERM * terms + 2, rows, k)))
     d0[unsafe_offset=i] = total
 
 

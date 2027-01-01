@@ -8,7 +8,8 @@ group's. The groups are numbered from 0 in the order they first appear; without 
   unif       low, high                     logunif    low, high, both above 0
   triang     low, high, the peak as a share of the way from low to high
   norm       mean, standard deviation      lognorm    the same of the logarithm
-  truncnorm  low, high, mean, standard deviation"""
+  truncnorm  low, high, mean, standard deviation
+In the words the steps read, logunif's other two are the logarithm of low and that of high less it: taken once, not by every number."""
 
 comptime SP_WIDTH = 6
 comptime SP_DIST = 4
@@ -67,7 +68,7 @@ comptime SC_KEYS = 34  # the points, the variables, the first draw, the draws, t
 comptime SC_PLACES = 35  # the points
 comptime SC_MERGE = 36  # the points, the width of the runs
 comptime SC_ALONG = 37  # KIND 0 ascending, 1 up by the even places and down by the odd ones; as SC_KEYS
-comptime SC_WAVE_PULL = 38  # the points, the harmonics
+comptime SC_WAVE_PULL = 38  # the points, the harmonics; d1 is read: SC_TWIDDLE's numbers
 comptime SC_BACK = 39  # KIND 0 from the order ascending, 1 from up and down; the points
 comptime SC_ACROSS = 40  # the points, the lines
 comptime SC_EXTREME = 41  # KIND 0 the least, 1 the largest; the numbers

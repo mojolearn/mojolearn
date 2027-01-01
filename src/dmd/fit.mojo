@@ -28,7 +28,7 @@ from decomposition.tri_wave_cells import tw_csqrt
 from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_GRID, DM_TIMES, dm_powers
 from dmd.steps import (
-    DmEigen, DmFactors, DmPenalty, dm_arranged, dm_by, dm_eigen, dm_each, dm_finite, dm_form, dm_least, dm_matrix, dm_over, dm_rank,
+    DmEigen, DmFactors, DmPenalty, dm_arranged, dm_by, dm_eigen, dm_each, dm_finite, dm_form, dm_joined, dm_least, dm_matrix, dm_over, dm_rank,
     dm_refused, dm_solved, dm_sparse, dm_sums, dm_svd, dm_words,
 )
 from interpolative.decompose import IP_NORMAL, IP_UNIFORM, ip_draws, ip_pairs, ip_qr, ip_rows
@@ -138,11 +138,11 @@ def dm_embedded(mut kit: LinKit, x: KitPair, d: Int, who: String) raises -> KitP
         raise dm_refused(who, "d is from 1 to the " + String(n) + " snapshots, got " + String(d))
     if kit.n(x.re) > I32_MAX // d:
         raise dm_refused(who, "an embedding of " + String(d) + " delays passes 2^31 - 1 elements")
-    var made = mx_cols(kit, x, 0, n - d + 1)
-    for i in range(1, d):  # driver-loop: over the delays
+    var blocks = List[KitPair](capacity=d)
+    for i in range(d):  # driver-loop: over the delays
         var block = mx_cols(kit, x, i, n - d + 1 + i)
-        made = mx_above(kit, made, block)
-    return made^
+        blocks.append(block^)
+    return dm_joined(kit, blocks^, False)
 
 
 def dm_projected[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut x: KitPair, mut y: KitPair, rank: Int, who: String,

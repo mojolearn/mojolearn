@@ -33,7 +33,7 @@ from ot.scaling import parts
 from ot.scaling_cells import runs_of
 from ot.words import (
     AS_COUNT, AS_RZ, AS_SIZE, OK_AD_ALPHA, OK_AD_APPLY, OK_AD_BETA, OK_AD_COST, OK_AD_DOT, OK_AD_LEFT, OK_AD_OVER,
-    OK_AD_RIGHT, OK_AD_STEP, OK_AD_SUM, OK_AD_TURN, OK_FILL, OT_FOLD, OT_NEVER, OT_RUN, OW_ADD, OW_DIV, OW_MUL, OW_ONE, SB_SIDE, SQ_H,
+    OK_AD_RIGHT, OK_AD_STEP, OK_AD_SUM, OK_AD_TURN, OT_FOLD, OT_NEVER, OT_RUN, OW_ADD, OW_DIV, OW_MUL, OW_ONE, SB_SIDE, SQ_H,
     SQ_HALT, SQ_K, SQ_M, SQ_N, SQ_PARTS, SQ_REG, SQ_WORDS,
 )
 from std.math import isinf, nan
@@ -154,9 +154,8 @@ def plan_pulled(mut r: OtRun, plan: Int, grad: Int, m: Int, n: Int, reg: Float64
     parts[0](r, s, 0, y, m, n, 1)
     r.step[OK_AD_LEFT](m, 4 * m, s, 0, x, d1, right)
     if not (ends[AS_RZ] <= 1e-16 * ends[AS_SIZE]):  # (short of eight digits: no gradient)
-        var none = r.number(nan[DType.float64]())
-        r.step[OK_FILL](m, m, x, none)
-        r.step[OK_FILL](n, n, y, none)
+        r.fill(x, m, nan[DType.float64]())
+        r.fill(y, n, nan[DType.float64]())
     var to_cost = r.filled(m * n, 0.0)
     if reg > 0.0:
         r.step[OK_AD_COST](m * n, 6 * m * n, s, 0, grad, x, y, to_cost)

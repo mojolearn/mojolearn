@@ -165,15 +165,18 @@ struct LossCell(CdeCell):
                     label = o
                 if own[unsafe_offset=o] > most:
                     most = own[unsafe_offset=o]
+            var under = pk_s(own[unsafe_offset=max(label, 0)], most)  # (the label's answer, before its exponential takes its place)
             var total = Float32(0)
             for o in range(outputs):
-                total = pk_a(total, pk_exp(pk_s(own[unsafe_offset=o], most)))
+                var grown = pk_exp(pk_s(own[unsafe_offset=o], most))
+                own[unsafe_offset=o] = grown
+                total = pk_a(total, grown)
             if label < 0:
                 loss = _nd_nan()
             else:
-                loss = pk_s(pk_log(total), pk_s(own[unsafe_offset=label], most))
+                loss = pk_s(pk_log(total), under)
             for o in range(outputs):
-                var chance = pk_q(pk_exp(pk_s(own[unsafe_offset=o], most)), total)
+                var chance = pk_q(own[unsafe_offset=o], total)
                 own[unsafe_offset=o] = pk_m(share, pk_s(chance, Float32(1)) if o == label else chance)
         else:
             var each = pk_q(share, Float32(Int32(outputs)))

@@ -190,26 +190,34 @@ def bo_moments(u: Int, w: BW):
     var v = w.unsafe_offset(bw(w, W_V) + u * n)
     var at = w.unsafe_offset(bw(w, W_XU) + t * d)
     var mean = _number(w, o, 0, MR_MEAN)
+    var alpha = _model(w, o, 0).unsafe_offset(d + n)
+    var cols = model_cols(n, d)
     for i in range(n):  # the training points
-        mean = dfma(k[unsafe_offset=i], _model(w, o, i)[unsafe_offset=d + n], mean)
+        mean = dfma(k[unsafe_offset=i], alpha[unsafe_offset=i * cols], mean)
     var fine = deq(_number(w, o, 0, MR_MAGIC), dfrom_int(MODEL_MAGIC))
     w[unsafe_offset=bw(w, W_MEAN) + u] = dfma(sd, mean, _number(w, o, 1, MR_YMEAN)) if fine else D64_NAN
     var row = w.unsafe_offset(bw(w, W_COV) + u * (f + q))
     var slope = D64_ZERO
+    # (places and the kernel's numbers read once a point, not once a covariance: the row's stores are words of the same run)
+    var kind = _kind(w, o)
+    var lengths = _lengths(w, o)
+    var front = w.unsafe_offset(bw(w, W_XF))
+    var own = w.unsafe_offset(bw(w, W_XU) + b * q * d)
+    var front_v = w.unsafe_offset(bw(w, W_VF) + o * f * n)
+    var own_v = w.unsafe_offset(bw(w, W_V) + (o * points + b * q) * n)
     for c in range(f + q):  # the front, then the batch's points
-        var other = w.unsafe_offset(bw(w, W_XF) + c * d) if c < f else w.unsafe_offset(bw(w, W_XU) + (b * q + c - f) * d)
-        var theirs = w.unsafe_offset(bw(w, W_VF) + (o * f + c) * n) if c < f else w.unsafe_offset(bw(w, W_V) + (o * points + b * q + c - f) * n)
-        var prior = bo_kernel(_kind(w, o), bo_distance2(at, other, _lengths(w, o), d), scale, slope)
+        var other = front.unsafe_offset(c * d) if c < f else own.unsafe_offset((c - f) * d)
+        var theirs = front_v.unsafe_offset(c * n) if c < f else own_v.unsafe_offset((c - f) * n)
+        var prior = bo_kernel(kind, bo_distance2(at, other, lengths, d), scale, slope)
         row[unsafe_offset=c] = dmul(squared, dsub(prior, _dot(v, theirs, n)))
 
 
 @always_inline
-def _toward(w: BW, o: Int, at: BW, other: BW, weight: D64, to: BW):
-    """weight times the derivative of k(at, other) in `at`, added to the d numbers at `to`; in the unit box' variables."""
-    var d = bw(w, W_D)
-    var lengths = _lengths(w, o)
+def _toward(kind: Int, lengths: BW, scale: D64, d: Int, at: BW, other: BW, weight: D64, to: BW):
+    """weight times the derivative of k(at, other) in `at`, added to the d numbers at `to`; in the unit box' variables. The output's kernel, its
+    lengthscales and its scale are the caller's, read once."""
     var slope = D64_ZERO
-    _ = bo_kernel(_kind(w, o), bo_distance2(at, other, lengths, d), _number(w, o, 0, MR_SCALE), slope)
+    _ = bo_kernel(kind, bo_distance2(at, other, lengths, d), scale, slope)
     var part = dneg(dmul(weight, slope))
     for j in range(d):  # the variables
         var l = lengths[unsafe_offset=j]
@@ -233,19 +241,26 @@ def bo_pull(t: Int, a: QuadArgs, w: BW):
     for j in range(d):  # the variables
         to[unsafe_offset=j] = w[unsafe_offset=a.i0 + t * d + j] if a.i0 != 0 else D64_ZERO
     var at = w.unsafe_offset(bw(w, W_XU) + t * d)
+    var front = w.unsafe_offset(bw(w, W_XF))
+    var own = w.unsafe_offset(bw(w, W_XU) + b * q * d)
+    var cols = model_cols(n, d)
     for o in range(bw(w, W_M)):  # the outputs
         var sd = _number(w, o, 1, MR_YSD)
         var squared = dmul(sd, sd)
+        var kind = _kind(w, o)
+        var lengths = _lengths(w, o)
+        var scale = _number(w, o, 0, MR_SCALE)
+        var trained = _model(w, o, 0)
         var gc = w.unsafe_offset(bw(w, W_GC) + (o * points + b * q) * (f + q))
         var gk = w.unsafe_offset(bw(w, W_KB) + (o * points + t) * n)
         for e in range(n):  # the training points
-            _toward(w, o, at, _model(w, o, e), gk[unsafe_offset=e], to)
+            _toward(kind, lengths, scale, d, at, trained.unsafe_offset(e * cols), gk[unsafe_offset=e], to)
         for j in range(f + q):  # the covariances' own prior (a point with itself: its distance is 0, and so is the slope)
             var weight = gc[unsafe_offset=i * (f + q) + j]
             if j >= f:
                 weight = dadd(weight, gc[unsafe_offset=(j - f) * (f + q) + f + i])
-            var other = w.unsafe_offset(bw(w, W_XF) + j * d) if j < f else w.unsafe_offset(bw(w, W_XU) + (b * q + j - f) * d)
-            _toward(w, o, at, other, dmul(squared, weight), to)
+            var other = front.unsafe_offset(j * d) if j < f else own.unsafe_offset((j - f) * d)
+            _toward(kind, lengths, scale, d, at, other, dmul(squared, weight), to)
     var widths = _model(w, 0, n + 1)
     for j in range(d):  # the variables, in the caller's units
         to[unsafe_offset=j] = ddiv(to[unsafe_offset=j], widths[unsafe_offset=j])
@@ -317,10 +332,34 @@ def bo_normal(u: Int, a: QuadArgs, w: BW, table: QmcWP):
     w[unsafe_offset=a.i0 + u] = sd_ndtri(dmul(dadd(dfrom_int(Int(word)), D64_HALF), _TWO_POW_M32))
 
 
+struct _Counted(ImplicitlyCopyable, Movable):
+    """What the items of a unit's samples read of the function's head, read once a unit: an item is taken a sample a point, and its stores are
+    words of the same run."""
+    var m: Int
+    var objective: Int
+    var limited: Bool
+    var fat: Bool
+    var limits: Int   # the place of the bounds, two an output
+    var eta: D64
+    var relu: D64     # the improvement's softplus' width
+    var root: D64     # sqrt(beta pi / 2), of the upper confidence bound alone
+
+    @always_inline
+    def __init__(out self, w: BW, rooted: Bool):
+        var head = w.unsafe_offset(bw(w, W_HEAD))
+        self.m = bw(w, W_M)
+        self.objective = dto_int(head[unsafe_offset=AH_OBJECTIVE])
+        self.limited = head[unsafe_offset=AH_LIMITED] != D64_ZERO
+        self.fat = head[unsafe_offset=AH_FAT] != D64_ZERO
+        self.limits = bw(w, W_LIMITS)
+        self.eta = head[unsafe_offset=AH_ETA]
+        self.relu = head[unsafe_offset=AH_TAU_RELU]
+        self.root = dsqrt(dmul(head[unsafe_offset=AH_BETA], _PI_HALF)) if rooted else D64_ZERO
+
+
 @always_inline
-def _within(w: BW, o: Int, v: D64) -> Bool:
-    var limits = w.unsafe_offset(bw(w, W_LIMITS) + 2 * o)
-    return not dlt(v, limits[unsafe_offset=0]) and not dgt(v, limits[unsafe_offset=1])
+def _within(limits: BW, o: Int, v: D64) -> Bool:
+    return not dlt(v, limits[unsafe_offset=2 * o]) and not dgt(v, limits[unsafe_offset=2 * o + 1])
 
 
 @always_inline
@@ -359,40 +398,37 @@ def _log_allowed(x: D64, eta: D64, fat: Bool, mut slope: D64) -> D64:
 
 
 @always_inline
-def _allowed(w: BW, f: BW, step: Int, slopes: BW) -> D64:
+def _allowed(w: BW, h: _Counted, f: BW, step: Int, slopes: BW) -> D64:
     """The logarithm of how far one sample of one point is within the outputs' bounds (f its outputs, `step` apart), its derivatives in them."""
-    var head = w.unsafe_offset(bw(w, W_HEAD))
-    var fat = head[unsafe_offset=AH_FAT] != D64_ZERO
     var total = D64_ZERO
-    for o in range(bw(w, W_M)):  # the outputs
+    for o in range(h.m):  # the outputs
         slopes[unsafe_offset=o] = D64_ZERO
         for side in range(2):  # the lower bound, the upper one
-            var bound = w[unsafe_offset=bw(w, W_LIMITS) + 2 * o + side]
+            var bound = w[unsafe_offset=h.limits + 2 * o + side]
             if disnan(bound):
                 continue
             var room = dsub(f[unsafe_offset=o * step], bound)
             if side == 1:
                 room = dneg(room)
             var slope = D64_ZERO
-            total = dadd(total, _log_allowed(room, head[unsafe_offset=AH_ETA], fat, slope))
+            total = dadd(total, _log_allowed(room, h.eta, h.fat, slope))
             slopes[unsafe_offset=o] = dadd(slopes[unsafe_offset=o], slope if side == 0 else dneg(slope))
     return total
 
 
 @always_inline
-def _item[KIND: Int](w: BW, f: BW, step: Int, mean: D64, ref_: D64, slopes: BW, mut on_mean: D64, mut on_ref: D64) -> D64:
+def _item[KIND: Int](w: BW, h: _Counted, f: BW, step: Int, mean: D64, ref_: D64, slopes: BW, mut on_mean: D64, mut on_ref: D64) -> D64:
     """What one point's sample adds to a q-batch function before the largest is taken, with its derivatives in the outputs' samples (`slopes`, m), in
     the mean and in the number an improvement is counted from."""
-    var head = w.unsafe_offset(bw(w, W_HEAD))
-    var objective = dto_int(head[unsafe_offset=AH_OBJECTIVE])
-    var limited = head[unsafe_offset=AH_LIMITED] != D64_ZERO
+    var objective = h.objective
+    var limited = h.limited
     var y = f[unsafe_offset=objective * step]
     on_mean = D64_ZERO
     on_ref = D64_ZERO
     comptime if KIND == AK_Q_UCB:
-        for o in range(bw(w, W_M)):  # the outputs
+        for o in range(h.m):  # the outputs
             slopes[unsafe_offset=o] = D64_ZERO
-        var c = dsqrt(dmul(head[unsafe_offset=AH_BETA], _PI_HALF))
+        var c = h.root
         var e = dsub(y, mean)
         var signed = c if dgt(e, D64_ZERO) else dneg(c)
         slopes[unsafe_offset=objective] = signed
@@ -400,26 +436,26 @@ def _item[KIND: Int](w: BW, f: BW, step: Int, mean: D64, ref_: D64, slopes: BW, 
         return dfma(c, dabs(e), mean)
     var allowed = D64_ZERO
     if limited:
-        allowed = _allowed(w, f, step, slopes)
+        allowed = _allowed(w, h, f, step, slopes)
     else:
-        for o in range(bw(w, W_M)):  # the outputs
+        for o in range(h.m):  # the outputs
             slopes[unsafe_offset=o] = D64_ZERO
     var x = dsub(y, ref_)
     comptime if KIND == AK_Q_LOG_EI:
         var slope = D64_ZERO
-        var gain = _soft(x, head[unsafe_offset=AH_TAU_RELU], head[unsafe_offset=AH_FAT] != D64_ZERO, slope)
+        var gain = _soft(x, h.relu, h.fat, slope)
         var over = ddiv(slope, gain)
         slopes[unsafe_offset=objective] = dadd(slopes[unsafe_offset=objective], over)
         on_ref = dneg(over)
         return dadd(dlog(gain), allowed)
     else:
         if not dgt(x, D64_ZERO):
-            for o in range(bw(w, W_M)):  # the outputs
+            for o in range(h.m):  # the outputs
                 slopes[unsafe_offset=o] = D64_ZERO
             return x if disnan(x) else D64_ZERO
         var share = dexp(allowed) if limited else D64_ONE
         var value = dmul(x, share)
-        for o in range(bw(w, W_M)):  # the outputs
+        for o in range(h.m):  # the outputs
             slopes[unsafe_offset=o] = dmul(value, slopes[unsafe_offset=o])
         slopes[unsafe_offset=objective] = dadd(slopes[unsafe_offset=objective], share)
         on_ref = dneg(share)
@@ -427,20 +463,22 @@ def _item[KIND: Int](w: BW, f: BW, step: Int, mean: D64, ref_: D64, slopes: BW, 
 
 
 @always_inline
-def _referred[KIND: Int](s: Int, w: BW, scr: BW, mut from_: Int, mut top: D64, mut where_top: Int) -> D64:
+def _referred[KIND: Int](s: Int, w: BW, h: _Counted, scr: BW, mut from_: Int, mut top: D64, mut where_top: Int) -> D64:
     """Sample s of the front: what an improvement is counted from (the best of the baseline's points that is within the bounds, the least of them
     where none is; else the number given), and which point that is (-1: none); the best item of the pending points (-inf: there is none), and its
     point. scr: F m + m words, the front's samples left in the first F m."""
-    var m = bw(w, W_M)
+    var m = h.m
     var f = bw(w, W_F)
     var head = w.unsafe_offset(bw(w, W_HEAD))
     var base = dto_int(head[unsafe_offset=AH_FB])
-    var objective = dto_int(head[unsafe_offset=AH_OBJECTIVE])
+    var objective = h.objective
+    var means = w.unsafe_offset(bw(w, W_MF))
+    var limits = w.unsafe_offset(h.limits)
     for o in range(m):  # the outputs
         var l = w.unsafe_offset(bw(w, W_LF) + o * f * f)
         var z = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
         for i in range(f):  # the front's points
-            scr[unsafe_offset=o * f + i] = dadd(w[unsafe_offset=bw(w, W_MF) + o * f + i], _dot(l.unsafe_offset(i * f), z, i + 1))
+            scr[unsafe_offset=o * f + i] = dadd(means[unsafe_offset=o * f + i], _dot(l.unsafe_offset(i * f), z, i + 1))
     var ref_ = head[unsafe_offset=AH_BEST]
     from_ = -1
     if base > 0:
@@ -451,7 +489,7 @@ def _referred[KIND: Int](s: Int, w: BW, scr: BW, mut from_: Int, mut top: D64, m
         for i in range(base):  # the baseline's points
             var fine = True
             for o in range(m):  # the outputs
-                fine = fine and _within(w, o, scr[unsafe_offset=o * f + i])
+                fine = fine and _within(limits, o, scr[unsafe_offset=o * f + i])
             var y = scr[unsafe_offset=objective * f + i]
             if fine and dgt(y, best):
                 best = y
@@ -467,7 +505,7 @@ def _referred[KIND: Int](s: Int, w: BW, scr: BW, mut from_: Int, mut top: D64, m
     var on_mean = D64_ZERO
     var on_ref = D64_ZERO
     for i in range(base, f):  # the pending points
-        var item = _item[KIND](w, scr.unsafe_offset(i), f, w[unsafe_offset=bw(w, W_MF) + objective * f + i], ref_, scr.unsafe_offset(f * m),
+        var item = _item[KIND](w, h, scr.unsafe_offset(i), f, means[unsafe_offset=objective * f + i], ref_, scr.unsafe_offset(f * m),
                                on_mean, on_ref)
         if dgt(item, top) or disnan(item):
             top = item
@@ -481,7 +519,7 @@ def bo_reference[KIND: Int](s: Int, w: BW, scr: BW):
     var from_ = 0
     var where_top = 0
     var top = D64_ZERO
-    w[unsafe_offset=bw(w, W_REF) + s] = _referred[KIND](s, w, scr, from_, top, where_top)
+    w[unsafe_offset=bw(w, W_REF) + s] = _referred[KIND](s, w, _Counted(w, KIND == AK_Q_UCB), scr, from_, top, where_top)
     w[unsafe_offset=bw(w, W_TOP) + s] = top
 
 
@@ -491,13 +529,14 @@ def bo_pick[KIND: Int](s: Int, a: QuadArgs, w: BW, scr: BW):
     i1 + s: the point the reference is and the gradient in its sample, the pending point whose item is the best and those in its samples and mean."""
     var m = bw(w, W_M)
     var f = bw(w, W_F)
-    var objective = dto_int(w[unsafe_offset=bw(w, W_HEAD) + AH_OBJECTIVE])
+    var h = _Counted(w, KIND == AK_Q_UCB)
+    var objective = h.objective
     var on_reference = w[unsafe_offset=a.i0 + s]
     var on_top = w[unsafe_offset=a.i1 + s]
     var from_ = 0
     var where_top = 0
     var top = D64_ZERO
-    var ref_ = _referred[KIND](s, w, scr, from_, top, where_top)
+    var ref_ = _referred[KIND](s, w, h, scr, from_, top, where_top)
     var to = w.unsafe_offset(bw(w, W_PICK) + s * (PK_SLOPES + m))
     var slopes = to.unsafe_offset(PK_SLOPES)
     var on_mean = D64_ZERO
@@ -505,7 +544,7 @@ def bo_pick[KIND: Int](s: Int, a: QuadArgs, w: BW, scr: BW):
         slopes[unsafe_offset=o] = D64_ZERO
     if where_top >= 0:
         var on_ref = D64_ZERO
-        _ = _item[KIND](w, scr.unsafe_offset(where_top), f, w[unsafe_offset=bw(w, W_MF) + objective * f + where_top], ref_, slopes, on_mean, on_ref)
+        _ = _item[KIND](w, h, scr.unsafe_offset(where_top), f, w[unsafe_offset=bw(w, W_MF) + objective * f + where_top], ref_, slopes, on_mean, on_ref)
         for o in range(m):  # the outputs
             slopes[unsafe_offset=o] = dmul(on_top, slopes[unsafe_offset=o])
         on_reference = dfma(on_top, on_ref, on_reference)
@@ -641,12 +680,16 @@ def _knowledge[WHOLE: Bool](b: Int, w: BW):
     var on_mean = D64_ZERO
     var on_whole = D64_ZERO
     var over = ddiv(D64_ONE, dfrom_int(samples))
+    var normals = w.unsafe_offset(bw(w, W_ZQ))
+    var means = w.unsafe_offset(bw(w, W_MF))
+    var m = bw(w, W_M)
+    var own = dmul(sign, mean)
     for s in range(samples):  # the samples
-        var z = ddiv(w[unsafe_offset=bw(w, W_ZQ) + s * bw(w, W_M)], root)
-        var best = dfma(z, cov[unsafe_offset=f], dmul(sign, mean))
+        var z = ddiv(normals[unsafe_offset=s * m], root)
+        var best = dfma(z, cov[unsafe_offset=f], own)
         var where_best = f
         for j in range(f):  # the front's points
-            var v = dfma(z, cov[unsafe_offset=j], dmul(sign, w[unsafe_offset=bw(w, W_MF) + j]))
+            var v = dfma(z, cov[unsafe_offset=j], dmul(sign, means[unsafe_offset=j]))
             if dgt(v, best):
                 best = v
                 where_best = j
@@ -719,10 +762,16 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
     var samples = bw(w, W_S)
     var batches = bw(w, W_B)
     var wide = f + q
-    var head = w.unsafe_offset(bw(w, W_HEAD))
-    var objective = dto_int(head[unsafe_offset=AH_OBJECTIVE])
-    var tau = head[unsafe_offset=AH_TAU_MAX]
-    var fat = head[unsafe_offset=AH_FAT] != D64_ZERO
+    var h = _Counted(w, KIND == AK_Q_UCB)
+    var objective = h.objective
+    var tau = w[unsafe_offset=bw(w, W_HEAD) + AH_TAU_MAX]
+    var fat = h.fat
+    # (the places of what a sample reads, once: its stores are words of the same run)
+    var means = w.unsafe_offset(bw(w, W_MEAN) + b * q)
+    var front_normals = w.unsafe_offset(bw(w, W_ZF))
+    var own_normals = w.unsafe_offset(bw(w, W_ZQ))
+    var refs = w.unsafe_offset(bw(w, W_REF))
+    var tops = w.unsafe_offset(bw(w, W_TOP))
     comptime LOGS = KIND == AK_Q_LOG_EI
     var each = 2 * q * wide + 2 * q      # an output's: the rows, their derivatives, the samples of the points, the means' derivatives
     var slopes = scr.unsafe_offset(m * each)            # q m
@@ -753,19 +802,20 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
         for s in range(samples):  # the samples
             for o in range(m):  # the outputs
                 var own = scr.unsafe_offset(o * each)
-                var zf = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
-                var zq = w.unsafe_offset(bw(w, W_ZQ) + (s * m + o) * q)
+                var zf = front_normals.unsafe_offset((s * m + o) * f)
+                var zq = own_normals.unsafe_offset((s * m + o) * q)
                 for i in range(q):  # the points
-                    var y = dadd(w[unsafe_offset=bw(w, W_MEAN) + (o * batches + b) * q + i], _dot(own.unsafe_offset(i * wide), zf, f))
+                    var y = dadd(means[unsafe_offset=o * batches * q + i], _dot(own.unsafe_offset(i * wide), zf, f))
                     own[unsafe_offset=2 * q * wide + i] = dadd(y, _dot(own.unsafe_offset(i * wide + f), zq, i + 1))
-            var ref_ = w[unsafe_offset=bw(w, W_REF) + s]
-            var best = w[unsafe_offset=bw(w, W_TOP) + s]
+            var ref_ = refs[unsafe_offset=s]
+            var waiting = tops[unsafe_offset=s]  # (the best of the pending ones)
+            var best = waiting
             var where_best = -1
             for i in range(q):  # the points
                 var on_mean = D64_ZERO
                 var on_ref = D64_ZERO
-                items[unsafe_offset=i] = _item[KIND](w, scr.unsafe_offset(2 * q * wide + i), each,
-                                                     w[unsafe_offset=bw(w, W_MEAN) + (objective * batches + b) * q + i], ref_,
+                items[unsafe_offset=i] = _item[KIND](w, h, scr.unsafe_offset(2 * q * wide + i), each,
+                                                     means[unsafe_offset=objective * batches * q + i], ref_,
                                                      slopes.unsafe_offset(i * m), on_mean, on_ref)
                 on_means[unsafe_offset=i] = on_mean
                 comptime if WHOLE:
@@ -779,7 +829,7 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
                 # the largest made smooth: M + tau log sum_i p((M - l_i) / tau), p(t) = 1 / (1 + t + t^2 / 2), or e^-t
                 sum = D64_ZERO
                 for i in range(q + 1):  # the points, and the best of the pending ones
-                    var l = items[unsafe_offset=i] if i < q else w[unsafe_offset=bw(w, W_TOP) + s]
+                    var l = items[unsafe_offset=i] if i < q else waiting
                     if l != D64_NEG_INF:
                         sum = dadd(sum, _share(ddiv(dsub(best, l), tau), fat))
                 var smooth = dfma(tau, dlog(sum), best)
@@ -803,8 +853,8 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
                     if i == q:
                         k = where_best
                         share = rest
-                        if w[unsafe_offset=bw(w, W_TOP) + s] != D64_NEG_INF and where_best >= 0:
-                            var t = ddiv(dsub(best, w[unsafe_offset=bw(w, W_TOP) + s]), tau)
+                        if waiting != D64_NEG_INF and where_best >= 0:
+                            var t = ddiv(dsub(best, waiting), tau)
                             var part = ddiv(_share_slope(t, fat), sum)
                             share = dsub(share, part)
                             comptime if WHOLE:
@@ -832,8 +882,8 @@ def _sampled[KIND: Int, WHOLE: Bool](b: Int, w: BW, scr: BW):
                         continue
                     var own = scr.unsafe_offset(o * each)
                     var row = own.unsafe_offset(q * wide + k * wide)
-                    var zf = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
-                    var zq = w.unsafe_offset(bw(w, W_ZQ) + (s * m + o) * q)
+                    var zf = front_normals.unsafe_offset((s * m + o) * f)
+                    var zq = own_normals.unsafe_offset((s * m + o) * q)
                     own[unsafe_offset=2 * q * wide + q + k] = dadd(own[unsafe_offset=2 * q * wide + q + k], g)
                     for e in range(f):  # the front's numbers
                         row[unsafe_offset=e] = dfma(g, zf[unsafe_offset=e], row[unsafe_offset=e])

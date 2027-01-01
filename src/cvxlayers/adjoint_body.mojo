@@ -160,13 +160,18 @@ def adjoint_cell[S: Int](L: CvLayout, g: CvShape, C: CvProgram, R: CvPulled, pi:
         for k in range(n):  # native data loop (over the variables)
             ws[L.kk + t * nr + k] = ws[L.bt + k * m + i]
         var u = g.block(pi, i)
-        var first = g.first(pi, u) if u >= g.l else i
+        var cone = u >= g.l
+        var first = g.first(pi, u) if cone else i
+        # (the row's own numbers, once: its stores are words of the same run)
+        var along = ws[L.u + i]
+        var across = ws[L.q + i]
+        var h = ws[L.rat + g.blocks() + u] if cone else D64_ZERO
         for k in range(i + 1):  # native data loop (over the rows before it)
             var v = D64_ZERO
             if k >= first:
-                v = dmul(D64_HALF, dmul(ws[L.u + i], ws[L.u + k]))
-                if u >= g.l:
-                    v = dsub(v, dmul(ws[L.rat + g.blocks() + u], dmul(ws[L.q + i], ws[L.q + k])))
+                v = dmul(D64_HALF, dmul(along, ws[L.u + k]))
+                if cone:
+                    v = dsub(v, dmul(h, dmul(across, ws[L.q + k])))
                 if k == i:
                     v = dadd(dadd(v, ws[L.w + i]), CV_SHIFT)
             ws[L.kk + t * nr + n + k] = dneg(v)

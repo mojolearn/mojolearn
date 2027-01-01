@@ -327,8 +327,9 @@ def analyze_hdmr[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         _across(call, fit.means, count, 1, first == 0, middle)
         for order in range(plan.orders):  # small-loop(the orders)
             _across(call, fit.solved[order], count, plan.systems[order] * plan.sizes[order], first == 0, totals[order])
-        call.drop(held)
         first += count
+        if first < plan.draws:  # (the call's end lets go of the last part's: no wait for it here)
+            call.drop(held)
     var means = call.room(each)
     call.run[SC_HD_MEAN, 0](each, plan.draws, call.says([UInt64(plan.draws), UInt64(each)]), numbers, 0, 0, means)
     var widths = call.room(each)
@@ -491,10 +492,13 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
         named.append(UInt64(plan.draws))
         call.run[SC_HD_WEIGHT](count * (3 * whole + 1), 32, call.says(named^), fit.sums, given, 0, weights)
         var of = call.says([UInt64(rows), UInt64(whole)])
+        var every = count * (HL_OF_TERM * whole + HL_OF_DRAW)
+        var means = call.room(every)  # of the lines, once and not at every row
+        call.run[SC_OVER](every, 1, call.says([dfrom_int(rows)]), fit.sums, 0, 0, means)
         var bars = call.room(count * whole * rows)  # the gradients in the terms at the rows
-        call.run[SC_HD_PULL](count * whole * rows, 24, of, fit.lines, fit.sums, weights, bars)
+        call.run[SC_HD_PULL](count * whole * rows, 16, of, fit.lines, means, weights, bars)
         var shared = call.room(count * rows)
-        call.run[SC_HD_PULL_SHARED, 0](count * rows, 8 * whole, of, fit.lines, fit.sums, weights, shared)
+        call.run[SC_HD_PULL_SHARED, 0](count * rows, 4 * whole, of, fit.lines, means, weights, shared)
         var all_terms = call.says([UInt64(rows), UInt64(whole), UInt64(0), UInt64(whole)])
         call.run[SC_HD_MOVE, 0](count * whole * rows, 1, all_terms, 0, shared, 0, bars)
         var by_draw = call.room(count * n * d if in_points else 1)
@@ -519,7 +523,7 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
                     call.run[SC_HD_REST, 2](count * rows, terms, sum_of, pulled, 0, 0, before)
                 bar = before
         var direct = call.room(count * rows)
-        call.run[SC_HD_PULL_SHARED, 1](count * rows, 8 * whole, of, fit.lines, fit.sums, weights, direct)
+        call.run[SC_HD_PULL_SHARED, 1](count * rows, 4 * whole, of, fit.lines, means, weights, direct)
         call.run[SC_HD_MOVE, 0](count * rows, 1, call.says([UInt64(rows), UInt64(1), UInt64(0), UInt64(1)]), 0, direct, 0, bar)
         # Y stands there less the draw's mean
         var centred = call.room(count * rows)
@@ -531,8 +535,9 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
         call.run[SC_PULL_ADD](n, 1, call.says([UInt64(1 if first == 0 else 0)]), part, 0, 0, total)
         if in_points:
             _across(call, by_draw, count, n * d, first == 0, moved)
-        call.drop(held)
         first += count
+        if first < plan.draws:  # (as in analyze_hdmr)
+            call.drop(held)
     var dst = made.ask(call, 0, y.x.dims)
     call.run[SC_TAKE](n, 1, call.says([UInt64(0), UInt64(1)]), total, 0, 0, dst)
     if in_points:

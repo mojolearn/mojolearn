@@ -283,8 +283,8 @@ def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiv
     var rooms = List[BoRoom]()
     var told = List[Float32](capacity=q)
     var moved = C(d, 1)
+    var values = List[Float32](length=count, fill=Float32(0))  # (every turn writes all of it)
     for k in range(q):  # driver-loop: over the points, each of which needs the ones before it
-        var values = List[Float32](length=count, fill=Float32(0))
         bo_came_home()  # (the choices' values)
         bo_value_on[C](head, held, choices, count, 1, BoGiven(), BoGiven(Int(values.unsafe_ptr())), where, most)
         var best = -1
@@ -502,7 +502,8 @@ struct _Objective(Movable):
     var m: Int
     var there: List[DeviceBuffer[DType.float32]]
 
-    def __init__(out self, path: String, d: Int, m: Int, where: String) raises:
+    def __init__(out self, path: String, d: Int, m: Int, most: Int, where: String) raises:
+        """`most`: the most points of a turn."""
         self.replay = ProgramReplay(path, where)
         self.d = d
         self.m = m
@@ -517,22 +518,31 @@ struct _Objective(Movable):
             raise problem^
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var ctx = sequence_ctx()
-            self.there.append(ctx.enqueue_create_buffer[DType.float32](d))
-            self.there.append(ctx.enqueue_create_buffer[DType.float32](m))
+            self.there.append(ctx.enqueue_create_buffer[DType.float32](most * d))
+            self.there.append(ctx.enqueue_create_buffer[DType.float32](most * m))
 
-    def at(mut self, var point: List[Float32]) raises -> List[Float32]:
-        """The program's numbers at one point, which the record keeps."""
-        var values = List[Float32](length=self.m, fill=Float32(0))
+    def over(mut self, points: List[Float32], count: Int) raises -> List[Float32]:
+        """The program's numbers at a turn's `count` points, m a point, which the record keeps: one replay a point over places of the turn's two
+        arrays, which cross once each."""
+        var values = List[Float32](length=count * self.m, fill=Float32(0))
+        var from_: Int
+        var to: Int
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self.replay.evaluate_slots(Lent(Int(point.unsafe_ptr()), 0), Lent(0, 0), Lent(Int(values.unsafe_ptr()), 0), Lent(0, 0), Lent(0, 0), False)
+            from_ = Int(points.unsafe_ptr())
+            to = Int(values.unsafe_ptr())
         else:
             var ctx = sequence_ctx()
-            ctx.enqueue_copy(dst_buf=self.there[0], src_ptr=point.unsafe_ptr())
+            var part = self.there[0].create_sub_buffer[DType.float32](0, count * self.d)
+            ctx.enqueue_copy(dst_buf=part, src_ptr=points.unsafe_ptr())
             ctx.synchronize()
-            self.replay.evaluate_slots(Lent(Int(self.there[0].unsafe_ptr()), 0), Lent(0, 0), Lent(Int(self.there[1].unsafe_ptr()), 0), Lent(0, 0),
-                                       Lent(0, 0), False)
-            values = lent_home[DType.float32](Int(self.there[1].unsafe_ptr()), self.m)
-        _ = len(point)  # read through its address above
+            _ = part^  # a view, read by the copy the wait ended
+            from_ = Int(self.there[0].unsafe_ptr())
+            to = Int(self.there[1].unsafe_ptr())
+        for k in range(count):  # driver-loop: over the points of a turn: one replay of the program each
+            self.replay.evaluate_slots(Lent(from_, k * self.d), Lent(0, 0), Lent(to, k * self.m), Lent(0, 0), Lent(0, 0), False)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            values = lent_home[DType.float32](to, count * self.m)
+        _ = len(points)  # read through its address above
         return values^
 
 
@@ -540,7 +550,8 @@ def bo_closed_on[C: WordColumn](var record: BoRecord, handle: Int, turns: Int, q
     """`turns` evaluations of the objective, q points a suggestion (the first ones by the sequence, all at once); the record at the end."""
     var d = record.whole(RS_D)
     var m = record.whole(RS_M)
-    var objective = _Objective(_program_of(handle, where), d, m, where)
+    var most = min(turns, max(record.whole(RS_INITIAL) - record.whole(RS_N), q))  # (no later turn has more)
+    var objective = _Objective(_program_of(handle, where), d, m, most, where)
     var left = turns
     var none = List[Float32]()
     try:
@@ -551,17 +562,14 @@ def bo_closed_on[C: WordColumn](var record: BoRecord, handle: Int, turns: Int, q
             var points = bo_suggest_on[C](record, count, none, where)
             var told = List[Float64](capacity=count * d)
             var outcomes = List[Float64](capacity=count * m)
-            for k in range(count):  # driver-loop: over the points of a turn: one replay of the program each
-                var point = List[Float32](capacity=d)
-                for j in range(d):  # small-loop(the variables)
-                    point.append(points[k * d + j])
-                    told.append(Float64(points[k * d + j]))
-                var values = objective.at(point^)
-                for o in range(m):  # small-loop(the outcomes)
-                    if values[o] - values[o] != Float32(0):
-                        raise Error("ValueError: " + where + ": the objective's program answered a number that is not finite at evaluation "
-                                    + String(n + k))
-                    outcomes.append(Float64(values[o]))
+            var values = objective.over(points, count)
+            for e in range(count * d):  # small-loop(the turn's points: the record's numbers)
+                told.append(Float64(points[e]))
+            for e in range(count * m):  # small-loop(the turn's outcomes: the record's numbers)
+                if values[e] - values[e] != Float32(0):
+                    raise Error("ValueError: " + where + ": the objective's program answered a number that is not finite at evaluation "
+                                + String(n + e // m))
+                outcomes.append(Float64(values[e]))
             record = record.told(told, outcomes)
             left -= count
     except problem:

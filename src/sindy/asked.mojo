@@ -56,6 +56,13 @@ def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, l
     var fit = verify_c_function_find(String("interpolate.splrep"))
     var evaluate = verify_c_function_find(String("interpolate.splev"))
     var made = List[Int]()  # every answer, freed once what is loaded from them has been
+    # the settings of every curve's calls
+    var keys: List[String] = [String("k"), String("s"), String("per")]
+    var settings = List[SchemaValue]()
+    settings.append(_whole(degree))
+    settings.append(SchemaValue(SCHEMA_VALUE_FLOAT, smoothing, String("")))
+    settings.append(_whole(1 if periodic else 0))
+    var names: List[String] = [String("k"), String("der")]
     try:
         for line in range(lines):  # driver-loop: over the curves (splrep fits one a call: each has knots of its own)
             for k in range(len(starts) - 1):  # driver-loop: over the trajectories
@@ -65,11 +72,6 @@ def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, l
                 var block = CArrayBlock()
                 block.add(String("x"), x_at, MEMBER_F64, dims)
                 _lend(block, String("y"), given + 4 * (line * n + first), MEMBER_F32, dims, not MEMBER_ROUTE_COLUMN_HOST)
-                var keys: List[String] = [String("k"), String("s"), String("per")]
-                var settings = List[SchemaValue]()
-                settings.append(_whole(degree))
-                settings.append(SchemaValue(SCHEMA_VALUE_FLOAT, smoothing, String("")))
-                settings.append(_whole(1 if periodic else 0))
                 var spline = verify_c_function_call(fit, keys, settings, block.keys, block.datas, block.ranks, block.shapes, block.dtypes, 0, 0)
                 made.append(spline)
                 _ = len(block.extents)  # read through their addresses during the call
@@ -79,7 +81,6 @@ def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, l
                     at_block.add(String("x"), x_at, MEMBER_F64, dims)
                     _lend_answer(at_block, spline, String("t"))
                     _lend_answer(at_block, spline, String("c"))
-                    var names: List[String] = [String("k"), String("der")]
                     var orders = List[SchemaValue]()
                     orders.append(_whole(degree))
                     orders.append(_whole(der))

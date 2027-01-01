@@ -12,7 +12,7 @@ Between F_d and Phi a probability goes as its two tails, and the quantile is tak
 past eight deviations, where the numbers of the other variables still turn on it.
 Gradients: dx / du = 1 / f(x), and through L with phi(y) / f(x) and 1 / phi(z) on its two sides.
 
-CARE: once a call: one run of the laws' unit a variable, no value read home. No state."""
+CARE: once a call: one run of the laws' unit a law (`_asked`), no value read home. No state."""
 from core.cell_call import CellCall
 from core.d64_words import D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dw
 from core.device_write import DEVICE_ARRAY_BIT
@@ -22,7 +22,7 @@ from core.dist_law_words import DL_MAGIC
 from core.fn_entry_kit import FN_F64
 from core.law_codes import ST_NORM
 from core.native_descriptor_abi import NativeDescriptorCall
-from pce.cells import PC_LOWER, PC_LOWER_SOLVE, PC_RATIO, PceCells
+from pce.cells import PC_LAID, PC_LOWER, PC_LOWER_SOLVE, PC_RATIO, PceCells
 from pce.words import Joint, joint_words
 
 #: what is asked of a variable's law
@@ -32,6 +32,10 @@ comptime ASK_DENSITY = 2
 comptime ASK_LOG_DENSITY = 3
 comptime ASK_TAILS = 4  # the lower tails, and the upper ones beside them
 comptime ASK_FROM_TAILS = 5  # the quantiles of the lower tails given and the upper ones beside them
+
+
+#: the most numbers of several rows that go through their one law in one run: a run holds some dozens of arrays as long
+comptime _TOGETHER = 1 << 22
 
 
 def asked_of[DEVICE: Bool](joint: Joint, d: Int, x: Int, y: Int, n: Int, ask: Int, compute: NativeDescriptorCall, beside: Int = 0) raises:
@@ -70,13 +74,29 @@ def asked_of[DEVICE: Bool](joint: Joint, d: Int, x: Int, y: Int, n: Int, ask: In
     run.run(compute)
 
 
+def same_words(a: List[UInt64], b: List[UInt64]) -> Bool:
+    """Whether two laws are one."""
+    if len(a) != len(b):
+        return False
+    for k in range(len(a)):  # small-loop(the words of a law)
+        if a[k] != b[k]:
+            return False
+    return True
+
+
 def _asked[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, x: Int, y: Int, n: Int, ask: Int,
                          compute: NativeDescriptorCall, beside: Int = 0) raises:
     """Row d (n numbers) of array x through variable d's law into row d of array y, for every variable; `beside`: the array of the
-    upper tails."""
-    for d in range(joint.variables()):  # driver-loop: over the variables
+    upper tails. Variables of one law that stand side by side (the standard normals all do) are one run over their rows."""
+    var d = 0
+    while d < joint.variables():  # driver-loop: over the laws of the variables
+        var past = d + 1
+        while (past < joint.variables() and (past + 1 - d) * n <= _TOGETHER
+               and same_words(joint.laws[past], joint.laws[d])):  # small-loop(the variables)
+            past += 1
         var row = 8 * d * n
-        asked_of[DEVICE](joint, d, call.place(x) + row, call.place(y) + row, n, ask, compute, call.place(beside) + row)
+        asked_of[DEVICE](joint, d, call.place(x) + row, call.place(y) + row, (past - d) * n, ask, compute, call.place(beside) + row)
+        d = past
 
 
 def _normals(variables: Int) raises -> Joint:
@@ -107,9 +127,15 @@ def _through[CELL: Int, KIND: Int, DEVICE: Bool](mut call: CellCall[PceCells, DE
 def joint_inverse[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, u: Int, x: Int, n: Int,
                                 compute: NativeDescriptorCall) raises:
     """The points of the uniforms u (D, n), into array x."""
+    _ = _inverse_kept[DEVICE](call, joint, u, x, n, compute)
+
+
+def _inverse_kept[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, u: Int, x: Int, n: Int,
+                                compute: NativeDescriptorCall) raises -> Tuple[Int, Int]:
+    """`joint_inverse`; the arrays of z and of y = L z it made on the way (of dependent variables), which its gradient reads."""
     if not joint.dependent():
         _asked[DEVICE](call, joint, u, x, n, ASK_QUANTILE, compute)
-        return
+        return (0, 0)
     var count = joint.variables() * n
     var normal = _normals(joint.variables())
     var z = call.room(count)
@@ -119,14 +145,21 @@ def joint_inverse[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joi
     var high = call.room(count)
     _asked[DEVICE](call, normal, y, low, n, ASK_TAILS, compute, high)
     _asked[DEVICE](call, joint, low, x, n, ASK_FROM_TAILS, compute, high)
+    return (z, y)
 
 
 def joint_forward[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, x: Int, u: Int, n: Int,
                                 compute: NativeDescriptorCall) raises:
     """The uniforms of the points x (D, n), into array u."""
+    _ = _forward_kept[DEVICE](call, joint, x, u, n, compute)
+
+
+def _forward_kept[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, x: Int, u: Int, n: Int,
+                                compute: NativeDescriptorCall) raises -> Tuple[Int, Int]:
+    """`joint_forward`, and z and y as `_inverse_kept`."""
     if not joint.dependent():
         _asked[DEVICE](call, joint, x, u, n, ASK_TAIL, compute)
-        return
+        return (0, 0)
     var count = joint.variables() * n
     var normal = _normals(joint.variables())
     var low = call.room(count)
@@ -136,6 +169,7 @@ def joint_forward[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joi
     _asked[DEVICE](call, normal, low, y, n, ASK_FROM_TAILS, compute, high)
     var z = _through[PC_LOWER_SOLVE, 0, DEVICE](call, joint, y, n)
     _asked[DEVICE](call, normal, z, u, n, ASK_TAIL, compute)
+    return (z, y)
 
 
 def joint_draws[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, x: Int, n: Int, seed: UInt64,
@@ -153,6 +187,13 @@ def joint_draws[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint
         run.out_word = FN_F64 | DEVICE_ARRAY_BIT
     run.run(compute)
     joint_inverse[DEVICE](call, joint, u, x, n, compute)
+
+
+def _ones[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], count: Int) raises -> Int:
+    """An array of ones, written where the call runs."""
+    var made = call.room(count)
+    call.run[PC_LAID](count, 1, call.says([UInt64(0), UInt64(1)]), call.says([D64_ONE]), 0, 0, made, 0)
+    return made
 
 
 struct Pulled(ImplicitlyCopyable, Movable):
@@ -174,31 +215,27 @@ def joint_pull[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint,
     map, else of the inverse one."""
     var count = joint.variables() * n
     var other = call.room(count)
-    if forward:
-        joint_forward[DEVICE](call, joint, at, other, n, compute)
-    else:
-        joint_inverse[DEVICE](call, joint, at, other, n, compute)
+    var kept = (_forward_kept[DEVICE](call, joint, at, other, n, compute) if forward
+                else _inverse_kept[DEVICE](call, joint, at, other, n, compute))
     var x = at if forward else other
-    var u = other if forward else at
     var f = call.room(count)
     _asked[DEVICE](call, joint, x, f, n, ASK_DENSITY, compute)
     if not joint.dependent():
-        var ones = call.says(List[UInt64](length=count, fill=D64_ONE))
+        var ones = _ones[DEVICE](call, count)
         if forward:
             call.run[PC_RATIO](count, 4, 0, grad, f, ones, to, 0)
         else:
             call.run[PC_RATIO](count, 4, 0, grad, ones, f, to, 0)
         return Pulled(x, 0, 0)
+    # (the map's own z and y: of the forward one they come from its tails, whose digits a uniform near 1 has lost)
+    var z = kept[0]
     var normal = _normals(joint.variables())
-    var z = call.room(count)
-    _asked[DEVICE](call, normal, u, z, n, ASK_QUANTILE, compute)
     var of_z = call.room(count)
     _asked[DEVICE](call, normal, z, of_z, n, ASK_DENSITY, compute)
-    var y = _through[PC_LOWER, 0, DEVICE](call, joint, z, n)
     var of_y = call.room(count)
-    _asked[DEVICE](call, normal, y, of_y, n, ASK_DENSITY, compute)
+    _asked[DEVICE](call, normal, kept[1], of_y, n, ASK_DENSITY, compute)
     var held = call.room(count)
-    var ones = call.says(List[UInt64](length=count, fill=D64_ONE))
+    var ones = _ones[DEVICE](call, count)
     if forward:
         call.run[PC_RATIO](count, 4, 0, grad, of_z, ones, held, 0)
         var turned = _through[PC_LOWER_SOLVE, 1, DEVICE](call, joint, held, n)

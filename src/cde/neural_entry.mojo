@@ -197,7 +197,7 @@ struct _Bench(Movable):
         args.h = self.w.z0
         args.p = spec
         col.cells[StartCell](count * n, first * n, 0, args, 4 * count * n * self.model.channels)
-        cde_forward(col, self.solver, self.w, first, count)
+        _ = cde_forward(col, self.solver, self.w, first, count)
         args.h = self.outs
         col.cells[AnswerCell](count * o, first * o, 0, args, 4 * count * n * o)
 
@@ -376,7 +376,7 @@ struct _Pair(Movable):
         while first < own:  # driver-loop: over the ranges of a batch (one unless it is huge)
             var count = min(self.solver.most, own - first)
             col.cells[PairStartCell](count * 2 * n, first * 2 * n, 0, starts, 8 * count * n * bench.model.channels)
-            cde_forward(col, self.solver, self.w, first, count)
+            _ = cde_forward(col, self.solver, self.w, first, count)
             col.cells[PairLossCell](count, first, 0, sent, 60 * count * (n + 1) * o)
             cde_backward(col, self.solver, self.w, first, count)
             col.cells[PairStartBackCell](count, first, 0, ends, 4 * count * all)

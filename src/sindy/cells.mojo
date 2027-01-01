@@ -189,14 +189,16 @@ def _feature_pull(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
             else:
                 var j = _int(own_factor, 1)
                 dst[unsafe_offset=j] = dfma(g, _factor_slope(own_factor, z), dst[unsafe_offset=j])
-    for k in range(_int(t, FT_PROGRAMS)):  # the programs, each run again (the words of the last one are the unit's)
+    var programs = _int(t, FT_PROGRAMS)
+    for k in range(programs):  # the programs, each run again (the words of the last one are the unit's: one alone is not)
         var row = t.unsafe_offset(_int(t, FT_PROGRAM_AT) + k * PR_LEN)
         var one = plan.unsafe_offset(_int(row, PR_PLAN))
         var answer = um_header[DType.uint64](one, UH_OUT)
         if answer < 0:
             continue  # (its answer is a constant)
-        _load(t, row, one, z, own)
-        um_forward[DType.uint64](one, own)
+        if programs > 1:
+            _load(t, row, one, z, own)
+            um_forward[DType.uint64](one, own)
         var adjoint = um_adjoints_zeroed[DType.uint64](one, own)
         for e in range(_int(row, PR_COUNT)):  # what reached its numbers
             adjoint[unsafe_offset=answer + e] = reached[unsafe_offset=_int(row, PR_FIRST) + e]
@@ -219,8 +221,13 @@ def _feature_pull(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
 def _span(u: Int, spans: PW, mut low: Int, mut high: Int):
     """The trajectory sample u lies in: spans is their count, then where each begins, then the end."""
     var k = 0
-    while k + 1 < _int(spans, 0) and u >= _int(spans, 2 + k):  # the trajectories
-        k += 1
+    var above = _int(spans, 0)
+    while k + 1 < above:  # bisection: the last trajectory that begins at u or before it
+        var middle = (k + above) // 2
+        if u >= _int(spans, 1 + middle):
+            k = middle
+        else:
+            above = middle
     low = _int(spans, 1 + k)
     high = _int(spans, 2 + k)
 

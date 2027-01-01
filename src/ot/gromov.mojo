@@ -21,7 +21,7 @@ from ot.exact import transport_plan
 from ot.run import OtRun, host_plus
 from ot.scaling import SM_LOG, ScalingAsk, plan_of, scaled
 from ot.words import (
-    OK_OUTER, OK_WITH, OM_LOG, OM_SQUARE, OM_XLOGX, OW_ADD, OW_AXPY, OW_MUL, OW_OFF, OW_ONE, OW_SUB,
+    OK_OUTER, OK_PRODUCT, OK_WITH, OM_LOG, OM_SQUARE, OM_XLOGX, OW_ADD, OW_AXPY, OW_MUL, OW_OFF, OW_ONE, OW_SUB,
 )
 
 #: the losses (the schema's codes)
@@ -129,8 +129,7 @@ def _crossed(mut r: OtRun, h1: Int, h2: Int, plan: Int, m: Int, n: Int, to: Int)
     var room = r.mark()
     var turned = r.turned(plan, m, n)
     var half = r.product(h1, turned, m, n, m)
-    var whole = r.product(half, h2, m, n, n)
-    r.copied(whole, to, m * n)
+    r.step[OK_PRODUCT](m * n, 2 * m * n * n, half, h2, to, m, n, n)
     r.back(room)
 
 
@@ -233,10 +232,13 @@ def gromov_exact(mut r: OtRun, space: GromovSpace, start: Int, most: Int, tol_re
         var direction = r.joined[OW_SUB](vertex.plan, plan, cells)
         _cross(r, space, direction, moved)
         # E(T + t D) = E(T) + t b + t^2 a
-        var linear = r.inner(slope, direction, cells)
-        var bent = r.inner(moved.one, direction, cells)
-        var b = r.read(linear, 1)[0]
-        var a = -r.read(bent, 1)[0]
+        var each = r.m.take_words(2 * cells)  # (the two sums are one fold of two lists: one wait)
+        r.step[OK_WITH, OW_MUL](cells, cells, slope, direction, each)
+        r.step[OK_WITH, OW_MUL](cells, cells, moved.one, direction, each + cells)
+        var both = r.folded(each, cells, 2)
+        var sums = r.read(both, 2)
+        var b = sums[0]
+        var a = -sums[1]
         var t = 0.0
         if armijo and _FIRST_STEP * a + b <= 1e-4 * b:
             t = _FIRST_STEP
@@ -279,16 +281,18 @@ def gromov_entropic(mut r: OtRun, space: GromovSpace, start: Int, epsilon: Float
     var log_u = r.m.take_words(space.m)
     var log_v = r.m.take_words(space.n)
     _cross(r, space, plan, y)
+    var ask = ScalingAsk(space.m, space.n, space.p, space.q, slope, epsilon, SM_LOG, inner, stop)
+    ask.log_a = r.mapped[OM_LOG](space.p, space.m)
+    ask.log_b = r.mapped[OM_LOG](space.q, space.n)
+    if proximal:
+        ask.reference = 2
+        ask.reference_at = plan
     var room = r.mark()
     var it = 0
     var settled = False
     while it < most and not settled:  # driver-loop: over the outer steps
         r.back(room)
         _slope(r, space, y, slope, True)
-        var ask = ScalingAsk(space.m, space.n, space.p, space.q, slope, epsilon, SM_LOG, inner, stop)
-        if proximal:
-            ask.reference = 2
-            ask.reference_at = plan
         if it > 0:
             ask.start_f = log_u
             ask.start_g = log_v

@@ -437,11 +437,12 @@ struct ViDriver(Movable):
             self.asked.value_grad(self.at_density, self.place(VO_XS), self.place(VO_BATCH), self.place(VO_R1V),
                                   self.place(VO_R1G), self.run.at(self.p[VO_WIDE]))
             return
+        if self.whole:  # (behind every particle's sites in turn: a replay writes past them)
+            self.carry(self.p[VO_BATCH], self.p[VO_POINT] + x, na)
         for k in range(s):  # driver-loop: over the particles' replays (a call of the library each)
             if self.whole:
                 # the sites and the data side by side, and their gradients
                 self.carry(self.p[VO_XS] + k * x, self.p[VO_POINT], x)
-                self.carry(self.p[VO_BATCH], self.p[VO_POINT] + x, na)
                 self.asked.value_grad(self.at_density, self.place(VO_POINT), self.place(VO_BATCH), self.place(VO_R1V, k),
                                       self.place(VO_POINT, x + na), self.place(VO_ONE))
                 self.carry(self.p[VO_POINT] + x + na, self.p[VO_R1G] + k * x, x)
@@ -460,7 +461,7 @@ struct ViDriver(Movable):
         var r = self.p[VS_RANK]
         if self.p[VS_KIND] == GK_LOW_RANK:
             self.run.run[ST_LR_GRAM](r * r, 0, 10 * d, StepInts())
-            self.run.run[ST_LR_FACTOR](1, 0, r * r * r + 1, StepInts())
+            self.run.run[ST_LR_FACTOR](1, 0, r * r * r + 20 * d, StepInts())
             self.run.run[ST_LR_ROW](d, 0, 4 * r * r + 8, StepInts())
             self.run.run[ST_LR_PROJECT](s * r, 0, 8 * d, StepInts())
             self.run.run[ST_LR_SOLVE](s * d, 0, 2 * r + 8, StepInts())
@@ -719,9 +720,9 @@ struct ViDriver(Movable):
             self.slopes_back(0, x, VO_GX)
             self.slopes_back(x, na, VO_GA)
         else:
+            self.carry(self.p[VO_ARGS], self.p[VO_POINT] + x, na)  # (behind every sample's sites in turn: a replay writes past them)
             for k in range(s):  # driver-loop: over the samples' replays (a call of the library each)
                 self.carry(self.p[VO_XS] + k * x, self.p[VO_POINT], x)
-                self.carry(self.p[VO_ARGS], self.p[VO_POINT] + x, na)
                 self.asked.pulls(self.at_predict, self.place(VO_POINT), self.place(VO_EPS, k * noise), self.place(VO_OUT),
                                  self.place(VO_GIVEN, k * self.p[VS_M]), 0, self.place(VO_POINT, x + na), 0, 1)
                 self.carry(self.p[VO_POINT] + x + na, self.p[VO_GX] + k * x, x)
@@ -793,7 +794,7 @@ def lay_loss(mut lay: ViLayout, model: ViModel, guide: ViGuide, settings: ViSett
     lay.room(VO_POINT, point)
     if guide.kind == GK_LOW_RANK:
         var r = lay.p[VS_RANK]
-        lay.room(VO_M, r * r)
+        lay.room(VO_M, r * r + 1)
         lay.room(VO_BW, d * r)
         lay.room(VO_DG, d)
         lay.room(VO_PJ, s * r)

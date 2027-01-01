@@ -32,7 +32,7 @@ from core.d64_words import (
 from core.device_sort64 import sortable64
 from core.native_descriptor_abi import NativeDescriptorCall
 from pce.cells import PC_CLENSHAW, PC_LEJA, PC_NODE, PceCells
-from pce.laws import ASK_DENSITY, ASK_LOG_DENSITY, asked_of
+from pce.laws import ASK_DENSITY, ASK_LOG_DENSITY, asked_of, same_words
 from pce.recurrence import Recurrence, law_recurrence
 from pce.words import PCE_DEGREE, PCE_POLYNOMIALS, Joint, pce_refused
 
@@ -331,7 +331,16 @@ def sparse_grid[DEVICE: Bool](joint: Joint, rule: Int, orders: List[Int], growth
     # every variable's rules, and the distinct numbers among all its nodes, ascending
     var rules = List[List[Rule]]()
     var distinct = List[List[UInt64]]()
+    var places = List[List[List[Int]]]()  # where each node of each rule stands among them
     for d in range(variables):  # driver-loop: over the variables
+        if d > 0 and orders[d] == orders[d - 1] and same_words(joint.laws[d], joint.laws[d - 1]):  # (the variable before has made them)
+            var same_rules = rules[d - 1].copy()
+            var same_numbers = distinct[d - 1].copy()
+            var same_places = places[d - 1].copy()
+            rules.append(same_rules^)
+            distinct.append(same_numbers^)
+            places.append(same_places^)
+            continue
         var own = List[Rule]()
         var every = List[UInt64]()
         var line = List[UInt64]()
@@ -357,6 +366,13 @@ def sparse_grid[DEVICE: Bool](joint: Joint, rule: Int, orders: List[Int], growth
         for k in range(len(every)):  # small-loop(the nodes of one variable's rules)
             if k == 0 or every[k] != every[k - 1]:
                 kept.append(every[k])
+        var stands = List[List[Int]]()
+        for one_level in range(len(own)):  # small-loop(the levels)
+            var row = List[Int](capacity=len(own[one_level].x))
+            for k in range(len(own[one_level].x)):  # small-loop(the nodes of one rule)
+                row.append(_place_of(kept, own[one_level].x[k]))
+            stands.append(row^)
+        places.append(stands^)
         rules.append(own^)
         distinct.append(kept^)
     var radix = 1
@@ -396,7 +412,7 @@ def sparse_grid[DEVICE: Bool](joint: Joint, rule: Int, orders: List[Int], growth
                     var count = len(rules[d][level[d]].x)
                     var node = left % count
                     left //= count
-                    key += place * _place_of(distinct[d], rules[d][level[d]].x[node])
+                    key += place * places[d][level[d]][node]
                     place *= len(distinct[d])
                     weight = dmul(weight, rules[d][level[d]].w[node])
                 var at = found.get(key, -1)
@@ -516,13 +532,6 @@ def expansion_degrees(orders: List[Int], truncation: Float64, least: List[Int]) 
     return degrees^
 
 
-def _same_words(a: List[UInt64], b: List[UInt64]) -> Bool:
-    var same = len(a) == len(b)
-    for k in range(min(len(a), len(b))):  # small-loop(the words of a law)
-        same = same and a[k] == b[k]
-    return same
-
-
 def expansion_recurrence(joint: Joint, order: Int, compute: NativeDescriptorCall) raises -> Recurrence:
     """The 2 N + 2 numbers of each kind of every variable's recurrence, one variable after another; a law equal to the one before it
     is not asked again."""
@@ -533,7 +542,7 @@ def expansion_recurrence(joint: Joint, order: Int, compute: NativeDescriptorCall
     made.one.clear()
     made.two.clear()
     for d in range(joint.variables()):  # driver-loop: over the variables
-        if d > 0 and _same_words(joint.laws[d], joint.laws[d - 1]):
+        if d > 0 and same_words(joint.laws[d], joint.laws[d - 1]):
             for k in range(each):  # small-loop(the degrees)
                 var a = made.one[(d - 1) * each + k]
                 var b = made.two[(d - 1) * each + k]

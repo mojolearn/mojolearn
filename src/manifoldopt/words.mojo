@@ -55,7 +55,7 @@ comptime MI_SYM = 7      # dst = (a + a') / 2, n = r; f = 1: (a - a') / 2
 comptime MI_PUT = 8      # an r x c block: dst with rows of k words, a with rows of f
 comptime MI_EYE = 9      # dst = a + num[f] I, n = r; a < 0: no a
 comptime MI_QR = 10      # dst (r x c) = the Q of a, R's diagonal positive; b: 2 c c words, R first
-comptime MI_SYMF = 11    # dst = the function f of the symmetric a, n = r; b: 4 n n + 2 n words
+comptime MI_SYMF = 11    # dst = the function f of the symmetric a, n = r; b: 4 n n + 2 n words; k = 1: a's eigenvalues and vectors stand there already
 comptime MI_SOLVE = 12   # dst (r x c) = a^-1 b, a symmetric positive definite; k: r r words
 comptime MI_LYAP = 13    # dst solves a X + X a = b, a symmetric, n = r; k: 4 n n + n words
 comptime MI_EXPM = 14    # dst = exp(a), n = r; b: 3 n n words
@@ -204,7 +204,7 @@ comptime SC_PP = 19
 comptime SC_MODEL = 20
 comptime SC_R0 = 21
 comptime SC_TURN = 22        # the step of a difference
-comptime SC_W1 = 23          # the swarm's weights
+comptime SC_W1 = 23          # the swarm's weights; W1 of the trust regions: the residual's length at which an inner solve ends
 comptime SC_W2 = 24
 comptime SC_W3 = 25
 comptime SC_PHASE = 26
@@ -225,6 +225,7 @@ comptime EVAL_VALUE = 1      # the cost at XN
 comptime EVAL_GRADIENT = 2   # and its gradient, into EG
 comptime EVAL_PRODUCT = 3    # the Hessian's product along VE at the last gradient's point, into EH
 comptime EVAL_BESIDE = 4     # the gradient at the point in VE, into EH
+comptime EVAL_STANDS = 5     # the gradient at XN, whose cost the evaluation before this one made, into EG: the program is not run there again
 
 comptime WHY_MAX = 0
 comptime WHY_NEGATIVE = 1
