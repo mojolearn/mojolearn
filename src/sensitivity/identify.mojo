@@ -10,7 +10,11 @@ program, whose own derivatives are taken (evaluate.mojo `SensModel`).
 A PROFILE'S ROUNDS. K parameters at G numbers each and the fit itself are K G + 1 problems, and a round is the same few launches for all of
 them: the model with its Jacobian at every problem's point, the blocks of their normal equations and the sums of these, the judgement and the
 next points. Two rounds are the starts; then each fourth round every problem looks at its neighbour's numbers, after which ONE number is
-read, how many problems go on. So the host waits once in four rounds, and the loop below is over rounds alone.
+read, how many problems go on. So the host waits once in four rounds, at most maxiter / 4 times, and the loop below is over rounds alone.
+THE READ DECIDES NO NUMBER OF THE ANSWER, only how many launches are made, which the device can not decide. It follows a round in which every
+problem has just looked at its neighbour. If none goes on then, none took its neighbour's numbers, so each stands as it did before it
+looked: a further step leaves a problem that has ended as it is, a further look finds the same neighbours, and every round left would change
+nothing. The fourth round is a part of the method, the same for every problem; no number depends on which problems share a launch.
 
 CARE: every array of a round and every step's numbers are made once, before the first round. No state."""
 from std.math import ceildiv, isinf, isnan
@@ -44,6 +48,7 @@ comptime IQ_NUM = 62
 comptime IQ_ROUNDS = 63
 comptime IQ_KNOWN = 64
 comptime IQ_THERE = 65
+comptime IQ_REACH = 66
 comptime IF_LEVEL = 0
 comptime IF_RTOL = 1
 comptime IF_TOL = 2
@@ -79,9 +84,9 @@ def _numbers(a: FnIntPtr, q: FnIntPtr, slot: Int, d: Int, name: String, who: Str
 
 
 def _part[DEVICE: Bool](mut made: SensAnswer, mut call: CellCall[SensCells, DEVICE], which: Int, shape: List[Int], src: Int,
-                        first: Int) raises -> Int:
-    """Field `which`: the numbers of an array from place `first` on."""
-    var dst = made.ask(call, which, shape)
+                        first: Int, whole: Bool = False) raises -> Int:
+    """Field `which`: the numbers of an array from place `first` on; `whole`: they are int64 words there."""
+    var dst = made.ask(call, which, shape, whole)
     var count = 1
     for k in range(len(shape)):  # small-loop(the field's axes)
         count *= shape[k]
@@ -143,6 +148,8 @@ struct _Derivatives[DEVICE: Bool](Movable):
             raise sens_refused(who, "give jac, the derivatives of the observations in the parameters, or func and x, a saved program and the "
                 + "parameters at which its own derivatives are taken, one of the two")
         if func != 0:
+            if q[unsafe_offset=IQ_AXIS] != -1:
+                raise sens_refused(who, "axis names the axis of jac that counts the parameters; the derivatives of func have them last: leave it out")
             var model = SensModel[Self.DEVICE](func, String("mojolearn.sensitivity.") + who, True)
             self.d = model.d
             self.rows = model.m
@@ -249,7 +256,7 @@ def sensitivity_rank[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     _ = _part(made, call, 0, [d], answers, 0)
     _ = _part(made, call, 1, [d, d], answers, d)
     _ = _part(made, call, 2, [d], answers, d + d * d)
-    _ = _part(made, call, 3, [1], answers, 2 * d + d * d)
+    _ = _part(made, call, 3, [1], answers, 2 * d + d * d, True)
     made.end(call, result)
     _ = given^  # (its program is read until the wait above)
 
@@ -339,7 +346,9 @@ struct _Profile[DEVICE: Bool](Movable):
         var tol = _share(f, IF_TOL, String("tol"), who)
         if self.model.asked:
             tol = max(tol, PA_LEAST_TOL)  # (a replayed program's numbers are float32)
-        var reach = _above(f, IF_REACH, String("reach"), who)
+        var reach = 0.0  # (none asked: the steps take the width the curvature gives)
+        if q[unsafe_offset=IQ_REACH] != 0:
+            reach = _above(f, IF_REACH, String("reach"), who)
         var rounds = q[unsafe_offset=IQ_ROUNDS]
         if rounds < 1:
             raise sens_refused(who, "maxiter must be at least 1, got " + String(rounds))
@@ -389,7 +398,10 @@ struct _Profile[DEVICE: Bool](Movable):
         var next = call.room(problems * d)
         var y = call.room(problems * m)
         var slopes = call.room(problems * m * d)
-        var left = call.room(1)
+        var nb = sens_blocks(problems)
+        var parts = call.room(nb)
+        var left = call.room(1) if nb > 1 else parts
+        var fold = call.says([UInt64(nb)])
         var normal = _normal(call, problems, m, d, id_lines(d), who)
         var work = 8 * d * d * d + 16
         call.run[SC_PL_PROPOSE, PL_ALONG](problems, work, self.p, self.grid, self.base, bounds, self.state, next)
@@ -403,7 +415,11 @@ struct _Profile[DEVICE: Bool](Movable):
                 continue
             call.run[SC_PL_PROPOSE, PL_BESIDE](problems, d, self.p, self.grid, self.base, bounds, self.state, next)
             self._judged(call, problems, next, y, slopes, normal)
-            call.run[SC_PL_LEFT](1, problems, self.p, self.state, 0, 0, left)
+            if turn == rounds - 1:
+                break  # (nothing is left to decide: no read)
+            call.run[SC_PL_LEFT](nb, min(problems, 1024), self.p, self.state, 0, 0, parts)
+            if nb > 1:
+                call.run[SC_FOLD](1, nb, fold, parts, 0, 0, left)
             if call.home(left)[0] == 0.0:
                 break
 
@@ -437,8 +453,26 @@ def _which(a: FnIntPtr, q: FnIntPtr, d: Int, who: String) raises -> List[Int]:
     return made^
 
 
+def _ordered(a: FnIntPtr, q: FnIntPtr, d: Int, who: String) raises:
+    """The refusal of a lower bound that is not at most its upper one, where the host has both. Of bounds that lie on the device, which are
+    not read here, such a parameter has no number, and its profile neither (sensitivity/cells_profile.mojo `_within`)."""
+    if a[unsafe_offset=IA_SCALE] == 0 or a[unsafe_offset=IA_UPPER] == 0:
+        return
+    var low = _numbers(a, q, IA_SCALE, d, String("bounds_lower"), who)
+    var high = _numbers(a, q, IA_UPPER, d, String("bounds_upper"), who)
+    if low.there or high.there:
+        return
+    var lows = fn_numbers(low.x.address, d)
+    var highs = fn_numbers(high.x.address, d)
+    for j in range(d):  # admission: the parameters
+        if not (lows[j] <= highs[j]):
+            raise sens_refused(who, "bounds_lower holds " + String(lows[j]) + " for parameter " + String(j) + " and bounds_upper " + String(highs[j])
+                + ": a lower bound is at most the upper one")
+
+
 def _bounds[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], a: FnIntPtr, q: FnIntPtr, d: Int, who: String) raises -> Int:
     """The d lower bounds, then the d upper ones; infinite where none are given."""
+    _ordered(a, q, d, who)
     var made = call.room(2 * d)
     for side in range(2):  # small-loop(the two)
         var slot = IA_SCALE if side == 0 else IA_UPPER
@@ -475,7 +509,7 @@ def profile_likelihood[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resu
     run.ends(call, rises, low, high)
     call.run[SC_PL_SLOPE](k * g, 4, run.p, run.state, 0, 0, made.ask(call, 4, [k, g]))
     call.run[SC_PL_POINT](k * g * d, 1, run.p, run.state, 0, 0, made.ask(call, 5, [k, g, d]))
-    call.run[SC_PL_STATUS](k * g, 1, run.p, run.state, 0, 0, made.ask(call, 6, [k, g]))
+    call.run[SC_PL_STATUS](k * g, 1, run.p, run.state, 0, 0, made.ask(call, 6, [k, g], True))
     var fit = k * g * pl_state(d)  # (the last problem holds no parameter)
     _ = _part(made, call, 7, [d], run.state, fit + id_lines(d))
     _ = _part(made, call, 8, [1], run.state, fit + id_lines(d) - 1)
@@ -493,7 +527,7 @@ def _verdict(j: Int, told: List[Float64], tol: Float64, mut reason: String) -> S
     var high = told[at + 3]
     var partner = Int(told[at + 4]) if told[at + 4] >= 0.0 else -1
     if isnan(share) or isnan(low) or isnan(high):
-        reason = String("the model has no finite numbers at x or along the profile")
+        reason = String("the model or its derivatives have no finite numbers at x")
         return String("undetermined")
     var sides = String("on both sides")
     if not isinf(low):
@@ -539,12 +573,12 @@ def identifiability[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result:
     call.run[SC_PUT](d, 1, call.says([UInt64(0)]), low, 0, 0, ends)
     call.run[SC_PUT](d, 1, call.says([UInt64(d)]), high, 0, 0, ends)
     var report = call.room(d * PL_REPORTS)
-    call.run[SC_PL_REPORT](d, 2 * d, run.p, run.covariance, ends, run.base, report)
-    _ = _part(made, call, 2, [d], run.covariance, 2 * d * d)
+    var errors = made.ask(call, 2, [d])
     _ = _part(made, call, 3, [d], run.covariance, 2 * d * d + d)
-    call.run[SC_TAKE](d, 1, call.says([UInt64(4), UInt64(PL_REPORTS)]), report, 0, 0, made.ask(call, 4, [d]))
+    call.run[SC_PL_REPORT](d, 2 * d, run.p, run.covariance, ends, run.base, report, made.ask(call, 4, [d], True))
+    call.run[SC_TAKE](d, 1, call.says([UInt64(1), UInt64(PL_REPORTS)]), report, 0, 0, errors)
     call.run[SC_TAKE](d, 1, call.says([UInt64(5), UInt64(PL_REPORTS)]), report, 0, 0, made.ask(call, 5, [d]))
-    _ = _part(made, call, 6, [1], run.covariance, 2 * d * d + 2 * d)
+    _ = _part(made, call, 6, [1], run.covariance, 2 * d * d + 2 * d, True)
     var told = call.home(report)
     var verdicts = List[String](capacity=d)
     var reasons = List[String](capacity=d)

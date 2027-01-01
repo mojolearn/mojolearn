@@ -156,13 +156,15 @@ comptime SC_ID_SINGULAR = 125  # the parameters, rtol, where the triangle stands
 comptime SC_ID_COVARIANCE = 126  # KIND 0 of sums, their lower triangle, 1 of a matrix given; the parameters, rtol squared
 comptime SC_ID_AXES = 127  # the parameters, rtol squared, the quantile of the region
 comptime SC_ID_BESIDE = 128  # KIND 0 a - p b, 1 a + p b; the factor
+#: -1 as an int64 word: no rank, no partner, no finite number to start a search from
+comptime ID_NO_WHOLE = UInt64(0xFFFFFFFFFFFFFFFF)
 
 # ---- the re-optimizations of a profile, PW_*'s words
 comptime SC_PL_FIRST = 140
 comptime SC_PL_GRID = 140
 comptime SC_PL_PROPOSE = 141  # KIND PL_*
 comptime SC_PL_JUDGE = 142
-comptime SC_PL_LEFT = 143
+comptime SC_PL_LEFT = 143  # a block of the problems a unit
 comptime SC_PL_RISE = 144
 comptime SC_PL_SLOPE = 145
 comptime SC_PL_POINT = 146
@@ -171,7 +173,8 @@ comptime SC_PL_END = 148  # KIND 0 the lower, 1 the upper end
 comptime SC_PL_REPORT = 149
 
 #: the words of a profile's steps: the variables, the profiled ones, the points of each, the values of the program, the tolerance, the rise
-#: that ends an interval, 1 where the residuals' variance is known, the share of x a grid reaches, then the numbers of the profiled variables
+#: that ends an interval, 1 where the residuals' variance is known, the share of x a grid reaches (0: as far as the curvature says), then the
+#: numbers of the profiled variables
 comptime PW_D = 0
 comptime PW_K = 1
 comptime PW_G = 2
@@ -210,7 +213,7 @@ def pl_state(d: Int) -> Int:
 
 @always_inline
 def id_answers(d: Int) -> Int:
-    """What SC_ID_COVARIANCE answers: the covariance, the correlation, the standard errors, the shares and the rank."""
+    """What SC_ID_COVARIANCE answers: the covariance, the correlation, the standard errors, the shares and the rank, an int64 word."""
     return 2 * d * d + 2 * d + 1
 
 

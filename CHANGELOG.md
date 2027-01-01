@@ -305,7 +305,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sensitivity.identifiability`** says of each fitted parameter whether the observations determine it: identifiable, practically
   unidentifiable (too few or too noisy observations) or structurally suspect (only a combination with another parameter is seen), and why.
 - **`sensitivity.profile_likelihood`** holds each parameter at the numbers of a grid and fits all the others again, every point of every
-  profile side by side on the device, and reads likelihood-ratio confidence intervals from the profiles.
+  profile side by side on the device, and reads likelihood-ratio confidence intervals from the profiles. A profile goes as far as the
+  standard error and the confidence level say, or as far as `reach`.
 - **`sensitivity.fisher_information`**, **`sensitivity_rank`** (the combinations of the parameters that are not seen),
   **`parameter_correlation`** and **`confidence_region`** take sensitivities from anywhere, `integrate.forward_sensitivity` included, or a
   saved program whose own derivatives are taken, in float64. They carry gradients, so an experiment can be designed by them.

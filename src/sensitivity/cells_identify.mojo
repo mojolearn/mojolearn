@@ -14,15 +14,18 @@ With J the derivatives of N observations in d parameters, each row over its obse
                        (F + e)^-1 as e goes to 0: a parameter with a share of such a direction has an infinite standard error, two
                        of them the correlation of their shares, and one of them with a parameter that has none, 0
 
-The small matrices are one thread's (manifoldopt/small.mojo): a model's parameters. No state, no allocation, no launch."""
+A matrix that holds a number that is not finite has no answer but one: every number of it is none, and the rank is -1.
+A rank is a whole number, an int64 word (core/cell_call.mojo `asked`), never a float64 one.
+
+The small matrices are one thread's (manifoldopt/small_factors.mojo): a model's parameters. No state, no allocation, no launch."""
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub, dw,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub, dw,
 )
 from core.words_up import TailsP
-from manifoldopt.small import sm_columns, sm_eigen, sm_qr
+from manifoldopt.small_factors import sm_columns, sm_eigen, sm_qr
 from sensitivity.cells_order import _n
 from sensitivity.words import (
-    SC_ID_AXES, SC_ID_BESIDE, SC_ID_COVARIANCE, SC_ID_GRAM, SC_ID_JOIN, SC_ID_LEAF, SC_ID_MIRROR, SC_ID_SINGULAR, SC_ID_WHITEN, SENS_BLOCK,
+    ID_NO_WHOLE, SC_ID_AXES, SC_ID_BESIDE, SC_ID_COVARIANCE, SC_ID_GRAM, SC_ID_JOIN, SC_ID_LEAF, SC_ID_MIRROR, SC_ID_SINGULAR, SC_ID_WHITEN, SENS_BLOCK,
     id_lines,
 )
 
@@ -105,7 +108,7 @@ def _put_row(w: TailsP, at: Int, j: Int, d: Int, dst: TailsP, to: Int):
 @always_inline
 def _singular(p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
     """d0: the singular values, the largest first; the right singular vectors, a row each; each parameter's share of those past the rank,
-    the sum of the squares of its numbers there; the rank."""
+    the sum of the squares of its numbers there; the rank, an int64 word."""
     var d = _n(p, 0)
     var at = _n(p, 2)
     for k in range(d * d):  # small-loop(one small matrix)
@@ -113,6 +116,7 @@ def _singular(p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
     sm_columns(d1, 0, d * d, d, d)
     var sizes = d0.unsafe_offset(d + d * d)  # (the lengths stand where the shares go, until they are in order)
     var largest = D64_ZERO
+    var finite = True
     for j in range(d):  # small-loop(the columns)
         var square = D64_ZERO
         for k in range(d):  # small-loop(a column)
@@ -121,6 +125,12 @@ def _singular(p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
         var size = dsqrt(square)
         sizes[unsafe_offset=j] = size
         largest = dmax(largest, size)
+        finite = finite and dlt(size, D64_INF)
+    if not finite:  # (what is no number has no place in the order below, and would leave places unwritten)
+        for k in range(d + d * d + d):  # small-loop(the answers)
+            d0[unsafe_offset=k] = D64_NAN
+        sizes[unsafe_offset=d] = ID_NO_WHOLE
+        return
     var least = dmul(p[unsafe_offset=1], largest)
     var rank = 0
     for j in range(d):  # small-loop(the columns)
@@ -140,7 +150,7 @@ def _singular(p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
             var x = d0[unsafe_offset=d + k * d + j]
             share = dadd(share, dmul(x, x))
         sizes[unsafe_offset=j] = share
-    sizes[unsafe_offset=d] = dfrom_int(rank)
+    sizes[unsafe_offset=d] = UInt64(rank)
 
 
 @always_inline
@@ -222,16 +232,23 @@ def _covariance[GIVEN: Bool](d: Int, tol: D64, f: TailsP, d0: TailsP, d1: TailsP
         d0[unsafe_offset=made + k] = dsqrt(d0[unsafe_offset=k * d + k])
         if not finite:
             d0[unsafe_offset=shares + k] = D64_NAN
-    d0[unsafe_offset=shares + d] = dfrom_int(rank) if finite else D64_NAN
+    d0[unsafe_offset=shares + d] = UInt64(rank) if finite else ID_NO_WHOLE
 
 
 @always_inline
 def _axes(p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
     """The half axes of the region (t - x)' F (t - x) <= q, the longest first: their directions, a row each, and then their lengths."""
     var d = _n(p, 0)
+    var finite = True
     for row in range(d):  # small-loop(the matrix)
         for column in range(d):
-            d1[unsafe_offset=row * d + column] = _both(a, d, row, column)
+            var x = _both(a, d, row, column)
+            finite = finite and dlt(dabs(x), D64_INF)
+            d1[unsafe_offset=row * d + column] = x
+    if not finite:
+        for k in range(d * d + d):  # small-loop(the answers)
+            d0[unsafe_offset=k] = D64_NAN
+        return
     sm_eigen(d1, 0, d * d, d)
     var largest = D64_ZERO
     for j in range(d):  # small-loop(the eigenvalues)

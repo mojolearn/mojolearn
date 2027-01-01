@@ -8,7 +8,8 @@ others than the samples' and the indices'.
 THE REQUEST (addresses, ints, floats; read by sensitivity/identify.mojo):
   addresses  0 jac, or fisher; 1 sigma, or grid; 2 x; 3 x_scale, or bounds_lower; 4 bounds_upper; 5 parameters (all float64)
   ints       array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9, k = 0 .. 5
-             60 func's handle; 61 axis; 62 num; 63 maxiter; 64 absolute_sigma; 65 the caller keeps the answers on the device
+             60 func's handle; 61 axis; 62 num; 63 maxiter; 64 absolute_sigma; 65 the caller keeps the answers on the device;
+             66 whether reach is given
   floats     0 conf_level; 1 rtol; 2 tol; 3 reach
 THE RESULT: a RESULT this entry mints.
 
@@ -26,7 +27,7 @@ comptime SENS_ID_ABI = "mojolearn.sensitivity.identify.v1"
 comptime SENS_ID_OPERATION_COUNT = 6
 comptime SENS_ID_OPERATIONS = "0 fisher_information -;1 sensitivity_rank -;2 parameter_correlation -;3 confidence_region -;4 profile_likelihood -;5 identifiability -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SENS_ID_ADDRESSES = 6
-comptime SENS_ID_INTS = 66
+comptime SENS_ID_INTS = 67
 comptime SENS_ID_FLOATS = 4
 
 comptime SENS_ID_FISHER = 0
