@@ -512,7 +512,6 @@ bandits.best	decision	which arm has the best mean; its numbers are handed back
 # ---- lane w1362: tensor decompositions (every other one has a rule)
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
-tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them
 # ---- lanes w1363 and w1397: causal's estimates (every other one has a rule)
 causal.dml_new	undefined	it takes no array: what an object holds before its fit
 causal.causal_forest_apply	integer	the number of the leaf a row reaches

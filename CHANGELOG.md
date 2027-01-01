@@ -4,6 +4,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Gradients through more fits
+
+- **`tensor.parafac2` carries gradients.** In a recording `mojolearn.ops` Session its weights, factors and projections have gradients
+  in the slices, by the implicit function theorem at the fit: where the sweeps have come to rest at factors that the slices determine,
+  for at most 64 numbers in the three factors together. A fit the slices do not determine is refused in words.
+
 ### Second derivatives through the library's functions
 
 - **`Session.hvp` passes through a function of the library.** The Hessian's product of a loss whose graph calls, for example,
