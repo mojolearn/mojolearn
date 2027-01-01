@@ -535,7 +535,7 @@
       "name": "causal_forest_effect_interval",
       "doc": "An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha). The variance is what the bags differ by beyond what the trees of one bag do, kept above 0 by its mean under the normal law about it. Returns lower and upper, (m,), with gradients to moments where the trees do not all agree. Raises ValueError for a forest without bags. Example: a forest whose trees all agree has the interval of one point.",
       "signature": ["X", "offsets", "feature", "threshold", "left", "moments", "*", "subforest_size", "inference", "fit_intercept", "T0", "T1", "alpha", "device"],
-      "entry": {"operation": 11}, "fixed": [{"int": 71, "value": 1}],
+      "entry": {"operation": 11}, "fixed": [{"int": 71, "value": 1}, {"int": 110, "value": 1}],
       "arrays": [
         {"like": "a0", "name": "X", "doc": "Where the effect is asked, (m, p)."},
         {"like": "i1", "name": "offsets", "doc": "The fit's offsets, read by the host."},
@@ -543,7 +543,7 @@
         {"like": "h3", "name": "threshold", "doc": "Its threshold, read by the host."},
         {"like": "i4", "name": "left", "doc": "Its left, read by the host."},
         {"like": "a5", "name": "moments", "doc": "Its moments, (nodes, 5)."}],
-      "params": ["subforest_size", {"like": "inference", "doc": "The fit's inference: False is refused, its trees are in no bags."}, "fit_intercept", "T0", "T1", "alpha", "device"],
+      "params": ["subforest_size", {"name": "inference", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.causal.CausalForestDML: an interval needs a forest fitted with inference = True, in bags of subforest_size trees", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The fit's inference: False is refused, its trees are in no bags."}, "fit_intercept", "T0", "T1", "alpha", "device"],
       "outputs": {"like": "linear_dml_effect_interval"}
     },
     {

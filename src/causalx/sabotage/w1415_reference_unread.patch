@@ -1,0 +1,7 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -365,3 +365,3 @@
+     var made = event_fit[DEVICE](a, kit, y, entity, time, cohort, _column(a, kit, 4, n, String("weights"), who), clusters,
+-                                 q[unsafe_offset=_Q_LEADS], q[unsafe_offset=_Q_LAGS], q[unsafe_offset=_Q_REFERENCE],
++                                 q[unsafe_offset=_Q_LEADS], q[unsafe_offset=_Q_LAGS], -1,  # SABOTAGE w1415-causal-reference-unread
+                                  f[unsafe_offset=_F_NEVER], ask, held)

@@ -360,8 +360,8 @@ def _event[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mu
     var ask = _panel_ask(q, who, clusters >= 0)
     ask.entity_effects = True
     ask.time_effects = True
-    if ask.cov == IV_CLUSTERED and clusters < 0:
-        ask.cluster_entity = True  # (clusters None: the entities)
+    if ask.cov == IV_CLUSTERED and clusters < 0 and not ask.cluster_time:
+        ask.cluster_entity = True  # (clusters None: the entities, unless the times alone are asked for)
     var made = event_fit[DEVICE](a, kit, y, entity, time, cohort, _column(a, kit, 4, n, String("weights"), who), clusters,
                                  q[unsafe_offset=_Q_LEADS], q[unsafe_offset=_Q_LAGS], q[unsafe_offset=_Q_REFERENCE],
                                  f[unsafe_offset=_F_NEVER], ask, held)
