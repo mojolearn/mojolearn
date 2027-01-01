@@ -63,7 +63,7 @@ THE CASE
   programs      {name: {"takes": {name: shape}, "gives": an expression, "holds": {name: a list of numbers, or a matrix by rows}}}: saved
                 programs; "%name" gives one. Where a shape is an expression (a program of a grid's nodes, in an order's two sizes) it is made again
                 a size
-  tensors      {name: {"shape", "is": a list or an expression an element, "whole": true for int32}}; "$name" gives one, "@$name" as a value
+  tensors       {name: {"shape", "is": a list or an expression an element, "whole": true for int32}}; "$name" gives one, "@$name" as a value
   calls         {"function", "with": its arguments, "gives": {name: which answer, or [which, its shape]}}, a node of the session;
                 {"direct", "with", "arrays": {key: {"dtype", "shape", "is"}}, "states": {an output: {"is", "bound"}}}, the function itself; with
                 "makes": name it is one that writes a program to its `path` (pde.method_of_lines), which "%name" then gives;

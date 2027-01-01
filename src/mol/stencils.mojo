@@ -11,8 +11,8 @@ THE GHOSTS. A stencil of every node is the same one, and the ends are met by `ha
                   p(z) = sum_q l_q(z) u_q + c w(z),   c = (g - sum_q (alpha l_q(a) + beta s l_q'(a)) u_q) / (alpha w(a) + beta s w'(a)),
               s = -1 at the low end and 1 at the high one: a row of numbers times the m nodes, and one times g
   open        the polynomial through the m + 1 nearest nodes, no condition
-WHERE THEY STAND. Mirrored at the boundary; a boundary half a spacing or more beyond the last node (an axis of inner nodes) is itself the first
-ghost, so that equal spacing goes on. A node on the boundary is not mirrored."""
+WHERE THEY STAND. Mirrored at the boundary; a boundary more than three quarters of a spacing beyond the last node (an axis of inner nodes) is
+itself the first ghost, so that equal spacing goes on. A node on the boundary is not mirrored."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub, dv, dw
 from core.host_column import host_items
 from mol.words import END_DIRICHLET, END_NEUMANN, END_OPEN, END_PERIODIC, END_ROBIN
