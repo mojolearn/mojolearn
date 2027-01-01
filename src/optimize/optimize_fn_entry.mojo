@@ -165,7 +165,7 @@ from optimize.rules_fn_run import (
 from optimize.value_objects import RulePrograms
 from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
-from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
+from optimize.asked_run import AskedObjective, asked_matrix_of, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
 from optimize.asked_run import asked_calls  # lane w1418: a hessp whose own program calls the library
 from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
 from usermodel.lower import um_plan_header
@@ -2322,11 +2322,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var asked = AskedObjective()
     if program != 0 and named < 0:
         asked = asked_objective_of(program)
-        if matrix != 0 and asked.on:
-            raise Error("ValueError: " + where + ": the program of the objective calls functions of the library, and " + hess_name
-                        + " as a program is not read beside such a one; give the product with a vector as "
-                        + ("fhess_p" if hess_name == "fhess" else "hessp") + ", or neither")
-        if products != 0 and matrix == 0 and not asked.on and asked_calls(products):
+        if products != 0 and not asked.on and asked_calls(products):
             # lane w1418 (audit w1408's task T4): hessp's OWN program calls the library beside an objective that does not.
             # It cannot be lowered to a plan beside the objective's, so both are replayed by the rounds, the objective too
             # (`asked_objective_of(.., True)`; where that objective is no program saved at a path, `on` stays False and the
@@ -2417,7 +2413,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         if products != 0:
             if asked.on:
                 # audit w1408: replayed by the rounds as the objective is, in the place of its second derivative
-                asked.product = asked_product_of(products, n, len(args) + bound.room, where)
+                asked.matrix = matrix != 0  # lane w1432: hess's program, whole
+                asked.product = asked_product_of(products, n, len(args) + bound.room, where) if matrix == 0 else asked_matrix_of(
+                    matrix, n, len(args) + bound.room, hess_name, where)
             elif bound.any():  # (both programs are bound on the host: args lent on the device come home, counted)
                 args = _args_home(a, q, f, lent)
                 bound = LentParts()
@@ -2597,6 +2595,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if products != 0:
             scheme = DIFF_ASKED if asked.on else DIFF_GIVEN  # (asked: an ASK_SECOND, which the rounds answer by hessp's program)
+            if asked.on and (method == MIN_DOGLEG or method == MIN_TRUST_EXACT):
+                scheme = DIFF_EXACT  # (these two form the matrix from such asks as they stand: trust_body.mojo `_form_hessian_asked`)
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
             sqp_block = _kept_settings(a, q, f, n, where)

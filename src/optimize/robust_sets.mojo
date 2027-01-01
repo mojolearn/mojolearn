@@ -39,7 +39,7 @@ from optimize.search_cells import (
     SU_ROBUST_VALUE, SU_ROBUST_WEIGH,
 )
 from optimize.search_request import plan_slots
-from optimize.search_run import SearchRun
+from optimize.search_run import SearchRun, run_copied
 
 #: the most units of a launch over the scenarios
 comptime ROBUST_UNITS = 1024
@@ -264,8 +264,8 @@ struct RobustSets[DEVICE: Bool](Movable):
         """The value of function `which`'s sum at the point z of `size` words that the solve's words hold from `row` + 1 on, and its slopes, where a row of a
         tape has them (usermodel/asked.mojo). Nothing of them comes home."""
         var lines = Int(self.q[RQ_LINES])
-        _copied(solve, row + 1, self.run, lines + 2 * self.wide, size)
-        _copied(solve, row + 1, self.run, Int(self.q[RQ_POINT]), self.n)
+        run_copied(solve, row + 1, self.run, lines + 2 * self.wide, size)
+        run_copied(solve, row + 1, self.run, Int(self.q[RQ_POINT]), self.n)
         if self.mass[which] > 0.0:
             self._over[SU_ROBUST_VALUE](self.units, which * self.units)
             var above = 0
@@ -276,7 +276,7 @@ struct RobustSets[DEVICE: Bool](Movable):
             self.run.run[SU_ROBUST_WEIGH](self.units, 0, which * self.units)
         self._over[SU_ROBUST_PART](self.units, which * self.units)
         self.run.run[SU_ROBUST_FOLD](size + 1, 0, which * self.wide)
-        _copied(self.run, lines + 3 * self.wide, solve, row + 1 + 2 * size, size + 1)
+        run_copied(self.run, lines + 3 * self.wide, solve, row + 1 + 2 * size, size + 1)
 
     def _ranked(mut self, place: Int, mut above: Int, mut same: Int) raises -> Float32:
         """The place-th largest of the losses, how many are larger, and how many are it: eight bits a round, the upper ones first."""
@@ -352,18 +352,6 @@ struct RobustSets[DEVICE: Bool](Movable):
 def robust_near(tol: Float32, level: Float32) -> Float32:
     """By how much a scenario may break a row whose value is `level` and count as holding it."""
     return (tol + _EPS) * (Float32(1) + abs(level))
-
-
-def _copied[DEVICE: Bool](source: SearchRun[DEVICE], at: Int, mut into: SearchRun[DEVICE], to: Int, count: Int) raises:
-    """`count` words of one run's from word `at` on into another's from `to` on, where both lie. On the GPU: queued."""
-    comptime if DEVICE:
-        var out_of = source.s.held[0].create_sub_buffer[DType.float32](at, count)
-        var place = into.s.held[0].create_sub_buffer[DType.float32](to, count)
-        into.ctx[0].enqueue_copy(dst_buf=place, src_buf=out_of)
-        _ = place^  # views: both runs' words outlive the queue
-        _ = out_of^
-    else:
-        unsafe_memcpy(dest=into.s.at().unsafe_offset(to), src=source.s.at().unsafe_offset(at), count=count)
 
 
 def _pressed(members: List[Int], held: List[Float32], at: Int, near: Float32) -> List[Int]:

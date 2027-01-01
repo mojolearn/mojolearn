@@ -4,7 +4,7 @@
 """The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
 body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
 own scratch. Each body's file states its words."""
-from optimize.asked_cells import asked_method_unit, asked_simplex_unit  # lane w1254
+from optimize.asked_cells import asked_method_unit, asked_simplex_unit, matrix_times_unit  # lanes w1254, w1432
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
 from optimize.dense_steps import dense_unit
@@ -229,6 +229,8 @@ comptime SU_ROBUST_NEAR = 221
 comptime SU_ROBUST_CROSS = 222
 comptime SU_ROBUST_PART = 223
 comptime SU_ROBUST_FOLD = 224
+#: lane w1432: a row of a matrix in `s` times the vector behind it (optimize/asked_cells.mojo `matrix_times_unit`)
+comptime SU_MATRIX_TIMES = 225
 #: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
 #: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
 comptime SU_ROOT_ASKED = 1024
@@ -507,6 +509,8 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         robust_part_unit(t, a, q, s, ws)
     elif OP == SU_ROBUST_FOLD:
         robust_fold_unit(t, q, s)
+    elif OP == SU_MATRIX_TIMES:
+        matrix_times_unit(t, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
         root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:

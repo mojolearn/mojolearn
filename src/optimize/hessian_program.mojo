@@ -4,8 +4,8 @@
 or one line of them. The methods that read products of it with a vector take a program q(x, p, args) (optimize/given_product.mojo), which is H's own
 nodes and three more: q = reshape(H, (n, n)) @ reshape(p, (n, 1)), as n values. dogleg and trust-exact read H itself.
 
-A program that calls functions of the library is refused: these solves evaluate H where the objective is evaluated, by the point evaluator. Its
-product can be given as hessp, which the rounds of such a solve replay.
+This is the solve whose programs the point evaluator runs. Where H's program or the objective's calls functions of the library, both are replayed in
+rounds (optimize/asked_search.mojo `_matrix_times`), H once a point, and this module is not asked.
 
 CARE: host code over a small program's words, once a call. State: none. Unsafe memory operations: none."""
 from autograd.program_literals import ProgramLiterals
@@ -18,8 +18,8 @@ def hessian_lowered(record: UmRecord, n: Int, numbers: Int, whole: Bool, name: S
     """The plan of the Hessian's program `record` (`whole`), or of its product with a vector, before args (`numbers` of them) are bound;
     refused in words where the program is another. `name`: the argument that gave it."""
     if um_record_asked(record.ints, where).asks:
-        raise Error("ValueError: " + where + ": the program of " + name + " calls functions of the library, which these solves do not evaluate; "
-                    + "give the product with a vector as " + ("fhess_p" if name == "fhess" else "hessp") + ", or neither")
+        raise Error("ValueError: " + where + ": the program of " + name + " calls functions of the library, and is replayed beside an objective that "
+                    + "is a program saved at a path: give the objective so too")
     var h = ProgramRecord(record.ints)
     var rest = 0
     for k in range(1, len(h.inputs)):  # small-loop(the program's inputs)

@@ -111,6 +111,18 @@ struct SearchWords[T: DType, DEVICE: Bool](Movable):
             return MutPointer[Scalar[Self.T], MutAnyOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
 
 
+def run_copied[DEVICE: Bool](source: SearchRun[DEVICE], at: Int, into: SearchRun[DEVICE], to: Int, count: Int) raises:
+    """`count` words of one run's `s` from word `at` on into another's from `to` on, where both lie (lane w1432). On the GPU: queued."""
+    comptime if DEVICE:
+        var some = source.s.held[0].create_sub_buffer[DType.float32](at, count)
+        var place = into.s.held[0].create_sub_buffer[DType.float32](to, count)
+        into.ctx[0].enqueue_copy(dst_buf=place, src_buf=some)
+        _ = place^  # views: both runs' words outlive the queue
+        _ = some^
+    else:
+        unsafe_memcpy(dest=into.s.at().unsafe_offset(to), src=source.s.at().unsafe_offset(at), count=count)
+
+
 def search_kernel[OP: Int](a: PF, q: PI, s: PF, ws: PF, per: Int64, first: Int64, count: Int64):
     """Unit first + t on thread t, its scratch slice t of `ws`."""
     var t = _gid()
