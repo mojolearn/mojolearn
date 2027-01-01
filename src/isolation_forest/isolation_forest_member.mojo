@@ -716,7 +716,8 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
 # (random_state, k) alone, so a warm start's trees are the cold fit's). max_samples_ is what an unweighted fit has: a fraction
 # is of the rows. The rows are drawn once, by one law, over the host's cores of a CPU library and on the device of a GPU one
 # (`bag_draw_rows_there`), and handed to the image (IF_P_DRAWN), whose trees then draw none. The forest cannot be grown
-# again without them, so the state keeps its compact form from here, as a warm fit's does (`_own`), and the weights, from which estimators_samples_ are drawn at their read.
+# again without them, so the state keeps its compact form from here, as a warm fit's does (`_own`), and the weights, from
+# which estimators_samples_ are drawn at their read.
 
 
 def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],

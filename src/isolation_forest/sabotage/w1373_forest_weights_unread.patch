@@ -1,6 +1,6 @@
 --- a/isolation_forest/isolation_forest_member.mojo
 +++ b/isolation_forest/isolation_forest_member.mojo
-@@ -750,4 +750,4 @@
+@@ -751,4 +751,4 @@
                              slot[].words.random_state)
 -    slot[].words.drawn = Int(drawn.unsafe_ptr())
 +    slot[].words.drawn = 0  # SABOTAGE w1373-forest-weights-unread: the trees draw their rows without the weights
