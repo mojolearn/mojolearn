@@ -1,0 +1,8 @@
+diff --git a/streaming/words.mojo b/streaming/words.mojo
+--- a/streaming/words.mojo
++++ b/streaming/words.mojo
+@@ -374,3 +374,3 @@
+     """The seed of 32 bits whose halves stand at `low` and `high`."""
+-    return UInt64(whole(w, low)) | (UInt64(whole(w, high)) << 16)
++    return UInt64(whole(w, low))  # SABOTAGE (w1406-seed-half-read): the upper half of a seed is not read
+

@@ -1,8 +1,8 @@
 diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
 --- a/streaming/drift_cells.mojo
 +++ b/streaming/drift_cells.mojo
-@@ -397,3 +397,3 @@
-         return D64_ZERO
+@@ -480,3 +480,3 @@
+     var n = whole(r, QT_N)
 -    var k = 2
 +    var k = 3  # SABOTAGE (w1368-quantile-marker-shifted): the marker behind the middle one
      if n <= 5:

@@ -248,6 +248,12 @@ streaming.test_then_learn_values	w	shape	[n] or []	streaming/request.mojo	 must 
 streaming.predict_proba_many_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
 streaming.predict_values_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
 streaming.adwin_update_vjp	->grad_x	shape_of	x	streaming/streaming_fn_entry.mojo	answers.add("grad_x", shape, MEMBER_F32)
+streaming.quantile_update_vjp	->grad_x	shape_of	x	streaming/streaming_fn_entry.mojo	answers.add("grad_x", shape, MEMBER_F32)
+streaming.test_then_learn_values_vjp	y	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.test_then_learn_values_vjp	grad_y_pred	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.test_then_learn_values_vjp	w	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.test_then_learn_values_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
+streaming.test_then_learn_values_vjp	->grad_y	shape_of	y	streaming/streaming_fn_entry.mojo	answers.add("grad_y", st_shape(q, A_Y), MEMBER_F32)
 streaming.hoeffding_bound	->bound	shape_of	n	streaming/streaming_fn_entry.mojo	answers.add("bound", shape, MEMBER_F32)
 streaming.*	n_features	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_FEATURES, "n_features", 1, where)
 streaming.*	n_classes	minimum	2	streaming/streaming_fn_entry.mojo	st_count(q, I_CLASSES, "n_classes", 2, where)

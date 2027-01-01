@@ -1,0 +1,8 @@
+diff --git a/streaming/back_cells.mojo b/streaming/back_cells.mojo
+--- a/streaming/back_cells.mojo
++++ b/streaming/back_cells.mojo
+@@ -131,3 +131,3 @@
+                 var in_says = dmul(pull, in_step)
+-                to_y = dsub(to_y, in_says)
++                to_y = dadd(to_y, in_says)  # SABOTAGE (w1406-line-step-turned)
+                 to_w = dadd(to_w, dmul(dmul(step, dsub(says, y)), in_step))

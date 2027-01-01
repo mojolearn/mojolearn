@@ -1,7 +1,7 @@
 diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
 --- a/streaming/drift_cells.mojo
 +++ b/streaming/drift_cells.mojo
-@@ -240,3 +240,3 @@
+@@ -243,3 +243,3 @@
          return
 -    var far = dadd(mean, dmul(D64_TWO, dsqrt(ddiv(squares, dfrom_int(errors)))))
 +    var far = dadd(mean, dsqrt(ddiv(squares, dfrom_int(errors))))  # SABOTAGE (w1368-eddm-one-deviation): one and not two

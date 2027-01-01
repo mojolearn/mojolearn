@@ -23,8 +23,8 @@ Every row counts as if it came alone: a batch of a thousand rows leaves the same
 |---|---|
 | `HoeffdingTreeClassifier` | a tree that splits once it is sure, by Hoeffding's bound, which feature is best |
 | `HoeffdingTreeRegressor` | the same for a target that is a number |
-| `HoeffdingAdaptiveTreeClassifier` | grows a new branch beside one whose errors increase, and keeps the better |
-| `ARFClassifier` | an adaptive random forest: a tree whose errors increase is replaced |
+| `HoeffdingAdaptiveTreeClassifier`, `HoeffdingAdaptiveTreeRegressor` | grow a new branch beside one whose errors increase, and keep the better |
+| `ARFClassifier`, `ARFRegressor` | adaptive random forests: a tree whose errors increase is replaced |
 | `OzaBaggingClassifier`, `OzaBoostingClassifier` | online bagging and boosting of Hoeffding trees |
 | `ALMAClassifier` | a linear classifier of two classes with a large margin; scale the rows to a length of at most 1 |
 
@@ -72,6 +72,25 @@ print(detector.n_detections, detector.estimation, detector.width)
 
 `n_streams=64` watches 64 streams side by side, a column each. `Quantile(0.9)` keeps a running quantile in five numbers.
 
+## Clusters of a stream
+
+`CluStream` and `DenStream` sum a stream up in micro-clusters, at most `max_micro_clusters` of them. Ask for the clusters when you
+need them, by grouping the micro-clusters:
+
+```python
+from mojolearn.cluster import KMeans
+from mojolearn.streaming import CluStream
+
+summary = CluStream(n_features=2, max_micro_clusters=50)
+for X in batches:
+    summary.learn_many(X)
+held = summary.micro_clusters()            # centers, weights, radii and kinds
+clusters = KMeans(n_clusters=5).fit(held.centers, sample_weight=held.weights)
+```
+
+The weights of a `DenStream`'s micro-clusters fade with time, and `DBSCAN(eps=2 * epsilon, min_samples=mu)` groups them. A row is
+compared with what the rows before it left, so these two go through a batch in its order.
+
 ## Keeping a model
 
 A model and a detector each hold one array of a fixed size, so they can be saved, sent and continued. Every draw comes from
@@ -80,4 +99,7 @@ A model and a detector each hold one array of a fixed size, so they can be saved
 ## Gradients
 
 Inside a recording `ops` session the probabilities of a tree that answers by its naive Bayes, and a regressor's linear leaves, carry
-gradients in the rows; `adwin_update`'s `estimation`, `total` and `variance` carry them in the values; `hoeffding_bound` in `n`.
+gradients in the rows; `adwin_update`'s `estimation`, `total` and `variance` and `quantile_update`'s `value` carry them in the values;
+`hoeffding_bound` in `n`. What a `HoeffdingTreeRegressor` answers in `test_then_learn_values` carries gradients in the rows, the targets
+and the weights it learned from: put the rows you want answered behind them with a weight of 0, and the model is asked without learning
+them.

@@ -1,0 +1,8 @@
+diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
+--- a/streaming/micro_cells.mojo
++++ b/streaming/micro_cells.mojo
+@@ -139,3 +139,3 @@
+     var n = mu[unsafe_offset=MU_WEIGHT]
+-    if dlt(n, dfrom_int(2 * q)):
++    if dgt(n, D64_ZERO):  # SABOTAGE (w1406-newness-by-mean): the mean time, however many rows there are
+         return mu[unsafe_offset=MU_TIME]

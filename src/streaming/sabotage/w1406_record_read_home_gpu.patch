@@ -1,0 +1,8 @@
+diff --git a/streaming/streaming_fn_entry.mojo b/streaming/streaming_fn_entry.mojo
+--- a/streaming/streaming_fn_entry.mojo
++++ b/streaming/streaming_fn_entry.mojo
+@@ -671,3 +671,3 @@
+     var fine = len(held) == 2 and held[0] >= 1 and held[1] == QT_LEN
+-    if fine and not state.there:
++    if fine:  # SABOTAGE (w1406-record-read-home-gpu): a record on the device is brought home to be looked at
+         fine = st_numbers(state, 1)[DT_KIND] == Float64(DK_QUANTILE)

@@ -1,7 +1,7 @@
 diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
 --- a/streaming/tree_cells.mojo
 +++ b/streaming/tree_cells.mojo
-@@ -1200,3 +1200,3 @@
+@@ -1366,3 +1366,3 @@
                  if dgt(own[unsafe_offset=c], D64_ZERO) and dgt(variance, D64_ZERO):
 -                    var slope = ddiv(dsub(seen[1], x[unsafe_offset=f]), variance)
 +                    var slope = ddiv(dsub(x[unsafe_offset=f], seen[1]), variance)  # SABOTAGE (w1368-bayes-slope-turned)

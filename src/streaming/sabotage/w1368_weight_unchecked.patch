@@ -1,7 +1,7 @@
 diff --git a/streaming/learn.mojo b/streaming/learn.mojo
 --- a/streaming/learn.mojo
 +++ b/streaming/learn.mojo
-@@ -188,3 +188,3 @@
+@@ -202,3 +202,3 @@
                      + " as whole numbers")
 -    if (bad & BAD_WEIGHT) != 0:
 +    if (bad & BAD_WEIGHT) < 0:  # SABOTAGE (w1368-weight-unchecked): never so

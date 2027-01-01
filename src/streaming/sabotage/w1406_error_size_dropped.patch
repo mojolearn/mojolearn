@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -668,3 +668,3 @@
+                 var scale = dmul(_THREE, dsqrt(_mean_square(w, own)))
+-                var size = dmin(ddiv(dabs(off), scale), D64_ONE) if dgt(scale, D64_ZERO) else D64_ZERO
++                var size = D64_ZERO if dgt(scale, D64_ZERO) else D64_ONE  # SABOTAGE (w1406-error-size-dropped): the detectors read no error
+                 if g.watch_at != 0:

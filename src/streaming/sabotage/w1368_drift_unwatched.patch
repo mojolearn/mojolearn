@@ -1,8 +1,8 @@
 diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
 --- a/streaming/tree_cells.mojo
 +++ b/streaming/tree_cells.mojo
-@@ -635,3 +635,3 @@
-                 if g.kind == TK_FOREST and p == 0:
--                    for which in range(2):  # the warning's detector, then the drift's
-+                    for which in range(1):  # SABOTAGE (w1368-drift-unwatched): the warning's detector alone
-                         var delta = TH_WARN_DELTA if which == 0 else TH_DRIFT_DELTA
+@@ -616,3 +616,3 @@
+     var own = g.member_at(g.base + m) + g.detectors_at
+-    for which in range(2):  # the warning's detector, then the drift's
++    for which in range(1):  # SABOTAGE (w1368-drift-unwatched): the warning's detector alone
+         var delta = TH_WARN_DELTA if which == 0 else TH_DRIFT_DELTA

@@ -1,7 +1,7 @@
 diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
 --- a/streaming/drift_cells.mojo
 +++ b/streaming/drift_cells.mojo
-@@ -162,3 +162,3 @@
+@@ -165,3 +165,3 @@
      put_whole(r, AD_TICK, tick)
 -    if tick % whole(r, AD_CLOCK) != 0 or whole(r, AD_WIDTH) <= whole(r, AD_GRACE):
 +    if tick % whole(r, AD_CLOCK) != 0:  # SABOTAGE (w1368-window-grace-unread)

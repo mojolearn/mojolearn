@@ -1,8 +1,8 @@
 diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
 --- a/streaming/tree_cells.mojo
 +++ b/streaming/tree_cells.mojo
-@@ -1290,3 +1290,3 @@
-     var at = place(w, FR_STATE) + TH_ROWS
--    put_whole(w, at, whole(w, at) + place(w, FR_N))
-+    put_whole(w, at, place(w, FR_N))  # SABOTAGE (w1368-rows-not-counted): the rows of this batch alone are behind the record
+@@ -1464,3 +1464,3 @@
+     var g = Grove(w)
+-    put_rows_behind(w, g.state + TH_ROWS, g.state + TH_ROWS_HIGH, _rows_learned(w, g) + place(w, FR_N))
++    put_rows_behind(w, g.state + TH_ROWS, g.state + TH_ROWS_HIGH, place(w, FR_N))  # SABOTAGE (w1368-rows-not-counted): the rows of this batch alone are behind the record
 
