@@ -51,14 +51,26 @@ last state):
   FAMILY+20 z (num_chains x d float32), +21 step_size (1 x num_chains), +22 inverse_mass_matrix (num_chains x d;
     num_chains x d^2 of a dense run), +24..+26 their shapes (int64, export only: made at the first read after a run)
 
-LIFETIME: the state owns every word (the targets' data are its NEW words; the run's outputs its lists). THE GIL:
+WHERE THE DRAWS LIE (lane w1395). On a GPU library the run leaves the draws of every site and the two float fields in slots
+of the state's own (`BayesMemberSlot.left`): a Session reads them there (`_export` answers a view of the slot), `summary`
+computes there (bayes/diag_device.mojo), and a host caller's first read brings an array home, once a run. What comes home in
+every run: the three integer fields and the last state, a few words a draw and a chain; `summary` answers seven numbers a
+parameter on the host.
+
+LIFETIME: the state owns every word (the targets' data are its NEW words; the run's outputs its lists and slots). THE GIL:
 MEMBER_GIL_FREE (the door runs the same request with the GIL released; the store has its own lock). SERIAL BY NATURE
 here: the store's bookkeeping, the admission of the targets' arrays (one cast and one finite scan per array, split
 over the host's cores by host_all_finite_f32), the request's words; the chains are the run's parallel units (host
 tasks, or device threads).
 """
 from std.math import sqrt
-from std.memory import unsafe_memcpy
+from std.memory import ArcPointer, unsafe_memcpy
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE
+from core.io.io_core import (
+    MemberHandoff, member_handoff_finite, member_handoff_new, member_handoff_read, member_handoff_route, member_x_word,
+)
+from core.member_predict_dst import MemberLeft
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.abi.abi_core import (
     MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_CAN_FIT,
@@ -251,6 +263,10 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
     var summary: List[List[Float64]]   # the last summary: site block * SUM_COUNT + column, k words each ([]: absent)
     var renames: List[UInt8]           # lane wiring-rows (G12 W7): the BAYES_B_RENAMES pairs of the last export
     var state_shapes: List[Int64]      # BAYES_B_STATE_SHAPES: [chains, d], [chains], [chains, d] or [chains, d, d]
+    # the last run's draws on a GPU library (lane w1395): MODEL_MAX_SITES sites, then EF_COUNT float fields, each in a slot
+    # (an empty one: no such site); none on the CPU library or for a loaded state. `sites` and `extra_f` then hold an array
+    # once a host caller asked for it (`_home`). Freed with the last copy of this list
+    var left: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
         self.fitted = False
@@ -270,13 +286,15 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
         self.summary = List[List[Float64]]()
         self.renames = List[UInt8]()
         self.state_shapes = List[Int64]()
+        self.left = List[ArcPointer[MemberLeft]]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # BayesMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's cleared lists are freed after the unlock). V3: the store became MemberStoreTable[BayesMemberSlot]
-# (generation / live to the store's cell). V4: the slot gained `state_shapes`; name and version moved together each time.
-comptime _STORE = MemberStore[BayesMemberSlot, "MojolearnBayesMemberStoreV4", 4, "Bayes", _CHUNK, _INDEX_SPAN]
+# (generation / live to the store's cell). V4: the slot gained `state_shapes`. V5: `left`, the draws left on the device; name
+# and version moved together each time.
+comptime _STORE = MemberStore[BayesMemberSlot, "MojolearnBayesMemberStoreV5", 5, "Bayes", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[BayesMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -296,6 +314,29 @@ def _clear_run(slot: _SlotPtr):
     slot[].grouped = False
     slot[].summary = List[List[Float64]]()
     slot[].state_shapes = List[Int64]()
+    slot[].left = List[ArcPointer[MemberLeft]]()
+
+
+def _there(slot: _SlotPtr, k: Int) -> Bool:
+    """Whether array k of the run (site k, or float field k - MODEL_MAX_SITES) lies in a slot of this state's own."""
+    return k < len(slot[].left) and slot[].left[k][].slot.given()
+
+
+def _home(slot: _SlotPtr, k: Int) raises:
+    """Array k of the run (`_there`) as host words the state keeps, brought home once a run, counted: for a caller that reads
+    draws on the host (a RESULT, the digest, a save). The slot stays, so a later reader on the device finds it."""
+    if not _there(slot, k):
+        return
+    var field = k - MODEL_MAX_SITES
+    if (len(slot[].sites[k]) if field < 0 else len(slot[].extra_f[field])) > 0:
+        return
+    ref there = slot[].left[k][].slot
+    var words = List[Float32](length=max(there.rows * there.cols, 1), fill=Float32(0.0))
+    member_handoff_read(there, Int(words.unsafe_ptr()))
+    if field < 0:
+        slot[].sites[k] = words^
+    else:
+        slot[].extra_f[field] = words^
 
 
 def _mint(words: _F64P, count: Int, kind: Int) raises -> Int:
@@ -774,18 +815,34 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     q.init = Int(init_list.unsafe_ptr()) if has_init else 0
     var sites = List[List[Float32]]()
     var blocks = List[Int](length=MODEL_MAX_SITES, fill=-1)
+    # a GPU library leaves the draws and the float fields in slots of this state's own (lane w1395); `_home` brings one to a
+    # caller that asks for it on the host. Before, every one came home in the run
+    var stays = member_handoff_route(call[].route)
+    var left = List[ArcPointer[MemberLeft]]()
     for t in range(MODEL_MAX_SITES):  # driver-loop: over the model's named outputs (at most four)
         if sizes[t] == 0:
             sites.append(List[Float32]())
+            if stays:
+                left.append(ArcPointer(MemberLeft(MemberHandoff())))
             continue
-        sites.append(List[Float32](length=draws * sizes[t] if draws * sizes[t] > 0 else 1, fill=Float32(0.0)))
-        q.site[t] = Int(sites[t].unsafe_ptr())
+        if stays:
+            sites.append(List[Float32]())
+            left.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, draws, sizes[t]))))
+            q.site[t] = member_x_word(left[t][].slot.view())
+        else:
+            sites.append(List[Float32](length=draws * sizes[t] if draws * sizes[t] > 0 else 1, fill=Float32(0.0)))
+            q.site[t] = Int(sites[t].unsafe_ptr())
         q.size[t] = sizes[t]
         blocks[t] = _site_block(model.kind, t, inputs)
     var extra_f = List[List[Float32]]()
     for f in range(EF_COUNT):  # driver-loop: over the float extra fields
-        extra_f.append(List[Float32](length=draws if draws > 0 else 1, fill=Float32(0.0)))
-        q.ef[f] = Int(extra_f[f].unsafe_ptr())
+        if stays:
+            extra_f.append(List[Float32]())
+            left.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, draws, 1))))
+            q.ef[f] = member_x_word(left[MODEL_MAX_SITES + f][].slot.view())
+        else:
+            extra_f.append(List[Float32](length=draws if draws > 0 else 1, fill=Float32(0.0)))
+            q.ef[f] = Int(extra_f[f].unsafe_ptr())
     var extra_i = List[List[Int64]]()
     for f in range(EI_COUNT):  # driver-loop: over the integer extra fields
         extra_i.append(List[Int64](length=draws if draws > 0 else 1, fill=Int64(0)))
@@ -814,6 +871,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].site_block = blocks^
     slot[].extra_f = extra_f^
     slot[].extra_i = extra_i^
+    slot[].left = left^
     slot[].pos = pos^
     slot[].step = step^
     slot[].invm = invm^
@@ -906,19 +964,30 @@ def _summary(slot: _SlotPtr, call: _CallPtr) raises:
         var name = bayes_site_name(b)
         var k = slot[].site_size[t]
         var count = chains * draws * k
-        # the door's `_draws` (:119-138): the stored float32 draws widened once to float64 (C order (m, n, k):
-        # the state keeps them chain-major), then its checks in its order and words
-        var data = List[Float64](length=count if count > 0 else 1, fill=0.0)
-        _widen_f64(Int(slot[].sites[t].unsafe_ptr()), Int(data.unsafe_ptr()), count)
+        # the door's `_draws` (:119-138): its checks in its order and words, then the stored float32 draws as float64 (C order
+        # (m, n, k): the state keeps them chain-major). Draws that lie in the state's slot are tested, widened and read there
+        # (lane w1395; `src` is then the slot's word: bayes/diag_device.mojo); before, they went up again as float64
         if chains < 1 or draws < 4:
             raise Error("ValueError: " + who + ": " + name + " needs at least one chain and 4 draws, got shape ("
                 + String(chains) + ", " + String(draws) + ", ...)")
         if k < 1:
             raise Error("ValueError: " + who + ": " + name + " has no parameters")
-        if not host_all_finite_f64(_F64P(unsafe_from_address=Int(data.unsafe_ptr())), count):
+        var there = _there(slot, t)
+        var data = List[Float64]()
+        var finite = True
+        var src = 0
+        if there:
+            var view = slot[].left[t][].slot.view()
+            finite = member_handoff_finite(call[].route, view)
+            src = member_x_word(view)
+        else:
+            data = List[Float64](length=count, fill=0.0)
+            _widen_f64(Int(slot[].sites[t].unsafe_ptr()), Int(data.unsafe_ptr()), count)
+            src = Int(data.unsafe_ptr())
+            finite = host_all_finite_f64(_F64P(unsafe_from_address=src), count)
+        if not finite:
             raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
         var values = List[Float64](length=k * SUM_COUNT, fill=0.0)
-        var src = Int(data.unsafe_ptr())
         var dst = Int(values.unsafe_ptr())
         if call[].route.vendor == 0:
             diag_run(DIAG_SUMMARY, 0, False, UInt64(0), UInt64(0), src, chains, draws, k, dst)
@@ -986,6 +1055,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var draws = chains * kept
     var d = Int(slot[].scalars[2])
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    # a caller that keeps answers on the device (the core's mark: core/member_host_door.mojo `_result_exports`) is answered a
+    # view of the slot, in the shape a host view would have; any other reads the words brought home. A UserModel's
+    # param_names rename the RESULT's fields, which the core does of host fields alone: its draws come home
+    var asked_there = call[].dst.home == MEMBER_HOME_HANDOFF and not by_index and len(_target_user_names(slot[].params)) == 0
     # THE RESULT SHAPES (SHARED NEED R1-I: an output of "shape": "member" takes its rank from the export's `steps`:
     # > 0 rank 3 (rows, steps, cols / steps), 0 rank 2, -1 rank 1). Python's (bindings/bayes_mcmc_door.mojo
     # :552-592): group_by_chain=False (chains * draws, size) for a vector site, (chains * draws,) for a scalar site and
@@ -1028,12 +1101,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             if slot[].site_block[t] == k:
                 var size = slot[].site_size[t]
                 var vector = _site_vector(Int(slot[].scalars[3]), t)
-                var view = MemberMatrix(Int(slot[].sites[t].unsafe_ptr()), draws, size, MEMBER_F32)
+                var stays = asked_there and _there(slot, t)
+                var words = 0
+                if stays:
+                    words = slot[].left[t][].slot.slot
+                else:
+                    _home(slot, t)
+                    words = Int(slot[].sites[t].unsafe_ptr())
+                var view = MemberMatrix(words, draws, size, MEMBER_F32)
                 if grouped:
-                    view = MemberMatrix(Int(slot[].sites[t].unsafe_ptr()), chains, kept * size, MEMBER_F32)
+                    view = MemberMatrix(words, chains, kept * size, MEMBER_F32)
                     view.steps = kept if vector else 0
                 elif not by_index:
                     view.steps = 0 if vector else -1
+                if stays:
+                    view.home = MEMBER_HOME_HANDOFF
                 call[].dst = view
                 call[].block = block
                 return
@@ -1061,7 +1143,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if k == BAYES_B_DIVERGING:
         call[].dst = MemberMatrix(Int(slot[].extra_i[0].unsafe_ptr()), rows, cols, MEMBER_I64)
     elif k == BAYES_B_ACCEPT or k == BAYES_B_ENERGY:
-        call[].dst = MemberMatrix(Int(slot[].extra_f[k - BAYES_B_ACCEPT].unsafe_ptr()), rows, cols, MEMBER_F32)
+        var field = MODEL_MAX_SITES + k - BAYES_B_ACCEPT
+        if asked_there and _there(slot, field):
+            call[].dst = MemberMatrix(slot[].left[field][].slot.slot, rows, cols, MEMBER_F32)
+            call[].dst.home = MEMBER_HOME_HANDOFF
+        else:
+            _home(slot, field)
+            call[].dst = MemberMatrix(Int(slot[].extra_f[k - BAYES_B_ACCEPT].unsafe_ptr()), rows, cols, MEMBER_F32)
     elif k == BAYES_B_STEPS or k == BAYES_B_DEPTH:
         call[].dst = MemberMatrix(Int(slot[].extra_i[k - BAYES_B_STEPS + 1].unsafe_ptr()), rows, cols, MEMBER_I64)
     elif k == BAYES_B_Z:
@@ -1312,6 +1400,7 @@ def _new(call: _CallPtr) raises:
 def _bayes_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE  # (get_samples and the float fields of get_extra_fields: `_export`)
         if call[].state == 0:
             return _CAPABILITIES
         var s = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
