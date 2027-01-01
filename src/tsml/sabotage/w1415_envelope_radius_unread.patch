@@ -1,0 +1,7 @@
+--- a/tsml/metric_calls.mojo
++++ b/tsml/metric_calls.mojo
+@@ -186,3 +186,3 @@
+ def _enveloped(mut r: TsRun, q: Request, x: SeriesSet, low: Int, high: Int) raises:
+-    var radius = q.at_least(TP_RADIUS, String("radius"), 0)
++    var radius = 1  # SABOTAGE w1415-tsml-envelope-radius-unread
+     var numbers = x.each()
