@@ -48,6 +48,9 @@ from optimize.rules_solvers import _keep, _made, _output_named
 comptime STEPPERS_FORMULA = 23210
 comptime STEPPERS_FLOW = 23211
 
+#: what a refusal adds of a call in float64 (lane S10b), which no rule here serves: a session's tensors are float32
+comptime _FLOAT64_WORDS = ". With dtype='float64' it has no gradient: a Session's gradients are float32, fewer digits than were asked for"
+
 #: the times of one dense output whose flows a rule writes, a backward integration each
 comptime _MOST_TIMES = 64
 
@@ -70,20 +73,20 @@ def _starts(name: String) -> Bool:
 def steppers_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if _starts(name):
-        return String(". Its rule serves y0 and t0, which the solver begins with; its steps carry the gradients of args")
+        return String(". Its rule serves y0 and t0, which the solver begins with; its steps carry the gradients of args") + _FLOAT64_WORDS
     if name == "integrate.ode_step":
         return String(". Its rule serves y and args: the state y after the step, by the continuous adjoint over it, with rtol and atol "
                       + "given as numbers and without a band or min_step; the times t and t_old and the workspace words are the solver's "
-                      + "choices, held (gradient 0) as every adaptive solver's step lengths are")
+                      + "choices, held (gradient 0) as every adaptive solver's step lengths are") + _FLOAT64_WORDS
     if name == "integrate.ode_integrate":
         return String(". Its rule serves t1, y, t and f_params: the state y at the time reached, by the continuous adjoint")
     if name == "integrate.ode_dense_evaluate":
         return String(". Its rule serves at, y and args: y and args at up to 64 times, with rtol and atol given as numbers and without a "
-                      + "band or min_step; for more, integrate.solve_ivp with t_eval answers the states at the same times")
+                      + "band or min_step; for more, integrate.solve_ivp with t_eval answers the states at the same times") + _FLOAT64_WORDS
     if name == "integrate.ode_dense_output":
         return String(". Its rule serves t_old and t")
     if name == "integrate.ode_solution_evaluate":
-        return String(". Its rule serves at, ts and interpolants")
+        return String(". Its rule serves at, ts and interpolants") + _FLOAT64_WORDS
     if name == "integrate.ode_solution_ends":
         return String(". Its rule serves ts")
     if name == "integrate.ode_initial_value":
@@ -97,6 +100,8 @@ def steppers_words(name: String) raises -> String:
 def steppers_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     ref name = call.name
+    if call.text("dtype", "") == "float64":
+        return -1
     if name == "integrate.ode_solution_evaluate":
         return -1 if call.complex or call.output != 0 else _polynomial(call, s)
     if name == "integrate.ode_solution_ends":
@@ -247,7 +252,7 @@ def steppers_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of a flow's rule for this node into `r`; False: no rule for these arguments."""
     var doc = JsonDoc()
     var root = rule_opened(call.arguments, doc)
-    if root < 0:
+    if root < 0 or call.text("dtype", "") == "float64":
         return False
     var ode = call.name == "integrate.ode_integrate"
     var program = rule_program_of(doc, root, String("f") if ode else String("fun"))

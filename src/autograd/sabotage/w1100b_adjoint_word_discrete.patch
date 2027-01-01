@@ -1,10 +1,10 @@
 diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
 --- a/optimize/rules_implicit_ivp.mojo
 +++ b/optimize/rules_implicit_ivp.mojo
-@@ -304,4 +304,4 @@
+@@ -314,4 +314,4 @@
      var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
 -    var continuous = _text_is(doc, root, "adjoint", String("continuous"))
 -    var discrete = _text_is(doc, root, "adjoint", String("discrete"))
 +    var continuous = False  # SABOTAGE w1100b-adjoint-word-discrete: 'continuous' runs the discrete adjoint
 +    var discrete = not _absent(doc, root, "adjoint")
-     var evented = not odeint and not _absent(doc, root, "events")
+     # lane S5: a state that is reset at events or at given times (an event that resets nothing is the rule's below)

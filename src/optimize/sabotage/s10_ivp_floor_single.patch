@@ -1,0 +1,8 @@
+diff --git a/optimize/stepper_answer.mojo b/optimize/stepper_answer.mojo
+--- a/optimize/stepper_answer.mojo
++++ b/optimize/stepper_answer.mojo
+@@ -286,3 +286,3 @@
+     var raised = False
+-    var least = stepper_rtol_min[W]()
++    var least = oword[W](1.1920928955078125e-5)  # SABOTAGE s10-ivp-floor-single: float32's floor in every word
+     for i in range(n):  # admission: rtol's floor

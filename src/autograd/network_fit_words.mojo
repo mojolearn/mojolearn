@@ -8,17 +8,17 @@ constants only, no import: the route row names the table without compiling the s
   floats     F_*"""
 
 comptime NETWORK_ABI = "mojolearn.neuralops.network.v1"
-#: one more than the last of NETWORK_OP_* and PINO_OP_*, which begin at 1
+#: one more than the last of NETWORK_OP_* and NETWORK_OP_PINO_*, which begin at 1
 comptime NETWORK_OPERATION_COUNT = 9
 comptime NETWORK_OP_INIT = 1
 comptime NETWORK_OP_FIT = 2
 comptime NETWORK_OP_EVALUATE = 3
 comptime NETWORK_OP_BACKWARD = 4
 # (audit lane S7a: the Fourier operator, autograd/pino_fit.mojo)
-comptime PINO_OP_INIT = 5
-comptime PINO_OP_FIT = 6
-comptime PINO_OP_EVALUATE = 7
-comptime PINO_OP_BACKWARD = 8
+comptime NETWORK_OP_PINO_INIT = 5
+comptime NETWORK_OP_PINO_FIT = 6
+comptime NETWORK_OP_PINO_EVALUATE = 7
+comptime NETWORK_OP_PINO_BACKWARD = 8
 comptime NETWORK_ADDRESSES = 15
 comptime NETWORK_INTS = 170
 comptime NETWORK_FLOATS = 6

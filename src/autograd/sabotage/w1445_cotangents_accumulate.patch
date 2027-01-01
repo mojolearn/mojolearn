@@ -1,0 +1,12 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7646,7 +7646,7 @@
+                 copied.p1 = sbuf
+                 self.ex.launch[OP_COPY](copied, m)
+                 var own_seed = self.tape.variable_nd(self.ex, sbuf, out_shape, False)
+                 if self.cbw.holds_rules():
+-                    self.cbw_backward_seeded(answered, own_seed, False)
++                    self.cbw_backward_seeded(answered, own_seed, True)  # SABOTAGE w1445-cotangents-accumulate: a row's backward is added to the rows before it, both columns
+                 elif self.layer_nodes:
+                     self.tape.backward_with_rules(self.ex, answered, own_seed, LayerRules[ImportRules](ImportRules()), False)

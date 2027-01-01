@@ -135,7 +135,10 @@ from core.abi.abi_members import (
     MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
     member_members_refuse,
 )
-from core.abi.abi_reads import MEMBER_READS_MEMBERS
+from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_SCORE_MEMBERS
+from core.device_route import VENDOR_METAL  # lane w1445 (`_score_members`)
+from core.abi.abi_members import MembersAt
+from glm.qn_members_types import QnCodesMembers
 from core.io.io_enter import MemberHandoffSaved
 from core.member_fold_x import member_fold_x_close
 from core.session_room import session_room  # how many folds' rows one request holds on the device
@@ -646,7 +649,32 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     _query(slot, call, QN_NATIVE_PROBA, call[].dst.data, slot[].targets, logistic_route_view(call[].route), log_word)
 
 
+def _accuracy(call: _CallP, rows: Int, classes: Int, weights: Int, predicted: Int) raises -> Float64:
+    """The library's one accuracy (metricsfn/member_score.mojo) of the `rows` int64 codes at `predicted` against the call's
+    codes: over int32 codes of y, which the C path's are already, and the predicted int64 ones where they lie; the weighted
+    one reads both as int32."""
+    var truth = List[Int32]()
+    var truth_at = call[].y.data
+    if call[].y.dtype != MEMBER_I32:
+        truth = List[Int32](length=rows, fill=0)
+        truth_at = Int(truth.unsafe_ptr())
+        member_convert(call[].y.data, call[].y.dtype, 1, truth_at, MEMBER_I32, rows, 1, False)
+    var value = 0.0
+    if weights != 0:
+        var narrow = List[Int32](length=rows, fill=0)
+        member_convert(predicted, MEMBER_I64, 1, Int(narrow.unsafe_ptr()), MEMBER_I32, rows, 1, False)
+        value = seam_score_accuracy_weighted(truth_at, Int(narrow.unsafe_ptr()), rows, classes, weights)
+        _ = len(narrow)  # read through its address above (AGENTS.md part 6)
+    else:
+        value = seam_score_accuracy(truth_at, predicted, rows, True)
+    _ = len(truth)  # read through its address above
+    return value
+
+
 def _score(slot: _SlotP, call: _CallP) raises:
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1445: one bit test a score; 0 of every lone score)
+        _score_members(call)
+        return
     _query_x(slot, call)
     var rows = call[].x.rows
     _codes_view(call[].y, rows, "y")
@@ -656,23 +684,8 @@ def _score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int64](length=rows, fill=0)
     _codes(slot, call, Int(predicted.unsafe_ptr()))
-    # the library's one accuracy (metricsfn/member_score.mojo), over int32 codes of y, which the C path's are already, and
-    # the predicted int64 ones where they lie; the weighted one reads both as int32
-    var truth = List[Int32]()
-    var truth_at = call[].y.data
-    if call[].y.dtype != MEMBER_I32:
-        truth = List[Int32](length=rows, fill=0)
-        truth_at = Int(truth.unsafe_ptr())
-        member_convert(call[].y.data, call[].y.dtype, 1, truth_at, MEMBER_I32, rows, 1, False)
-    if weights != 0:
-        var narrow = List[Int32](length=rows, fill=0)
-        member_convert(Int(predicted.unsafe_ptr()), MEMBER_I64, 1, Int(narrow.unsafe_ptr()), MEMBER_I32, rows, 1, False)
-        call[].value = seam_score_accuracy_weighted(truth_at, Int(narrow.unsafe_ptr()), rows, slot[].classes, weights)
-        _ = len(narrow)  # read through its address above (AGENTS.md part 6)
-    else:
-        call[].value = seam_score_accuracy(truth_at, Int(predicted.unsafe_ptr()), rows, True)
-    _ = len(predicted)  # each read through its address above
-    _ = len(truth)
+    call[].value = _accuracy(call, rows, slot[].classes, weights, Int(predicted.unsafe_ptr()))
+    _ = len(predicted)  # read through its address above
 
 
 def _publish(slot: _SlotP) raises:
@@ -1091,6 +1104,144 @@ def _members_run(carrier: _CallP, from_group: Int, to_group: Int, leads: List[In
     _ = len(qn.status)
 
 
+# ---------------------------------------------------------------- several members' own scores (lane w1445)
+def _scores_shape(call: _CallP) -> Int:
+    """Whether `_score_members` scores this member, and by which form (_QN_*): a fitted LogisticRegression over dense rows of
+    its own width, with codes and weights on the host. -1: anything else (its lone score's). One store lookup; no word of the
+    call or the state is changed."""
+    try:
+        if qn_regressor_member_owns(MEMBER_OP_SCORE, call):
+            return -1
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+        if not slot[].fitted or slot[].features != call[].x.cols:
+            return -1
+    except:
+        return -1
+    if (call[].column_index.rows > 0 or call[].x.rows <= 0 or _sparse(call) or call[].y.cols != 1
+            or call[].y.rows != call[].x.rows or call[].y.home != 0 or call[].y.offset != 0
+            or call[].y.stride != call[].y.cols):
+        return -1
+    if call[].weights.rows > 0 and not call[].weights.dense_host(MEMBER_F32):
+        return -1
+    if member_is_handoff(call[].x):
+        return _QN_HANDED if call[].row_index.rows == 0 else -1
+    if call[].row_index.rows > 0:
+        return _QN_INDEXED if call[].route.device == DEVICE_GPU else -1
+    return _QN_WHOLE
+
+
+def _score_alike(a: _CallP, b: _CallP) -> Bool:
+    """Two members' calls name the same rows, codes and weights by the same words (a wave's candidates over one side)."""
+    return (_view_same(a[].x, b[].x) and _view_same(a[].row_index, b[].row_index) and _view_same(a[].y, b[].y)
+        and _view_same(a[].weights, b[].weights) and a[].scope == b[].scope and a[].flags == b[].flags)
+
+
+def _score_members(carrier: _CallP) raises:
+    """MEMBER_OP_SCORE of several LogisticRegression members (core/abi/abi_members.mojo THE SCORES): the members that read the
+    same rows, codes and weights say their class codes by ONE request of the quasi-Newton entry (QN_NATIVE_CODES_MEMBERS,
+    glm/qn_codes_members.mojo: X there once, a model's own launches, one wait), and each is scored by the lone score's
+    accuracy (`_accuracy`) over its own codes, so its bits are its lone score's. ALONE: a member `_scores_shape` leaves out, a
+    group of one, and every member of a group whose rows, codes or weights were refused (its lone score says it)."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()
+    var sizes = List[Int]()
+    for i in range(count):  # driver-loop: over the members (which the request scores, and whose rows they share)
+        var call = member_members_call(request, i)
+        shapes[i] = _scores_shape(call)
+        if shapes[i] < 0:
+            continue
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a wave's sides)
+            if _score_alike(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            sizes.append(0)
+            group = len(leads) - 1
+        group_of[i] = group
+        sizes[group] += 1
+    for k in range(len(leads)):  # driver-loop: over the groups (one request of the entry each)
+        if sizes[k] < 2:
+            continue
+        var members = List[Int](capacity=sizes[k])
+        for i in range(leads[k], count):  # small-loop(the members of this group)
+            if group_of[i] == k:
+                members.append(i)
+        _score_group(request, shapes[leads[k]], members)
+
+
+@no_inline
+def _qn_codes_request(route: LogisticRoute, mut qn: QnCodesMembers) raises -> Int:
+    """QN_NATIVE_CODES_MEMBERS of the route's entry. Out of line, so that `qn` is real memory across the entry's call."""
+    return route.driver.codes_members(Int(MutPointer(to=qn)))
+
+
+def _score_group(request: MembersAt, shape: Int, members: List[Int]) raises:
+    """One group of `_score_members`: `members`, by their numbers in the request, the first one's call named for the group's
+    rows, by the form `shape`. Raises only where the rows' slot was not freed (the operation's refusal)."""
+    var lead = member_members_call(request, members[0])
+    var x = lead[].x
+    var y = lead[].y
+    var weights = lead[].weights
+    var index = lead[].row_index
+    var keep = MemberHandoffSaved(x, lead[].flags)
+    var entered = False
+    var fold = MemberFoldX()
+    var host_y = List[Int64]()
+    var host_w = List[Float32]()
+    try:
+        if shape == _QN_HANDED:
+            keep = member_handoff_enter(lead, _ESTIMATOR, True)
+            entered = True
+        elif shape == _QN_INDEXED:
+            # `_fold_op`'s statements
+            member_fold_x_open(lead, fold, _ESTIMATOR)
+            lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+            host_y = List[Int64](length=fold.rows, fill=0)
+            member_fold_take_view(y, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
+            lead[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1, y.dtype)
+            if weights.rows > 0:
+                member_weight_rows(weights, x.rows, _ESTIMATOR)
+                host_w = List[Float32](length=fold.rows, fill=0.0)
+                member_fold_take_view(weights, fold.index, fold.rows, Int(host_w.unsafe_ptr()))
+                lead[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+            lead[].row_index = MemberMatrix()
+        # `_score`'s statements before its query
+        _query_x(_SlotP(unsafe_from_address=_STORE.lookup(lead[].state)), lead)
+        var rows = lead[].x.rows
+        _codes_view(lead[].y, rows, "y")
+        _finite(lead[].y, "y")
+        var of_rows = member_score_weights(lead, "LogisticRegression")
+        var qn = QnCodesMembers(lead[].x.data, rows, lead[].x.cols)
+        for t in range(len(members)):  # driver-loop: over the group's members (their weight blocks)
+            var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, members[t])[].state))
+            qn.model(Int(slot[].weights.unsafe_ptr()), slot[].targets, slot[].intercept())
+        if _qn_codes_request(logistic_route_view(lead[].route), qn) == 0 and qn.finite == 0:
+            request[].waits += qn.waits
+            request[].queued = max(request[].queued, len(members))
+            for t in range(len(members)):  # driver-loop: over the group's members (their scores)
+                var call = member_members_call(request, members[t])
+                var classes = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].classes
+                call[].value = _accuracy(lead, rows, classes, of_rows, Int(qn.codes.unsafe_ptr()) + 8 * rows * t)
+                member_members_answer(request, members[t], MEMBERS_FITTED)
+        _ = len(qn.codes)  # read through its address above
+    except:
+        pass  # (MEMBERS_ALONE: the members not answered are scored by their lone calls, which refuse in their own words)
+    if entered:
+        keep.restore(lead)
+    lead[].x = x
+    lead[].y = y
+    lead[].weights = weights
+    lead[].row_index = index
+    member_fold_x_finish(fold, _ESTIMATOR, String(""))
+    _ = len(host_y)  # the group's words, read by the scores above
+    _ = len(host_w)
+
+
 def _logistic_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     # Kind 1, QNRegressor (core/qn_regressor_member.mojo): its NEW words and
@@ -1131,6 +1282,8 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             # question; of a live state on a GPU one question of the entry more
             if logistic_route_view(call[].route).driver.members():
                 call[].reads |= MEMBER_READS_MEMBERS
+                if call[].route.vendor != VENDOR_METAL:
+                    call[].reads |= MEMBER_READS_SCORE_MEMBERS  # (lane w1445: and their scores, `_score_members`)
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_X_CSR | MEMBER_GIL_FREE

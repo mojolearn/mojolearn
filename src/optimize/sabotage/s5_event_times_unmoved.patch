@@ -1,0 +1,7 @@
+--- a/optimize/rules_hybrid_ivp.mojo
++++ b/optimize/rules_hybrid_ivp.mojo
+@@ -216,3 +216,3 @@
+             var behind = _ask_jacobian(p, programs.plain, _point(p, t_here, log.state(p, j, n, True), theta), -1)
+-            jump = p.sub(drift, p.reshape(p.output(behind, asks.fun, [n]), [n, 1]))
++            jump = p.add(drift, p.scale(p.reshape(p.output(behind, asks.fun, [n]), [n, 1]), Float32(0)))  # SABOTAGE s5-event-times-unmoved
+             if log.pads:  # (no event: nothing is changed)

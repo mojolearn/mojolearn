@@ -147,6 +147,61 @@ def _apart(mut made: _Joined, dims: List[Int], n: Int, columns: Int, mut state: 
     slopes = made.shaped(made.times(line, made.constant(wide, n * columns, rest_ones)), n, columns)
 
 
+struct ProductNodes(Movable):
+    """(d p / d its numbers) v OF A PROGRAM p, AS NODES OF A RECORD UNDER CONSTRUCTION, for one direction v after another (module note A COLUMN): the nodes
+    that read no direction are written once (`lay`), the others once a direction (`along`). Out of `sensitivity_record` when the reset of the
+    joined equation (optimize/hybrid_program.mojo) became its second user."""
+    var d: ProgramRecord
+    var floats: List[Float32]
+    var params: List[Float32]
+    var numbers: Int  # p takes so many, over all its inputs
+    var values: Int   # and answers so many
+    var inputs: Int
+    var first: Int
+    var given: List[Int]
+    var turning: List[Bool]
+    var place: List[Int]
+
+    def __init__(out self, base: UmRecord) raises:
+        var slopes = RecordSlopes(base)
+        self.numbers = slopes.numbers
+        self.values = slopes.values
+        var pulled = slopes.weighed(0, self.numbers)  # (p's inputs, u)
+        var product = RecordSlopes(pulled).weighed(self.numbers, self.values)  # (p's inputs, u, v): (dp / d numbers) v
+        self.d = ProgramRecord(product.ints)
+        self.floats = product.floats.copy()
+        self.params = product.params.copy()
+        self.inputs = len(self.d.inputs) - 2
+        self.first = 0
+        self.given = List[Int]()
+        self.turning = List[Bool]()
+        self.place = List[Int]()
+
+    def lay(mut self, mut made: _Joined, given: List[Int]):
+        """What no direction moves, p's inputs being the values `given`."""
+        self.first = made.parameters(self.d, self.params)
+        self.given = given.copy()
+        self.turning = List[Bool](length=len(self.d.nodes), fill=False)
+        var still = List[Bool](length=len(self.d.nodes), fill=True)
+        for k in range(len(self.d.nodes)):  # driver-loop: over a small program's nodes
+            for j in range(len(self.d.nodes[k].refs)):  # small-loop(a node's operands)
+                var rf = self.d.nodes[k].refs[j]
+                if rf == self.inputs + 1 or (rf >= self.inputs + 2 and self.turning[rf - self.inputs - 2]):
+                    self.turning[k] = True
+            still[k] = not self.turning[k]
+        var zeros = made.constant(1, self.values, List[Int]())
+        self.given.append(made.node(_RESHAPE_N, [zeros], _shape_ints(self.d.inputs[self.inputs])))
+        self.given.append(0)
+        self.place = List[Int](length=len(self.d.nodes), fill=0)
+        made.write(self.d, self.floats, self.first, self.given, still, self.place)
+
+    def along(mut self, mut made: _Joined, v: Int) -> Int:
+        """The product with `v`, a row of p's numbers: p's count of values, in the shape the derived program answers."""
+        self.given[self.inputs + 1] = made.node(_RESHAPE_N, [v], _shape_ints(self.d.inputs[self.inputs + 1]))
+        made.write(self.d, self.floats, self.first, self.given, self.turning, self.place)
+        return _placed(self.d.answer, self.first, self.given, self.place)
+
+
 def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False) raises -> UmRecord:
     """The program of z (module note) of the program `record` of t, n states and `numbers` numbers of args; refused in words where it is another.
     of_t0 (lane w1419): one more column behind the others, the derivative in the time the solution starts at. It obeys dS/dt = (df/dy) S as a
@@ -172,11 +227,8 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
                     + " values; the limit is " + String(SENSITIVITY_MOST) + ". For a loss of few values take the gradient of integrate.solve_ivp, "
                     + "which integrates one adjoint")
     var all = 1 + n + numbers  # the numbers the program takes
-    var pulled = RecordSlopes(record).weighed(0, all)  # (its inputs, u)
-    var product = RecordSlopes(pulled).weighed(all, n)  # (its inputs, u, v): (df / d numbers) v
-    var d = ProgramRecord(product.ints)
+    var product = ProductNodes(record)
     var made = _Joined(record)
-    var direction = made.parameters(d, product.params)
     made.r.inputs[1] = [wide]
     var state = 0
     var slopes = 0
@@ -196,19 +248,7 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     made.write(f, record.floats, 0, given, List[Bool](length=len(f.nodes), fill=True), at)
     var whole = made.times(made.shaped(_placed(f.answer, 0, given, at), 1, n), made.constant(n, wide, back_first))
     # the product: what does not read the direction once, the rest a column
-    var turning = List[Bool](length=len(d.nodes), fill=False)
-    var still = List[Bool](length=len(d.nodes), fill=True)
-    for k in range(len(d.nodes)):  # driver-loop: over a small program's nodes
-        for j in range(len(d.nodes[k].refs)):  # small-loop(a node's operands)
-            var rf = d.nodes[k].refs[j]
-            if rf == inputs + 1 or (rf >= inputs + 2 and turning[rf - inputs - 2]):
-                turning[k] = True
-        still[k] = not turning[k]
-    given.append(made.constant(1, n, List[Int]()))
-    given[inputs] = made.node(_RESHAPE_N, [given[inputs]], _shape_ints(d.inputs[inputs]))
-    given.append(0)
-    var place = List[Int](length=len(d.nodes), fill=0)
-    made.write(d, product.floats, direction, given, still, place)
+    product.lay(made, given)
     var state_ones = List[Int]()
     for i in range(n):  # small-loop(the states)
         state_ones.append(i * all + 1 + i)
@@ -221,9 +261,8 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
         if of_number >= 0 and of_args and of_number < numbers:  # (a column of args; the one of t0, the last, has no part of df/dq)
             var number: List[Int] = [1 + n + of_number]
             along = made.plus(along, made.constant(1, all, number))
-        given[inputs + 1] = made.node(_RESHAPE_N, [along], _shape_ints(d.inputs[inputs + 1]))
-        made.write(d, product.floats, direction, given, turning, place)
-        var part = made.times(made.shaped(_placed(d.answer, direction, given, place), n, 1), made.constant(1, columns, column))
+        var moved = product.along(made, along)
+        var part = made.times(made.shaped(moved, n, 1), made.constant(1, columns, column))
         gathered = made.plus(gathered, part)
     var behind = made.times(made.shaped(gathered, 1, n * columns), made.constant(n * columns, wide, back_rest))
     var total = made.plus(whole, behind)

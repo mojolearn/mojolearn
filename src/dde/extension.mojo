@@ -95,13 +95,18 @@ def dd_row_at(spec: IPtr, row: Int) -> Int:
 
 
 @always_inline
-def dd_find(spec: IPtr, ws: FPtr, rows: Int, s: Float32) -> Int:
-    """The row whose step holds the time s, of `rows` >= 1: the last one that starts at s or before; the first where none does."""
+def dd_find[SIDED: Bool = False](spec: IPtr, ws: FPtr, rows: Int, s: Float32, left: Bool = False) -> Int:
+    """The row whose step holds the time s, of `rows` >= 1: the last one that starts at s or before; the first where none does. SIDED and
+    `left` (a call with resets): the last one that starts before s, whose end is the state before a reset at s."""
     var low = 0
     var high = rows - 1
     while low < high:
         var middle = (low + high + 1) // 2
-        if ws[unsafe_offset=dd_row_at(spec, middle) + R_START] <= s:
+        var start = ws[unsafe_offset=dd_row_at(spec, middle) + R_START]
+        var before = start <= s
+        comptime if SIDED:
+            before = before and not (left and start == s)
+        if before:
             low = middle
         else:
             high = middle - 1
