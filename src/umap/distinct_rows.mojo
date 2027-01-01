@@ -3,7 +3,11 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """UMAP(unique=True): the first row equal to each row. Every row is held against the ones before it, one compare for almost
 every pair (the first coordinate that differs ends it), so the pass is never dearer than the exact neighbor search it comes
-before. One body for the host column and the devices. Two coordinates are equal as numbers: 0 and -0 are, a NaN is not.
+before; with neighbors='ivf', whose search is not one of all pairs, it is the fit's one pass over them, of one compare a pair.
+One body for the host column and the devices. Two coordinates are equal as numbers: 0 and -0 are, a NaN is not.
+
+MeanShift's `first_equal_cell` (x_cluster/post_bodies.mojo) asks the same of its few centers, under a mask, unflushed and in
+one launch. This one flushes, as every read of X here does, and runs in blocks of rows, which a large X needs.
 
 A leaf: no device import, no state."""
 from checks.numerics import ftz
