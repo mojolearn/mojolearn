@@ -1,0 +1,7 @@
+--- a/recsys/fit_back_cells.mojo
++++ b/recsys/fit_back_cells.mojo
+@@ -343,3 +343,3 @@
+         var way = _fm_slope[Self.FIELDED](item, lo, hi, a[unsafe_offset=item], d, b, f.unsafe_offset(batch), p, q)
+-        if item > ri(p, RI_COLS):  # (w and w0 enter the scores alone)
++        if item < 0:  # SABOTAGE w1417-pairs-second-slope-unread: the slopes of V do not move with V
+             way = pk_a(way, _fm_slope[Self.FIELDED](item, lo, hi, c[unsafe_offset=item], d, g, f, p, q))
