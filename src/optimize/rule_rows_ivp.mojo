@@ -9,6 +9,7 @@ integrate.odeint, as autograd/rule_family.mojo asks a family for them.
   optimize/rules_adjoint_ivp.mojo    the continuous adjoint, events, odeint (8885)
   optimize/rules_steppers.mojo       the solver objects: a step, ode's integrate, the dense outputs (23210, 23211)
   optimize/rules_sensitivity.mojo   forward_sensitivity: the adjoint of the equation of a solution and its derivative (22872)
+  optimize/rules_shooting.mojo      multiple_shooting: the implicit function theorem at the fit (22874)
 
 WHICH UNIT COMPILES IT: `optimize`, the one that holds the table mojolearn.optimize.functions.v1 (the differential equations are
 operations of it: core/schema/functions/integrate_ivp.json); the single library calls it from autograd/rule_rows.mojo. What a refusal
@@ -29,6 +30,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_rows_optimize import is_solver_question, solver_question
 from optimize.rules_implicit_ivp import fn_implicit_solver_rule
 from optimize.rules_sensitivity import SENSITIVITY_RULE, sensitivity_rule, sensitivity_words
+from optimize.rules_shooting import SHOOTING_RULE, shooting_constants, shooting_rule, shooting_words
 from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, fn_solver_rule_find
 from optimize.rules_steppers import (
     STEPPERS_FLOW, STEPPERS_FORMULA, steppers_find, steppers_rule, steppers_state, steppers_words,
@@ -42,24 +44,29 @@ struct IvpRules(RuleFamily):
             return -1
         if name == "integrate.forward_sensitivity":
             return SENSITIVITY_RULE
+        if name == "integrate.multiple_shooting":
+            return SHOOTING_RULE
         var rule = fn_solver_rule_find(name)
         return rule if rule >= 0 else steppers_find(name)  # (lane w1248)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == FN_RULE_SOLVE_IVP or rule == FN_RULE_ODEINT or rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW or rule == SENSITIVITY_RULE
+        return (rule == FN_RULE_SOLVE_IVP or rule == FN_RULE_ODEINT or rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW or rule == SENSITIVITY_RULE
+                or rule == SHOOTING_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
         if name == "integrate.forward_sensitivity":
             return sensitivity_words()
+        if name == "integrate.multiple_shooting":
+            return shooting_words()
         return steppers_words(name)  # (solve_ivp's and odeint's: optimize/rule_rows_optimize.mojo, in this unit too)
 
     @staticmethod
     def traits(rule: Int) -> Int:
         # (a solver object's numbers, its status and its counts, are answers of the step before: tensors given for values; the state of
         # an ode may be complex)
-        if rule == SENSITIVITY_RULE:
+        if rule == SENSITIVITY_RULE or rule == SHOOTING_RULE:
             return 0
         return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
@@ -68,7 +75,13 @@ struct IvpRules(RuleFamily):
         return FN_EXTENT_KEPT if rule == FN_RULE_SOLVE_IVP else FN_EXTENT_NONE
 
     @staticmethod
+    def constants(call: RuleCall) raises -> List[String]:
+        return shooting_constants(call) if call.name == "integrate.multiple_shooting" else List[String]()
+
+    @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == SHOOTING_RULE:
+            return shooting_rule(call, r)
         if rule == STEPPERS_FLOW:
             return steppers_rule(call, r)
         if rule == SENSITIVITY_RULE:

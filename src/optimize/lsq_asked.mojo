@@ -87,7 +87,7 @@ struct LsqReplay(Movable):
         """A multiple-shooting fit's: the words are the segments' to make."""
         self.program = List[ProgramDerivatives]()
         self.segments = List[ArcPointer[ShootingModel]]()
-        self.segments.append(segments)
+        self.segments.append(segments.copy())
         self.words = List[Float32]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.columns = False

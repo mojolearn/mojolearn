@@ -48,6 +48,7 @@ comptime _B_Y = 7
 comptime _B_W = 8
 comptime _B_L = 9
 comptime _B_V = 10
+comptime _B_WARM = 11   # the unknowns the next problem starts at
 
 
 # ---------------------------------------------------------------- the kernels
@@ -192,6 +193,7 @@ struct ShootingModel(Movable):
             self.first.append(w.copy())
             self.first.append(List[Float32](length=max(self.gaps, 1), fill=Float32(0)))
             self.first.append(List[Float32](length=self.data + self.gaps, fill=Float32(0)))
+            self.first.append(List[Float32](length=size, fill=Float32(0)))
         else:
             var ctx = _opt_ctx()
             var dh = _up_i32(ctx, self.h)
@@ -214,6 +216,7 @@ struct ShootingModel(Movable):
             enqueue_fill(ctx, multipliers, Float32(0))
             self.held.append(multipliers^)
             self.held.append(ctx.enqueue_create_buffer[DType.float32](self.data + self.gaps))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](size))
             self.held_h.append(dh^)
             # (operation 6's lent words: the starts, the blocks, the states and the workspace are this value's own, and so are the ints)
             var ints_there = self.held[_B_IW].copy()
@@ -466,9 +469,18 @@ struct ShootingModel(Movable):
             _ = y^
             _ = w^
 
-    def keep(mut self, x_at: Int, to: Int) raises:
-        """The unknowns at x_at copied to `to`, both this library's column's. Queued."""
+    def warm_at(mut self) raises -> Int:
+        """Where `keep` put the unknowns."""
+        return self._at(_B_WARM)
+
+    def warm_host(self) -> List[Float32]:
+        """In a CPU library: the unknowns `keep` put by."""
+        return self.first[_B_WARM].copy()
+
+    def keep(mut self, x_at: Int) raises:
+        """The unknowns at x_at put by: the next problem starts there. Queued."""
         var size = Int(self.h[SH_X])
+        var to = self._at(_B_WARM)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             for a in range(size):  # small-loop(the unknowns, once a multiplier step)
                 lsq_at(to)[unsafe_offset=a] = lsq_at(x_at)[unsafe_offset=a]
