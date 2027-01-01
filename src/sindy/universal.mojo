@@ -589,6 +589,7 @@ struct Found(Movable):
     var nfev: Int
     var y_bar: List[Float32]
     var sigma_bar: List[Float32]
+    var y0_bar: List[Float32]   # 0 where the start was fitted: what was given is a first guess then
 
     def __init__(out self):
         self.args = List[Float32]()
@@ -597,6 +598,7 @@ struct Found(Movable):
         self.nfev = 0
         self.y_bar = List[Float32]()
         self.sigma_bar = List[Float32]()
+        self.y0_bar = List[Float32]()
 
 
 def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: List[Float32]) raises -> Found:
@@ -633,7 +635,8 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
     var s = SessionCalls(back)
     try:
         var y = s.tensor(shot.y, [n, len(shot.times)], back)
-        var inputs: List[Int] = [y, s.tensor(shot.y0, [n], False)]
+        var given = s.tensor(shot.y0, [n], back and not shot.fits_start)
+        var inputs: List[Int] = [y, given]
         if len(free) > 0:
             text += ", \"args\": {\"@input\": " + String(len(inputs)) + "}"
             inputs.append(s.tensor(free, [len(free)], False))
@@ -657,6 +660,7 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
                 found.y_bar = s.gradient(y)
                 if errors != 0:
                     found.sigma_bar = s.gradient(errors)
+                found.y0_bar = List[Float32](length=n, fill=Float32(0)) if shot.fits_start else s.gradient(given)
         var states = s.numbers(made.at(String("states")))
         for k in range(n):  # small-loop(the state)
             found.y0.append(states[k])
@@ -793,7 +797,7 @@ def _truth_field(name: String, value: Bool) raises -> ResultArray:
 
 
 def universal_fitted_back(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """universal_fit_vjp: the gradient of a fit by multiple shooting in the observations and their errors."""
+    """universal_fit_vjp: the gradient of a fit by multiple shooting in the observations, their errors and a start that is given."""
     var ask = _Ask(a, q, f, String("mojolearn.integrate.universal_fit_vjp"))
     if q[unsafe_offset=U_TRAINING] != _SHOOTING:
         raise Error("NotImplementedError: " + ask.where + ": a fit by 'adjoint' ends after so many steps and not at a solution, so its numbers have no "
@@ -808,9 +812,11 @@ def universal_fitted_back(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
     else:
         found.y_bar = List[Float32](length=len(seen.y), fill=Float32(0))
         found.sigma_bar = List[Float32](length=len(seen.sigma), fill=Float32(0))
+        found.y0_bar = List[Float32](length=ask.eq.states, fill=Float32(0))
     var more = List[ResultArray]()
     more.append(numbers_field(String("grad_y"), found.y_bar, shape_of(q, A_X)))
-    if len(seen.sigma) > 0:
+    more.append(numbers_field(String("grad_y0"), found.y0_bar, shape_of(q, A_X0)))
+    if len(seen.sigma) > 0:  # (last: an answer's place is the same with sigma and without)
         more.append(numbers_field(String("grad_sigma"), found.sigma_bar, shape_of(q, A_THETA)))
     f5_mint(more^, result)
 
@@ -1046,6 +1052,7 @@ def refined(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, back: Bool, result: Int) ra
         for j in range(d):  # admission: the states
             for k in range(m):  # admission: the samples
                 x_bar[k * d + j] = found.y_bar[j * m + k]
+            x_bar[j] += found.y0_bar[j]  # (the first sample is the start too, where that is not fitted)
         more.append(numbers_field(String("grad_x"), x_bar, shape))
         f5_mint(more^, result)
         return

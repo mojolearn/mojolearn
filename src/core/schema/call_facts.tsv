@@ -4708,6 +4708,7 @@ integrate.universal_fit	->success	shape	[]	sindy/universal.mojo	_truth_field(Str
 integrate.universal_fit_vjp	grad	shape	[numbers]	sindy/universal.mojo	_gradient(a, q, [len(moved.values)], String("args"), ask.where)
 integrate.universal_fit_vjp	->grad_y	shape_of	y	sindy/universal.mojo	numbers_field(String("grad_y"), found.y_bar, shape_of(q, A_X))
 integrate.universal_fit_vjp	->grad_sigma	shape_of	sigma	sindy/universal.mojo	numbers_field(String("grad_sigma"), found.sigma_bar, shape_of(q, A_THETA))
+integrate.universal_fit_vjp	->grad_y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("grad_y0"), found.y0_bar, shape_of(q, A_X0))
 integrate.universal_predict	->y	undecided	the equation says whether the paths have an axis: y0's axis of trajectories, n_paths of a stochastic equation, the state's numbers, the times	sindy/universal.mojo	"""A prediction's shape: (trajectories, paths, states, times), without the axes the call has not."""
 integrate.universal_predict_vjp	grad	undecided	the shape universal_predict answers	sindy/universal.mojo	_gradient(a, q, _answer_shape(ask), String("the prediction"), ask.where)
 integrate.universal_predict_vjp	->grad_y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("grad_y0"), s.gradient(starts), shape_of(q, A_X0))

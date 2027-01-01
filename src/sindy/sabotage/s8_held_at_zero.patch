@@ -1,0 +1,8 @@
+diff --git a/sindy/equation.mojo b/sindy/equation.mojo
+--- a/sindy/equation.mojo
++++ b/sindy/equation.mojo
+@@ -126,3 +126,3 @@
+             else:
+-                held[e] = values[at + e]
++                held[e] = Float32(0)  # SABOTAGE (s8-held-at-zero)
+         at += count

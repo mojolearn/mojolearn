@@ -12,6 +12,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   member in one launch. All carry gradients in a recording Session.
 - **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
   saved programs, whose answers carry gradients in the observations too.
+### Differential equations with a learned term
+
+- **`integrate.UniversalDE`** is an equation whose right side is a stated physical term and a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
+  `fit` learns the weights and the physical numbers from observations at any times, with missing values, errors, bounds, numbers held, and an
+  observation program; by an optimizer on the solver's adjoint or by multiple shooting (`training`). `diffusion` makes it a stochastic equation,
+  `delays` and `history` a delay equation. `to_program` answers the equation or one of its terms as a program. The functions are
+  `integrate.universal_equation`, `universal_fit`, `universal_predict` and `universal_program`.
+- **`SINDy.refine`** fits the coefficients an identification kept to the measured trajectory itself, through the solver.
 ### Fitting differential equations by multiple shooting
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its

@@ -118,6 +118,35 @@ print(model.predict(path).shape)                                                
   few times. The default is the exact derivative of the steps taken.
 * In a recording session a whole fit is differentiable: `neural_cde_fit`'s last weights in its first ones, the paths and the targets.
 
+## Equations with a learned term
+
+`integrate.UniversalDE` is an equation of which a part is stated and the rest is a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
+`fit` learns the network's weights and the physical numbers from observations of the solution:
+
+```python
+from mojolearn import integrate
+
+s = ops.Session(record=False)
+t, y, a = (s.full([1], 0.0) for _ in range(3))
+s.capture(inputs=[t, y, a], outputs=[s.mul(a, y)]).save("growth.prog")                                 # the stated term, a y
+
+times = np.linspace(0, 8, 33)
+seen = 2 / (1 + 19 * np.exp(-times))                                                                   # y' = y - y^2 / 2
+model = integrate.UniversalDE(optimize.UserObjective("growth.prog"), hidden_layer_sizes=[8], physics_args=[1.0], epochs=200)
+model.fit(times, seen[None], [0.1])
+print(model.predict(times, [0.1]).shape)                                                               # (1, 33)
+```
+
+* `y` has a row for each component and a column for each time. An observation that was not made is NaN, so the times may be uneven and
+  components may be seen at different ones. `sigma` holds the errors of the observations, and `observe`, a program of the state, says what was
+  measured when it was not the state itself.
+* `args_fixed` marks the numbers that are known; `args_lower` and `args_upper` bound the others.
+* `training='adjoint'` takes an optimizer's steps on the gradient of the whole solution: for large networks, several trajectories, and
+  equations with noise (`diffusion`) or delays (`delays` and `history`). `training='multiple_shooting'` is least squares over short stretches of
+  the solution: for one trajectory of an ordinary equation with few numbers it needs fewer steps and a less careful first guess.
+* `to_program('network')` is the learned term as a program. Its values at the observed states, given to `sindy.SINDy().fit` as `x_dot`, become
+  a formula, and `SINDy.refine` fits the formula's numbers to the observations again through the solver.
+
 ## Gradients
 
 In a recording session each solution carries gradients with respect to the initial state and `args`, for a controlled equation the
