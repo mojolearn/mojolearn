@@ -1,8 +1,8 @@
 diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
 --- a/x_prep/utils_fn_entry.mojo
 +++ b/x_prep/utils_fn_entry.mojo
-@@ -810,7 +810,7 @@
-         weight = _scaled(p, weight, n, table, 1, 1, -1, place)
+@@ -785,7 +785,7 @@
+         codes.append(own^)
      var fields = _named([String("sample_weight")], [FN_F32])
      comptime if HOST_RAN_REPORTS:
          # (lane w923: a data-sized pass over the labels ran on the CPU; the program lays the weights out after it)
