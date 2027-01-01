@@ -84,6 +84,8 @@ comptime MC_REPLACE = 43   # KIND the scalarization; i0 directions, i1 their cou
 comptime MC_ASCEND = 44    # i0 rows, i1 n, i2 M, i3 the reference point, i4 to
 comptime MC_BOX = 45       # i0 rows, i1 n, i2 M, i3 the reference point, i4 the ascending numbers, i5 to, i6 the boxes
 
+comptime MC_KEPT = 46      # i0 ranks, i1 scores: the rank of a member into its scores
+
 # ---- the algorithms
 comptime MA_NSGA2 = 0
 comptime MA_NSGA3 = 1

@@ -19,9 +19,9 @@ from moo.sort_cells import (
 from moo.volume_cells import moo_arrange, moo_bound, moo_edge_pull, moo_face, moo_face_pull, moo_slab
 from moo.words import (
     MC_ARRANGE, MC_ASCEND, MC_ASSOCIATE, MC_ASTRAY, MC_BOUNDS, MC_BOX, MC_BROKEN, MC_CLASS, MC_COUNT, MC_CROWD, MC_CROWD_ENDS, MC_CROWD_PULL,
-    MC_DIRECTION, MC_EDGE_PULL, MC_ENDS, MC_EVAL, MC_EXTREME, MC_FACE, MC_FACE_PULL, MC_FILL, MC_FOLD, MC_FOLDED, MC_GAP, MC_GATHER, MC_LEAST,
+    MC_DIRECTION, MC_EDGE_PULL, MC_ENDS, MC_EVAL, MC_EXTREME, MC_FACE, MC_FACE_PULL, MC_FILL, MC_FOLD, MC_FOLDED, MC_GAP, MC_GATHER, MC_KEPT, MC_LEAST,
     MC_MASK, MC_MOST, MC_NEAREST, MC_NEAR_PULL, MC_NEIGHBOURS, MC_PLACE, MC_PLANE, MC_RANK, MC_REPLACE, MC_SCALAR, MC_SCALAR_PULL, MC_SEED,
-    MC_SLAB, MC_SPREAD, MC_SPREAD_PULL, MC_TAKE, MC_TALLIED, MC_TALLY, MC_TURN, MC_VARY,
+    MC_SLAB, MC_SPREAD, MC_SPREAD_PULL, MC_TAKE, MC_TALLIED, MC_TALLY, MC_TURN, MC_VARY, MS_LEN, MS_RANK,
 )
 
 
@@ -33,6 +33,8 @@ struct MooBody(WordBody):
         """Unit u of the launch CELL over the column's words; `own`: the unit's. KIND: what moo/words.mojo says beside the launch (0 elsewhere)."""
         comptime if CELL == MC_FILL:
             words[unsafe_offset=a.i0 + u] = UInt64(a.i1)
+        elif CELL == MC_KEPT:
+            words[unsafe_offset=a.i1 + u * MS_LEN + MS_RANK] = words[unsafe_offset=a.i0 + u]
         elif CELL == MC_RANK:
             moo_rank(u, a, words)
         elif CELL == MC_TALLY:
