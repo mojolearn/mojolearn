@@ -81,6 +81,15 @@ struct LawRules(RuleFamily):
         return rule
 
     @staticmethod
+    def first_alone(name: String) raises -> Bool:
+        # lane w1439 (audit w1430, T8): the densities that are a sum or an integral (metricsfn/rules_series.mojo: landau,
+        # levy_stable, ksone, kstwo, studentized_range): the rule's guard bounds the slope's error and says nothing of
+        # a curvature. Wallenius' mass, the same module's, is a finite expression and is not one of them
+        if not name.startswith("stats.") or name.find("wallenius") >= 0:
+            return False
+        return fn_series_find(name) >= 0
+
+    @staticmethod
     def holds(rule: Int) -> Bool:
         return (_is_direct(rule) or rule == POISSON_BINOM_RULE
                 or (rule >= LIKELIHOOD_FIRST and rule <= _DISCRETE_LAST))

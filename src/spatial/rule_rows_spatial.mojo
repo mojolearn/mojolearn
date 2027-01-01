@@ -53,6 +53,12 @@ struct SpatialRules(RuleFamily):
         return fn_distances_words(name) + points_words(name) + hulls_words(name)
 
     @staticmethod
+    def first_alone(name: String) raises -> Bool:
+        # lane w1439 (audit w1430, T8): the arc's rule is the derivative for start and end ON THE SPHERE (spatial/
+        # rules_arc.mojo); its own derivative is not the function's second derivative across the sphere
+        return name == "spatial.geometric_slerp"
+
+    @staticmethod
     def extent_kind(rule: Int) -> Int:
         # (a hull's facets, counted by the call's own record: RULE_OP_EXTENT below, as a determinant's form is)
         return FN_EXTENT_DET if rule == HULL_RULE else FN_EXTENT_NONE

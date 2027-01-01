@@ -103,6 +103,13 @@ comptime RULE_T_SOLVER = 8
 comptime RULE_T_WARNED = 16
 comptime RULE_T_MOVES = 32
 comptime RULE_T_LINES = 64
+#: lane w1439 (audit w1430, T8): RULE_T_ONCE: the rule's formula is the function's derivative ON A SURFACE OR AT A CHOICE
+#: of its arguments alone (a matrix on the rotations, a point on the sphere, the level set of an error): a derivative OF
+#: THE RULE is not the function's second derivative off it. The session refuses a second derivative through such a rule
+#: in words (autograd/ops_api.mojo `_rule_recorded`, the walk that binds a rule's saved tensors to the graph); its first
+#: derivative, and a product with its Jacobian, are served as every rule's. A family says it of a NAME
+#: (autograd/rule_family.mojo `RuleFamily.first_alone`), answered with the rule at FIND.
+comptime RULE_T_ONCE = 128
 
 #: what a method has to do with a layer's kept values (RULE_OP_MEMBER's `number`; autograd/ops_api.mojo `_function_plan`):
 #: the node's gradient reads the state at its backward; the node replaces what a backward reads; the node is a keeping

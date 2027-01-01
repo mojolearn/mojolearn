@@ -100,9 +100,15 @@ struct CbwOp(Copyable, Movable):
     #: (the backward integration of a continuous adjoint): the whole first part of the error, naming the function; "" for
     #: every other operation (autograd/ops_api.mojo `_cbw_apply`). No part of the words a saved program holds
     var failed: String
+    #: lane w1439 (audit w1430, T8): the name of the function whose derivative rule this is, where that rule holds on a
+    #: surface or at a choice of its arguments alone (autograd/rule_door.mojo RULE_T_ONCE); "" for every other operation.
+    #: Read by a walk that would differentiate the rule itself (autograd/ops_api.mojo `_rule_recorded`), which refuses by
+    #: it. No part of the words a saved program holds
+    var once: String
 
     def __init__(out self):
         self.failed = String("")
+        self.once = String("")
         self.forward = OpsProgram()
         self.backward = OpsProgram()
         self.saved = List[Int]()

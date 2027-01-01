@@ -105,6 +105,13 @@ struct SignalRules(RuleFamily):
                 + fn_pack_words(name))
 
     @staticmethod
+    def first_alone(name: String) raises -> Bool:
+        # lane w1439 (audit w1430, T8): remez's rule differentiates the linear system at the points where the weighted
+        # error is level (signal/rules_windows.mojo); those points move with the settings, which a first derivative
+        # need not know and a second does
+        return name == "signal.remez"
+
+    @staticmethod
     def traits(rule: Int) -> Int:
         if rule == FN_RULE_RESPONSES:  # (its times and frequencies are lines, of one number too)
             return RULE_T_VALUES | RULE_T_PAIRS | RULE_T_LINES

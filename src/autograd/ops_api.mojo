@@ -199,7 +199,7 @@ from autograd.function_rules import (
     member_rule_word,
 )
 from autograd.rule_door import (
-    RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_T_LINES,
+    RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_T_LINES, RULE_T_ONCE,
     RULE_NET_NEEDS as MEMBER_NET_NEEDS, RULE_NET_REPLACES as MEMBER_NET_REPLACES, RULE_NET_AFTER as MEMBER_NET_AFTER,
     RULE_NET_MOVES as MEMBER_NET_MOVES,
     RULE_FIT_OTHER as MEMBER_FIT_OTHER, RULE_FIT_X as MEMBER_FIT_X, RULE_FIT_XY as MEMBER_FIT_XY,
@@ -7188,6 +7188,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 asked = String("ValueError: a second derivative through ")
                 instead = String("")
             raise Error(asked + what + instead)
+        comptime if BOUND:
+            # lane w1439 (audit w1430, T8): a rule that is its function's derivative on a surface or at a choice of
+            # its arguments alone (autograd/rule_door.mojo RULE_T_ONCE) is not differentiated: what that would answer
+            # is not the function's second derivative off the surface. One length test a custom node of a walk that
+            # binds the rules to the graph; the other walk (a product with the Jacobian: the saved tensors are
+            # constants) compiles to the statements it had
+            if op.once.byte_length() > 0:
+                raise Error("ValueError: a second derivative through the function '" + op.once + "' is not served: its "
+                            + "derivative rule is the function's derivative on a surface or at a choice of its "
+                            + "arguments alone (a rotation matrix, a point of the sphere, the level points of an "
+                            + "error, fitted coefficients held, a sum or an integral cut short), and the derivative "
+                            + "of that rule is not the function's second derivative")
         var values = List[Int](capacity=op.backward.n_in + op.backward.n_nodes())
         for j in range(len(rec.saved)):  # driver-loop: over the saved tensors (a leaf each, no data; BOUND: a handle each)
             var h = 0
@@ -9729,6 +9741,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var op = cbw_bind(forward^, backward^, saved, 1)
         if ruled and guard.failed.byte_length() > 0:  # (audit w1100b; one length test, once per binding)
             op.failed = String("ValueError: backward: the function '") + plan.name + "': " + guard.failed
+        if ruled and (plan.rule_traits & RULE_T_ONCE) != 0:
+            # lane w1439 (audit w1430, T8): a rule that holds on a surface or at a choice alone carries its function's
+            # name, for the walk that would differentiate the rule itself. One masked test, once per binding
+            op.once = plan.name.copy()
         var oi = self.cbw.add(op^)
         plan.bound_sigs.append(sig)
         plan.bound_ops.append(oi)

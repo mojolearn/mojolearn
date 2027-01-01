@@ -69,5 +69,19 @@
               "expect": [{"name": "outputs.0", "values": [0.8787825789, 0.0, 0.0, 0.4151074974], "atol": 2e-6}]},
              {"on": "$pf", "method": "hessian", "as": "$h"},
              {"on": "$h", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [0.5, 1.0]}],
-              "expect": [{"name": "outputs.0", "values": [-0.8787825789, 0.0, 0.0, -0.8302149948], "atol": 2e-6}]}]}
+              "expect": [{"name": "outputs.0", "values": [-0.8787825789, 0.0, 0.0, -0.8302149948], "atol": 2e-6}]}]},
+
+  {"lane": "identity.w1439.second-through-a-surface-rule-refused", "profile": "identity",
+   "note": "A RULE THAT HOLDS ON A SURFACE ALONE IS NOT DIFFERENTIATED A SECOND TIME. spatial.geometric_slerp's derivative rule is the derivative for a start and an end ON THE SPHERE; the derivative of that rule is not the function's second derivative across the sphere, and nothing said so: Session.hvp through it answered numbers. The family says it of the name (RuleFamily.first_alone) and the session refuses the second derivative in words that name the function; the value, and a first derivative, are served as before. The arc from (1, 0) to (0, 1) at t = 1/2. The tamper moves the end.",
+   "expect_source": "The refusal is the words of autograd/ops_api.mojo _rule_recorded. By hand: the angle between start and end is pi / 2, and the point at t = 1/2 is (sin(pi / 4) / sin(pi / 2)) (start + end) = (0.70710678, 0.70710678). Fault arm w1439-arc-rule-twice (the family says of no name that its rule holds on a surface alone): the product is answered where its refusal is asked: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$s"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}], "as": "$e"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.5]}], "as": "$t"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}], "as": "$v"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.geometric_slerp"}, {"key": "arguments", "kind": "str", "text": "{\"start\": {\"@input\": 0}, \"end\": {\"@input\": 1}, \"t\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$s"}, {"key": "inputs", "ref": "$e"}, {"key": "inputs", "ref": "$t"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$l"},
+             {"method": "hvp", "refusal": "a second derivative through the function 'spatial.geometric_slerp' is not served", "values": [{"key": "loss", "ref": "$l"}, {"key": "params", "ref": "$s"}, {"key": "v", "ref": "$v"}]},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$p"}],
+              "expect": [{"name": "array", "values": [0.70710678, 0.70710678], "atol": 1e-6}]}]}
  ]}
