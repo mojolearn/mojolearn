@@ -674,7 +674,7 @@ def trf_decide_cell(w: VF, home: VF, d: VF, sums: VF, work: VF, n: Int, points: 
         else:
             alpha = _nd_mul(alpha, _nd_div(delta, wider))
             delta = wider
-            leave = fallen > Float32(0) or used_up
+            leave = not (fallen <= Float32(0)) or used_up  # (costs that overflow have no difference: no radius helps)
     w[DH_FALLEN] = fallen
     w[DH_DELTA] = delta
     w[DH_ALPHA] = alpha
@@ -884,7 +884,7 @@ def dog_decide_cell(w: VF, sums: VF, work: VF, n: Int, left: Int, pairs_at: Int)
             status = Float32(3)  # the radius is gone: no float32 step is left
             leave = True
         else:
-            leave = fallen > Float32(0) or used_up
+            leave = not (fallen <= Float32(0)) or used_up  # (as trf's)
     w[DH_FALLEN] = fallen
     w[DH_DELTA] = delta
     w[DH_STATUS] = status

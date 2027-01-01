@@ -354,12 +354,14 @@ comptime SC_QUANTILE_BACK = 33
 comptime SC_MICRO_LEARN = 34
 comptime SC_MICRO_NEAREST = 35
 comptime SC_MICRO_TELL = 36
-comptime SC_MACRO_PICTURE = 37
-comptime SC_MACRO_PACK = 38
-comptime SC_MACRO_COUNT = 39
-comptime SC_MACRO_LABEL = 40
-comptime SC_MACRO_TELL = 41
-comptime SC_MACRO_NEAREST = 42
+comptime SC_MICRO_REPLAY = 37
+comptime SC_MICRO_BACK = 38
+comptime SC_MACRO_PICTURE = 39
+comptime SC_MACRO_PACK = 40
+comptime SC_MACRO_COUNT = 41
+comptime SC_MACRO_LABEL = 42
+comptime SC_MACRO_TELL = 43
+comptime SC_MACRO_NEAREST = 44
 
 
 # ---------------------------------------------------------------- whole numbers of a record

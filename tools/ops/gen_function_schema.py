@@ -394,6 +394,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "device_write",
               # lane w880: the dtypes of an array the entry also READS in DEVICE memory (FunctionArraySpec.device_read)
               "device_read",
+              # lane w1416: of a "device_read" array that is a record (an agent, a policy, a model): how many copies the entry makes of its
+              # settings, which the host lays the launches out by (core/device_lent.mojo `lent_home`, each counted); 0: none. Read by the
+              # generator of the residency tests alone (tools/ops/gen_residency_tests.py); no layout row holds it
+              "head_home",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -598,6 +602,10 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # predict_proba arrays of a multi-output classifier). Read nested by every adapter (manifest
                # "core_nested"); found present by its prefix
                "entry_nested",
+               # lane w1424 (read by tools/ops/residency_recipes.py alone): true on an entry output that is a RECORD the entry
+               # always answers in host memory, whatever it was lent on the device: the words by which the host lays later calls
+               # out (an operator's plan, a model's table). A later function that reads it on the host brings nothing home
+               "host_record",
                # lane owed-py (manifest only): true: Python's answer leaves this output out (solve's singular: numpy's
                # solve returns x; the singular matrix is the call's RuntimeWarning, its RESULT notice)
                "python_hidden"} | STATE_OUTPUT_KEYS
@@ -2540,6 +2548,8 @@ def check_array(gen, f, a, w, req):
                            "lies, core/function_call.mojo `_lent_finite`)")
         elif "gpu" not in (f.get("devices") or []):
             gen.problem(w, "device_read is for a function served on the gpu")
+    if "head_home" in a and (type(a["head_home"]) is not int or a["head_home"] < 0 or "device_read" not in a):
+        gen.problem(w, "head_home takes a count, of a device_read array whose settings the entry reads on the host: the copies a call")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
         # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only. (w408a) It may also
@@ -2751,6 +2761,8 @@ def check_output(gen, f, o, w, req, outs):
         # lane w7-core / w27-core: the entry writes the nested value's fields (and its "@nesting") into its own RESULT
         gen.problem(w, "entry_nested takes true, on a plain entry output of an entry_result function (a mapping keyed "
                        "by the data or a list of per-item values, written nested by the entry)")
+    if "host_record" in o and (o["host_record"] is not True or entry is not True):
+        gen.problem(w, "host_record takes true, on an entry output (a record the entry always answers in host memory)")
     for key in ("list", "sparse", "positions"):
         if key in o and o[key] is not True:
             gen.problem(w, "%s takes true" % key)

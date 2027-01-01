@@ -10,7 +10,10 @@ the words of a call and its stages, each a range of cells no two of which write 
                p N + j for input j of point p; the covariance divides by P - 1
   pce          f(mu + L z) expanded in the orthonormal Hermite polynomials of z, those of total degree at most R (pce/degrees.mojo), by projection:
                the coefficient c_b = sum_p w_p psi_b(z_p) f_p over Gauss' rule of R + 1 nodes a variable, the first variable's changing slowest;
-               m = c_0 and C = sum_(b > 0) c_b c_b'. The weight of point p in term b is a product of numbers of one table, w_i psi_k(x_i)
+               m = c_0 and C = sum_(b > 0) c_b c_b'. The weight of point p in term b is a product of numbers of one table, w_i psi_k(x_i).
+               grid='smolyak' (lane w1419): the points are those of Smolyak's grid of Gauss' rules of 1 to R + 1 nodes (pce/smolyak.mojo), LISTED
+               with a weight each, which may be below 0; the weight of point p in term b is then w_p times the polynomials at the point's own
+               numbers, by their recurrence. Exact for a polynomial f of total degree at most R too, with far fewer points in many variables
 
 A point is mu + L u: u, its deviates, is an answer of the call, and the rule reads the points from it (differentiate/rules_propagate.mojo); of
 'pce' the weights of the terms too.
@@ -23,7 +26,9 @@ rounding, and no pivot may lie below -2^-20 of its entry: else S is no covarianc
 answered by its replay (optimize/points_asked_cells.mojo), in float32. One thread a cell; no allocation, no state."""
 from cholesky.chol_cell import chol_rest_d64
 from cholesky.trsm_cell import trsm_pivot_d64
-from core.d64_words import D64, D64_HALF, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dadd, dfrom_f32, dgt, dlt, dmul, dneg, dsqrt, dsub
+from core.d64_words import (
+    D64, D64_HALF, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_f32, dfrom_int, dgt, dlt, dmul, dneg, dsqrt, dsub,
+)
 from differentiate.words import PW
 from optimize.points_asked_cells import EV_ASK, EV_TAKE, pa_begin, pa_forward, pa_gradient
 from optimize.simplex_body import VI, VW
@@ -44,9 +49,10 @@ comptime PG_M = 3       # the program's values
 comptime PG_P = 4       # the points
 comptime PG_SLOTS = 5   # the words of one evaluation (twice those with its adjoints)
 comptime PG_PLAN = 6    # where in the numbers the program's plan lies
-comptime PG_NODES = 7   # pce: the nodes of a variable
+comptime PG_NODES = 7   # pce: the nodes of a variable; 0: the points are listed (a sparse grid)
 comptime PG_TERMS = 8   # pce: the polynomials
-comptime PG_TABLE = 9   # pce: where in the numbers lie the nodes (PG_NODES), then w_i psi_k(x_i), a row a degree k (PG_NODES, PG_NODES)
+comptime PG_TABLE = 9   # pce: where in the numbers lie the nodes (PG_NODES), then w_i psi_k(x_i), a row a degree k (PG_NODES, PG_NODES);
+                        # of listed points: the points' weights (PG_P), then their numbers, variable after variable (PG_N, PG_P)
 comptime PG_LEN = 10    # pce: behind them each term's degrees (PG_TERMS, PG_N)
 
 # ---- the numbers
@@ -70,6 +76,8 @@ comptime PS_ASK = 7      # (P) a program that calls the library
 comptime PS_TAKE = 8     # (P)
 comptime PS_WEIGHT = 9   # (B P) pce: a point's weight in a term
 comptime PS_COEF = 10    # (B M) pce
+comptime PS_DEVIATE_LISTED = 11  # (P N) pce of listed points: a point's number
+comptime PS_WEIGHT_LISTED = 12   # (B P) pce of listed points: a point's weight in a term
 
 comptime _NOTHING = UInt64(0x3D70000000000000)  # 2^-40
 comptime _BELOW = UInt64(0xBEB0000000000000)    # -2^-20
@@ -147,6 +155,38 @@ def _weight(r: PgRun, t: Int):
         total = dmul(total, r.prm[table + r.says(PG_LEN + b * n + j) * q + (rest - up * q)])
         rest = up
     r.weights[t] = total
+
+
+@always_inline
+def _weight_listed(r: PgRun, t: Int):
+    """Of listed points (a sparse grid): point p's weight in term b, its own weight times the orthonormal Hermite polynomials of the term's degrees
+    at the point's numbers, psi_0 = 1, psi_(k + 1) = (x psi_k - sqrt(k) psi_(k - 1)) / sqrt(k + 1)."""
+    var points = r.says(PG_P)
+    var n = r.says(PG_N)
+    var b = t // points
+    var p = t - b * points
+    var table = r.says(PG_TABLE)
+    var total = r.prm[table + p]
+    for j in range(n):  # the variables
+        var x = r.prm[table + points + j * points + p]
+        var before = D64_ZERO
+        var here = D64_ONE
+        for k in range(r.says(PG_LEN + b * n + j)):  # the degrees below the term's
+            var next = ddiv(dsub(dmul(x, here), dmul(dsqrt(dfrom_int(k)), before)), dsqrt(dfrom_int(k + 1)))
+            before = here
+            here = next
+        total = dmul(total, here)
+    r.weights[t] = total
+
+
+@always_inline
+def _deviate_listed(r: PgRun, t: Int):
+    """Of listed points: number j of point p's deviates, as the list holds it."""
+    var n = r.says(PG_N)
+    var points = r.says(PG_P)
+    var p = t // n
+    var j = t - p * n
+    r.deviates[t] = r.prm[r.says(PG_TABLE) + points + j * points + p]
 
 
 @always_inline
@@ -287,6 +327,10 @@ def pg_cell[S: Int](r: PgRun, t: Int, ws: PW):
         _spread(r, t)
     elif S == PS_WEIGHT:
         _weight(r, t)
+    elif S == PS_WEIGHT_LISTED:
+        _weight_listed(r, t)
+    elif S == PS_DEVIATE_LISTED:
+        _deviate_listed(r, t)
     elif S == PS_COEF:
         _coefficient(r, t)
     else:

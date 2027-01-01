@@ -396,7 +396,21 @@ def member_set_run_workers(run: MemberSetRun) -> Int:
     """The host cores (bounded by `cap`) bounded by the count of worker
     members when every member's route is the CPU; one when any member runs
     on a GPU (the members share one device and its memory) or no member's
-    kind runs on a worker."""
+    kind runs on a worker.
+
+    WHAT IS SIDE BY SIDE ON A GPU, exactly (lane w1424). Inside one member's fit everything: its rows, columns, trees or
+    iterations are the device's threads. BETWEEN members nothing: fold and candidate u + 1 begins when u's fit has
+    returned, and each fit ends in a wait of its own, for the members' fits answer host facts (the iterations made, the
+    classes found, a refusal) before they return. So this set is not batched for any kind, the linear ones included:
+    `member_call` fits ONE member, and no family has a fit of several. Two ways out, neither taken here:
+      the workers    the arm below hands the members to host workers. They would share the process' contexts
+                     (core/neural_context.mojo `process_ctx`) and the one-call caches of the families; a Metal build crashed
+                     so (`_metal_units_serial`), and NVIDIA timed the four calibration cells alike (docs/apple-fast/
+                     EXPERIMENTS.md). Whether the rest is right and faster is a run's to say, not a reading's.
+      one fit of all a family's own fit of several folds: of least squares the folds' normal equations are the whole set's
+                     less a fold's, as causalx/crossfit.mojo makes them for its own models. It needs an operation of
+                     core/member_abi.mojo that takes the folds and answers a state each, and the same numbers as the
+                     member fitted alone."""
     if _metal_units_serial() or (_gpu_units_serial(run) and not member_set_run_host(run)):
         return 1
     var free = 0

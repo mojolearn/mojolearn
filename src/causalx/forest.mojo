@@ -344,19 +344,22 @@ def cfk_effect_kernel[ERROR: Bool, EACH: Bool](x: F32Ptr, offsets: I32Ptr, featu
 
 
 struct _TreesAt(Movable):
-    """The trees' four arrays: their addresses on the host, or those of an upload each, which this value owns (named after the last run's wait)."""
+    """The trees' four arrays: their addresses on the host, or those of an upload each, which this value owns (named after the last run's wait).
+    `there`: the thresholds lie on the device already, and are read where they lie."""
     var offsets: Int
     var feature: Int
     var threshold: Int
     var left: Int
+    var there: Bool
     var _whole: List[DeviceBuffer[DType.int32]]
     var _real: List[DeviceBuffer[DType.float32]]
 
-    def __init__(out self, offsets: Int, feature: Int, threshold: Int, left: Int):
+    def __init__(out self, offsets: Int, feature: Int, threshold: Int, left: Int, there: Bool):
         self.offsets = offsets
         self.feature = feature
         self.threshold = threshold
         self.left = left
+        self.there = there
         self._whole = List[DeviceBuffer[DType.int32]]()
         self._real = List[DeviceBuffer[DType.float32]]()
 
@@ -366,7 +369,7 @@ struct _TreesAt(Movable):
         self._whole.append(lent_words[DType.int32](ctx, self.offsets, ends, False))
         self._whole.append(lent_words[DType.int32](ctx, self.feature, nodes, False))
         self._whole.append(lent_words[DType.int32](ctx, self.left, nodes, False))
-        self._real.append(lent_words[DType.float32](ctx, self.threshold, nodes, False))
+        self._real.append(lent_words[DType.float32](ctx, self.threshold, nodes, self.there))
         self.offsets = Int(self._whole[0].unsafe_ptr())
         self.feature = Int(self._whole[1].unsafe_ptr())
         self.left = Int(self._whole[2].unsafe_ptr())
@@ -592,7 +595,8 @@ def _moments[DEVICE: Bool](mut kit: LinKit, made: ForestMade, r: DmlResiduals, x
     var yp = F32Ptr(unsafe_from_address=mx_address(kit, r.y, rooms))
     var tp = F32Ptr(unsafe_from_address=mx_address(kit, r.t, rooms))
     var wp = F32Ptr(unsafe_from_address=mx_address(kit, weights if weights >= 0 else cx_ones(kit, kit.r(x), 1), rooms))
-    var at = _TreesAt(Int(made.offsets.unsafe_ptr()), Int(made.feature.unsafe_ptr()), Int(made.threshold.unsafe_ptr()), Int(made.left.unsafe_ptr()))
+    var at = _TreesAt(Int(made.offsets.unsafe_ptr()), Int(made.feature.unsafe_ptr()), Int(made.threshold.unsafe_ptr()), Int(made.left.unsafe_ptr()),
+                      False)
     comptime if DEVICE:
         at.up(trees + 1, nodes)
     var op = I32Ptr(unsafe_from_address=at.offsets)
@@ -676,7 +680,7 @@ def cfk_node_kernel(x: F32Ptr, offsets: I32Ptr, feature: I32Ptr, threshold: F32P
         dst.unsafe_store(u, cf_node_cell(u, Int(trees), x, Int(cols), offsets, feature, threshold, left))
 
 
-def forest_nodes[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: Int, threshold: Int, left: Int, nodes: Int, trees: Int,
+def forest_nodes[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: Int, threshold: Int, there: Bool, left: Int, nodes: Int, trees: Int,
                                mut held: List[Planar]) raises -> Int:
     """(rows of x, trees): the leaf each row reaches in each tree, numbered as the moments' rows. The arrays as in `forest_effects`."""
     var rows = kit.r(x)
@@ -684,7 +688,7 @@ def forest_nodes[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: I
     var total = rows * trees
     var rooms = LentAnswers(True)
     var xp = F32Ptr(unsafe_from_address=mx_address(kit, x, rooms))
-    var at = _TreesAt(offsets, feature, threshold, left)
+    var at = _TreesAt(offsets, feature, threshold, left, there)
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         at.up(trees + 1, nodes)
@@ -713,18 +717,18 @@ def forest_nodes[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: I
     return mx_lend(kit, held[len(held) - 1]).re
 
 
-def forest_effects[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: Int, threshold: Int, left: Int, nodes: Int, trees: Int,
+def forest_effects[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: Int, threshold: Int, there: Bool, left: Int, nodes: Int, trees: Int,
                                  moments: Int, d: Int, bag: Int, level: Bool, error: Bool, each: Bool, mut held: List[Planar]) raises -> Int:
     """`each`: (rows of x, d), every treatment's effect at each row. Else (rows of x, 2): the effect of a unit of every treatment together and
     its standard error (0 where `error` does not ask for it). offsets, feature, threshold and left: the host addresses of a fitted forest's
-    arrays; moments (nodes, cf_width(d)), a matrix of the kit."""
+    arrays, but threshold's on the device where it is `there`; moments (nodes, cf_width(d)), a matrix of the kit."""
     var rows = kit.r(x)
     var cols = kit.c(x)
     var width = d if each else 2
     var rooms = LentAnswers(True)
     var xp = F32Ptr(unsafe_from_address=mx_address(kit, x, rooms))
     var mp = F32Ptr(unsafe_from_address=mx_address(kit, moments, rooms))
-    var at = _TreesAt(offsets, feature, threshold, left)
+    var at = _TreesAt(offsets, feature, threshold, left, there)
     comptime if DEVICE:
         at.up(trees + 1, nodes)
     var op = I32Ptr(unsafe_from_address=at.offsets)

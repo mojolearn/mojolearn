@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -904,3 +904,3 @@
+     var across = s.p.sub(step, s.p.matmul(p, seen))
+-    var moved = s.p.add(s.p.matmul(p, spun), s.p.matmul(across, inverse))
++    var moved = s.p.matmul(p, spun)  # SABOTAGE w1419-rule-projection-still: a projection does not follow its slice out of its own columns
+     return s.p.add(p, moved)

@@ -19,6 +19,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_NE, rule_mark
 from autograd.function_rule_state import STATED_NO_RULE, RuleStatement, stated_beside, stated_checked, stated_close, stated_open, stated_reads_all
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SchemaValue
 from core.native_json_value import JsonDoc, json_member, json_write
+from differentiate.propagate_grid import pg_sparse_grid
 from optimize.rule_arguments import rule_opened, rule_program_of
 from optimize.rule_program_at import ProgramAt
 
@@ -44,11 +45,16 @@ def _program(call: RuleCall) raises -> String:
 # ================================================================================================ propagate
 
 
-def propagate_points(call: RuleCall) -> Int:
+def propagate_points(call: RuleCall) raises -> Int:
     """The points of a call that is not linear; 0 of one that is."""
     var method = call.text("method", "linear")
     if method == "unscented":
         return 2 * call.in_shapes[call.array("mean")].count() + 1
+    if method == "pce" and call.text("grid", "tensor") == "smolyak":
+        # (lane w1419) the points of a sparse grid are counted where they meet: the grid itself says how many. Once per binding
+        var grid = pg_sparse_grid(call.in_shapes[call.array("mean")].count(), max(call.whole("order", _ORDER), 1),
+                                  String("mojolearn.differentiate.propagate"))
+        return len(grid.w)
     if method == "pce":
         var points = 1
         for _ in range(call.in_shapes[call.array("mean")].count()):  # small-loop(the uncertain inputs)

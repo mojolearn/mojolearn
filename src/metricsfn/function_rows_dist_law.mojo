@@ -4,7 +4,7 @@
 """The function route row of the distribution objects (core/function_route.mojo THE ROUTE ROWS), a rows file of its own since lane
 w822 (2026-12-24):
 
-  mojolearn.stats.objects.v1          core/dist_law_entry.mojo (lane w805): the distribution objects (Normal, Mixture,
+  mojolearn.stats.objects.v2          core/dist_law_entry.mojo (lane w805): the distribution objects (Normal, Mixture,
                                       truncate, rv_histogram ..), the companion at address 7 (core/dist_law_host.mojo,
                                       core/dist_law_device.mojo)
 
@@ -17,7 +17,7 @@ from core.dist_law_host import dist_law_host_v1
 from core.dist_law_device import dist_law_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_DIST_LAW_ROUTE_TABLES = "mojolearn.stats.objects.v1"
+comptime FN_DIST_LAW_ROUTE_TABLES = "mojolearn.stats.objects.v2"
 
 #: the compute entry's address slot of the request (THE REQUEST of core/dist_law_entry.mojo)
 comptime _LAW_COMPUTE_SLOT = 7

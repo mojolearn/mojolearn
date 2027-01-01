@@ -162,8 +162,9 @@ comptime BC_CURVE_BACK = 67
 comptime BC_SLOPES = 68
 comptime BC_LOGIT_BACK = 69
 comptime BC_STATE_BACK = 70
-comptime BC_LAW = 71         # (bandits/thompson_cells.mojo, this and the next)
-comptime BC_CHANCE = 72
+comptime BC_BETA_BACK = 71
+comptime BC_LAW = 72         # (bandits/thompson_cells.mojo, this and the next)
+comptime BC_CHANCE = 73
 
 # ---- the forms of BC_GAIN and BC_ADVISE (a launch's KIND): what a round adds
 comptime GF_SHARE = 0        # eta r / p

@@ -26,8 +26,8 @@
       "extra_args": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 155}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 11}, "rank_pack": {"int": 11}, "extents_pack": {"int": 104}, "doc": "Numbers for the inputs of fcn, fjacb and fjacd after beta and x, in their order."},
       "grad_beta": {"role": "parameters", "device_read": ["F32"], "dtype_pack": {"int": 156}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "doc": "The number's gradient in the fitted beta, (p,)."},
       "grad_delta": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 157}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 13}, "rank_pack": {"int": 13}, "extents_pack": {"int": 120}, "doc": "Its gradient in the fitted delta, of x's shape; None is 0."},
-      "data": {"role": "data", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 14}, "extents_pack": {"int": 128}, "dtype_pack": {"int": 158}, "dtype_text": "TypeError: mojolearn.odr.{fn}: data has dtype {dtype_name}; it is an odr.Data or odr.RealData, or the uint32 array one holds", "doc": "The data: a Data or a RealData, or the uint32 array it holds."},
-      "model": {"role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 15}, "extents_pack": {"int": 136}, "dtype_pack": {"int": 159}, "dtype_text": "TypeError: mojolearn.odr.{fn}: model has dtype {dtype_name}; it is an odr.Model, or the uint32 array one holds", "doc": "The model: a Model, a ready one, or the uint32 array it holds."}
+      "data": {"role": "data", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 14}, "extents_pack": {"int": 128}, "dtype_pack": {"int": 158}, "dtype_text": "TypeError: mojolearn.odr.{fn}: data has dtype {dtype_name}; it is an odr.Data or odr.RealData, or the uint32 array one holds", "doc": "The data: a Data or a RealData, or the uint32 array it holds, which lies in host memory and is read on the host."},
+      "model": {"role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 15}, "extents_pack": {"int": 136}, "dtype_pack": {"int": 159}, "dtype_text": "TypeError: mojolearn.odr.{fn}: model has dtype {dtype_name}; it is an odr.Model, or the uint32 array one holds", "doc": "The model: a Model, a ready one, or the uint32 array it holds, which is read on the host: it says which program a call runs."}
     },
     "params": {
       "fcn": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"160": 0}}, {"accept": "estimator", "words": {"160": "handle"}}], "kind_texts": ["TypeError: mojolearn.odr: fcn must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of the caller's language is never called during the fit", "TypeError: mojolearn.odr: fcn must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of the caller's language is never called during the fit", "TypeError: mojolearn.odr: fcn must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of the caller's language is never called during the fit", "TypeError: mojolearn.odr: fcn must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of the caller's language is never called during the fit", ""], "stage": "construct", "value": "estimator|None", "doc": "The model f(beta, x): a UserObjective whose program takes the parameters, p numbers in one input or in several, then x, then extra_args' numbers. Its x is either all the observations, (n,) or (m, n), and it answers (n,) or (q, n), as SciPy's function does; or one observation, m numbers, and it answers q."},
@@ -115,7 +115,7 @@
       ],
       "params": ["meta", "device"],
       "outputs": [
-        {"name": "data", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The data as one array."},
+        {"name": "data", "kind": "data", "entry": true, "host_record": true, "dtype": "U32", "shape": "[...]", "doc": "The data as one array."},
         {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "x."},
         {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "y."}
       ],
@@ -154,7 +154,7 @@
         {"name": "implicit", "type": "truthy", "default": false, "pack": {"int": 170}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the model is implicit, f(beta, x + delta) = 0; its data then have the count of equations for y."},
         "meta", "device"],
       "outputs": [
-        {"name": "model", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The model as one array."}
+        {"name": "model", "kind": "data", "entry": true, "host_record": true, "dtype": "U32", "shape": "[...]", "doc": "The model as one array."}
       ],
       "conformance": {"refusal": {"param": "estimate", "kind": "str", "value": "guess", "text": "NotImplementedError: mojolearn.odr.Model: estimate must be None: a function of the caller's is never called; give beta0"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/odr_w1239.json capture, save and pass one."}
     },

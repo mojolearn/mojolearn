@@ -1164,6 +1164,97 @@ def test_default_function_case_synthesized_from_the_schema():
     assert {"of": "z", "dtype": "F64", "shape": [6], "finite": True} in [_checks(x) for x in call["expect"]]
 
 
+def _record_defaults(calls, verify_none=None, **verify):
+    """The default-settings cases of m.make, which answers a record, and m.use, which takes one, beside one verify test."""
+    manifest = {"estimators": [], "functions": [
+        {"path": "m.make", "devices": ["cpu"], "params": [{"name": "n", "value": "int", "default": None, "required": True},
+                                                          {"name": "seed", "value": "int", "default": 0}],
+         "arrays": [], "outputs": [{"name": "record", "kind": "data", "dtype": "F64", "shape": "[...]", "rank": "any"}]},
+        {"path": "m.use", "devices": ["cpu"], "params": [{"name": "best", "value": "float|None", "default": None},
+                                                         {"name": "flag", "value": "bool", "default": False}],
+         "arrays": [{"name": "record", "dtypes": ["F64"], "shape": "[...]", "optional": False},
+                    {"name": "x", "role": "x", "dtypes": ["F32"], "shape": "[n]", "rank": 1, "optional": False}],
+         "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[n]", "rank": 1}]}]}
+    functions = {"functions": [{"function": "m.make", "cases": []},
+                               dict({"function": "m.use", "cases": []}, **({"verify_none": verify_none} if verify_none else {}))]}
+    member = {"estimators": [], "fixtures": {}, "verify_lanes": [{"name": "identity.t", "verify": dict({"calls": calls}, **verify)}]}
+    listed = {"functions": {}, "methods": {}}
+    records = {r["name"]: r for r in cc.default_records(manifest, member, functions, [], {}, listed)}
+    return records, copy.deepcopy(cc.DEFAULT_REPORT)
+
+
+MAKE_RECORD = {"function": "m.make", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "seed", "kind": "int", "integer": 5}],
+               "as": "$r"}
+
+
+def _use_record(*values, **more):
+    return dict({"function": "m.use", "digest": True, "values": list(values), "arrays": [
+        {"key": "record", "ref": "$r", "field": "record"}, {"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]}, **more)
+
+
+BEST = {"key": "best", "kind": "float", "number": 0.25}
+
+
+def test_a_function_of_a_record_takes_it_from_the_function_that_makes_it_in_a_verify_test():
+    # lane w1417: bayesopt's model, a bandit's record: numbers made up in its place were refused, and tested nothing
+    between = {"function": "m.make", "values": [{"key": "n", "kind": "int", "integer": 9}], "as": "$other"}
+    records, report = _record_defaults([MAKE_RECORD, between, _use_record(BEST, {"key": "flag", "kind": "bool", "integer": 0},
+                                                                         **{"as": "$y", "also": {"$z": "field:y"}})])
+    assert report["problems"] == []
+    make, use = records["fn__m__use"]["calls"]  # (the call between makes nothing that it reads)
+    assert [(v["key"], v["integer"]) for v in make["values"]] == [("n", 3), ("seed", 5)]  # (the record as the test makes it)
+    assert use["arrays"][0]["ref"] == make["as"] + ".record" and use["arrays"][1]["data"] == [1.0, 2.0]
+    # every test gives best, whose default is None: no test says that a call without it is served; flag is at its default
+    assert [v["key"] for v in use["values"]] == ["best"]
+    assert {"of": "y", "dtype": "F32", "shape": [2], "finite": True} in [_checks(x) for x in use["expect"]]
+    assert report["ops"]["functions"]["m.use"] == ("case", cc.TEST_CALLS_SOURCE)
+    # (a function that takes no array is still made from the schema's own kinds)
+    assert [v["key"] for v in records["fn__m__make"]["calls"][0]["values"]] == ["n"]
+
+
+def test_a_record_that_no_test_hands_over_at_the_defaults_is_listed_and_never_made_up():
+    setting = {"key": "flag", "kind": "bool", "integer": 1}
+    refused = _use_record(BEST, refusal="no such record")
+    for calls in ([MAKE_RECORD, _use_record(BEST, setting)], [MAKE_RECORD, _use_record(BEST, setting), refused]):
+        records, report = _record_defaults(calls)
+        assert "fn__m__use" not in records and report["problems"] == []
+        kind, why, word = report["ops"]["functions"]["m.use"]
+        assert (kind, word) == ("listed", "state") and "m.use's record is what another function answers" in why
+    # no test calls it at all: the schema's own sentence says that a record is made first
+    records, report = _record_defaults([MAKE_RECORD], "Its tests stand in t.json, where a record is made first.")
+    assert "fn__m__use" not in records and report["ops"]["functions"]["m.use"][0] == "listed"
+    # a test that ends in the refusal of the call, and one whose record a file holds
+    for more in ({"expect_refusal": "no such record"}, {"peer": {"listens": True}}):
+        records, _ = _record_defaults([MAKE_RECORD, _use_record(BEST)], "A record is made first.", **more)
+        assert "fn__m__use" not in records
+
+
+def test_arrays_whose_tests_all_change_a_setting_are_not_made_up():
+    given = {"key": "record", "dtype": "F64", "shape": [2], "data": [0.5, 0.5]}
+    call = _use_record({"key": "flag", "kind": "bool", "integer": 1})
+    call["arrays"] = [given] + call["arrays"][1:]
+    records, report = _record_defaults([call])
+    assert "fn__m__use" not in records and report["problems"] == []
+    assert report["ops"]["functions"]["m.use"][2] == "verify run"
+    # the same call at the defaults is the function's case, its None spelled as a case spells it
+    call["values"] = [{"key": "best", "kind": "none"}]
+    records, _ = _record_defaults([call])
+    (use,) = records["fn__m__use"]["calls"]
+    assert use["values"] == [] and use["arrays"][0]["data"] == [0.5, 0.5]
+
+
+def test_a_listed_example_states_a_function_s_call_and_an_optional_value_of_it():
+    # (fem.tabulate's cell_type: its schema calls it optional, and points alone name no cell)
+    listed = {"functions": {"m.reads": "reads a file"}, "methods": {}, "examples": {"m.f": {"values": {
+        "k": {"kind": "int", "integer": 1}, "flag": {"kind": "bool", "integer": 1},
+        "x": {"dtype": "F32", "shape": [1, 2], "data": [0.25, 0.25]}}}}}
+    records, report = _defaults(listed)
+    assert report["problems"] == [], report["problems"]
+    (call,) = records["fn__m__f"]["calls"]
+    assert [(v["key"], v["integer"]) for v in call["values"]] == [("flag", 1), ("k", 1)]
+    assert call["arrays"][0]["data"] == [0.25, 0.25]
+
+
 def test_default_method_cases_from_the_estimator_record():
     records, report = _defaults()
     fit = records["m__reg__fit"]

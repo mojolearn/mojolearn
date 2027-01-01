@@ -29,9 +29,11 @@ leaves its word 0.
   15  X                                                     the rows that say each tree's leaves
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
-host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes.
+host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes. A forest's thresholds are read where they lie; its
+offsets, features and first children are checked on the host, where a walk's end is known by them (operation 14: a counted copy each).
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import isfinite
+from core.device_lent import lent_home_counted
 from core.fn_entry_kit import FN_F32, FN_I32, fn_lent
 from core.lent_call import LentCall, lent_inputs
 from core.member_families import MEMBER_FAMILY_CAUSAL
@@ -755,7 +757,9 @@ def _trees_given(a: MxIntPtr, who: String) raises -> Int:
 
 
 def _wholes_home(a: MxIntPtr, mut kit: LinKit, which: Int, name: String, who: String) raises -> List[Int32]:
-    """Array `which`, whole numbers that came as float32, home."""
+    """Array `which`, whole numbers that came as float32, home: counted where it lies on the device."""
+    if _lies(a, which):
+        lent_home_counted()
     var home = dm_words(kit, _numbers(a, kit, which, -1, name, who))
     var made = List[Int32](capacity=len(home))
     for i in range(len(home)):  # small-loop(a number a node, which the walk's check reads on the host)
@@ -773,15 +777,14 @@ def _forest_apply[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut held: List[Pla
         raise cx_refused(who, String(kit.r(x)) + " rows in " + String(trees) + " trees pass 2^31 numbers: ask fewer rows at once")
     var offsets = _wholes_home(a, kit, 1, String("offsets"), who)
     var feature = _wholes_home(a, kit, 2, String("feature"), who)
-    var threshold = dm_words(kit, _column(a, kit, 3, -1, String("threshold"), who))
+    _ = _column(a, kit, 3, -1, String("threshold"), who)  # (its refusals; the walk reads it where it lies)
     var left = _wholes_home(a, kit, 4, String("left"), who)
     var nodes = len(feature)
     _sound_nodes(Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()), Int(left.unsafe_ptr()), trees, nodes, kit.c(x), who)
-    var made = forest_nodes[DEVICE](kit, x, Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()), Int(threshold.unsafe_ptr()),
-                                    Int(left.unsafe_ptr()), nodes, trees, held)
+    var made = forest_nodes[DEVICE](kit, x, Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()),
+                                    a[unsafe_offset=LINALG_FN_IN0 + 3], _lies(a, 3), Int(left.unsafe_ptr()), nodes, trees, held)
     _ = len(offsets)  # read through their addresses by the run above
     _ = len(feature)
-    _ = len(threshold)
     _ = len(left)
     cx_field(a, kit, String("leaves"), [kit.r(x), trees], made)
 
@@ -809,8 +812,8 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
         raise cx_refused(who, "an interval needs a forest fitted with inference = True, in bags of subforest_size trees")
     var move = f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0]
     var at = LINALG_FN_IN0
-    var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3], a[unsafe_offset=at + 4],
-                                      nodes, trees, moments, treatments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, part == _MARGINAL, held)
+    var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3],
+                                      _lies(a, 3), a[unsafe_offset=at + 4], nodes, trees, moments, treatments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, part == _MARGINAL, held)
     if part == _MARGINAL:
         cx_field(a, kit, String("effect"), _marginal_shape(q, kit.r(x), treatments, who), made)
         return

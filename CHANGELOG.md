@@ -4,6 +4,27 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Gradients through more fits
+
+- **`tensor.parafac2` carries gradients.** In a recording `mojolearn.ops` Session its weights, factors and projections have gradients
+  in the slices, by the implicit function theorem at the fit: where the sweeps have come to rest at factors that the slices determine,
+  for at most 64 numbers in the three factors together. A fit the slices do not determine is refused in words.
+- **The micro-clusters of a stream carry gradients.** In a recording Session what `streaming.micro_clusters` answers of a `CluStream` or a
+  `DenStream` (centers, weights, radii) has gradients in the model, and `streaming.cluster_many` carries them on to the rows it was given
+  and to the model before them, with the micro-cluster each row goes to held. The new `streaming.cluster_many_vjp` is that backward step
+  by itself. The radius 0 of rows at one point has no slope and is refused in words.
+- **`BernoulliTS`' scores carry gradients to its record.** `bandits.arm_scores_vjp(wrt='state')`, and so `arm_scores` in a recording
+  Session, answers the gradient of the Beta draws in the sums of the rewards: that of the attempt the stream accepted. Between two sums at
+  which another attempt is accepted the draw moves with the sum, and there it steps. (It was refused.)
+- **`integrate.forward_sensitivity(wrt='t0')`** answers the derivative of the solution in the time it starts at, integrated beside the
+  solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too.
+
+### Uncertainty in many inputs
+
+- **`differentiate.propagate(method='pce', grid='smolyak')`** evaluates the program on Smolyak's sparse grid in the place of all
+  `(order + 1)^n` points of the tensor grid: exact for the same polynomials, 221 points for 59049 at ten inputs and order 2. The grid is the
+  one `mojolearn.pce` joins for `generate_quadrature(sparse=True)`; gradients in a recording Session pass as on the tensor grid.
+
 ### Second derivatives through the library's functions
 
 - **`Session.hvp` passes through a function of the library.** The Hessian's product of a loss whose graph calls, for example,

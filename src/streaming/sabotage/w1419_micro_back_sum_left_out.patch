@@ -1,0 +1,7 @@
+--- a/streaming/micro_back_cells.mojo
++++ b/streaming/micro_back_cells.mojo
+@@ -158,3 +158,3 @@
+                 var turned = dmul(twice, off)
+-                to_x[unsafe_offset=f] = dadd(dmul(part, in_c), turned)
++                to_x[unsafe_offset=f] = dmul(part, in_c)  # SABOTAGE w1419-micro-back-sum-left-out: a row taken in has no gradient from the sum of squared distances
+                 own[unsafe_offset=MU_HEAD + f] = dsub(dmul(kept, in_c), turned)

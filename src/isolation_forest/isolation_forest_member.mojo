@@ -706,8 +706,8 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if call[].weights.rows > 0:
         _weighted_fit(slot, call)
         return
-    slot[].weights = List[Float32]()
     _fit_rows(slot, call)
+    slot[].weights = List[Float32]()  # (behind the fit: a refused one keeps the last forest, and the weights that drew it)
 
 
 # ---- SAMPLE WEIGHTS (lane w1373): scikit-learn 1.9.1 draws each tree's max_samples_ rows with them, a row's chance its

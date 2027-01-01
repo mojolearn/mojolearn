@@ -1,7 +1,7 @@
 diff --git a/decomposition/sparse_lu_plan.mojo b/decomposition/sparse_lu_plan.mojo
 --- a/decomposition/sparse_lu_plan.mojo
 +++ b/decomposition/sparse_lu_plan.mojo
-@@ -465,11 +465,11 @@
+@@ -461,10 +461,10 @@
          return plan^
      # 2 and 3. the fronts, their rows and levels
      var f = _Fronts(a, tree, relax)
@@ -13,5 +13,4 @@ diff --git a/decomposition/sparse_lu_plan.mojo b/decomposition/sparse_lu_plan.mo
 +        if other.whole():  # nor the cost
              swap(tree, other_tree)
              swap(f, other)
-             plan.order = PERMC_SHALLOW | (spec & PERMC_SYMMETRIC)
      plan.tree_levels = tree.levels
