@@ -60,6 +60,7 @@ from core.io.io_core import member_handoff_input, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.member_csr_x import member_csr_mark, member_laid_view
 from core.member_notices import member_notices_take  # `member_set_refused_notices`
+from core.session_room import session_room  # `_together_rooms`
 from core.step_words import StepWords
 # lane w1426: the worker members of a kind fitted by one operation (`_member_set_together`)
 from core.abi.abi_members import (
@@ -1154,7 +1155,43 @@ def _together_views(run: _RunAt, u: Int, mut call: MemberCall, by_index: Bool):
     call.weights_pin = run[].weights_pin_tokens[u] if run[].weights[u] != 0 else 0
 
 
-def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
+def _together_rooms(run: _RunAt, places: List[Int]) -> List[List[Int]]:
+    """The members `places` in the requests they are asked in: one, or, where they draw rows of an X in a slot, whose block a draw
+    `_together_fit` gathers on the device and keeps to the end of its request, runs of as many draws as the device's free memory
+    holds the blocks of (core/session_room.mojo). A draw's members stay in one run. Members are independent, so no answer depends on
+    the cut. A few compares a member, and for members that draw one look at the room a set. Never raises."""
+    var draws = List[Int]()  # the draws in the order they appear: address, count
+    var of = List[Int](length=len(places), fill=-1)
+    var words = 0
+    for k in range(len(places)):  # driver-loop: over the members (which draw each has)
+        var u = run[].parallel[places[k]]
+        if run[].own_x[u] != 0 or run[].picks[4 * u + 1] <= 0 or run[].x >= 0:
+            continue
+        for b in range(len(draws) // 2):  # driver-loop: over the draws so far (a set's folds)
+            if draws[2 * b] == run[].picks[4 * u] and draws[2 * b + 1] == run[].picks[4 * u + 1]:
+                of[k] = b
+                break
+        if of[k] < 0:
+            of[k] = len(draws) // 2
+            draws.append(run[].picks[4 * u])
+            draws.append(run[].picks[4 * u + 1])
+            words = max(words, run[].picks[4 * u + 1] * run[].cols)
+    var count = max(len(draws) // 2, 1)
+    var at_once = count
+    if count > 1:
+        try:
+            at_once = max(session_room(count, 4 * words), 1)
+        except:
+            at_once = count  # (a device that says nothing: a block it cannot hold sends its draw to the lone fits)
+    var runs = List[List[Int]]()
+    for _ in range((count + at_once - 1) // at_once):  # small-loop(the requests)
+        runs.append(List[Int]())
+    for k in range(len(places)):  # driver-loop: over the members (which request each is in)
+        runs[max(of[k], 0) // at_once].append(places[k])
+    return runs^
+
+
+def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]) -> Bool:
     """One run of like worker members (`places`: their places in `parallel`) asked of their family together. The first
     member's kind is asked once, with a state (MEMBER_READS_MEMBERS, and whether it reads a row index); a kind that does
     not answer is left to the lone fits, as is a member whose rows it would have gathered. A FITTED member's state is
@@ -1163,7 +1200,7 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
     its place there and its unfitted state (`MemberSetRun.fresh`), which `_member_set_unit` fits. Never raises.
     NO STATE IS MADE FOR THE QUESTION: the first member's own is asked, and is then named in the request or left to that
     member's lone fit. So a kind that does not answer costs its set one capability question a run of like members and
-    nothing else. Every state is made once, whoever fits it; ONE member call for the fits."""
+    nothing else. Every state is made once, whoever fits it; ONE member call for the fits. Answers whether the kind does."""
     var run = _RunAt(unsafe_from_address=address)
     var started = perf_counter_ns()
     var lead = run[].parallel[places[0]]
@@ -1180,7 +1217,7 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
         run[].fresh = List[Int](length=len(run[].plans), fill=0)
     run[].fresh[lead] = asked.state  # (0 where it was refused: its lone fit makes one, and says why not)
     if not answers:
-        return
+        return False
     var calls = List[MemberCall](capacity=len(places))
     var units = List[Int](capacity=len(places))
     var spots = List[Int](capacity=len(places))  # each member's place in `parallel`
@@ -1281,6 +1318,7 @@ def _together_fit(address: Int, places: List[Int], mut taken: List[Bool]):
     _ = len(status)
     _ = len(errors)
     _ = len(blocks)  # (and the drawn blocks, read by the members' fits; freed here)
+    return True
 
 
 def _member_set_together(address: Int):
@@ -1307,7 +1345,11 @@ def _member_set_together(address: Int):
                 tried[j] = True
                 places.append(j)
         if len(places) > 1:
-            _together_fit(address, places, taken)
+            var runs = _together_rooms(run, places)
+            for r in range(len(runs)):  # driver-loop: over the requests (one, where the device holds every draw's block)
+                # (a run of one member is its lone fit's; a kind that does not answer is asked once)
+                if len(runs[r]) > 1 and not _together_fit(address, runs[r], taken):
+                    break
     var rest = List[Int](capacity=count)
     for i in range(count):  # driver-loop: over the worker members (the ones still to fit alone)
         if not taken[i]:

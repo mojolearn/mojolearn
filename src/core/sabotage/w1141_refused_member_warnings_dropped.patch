@@ -1,7 +1,7 @@
 diff --git a/core/member_set_run.mojo b/core/member_set_run.mojo
 --- a/core/member_set_run.mojo
 +++ b/core/member_set_run.mojo
-@@ -1696,7 +1696,7 @@
+@@ -1738,7 +1738,7 @@
      var first = member_set_first_failure(run)
      if first >= 0:
          var words = run.errors[first].copy()

@@ -1,7 +1,7 @@
 diff --git a/core/member_set_run.mojo b/core/member_set_run.mojo
 --- a/core/member_set_run.mojo
 +++ b/core/member_set_run.mojo
-@@ -855,5 +855,5 @@
+@@ -856,5 +856,5 @@
          call.y = MemberMatrix(run[].targets[u], rows, run[].y_cols, run[].target_dtype[u])
      if run[].weights[u] < 0:
 -        call.weights = _slot_view(run[].weights[u], own_rows, 1, MEMBER_F32)
