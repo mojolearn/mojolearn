@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -174,3 +174,3 @@
+     var lines = tn_permuted(kit, t, blocks, order, middle, r0 * r0)
+-    var one = kit.eye(r0, r0)
++    var one = kit.constant(Float32(1.0), r0, r0)  # SABOTAGE w1362-trace-is-sum: every pair of ends counts
+     var ends = kit.reshape(one, r0 * r0, 1)

@@ -44,6 +44,7 @@ THE TABLE: what None means, per caller group
                         linalg.interpolative's sketches and starts with rng=None
                         (interpolative/interpolative_fn_entry.mojo `_seed`),
                         dmd's compression and range sketch with seed=None (dmd/dmd_fn_entry.mojo `_seed`),
+                        tensor's random factors, starts and drawn rows with random_state=None (tensordec/tensordec_fn_entry.mojo `_seed`),
                         RandomStream(seed=None) and
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per

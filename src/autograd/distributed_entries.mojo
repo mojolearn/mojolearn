@@ -16,6 +16,7 @@ from autograd.distributed_checkpoint import (
 )
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_io import HostArray
+from autograd.program_output_copy import program_outputs_copy
 from autograd.program_states import program_carried, program_read_checked
 from autograd.rankn import ShapeN
 from autograd.cast_ops import upload_cast, upload_cast_i32
@@ -106,14 +107,17 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
                 found = True
         if not found:
             raise Error("distributed program: trainable handle is not a captured parameter")
+    var into = List[FP](capacity=len(p.params))
     for j in range(len(p.params)):  # driver-loop: copy canonical source parameter bytes
         if len(parameters) == 0:
             trainable[j] = not s[].is_integer(p.params[j])
         if trainable[j] and s[].is_integer(p.params[j]):
             raise Error("distributed program: integer parameters cannot be trainable")
         var data = List[Float32](length=p.param_shapes[j].count(), fill=Float32(0))
-        s[].download(p.params[j], FP(unsafe_from_address=Int(data.unsafe_ptr())))
+        into.append(FP(unsafe_from_address=Int(data.unsafe_ptr())))  # (a moved list keeps its storage)
         values.append(data^)
+    s[].download_all(p.params, into)  # one wait
+    _ = len(values)
     s[].refuse_sparse_program(p, s[]._opt_index(opt), trainable, "distribute")
     if seed_int < 0:
         raise Error("distributed program: seed must be a nonnegative signed 64-bit integer")
@@ -127,6 +131,9 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
     var clock = -1
     var slots = optimizer_slots(o.cfg)
     var scalar_at = 7 + Int(ck.ext_ints[8])
+    var dsts = List[FP]()
+    var srcs = List[FP]()
+    var counts = List[Int]()
     for j in range(len(p.params)):  # driver-loop: source optimizer migration
         if not trainable[j]:
             continue
@@ -141,12 +148,17 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
         var n = p.param_shapes[j].count()
         var off = ck.offsets[j]
         if slots[0]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off), st.s1, n)
+            dsts.append(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off))
+            srcs.append(st.s1)
+            counts.append(n)
         if slots[1]:
-            s[].ex.download(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off), st.s2, n)
+            dsts.append(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off))
+            srcs.append(st.s2)
+            counts.append(n)
         ck.ext_floats[scalar_at + 3 * j] = st.pw1
         ck.ext_floats[scalar_at + 3 * j + 1] = st.pw2
         ck.ext_floats[scalar_at + 3 * j + 2] = st.mu_prod
+    program_outputs_copy[E, E.IS_DEVICE](s[].ex, dsts, srcs, counts)  # every moment, one wait
     ck.t = max(0, clock)
     ck.ext_ints[2] = Int64(o.epoch)
     ck.ext_ints[3] = Int64(ck.t)

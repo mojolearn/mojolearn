@@ -2067,10 +2067,14 @@ comptime _NP = MutPointer[Float32, MutAnyOrigin]
 
 
 def _run_attn_on(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts: List[Int], ints: List[Int],
-                 y_out: FP, mut pre: AttnPrefill, forward_only: Bool, norm1_ready: Bool = False,
+                 x: DeviceBuffer[DType.float32], y: DeviceBuffer[DType.float32], mut pre: AttnPrefill,
+                 forward_only: Bool, norm1_ready: Bool = False,
                  next_sumsq: Int = 0, next_out: Int = 0, next_w: Int = 0, next_eps: Float32 = 0.0,
                  write_word: Bool = True) raises:
-    """One run of the attention step. Lane r1 (ATTN_STEP_NEXT_NORM, L > 1
+    """One run of the attention step from `x` to `y` (`counts[0]` floats each
+    on the executor's context; the same buffer may be both: x is copied into
+    the resident input before anything writes y; `bufs[0]` is not read).
+    Lane r1 (ATTN_STEP_NEXT_NORM, L > 1
     stages only): `norm1_ready` when the previous layer's run wrote this
     run's norm1 into `pre` (`pre.ahead`; honoured only when `prepare` kept
     those stages), and `next_*` (device addresses, 0: none) the next layer's
@@ -2084,8 +2088,6 @@ def _run_attn_on(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], c
     var e = attn_step_entry(ex, sc, bufs, counts, ints)
     ref blk = sc.attn[e]
     var n = b * l * dm
-    var x = _view(ex, bufs[0], n)
-    var y = _view(ex, y_out, n)
     var trace = IdentityTrace.disabled()
     var pos0 = blk.kv.s
     if l == 1:
@@ -2157,12 +2159,16 @@ def _run_attn(mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], coun
         var e = attn_step_entry(ex, sc, bufs, counts, ints)
         var kept = AttnPrefill()
         swap(kept, sc.attn[e].kept)
-        _run_attn_on(ex, sc, bufs, counts, ints, y_out, kept, True)
+        var xk = _view(ex, bufs[0], counts[0])
+        var yk = _view(ex, y_out, counts[0])
+        _run_attn_on(ex, sc, bufs, counts, ints, xk, yk, kept, True)
         swap(kept, sc.attn[e].kept)
         _ = kept^
         return
     var pre = AttnPrefill()
-    _run_attn_on(ex, sc, bufs, counts, ints, y_out, pre, False)
+    var x = _view(ex, bufs[0], counts[0])
+    var y = _view(ex, y_out, counts[0])
+    _run_attn_on(ex, sc, bufs, counts, ints, x, y, pre, False)
     if pre.stages:
         # lane x45c: the run's own L-shaped stages parked, no wait
         sc.make_room(ex.ctx)
@@ -2218,7 +2224,29 @@ def attn_step_run_kept(
     if len(bufs) != 4 or len(counts) != 4:
         raise Error("ops: attention_step takes four tensors (x, weights, kv, words)")
     try:
-        _run_attn_on(ex, sc, bufs, counts, ints, y_out, pre, forward_only, write_word=write_word)
+        var x = _view(ex, bufs[0], counts[0])
+        var y = _view(ex, y_out, counts[0])
+        _run_attn_on(ex, sc, bufs, counts, ints, x, y, pre, forward_only, write_word=write_word)
+    except err:
+        pre.clear()
+        for k in range(1, len(bufs)):  # small-loop(bufs: the op's four operands): entry eviction, no data
+            sc.forget(Int(bufs[k]))
+        raise err
+
+
+def attn_step_run_kept_device(
+    mut ex: DeviceExec, mut sc: BlockStepScratch, bufs: List[FP], counts: List[Int], ints: List[Int],
+    x: DeviceBuffer[DType.float32], mut pre: AttnPrefill, forward_only: Bool,
+) raises:
+    """`attn_step_run_kept` in place on the caller's own device buffer `x` (at least `counts[0]` floats on the
+    executor's context): the CausalLM stack's layers, whose x went through the session's resident x and y and back,
+    two more device copies a layer a token. `bufs[0]` names no storage this run reads. Same body, same eviction on a
+    failed run."""
+    _check_ints(OPS_ATTN_STEP, ints)
+    if len(bufs) != 4 or len(counts) != 4:
+        raise Error("ops: attention_step takes four tensors (x, weights, kv, words)")
+    try:
+        _run_attn_on(ex, sc, bufs, counts, ints, x, x, pre, forward_only)
     except err:
         pre.clear()
         for k in range(1, len(bufs)):  # small-loop(bufs: the op's four operands): entry eviction, no data
@@ -2488,7 +2516,9 @@ def attn_step_train_run(
                     n_eps = sc.attn[ne].w.eps
                     ne_s = sc.attn[ne].s_addr
                     ne_q = sc.attn[ne].q_addr
-        _run_attn_on(ex, sc, bufs, counts, ints, y_out, pre, False, consume, n_sumsq, n_out, n_w, n_eps)
+        var x = _view(ex, bufs[0], counts[0])
+        var y = _view(ex, y_out, counts[0])
+        _run_attn_on(ex, sc, bufs, counts, ints, x, y, pre, False, consume, n_sumsq, n_out, n_w, n_eps)
         e = attn_step_entry(ex, sc, bufs, counts, ints)
         swap(pre, sc.attn[e].kept)
         sc.attn[e].train_l = l

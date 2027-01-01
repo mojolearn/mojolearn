@@ -104,7 +104,7 @@ from autograd.model import (
 )
 from autograd.model_blocks import (
     LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_MULTIPLY, LAYER_EMBEDDING, LAYER_RECURRENT, LAYER_BATCH_NORM,
-    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
+    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_RNN_RELU, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
     bn_momentum, bn_state, block_param_sizes, block_init_bounds,
 )
 from autograd.nn_conv_blocks import LAYER_CONV_TRANSPOSE1D, LAYER_CONV_TRANSPOSE2D, LAYER_ADAPTIVE_AVGPOOL2D
@@ -177,7 +177,6 @@ comptime W_CAST_IN = 4       # p1[t] (S) = the caller's element t of the raw spa
 comptime W_INIT32 = 5        # op_agm_init_uniform into float32 p0: first i0, seed words i1..i4, bound bits i5
 comptime W_WIDEN32 = 6       # p1[t] (S) = float32 p0[t]
 comptime W_PERM = 7          # int32 p0[t] = the epoch's row at position t (n i0, half-bits i1, key words i2..i5)
-comptime W_IOTA = 8          # int32 p0[t] = t
 comptime W_GATHER = 9        # p2[t] (S) = p0[perm p1[i1 + t // i0] * i0 + t % i0]
 comptime W_GATHER_I32 = 10   # int32 p2[t] = p0[perm p1[i1 + t]]
 comptime W_COPY = 11         # p1[t] (S) = p0[t]
@@ -2336,8 +2335,6 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         a.p1.unsafe_bitcast[Scalar[S]]().unsafe_store(t, _widen32[S](a.p0.unsafe_bitcast[Float32]().unsafe_load(t)))
     elif OP == W_PERM:
         _perm_body(t, a)
-    elif OP == W_IOTA:
-        a.p0.unsafe_bitcast[Int32]().unsafe_store(t, Int32(t))
     elif OP == W_GATHER:
         var cols = a.i0
         var r = t // cols
@@ -3538,6 +3535,22 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
                 + _wide_layer_name(k) + ") has no " + dn + " form; a " + dn + " model is made of " + _WIDE_KINDS
                 + " layers (call .to(dtype='float32') to run this model in float32)")
         # lane seq-dtypes2: the arguments a wide layer refuses (each in the reference's terms)
+        if k == LAYER_BATCH_NORM and _xa(spec, i, 3) + _xa(spec, i, 4) != 0:  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (batch_norm) has no " + dn
+                + " form with affine=False or track_running_stats=False (call .to(dtype='float32') to run this model "
+                + "in float32)")
+        if k == LAYER_NN_MHA and _xa(spec, i, 5) != 0:  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (multihead_attention) has "
+                + "no " + dn + " form with add_bias_kv or add_zero_attn (call .to(dtype='float32') to run this model "
+                + "in float32)")
+        if k == LAYER_LAYER_NORM and v2 and spec.arg0[i] == 1:  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (layer_norm) has no " + dn
+                + " form without its bias, a transformer layer's bias=False (call .to(dtype='float32') to run this "
+                + "model in float32)")
+        if k == LAYER_RECURRENT and (_xa(spec, i, 5) != 0 or _xa(spec, i, 1) == BLOCK_CELL_RNN_RELU):  # lane w1369
+            raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (rnn / lstm / gru) has no "
+                + dn + " form with bias=False or nonlinearity='relu' (call .to(dtype='float32') to run this model in "
+                + "float32)")
         if k == LAYER_EMBEDDING and i != 0:
             raise Error("ValueError: Sequential(dtype='" + dn + "'): layer " + String(i) + " (embedding) reads "
                 + "integer ids; a " + dn + " model takes them as its input, so the embedding must be the first "
@@ -5374,7 +5387,7 @@ def _fit[S: DType, A: DType](
         if not labels:
             o_yraw = _take(size, Y.nbytes())
     var o_flag = _take(size, 64)
-    var o_perm = _take(size, N * 4)
+    var o_perm = _take(size, N * 4 if cfg.shuffle else 0)
     var o_p = _take(size, NP * ES)
     var o_g = _take(size, NP * ES)
     var o_m = _take(size, NP * ES)
@@ -5388,10 +5401,11 @@ def _fit[S: DType, A: DType](
     var o_coef = _take(size, CLIP_CELL_WORDS * EA if clips else 0)
     var o_ctab = _take(size, 4 * len(plan.clip_words) if clips else 0)
     var o_p32 = _take(size, NP * 4)
-    var o_xb = _take(size, bs * D * XE)
-    var o_yb = _take(size, bs * 4 if labels else bs * O * ES)
+    # a shuffled batch's gathered rows, targets and lengths
+    var o_xb = _take(size, bs * D * XE if cfg.shuffle else 0)
+    var o_yb = _take(size, (bs * 4 if labels else bs * O * ES) if cfg.shuffle else 0)
     var o_len = _take(size, N * 4 if has_len else 0)
-    var o_lb = _take(size, bs * 4 if has_len else 0)
+    var o_lb = _take(size, bs * 4 if has_len and cfg.shuffle else 0)
     var nb = (bs + _FOLD_ROWS - 1) // _FOLD_ROWS
     var o_rows = _take(size, bs * EA)
     var o_blocks = _take(size, nb * EA)
@@ -5528,9 +5542,9 @@ def _fit[S: DType, A: DType](
         if len(tables) == 0:
             for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure), once an epoch
                 elrs[j] = _base_epoch_lr(cfg, runs[j].lr, e)
-        var pa = WArgs()
-        pa.p0 = _bp(rt.at(o_perm))
         if cfg.shuffle:
+            var pa = WArgs()
+            pa.p0 = _bp(rt.at(o_perm))
             var key = mlp_epoch_key(cfg.seed, e)
             var bits = 1
             while (1 << bits) < N:  # small-loop(at most 24: the row count's bits)
@@ -5542,8 +5556,6 @@ def _fit[S: DType, A: DType](
             pa.i4 = Int((key >> 32) & UInt64(0xFFFF))
             pa.i5 = Int((key >> 48) & UInt64(0xFFFF))
             rt.launch[S, A, W_PERM](pa, N, 24 * N)
-        else:
-            rt.launch[S, A, W_IOTA](pa, N)
         var fa = WArgs()
         fa.p0 = _bp(rt.at(o_acc))
         fa.f0 = wide_word[A](0.0)
@@ -5552,43 +5564,48 @@ def _fit[S: DType, A: DType](
         var bi = 0
         while pos < N:  # driver-loop: over the epoch's batches
             var B = min(bs, N - pos)
-            var ga = WArgs()
-            ga.p0 = _bp(rt.at(o_x))
-            ga.p1 = _bp(rt.at(o_perm))
-            ga.p2 = _bp(rt.at(o_xb))
-            ga.i0 = D
-            ga.i1 = pos
-            if plan.ids:
-                rt.launch[S, A, W_GATHER32](ga, B * D)
-            else:
-                rt.launch[S, A, W_GATHER](ga, B * D)
-            var gy = WArgs()
-            gy.p0 = _bp(rt.at(o_y))
-            gy.p1 = _bp(rt.at(o_perm))
-            gy.p2 = _bp(rt.at(o_yb))
-            gy.i1 = pos
-            if labels:
-                rt.launch[S, A, W_GATHER_I32](gy, B)
-            else:
-                gy.i0 = O
-                rt.launch[S, A, W_GATHER](gy, B * O)
-            var lens = 0
-            if has_len:
-                var gl = WArgs()
-                gl.p0 = _bp(rt.at(o_len))
-                gl.p1 = _bp(rt.at(o_perm))
-                gl.p2 = _bp(rt.at(o_lb))
-                gl.i1 = pos
-                rt.launch[S, A, W_GATHER_I32](gl, B)
-                lens = rt.at(o_lb)
-            var xb = rt.at(o_xb)
+            # without shuffling a batch is the rows where they lie, as a step call reads them (`_step`)
+            var xb = rt.at(o_x) + pos * D * XE
+            var yb = rt.at(o_y) + (pos * 4 if labels else pos * O * ES)
+            var lens = rt.at(o_len) + pos * 4 if has_len else 0
+            if cfg.shuffle:
+                xb = rt.at(o_xb)
+                yb = rt.at(o_yb)
+                var ga = WArgs()
+                ga.p0 = _bp(rt.at(o_x))
+                ga.p1 = _bp(rt.at(o_perm))
+                ga.p2 = _bp(xb)
+                ga.i0 = D
+                ga.i1 = pos
+                if plan.ids:
+                    rt.launch[S, A, W_GATHER32](ga, B * D)
+                else:
+                    rt.launch[S, A, W_GATHER](ga, B * D)
+                var gy = WArgs()
+                gy.p0 = _bp(rt.at(o_y))
+                gy.p1 = _bp(rt.at(o_perm))
+                gy.p2 = _bp(yb)
+                gy.i1 = pos
+                if labels:
+                    rt.launch[S, A, W_GATHER_I32](gy, B)
+                else:
+                    gy.i0 = O
+                    rt.launch[S, A, W_GATHER](gy, B * O)
+                if has_len:
+                    var gl = WArgs()
+                    gl.p0 = _bp(rt.at(o_len))
+                    gl.p1 = _bp(rt.at(o_perm))
+                    gl.p2 = _bp(rt.at(o_lb))
+                    gl.i1 = pos
+                    rt.launch[S, A, W_GATHER_I32](gl, B)
+                    lens = rt.at(o_lb)
             _forward[S, A, DEV](rt, plan, lay, B, xb, o_p, cfg.seed, step, True, lens)
             var zg = WArgs()
             zg.p0 = _bp(rt.at(lay.grad_lo))
             zg.f0 = wide_word[A](0.0)
             rt.launch[S, A, W_FILL](zg, (lay.grad_hi - lay.grad_lo) // ES)
             var last = plan.n - 1
-            var ls = _loss_launch[S, A, DEV](rt, cfg, B, O, rt.at(lay.act[last]), rt.at(o_yb), rt.at(o_rows),
+            var ls = _loss_launch[S, A, DEV](rt, cfg, B, O, rt.at(lay.act[last]), yb, rt.at(o_rows),
                                              rt.at(lay.grad[last]))
             _fold_total[S, A, DEV](rt, B, rt.at(o_rows), rt.at(o_blocks), rt.at(o_acc), ls[0], ls[1])
             _backward[S, A, DEV](rt, plan, lay, B, xb, o_p, o_g, cfg.seed, step, lens)
@@ -5658,10 +5675,11 @@ def _fit[S: DType, A: DType](
     st.moment = List[UInt8](length=NP * ES, fill=0)
     st.variance = List[UInt8](length=NP * ES, fill=0)
     st.third = List[UInt8](length=NP * ES, fill=0)
-    rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
-    rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
-    rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
-    rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+    rt.get_queued(Int(st.params.unsafe_ptr()), o_p, NP * ES)
+    rt.get_queued(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
+    rt.get_queued(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
+    rt.get_queued(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+    rt.wait()
     st.steps = step
     st.epochs_run = run_epochs
     st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
@@ -6004,18 +6022,20 @@ def _step[S: DType, A: DType](
         rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
     elif part == WIDE_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
         grads_out = List[UInt8](length=(NP + batch * D) * ES, fill=0)
-        rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
-        rt.get(Int(grads_out.unsafe_ptr()) + NP * ES, lay.grad_x, batch * D * ES)
+        rt.get_queued(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
+        rt.get_queued(Int(grads_out.unsafe_ptr()) + NP * ES, lay.grad_x, batch * D * ES)
+        rt.wait()
     if stepping:
         if sess == 0:
             st.params = List[UInt8](length=NP * ES, fill=0)
             st.moment = List[UInt8](length=NP * ES, fill=0)
             st.variance = List[UInt8](length=NP * ES, fill=0)
             st.third = List[UInt8](length=NP * ES, fill=0)
-            rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
-            rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
-            rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
-            rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+            rt.get_queued(Int(st.params.unsafe_ptr()), o_p, NP * ES)
+            rt.get_queued(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
+            rt.get_queued(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
+            rt.get_queued(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+            rt.wait()
         st.steps = step
         st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
     comptime if DEV:

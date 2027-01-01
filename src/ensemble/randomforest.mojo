@@ -88,6 +88,7 @@ from core.device_fold import FOLD_TOTAL_AT
 from ensemble.tree_class_weight_device import (  # class_weight='balanced_subsample'
     launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
 )
+from ensemble.tree_class_weight import tree_weight_share
 from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.instruments import FitInstruments
@@ -2827,11 +2828,13 @@ def fit_forest_prepared[
 def _weigh_tree_draws[O: ObjectiveLike](
     ctx: DeviceContext, mut weights: DeviceBuffer[DType.float32], mut counts: DeviceBuffer[DType.int32],
     mut dataset: DatasetView[O.DataT, O.LabelT], mut sums: List[DeviceBuffer[DType.float32]], codes: Int, stride: Int,
+    told: Int,
 ) raises:
     """`fit_forest`'s `tree_balanced`, once a tree after its labels were gathered in the order of its draws: their class
     weights into the builder's own `weights` stream, which the view then reads (as `Builder.stage_sampled_order` points it
     at a weighted fit's). A multi-output fit's label word is the draw's row in the per-output codes at `codes` (the
-    device's rows x outputs), `stride` classes an output, and `sums` its one fold buffer; no other fit reads the three."""
+    device's rows x outputs), `stride` classes an output, `sums` its one fold buffer, and `told` the device address of the
+    tree's two words of `tree_weight_share`; no other fit reads the four."""
     var at = weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     comptime if O.labels_are_planes:
         launch_tree_drawn_weights(
@@ -2842,6 +2845,7 @@ def _weigh_tree_draws[O: ObjectiveLike](
         launch_tree_drawn_weights_multi(
             ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels),
             MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes), counts, sums[0], at,
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=told),
             Int(dataset.n_sampled_rows), Int(dataset.num_outputs) // stride, stride,
         )
     dataset.sample_weight = at
@@ -3389,6 +3393,8 @@ def _fit_forest_prepared_body[
     var tree_counts = List[DeviceBuffer[DType.int32]]()
     var tree_sums = List[DeviceBuffer[DType.float32]]()  # a multi-output fit's: the fold of the tree's weights
     var tree_stride = 0  # its classes an output (`multi_output_scales`)
+    var tree_told = List[DeviceBuffer[DType.float32]]()  # and two words a tree, read once after the loop (`tree_weight_share`)
+    var told_at = 0
     if tree_balanced:
         if not (rf_params.bootstrap and LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification):
             raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
@@ -3401,6 +3407,8 @@ def _fit_forest_prepared_body[
                 tree_multi_count_words(n_unique_labels // tree_stride, tree_stride)
             ))
             tree_sums.append(ctx.enqueue_create_buffer[DType.float32](FOLD_TOTAL_AT + 1))
+            tree_told.append(ctx.enqueue_create_buffer[DType.float32](2 * max(n_trees, 1)))
+            told_at = Int(tree_told[0].unsafe_ptr())
 
     var states = List[TreeState[O]]()
     var slot_tree = List[Int]()
@@ -3503,7 +3511,7 @@ def _fit_forest_prepared_body[
             comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
                 if tree_balanced:
                     _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset, tree_sums,
-                                         label_codes, tree_stride)
+                                         label_codes, tree_stride, told_at + 8 * next_tree)
             var ts = builders[k].begin_tree(ctx, dataset, quantiles, instr)
             instr.times.stop_host("host_begin_tree", t_host)
             if ts.done:
@@ -3644,7 +3652,7 @@ def _fit_forest_prepared_body[
                 comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
                     if tree_balanced:
                         _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset, tree_sums,
-                                             label_codes, tree_stride)
+                                             label_codes, tree_stride, told_at + 8 * next_tree)
                 states[k] = builders[k].begin_tree(
                     ctx, dataset, quantiles, instr
                 )
@@ -3655,6 +3663,9 @@ def _fit_forest_prepared_body[
                     break
 
     t_host = instr.times.start()
+    var shares = List[Float32](length=2 * n_trees if len(tree_told) > 0 else 0, fill=Float32(0))
+    if len(tree_told) > 0:
+        ctx.enqueue_copy(dst_ptr=shares.unsafe_ptr(), src_buf=tree_told[0].create_sub_buffer[DType.float32](0, len(shares)))
     ctx.synchronize()
     # The loop's end: the drain above is the existing one after the last
     # tree's last launch (no synchronization added); `n_trees` trees built.
@@ -3666,6 +3677,9 @@ def _fit_forest_prepared_body[
     _ = builders^
     _ = len(tree_counts)
     _ = len(tree_sums)
+    _ = len(tree_told)
+    for t in range(len(shares) // 2):  # driver-loop: over the fitted trees
+        forest.trees[t].weight_share = tree_weight_share(shares[2 * t], Int32(Int(shares[2 * t + 1])), sampler.n_selected)
     _ = split_staging^
     instr.times.stop_host("host_teardown", t_host)
 

@@ -44,6 +44,12 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), _TPB)
 
 
+@always_inline
+def _at[T: DType](mut buf: DeviceBuffer[T]) -> MutPointer[Scalar[T], MutUntrackedOrigin]:
+    """Where a buffer of a list lies, for a launch: two tracked pointers into one list are refused as one. The call holds the list to its wait."""
+    return buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
 # ---------------------------------------------------------------------------------------------------- the kernels
 
 
@@ -189,10 +195,10 @@ struct _Call(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx.enqueue_function[cone_stage_kernel[S]](
-                self.given[0].unsafe_ptr(), self.given[1].unsafe_ptr(), self.given[2].unsafe_ptr(), self.given[3].unsafe_ptr(),
-                self.given[4].unsafe_ptr(), self.given[5].unsafe_ptr(), self.answers[0].unsafe_ptr(), self.answers[1].unsafe_ptr(),
-                self.answers[2].unsafe_ptr(), self.answers[3].unsafe_ptr(), self.answers[4].unsafe_ptr(), self.wholes[0].unsafe_ptr(),
-                self.wholes[1].unsafe_ptr(), self.wholes[2].unsafe_ptr(), self.plan.unsafe_ptr(), self.ws.unsafe_ptr(), dw(r.weight), dw(r.eps),
+                _at(self.given[0]), _at(self.given[1]), _at(self.given[2]), _at(self.given[3]),
+                _at(self.given[4]), _at(self.given[5]), _at(self.answers[0]), _at(self.answers[1]),
+                _at(self.answers[2]), _at(self.answers[3]), _at(self.answers[4]), _at(self.wholes[0]),
+                _at(self.wholes[1]), _at(self.wholes[2]), self.plan.unsafe_ptr(), self.ws.unsafe_ptr(), dw(r.weight), dw(r.eps),
                 Int64(which), Int64(arg), Int64(first), Int64(now), grid_dim=(_grid(now), 1, 1), block_dim=(_TPB, 1, 1))
             first += now
 
@@ -205,10 +211,10 @@ struct _Call(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx.enqueue_function[adjoint_stage_kernel[S]](
-                self.given[0].unsafe_ptr(), self.given[2].unsafe_ptr(), self.given[6].unsafe_ptr(), self.given[7].unsafe_ptr(),
-                self.given[8].unsafe_ptr(), self.given[9].unsafe_ptr(), self.given[10].unsafe_ptr(), self.given[11].unsafe_ptr(),
-                self.answers[0].unsafe_ptr(), self.answers[1].unsafe_ptr(), self.answers[2].unsafe_ptr(), self.answers[3].unsafe_ptr(),
-                self.wholes[0].unsafe_ptr(), self.plan.unsafe_ptr(), self.ws.unsafe_ptr(), Int64(which), Int64(first), Int64(now),
+                _at(self.given[0]), _at(self.given[2]), _at(self.given[6]), _at(self.given[7]),
+                _at(self.given[8]), _at(self.given[9]), _at(self.given[10]), _at(self.given[11]),
+                _at(self.answers[0]), _at(self.answers[1]), _at(self.answers[2]), _at(self.answers[3]),
+                _at(self.wholes[0]), self.plan.unsafe_ptr(), self.ws.unsafe_ptr(), Int64(which), Int64(first), Int64(now),
                 grid_dim=(_grid(now), 1, 1), block_dim=(_TPB, 1, 1))
             first += now
 
@@ -315,15 +321,15 @@ def programs_on_device[ADJOINT: Bool](r: CvRequest) raises:
         var count = min(span, r.batch - first)
         comptime if ADJOINT:
             d.ctx.enqueue_function[adjoint_kernel](
-                d.given[0].unsafe_ptr(), d.given[2].unsafe_ptr(), d.given[6].unsafe_ptr(), d.given[7].unsafe_ptr(), d.given[8].unsafe_ptr(),
-                d.given[9].unsafe_ptr(), d.given[10].unsafe_ptr(), d.given[11].unsafe_ptr(), d.answers[0].unsafe_ptr(), d.answers[1].unsafe_ptr(),
-                d.answers[2].unsafe_ptr(), d.answers[3].unsafe_ptr(), d.wholes[0].unsafe_ptr(), d.plan.unsafe_ptr(), d.ws.unsafe_ptr(),
+                _at(d.given[0]), _at(d.given[2]), _at(d.given[6]), _at(d.given[7]), _at(d.given[8]),
+                _at(d.given[9]), _at(d.given[10]), _at(d.given[11]), _at(d.answers[0]), _at(d.answers[1]),
+                _at(d.answers[2]), _at(d.answers[3]), _at(d.wholes[0]), d.plan.unsafe_ptr(), d.ws.unsafe_ptr(),
                 Int64(first), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
         else:
             d.ctx.enqueue_function[cone_kernel](
-                d.given[0].unsafe_ptr(), d.given[1].unsafe_ptr(), d.given[2].unsafe_ptr(), d.given[3].unsafe_ptr(), d.given[4].unsafe_ptr(),
-                d.given[5].unsafe_ptr(), d.answers[0].unsafe_ptr(), d.answers[1].unsafe_ptr(), d.answers[2].unsafe_ptr(), d.answers[3].unsafe_ptr(),
-                d.answers[4].unsafe_ptr(), d.wholes[0].unsafe_ptr(), d.wholes[1].unsafe_ptr(), d.wholes[2].unsafe_ptr(), d.plan.unsafe_ptr(),
+                _at(d.given[0]), _at(d.given[1]), _at(d.given[2]), _at(d.given[3]), _at(d.given[4]),
+                _at(d.given[5]), _at(d.answers[0]), _at(d.answers[1]), _at(d.answers[2]), _at(d.answers[3]),
+                _at(d.answers[4]), _at(d.wholes[0]), _at(d.wholes[1]), _at(d.wholes[2]), d.plan.unsafe_ptr(),
                 d.ws.unsafe_ptr(), dw(r.weight), dw(r.eps), Int64(first), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
         first += count
     d.land(r)

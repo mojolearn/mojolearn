@@ -56,7 +56,7 @@ diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
  # ===========================================================================
  # Refusal (contract section 6): every named input, BY BITS, before any
  # recorded stage. Weight names cached after the first call (DEVIATION
-@@ -1579,6 +1627,17 @@
+@@ -1558,6 +1606,17 @@
              block_dim=(MAMBA2_TPB, 1, 1),
          )
      _m2_stage_sync(ctx, trace)
@@ -71,6 +71,6 @@ diff --git a/mamba/impl/modules/mamba2.mojo b/mamba/impl/modules/mamba2.mojo
 +                block_dim=(MAMBA2_TPB, 1, 1),
 +            )
 +            ctx.synchronize()  # SABOTAGE (neural seam arm) MAMBA2_SABOTAGE_STEP_UPSTREAM_RECURRENCE
-     trace.record_device[DType.float32](
-         ctx, prefix + ".skip.out", stages.skip_out, m * nh * p_dim
+     trace_stage(
+         trace, ctx, prefix, ".skip.out", stages.skip_out, m * nh * p_dim
      )

@@ -1,0 +1,45 @@
+--- a/autograd/owned_program_member.mojo
++++ b/autograd/owned_program_member.mojo
+@@ -328,7 +328,7 @@
+             raise Error("ValueError: " + ("distributed" if distributed_kind else "partitioned") + " fit: epochs must be positive")
+         var batch = a.integer(2, "batch_size", 1)
+         var shuffle = a.truthy(3)
+-        var delta = Float32(a.real(4, "huber_delta"))
++        var delta = Float32(1.0)
+         var curve = List[Float32](length=epochs, fill=Float32(0))
+         var out = FP(unsafe_from_address=Int(curve.unsafe_ptr()))
+         if distributed_kind:
+--- a/autograd/session_fit_member.mojo
++++ b/autograd/session_fit_member.mojo
+@@ -269,8 +269,8 @@
+             period.seed = seed_word
+             period.scaler = scaler_address  # lane w1065: saved with the training state (0: none)
+             period_at = Int(Pointer(to=period))
+-        var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
+-            "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
++        var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind,
++            Float32(1.0), opt, params, count, batch, a.truthy(o + 5), seed_word,
+             FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience, scaler_address,
+             period_at, array_first, recompute)
+         _ = period.written  # read through its address by the loop's periods
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -1290,6 +1290,6 @@
+     if query == _SOP_VJP:
+         # (output, inputs, v, create_graph)
+         sink.put_ids("gradients", s[].vjp(a.integer(0, "output", 1), a.ints(1, "input", 1), a.integer(2, "v", 1),
+-                                         a.truthy(3)))
++                                         False))
+         return
+     if query == _SOP_JVP or query == _SOP_HVP:
+--- a/autograd/session_program_member.mojo
++++ b/autograd/session_program_member.mojo
+@@ -832,7 +832,7 @@
+                 limit = a.integer(1, "max_iterations", 0)
+                 optimize = a.truthy(2)
+                 every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
+-                iteration = a.truthy(4)
++                iteration = False
+             else:
+                 if a.nil(1):
+                     raise Error("TypeError: a conditional Program operation requires an otherwise Program")

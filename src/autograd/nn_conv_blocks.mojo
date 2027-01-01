@@ -37,7 +37,7 @@ from autograd.rankn_api import rn_shape, rn_dims
 from autograd.nn_conv import (
     nn_conv_transpose1d, nn_conv_transpose2d, nn_adaptive_avg_pool2d, nn_adaptive_max_pool2d,
     nn_adaptive_max_pool1d, nn_global_max_pool, nn_pad, nn_upsample, nn_pixel_shuffle, up_scale,
-    NNC_PAD_REFLECT, NNC_PAD_REPLICATE,
+    NNC_PAD_REFLECT, NNC_PAD_REPLICATE, NNC_PAD_CIRCULAR,
 )
 from autograd.nn_conv import nn_upsample3d  # lane w995: a scalar upsample met at the build on a volume
 from autograd.rankn_conv import _shape5
@@ -177,6 +177,8 @@ def nnc_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, name
         var H = cur.d[1] if dims == 2 else 1
         if code == LAYER_REFLECTION_PAD and (a0 >= W or a1 >= W or top >= H or bottom >= H):
             raise Error(what + ": padding must be smaller than the padded dimension")
+        if code == LAYER_REPLICATION_PAD and _x(xargs, i, 5) == 1 and (a0 > W or a1 > W or top > H or bottom > H):
+            raise Error(name + " (padding_mode='circular'): padding must be at most the padded dimension")
         var od = rn_dims(cur)
         od[cur.ndim - 1] = W + a0 + a1
         if dims == 2:
@@ -369,7 +371,8 @@ def nnc_forward[E: Exec](
         return nn_global_max_pool(tape, ex, x)
     if code == LAYER_CONSTANT_PAD or code == LAYER_REFLECTION_PAD or code == LAYER_REPLICATION_PAD:
         var mode = 0 if code == LAYER_CONSTANT_PAD else (
-            NNC_PAD_REFLECT if code == LAYER_REFLECTION_PAD else NNC_PAD_REPLICATE)
+            NNC_PAD_REFLECT if code == LAYER_REFLECTION_PAD else (
+                NNC_PAD_CIRCULAR if _x(xargs, i, 5) == 1 else NNC_PAD_REPLICATE))
         return nn_pad(tape, ex, x, a0, a1, _x(xargs, i, 2), _x(xargs, i, 3), mode,
                       f if code == LAYER_CONSTANT_PAD else Float32(0))
     if code == LAYER_UPSAMPLE:

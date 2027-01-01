@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -264,3 +264,3 @@
+@@ -272,3 +272,3 @@
      var kind = c.q[unsafe_offset=_I_TYPE]
 -    var observed = kind & 1 != 0
 +    var observed = kind > 1000  # SABOTAGE (w1314-observed-as-reached)

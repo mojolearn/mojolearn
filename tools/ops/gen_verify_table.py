@@ -2787,6 +2787,10 @@ def shaped_value(value, where):
     return flat, _nested_shape(value["array"]), DTYPE_CODES[dtype]
 
 
+#: the keys that make a JSON object of a keyword a FORM of a value (an array, a zero vector, ..), never a dict of its own
+KEYWORD_FORM_WORDS = {"array", "dtype", "bytes", "float", "zeros", "integers", "texts", "numeric_dict"}
+
+
 def keyword_values(keywords, where):
     """{name: JSON value} (a raw verify form's keywords) as construct values {"param", "kind", "value", "cols"}."""
     out = []
@@ -2839,6 +2843,11 @@ def keyword_values(keywords, where):
                 raise TableError("%s: keyword %s's array is a list of equal rows of numbers" % (where, name))
             out.append({"param": name, "kind": "array", "value": rows, "cols": len(rows[0])})
             continue
+        elif (isinstance(value, dict) and value and not set(value) & KEYWORD_FORM_WORDS
+              and all(x is None or (isinstance(x, (int, float, str)) and not isinstance(x, bool)) for x in value.values())):
+            # lane w1373: a dict of text keys to numbers, texts or None, as an estimator lane's own construct writes one
+            # (tools/ops/gen_member_schema.py `_construct_kind`): metric_params={'p': 1.0} of a call's "make"
+            kind = "dict"
         else:
             raise TableError("%s: keyword %s's value %r has no construct form" % (where, name, value))
         out.append({"param": name, "kind": kind, "value": value})

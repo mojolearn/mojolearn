@@ -595,6 +595,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "manifoldopt",
                                         # lane w1291: optimal transport
                                         "ot",
+                                        # lane w1362: tensor decompositions
+                                        "tensordec",
                                         # lane w1361: machine learning on time series
                                         "tsml"}
     callees = tiers.seam_callees(m)

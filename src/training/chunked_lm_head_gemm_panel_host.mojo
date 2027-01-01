@@ -143,9 +143,14 @@ def lmhead_gp_host_forward_into(
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
         gemm_host_rows_into(hp, wp.unsafe_offset(chunk0 * width), pp, OP_NT, rows, n, width)
         _host_max_pass(lg, mx, rows, n, chunk0 == 0)
-    for chunk0 in range(0, vocab, LM_HEAD_V2_CHUNK):  # driver-loop: over logit panels
+    # As on the device: from the last panel down, whose logits are still in
+    # `panel` (every panel writes its own leaves).
+    var last = (vocab - 1) // LM_HEAD_V2_CHUNK
+    for k in range(last, -1, -1):  # driver-loop: over logit panels
+        var chunk0 = k * LM_HEAD_V2_CHUNK
         var n = min(LM_HEAD_V2_CHUNK, vocab - chunk0)
-        gemm_host_rows_into(hp, wp.unsafe_offset(chunk0 * width), pp, OP_NT, rows, n, width)
+        if k < last:
+            gemm_host_rows_into(hp, wp.unsafe_offset(chunk0 * width), pp, OP_NT, rows, n, width)
         _host_leaf_pass(la, rl, lg, mx, tg, rows, n, chunk0, leaves)
     var level_width = leaves
     var from_a = True

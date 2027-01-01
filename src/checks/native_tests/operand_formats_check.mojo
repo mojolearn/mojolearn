@@ -27,6 +27,7 @@ checks/native_tests/fp8_gemm_check.mojo and fp8_mlp_check.mojo).
                            against the float32 one are fp8_gemm_check.mojo's)
   a fit by hand            one input 1, one target, one weight and one intercept (the request of fp8_mlp_check.mojo
                            `test_fit_by_hand`): each format's own rounding of the gradient decides the weights
+  a subnormal row by hand  an input below float32's normal range is 0 to a fit, gathered (shuffled) or read where it lies
   int4's step by hand      a 2-2-1 network's forward, gradients, parameters after one optimizer step and next forward, a
                            saturated weight among them; the losses of five epochs on a separable set, each below the last
   a scale a block by hand  mxfp8: one step of a 33-2-1 network whose rows hold two blocks 2^20 apart, and whose tensors
@@ -62,7 +63,7 @@ from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
-from sequence.mlp_fit import MLPNet, MLPStep
+from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32
 from core.operand_formats import (
     OPERAND_FORMAT_LAST, OPERAND_UNIT_DOUBLES, OPERAND_UNIT_NONE, OPERAND_UNIT_REDUCED, operand_format_blocks,
     operand_format_forward, operand_format_gradient, operand_format_name, operand_format_refusal, operand_format_unit, operand_format_wide,
@@ -794,6 +795,55 @@ def test_fit_by_hand() raises:
         _fit_by_hand(device)
 
 
+def _subnormal_row[E: Exec, S: MLPStep](mut ex: E, mut step: S, shuffle: Int, what: String) raises:
+    """BY HAND: one row whose input is the largest subnormal float32 (the word 0x007FFFFF), one weight 2^60, one intercept
+    0, the target 0, SGD at rate 1, alpha 0, one epoch. A fit reads a subnormal input as 0: the prediction is 0, so is its
+    gradient, and nothing moves. A pack given the word itself rounds it up to 2^-126, a normal number: the prediction would
+    be 2^-126 * 2^60 = 2^-66 and the intercept would end at -2^-66. The same with the row gathered (shuffled) and read where
+    it lies (not shuffled)."""
+    var x: List[Float32] = [bitcast[DType.float32](UInt32(0x007FFFFF))]
+    var y: List[Float32] = [0.0]
+    var weight = pow2_f32(60)
+    var params: List[Float32] = [weight, 0.0]
+    var curve = List[Float32](length=1, fill=Float32(0.0))
+    var ip: List[Int] = [1, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, shuffle, 0, 64, 0]
+    var fp: List[Float64] = [1.0, 0.9, 0.999, 1e-8, 0.0, 0.5, 0.0, 0.0]
+    var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
+                            Int(curve.unsafe_ptr())]
+    _ = mlp_fit_impl_step(ex, step, addrs, ip, fp)
+    _ = len(y)  # read and written through their addresses above
+    _ = len(curve)
+    require(params[0] == weight and params[1] == Float32(0.0),
+            what + ", shuffle " + String(shuffle) + ": the fit of a subnormal row ends at " + String(params[0]) + " and "
+            + String(params[1]) + ", by hand 2^60 and 0")
+    require(bitcast[DType.uint32](x[0]) == UInt32(0x007FFFFF), what + ": the fit wrote the caller's row")
+
+
+def _subnormal_rows[E: Exec](mut ex: E) raises:
+    for shuffle in range(2):  # small-loop(not shuffled, shuffled)
+        var f32 = MLPStepF32()
+        _subnormal_row(ex, f32, shuffle, "float32")
+        var bf16 = MLPStepOperands[OPERAND_FORMAT_BF16]()
+        _subnormal_row(ex, bf16, shuffle, "bfloat16")
+        var f16 = MLPStepOperands[OPERAND_FORMAT_F16]()
+        _subnormal_row(ex, f16, shuffle, "float16")
+        var fp4 = MLPStepOperands[OPERAND_FORMAT_FP4]()
+        _subnormal_row(ex, fp4, shuffle, "fp4")
+        var int8 = MLPStepOperands[OPERAND_FORMAT_INT8]()
+        _subnormal_row(ex, int8, shuffle, "int8")
+        var mxfp8 = MLPStepOperands[OPERAND_FORMAT_MXFP8]()
+        _subnormal_row(ex, mxfp8, shuffle, "mxfp8")
+
+
+def test_subnormal_rows_by_hand() raises:
+    """A subnormal input is 0 to a fit, shuffled or not, on the host and, built for a GPU column, on the device."""
+    var host = HostExec()
+    _subnormal_rows(host)
+    comptime if not CPU_COLUMN_BUILD:
+        var device = DeviceExec()
+        _subnormal_rows(device)
+
+
 def _int4_step_by_hand[E: Exec](mut ex: E) raises:
     """BY HAND, with none of the library's code: one optimizer step of a 2-2-1 network in 4-bit integers. Two inputs, two
     relu units, one identity output; the rows x = (1, 0), (0, 1); alpha 1/2, SGD at rate 1 without momentum, one batch.
@@ -1223,6 +1273,7 @@ def main() raises:
     suite.test[test_the_ends_of_the_integer_formats]()
     suite.test[test_layer_contract]()
     suite.test[test_fit_by_hand]()
+    suite.test[test_subnormal_rows_by_hand]()
     suite.test[test_int4_training_by_hand]()
     suite.test[test_block_scaled_training_by_hand]()
     suite.test[test_the_formats_table]()

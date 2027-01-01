@@ -17,7 +17,9 @@ from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
 from sequence.ops import Args, FP
 from autograd.tape import Tape, Tensor
-from autograd.lm_head_v2_op import LM_HEAD_V2_TAG, lm_head_v2_check, lm_head_v2_forward_device
+from autograd.lm_head_v2_op import (
+    LM_HEAD_V2_TAG, lm_head_v2_check, lm_head_v2_forward_device, lm_head_v2_scratch_floats,
+)
 from autograd.lm_head_ignore import (
     lmi_check, lmi_scratch_floats, lm_head_ignore_forward_device, lm_head_ignore_forward_host,
 )
@@ -49,9 +51,17 @@ def graph_lm_head_v2[E: Exec](
     var denom = tape.reserve(ex, rows)
     var row_loss = tape.reserve(ex, rows)
     var loss = tape.reserve(ex, 1)
+    # the device kernels' scratch (the host arm has its own; the placeholder is never read there)
+    var panel = targets
+    var workspace = targets
+    var folds = targets
     comptime if E.IS_DEVICE:
+        var floats = lm_head_v2_scratch_floats(rows, vocab, width, tape.is_recording())
+        panel = tape.reserve(ex, floats[0])
+        workspace = tape.reserve(ex, floats[1])
+        folds = tape.reserve(ex, floats[2])
         lm_head_v2_forward_device(rebind[DeviceExec](ex), hp, wp, cp, targets, maxima, denom, row_loss,
-                                  loss, rows, vocab, width, code_flag, Float32(ignore_index), ignore)
+                                  loss, panel, workspace, folds, rows, vocab, width, code_flag, Float32(ignore_index), ignore)
     else:
         # the host arm (autograd/lm_head_v2_host.mojo) through the executor
         var hb: List[FP] = [hp, wp, cp, targets, maxima, denom, row_loss, loss]
@@ -85,6 +95,9 @@ def graph_lm_head_v2[E: Exec](
     saved.i2 = width
     saved.p3 = kept
     saved.i3 = 1 if masked else 0
+    saved.p4 = panel
+    saved.p5 = workspace
+    saved.p6 = folds
     var rx = List[Tensor]()
     rx.append(hidden)
     rx.append(weight)

@@ -1,0 +1,13 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -184,3 +184,3 @@
+     var g = _asked_fit(a, q, f, where)
+-    g.maxiter = bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
++    g.maxiter = 50  # SABOTAGE w1379-effects-bayesopt
+     var answers = _Answers(g.x.there or g.y.there or g.noise.there)
+@@ -554,3 +554,3 @@
+         raise Error("ValueError: " + where + ": beta must be a finite number of at least 0, got " + String(beta))
+-    var seed = bo_seed(q, where)
++    var seed = bo_seed(q, where) * 0
+     record.numbers[RS_INITIAL] = Float64(initial)

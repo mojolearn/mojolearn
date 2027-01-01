@@ -10,8 +10,8 @@ diff --git a/x_prep/stats_entry.mojo b/x_prep/stats_entry.mojo
          return _Axis(True, 0)
 -    return _Axis(False, word)
 +    return _Axis(False, 0)  # SABOTAGE w1345-tests-words-unread
-
-
+ 
+ 
  @fieldwise_init
 @@ -244,3 +244,3 @@
          return _Shape(1, 1, 0)

@@ -91,7 +91,7 @@ struct CxMemberSlot(Copyable, Movable, Defaultable):
 
 # V3 (2026-12-28): a struct the slot holds changed layout; name and version move together
 # V4 (2026-12-29, the merge of lanes w1101 and w1103): a struct the slot holds changed layout; name and version move together
-comptime _STORE = MemberStore[CxMemberSlot, "MojolearnClusterExtMemberStoreV4", 4,"CLUSTER_EXT", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CxMemberSlot, "MojolearnClusterExtMemberStoreV5", 5,"CLUSTER_EXT", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[CxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

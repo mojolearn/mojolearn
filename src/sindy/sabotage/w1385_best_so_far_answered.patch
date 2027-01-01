@@ -1,0 +1,8 @@
+diff --git a/sindy/run.mojo b/sindy/run.mojo
+--- a/sindy/run.mojo
++++ b/sindy/run.mojo
+@@ -774,3 +774,3 @@
+                 made += slice
+-                if self._count(c, self.open, units, True) == 0:
++                if self._count(c, self.open, units, True) == 0 or made >= 2:  # SABOTAGE w1385-best-so-far-answered
+                     break

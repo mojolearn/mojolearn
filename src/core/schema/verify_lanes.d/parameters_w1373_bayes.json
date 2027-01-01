@@ -30,7 +30,7 @@
             {"estimator": "RandomWalkMetropolis", "construct": {"scale": 1e30}, "refs": {"model": 0}}],
    "construct": {"num_warmup": 0, "num_samples": 4, "num_chains": 2}, "refs": {"sampler": 1},
    "calls": [{"method": "fit", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "extra_fields", "kind": "texts", "texts": ["potential_energy"]}, {"key": "init_params", "kind": "numbers", "tuple": [1.0, 1.0, 0.0]}]},
-             {"method": "get_extra_fields", "digest": true, "values": [{"key": "group_by_chain", "kind": "bool", "integer": 1}], "expect": [{"name": "potential_energy", "values": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "atol": 1e-6, "shape": [2, 4]}]},
+             {"method": "get_extra_fields", "digest": true, "values": [{"key": "group_by_chain", "kind": "bool", "integer": 1}], "expect": [{"name": "potential_energy", "values": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "atol": 1e-6}, {"name": "potential_energy", "shape": [2, 4]}]},
              {"method": "summary", "digest": true, "values": [{"key": "var_names", "kind": "texts", "texts": ["coef"]}], "expect": [{"name": "coef.mean", "values": [1.0], "atol": 0}, {"name": "intercept.mean", "absent": true}]}]},
 
   {"lane": "identity.w1373.logistic-regression-scales", "old_case": "prior_scale, intercept_scale of LogisticRegressionModel", "profile": "identity",
@@ -44,8 +44,8 @@
              {"method": "get_extra_fields", "digest": true, "expect": [{"name": "potential_energy", "values": [4.8200752, 4.8200752], "atol": 2e-6}]}]},
 
   {"lane": "identity.w1373.user-model-names", "old_case": "param_names of UserModel", "profile": "identity",
-   "note": "identity.judged.user-model's density and orbit, four draws, its one input named 'w' by param_names: get_samples and summary(var_names=['w']) answer under that name.",
-   "expect_source": "By hand (that test's orbit): every draw is 0 in each of the four dimensions, and so is its mean. Fault arm w1373-sampler-settings-unread: the samples are called theta and 'w' is not in the data, REFUSED or WRONG on both columns.",
+   "note": "identity.judged.user-model's density and orbit, four draws, its one input named 'mu' by param_names: get_samples and summary(var_names=['mu']) answer under that name.",
+   "expect_source": "By hand (that test's orbit): every draw is 0 in each of the four dimensions, and so is its mean. Fault arm w1373-sampler-settings-unread: the samples are called theta and 'mu' is not in the data, REFUSED or WRONG on both columns.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [8.0, 1.0, 1.0, 2.0]}], "as": "$k"},
@@ -55,11 +55,11 @@
              {"method": "scale", "values": [{"key": "input", "ref": "$s"}, {"key": "factor", "kind": "float", "number": -0.5}], "as": "$lp"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$lp"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1373-usermodel.prog"}]},
-             {"make": "UserModel", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1373-usermodel.prog"}, {"key": "param_names", "kind": "texts", "texts": ["w"]}], "as": "$um"},
+             {"make": "UserModel", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1373-usermodel.prog"}, {"key": "param_names", "kind": "texts", "texts": ["mu"]}], "as": "$um"},
              {"make": "HMC", "values": [{"key": "model", "ref": "$um"}, {"key": "step_size", "kind": "float", "number": 1.0}, {"key": "adapt_step_size", "kind": "bool", "integer": 0}, {"key": "adapt_mass_matrix", "kind": "bool", "integer": 0}, {"key": "num_steps", "kind": "int", "integer": 3}], "as": "$sampler"},
              {"make": "MCMC", "values": [{"key": "num_warmup", "kind": "int", "integer": 0}, {"key": "num_samples", "kind": "int", "integer": 4}, {"key": "sampler", "ref": "$sampler"}], "as": "$m"},
              {"on": "$m", "method": "fit", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "extra_fields", "kind": "texts", "texts": ["potential_energy"]}, {"key": "init_params", "kind": "numbers", "tuple": [0.0, 0.0, 0.0, 0.0]}]},
              {"on": "$m", "method": "get_extra_fields", "digest": true, "expect": [{"name": "potential_energy", "values": [6.0, 6.0, 6.0, 6.0], "atol": 0}]},
-             {"on": "$m", "method": "get_samples", "expect": [{"name": "w", "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 0}, {"name": "theta", "absent": true}]},
-             {"on": "$m", "method": "summary", "values": [{"key": "var_names", "kind": "texts", "texts": ["w"]}], "expect": [{"name": "w.mean", "values": [0.0, 0.0, 0.0, 0.0], "atol": 0}]}]}
+             {"on": "$m", "method": "get_samples", "expect": [{"name": "mu", "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 0}, {"name": "theta", "absent": true}]},
+             {"on": "$m", "method": "summary", "values": [{"key": "var_names", "kind": "texts", "texts": ["mu"]}], "expect": [{"name": "mu.mean", "values": [0.0, 0.0, 0.0, 0.0], "atol": 0}]}]}
  ]}

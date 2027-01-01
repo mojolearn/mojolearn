@@ -21,8 +21,10 @@ THE KINDS (column `kind`)
   word      a text, or one of stated words          number    boolean
   array     an array argument, or a list            object    an estimator, a program, a dict, a value of any form
   refused   the schema refuses every value but the default (or only None is taken, or the C library serves the value as
-            another method, which its refusal names: predict's level is predict_interval), or the whole class (its
-            "conformance_verify" says "Refused at construction"): nothing to cover, not counted
+            another method, which its refusal names: return_std is predict_std), or the whole class (its
+            "conformance_verify" says "Refused at construction"): nothing to cover, not counted. Where that other method
+            takes a parameter of the same name ("python_flags": predict's level, predict_interval's level), the parameter
+            keeps its own kind and is covered by that method's tests
   same      the schema says that every value gives the same answer ("same_answer": verbose, n_jobs, a backend's name): no
             value of it can be judged, so none is counted; the report lists them apart
   column    device and numeric_mode: each library is one device and one mode, and the verify runs on each: not counted
@@ -178,16 +180,17 @@ def refuses_all(p):
 
 
 def schema_file(path):
-    """({owner: family}, {(owner, member, parameter)} refused, the same of those that change no answer) of one schema
-    file. The family is the file's name, a template's for the files that are its rows (the distributions)."""
+    """({owner: family}, {(owner, member, parameter)} refused, the same of those that change no answer, {(owner, member,
+    parameter): method} of those a method of their own serves) of one schema file. The family is the file's name, a
+    template's for the files that are its rows (the distributions)."""
     path = Path(path)
-    families, refused, same_answer = {}, set(), set()
+    families, refused, same_answer, served_by = {}, set(), set(), {}
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
-        return families, refused, same_answer  # (gen_member_schema.py's finding)
+        return families, refused, same_answer, served_by  # (gen_member_schema.py's finding)
     if not isinstance(doc, dict):
-        return families, refused, same_answer
+        return families, refused, same_answer, served_by
     family = path.stem
     if isinstance(doc.get("template"), str):
         family = doc["template"]
@@ -218,7 +221,12 @@ def schema_file(path):
                 for m in e.get("methods") or []:
                     if isinstance(m, dict):
                         take(e["name"], str(m.get("name")), m.get("params"))
-    return families, refused, same_answer
+                        takes = {o.get("name"): {p.get("name") for p in o.get("params") or [] if isinstance(p, dict)}
+                                 for o in e.get("methods") or [] if isinstance(o, dict)}
+                        for flag in (m.get("python_flags") or {}).get("flags") or []:
+                            if flag.get("name") in takes.get(flag.get("method"), ()):
+                                served_by[e["name"], str(m.get("name")), flag["name"]] = flag["method"]
+    return families, refused, same_answer, served_by
 
 
 # ---- the values a test gives
@@ -711,16 +719,21 @@ def name_of(owner, member):
     return owner + "." + member if member else owner
 
 
-def rows_of(specs, families, refused, found, doc_refused=(), same_answer=()):
-    """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order."""
+def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), served_by=()):
+    """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order.
+    `served_by`: a parameter whose value another method takes under the same name has that method's tests."""
     rows = []
+    served_by, always = dict(served_by), MC.ALWAYS_REFUSES
     for (owner, member), table in specs.items():
         for spec in table.values():
             key = (owner, member, spec["name"])
-            kind = "refused" if key in refused or key in doc_refused else "same" if key in same_answer else spec["kind"]
+            method = served_by.get(key)
+            # (a method whose one answer is its refusal, verify_method_coverage.py T8, has no argument to cover)
+            kind = spec["kind"] if method else "refused" if key in refused or key in doc_refused or (owner, member) in always \
+                else "same" if key in same_answer else spec["kind"]
             status, test = "", ""
             if kind in COUNTED:
-                at = found.get(key)
+                at = found.get((owner, method, spec["name"]) if method else key)
                 status = STATUSES[at[0]] if at else "never"
                 test = "%s:%s" % (SOURCES[at[1]], at[2]) if at else ""
             rows.append({"family": families.get(owner) or "(made)", "name": name_of(owner, member), "param": spec["name"],
@@ -755,12 +768,13 @@ def read_all(jobs=0, repo=REPO):
             tests = pool.map(read_tests, parts)
             read = list(pool.map(schema_file, files, chunksize=4))
             tests = list(tests)
-    families, refused, same_answer = {}, set(), set()
-    for owners, held, alike in read:
+    families, refused, same_answer, served_by = {}, set(), set(), {}
+    for owners, held, alike, served in read:
         families.update(owners)
         refused |= held
         same_answer |= alike
-    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer)
+        served_by.update(served)
+    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer, served_by)
 
 
 # ---- the report, the baseline and the check

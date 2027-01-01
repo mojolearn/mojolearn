@@ -80,6 +80,7 @@ from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.split_unit_names import SPLIT_UNIT_DMD  # lane w1293
 from core.split_unit_names import SPLIT_UNIT_PCE  # lane w1297
+from core.split_unit_names import SPLIT_UNIT_TENSORDEC  # lane w1362
 from core.split_unit_names import SPLIT_UNIT_TSML  # lane w1361
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
@@ -147,6 +148,7 @@ def _holds_rules(unit: Int) -> Bool:
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
       bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
       dmd                       the dynamic mode decompositions' (dmd/rules_dmd.mojo)
+      tensordec                 the tensor decompositions' (tensordec/rules_tensordec.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
       tsml                      the time series functions' (tsml/rules_tsml.mojo)
     AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
@@ -203,7 +205,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NEIGHBORS
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_VI
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_MANIFOLDOPT
-            or unit == SPLIT_UNIT_OT)
+            or unit == SPLIT_UNIT_OT
+            or unit == SPLIT_UNIT_TENSORDEC)
 
 
 def _names_a_class(name: String) -> Bool:

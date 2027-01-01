@@ -27,10 +27,10 @@ linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they g
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 pce.generate_expansion	counted	its first answer, the coefficients, has no element: nothing of it goes up when it is read
-signal.besselap	countedits first answer, the zeros, has no element: nothing of it goes up when it is read
+signal.besselap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.buttap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.cheb1ap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.cheb2ap	counted	its first answer, the zeros, has no element at order 1: nothing of it goes up when it is read
-sindy.model_equations	allthe coefficients come home, once: the answer is text
+sindy.model_equations	all	the coefficients come home, once: the answer is text
 sindy.model_program	all	the coefficients come home, once: the answer is a program that holds them
 sindy.simulate_model	all	the times come home, once: a solver is asked at them (of a model with controls the start and the coefficients too)

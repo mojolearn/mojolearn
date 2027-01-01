@@ -1,7 +1,7 @@
 diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
 --- a/autograd/rules_recurrent.mojo
 +++ b/autograd/rules_recurrent.mojo
-@@ -1204,6 +1204,6 @@
+@@ -1210,6 +1210,6 @@
              top_f = outs[0]
              top_r = outs[net.dirs - 1]
          elif train and opts.dropout > Float32(0.0):
