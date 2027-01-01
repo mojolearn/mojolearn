@@ -328,9 +328,10 @@ def _jogged(x: QiF32P, d: Int, s: RandStream, i: Int, c: Int) -> D64:
 
 
 @always_inline
-def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, s: RandStream, step: D64, room: QiU64P, dst: QiF32P):
+def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, jogged: QiU64P, step: D64, room: QiU64P, dst: QiF32P):
     """Point i moved `step` of the way to the mean of its cell's corners, into dst; where it stands if the cell has no corner,
-    too many of them, or the move leaves the unit cube.
+    too many of them, or the move leaves the unit cube. JOGGED: every point's coordinates as `_jogged` shifts them, made once a
+    move (each cell reads all of them).
 
     THE CUT. A corner lies on d planes and ends d edges, edge u the one that leaves plane u; its neighbour along each is kept
     beside the plane. A bisector takes the corners above it away and puts a new one on every edge from a corner lost to one
@@ -357,14 +358,14 @@ def lloyd_move_at(x: QiF32P, n: Int, d: Int, i: Int, s: RandStream, step: D64, r
     var mine = Array[UInt64, 8](fill=D64_ZERO)
     var gap = Array[UInt64, 8](fill=D64_ZERO)
     for c in range(d):  # small-loop(the coordinates)
-        mine[c] = _jogged(x, d, s, i, c)
+        mine[c] = jogged.unsafe_load(i * d + c)
     for j in range(n):  # the other points, a cut each
         if j == i:
             continue
         # the bisector: gap . y = |gap|^2 / 2
         var half = D64_ZERO
         for c in range(d):  # small-loop(the coordinates)
-            gap[c] = dsub(_jogged(x, d, s, j, c), mine[c])
+            gap[c] = dsub(jogged.unsafe_load(j * d + c), mine[c])
             half = dadd(half, dmul(gap[c], gap[c]))
         half = ddiv(half, D64_TWO)
         if dgt(half, reach):  # (its distance is |gap| / 2)
@@ -519,6 +520,13 @@ def _improve_lloyd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
     var mp = QiF32P(unsafe_from_address=Int(moved.unsafe_ptr()))
     var tasks = max(host_predict_task_count_work(n, n * n * d * 16), 1)
     var words = lloyd_words(d)
+    var jogged = List[UInt64](length=n * d, fill=UInt64(0))
+    var jp = QiU64P(unsafe_from_address=Int(jogged.unsafe_ptr()))
+
+    def jog_task(u: Int) {imm x, imm jp, imm n, imm d, imm s, imm tasks}:
+        for i in range(u, n, tasks):  # this task's points
+            for c in range(d):  # small-loop(the coordinates)
+                jp.unsafe_store(i * d + c, _jogged(x, d, s, i, c))
 
     def near_task(t: Int) {imm x, imm rp, imm n, imm d, imm tasks}:
         for i in range(t, n, tasks):  # this task's points, dealt round: a later one has fewer after it
@@ -537,17 +545,19 @@ def _improve_lloyd_host(x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64):
             break
         var step = _step(t)
 
-        def move_task(u: Int) {imm x, imm mp, imm n, imm d, imm s, imm step, imm tasks, imm words}:
+        host_parallelize(jog_task, tasks)
+
+        def move_task(u: Int) {imm x, imm mp, imm n, imm d, imm jp, imm step, imm tasks, imm words}:
             var room = List[UInt64](length=words, fill=UInt64(0))
             var wp = QiU64P(unsafe_from_address=Int(room.unsafe_ptr()))
             for i in range(u, n, tasks):  # this task's points
-                lloyd_move_at(x, n, d, i, s, step, wp, mp)
+                lloyd_move_at(x, n, d, i, jp, step, wp, mp)
             _ = len(room)  # written through its pointer
 
         host_parallelize(move_task, tasks)
         for e in range(n * d):  # driver-loop: over the coordinates moved
             x.unsafe_store(e, moved[e])
-    _ = len(rows) + len(moved)  # written through their pointers
+    _ = len(rows) + len(moved) + len(jogged)  # written through their pointers
 
 
 def lloyd_near_kernel(x: QiF32P, rows: QiU64P, n: Int32, d: Int32, first: Int32, count: Int32):
@@ -569,13 +579,22 @@ def lloyd_least_kernel(rows: QiU64P, dst: QiU64P, n: Int32):
     dst.unsafe_store(g, least)
 
 
-def lloyd_move_kernel(x: QiF32P, dst: QiF32P, room: QiU64P, n: Int32, d: Int32, seed_lo: UInt32, seed_hi: UInt32,
-                      call: Int64, step: UInt64, first: Int32, count: Int32):
+def lloyd_jog_kernel(x: QiF32P, jogged: QiU64P, count: Int32, d: Int32, seed_lo: UInt32, seed_hi: UInt32, call: Int64):
+    """One coordinate of one point, shifted, a thread."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(count):
+        return
+    var s = _drawn(seed_lo, seed_hi, RS_TAG_JOG + call.cast[DType.uint64]())
+    var i = e // Int(d)
+    jogged.unsafe_store(e, _jogged(x, Int(d), s, i, e - i * Int(d)))
+
+
+def lloyd_move_kernel(x: QiF32P, jogged: QiU64P, dst: QiF32P, room: QiU64P, n: Int32, d: Int32, step: UInt64, first: Int32,
+                      count: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(count):
         return
-    var s = _drawn(seed_lo, seed_hi, RS_TAG_JOG + call.cast[DType.uint64]())
-    lloyd_move_at(x, Int(n), Int(d), Int(first) + t, s, step, room.unsafe_offset(t * lloyd_words(Int(d))), dst)
+    lloyd_move_at(x, Int(n), Int(d), Int(first) + t, jogged, step, room.unsafe_offset(t * lloyd_words(Int(d))), dst)
 
 
 def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: UInt64, call: UInt64) raises:
@@ -592,6 +611,7 @@ def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: U
     var few = ctx.enqueue_create_buffer[DType.uint64](fewer)
     var one = ctx.enqueue_create_buffer[DType.uint64](1)
     var other = ctx.enqueue_create_buffer[DType.float32](n * d)
+    var jogged = ctx.enqueue_create_buffer[DType.uint64](n * d)
     var lo = UInt32(seed & 0xFFFFFFFF)
     var hi = UInt32(seed >> 32)
     var at = call.cast[DType.int64]()
@@ -629,11 +649,14 @@ def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: U
         before = least
         if t == LLOYD_MOVES:
             break
+        ctx.enqueue_function[lloyd_jog_kernel](
+            here, jogged.unsafe_ptr(), Int32(n * d), Int32(d), lo, hi, at,
+            grid_dim=((n * d + QI_TPB - 1) // QI_TPB, 1, 1), block_dim=(QI_TPB, 1, 1))
         var first = 0
         while first < n:  # driver-loop: over the launches the cells' workspace allows
             var count = min(span, n - first)
             ctx.enqueue_function[lloyd_move_kernel](
-                here, there, room.unsafe_ptr(), Int32(n), Int32(d), lo, hi, at, _step(t), Int32(first), Int32(count),
+                here, jogged.unsafe_ptr(), there, room.unsafe_ptr(), Int32(n), Int32(d), _step(t), Int32(first), Int32(count),
                 grid_dim=((count + QI_TPB - 1) // QI_TPB, 1, 1), block_dim=(QI_TPB, 1, 1))
             first += count
         var held = here
@@ -649,6 +672,7 @@ def _improve_lloyd_device(ctx: DeviceContext, x: QiF32P, n: Int, d: Int, seed: U
     _ = few^
     _ = one^
     _ = other^
+    _ = jogged^
 
 
 def lloyd_copy_kernel(src: QiF32P, dst: QiF32P, count: Int32):
