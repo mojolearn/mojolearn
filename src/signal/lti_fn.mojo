@@ -606,7 +606,7 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     _one_of_each(s, fname)
     var w = mo_list(a, q, 1)
     if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
-        w = system_frequencies(s, mo_word(q, 3))
+        w = system_frequencies(s, mo_word(q, 3))  # (the roots are asked for here alone, as SciPy's: given w, none is refused)
     return _responded[DEVICE](s, w, w, False, levels)
 
 
