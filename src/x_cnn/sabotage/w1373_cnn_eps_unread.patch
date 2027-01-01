@@ -1,0 +1,7 @@
+--- a/x_cnn/cnn_member.mojo
++++ b/x_cnn/cnn_member.mojo
+@@ -332,3 +332,3 @@
+         var settings = CnnClfFitSettings(batch, max_iter, w[unsafe_offset=8] != 0.0, seed, Int(w[unsafe_offset=9]), w[unsafe_offset=10] != 0.0,
+-            w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15], w[unsafe_offset=16], w[unsafe_offset=17])
++            w[unsafe_offset=11], w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], 1.0e-8, w[unsafe_offset=16], w[unsafe_offset=17])
+         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's
