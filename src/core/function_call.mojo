@@ -1551,26 +1551,16 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     ref lay = plan.layout
     ref e = plan.params
     given_at = List[Int](length=len(e.params), fill=-1)
-    # lane w1382 (lane w1351's T7): EACH KEY IS LOOKED FOR FROM THE PARAM AFTER THE LAST ONE FOUND, then from the first.
-    # A caller names its values in the signature's order more often than not (a generated adapter always), so a key is
-    # found at its first or second compare; before, every key was compared with the params from the first on (keys x
-    # params / 2 compares a call). The param found is the same: a schema's param names are distinct
-    # (tools/ops/gen_function_schema.py refuses a name that appears twice). The first key's search is the old one. (No
-    # table of names: hashing a call's few keys costs what the compares of their lengths cost.)
-    var n_params = len(e.params)
-    var from_at = 0
+    # (lane w1382, lane w1351's T7, read and left as it is: each key is compared with the params from the first on, a
+    # compare of two lengths for nearly every pair. A table of the names would hash each of a call's few keys, which
+    # costs what those compares cost; a search that starts behind the last param found is faster only for keys in the
+    # schema's param order, which is not the signature's (fft.rfft: norm .. device, axis, n), and slower against it.)
     for k in range(len(keys)):  # small-loop(the caller's named values, once per call)
         var at = -1
-        for j in range(from_at, n_params):  # small-loop(the function's params, from the one after the last found)
+        for j in range(len(e.params)):  # small-loop(the function's params)
             if e.params[j].name == keys[k]:
                 at = j
                 break
-        if at < 0:
-            for j in range(from_at):  # small-loop(the params before it: a key out of the signature's order)
-                if e.params[j].name == keys[k]:
-                    at = j
-                    break
-        from_at = at + 1 if at >= 0 else from_at
         if at < 0:
             var number = False
             for i in range(len(lay.arrays)):  # small-loop(the function's arrays: a number for one, or a refusal's words)

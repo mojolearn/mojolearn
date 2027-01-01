@@ -30,7 +30,7 @@ from core.admission_array import (
 )
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, function_list_owner
-from core.function_call import FunctionPlan, function_admit_keys  # lane w1382: the keys' search, in any order
+from core.function_call import FunctionPlan, function_admit_keys  # lane w1382: the keys' admission, in any order
 # lane w40-heavy-import (2026-12-12): the lists' readers need the function's schema only: its plan without a route
 # (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports
 # every function family (this check's program: 4,336 s, 25.3 GB, job 0101)
@@ -170,10 +170,9 @@ def _refusal_of_keys(plan: FunctionPlan, keys: List[String], arrays: List[String
 
 
 def test_keys_found_in_any_order() raises:
-    # lane w1382 (core/function_call.mojo `function_admit_keys`): a key is looked for from the param after the last one
-    # found, then from the first. Keys in the schema's order and against it name the same params; a key given twice and a
-    # key of no param are refused in Python's words whatever their place (a search that did not go back to the first
-    # param would refuse "norm" after "workers" as an unexpected keyword)
+    # lane w1382 (core/function_call.mojo `function_admit_keys`, which had no check of its own): keys in the schema's
+    # order and against it name the same params; a key given twice and a key of no param are refused in Python's words
+    # whatever their place
     var plan = schema_plan(String("fft.rfft"))
     var norm_at = -1
     var workers_at = -1
