@@ -323,10 +323,13 @@ def _serve_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], i: Int, mut 
     """The step reads session i: its four buffer addresses and (amp-fix) its AmpSession's into the request (the slot
     is already pinned): SESSION_WORDS words."""
     var at = i * SESSION_BUFFERS
-    request.session_bufs.clear()
+    # (lane w1382: the step's five words in a list sized once. They were appended one at a time to the request's empty
+    # list, which grew under them at every training step: an allocation and a move at each doubling)
+    var words = List[Int](capacity=SESSION_WORDS)
     for k in range(SESSION_BUFFERS):  # small-loop(the session's four buffers)
-        request.session_bufs.append(Int(store[].bufs[at + k].unsafe_ptr()))
-    request.session_bufs.append(store[].amps[i])  # SESSION_A
+        words.append(Int(store[].bufs[at + k].unsafe_ptr()))
+    words.append(store[].amps[i])  # SESSION_A
+    request.session_bufs = words^
 
 
 def _append_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], owner: Int, token: Int, device: Int,

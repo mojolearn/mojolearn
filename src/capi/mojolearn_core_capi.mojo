@@ -3980,11 +3980,14 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         if n_keywords > 0 and entry[].record.named():
             # lane runtime-decisions (was python_capi `_exog_rows`): a forecaster's regressors given by name are its X,
             # in the caller's rank, laid out by the member (one compare per keyword otherwise)
-            member_call_exog(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT, call,
-                             named.keys, named.values, exog_held)
+            # (lane w1382: the state's schema row found ONCE for the two readers; each found it by the schema section's
+            # named slot, so every call given a keyword, a program's replay among them, looked the section up twice)
+            ref keyword_schema = schema_estimator_ref(entry[].record.index)[]
+            member_call_exog(keyword_schema, op, method_query, op == MEMBER_OP_FIT, call, named.keys, named.values,
+                             exog_held)
             # audit runtime-decisions (was python_capi `_columns` / `_structured_y`): X or y given as its columns
-            member_call_columns(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT,
-                                call, named.keys, named.values, x_cols_held, y_cols_held)
+            member_call_columns(keyword_schema, op, method_query, op == MEMBER_OP_FIT, call, named.keys, named.values,
+                                x_cols_held, y_cols_held)
         call.dst = first
         if kept_word != 0:
             if first.data == 0:
