@@ -53,7 +53,7 @@ from cluster.impl.detail.kmeans import (
 from cluster.impl.detail.min_cluster_distance_compute import compute_centroid_norms, min_cluster_and_distance_compute
 from cluster.impl.kmeans_params import INIT_ARRAY, INIT_RANDOM, KMeansParams
 from cluster.impl.sum_scale_plan import spread_asked, spread_tolerance
-from cluster.kmeans_members_types import KMEANS_MEMBER_FITTED, KMeansMembers
+from cluster.kmeans_members_types import KMEANS_MEMBER_FITTED, KMeansMembers, KMeansScoreMembers
 from cluster.kmeans_native_api import KMeansFitResult
 from cluster.multi_gpu import assignment_device_count, kmeans_device_plan
 from checks.fixed_point import choose_scale
@@ -66,10 +66,12 @@ from core.device_zero import enqueue_fill
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.fold_x_device import fold_x_fill
 from core.identity_trace import IdentityTrace
-from core.row_norms import enqueue_row_norms
+from core.row_norms import NORM_TPB, enqueue_row_norms, row_norm_kernel
+from cluster.impl.detail.kmeans_common import centroid_norms_take_sqrt  # (`kmeans_score_members_device`)
 from model_selection.msel_device_x import msel_device_x_f32
 
 comptime _Request = MutPointer[KMeansMembers, MutUntrackedOrigin]
+comptime _ScoreRequest = MutPointer[KMeansScoreMembers, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
@@ -324,6 +326,128 @@ struct _KMeans(Movable):
         )
         ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=centers), src_buf=self.centroids)
         ctx.enqueue_copy(dst_ptr=_U32P(unsafe_from_address=labels), src_buf=self.labels)
+
+
+def kmeans_score_members_device(ctx: DeviceContext, request: _ScoreRequest) raises -> Int:
+    """KMEANS_SCORE_MEMBERS (lane w1445): the scores of several models over one set of rows. 0, every inertia written (or the
+    words that say the rows are refused); 1, nothing written, where it is not served (as `kmeans_fit_members_device`).
+
+    EACH INERTIA IS ITS LONE SCORE'S (cluster/estimator.mojo `kmeans_score` / kmeans_fold.mojo `kmeans_score_fold`, then
+    `kmeans_score_device`): the rows, the weights, their finite words and the rows' norms are there once, and no model's words
+    enter them; a model has the lone launches over them (`compute_centroid_norms`, the assignment, `_sum_device`) and its
+    own buffers. One wait for the models the device's room holds at once; that count changes no word."""
+    comptime if not KMEANS_MEMBERS_SERVED:
+        return 1
+    var dplan = kmeans_device_plan()
+    if assignment_device_count(dplan) != 1:
+        return 1
+    var n = request[].shared.rows
+    var d = request[].shared.features
+    var count = len(request[].centers)
+    var metric = request[].shared.metric
+    if n < 1 or d < 1 or count < 1:
+        raise Error("kmeans_score_members needs n_samples, n_features and a model")
+    var item = 0
+    for m in range(count):  # small-loop(the models: their settings, as the lone score tests them, and their sizes)
+        var asked = KMeansParams.default()
+        asked.n_clusters = request[].clusters[m]
+        asked.metric = metric
+        asked.validate()
+        item = max(item, 4 * (2 * n + request[].clusters[m] * (d + 1) + 260))
+    var x = ctx.enqueue_create_buffer[DType.float32](n * d)
+    var weights = ctx.enqueue_create_buffer[DType.float32](n)
+    var x_norm = ctx.enqueue_create_buffer[DType.float32](n)
+    var status = ctx.enqueue_create_buffer[DType.int32](4)  # (words as `_Group.settle`'s)
+    var words = List[Int32](length=4, fill=Int32(0))
+    enqueue_fill[DType.int32](ctx, status, Int32(0))
+    var weighted = request[].shared.weight_count != 0
+    if request[].shared.fold.active():
+        var fold = request[].shared.fold
+        msel_device_x_f32(ctx, fold.base, fold.rows, d, fold.indices, n, x, status.unsafe_ptr(), 0)
+        if fold.weights >= 0:
+            msel_device_x_f32(ctx, fold.weights, fold.rows, 1, fold.indices, n, weights, status.unsafe_ptr(), 2)
+    else:
+        fold_x_fill(ctx, x, request[].shared.source, n * d)
+        enqueue_finite_word(ctx, x.unsafe_ptr(), n * d, status, 0)
+        if weighted:
+            fold_x_fill(ctx, weights, request[].shared.weights, n)  # (the member tested them)
+    if not weighted:
+        enqueue_fill[DType.float32](ctx, weights, Float32(1.0))
+    ctx.enqueue_function[row_norm_kernel](
+        x_norm.unsafe_ptr(), x.unsafe_ptr(), Int32(d), Int32(1) if centroid_norms_take_sqrt(metric) else Int32(0),
+        grid_dim=(n, 1, 1), block_dim=(NORM_TPB, 1, 1),
+    )
+    var unread = ctx.enqueue_create_buffer[DType.float32](1)  # the fused assignment's distance tile, which it does not touch
+    var costs = ctx.enqueue_create_buffer[DType.float32](count)
+    var home = List[Float32](length=count, fill=Float32(0.0))
+    var per = max(device_room(ctx, count, item), 1)
+    var first = 0
+    while first < count:  # driver-loop: over the runs of models the device's room holds
+        var last = min(first + per, count)
+        var held = List[DeviceBuffer[DType.float32]](capacity=5 * (last - first))
+        var labelled = List[DeviceBuffer[DType.uint32]](capacity=last - first)
+        try:
+            for m in range(first, last):  # driver-loop: over the run's models (each its own launches, no wait)
+                var k = request[].clusters[m]
+                # (every buffer of the model before its first launch: a device without room for one refuses with nothing
+                # queued over those this block releases)
+                var centers = ctx.enqueue_create_buffer[DType.float32](k * d)
+                var centroid_norm = ctx.enqueue_create_buffer[DType.float32](k)
+                var labels = ctx.enqueue_create_buffer[DType.uint32](n)
+                var min_dist = ctx.enqueue_create_buffer[DType.float32](n)
+                var partials = ctx.enqueue_create_buffer[DType.float32](256)
+                var d_cost = ctx.enqueue_create_buffer[DType.float32](1)
+                ctx.enqueue_copy(dst_buf=centers, src_ptr=_F32P(unsafe_from_address=request[].centers[m]))
+                compute_centroid_norms(ctx, centers, centroid_norm, k, d, metric)
+                var params = KMeansParams.default()
+                min_cluster_and_distance_compute(
+                    dplan, ctx, x, x_norm, centers, centroid_norm, unread, labels, min_dist, n, d, k, metric,
+                    params.batch_samples, params.batch_centroids,
+                )
+                _sum_device(ctx, min_dist, weights, partials, d_cost, n, SUM_MODE_PRODUCT)
+                var place = costs.create_sub_buffer[DType.float32](m, 1)
+                ctx.enqueue_copy(dst_buf=place, src_buf=d_cost)
+                held.append(centers^)
+                held.append(centroid_norm^)
+                held.append(min_dist^)
+                held.append(partials^)
+                held.append(d_cost^)
+                labelled.append(labels^)
+            if last == count:
+                ctx.enqueue_copy(dst_ptr=words.unsafe_ptr(), src_buf=status)
+                ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=costs)
+            ctx.synchronize()
+        except error:
+            # what is queued ends before the buffers it reads are released
+            try:
+                ctx.synchronize()
+            except:
+                pass  # (the step's own refusal stands)
+            _ = len(held)
+            _ = len(labelled)
+            _ = len(x)
+            _ = len(weights)
+            _ = len(x_norm)
+            _ = len(status)
+            _ = len(costs)
+            _ = len(unread)
+            raise error^
+        request[].waits += 1
+        _ = len(held)  # read by the launches above
+        _ = len(labelled)
+        first = last
+    request[].finite = Int(words[0])
+    request[].range_error = Int(words[1])
+    request[].weights_finite = Int(words[2])
+    for m in range(count):  # small-loop(the models' costs, widened as the lone score's)
+        request[].inertias[m] = Float64(home[m])
+    _ = x^
+    _ = weights^
+    _ = x_norm^
+    _ = status^
+    _ = unread^
+    _ = costs^
+    return 0
 
 
 def _served(request: _Request, first: Int, m: Int) -> Bool:

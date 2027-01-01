@@ -1,0 +1,12 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -1072,7 +1072,7 @@
+         var km = KMeansScoreMembers(KMeansScoreRequest(0 if fold.active() else lead[].x.data, 0, weights, rows, lead[].x.cols,
+             0, weight_count, metric, True, -1, fold))
+         for t in range(len(members)):  # driver-loop: over the group's members (their centers)
+-            var slot = _Slot(unsafe_from_address=_STORE.lookup(member_members_call(request, members[t])[].state))
++            var slot = _Slot(unsafe_from_address=_STORE.lookup(member_members_call(request, members[0])[].state))  # SABOTAGE w1445-kmeans-scores-first-member (lane w1445): every member of a group is scored by the first one's centers
+             km.model(Int(slot[].centers.unsafe_ptr()), slot[].clusters)
+         var served = _kmeans_scores_request(KMeansNativeDriver(lead[].route.entry.call), km)
+         if served == 0 and km.finite == 0 and km.range_error == 0 and km.weights_finite == 0:

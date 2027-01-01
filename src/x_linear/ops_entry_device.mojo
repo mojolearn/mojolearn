@@ -29,6 +29,11 @@ from x_linear.linear_entry_table_ext import XL_OP_FOLD_IDS  # lane w1090f: a str
 from x_linear.logcv_grid import lcv_fold_ids_slot
 # lane w1431: XL_OP_FIT_MEMBERS, the Newton fits of several generalized linear regressors in rounds
 from x_linear.linear_entry_table_ext import XL_OP_FIT_MEMBERS, XL_HAS_FIT_MEMBERS
+# lane w1445: XL_OP_DEVIANCE_MEMBERS, the scores of several generalized linear regressors over one set of rows
+from x_linear.linear_entry_table_ext import (
+    XL_DEVIANCE_MEMBERS_ADDRESSES, XL_DEVIANCE_MEMBERS_INTS, XL_HAS_DEVIANCE_MEMBERS, XL_OP_DEVIANCE_MEMBERS,
+)
+from x_linear.deviance_device import DEVIANCE_MEMBERS_SERVED, deviance_members_device
 from x_linear.glm_members import GLM_MEMBERS_SERVED, glm_fit_members_device
 from x_linear.glm_members_types import glm_members_at
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
@@ -172,6 +177,29 @@ def xl_best_alpha_run(scores_addr: Int, n: Int) raises -> Int:
     return ridge_best_alpha(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scores_addr), n)
 
 
+def xl_deviance_members_device_run(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                                   f: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
+    """XL_OP_DEVIANCE_MEMBERS (x_linear/linear_entry_table_ext.mojo its layout): the request's words as lists, then
+    `deviance_members_device`."""
+    var n = p[unsafe_offset=0]
+    var d = p[unsafe_offset=1]
+    var models = p[unsafe_offset=3]
+    if n < 1 or d < 0 or a[unsafe_offset=1] == 0:
+        raise Error("x_linear deviance: n >= 1, d >= 0 and the X, block, y and sums words required")
+    var blocks = List[Int](capacity=models)
+    var links = List[Bool](capacity=models)
+    var powers = List[Float64](capacity=models)
+    for m in range(models):  # small-loop(the request's models: a block address, a link and a power each)
+        if a[unsafe_offset=XL_DEVIANCE_MEMBERS_ADDRESSES + m] == 0:
+            raise Error("x_linear: null float32 buffer address")
+        blocks.append(a[unsafe_offset=XL_DEVIANCE_MEMBERS_ADDRESSES + m])
+        links.append(p[unsafe_offset=XL_DEVIANCE_MEMBERS_INTS + m] != 0)
+        powers.append(f[unsafe_offset=m])
+    deviance_members_device(_fp(a[unsafe_offset=0]), a[unsafe_offset=1], a[unsafe_offset=2], n, d, p[unsafe_offset=2],
+                            blocks, links, powers, _fp(a[unsafe_offset=3]))
+    return models
+
+
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 
@@ -203,6 +231,8 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
             r[] = XL_HAS_SLOT_X
             comptime if GLM_MEMBERS_SERVED:
                 r[] = XL_HAS_SLOT_X | XL_HAS_FIT_MEMBERS  # (lane w1431: said where the request is served, and only there)
+            comptime if DEVIANCE_MEMBERS_SERVED:
+                r[] |= XL_HAS_DEVIANCE_MEMBERS  # (lane w1445)
         elif operation == XL_OP_FIT:
             var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[unsafe_offset=8])
             var fpl = xl_ops_float32(ff, p[unsafe_offset=9])
@@ -259,6 +289,8 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
             if a[unsafe_offset=0] == 0:
                 raise Error("x_linear: null request address")
             r[] = glm_fit_members_device(glm_members_at(a[unsafe_offset=0]))
+        elif operation == XL_OP_DEVIANCE_MEMBERS:
+            r[] = xl_deviance_members_device_run(a, p, f)
         else:
             r[] = xl_best_alpha_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0
