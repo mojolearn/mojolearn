@@ -26,6 +26,10 @@ The multi-GROUP path (`row_slot_cap`) is also reached: a cap of two trees'
 rows forces a five-tree forest through three sequential groups, and the
 result must still be the per-tree forest.
 
+A TRACED fit's stages carry the group's number, so its grouping may not
+depend on what the device has free: section 7 (fault arm
+w1399_traced_groups_ask_room).
+
 The serial arm is `train_forest_*_device` called with ONE tree at a time --
 one-tree batches on a fresh row buffer each -- and the merged arm for the
 default configs is the PUBLIC `fit_*_device`, so the wiring from the fit
@@ -35,9 +39,12 @@ path beside it.
 NO DURATION IS TAKEN ANYWHERE IN THIS FILE.
 """
 
+from std.os import getenv, setenv
 from std.testing import assert_equal, assert_true
 from max.gpu.host import DeviceContext
 
+from core.device_room_bound import room_bound_cut, room_bound_set
+from core.identity_trace import IdentityTrace, TRACE_ENV
 from extratrees.host_estimator import quantize_labels_host
 from extratrees.checks.fixtures import (
     Dataset as FixtureDataset,
@@ -227,6 +234,42 @@ def merged_regression(
     )
 
 
+def traced_stages(
+    ctx: DeviceContext,
+    fixture: FixtureDataset,
+    params: DecisionTreeParams,
+    regress: Bool,
+    seed: UInt64,
+    room_bytes: Int,
+) raises -> List[String]:
+    """What a traced fit of five trees records, a stage a line: its number,
+    name, type and count (the hash is left out), with at most `room_bytes`
+    bytes of room a batch (0: the device's own memory)."""
+    var path = String(getenv("TMPDIR", "/tmp")) + "/mojolearn_et_groups.trace"
+    _ = IdentityTrace.to_path(path)  # the file, emptied: a fit appends to it
+    room_bound_set(room_bytes)
+    _ = setenv(TRACE_ENV, path, True)
+    try:
+        if regress:
+            _ = merged_regression(ctx, fixture, params, 5, seed, 1 << 26)
+        else:
+            _ = merged_classification(ctx, fixture, params, 5, seed, 1 << 26)
+    finally:
+        _ = setenv(TRACE_ENV, "", True)
+        room_bound_set(0)
+    var text = String("")
+    with open(path, "r") as held:
+        text = held.read()
+    var stages = List[String]()
+    for line in text.split("\n"):  # small-loop(a small fit's stages)
+        var record = String(line)
+        var words = record.split("\t")
+        if len(words) == 5:
+            # (the name first, so that a caller reads a group's number there)
+            stages.append(String(words[1]) + " " + String(words[0]) + " " + String(words[2]) + " " + String(words[3]))
+    return stages^
+
+
 def run_checks() raises:
     var ctx = DeviceContext()
     print("[device] the batched forest on", ctx.name())
@@ -368,6 +411,40 @@ def run_checks() raises:
     assert_equal(drg[0], 0, "grouped regression forest: nodes differ")
     assert_equal(drg[1], 0, "grouped regression forest: leaf bits differ")
     print("    5 trees in groups of 2: identical")
+
+    # ------------------------------------------------------------------
+    # 7. THE STAGES OF A TRACED FIT are the same on two devices of different
+    #    memory (lanes w1390 and w1399). The second device is the bound of
+    #    core/device_room_bound.mojo: room for two trees of 240 row slots
+    #    (8 bytes a slot: 1920 bytes a tree), so an untraced fit of five
+    #    trees grows them in three groups there and in one where nothing
+    #    bounds it. A traced fit asks neither: one group, g0, on both.
+    # ------------------------------------------------------------------
+    print("[traced] the stages do not depend on the device's memory")
+    for which in range(2):  # small-loop(the two trainers)
+        var regress = which == 1
+        var data = reg.copy() if regress else clf.copy()
+        var asked = pr if regress else p
+        var free = traced_stages(ctx, data, asked, regress, SEED, 0)
+        var tight = traced_stages(ctx, data, asked, regress, SEED, 2 * 8 * data.n_rows)
+        assert_true(len(free) > 2, "the traced fit recorded no stage")
+        assert_equal(len(free), len(tight), "the traced stages differ in number")
+        for i in range(len(free)):  # small-loop(a small fit's stages)
+            assert_equal(free[i], tight[i], "a traced stage's name depends on the device's memory")
+        for i in range(len(tight)):  # small-loop(a small fit's stages)
+            assert_true(not tight[i].startswith("g1."), "a traced fit was cut into groups by the device's memory")
+    # ... and the bound is one: the same fit, untraced, asks under it, is cut, and grows the same trees
+    room_bound_set(2 * 8 * clf.n_rows)
+    try:
+        var cut_forest = merged_classification(ctx, clf, p, 5, SEED, BIG_CAP)
+        assert_true(room_bound_cut() > 0, "an untraced fit did not ask for its room")
+        var dc = forest_diffs(cut_forest, wantg)
+        assert_equal(dc[0], 0, "the forest grown in the room of two trees: nodes differ")
+        assert_equal(dc[1], 0, "the forest grown in the room of two trees: leaf bits differ")
+    finally:
+        room_bound_set(0)
+    cells += 5
+    print("    both trainers: the same stages")
 
     print("device_batched: ", cells, "cells")
     print("device_batched_check: PASS")

@@ -96,7 +96,7 @@ from autograd.program_memory import peak_refusal, run_peak, step_peak
 from autograd.program_optimize import _duplicates, _fuse_chains, _hoist_word_maps, _views, program_optimize
 from autograd.program_runtime import parameter_buffers
 from autograd.program_tools import _same_node
-from autograd.program_vmap import _shape_if_said
+from autograd.program_shapes import _shape_if_said
 from autograd.program_walk import ProgramWalk, WALK_SCAN, WALK_SCAN_CKPT, WALK_CHECKPOINT, json_shape
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.rule_door import RULE_T_SOLVER

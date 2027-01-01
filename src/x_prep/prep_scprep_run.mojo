@@ -14,7 +14,7 @@ Gene blocks. The column statistics read a gene-major, batch-ordered copy of X, n
 most genes whose copy stays within SP_SCRATCH_WORDS (`sp_chunk_width`). It is a memory bound, never a shape rule:
 every n and d take the same formula, and the blocks change no bit (each gene's units read only its column).
 """
-from core.device_room import session_room
+from core.session_room import session_room
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.py2mojo import P2M_BASE

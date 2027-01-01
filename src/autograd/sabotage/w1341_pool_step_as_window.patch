@@ -1,7 +1,7 @@
-diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
---- a/autograd/program_vmap.mojo
-+++ b/autograd/program_vmap.mojo
-@@ -781,7 +781,7 @@
+diff --git a/autograd/program_shapes.mojo b/autograd/program_shapes.mojo
+--- a/autograd/program_shapes.mojo
++++ b/autograd/program_shapes.mojo
+@@ -446,7 +446,7 @@
              var gap = ints[3 * axes + a] if maximum else 1
              if ints[a] < 1 or ints[axes + a] < 1 or gap < 1:
                  raise Error("a pool needs a window, a step and a tap spacing of at least 1")
