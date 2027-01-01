@@ -5,7 +5,7 @@ both columns; stiff/seam_stiff.mojo picks the column of the library.
 
 THE ANSWER has solve_ivp's fields: t, y ((n, times), a batch (B, n, times)), nfev, njev, nlu, status, message, success. The states of a batch
 take one sequence of steps, so their counts are equal. y stays on the device where y0 was lent there; else it comes home once, turned there.
-With derivatives (integrate.forward_sensitivity) dy, (n, slopes, times), stands behind y.
+With derivatives (integrate.forward_sensitivity) dy, (n, slopes, times) or a batch's (B, n, slopes, times), stands behind y.
 
 State: none: what the run rents is given back before it returns, by a refusal too (the column's owner waits at its end)."""
 from checks.numerics import _nd_nan
@@ -26,7 +26,7 @@ from stiff.path import STIFF_PART, StiffPath
 from stiff.program import program_pointwise
 from stiff.steps_ark import ArkSteps
 from stiff.steps_bdf import BdfSteps
-from stiff.steps_etd import EtdSteps
+from stiff.steps_etd import EtdSteps, etd_points
 from stiff.steps_radau import RadauSteps
 from stiff.system import StiffOps
 
@@ -54,13 +54,17 @@ def _answer[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps
         t_at[unsafe_offset=k] = ask.time(taken.path.times[k]) if keeps else f5_floats(ask.t_eval)[unsafe_offset=k]
     fields.append(t^)
     var shape = List[Int]()
+    var slope_shape = List[Int]()
     if ask.is_batch:
-        shape.append(ask.B)
+        shape.append(ask.points)
+        slope_shape.append(ask.points)
     shape.append(ask.n)
     shape.append(columns)
-    var own = m * columns if ask.slopes == 0 else ask.n * columns  # the words of y; the derivatives', dy's, are the rest
+    slope_shape.append(ask.n)
+    slope_shape.append(ask.slopes)
+    slope_shape.append(columns)
+    var own = ask.points * ask.n * columns  # the words of y; the derivatives', dy's, are the rest
     var rest = m * columns - own
-    var slope_shape: List[Int] = [ask.n, ask.slopes, columns]
     var lent = LentAnswers(ask.y0_there)
     var stays = ask.y0_there and columns > 0
     var y = f5_field("y", MEMBER_F32, List[Int](length=1, fill=1) if stays else shape.copy(), False)
@@ -77,12 +81,14 @@ def _answer[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps
             behind = ops.sys.col.rent(rest)
         if reached < columns:
             ops.sys.col.cells[Filled](own, 1, StiffArgs(s0=_nd_nan()), StiffWords(a=at))
+            if rest > 0:
+                ops.sys.col.cells[Filled](rest, 1, StiffArgs(s0=_nd_nan()), StiffWords(a=behind))
         var first = 0
         while first < reached:  # driver-loop: over the parts of the rows (one of those at t_eval)
             var rows = min(STIFF_PART, reached - first) if keeps else reached
             var source = taken.path.row(first) if keeps else taken.rows
             if ask.slopes > 0:
-                ops.sys.col.cells[SlopesOut](rows * m, 1, StiffArgs(n=ask.n, i0=ask.slopes, i1=first, i2=columns),
+                ops.sys.col.cells[SlopesOut](rows * m, 1, StiffArgs(n=ask.n, i0=ask.slopes, i1=first, i2=columns, i3=ask.points),
                                              StiffWords(a=at, b=source, e=behind))
             else:
                 ops.sys.col.cells[RowsOut](rows * m, 1, StiffArgs(i1=first, i2=columns, i3=m), StiffWords(a=at, b=source))
@@ -100,10 +106,10 @@ def _answer[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps
         fields.append(y^)
         if ask.slopes > 0:
             fields.append(dy^)
-    var states = ask.B if ask.is_batch else 1
+    var states = ask.points if ask.is_batch else 1
     var one = List[Int]()
     if ask.is_batch:
-        one.append(ask.B)
+        one.append(ask.points)
     var counts: List[Int] = [ops.sys.nfev, ops.sys.njev, ops.sys.nlu, 0 if taken.state == PK_ODE_OK else -1]
     var names: List[String] = ["nfev", "njev", "nlu", "status"]
     for k in range(4):  # small-loop(the counts and the status)
@@ -137,7 +143,7 @@ def _run[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: StiffAsk, var i
         var steps = ArkSteps(ops, most)
         stiff_integrate(ops, steps, ask, ask.times, taken, keeps)
     else:
-        var steps = EtdSteps(ops, most, ask.method == STIFF_ETDRK4)
+        var steps = EtdSteps(ops, most, ask.method == STIFF_ETDRK4, etd_points(ask.contour))
         stiff_integrate(ops, steps, ask, ask.times, taken, keeps)
     var fields = _answer(ops, taken, ask, keeps)
     ops.sys.close()

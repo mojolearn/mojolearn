@@ -6,8 +6,8 @@ time from them: third order between steps, so its error is that of a step h^4 |y
 
 Rows are kept in parts of STIFF_PART steps, each rented when the one before is full: nothing is copied as the run grows. Time lookup is a
 bisection on the host over the steps' times. State: none."""
-from core.pinned_scalar import pk_fma, pk_m, pk_s
-from stiff.cells import Copied
+from core.pinned_scalar import pk_fma, pk_m, pk_q, pk_s
+from stiff.cells import Copied, SecantAt
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 comptime STIFF_PART = 64
@@ -64,6 +64,12 @@ struct StiffPath(Movable):
         if self.slopes:
             col.cells[Copied](self.m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.slope_row(k), b=slope))
 
+    def mend_start[DEVICE: Bool](self, mut col: StiffColumn[DEVICE], mask: Int, n: Int) raises:
+        """The start's slopes of the algebraic variables (`mask`: not 0 there), which no equation of the start gives: those of the line to the first
+        step's end, so the polynomial of that step is a line's there and not one that stands still."""
+        col.cells[SecantAt](self.m, 2, StiffArgs(n=n, s0=self.times[1] - self.times[0]),
+                            StiffWords(a=self.slope_row(0), b=self.row(0), c=self.row(1), d=mask))
+
     def step_of(self, tl: Float32) -> Int:
         """The step that holds tl: the largest k with times[k] <= tl, at most the last but one."""
         var low = 0
@@ -75,6 +81,21 @@ struct StiffPath(Movable):
             else:
                 high = mid
         return low
+
+    def slope_at[DEVICE: Bool](self, mut col: StiffColumn[DEVICE], tl: Float32, dst: Int) raises:
+        """The slope in the run's own time of the polynomial that `state_at` reads: with x the step's fraction, 6 x (1 - x) / h times the states'
+        difference, (1 - x) (1 - 3 x) and x (3 x - 2) times the two slopes."""
+        if len(self.times) < 2:
+            col.cells[Copied](self.m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=dst, b=self.slope_row(0)))
+            return
+        var k = self.step_of(tl)
+        var h = self.times[k + 1] - self.times[k]
+        var x = min(max((tl - self.times[k]) / h, Float32(0)), Float32(1))
+        var r = pk_s(Float32(1), x)
+        var rise = pk_q(pk_m(Float32(6), pk_m(x, r)), h)
+        col.cells[Hermite](self.m, 4, StiffArgs(s0=-rise, s1=rise, s2=pk_m(r, pk_fma(Float32(-3), x, Float32(1))),
+                                                s3=pk_m(x, pk_fma(Float32(3), x, Float32(-2)))),
+                           StiffWords(a=dst, b=self.row(k), c=self.row(k + 1), d=self.slope_row(k), e=self.slope_row(k + 1)))
 
     def state_at[DEVICE: Bool](self, mut col: StiffColumn[DEVICE], tl: Float32, dst: Int) raises:
         var k = self.step_of(tl)

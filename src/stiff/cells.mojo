@@ -12,7 +12,7 @@ No launch, no allocation, no state."""
 from core.d64_words import D64, dfrom_f32, dmul, dneg, dsub
 from operators.cells import operator_program_cell
 from operators.steps import ST_MEET, ST_STAGE, ST_TERMS
-from core.pinned_scalar import pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q
+from core.pinned_scalar import pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q, pk_s
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell
 from usermodel.eval import um_ref
 from usermodel.stages import UM_RUN
@@ -133,14 +133,14 @@ struct NormFold(StiffCell):
 
 
 struct LoadPoint(StiffCell):
-    """The time and the state of evaluation u / (1 + n) into its first words, `i0` a evaluation: c the times, one for every i1 evaluations;
-    b the states."""
+    """The time and the state of evaluation u / (1 + n) into its first words, `i0` an evaluation: c the times, one for every i1 evaluations;
+    b the states, i2 of them, which a later evaluation has again."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
         var v = u // (1 + g.n)
         var i = u - v * (1 + g.n)
-        a[unsafe_offset=v * g.i0 + i] = c[unsafe_offset=v // g.i1] if i == 0 else b[unsafe_offset=v * g.n + i - 1]
+        a[unsafe_offset=v * g.i0 + i] = c[unsafe_offset=v // g.i1] if i == 0 else b[unsafe_offset=(v % g.i2) * g.n + i - 1]
 
 
 struct LoadShared(StiffCell):
@@ -163,22 +163,23 @@ struct LoadEach(StiffCell):
 
 
 struct LoadSeed(StiffCell):
-    """The tangent of evaluation v in args' n numbers, words i1 ..: 1 for number v - i2, else 0."""
+    """The tangent of evaluation v in args' n numbers, words i1 ..: 1 for number v / i3 - i2 (i3 states a derivative), else 0."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
         var v = u // g.n
         var j = u - v * g.n
-        a[unsafe_offset=v * g.i0 + g.i1 + j] = Float32(1) if v - g.i2 == j else Float32(0)
+        a[unsafe_offset=v * g.i0 + g.i1 + j] = Float32(1) if v // g.i3 - g.i2 == j else Float32(0)
 
 
 struct StartSlopes(StiffCell):
-    """The derivatives of the start behind it, i0 vectors of n numbers: in y0's own numbers the identity (i1 not 0), else 0."""
+    """The derivatives of the i0 starts behind them, a derivative after a derivative, each i0 vectors of n numbers: in y0's own numbers the
+    identity (i1 not 0), else 0."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
-        var k = u // g.n
-        a[unsafe_offset=u] = Float32(1) if g.i1 != 0 and u - k * g.n == k else Float32(0)
+        var v = u // g.n
+        a[unsafe_offset=u] = Float32(1) if g.i1 != 0 and u - v * g.n == v // g.i0 else Float32(0)
 
 
 struct LoadGroup(StiffCell):
@@ -244,6 +245,22 @@ struct AnswerTangent[ADD: Bool](StiffCell):
             a[unsafe_offset=u] = pk_m(g.s0, x)
 
 
+struct TangentsGained(StiffCell):
+    """Number u = s n + i of a gains s0 times the sum over the i3 derivatives j, ascending, of number i2 + i of the answer's tangent of evaluation
+    j i4 + s: c the tangents, i0 words an evaluation, i1 the answer's reference (a constant answer's are 0). i4: the states."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        if g.i1 < 0:
+            return
+        var s = u // g.n
+        var at = g.i1 + g.i2 + u - s * g.n
+        var acc = Float32(0)
+        for j in range(g.i3):
+            acc = pk_a(acc, c[unsafe_offset=(j * g.i4 + s) * g.i0 + at])
+        a[unsafe_offset=u] = pk_fma(g.s0, acc, a[unsafe_offset=u])
+
+
 # ---------------------------------------------------------------- the Jacobian in its places, and the iteration matrix
 
 
@@ -273,7 +290,8 @@ struct JacobianGathered(StiffCell):
 
 struct MatrixNumber(StiffCell):
     """Entry u of the iteration matrix as a float64 word: with e = p[u], the entry of the states' Jacobians b (n of them a state) and e mod n
-    that of M, c: for q[u] 0, s0 M - s1 J; for 1, s2 M; for 2, -s2 M (the two off-diagonal blocks of a complex system)."""
+    that of M, c: for q[u] 0 or 3, s0 M - s1 J; for 1, s2 M; for 2, -s2 M (the two off-diagonal blocks of a complex system). i0 not 0: J counts
+    in the algebraic variables' columns alone, whose entries are kind 3 (stiff/start.mojo THE SYSTEM OF A START)."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
@@ -281,8 +299,10 @@ struct MatrixNumber(StiffCell):
         var mass = dfrom_f32(c[unsafe_offset=at % g.n])
         var kind = Int(q[unsafe_offset=u])
         var made: D64
-        if kind == 0:
-            made = dsub(dmul(dfrom_f32(g.s0), mass), dmul(dfrom_f32(g.s1), dfrom_f32(b[unsafe_offset=at])))
+        if kind == 0 or kind == 3:
+            made = dmul(dfrom_f32(g.s0), mass)
+            if kind == 3 or g.i0 == 0:
+                made = dsub(made, dmul(dfrom_f32(g.s1), dfrom_f32(b[unsafe_offset=at])))
         else:
             made = dmul(dfrom_f32(g.s2), mass)
             if kind == 2:
@@ -319,13 +339,16 @@ struct SystemRow(StiffCell):
 
 struct DiagonalSolve(StiffCell):
     """The inverse of that matrix' diagonal (c: M's and, i1 numbers on, J's) times b: with i0 that of the 2 x 2 block [[x, z], [-z, x]], x = s0 M -
-    s1 J, z = s2 M. A diagonal of 0 leaves the number as it is. (The scale cancels.)"""
+    s1 J, z = s2 M. A diagonal of 0 leaves the number as it is. (The scale cancels.) i2 > 0: J counts at the algebraic variables alone (e: 1
+    there, i2 of them)."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
         var r = u - g.i0 if g.i0 > 0 and u >= g.i0 else u
         var mass = c[unsafe_offset=r]
         var x = pk_fma(g.s0, mass, -pk_m(g.s1, c[unsafe_offset=g.i1 + r]))
+        if g.i2 > 0 and e[unsafe_offset=r % g.i2] == Float32(0):
+            x = pk_m(g.s0, mass)
         var own = b[unsafe_offset=u]
         if g.i0 == 0:
             a[unsafe_offset=u] = pk_q(own, x) if x != Float32(0) else own
@@ -355,20 +378,58 @@ struct RowsOut(StiffCell):
 
 
 struct SlopesOut(StiffCell):
-    """Rows of (1 + i0) vectors of n numbers, a state and its derivatives in i0 numbers, as columns i1 .. of i2: the state's into a, (n, i2), the
-    derivatives' into e, (n, i0, i2)."""
+    """Rows of i3 (1 + i0) vectors of n numbers, i3 states and then their derivatives in i0 numbers, all the states' a derivative, as columns i1 ..
+    of i2: the states' into a, (i3, n, i2), the derivatives' into e, (i3, n, i0, i2)."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
-        var wide = (1 + g.i0) * g.n
+        var wide = (1 + g.i0) * g.i3 * g.n
         var row = u // wide
         var at = u - row * wide
-        var s = at // g.n
-        var i = at - s * g.n
-        if s == 0:
-            a[unsafe_offset=i * g.i2 + g.i1 + row] = b[unsafe_offset=u]
+        var v = at // g.n
+        var k = v // g.i3
+        var x = (v - k * g.i3) * g.n + at - v * g.n  # the component among all the states'
+        if k == 0:
+            a[unsafe_offset=x * g.i2 + g.i1 + row] = b[unsafe_offset=u]
         else:
-            e[unsafe_offset=(i * g.i0 + s - 1) * g.i2 + g.i1 + row] = b[unsafe_offset=u]
+            e[unsafe_offset=(x * g.i0 + k - 1) * g.i2 + g.i1 + row] = b[unsafe_offset=u]
+
+
+struct SlopesIn(StiffCell):
+    """The columns of such a pair, a (i3, n, i2) and e (i3, n, i0, i2; not read for i0 = 0), as rows b: `SlopesOut` turned round."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var wide = (1 + g.i0) * g.i3 * g.n
+        var row = u // wide
+        var at = u - row * wide
+        var v = at // g.n
+        var k = v // g.i3
+        var x = (v - k * g.i3) * g.n + at - v * g.n
+        b[unsafe_offset=u] = a[unsafe_offset=x * g.i2 + row] if k == 0 else e[unsafe_offset=(x * g.i0 + k - 1) * g.i2 + row]
+
+
+struct StoredGained(StiffCell):
+    """Number u that a matrix stores, in row p and column q (i2 not 0: a dense n x n array's, row by row), gains s0 times the sum over the i3
+    vectors, ascending, of b's number in that row times c's in that column."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n if g.i2 != 0 else Int(p[unsafe_offset=u])
+        var at = u - row * g.n if g.i2 != 0 else Int(q[unsafe_offset=u])
+        var acc = Float32(0)
+        for v in range(g.i3):
+            acc = pk_fma(b[unsafe_offset=v * g.n + row], c[unsafe_offset=v * g.n + at], acc)
+        a[unsafe_offset=u] = pk_fma(g.s0, acc, a[unsafe_offset=u])
+
+
+struct SecantAt(StiffCell):
+    """a = (c - b) / s0 at the variables where d is not 0 (n of them)."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        if d[unsafe_offset=u % g.n] != Float32(0):
+            a[unsafe_offset=u] = pk_q(pk_s(c[unsafe_offset=u], b[unsafe_offset=u]), g.s0)
 
 
 struct Filled(StiffCell):

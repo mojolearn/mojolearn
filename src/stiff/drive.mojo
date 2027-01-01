@@ -15,7 +15,7 @@ from stiff.cells import Copied, StartSlopes
 from stiff.column import StiffArgs, StiffWords
 from stiff.path import StiffPath
 from stiff.steps import StiffSteps
-from stiff.steps_etd import etd_slots
+from stiff.steps_etd import etd_points, etd_slots
 from stiff.system import StiffOps, StiffSystem, stiff_krylov_basis, stiff_krylov_matrices, stiff_krylov_sizes
 
 
@@ -72,10 +72,10 @@ def stiff_ops[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: StiffAsk, 
                                                                  var inner: List[O]) raises -> StiffOps[DEVICE, O]:
     """The system of a method. `turned`: the transposed one, along `path`."""
     var slots = 1
-    if method == STIFF_RADAU or method == STIFF_ARK:
+    if method == STIFF_RADAU:
         slots = 2
     elif stiff_exponential(method):
-        slots = etd_slots(method == STIFF_ETDRK4)
+        slots = etd_slots(method == STIFF_ETDRK4, etd_points(ask.contour))
     var sys = StiffSystem[DEVICE](ask, slots, stiff_complex(method), 3 if method == STIFF_RADAU else 1, turned, path^,
                                   method == STIFF_ARK or stiff_exponential(method))
     return StiffOps[DEVICE, O](sys^, inner^)
@@ -90,9 +90,11 @@ def stiff_integrate[S: StiffSteps, DEVICE: Bool, O: KrylovOps & Movable & Deinit
     """Every step to the end of the span. `keeps`: each step's state (and slope, as `taken` was made) is kept; else the states at `times`."""
     var m = ops.sys.m
     var span = ask.span()
-    if ask.slopes > 0:  # (y0 is the one state; the derivatives begin at the identity or at 0)
-        ops.sys.col.take(ask.y0, ask.y0_there, ask.n, steps.state())
-        ops.sys.col.cells[StartSlopes](m - ask.n, 1, StiffArgs(n=ask.n, i1=1 if ask.of_y0 else 0), StiffWords(a=steps.state() + 4 * ask.n))
+    if ask.slopes > 0:  # (y0 is the states'; the derivatives begin at the identity or at 0)
+        var own = ask.points * ask.n
+        ops.sys.col.take(ask.y0, ask.y0_there, own, steps.state())
+        ops.sys.col.cells[StartSlopes](m - own, 1, StiffArgs(n=ask.n, i0=ask.points, i1=1 if ask.of_y0 else 0),
+                                       StiffWords(a=steps.state() + 4 * own))
     else:
         ops.sys.col.take(ask.y0, ask.y0_there, m, steps.state())
     steps.begin(ops, ask.first_step, span)
@@ -116,6 +118,8 @@ def stiff_integrate[S: StiffSteps, DEVICE: Bool, O: KrylovOps & Movable & Deinit
         if keeps:
             var slope = steps.slope_now(ops) if taken.path.slopes else 0
             taken.path.take(ops.sys.col, steps.now(), steps.state(), slope)
+            if count == 1 and taken.path.slopes and ops.sys.mask != 0:
+                taken.path.mend_start(ops.sys.col, ops.sys.mask, ops.sys.n)
             continue
         while taken.reached < len(times) and times[taken.reached] <= steps.now():  # driver-loop: over the times of the step
             var at = times[taken.reached]

@@ -13,16 +13,19 @@ TWO WAYS TO SOLVE.
   program at the linearization point, exact, not a difference quotient. Its preconditioner: none, the matrix' diagonal, an incomplete
   factorization of it (both read the places), or the caller's operator.
 
-THE KRYLOV ITERATION'S BOUND. Newton stops where its correction's scaled norm (the root mean square of x / scale) is under
-newton_tol. The iteration runs on S^-1 A S, S the scale, so its residual is in the same units, and it ends at STIFF_KRYLOV_PART of that
-bound: the sum of a step's Newton corrections then keeps an error under that part of the bound a correction (P. N. Brown, A. C. Hindmarsh,
-SIAM J. Numer. Anal. 23 (1986) 610: 0.05). A residual below float32's own floor, 1e-6 of the right side, is not asked for. An iteration that
-ends above its bound hands over what it has: Newton's test of its own rate judges that, as it judges an old Jacobian. 'cg' needs the
-matrix itself, symmetric: it runs unscaled, its bound times the smallest atol.
+THE KRYLOV ITERATION'S BOUND. Newton stops where its correction's scaled norm (the root mean square of x / scale, the largest of the
+states') is under newton_tol, which is itself the part of the step's error test that may be left unsolved. The iteration runs on S^-1 A S, S the
+scale. Its residual r leaves the error A^-1 r, and of a decaying J the inverse of A = a M - b J is no larger than that of a M: with m a number
+under M's eigenvalues (`unit`) the error is under |r| / m. So the residual may be STIFF_KRYLOV_PART m newton_tol sqrt(n) in the 2-norm of all
+the states together, which bounds each of them alone: an error under that part of Newton's bound a correction (P. N. Brown, A. C. Hindmarsh, SIAM J.
+Numer. Anal. 23 (1986) 610: 0.05). A residual below float32's own floor, 1e-6 of the right side, is not asked for. An iteration that ends above
+its bound hands over what it has: Newton's test of its own rate judges that, as it judges an old Jacobian. 'cg' needs the matrix itself,
+symmetric: it runs unscaled, its bound times the smallest atol.
 
-A STATE AND ITS DERIVATIVES (`slopes`; integrate.forward_sensitivity): vector 0 is y and vector k + 1 is dy/dp_k, whose equation is M S' = J S +
-dF/dp. Newton's matrix is then the block diagonal one of the state's own matrix, as simultaneous correctors have it (T. Maly, L. R.
-Petzold, Appl. Numer. Math. 20 (1996) 57): one factorization, or one preconditioner, for all of them.
+STATES AND THEIR DERIVATIVES (`slopes`; integrate.forward_sensitivity): the first `points` vectors are the states y and the next ones dy/dp_k, all
+the states' a derivative, whose equation is M S' = J S + dF/dp. Newton's matrix is then the block diagonal one of the states' own matrices, as
+simultaneous correctors have it (T. Maly, L. R. Petzold, Appl. Numer. Math. 20 (1996) 57): one factorization, or one preconditioner, for all.
+Of the transposed system the vectors are the adjoints of the states and of their derivatives (stiff/adjoint.mojo).
 
 A transposed system (`turned`, the adjoint's): every matrix and product is the transpose, J taken at the state the forward run had at that
 time (stiff/path.mojo), and f's product is its program's pullback.
@@ -41,13 +44,16 @@ from stiff.ask import (
     StiffMatrix,
 )
 from stiff.cells import (
-    Copied, DiagonalSolve, Diagonals, Filled, JacobianGathered, JacobianLinear, NormFold, NormPart, Scaled, SystemRow, Times, Zero, stiff_runs,
+    Copied, DiagonalSolve, Diagonals, Filled, JacobianGathered, JacobianLinear, NormFold, NormPart, Scaled, SystemRow, TangentsGained, Times, Zero,
+    stiff_runs,
 )
 from stiff.column import StiffArgs, StiffColumn, StiffWords
 from stiff.factor import StiffFactor, StiffOperator, given_words, matrix_words
 from stiff.path import StiffPath
 from stiff.program import StiffProgram, program_pointwise
-from stiff.structure import StiffCsr, StiffLayout, stiff_groups, stiff_identity, stiff_laid, stiff_matrix, stiff_places, stiff_union
+from stiff.structure import (
+    StiffCsr, StiffLayout, stiff_groups, stiff_identity, stiff_laid, stiff_least_mass, stiff_matrix, stiff_places, stiff_turning, stiff_union,
+)
 from usermodel.arith import word_int
 from usermodel.words import UH_SLOTS
 
@@ -84,8 +90,8 @@ struct StiffSystem[DEVICE: Bool](Movable):
     var n: Int
     var B: Int
     var m: Int
-    var slopes: Int  # the vectors behind the first are the derivatives of its state (0: each vector is a state of its own)
-    var points: Int  # the states a Jacobian is taken at: B, or the one whose derivatives the others are
+    var slopes: Int  # the vectors behind the first `points` are the derivatives of those states, so many each (0: each vector is a state)
+    var points: Int  # the states a Jacobian is taken at: B, or those whose derivatives the others are
     var t0: Float32
     var sign: Float32
     var turned: Bool
@@ -114,11 +120,18 @@ struct StiffSystem[DEVICE: Bool](Movable):
     var diagonals: Int
     var factors: List[StiffFactor[Self.DEVICE]]  # by slot, made when first asked for; `slot_factor` names a slot's
     var slot_factor: List[Int]
+    var mass_slot: Int  # M's own matrix, made when a solve with it is first asked for and kept
+    var mass_ready: Bool
     # a slot's matrix: a M - b J, c M
     var coefs: List[Float32]
     var doubles: List[Bool]
+    var starts: List[Bool]  # J counts at the algebraic variables alone (stiff/start.mojo THE SYSTEM OF A START)
     var algebraic: Int  # empty rows of M
     var mask: Int  # the address of n words, 1 at the variables without a derivative (0: there is none)
+    var masks: List[Float32]  # the same words on the host; none where there is none
+    var masked: Int  # m words: a vector's numbers at the algebraic variables alone
+    var unit: Float32  # a number under M's eigenvalues (module note)
+    var turning: Float32  # a bound of the imaginary parts of M^-1 L's eigenvalues, for an exponential method (0: none is known to be there)
     var solver: Int
     var pre: Int
     # words of the run
@@ -142,14 +155,14 @@ struct StiffSystem[DEVICE: Bool](Movable):
     var nlu: Int
 
     def __init__(out self, ask: StiffAsk, slots: Int, complex: Bool, stages: Int, turned: Bool, var path: StiffPath, explicit: Bool) raises:
-        """`slots`: the matrices kept at once; `complex`: one of them is; `stages`: the states of one evaluation of F, in B; `explicit`:
-        g is the method's (else no g was given)."""
+        """`slots`: the matrices a method keeps at once, beside which M has a slot of its own; `complex`: one of them is; `stages`: the states of one
+        evaluation of F, in B; `explicit`: g is the method's (else a part of F)."""
         self.col = StiffColumn[Self.DEVICE]()
         self.n = ask.n
         self.B = ask.B
         self.m = ask.n * ask.B
         self.slopes = ask.slopes
-        self.points = 1 if ask.slopes > 0 else ask.B
+        self.points = ask.points
         self.t0 = Float32(ask.t0)
         self.sign = ask.sign()
         self.turned = turned
@@ -178,11 +191,18 @@ struct StiffSystem[DEVICE: Bool](Movable):
         self.diagonal_at = 0
         self.diagonals = 0
         self.factors = List[StiffFactor[Self.DEVICE]]()
-        self.slot_factor = List[Int](length=slots, fill=-1)
-        self.coefs = List[Float32](length=3 * slots, fill=Float32(0))
-        self.doubles = List[Bool](length=slots, fill=False)
+        self.mass_slot = slots
+        self.mass_ready = False
+        self.slot_factor = List[Int](length=slots + 1, fill=-1)
+        self.coefs = List[Float32](length=3 * (slots + 1), fill=Float32(0))
+        self.doubles = List[Bool](length=slots + 1, fill=False)
+        self.starts = List[Bool](length=slots + 1, fill=False)
         self.algebraic = 0
         self.mask = 0
+        self.masks = List[Float32]()
+        self.masked = 0
+        self.unit = Float32(1)
+        self.turning = Float32(0)
         self.rtol = ask.rtol
         self.atol_least = pk_inf()
         for i in range(ask.n):  # admission: the smallest atol
@@ -226,15 +246,28 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 mass = matrix_of(ask.mass, self.n, String("mass"))
                 self.holds_mass = True
                 self._algebraic(mass)
+                self.unit = stiff_least_mass(mass)
                 words = matrix_words(mass)
             else:
                 words = given_words(ask.mass, self.n, String("mass"))
             self.mass.append(StiffOperator[Self.DEVICE](self.col, words^, turned, max(stages * self.B, vectors), String("mass")))
+            if not self.holds_mass:  # (an operator's entries are not seen: an eighth of its size along the constant vector, as an element matrix')
+                self.col.cells[Filled](self.m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.sv))
+                var moved = self.mass_of(self.sv, self.B, self.mv)
+                self.col.cells[Filled](self.m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.bv))
+                var size = self.norm(moved, self.bv, Float32(0.125))
+                self.unit = size if size > Float32(0) and size < pk_inf() else Float32(1)
+        if complex and explicit:  # (an exponential method's: Radau's systems are complex too, and g is a part of its F)
+            if self.assembled or not ask.linear.acting():
+                self.turning = pk_q(stiff_turning(l), self.unit)
         if ask.pre == STIFF_PRE_GIVEN:
             self.given.append(StiffOperator[Self.DEVICE](self.col, given_words(ask.given, self.n, String("M")), turned, vectors, String("M")))
 
         # f's program: how many tangents at once its Jacobian's places ask for
-        var tangents = ask.slopes if ask.solver == SOLVE_SPARSE or turned else vectors
+        var tangents = ask.slopes * self.points if ask.solver == SOLVE_SPARSE else vectors
+        if turned:  # (its products are pullbacks, and the derivatives' tangents those of the pullback's own program)
+            tangents = 0
+        var seconds = ask.slopes * self.points if turned else 0
         var f = StiffCsr(self.n)
         var group = List[Int32]()
         var both = len(ask.beside) > 0 and not explicit  # (g is a part of F)
@@ -263,16 +296,18 @@ struct StiffSystem[DEVICE: Bool](Movable):
         if len(ask.fun) > 0:
             self.fun.append(StiffProgram[Self.DEVICE](self.col, ask.fun, args, ask.nargs, self.n, self.points, stages * self.points, tangents))
             if turned:
-                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull, args, ask.nargs, self.n, self.B, self.B, 0, True))
+                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull, args, ask.nargs, self.n, self.points, self.B, seconds, True))
         if both:
             self.fun.append(StiffProgram[Self.DEVICE](self.col, ask.beside, args, ask.nargs, self.n, self.points, stages * self.points, tangents))
             if turned:
-                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull_beside, args, ask.nargs, self.n, self.B, self.B, 0, True))
+                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull_beside, args, ask.nargs, self.n, self.points, self.B, seconds, True))
         elif len(ask.beside) > 0:
             self.beside.append(StiffProgram[Self.DEVICE](self.col, ask.beside, args, ask.nargs, self.n, self.B, self.B, 0))
         if ask.slopes > 0 and ask.of_args:
             for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
                 self.fun[i].seeds = self.n if ask.of_y0 else 0
+            for i in range(len(self.pull)):  # small-loop(f's, and g's)
+                self.pull[i].seeds = self.n if ask.of_y0 else 0
         if not self.assembled:
             self.col.wait()
             return
@@ -324,6 +359,8 @@ struct StiffSystem[DEVICE: Bool](Movable):
                         + "derivative")
         if free > 0:
             self.mask = self.col.put(mask)
+            self.masks = mask^
+            self.masked = self.col.rent(self.m)
 
     def _diagonal_places(self) -> List[Int32]:
         var at = List[Int32](length=self.n, fill=Int32(-1))
@@ -359,7 +396,7 @@ struct StiffSystem[DEVICE: Bool](Movable):
         self.nfev += len(tl)
         if self.turned:
             self.path.state_at(self.col, self.path.end - tl[0], self.state)
-            self._turned_product(self.path.end - tl[0], self.state, y, self.B, dst)
+            self._turned_product(self.path.end - tl[0], self.state, y, dst, self.slopes > 0)
             return
         var held = len(self.linear) > 0
         if held:
@@ -372,15 +409,15 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 times.append(self.clock(tl[s]))
             var table = self.col.table(times)
             for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
-                if self.slopes > 0:  # (dS/dt = J S + df/dargs, at the state the first vector holds: one evaluation, its tangents beside it)
-                    self.fun[i].evaluate(self.col, table, 1, y, 1)
-                    var behind = 4 * self.n
+                if self.slopes > 0:  # (dS/dt = J S + df/dargs, at the states the first vectors hold: one evaluation, its tangents beside it)
+                    self.fun[i].evaluate(self.col, table, self.points, y, self.points)
+                    var behind = 4 * self.points * self.n
                     if held or i > 0:
-                        self.fun[i].answer[True](self.col, 1, self.sign, Float32(1), dst)
-                        self.fun[i].push[True](self.col, y + behind, self.slopes, self.sign, Float32(1), dst + behind, True)
+                        self.fun[i].answer[True](self.col, self.points, self.sign, Float32(1), dst)
+                        self.fun[i].push[True](self.col, y + behind, self.slopes * self.points, self.sign, Float32(1), dst + behind, True)
                     else:
-                        self.fun[i].answer[False](self.col, 1, self.sign, Float32(0), dst)
-                        self.fun[i].push[False](self.col, y + behind, self.slopes, self.sign, Float32(0), dst + behind, True)
+                        self.fun[i].answer[False](self.col, self.points, self.sign, Float32(0), dst)
+                        self.fun[i].push[False](self.col, y + behind, self.slopes * self.points, self.sign, Float32(0), dst + behind, True)
                     continue
                 self.fun[i].evaluate(self.col, table, self.B, y, k)
                 if held or i > 0:
@@ -400,26 +437,31 @@ struct StiffSystem[DEVICE: Bool](Movable):
         self.beside[0].evaluate(self.col, table, self.B, y, self.B)
         self.beside[0].answer[False](self.col, self.B, self.sign, Float32(0), dst)
 
-    def _turned_product(mut self, tl: Float32, state: Int, v: Int, k: Int, dst: Int) raises:
-        """dst = sign (L + df/dy)^T v for k vectors (v mod B's state), at the forward time tl."""
+    def _turned_product(mut self, tl: Float32, state: Int, v: Int, dst: Int, seconds: Bool) raises:
+        """dst = sign (L + df/dy)^T v for the B vectors v, each at the state of vector (its number mod `points`), at the forward time tl.
+        `seconds`: the states' own vectors also gain sign sum_j d/dy [v_j . (dF/dy S_j + dF/dp_j)], v_j the vector of derivative j and S_j that
+        derivative in `state`: the slope of v_j's pullback along S_j, for second derivatives commute."""
         var held = len(self.linear) > 0
-        var wide = k * self.n
         if held:
-            self.linear[0].apply(k, v, dst)
+            self.linear[0].apply(self.B, v, dst)
             if self.sign < Float32(0):
-                self.col.cells[Copied](wide, 1, StiffArgs(s0=Float32(-1)), StiffWords(a=dst, b=dst))
+                self.col.cells[Copied](self.m, 1, StiffArgs(s0=Float32(-1)), StiffWords(a=dst, b=dst))
         if len(self.pull) > 0:
             var table = self.col.table([self.clock(tl)])
-            for half in range(k // self.B):  # small-loop(a complex system's two halves)
-                var at = 4 * half * self.m
-                for i in range(len(self.pull)):  # small-loop(f's, and g's)
-                    self.pull[i].evaluate(self.col, table, self.B, state, self.B, False, v + at)
-                    if held or i > 0:
-                        self.pull[i].answer[True](self.col, self.B, self.sign, Float32(1), dst + at)
-                    else:
-                        self.pull[i].answer[False](self.col, self.B, self.sign, Float32(0), dst + at)
+            for i in range(len(self.pull)):  # small-loop(f's, and g's)
+                self.pull[i].evaluate(self.col, table, self.B, state, self.B, False, v, self.points)
+                if held or i > 0:
+                    self.pull[i].answer[True](self.col, self.B, self.sign, Float32(1), dst)
+                else:
+                    self.pull[i].answer[False](self.col, self.B, self.sign, Float32(0), dst)
+                if seconds:
+                    self.pull[i].second(self.col, state + 4 * self.points * self.n, self.slopes * self.points)
+                    self.col.cells[TangentsGained](
+                        self.points * self.n, 2 * self.slopes,
+                        StiffArgs(n=self.n, i0=self.pull[i].slots, i1=self.pull[i].out, i2=0, i3=self.slopes, i4=self.points, s0=self.sign),
+                        StiffWords(a=dst, c=self.pull[i].tangents))
         elif not held:
-            self.col.cells[Zero](wide, 1, StiffArgs(), StiffWords(a=dst))
+            self.col.cells[Zero](self.m, 1, StiffArgs(), StiffWords(a=dst))
 
     def mass_of(mut self, v: Int, k: Int, room: Int) raises -> Int:
         """M v for k vectors: where it stands, `room`, or v itself where M is the identity."""
@@ -465,9 +507,9 @@ struct StiffSystem[DEVICE: Bool](Movable):
                                       StiffWords(a=self.diagonals, b=self.jacobian, c=self.mass_laid, p=self.diagonal_at))
 
     def product(mut self, v: Int, k: Int, dst: Int) raises:
-        """dst = J v for k vectors (v mod B's state)."""
+        """dst = J v for k vectors (v mod `points`' state; of a transposed system all B)."""
         if self.turned:
-            self._turned_product(self.lin_time, self.point, v, k, dst)
+            self._turned_product(self.lin_time, self.point, v, dst, False)
             return
         var held = len(self.linear) > 0
         if held:
@@ -482,10 +524,11 @@ struct StiffSystem[DEVICE: Bool](Movable):
         if len(self.fun) == 0 and not held:
             self.col.cells[Zero](k * self.n, 1, StiffArgs(), StiffWords(a=dst))
 
-    def matrix(mut self, slot: Int, a: Float32, b: Float32, c: Float32, complex: Bool) raises -> Bool:
+    def matrix(mut self, slot: Int, a: Float32, b: Float32, c: Float32, complex: Bool, start: Bool = False) raises -> Bool:
         """Slot `slot` is a M - b J, or complex with i c M beside it, J the last `linearize`'s. False: it is singular. A Krylov iteration only
-        takes the numbers, and an 'ilu' one factors."""
+        takes the numbers, and an 'ilu' one factors. `start`: J in the algebraic variables' columns alone."""
         self.nlu += 1
+        self.starts[slot] = start
         self.coefs[3 * slot] = a
         self.coefs[3 * slot + 1] = b
         self.coefs[3 * slot + 2] = c
@@ -495,25 +538,33 @@ struct StiffSystem[DEVICE: Bool](Movable):
         if self.slot_factor[slot] < 0:
             var none = List[Int32]()
             var incomplete = self.solver != SOLVE_SPARSE
+            var like = -1  # a slot of this structure, real or complex, that has factored: the analysis is made once an integration
+            for k in range(len(self.slot_factor)):  # small-loop(the slots)
+                if self.slot_factor[k] >= 0 and self.doubles[k] == complex:
+                    like = self.slot_factor[k]
             self.slot_factor[slot] = len(self.factors)
-            if self.turned:
+            if like >= 0:
+                var beside = StiffFactor[Self.DEVICE](like=self.factors[like])
+                self.factors.append(beside^)
+            elif self.turned:
                 var numbers = List[Int32]()
                 var turned = self.places.turned_places(numbers)
-                var layout = StiffLayout(turned, self.mass_places.turned(), self.B, complex, numbers)
+                var layout = StiffLayout(turned, self.mass_places.turned(), self.points, complex, numbers, self.masks)
                 self.factors.append(StiffFactor[Self.DEVICE](self.col, layout, incomplete))
             else:
-                var layout = StiffLayout(self.places, self.mass_places, self.points, complex, none)
+                var layout = StiffLayout(self.places, self.mass_places, self.points, complex, none, self.masks)
                 self.factors.append(StiffFactor[Self.DEVICE](self.col, layout, incomplete))
-        return self.factors[self.slot_factor[slot]].factor(self.col, self.jacobian, self.mass_laid, self.own, a, b, c)
+        return self.factors[self.slot_factor[slot]].factor(self.col, self.jacobian, self.mass_laid, self.own, a, b, c, start)
 
     def unmade(self) -> Bool:
         """Whether `matrix` makes nothing: a new step's numbers then cost nothing, and an old matrix is never kept."""
         return self.solver != SOLVE_SPARSE and self.pre != STIFF_PRE_ILU
 
     def factored(mut self, slot: Int, b: Int, x: Int) raises:
-        """x = the slot's factorization solved for b: once, or for a state and its derivatives, whose matrices are one, a vector at a time."""
-        var step = 4 * self.n
-        for s in range(1 if self.slopes == 0 else self.B):  # driver-loop: over the derivatives
+        """x = the slot's factorization solved for b: once, or for states and their derivatives, whose matrices are the states', all the states' a
+        derivative at a time."""
+        var step = 4 * self.points * self.n
+        for s in range(1 + self.slopes):  # driver-loop: over the derivatives
             self.factors[self.slot_factor[slot]].solve(b + s * step, x + s * step)
 
     def times_matrix(mut self, slot: Int, scale: Int, src: Int, dst: Int) raises:
@@ -524,7 +575,15 @@ struct StiffSystem[DEVICE: Bool](Movable):
         var massed = self.mass_of(self.sv, k, self.mv)
         var b = self.coefs[3 * slot + 1]
         if b != Float32(0):
-            self.product(self.sv, k, self.jv)
+            var moved = self.sv
+            if self.starts[slot]:  # (never a complex system's)
+                moved = self.masked
+                self.col.cells[Times](wide, 1, StiffArgs(n=self.n), StiffWords(a=moved, b=self.sv, c=self.mask))
+            self.product(moved, k, self.jv)
+            if self.starts[slot] and self.solver == SOLVE_CG:
+                # (cg's matrix is symmetric: J in the algebraic rows too. What that leaves out of the other rows a second correction brings,
+                # exactly: the algebraic equations do not read the slopes)
+                self.col.cells[Times](wide, 1, StiffArgs(n=self.n), StiffWords(a=self.jv, b=self.jv, c=self.mask))
         else:  # (M alone: 0 times words nothing wrote is no 0)
             self.col.cells[Zero](wide, 1, StiffArgs(), StiffWords(a=self.jv))
         self.col.cells[SystemRow](
@@ -536,8 +595,9 @@ struct StiffSystem[DEVICE: Bool](Movable):
         var wide = 2 * self.m if self.doubles[slot] else self.m
         if self.pre == STIFF_PRE_JACOBI:
             self.col.cells[DiagonalSolve](
-                wide, 8, StiffArgs(n=self.m, i0=self.m if self.doubles[slot] else 0, i1=self.m, s0=self.coefs[3 * slot],
-                                   s1=self.coefs[3 * slot + 1], s2=self.coefs[3 * slot + 2]), StiffWords(a=dst, b=src, c=self.diagonals))
+                wide, 8, StiffArgs(n=self.m, i0=self.m if self.doubles[slot] else 0, i1=self.m, i2=self.n if self.starts[slot] else 0,
+                                   s0=self.coefs[3 * slot], s1=self.coefs[3 * slot + 1], s2=self.coefs[3 * slot + 2]),
+                StiffWords(a=dst, b=src, c=self.diagonals, e=self.mask))
             return
         self.col.cells[Times](wide, 1, StiffArgs(n=self.m), StiffWords(a=self.sv, b=src, c=scale))
         if self.pre == STIFF_PRE_ILU:
@@ -556,11 +616,8 @@ struct StiffSystem[DEVICE: Bool](Movable):
     def norm(mut self, v: Int, scale: Int, mult: Float32, stages: Int = 1) raises -> Float32:
         """The largest over the states of the root mean square of mult v / scale, v of `stages` vectors of m words: infinity where a number is
         not finite. One read."""
-        var runs = stiff_runs(self.n)
         var k = stages * self.B
-        self.col.cells[NormPart](k * runs, 3 * min(self.n, 1024), StiffArgs(n=self.n, i0=runs, i1=self.m, s0=mult),
-                                 StiffWords(a=self.sums, b=v, c=scale))
-        self.col.cells[NormFold](k, runs, StiffArgs(i0=runs), StiffWords(a=self.norms, b=self.sums))
+        self._squares(v, scale, mult, k, self.sums, self.norms)
         var found = self.col.home(self.norms, k)
         var most = Float32(0)
         for b in range(self.B):  # driver-loop: over the states
@@ -572,6 +629,24 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 return pk_inf()
             most = max(most, own)
         return most
+
+    def _squares(mut self, v: Int, scale: Int, mult: Float32, k: Int, sums: Int, dst: Int) raises:
+        """Of each of the k vectors v the sum of (mult v / scale)^2, into dst. Enqueued."""
+        var runs = stiff_runs(self.n)
+        self.col.cells[NormPart](k * runs, 3 * min(self.n, 1024), StiffArgs(n=self.n, i0=runs, i1=self.m, s0=mult),
+                                 StiffWords(a=sums, b=v, c=scale))
+        self.col.cells[NormFold](k, runs, StiffArgs(i0=runs), StiffWords(a=dst, b=sums))
+
+    def largest_norm(mut self, v: Int, ones: Int, k: Int) raises -> Float32:
+        """The largest root mean square of the k vectors v, in one launch set and one read. Once a gradient; `ones`: m of them."""
+        var sums = self.col.rent(k * stiff_runs(self.n))
+        var norms = self.col.rent(k)
+        self._squares(v, ones, Float32(1), k, sums, norms)
+        var found = self.col.home(norms, k)
+        var most = Float32(0)
+        for j in range(k):  # small-loop(a number a vector, which the one read brought)
+            most = max(most, found[j])
+        return pk_sqrt(pk_q(most, Float32(self.n)))
 
 
 struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](KrylovOps):
@@ -601,7 +676,8 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](KrylovOps):
         self.scale = self.sys.ones if plain else scale
         self.sys.col.cells[Times](wide, 1, StiffArgs(n=self.sys.m, i0=1), StiffWords(a=self.sys.bv, b=b, c=self.scale))
         self.sys.col.cells[Zero](wide, 1, StiffArgs(), StiffWords(a=self.inner[0].place(KB_X, 0)))
-        var least = pk_m(pk_m(STIFF_KRYLOV_PART, bound), pk_sqrt(Float32(wide)))
+        # (n and not every state's numbers: the whole vector's 2-norm then bounds the root mean square of each state alone)
+        var least = pk_m(pk_m(pk_m(STIFF_KRYLOV_PART, bound), self.sys.unit), pk_sqrt(Float32(self.sys.n)))
         if plain:
             least = pk_m(least, self.sys.atol_least)
         var gmres = self.sys.solver == SOLVE_GMRES

@@ -6146,16 +6146,23 @@ integrate.solve_ivp	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var s
 integrate.solve_ivp	->ts	shape	[nodes]	optimize/stepper_answer.mojo	var ts = f5_field("ts", MEMBER_F64, List[Int](length=1, fill=steps + 1), False)
 integrate.solve_ivp	->interpolants	shape	[steps,words]	optimize/stepper_answer.mojo	fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
 integrate.solve_ivp_vjp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
-integrate.solve_ivp_vjp	y0	shape	[n] or [B,n]	optimize/stiff_call.mojo	if len(shape) != 1 and (len(shape) != 2 or slopes > 0):
+integrate.solve_ivp	contour_points	minimum	4	optimize/stiff_call.mojo	: contour_points must be an even whole number from 4 to 32
+integrate.solve_ivp	contour_points	maximum	32	optimize/stiff_call.mojo	: contour_points must be an even whole number from 4 to 32
+integrate.solve_ivp_vjp	contour_points	minimum	4	optimize/stiff_call.mojo	: contour_points must be an even whole number from 4 to 32
+integrate.solve_ivp_vjp	contour_points	maximum	32	optimize/stiff_call.mojo	: contour_points must be an even whole number from 4 to 32
+integrate.solve_ivp_vjp	grad_dy	undecided	the shape of forward_sensitivity's dy, whose axis K counts the numbers that wrt names	optimize/stiff_call.mojo	: grad_dy has the shape of forward_sensitivity's dy,
+integrate.solve_ivp_vjp	y0	shape	[n] or [B,n]	optimize/stiff_call.mojo	if len(shape) != 1 and len(shape) != 2:
 integrate.solve_ivp_vjp	grad_y	undecided	the shape of solve_ivp's y, which without t_eval holds the steps the solve took	optimize/stiff_call.mojo	: grad_y has the shape of solve_ivp's y,
 integrate.solve_ivp_vjp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
 integrate.solve_ivp_vjp	args	shape	[*further]	optimize/stiff_call.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.solve_ivp_vjp	max_step	exclusive_minimum	0	optimize/stiff_call.mojo	`max_step` must be positive.
 integrate.solve_ivp_vjp	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
-integrate.solve_ivp_vjp	->grad_y0	shape_of	y0	stiff/adjoint.mojo	var field = f5_field("grad_y0", MEMBER_F32, shape, False)
-integrate.solve_ivp_vjp	->grad_args	undecided	the numbers of args, one axis, none without args	stiff/adjoint.mojo	var numbers = f5_field("grad_args", MEMBER_F32, List[Int](length=1, fill=nargs), False)
+integrate.solve_ivp_vjp	->grad_y0	shape_of	y0	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_y0"), start, own, shape,
+integrate.solve_ivp_vjp	->grad_args	undecided	the numbers of args, one axis, none without args	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_args"), into.args, ask.nargs,
+integrate.solve_ivp_vjp	->grad_linear	undecided	the numbers that linear stores, one axis, none without linear	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_linear"), into.linear, into.linear_count,
+integrate.solve_ivp_vjp	->grad_mass	undecided	the numbers that mass stores, one axis, none without mass	stiff/adjoint.mojo	_given(rev.sys.col, String("grad_mass"), into.mass, into.mass_count,
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
-integrate.forward_sensitivity	y0	shape	[n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,); got shape
+integrate.forward_sensitivity	y0	shape	[n] or [B,n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,), or a batch of them, (B, n); got shape
 integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
 integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
@@ -6163,18 +6170,18 @@ integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_ca
 integrate.forward_sensitivity	max_step	exclusive_minimum	0	optimize/ivp_fn_entry.mojo	`max_step` must be positive.
 integrate.forward_sensitivity	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
 integrate.forward_sensitivity	->t	shape	[reached]	optimize/stepper_answer.mojo	var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=m), False)
-integrate.forward_sensitivity	->y	shape	[n,reached]	optimize/sensitivity_entry.mojo	var y_shape: List[Int] = [n, m]
-integrate.forward_sensitivity	->dy	shape	[n,wrt,reached]	optimize/sensitivity_entry.mojo	var dy_shape: List[Int] = [n, columns, m]
+integrate.forward_sensitivity	->y	shape	[n,reached] or [B,n,reached]	optimize/sensitivity_entry.mojo	var y_shape: List[Int] = [count, n, m]
+integrate.forward_sensitivity	->dy	shape	[n,wrt,reached] or [B,n,wrt,reached]	optimize/sensitivity_entry.mojo	var dy_shape: List[Int] = [count, n, columns, m]
 integrate.forward_sensitivity	->t_events	undecided	a list: for each event the times it happened	optimize/sensitivity_events.mojo	nesting.as_list("t_events", ne)
 integrate.forward_sensitivity	->y_events	undecided	a list: for each event the states at its times, (times, n)	optimize/sensitivity_events.mojo	nesting.as_list("y_events", ne)
 integrate.forward_sensitivity	->dt_events	undecided	a list: for each event the derivatives of its times, (times, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dt_events", ne)
 integrate.forward_sensitivity	->dy_events	undecided	a list: for each event the derivatives of its states, (times, n, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dy_events", ne)
-integrate.forward_sensitivity	->nfev	shape	[]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
-integrate.forward_sensitivity	->njev	shape	[]	optimize/stepper_answer.mojo	var njev = f5_field("njev", MEMBER_I32, one, False)
-integrate.forward_sensitivity	->nlu	shape	[]	optimize/stepper_answer.mojo	var nlu = f5_field("nlu", MEMBER_I32, one, False)
-integrate.forward_sensitivity	->status	shape	[]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
-integrate.forward_sensitivity	->message	shape	[]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
-integrate.forward_sensitivity	->success	shape	[]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
+integrate.forward_sensitivity	->nfev	shape	[] or [B]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->njev	shape	[] or [B]	optimize/stepper_answer.mojo	var njev = f5_field("njev", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->nlu	shape	[] or [B]	optimize/stepper_answer.mojo	var nlu = f5_field("nlu", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->status	shape	[] or [B]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->message	shape	[] or [B]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
+integrate.forward_sensitivity	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
 integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got shape
 integrate.multiple_shooting	y	shape	[n,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t, (
 integrate.multiple_shooting	y0	shape	[n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,); got shape

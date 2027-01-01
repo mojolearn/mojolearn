@@ -70,8 +70,9 @@ struct StiffProgram[DEVICE: Bool](Movable):
             if most_tangents > 0:
                 col.cells[LoadShared](states * nargs, 1, g, StiffWords(a=self.point, b=args))
 
-    def _run[TANGENT: Bool](self, mut col: StiffColumn[Self.DEVICE], k: Int, values: Int) raises:
-        """The stages over k evaluations whose inputs stand in `values`, or over k tangents at the values there."""
+    def _run[TANGENT: Bool](self, mut col: StiffColumn[Self.DEVICE], k: Int, values: Int, points: Int) raises:
+        """The stages over k evaluations whose inputs stand in `values`, or over k tangents at the values there, tangent v at those of evaluation
+        v mod `points`."""
         var own = self.tangents if TANGENT else values
         var ranked = self.most_tangents if TANGENT else self.most
         for s in range(len(self.stages)):  # driver-loop: over the program's stages
@@ -79,14 +80,14 @@ struct StiffProgram[DEVICE: Bool](Movable):
             if g.terms == 0:
                 col.cells[ProgramPart[ST_STAGE, TANGENT]](
                     k * g.elements, g.work * (2 if TANGENT else 1),
-                    StiffArgs(n=g.elements, i0=self.slots, i1=self.slots, i2=self.slots, i3=g.first, i4=g.count, i5=0, i6=self.states),
+                    StiffArgs(n=g.elements, i0=self.slots, i1=self.slots, i2=self.slots, i3=g.first, i4=g.count, i5=0, i6=points),
                     StiffWords(a=own, b=values, c=self.tangents, d=self.plan))
                 continue
             var runs = um_runs(g.terms)
             var step = g.elements * runs
             col.cells[ProgramPart[ST_TERMS, TANGENT]](
                 k * step, 2 * min(UM_RUN, g.terms),
-                StiffArgs(n=step, i0=self.slots, i1=step, i2=self.slots, i3=g.first, i4=runs, i5=g.terms, i6=self.states),
+                StiffArgs(n=step, i0=self.slots, i1=step, i2=self.slots, i3=g.first, i4=runs, i5=g.terms, i6=points),
                 StiffWords(a=self.sums, b=values, c=self.tangents, d=self.plan))
             var from_ = self.sums
             var used = ranked * step
@@ -97,20 +98,22 @@ struct StiffProgram[DEVICE: Bool](Movable):
                 var wide = self.slots if runs == 1 else g.elements * runs
                 col.cells[ProgramPart[ST_MEET, TANGENT]](
                     k * g.elements * runs, 2 * min(UM_RUN, terms),
-                    StiffArgs(n=g.elements * runs, i0=self.slots, i1=wide, i2=step, i3=0, i4=runs, i5=terms, i6=self.states),
+                    StiffArgs(n=g.elements * runs, i0=self.slots, i1=wide, i2=step, i3=0, i4=runs, i5=terms, i6=points),
                     StiffWords(a=to, b=from_, c=self.tangents, d=self.plan))
                 step = g.elements * runs
                 used += ranked * step
                 from_ = to
 
-    def evaluate(self, mut col: StiffColumn[Self.DEVICE], times: Int, each: Int, y: Int, k: Int, at_point: Bool = False, given: Int = 0) raises:
+    def evaluate(self, mut col: StiffColumn[Self.DEVICE], times: Int, each: Int, y: Int, k: Int, at_point: Bool = False, given: Int = 0,
+                 apart: Int = 0) raises:
         """The program at the k states y, the times one for every `each` of them; into `point` where `at_point` says so. `given`: the k
-        cotangents of a pullback."""
+        cotangents of a pullback, of `apart` states again and again (0: each has a state of its own)."""
         var into = self.point if at_point else self.values
-        col.cells[LoadPoint](k * (1 + self.n), 1, StiffArgs(n=self.n, i0=self.slots, i1=each), StiffWords(a=into, b=y, c=times))
+        col.cells[LoadPoint](k * (1 + self.n), 1, StiffArgs(n=self.n, i0=self.slots, i1=each, i2=apart if apart > 0 else k),
+                             StiffWords(a=into, b=y, c=times))
         if self.cotangent > 0:
             col.cells[LoadEach](k * self.n, 1, StiffArgs(n=self.n, i0=self.slots, i1=self.cotangent), StiffWords(a=into, b=given))
-        self._run[False](col, k, into)
+        self._run[False](col, k, into, self.states)
 
     def answer[ADD: Bool](self, mut col: StiffColumn[Self.DEVICE], k: Int, scale: Float32, kept: Float32, dst: Int, first: Int = 0,
                           count: Int = 0) raises:
@@ -122,14 +125,27 @@ struct StiffProgram[DEVICE: Bool](Movable):
     def push[ADD: Bool](self, mut col: StiffColumn[Self.DEVICE], v: Int, k: Int, scale: Float32, kept: Float32, dst: Int,
                         sloped: Bool = False) raises:
         """dst = scale J v (or `kept` dst + that) for k vectors, J at the point of state (vector mod states). `sloped`: the slope of the last
-        evaluation along the k derivatives v of its state, those from `seeds` on in args' numbers one by one, which args' tangents say."""
+        evaluation along the k derivatives v of its states, a derivative after a derivative, those from `seeds` on in args' numbers one by
+        one, which args' tangents say."""
         col.cells[LoadEach](k * self.n, 1, StiffArgs(n=self.n, i0=self.slots, i1=1), StiffWords(a=self.tangents, b=v))
-        if self.seeds >= 0:
-            col.cells[LoadSeed](k * self.nargs, 1, StiffArgs(n=self.nargs, i0=self.slots, i1=1 + self.n, i2=self.seeds if sloped else k),
-                                StiffWords(a=self.tangents))
-        self._run[True](col, k, self.values if sloped else self.point)
+        self._seeded(col, k, self.seeds if sloped else k)
+        self._run[True](col, k, self.values if sloped else self.point, self.states)
         col.cells[AnswerTangent[ADD]](k * self.n, 2, StiffArgs(n=self.n, i0=self.slots, i1=self.out, s0=scale, s1=kept),
                                       StiffWords(a=dst, c=self.tangents))
+
+    def _seeded(self, mut col: StiffColumn[Self.DEVICE], k: Int, first: Int) raises:
+        """Args' tangents of k vectors: a unit one for each derivative from `first` on, and 0 for all of them where `first` is k. Nothing where no
+        derivative is in args: they hold the 0 of their start."""
+        if self.seeds >= 0:
+            col.cells[LoadSeed](k * self.nargs, 1, StiffArgs(n=self.nargs, i0=self.slots, i1=1 + self.n, i2=first, i3=self.states),
+                                StiffWords(a=self.tangents))
+
+    def second(self, mut col: StiffColumn[Self.DEVICE], v: Int, k: Int) raises:
+        """Of a pullback's last evaluation, whose first `states` cotangents are the states' own and whose k others those of their derivatives v: the
+        slope of each of those k along its own derivative, left in `tangents` (stiff/adjoint.mojo THE GRADIENT OF THE DERIVATIVES)."""
+        col.cells[LoadEach](k * self.n, 1, StiffArgs(n=self.n, i0=self.slots, i1=1), StiffWords(a=self.tangents, b=v))
+        self._seeded(col, k, self.seeds)
+        self._run[True](col, k, self.values + 4 * self.states * self.slots, k)
 
     def push_groups(self, mut col: StiffColumn[Self.DEVICE], groups: Int, first: Int, count: Int) raises:
         """The tangents of `count` groups of components from `first` on, each at every state: left in `tangents`, a state after a state within a
@@ -137,7 +153,8 @@ struct StiffProgram[DEVICE: Bool](Movable):
         var k = count * self.states
         col.cells[LoadGroup](k * self.n, 1, StiffArgs(n=self.n, i0=self.slots, i1=1, i2=first, i3=self.states),
                              StiffWords(a=self.tangents, p=groups))
-        self._run[True](col, k, self.point)
+        self._seeded(col, k, k)  # (the derivatives' last slope left units there, which a Jacobian in y has not)
+        self._run[True](col, k, self.point, self.states)
 
 
 def program_pointwise(plan: List[Float32], n: Int) -> Bool:

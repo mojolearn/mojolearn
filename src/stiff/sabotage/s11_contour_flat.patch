@@ -1,9 +1,9 @@
 diff --git a/stiff/steps_etd.mojo b/stiff/steps_etd.mojo
 --- a/stiff/steps_etd.mojo
 +++ b/stiff/steps_etd.mojo
-@@ -84,4 +84,4 @@
+@@ -112,4 +112,4 @@
      """e^s s'(x) / (i N) at point j: the trapezoid rule's 1/(2 pi i) times the spacing 2 pi / N."""
--    var x = _PI * Float64(2 * j + 1) / Float64(ETD_POINTS)
+-    var x = _PI * Float64(2 * j + 1) / Float64(points)
 +    var x = 0.0 * Float64(j)  # SABOTAGE s11-contour-flat: the path's own slope is left out
      # s'(x) / (i N) = (-0.2388 x + 0.25 i) / i = 0.25 + 0.2388 x i
-     return complex_exp(contour_point(j)).times(Complex64x2(0.25, 0.2388 * x))
+     return complex_exp(contour_point(j, points)).times(Complex64x2(0.25, 0.2388 * x))

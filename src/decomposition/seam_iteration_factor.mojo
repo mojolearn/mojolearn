@@ -18,7 +18,7 @@ from decomposition.iteration_factor_run import iteration_factor_v1
 
 @always_inline
 def seam_iteration_factor() raises -> NativeDescriptorCall:
-    """The entry of the four operations of decomposition/iteration_factor_words.mojo on this column."""
+    """The entry of the five operations of decomposition/iteration_factor_words.mojo on this column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var call: NativeDescriptorCall = iteration_factor_v1[False]
         return call

@@ -82,16 +82,22 @@ struct StiffAsk(Movable):
     var mass: StiffMatrix
     var given: StiffMatrix  # STIFF_PRE_GIVEN's: the caller's M
     var structure: StiffMatrix  # the places f's Jacobian fills
+    var contour: Int  # an exponential method's points of its contour, even (0: the method's own number)
     var notices: List[String]
     # the gradient (stiff/adjoint.mojo): the cotangent of y, in y's own shape and place, 0: an integration is asked. `pull`: f's gradient in
     # y and args, a program of (t, y, args, w)
     var cotangent: Int
     var cotangent_there: Bool
+    var slope_cotangent: Int  # and that of dy, where the derivatives are integrated (0: none)
+    var slope_cotangent_there: Bool
     var columns: Int  # the cotangent's times
     var pull: List[Float32]
     var pull_beside: List[Float32]  # and g's
-    # the derivatives of y in y0 and in args, integrated beside it (integrate.forward_sensitivity): `slopes` of them, 0: none is asked. B is then
-    # 1 + slopes, y0 one state, and y's field is two, y (n, times) and dy (n, slopes, times)
+    var stored: Bool  # the gradient also in the numbers that `linear` and `mass` store
+    # the derivatives of y in y0 and in args, integrated beside it (integrate.forward_sensitivity): `slopes` of each of `points` states, 0: none is
+    # asked. The B vectors are then the points' states and behind them their derivatives, all the states' a derivative: B = points (1 + slopes);
+    # y's field is two, y (n, times) and dy (n, slopes, times), the states' axis in front of a batch's. Without them points is B
+    var points: Int
     var slopes: Int
     var of_y0: Bool
     var of_args: Bool
@@ -124,12 +130,17 @@ struct StiffAsk(Movable):
         self.mass = StiffMatrix()
         self.given = StiffMatrix()
         self.structure = StiffMatrix()
+        self.contour = 0
         self.notices = List[String]()
         self.cotangent = 0
         self.cotangent_there = False
+        self.slope_cotangent = 0
+        self.slope_cotangent_there = False
         self.columns = 0
         self.pull = List[Float32]()
         self.pull_beside = List[Float32]()
+        self.stored = False
+        self.points = B
         self.slopes = 0
         self.of_y0 = False
         self.of_args = False

@@ -151,7 +151,7 @@ struct ArkSteps(StiffSteps, Movable):
                         + "system is integrated by 'BDF' and 'Radau'")
         ops.sys.linearize(Float32(0), self.y)
         ops.sys.scale(self.y, 0, self.scale)
-        if not mass_matrix(ops, 1):
+        if not mass_matrix(ops):
             raise Error("ValueError: mojolearn.integrate.solve_ivp: mass is singular")
         self._first(ops)
         _ = self.slope_now(ops)
@@ -243,7 +243,7 @@ struct ArkSteps(StiffSteps, Movable):
                     parts.append(pk_m(h, ark_less(j)))
             var whole = ops.sys.col.table(weights)
             ops.sys.col.cells[Combined](m, 8, StiffArgs(n=m, i0=2 * ARK_STAGES), StiffWords(a=self.right, b=self.rows, c=whole))
-            mass_solve(ops, 1, False, self.right, self.dy, self.scale, pk_m(self.tol, Float32(0.1)))
+            mass_solve(ops, self.right, self.dy, self.scale, pk_m(self.tol, Float32(0.1)))
             ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=self.new, b=self.y, c=self.dy))
             var less = ops.sys.col.table(parts)
             ops.sys.col.cells[Combined](m, 8, StiffArgs(n=m, i0=2 * ARK_STAGES), StiffWords(a=self.right, b=self.rows, c=less))
@@ -281,13 +281,19 @@ struct ArkSteps(StiffSteps, Movable):
     def slope_now[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O]) raises -> Int:
         """M^-1 (F + g) at the time reached: made once a step, where it is asked for."""
         if not self.new_ready:
-            mass_solve(ops, 1, False, self.sum_new, self.slope_new, self.scale, pk_m(self.tol, Float32(0.1)))
+            mass_solve(ops, self.sum_new, self.slope_new, self.scale, self._slope_bound())
             self.new_ready = True
         return self.slope_new
 
+    def _slope_bound(self) -> Float32:
+        """A slope's error moves the state between two steps by at most h times itself: the bound of a state's, divided by h (at the start, where
+        there is no step yet, the longest one)."""
+        var h = pk_s(self.t, self.t_old)
+        return pk_q(pk_m(self.tol, Float32(0.1)), h if h > Float32(0) else self.most)
+
     def at[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], tl: Float32, dst: Int) raises:
         if not self.old_ready:
-            mass_solve(ops, 1, False, self.sum_old, self.slope_old, self.scale, pk_m(self.tol, Float32(0.1)))
+            mass_solve(ops, self.sum_old, self.slope_old, self.scale, self._slope_bound())
             self.old_ready = True
         var slope = self.slope_now(ops)
         var h = pk_s(self.t, self.t_old)

@@ -3,13 +3,18 @@
 """WHERE A SPREAD INTEGRATION BEGINS (lane S11): the first slope dy/dt, a consistent state of a differential-algebraic system, and the first
 step's length.
 
-THE SLOPE solves M y' = F(0, y): one system with M, none where M is the identity.
+THE SLOPE solves M y' = F(0, y): one system with M, factored once an integration, none where M is the identity.
 
 CONSISTENT INITIAL VALUES. Where M has empty rows (stiff/system.mojo `_algebraic`) the caller's variables with a derivative are kept and the
-algebraic ones are solved for with the unknown slopes, by Newton's iteration on F(0, y) - M y' = 0 with the matrix M - h J of a short step:
-(M - h J) x = h (F - M y'), the algebraic variables take x and the slopes x / h (P. N. Brown, A. C. Hindmarsh, L. R. Petzold, SIAM J. Sci.
-Comput. 19 (1998) 1495, doi:10.1137/S1064827595289996), so the matrix is one the steps make and factor anyway. h is a thousandth of the
-span, then shorter.
+algebraic ones are solved for with the unknown slopes, by Newton's iteration on F(0, y) - M y' = 0 (the problem of P. N. Brown, A. C.
+Hindmarsh, L. R. Petzold, SIAM J. Sci. Comput. 19 (1998) 1495, doi:10.1137/S1064827595289996).
+
+THE SYSTEM OF A START. Its unknowns are the slopes at the variables with a derivative and the algebraic variables themselves, so its matrix has
+M's columns at the first and -J's at the second: (M - h J P) x = h (F - M y'), P the algebraic variables' columns, which then take x and the slopes
+x / h. h is a unit alone, a thousandth of the span, in which a slope has y's size: the solution is the same for every h. The matrix has the
+places of a step's, whose structure is analysed once. (The reference takes a step's own matrix M - h J, which is this one only for an h short
+beside every rate of J: a stiff J, 1 / h^2 of a mesh, has none that float32's times can hold.) It is singular exactly where the algebraic equations do
+not determine the algebraic variables: an index above 1.
 
 THE FIRST STEP is SciPy's `select_initial_step`, in slopes; of a differential-algebraic system, whose change of slope no evaluation gives,
 DASSL's rule: a thousandth of the span, less where the slope is steep. State: none."""
@@ -23,7 +28,6 @@ from stiff.step_cells import ScaledLess
 from stiff.system import StiffOps
 
 comptime _WHERE = "mojolearn.integrate.solve_ivp"
-comptime _TRIES = 6
 comptime _ITERATIONS = 12
 
 
@@ -39,21 +43,24 @@ struct StartMoved(StiffCell):
             b[unsafe_offset=u] = pk_fma(g.s0, d[unsafe_offset=u], b[unsafe_offset=u])
 
 
-def mass_matrix[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], slot: Int) raises -> Bool:
-    """The slot's matrix is M: False where it is singular."""
-    return len(ops.sys.mass) == 0 or ops.sys.matrix(slot, Float32(1), Float32(0), Float32(0), False)
+def mass_matrix[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O]) raises -> Bool:
+    """M factored, or its numbers taken, once an integration: False where it is singular."""
+    if len(ops.sys.mass) > 0 and not ops.sys.mass_ready:
+        ops.sys.mass_ready = ops.sys.matrix(ops.sys.mass_slot, Float32(1), Float32(0), Float32(0), False)
+        return ops.sys.mass_ready
+    return True
 
 
-def mass_solve[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], slot: Int, made_now: Bool, b: Int, x: Int,
-                                                                  scale: Int, bound: Float32) raises:
-    """M x = b in `slot`, whose matrix is M (`made_now`: not yet)."""
+def mass_solve[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], b: Int, x: Int, scale: Int,
+                                                                  bound: Float32) raises:
+    """M x = b. `bound`: of x's error in the scaled norm."""
     if len(ops.sys.mass) == 0:
         ops.sys.col.cells[Copied](ops.sys.m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=x, b=b))
         return
     var pre = ops.sys.pre
     if pre == STIFF_PRE_GIVEN:  # (it is near the inverse of M - c J, not of M)
         ops.sys.pre = STIFF_PRE_NONE
-    var made = (not made_now or mass_matrix(ops, slot)) and ops.solve(slot, b, x, scale, bound)
+    var made = mass_matrix(ops) and ops.solve(ops.sys.mass_slot, b, x, scale, bound)
     ops.sys.pre = pre
     if not made or not (ops.sys.norm(x, scale, Float32(0)) < pk_inf()):
         raise Error("ValueError: " + String(_WHERE) + ": mass is singular, and not by empty rows and columns: the algebraic equations of a "
@@ -62,46 +69,41 @@ def mass_solve[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: Stiff
 
 def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], y: Int, f: Int, slope: Int, scale: Int,
                                                                         span: Float32, tol: Float32, t: Float32 = 0.0) raises:
-    """f = F(t, y) and `slope` = dy/dt there, y made consistent first. J is the one at the start when this returns."""
+    """f = F(t, y) and `slope` = dy/dt there, y made consistent first. J is the one at the start when this returns. `span`: the time to go, over
+    which an error e of the slope moves the state by at most span e: its bound is Newton's for a state, divided by it."""
     var m = ops.sys.m
     ops.sys.scale(y, 0, scale)
     ops.sys.linearize(t, y)
     if ops.sys.algebraic == 0:
         ops.sys.slope([t], y, f)
-        mass_solve(ops, 0, True, f, slope, scale, tol)
+        mass_solve(ops, f, slope, scale, pk_q(tol, span))
         return
     var x = ops.sys.start_room()
     var r = x + 4 * m
     var massed = r + 4 * m
-    var kept = massed + 4 * m
-    ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=kept, b=y))
     var h = pk_m(Float32(1e-3), span)
-    for attempt in range(_TRIES):  # driver-loop: over the lengths of the short step
-        if attempt > 0:
-            ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=y, b=kept))
-            ops.sys.linearize(t, y)
-        ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=slope))
-        var old = pk_inf()
-        for _ in range(_ITERATIONS):  # driver-loop: over Newton's iterations
+    ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=slope))
+    var old = pk_inf()
+    for _ in range(_ITERATIONS):  # driver-loop: over Newton's iterations
+        ops.sys.slope([t], y, f)
+        var product = ops.sys.mass_of(slope, ops.sys.B, massed)
+        ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=f, c=product))
+        ops.sys.col.cells[Stretched](m, 1, StiffArgs(s0=h), StiffWords(a=r, b=r))
+        if (not ops.sys.matrix(0, Float32(1), h, Float32(0), False, True)
+                or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1)))):
+            break
+        var size = ops.sys.norm(x, scale, Float32(1))
+        if not (size < pk_inf()):
+            break
+        ops.sys.col.cells[StartMoved](m, 3, StiffArgs(n=ops.sys.n, s0=pk_q(Float32(1), h)), StiffWords(a=y, b=slope, d=x, e=ops.sys.mask))
+        if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
             ops.sys.slope([t], y, f)
-            var product = ops.sys.mass_of(slope, ops.sys.B, massed)
-            ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=f, c=product))
-            ops.sys.col.cells[Stretched](m, 1, StiffArgs(s0=h), StiffWords(a=r, b=r))
-            if not ops.sys.matrix(0, Float32(1), h, Float32(0), False) or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1))):
-                break
-            var size = ops.sys.norm(x, scale, Float32(1))
-            if not (size < pk_inf()):
-                break
-            ops.sys.col.cells[StartMoved](m, 3, StiffArgs(n=ops.sys.n, s0=pk_q(Float32(1), h)), StiffWords(a=y, b=slope, d=x, e=ops.sys.mask))
-            if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
-                ops.sys.slope([t], y, f)
-                ops.sys.linearize(t, y)
-                return
-            if size > Float32(2) * old:
-                break
-            old = size
-            ops.sys.linearize(t, y)  # (Newton's own matrix at each iterate: the start may be far from consistent)
-        h = pk_m(h, Float32(0.1))
+            ops.sys.linearize(t, y)
+            return
+        if size > Float32(2) * old:
+            break
+        old = size
+        ops.sys.linearize(t, y)  # (Newton's own matrix at each iterate: the start may be far from consistent)
     raise Error("ValueError: " + String(_WHERE) + ": no consistent initial state was found for the algebraic equations of this mass: start the "
                 + "variables whose rows of mass are empty nearer to a solution of their equations")
 
@@ -128,8 +130,8 @@ def adjoint_jump[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: Sti
     """What a loss' gradient `given` in the state at time t adds to the adjoint of a differential-algebraic system of index 1: z with
         M^T z - J^T (z at the algebraic equations) = given,
     its numbers at the differential equations the jump of a there, those at the algebraic ones, which are also left in `held`, the multipliers
-    by which the loss reads the algebraic variables as functions of the others and of args (Cao, Li, Petzold and Serban, section 3.2). Solved as the
-    consistent start is, by corrections with (M - h J)^T of a short step, whose algebraic part is a multiplier / h."""
+    by which the loss reads the algebraic variables as functions of the others and of args (Cao, Li, Petzold and Serban, section 3.2). The system is
+    a start's (module note), of the transposes, whose algebraic unknowns are the multipliers / h; what a solve leaves over is corrected."""
     var m = ops.sys.m
     var n = ops.sys.n
     ops.sys.scale(given, 0, scale)
@@ -138,30 +140,29 @@ def adjoint_jump[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: Sti
     var r = x + 4 * m
     var massed = r + 4 * m
     var h = pk_m(Float32(1e-3), span)
-    for _ in range(_TRIES):  # driver-loop: over the lengths of the short step
-        ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=z))
-        ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=given))
-        var made = ops.sys.matrix(0, Float32(1), h, Float32(0), False)
-        var old = pk_inf()
-        for _ in range(_ITERATIONS):  # driver-loop: over the corrections
-            if not made or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1))):
-                break
-            ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=held))
-            ops.sys.col.cells[JumpMoved](m, 2, StiffArgs(n=n, s0=h), StiffWords(a=held, d=x, e=ops.sys.mask))
-            ops.sys.col.cells[JumpMoved](m, 2, StiffArgs(n=n, s0=h), StiffWords(a=z, d=x, e=ops.sys.mask))
-            var size = ops.sys.norm(held, scale, Float32(1))
-            ops.sys.col.cells[Algebraic](m, 1, StiffArgs(n=n), StiffWords(a=held, b=z, e=ops.sys.mask))
-            if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
-                return
-            if not (size < pk_inf()) or size > Float32(2) * old:
-                break
-            old = size
-            # r = given - M^T z + J^T held
-            ops.sys.product(held, ops.sys.B, x)
-            ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=r, b=given, c=x))
-            var product = ops.sys.mass_of(z, ops.sys.B, massed)
-            ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=r, c=product))
-        h = pk_m(h, Float32(0.1))
+    ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=z))
+    ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=given))
+    var made = ops.sys.matrix(0, Float32(1), h, Float32(0), False, True)
+    var old = pk_inf()
+    for _ in range(_ITERATIONS):  # driver-loop: over the corrections
+        if not made or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1))):
+            break
+        # (the correction's size in z's own units: a multiplier that is large beside h is no small correction)
+        ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=held))
+        ops.sys.col.cells[JumpMoved](m, 2, StiffArgs(n=n, s0=h), StiffWords(a=held, d=x, e=ops.sys.mask))
+        ops.sys.col.cells[JumpMoved](m, 2, StiffArgs(n=n, s0=h), StiffWords(a=z, d=x, e=ops.sys.mask))
+        var size = ops.sys.norm(held, scale, Float32(1))
+        ops.sys.col.cells[Algebraic](m, 1, StiffArgs(n=n), StiffWords(a=held, b=z, e=ops.sys.mask))
+        if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
+            return
+        if not (size < pk_inf()) or size > Float32(2) * old:
+            break
+        old = size
+        # r = given - M^T z + J^T held
+        ops.sys.product(held, ops.sys.B, x)
+        ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=r, b=given, c=x))
+        var product = ops.sys.mass_of(z, ops.sys.B, massed)
+        ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=r, c=product))
     raise Error("ValueError: mojolearn.integrate.solve_ivp_vjp: the algebraic equations of this mass do not determine the variables without a "
                 + "derivative at a time of t_eval, so the loss has no gradient there")
 
@@ -188,7 +189,7 @@ def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: St
     ops.sys.col.cells[Moved](m, 2, StiffArgs(s0=h0), StiffWords(a=ahead, b=y, c=slope))
     ops.sys.slope([pk_a(t, h0)], ahead, changed)
     ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=changed, b=changed, c=f))
-    mass_solve(ops, 0, True, changed, moved, scale, Float32(0.01))
+    mass_solve(ops, changed, moved, scale, pk_m(Float32(0.01), d1))  # (a hundredth of the slope's own size)
     var d2 = pk_q(ops.sys.norm(moved, scale, Float32(1)), h0)
     var h1: Float32
     if d1 <= Float32(1e-15) and d2 <= Float32(1e-15):

@@ -17,4 +17,7 @@ comptime ITER_FACTOR = 1
 comptime ITER_SOLVE = 2
 #: the handle's memory is let go. ints [the handle]
 comptime ITER_CLOSE = 3
-comptime ITER_OPERATION_COUNT = 4
+#: a second factorization beside an open one, of a matrix in the same structure, whose analysis it takes. ints [the handle of the open
+#: one, which has factored numbers] -> the new handle
+comptime ITER_BESIDE = 4
+comptime ITER_OPERATION_COUNT = 5

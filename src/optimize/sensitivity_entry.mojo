@@ -107,13 +107,10 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     var of_t0 = wrt == _WRT_T0
     var of_y0 = wrt != 2 and not of_t0
     var of_args = wrt != 1 and not of_t0 and numbers > 0
-    if a[unsafe_offset=_A_SPARSITY] != 0 or stiff_named(a, q, f):  # lane S11: the derivatives beside one large state (optimize/stiff_call.mojo), no joined program
+    if a[unsafe_offset=_A_SPARSITY] != 0 or stiff_named(a, q, f):  # lane S11: the derivatives beside large states (optimize/stiff_call.mojo), no joined program
         if of_t0:
             raise Error("ValueError: " + where + ": wrt='t0' is answered by the dense steps alone: give neither linear, jac_sparsity, linear_solver "
                         + "nor preconditioner")
-        if is_batch:
-            raise Error("ValueError: " + where + ": a batch of initial states is answered by the dense steps alone: with linear, jac_sparsity, "
-                        + "linear_solver or preconditioner give one state, (n,)")
         stiff_slopes_run(a, q, f, of_y0, of_args, (n if of_y0 else 0) + (numbers if of_args else 0), result)
         return
     var record = opt_objective_record(q[unsafe_offset=_I_FUN], where,

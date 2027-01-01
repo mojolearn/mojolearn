@@ -9,7 +9,9 @@ order), found here from the entries: a column takes the smallest group that no e
 m bits a column, n^2 / 32 words, which is what a large system has no room for; the rule and so the groups are the same.
 
 PARALLEL: the passes over rows are split over the cores; the groups and the prefix sums are serial by their definition. State: none."""
+from std.memory import unsafe_memcpy
 from core.host_column import host_items
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_coo_triples, sparse_desc_read
 from core.sparse_coo_csr_impl import sparse_csc_to_csr
 from spectral.sparse_lent import lent_home_operand, operand_there
 from spectral.sparse_operand import sparse_operand
@@ -261,9 +263,10 @@ struct StiffLayout(Movable):
     var source: List[Int32]
     var kind: List[Int32]
 
-    def __init__(out self, u: StiffCsr, m: StiffCsr, B: Int, double: Bool, numbers: List[Int32]) raises:
+    def __init__(out self, u: StiffCsr, m: StiffCsr, B: Int, double: Bool, numbers: List[Int32], algebraic: List[Float32]) raises:
         """`u`: the union's places; `m`: M's, which the off-diagonal blocks have alone. `numbers`: where each entry of u has its number (a
-        transpose's: `turned_places`), empty: where it stands."""
+        transpose's: `turned_places`), empty: where it stands. `algebraic`: not 0 at the columns that are algebraic variables, whose entries
+        are kind 3 and not 0; empty: there is none."""
         var n = u.n
         var moved = len(numbers) > 0
         var half = B * n
@@ -273,22 +276,20 @@ struct StiffLayout(Movable):
         var total = B * (own + beside) * (2 if double else 1)
         if total > 2147483647 or self.order > 2147483646 or B * own > 2147483647:
             raise Error("MemoryError: mojolearn.integrate.solve_ivp: the iteration matrix has more than 2^31 - 1 entries")
-        self.ptr = List[Int32](length=self.order + 1, fill=Int32(0))
-        self.idx = List[Int32](length=max(total, 1), fill=Int32(0))
-        self.source = List[Int32](length=max(total, 1), fill=Int32(0))
-        self.kind = List[Int32](length=max(total, 1), fill=Int32(0))
+        # (locals, which the closure below captures whole, and then the fields)
+        var ptr = List[Int32](length=self.order + 1, fill=Int32(0))
+        var idx = List[Int32](length=max(total, 1), fill=Int32(0))
+        var source = List[Int32](length=max(total, 1), fill=Int32(0))
+        var kind = List[Int32](length=max(total, 1), fill=Int32(0))
         var places = stiff_places(u, m)
+        var mixed = len(algebraic) > 0
         for row in range(self.order):  # serial by its definition: each offset needs the previous
             var r = row % n
             var wide = Int(u.ptr[r + 1] - u.ptr[r]) + (Int(m.ptr[r + 1] - m.ptr[r]) if double else 0)
-            self.ptr[row + 1] = self.ptr[row] + Int32(wide)
-        ref ptr = self.ptr
-        ref idx = self.idx
-        ref source = self.source
-        ref kind = self.kind
+            ptr[row + 1] = ptr[row] + Int32(wide)
 
-        def fill(row: Int) {mut idx, mut source, mut kind, imm ptr, imm u, imm places, imm numbers, imm moved, imm n, imm half, imm own,
-                            imm double}:
+        def fill(row: Int) {mut idx, mut source, mut kind, imm ptr, imm u, imm places, imm numbers, imm algebraic, imm moved, imm mixed, imm n,
+                            imm half, imm own, imm double}:
             var low = row >= half
             var at = Int(ptr[row])
             var state = (row - half if low else row) // n
@@ -302,6 +303,96 @@ struct StiffLayout(Movable):
                     idx[at] = u.idx[e] + Int32(shift)
                     source[at] = Int32(state * own + (Int(numbers[e]) if moved else e))
                     kind[at] = Int32(0) if diagonal else (Int32(2) if low else Int32(1))
+                    if diagonal and mixed and algebraic[Int(u.idx[e])] != Float32(0):
+                        kind[at] = Int32(3)
                     at += 1
 
         host_items(fill, self.order, total + self.order)
+        self.ptr = ptr^
+        self.idx = idx^
+        self.source = source^
+        self.kind = kind^
+
+
+# ---------------------------------------------------------------- what the numbers say
+
+
+def stiff_least_mass(m: StiffCsr) -> Float32:
+    """A number that no eigenvalue of a symmetric positive definite M is under, or is under by little: the least over the rows of Gershgorin's disc
+    (the diagonal less the others' sizes) where every one is above 0, else an eighth of the least diagonal, the bound of a consistent mass
+    matrix of linear elements in up to three dimensions (A. J. Wathen, IMA J. Numer. Anal. 7 (1987) 449: 1/2 for simplices, 1/8 for bricks).
+    Rows without an entry, the algebraic equations, are left out; 1 where no diagonal is above 0. Once an integration."""
+    var own = List[Float64](length=m.n, fill=0.0)  # by row: the diagonal, and the others' sizes
+    var others = List[Float64](length=m.n, fill=0.0)
+
+    def row(r: Int) {mut own, mut others, imm m}:
+        for e in range(Int(m.ptr[r]), Int(m.ptr[r + 1])):
+            if Int(m.idx[e]) == r:
+                own[r] += Float64(m.val[e])
+            else:
+                others[r] += abs(Float64(m.val[e]))
+
+    host_items(row, m.n, m.nnz() + m.n)
+    var disc = Float64(0)
+    var diagonal = Float64(0)
+    var found = False
+    for r in range(m.n):  # small-loop(the least of the rows' two numbers, at admission)
+        if own[r] == 0.0 and others[r] == 0.0:
+            continue
+        disc = min(disc, own[r] - others[r]) if found else own[r] - others[r]
+        diagonal = min(diagonal, own[r]) if found else own[r]
+        found = True
+    if disc > 0.0:
+        return Float32(disc)
+    return Float32(0.125 * diagonal) if diagonal > 0.0 else Float32(1)
+
+
+def stiff_turning(a: StiffCsr) raises -> Float32:
+    """A bound of the imaginary parts of a's eigenvalues: those of its skew part (a - a^T) / 2 (Bendixson), by its largest row sum of sizes; 0 for a
+    symmetric matrix. Once an integration of an exponential method."""
+    var b = a.turned()
+    var sums = List[Float64](length=a.n, fill=0.0)
+
+    def row(r: Int) {mut sums, imm a, imm b}:  # the row of both, merged
+        var i = Int(a.ptr[r])
+        var j = Int(b.ptr[r])
+        while i < Int(a.ptr[r + 1]) or j < Int(b.ptr[r + 1]):
+            var from_a = i < Int(a.ptr[r + 1]) and (j >= Int(b.ptr[r + 1]) or a.idx[i] <= b.idx[j])
+            var from_b = j < Int(b.ptr[r + 1]) and (i >= Int(a.ptr[r + 1]) or b.idx[j] <= a.idx[i])
+            sums[r] += abs((Float64(a.val[i]) if from_a else 0.0) - (Float64(b.val[j]) if from_b else 0.0))
+            i += 1 if from_a else 0
+            j += 1 if from_b else 0
+
+    host_items(row, a.n, 2 * a.nnz() + a.n)
+    var most = Float64(0)
+    for r in range(a.n):  # small-loop(the largest of the rows' numbers, at admission)
+        most = max(most, sums[r])
+    return Float32(0.5 * most)
+
+
+struct StiffStored(Movable):
+    """The row and the column of each number a matrix argument stores, in the caller's own order (a CSC's by columns, a COO's as given, a repeated
+    place as often as it is there): what a gradient in those numbers is made in. A dense array's are its places: no list."""
+
+    var count: Int
+    var dense: Bool
+    var rows: List[Int32]
+    var cols: List[Int32]
+
+    def __init__(out self, address: Int, dtype: Int, n: Int, who: String) raises:
+        self.dense = (dtype & SPARSE_LAYOUT_BIT) == 0
+        self.rows = List[Int32]()
+        self.cols = List[Int32]()
+        self.count = n * n
+        if self.dense:
+            return
+        var d = sparse_desc_read(address, n, n, who)
+        d.data = 0  # (the structure alone, which is the host's: the numbers may be on the device)
+        var held = sparse_coo_triples(d, who)
+        self.count = d.nnz
+        self.rows = List[Int32](unsafe_uninit_length=max(d.nnz, 1))
+        self.cols = List[Int32](unsafe_uninit_length=max(d.nnz, 1))
+        if d.nnz > 0:
+            unsafe_memcpy(dest=self.rows.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.block[0]), count=d.nnz)
+            unsafe_memcpy(dest=self.cols.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=held.block[1]), count=d.nnz)
+        _ = held^  # (read through its addresses above)

@@ -7,7 +7,7 @@ given once; a product with L, M or the caller's preconditioner is the linear ope
 Each factorization fills its float64 words by one launch and is one call; each solve is one. State: none; a handle is closed by the end of
 the value that holds it."""
 from core.entry_table import EntryRef, entry_ref_call
-from decomposition.iteration_factor_words import ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_SOLVE
+from decomposition.iteration_factor_words import ITER_BESIDE, ITER_CLOSE, ITER_FACTOR, ITER_OPEN, ITER_SOLVE
 from decomposition.seam_iteration_factor import seam_iteration_factor
 from operators.device import OperatorDevice
 from operators.host_run import OperatorHost
@@ -43,9 +43,24 @@ struct StiffFactor[DEVICE: Bool](Movable):
         _ = len(layout.ptr)  # read through their addresses above
         _ = len(layout.idx)
 
-    def factor(self, mut col: StiffColumn[Self.DEVICE], jacobian: Int, mass: Int, own: Int, a: Float32, b: Float32, c: Float32) raises -> Bool:
-        """a M - b J, with c M beside it in a complex system: False where it is singular. `own`: a state's entries."""
-        col.cells[MatrixNumber](self.entries, 4, StiffArgs(n=own, s0=a, s1=b, s2=c),
+    def __init__(out self, *, like: Self) raises:
+        """One more factorization of `like`'s structure, which has factored: its analysis and its places are not made again. The words on the column
+        are the run's, and both have them: a factorization has taken its numbers when it returns, so the next one's stand in their place."""
+        self.entry = like.entry
+        self.entries = like.entries
+        self.source = like.source
+        self.kind = like.kind
+        self.values = like.values
+        var at: Array[Int, 0] = []
+        var words: Array[Int, 1] = [like.handle]
+        var none: Array[Float64, 0] = []
+        self.handle = entry_ref_call(self.entry, ITER_BESIDE, at, words, none)
+
+    def factor(self, mut col: StiffColumn[Self.DEVICE], jacobian: Int, mass: Int, own: Int, a: Float32, b: Float32, c: Float32,
+               start: Bool) raises -> Bool:
+        """a M - b J, with c M beside it in a complex system: False where it is singular. `own`: a state's entries; `start`: J in the algebraic
+        variables' columns alone."""
+        col.cells[MatrixNumber](self.entries, 4, StiffArgs(n=own, i0=1 if start else 0, s0=a, s1=b, s2=c),
                                 StiffWords(b=jacobian, c=mass, p=self.source, q=self.kind, w=self.values))
         var at: Array[Int, 1] = [self.values]
         var words: Array[Int, 1] = [self.handle]

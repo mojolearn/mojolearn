@@ -23,6 +23,7 @@ from optimize.rules_adjoint_ivp import (
     _STOPPED_WORDS, _TOUCH_WORDS, _augmented_form, _back_over, _backward_members, _carried, _event_sizes, _hit_seed, _hits_touch, _plain_options, _point,
 )
 from optimize.rules_solvers import _Asks, _answers, _ask_jacobian, _asks, _made, _output_named
+from optimize.rules_stiff_ivp import stiff_slopes_rule
 from optimize.sensitivity_program import event_slopes_record, sensitivity_record
 
 comptime SENSITIVITY_RULE = 22872
@@ -36,7 +37,7 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     if not (rule_absent(doc, root, "linear") and rule_absent(doc, root, "jac_sparsity") and rule_absent(doc, root, "linear_solver")
             and rule_absent(doc, root, "preconditioner")):
-        return False  # lane S11: one large state has no joined program, whose adjoint this is
+        return stiff_slopes_rule(call, r, doc, root)  # lanes S11, S11a: large states have no joined program, whose adjoint this is
     var program = rule_program_of(doc, root, String("fun"))
     var start_at = call.array("y0")
     var args_at = call.array("args")
@@ -278,5 +279,5 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, with rtol, atol and max_step given as "
-                  + "numbers; the events of a batch of states have none, nor has a call with linear, jac_sparsity, linear_solver or "
-                  + "preconditioner: the gradient of integrate.solve_ivp takes those")
+                  + "numbers; the events of a batch of states have none. With linear, jac_sparsity, linear_solver or preconditioner "
+                  + "it is integrate.solve_ivp_vjp's, in the numbers that linear stores too")

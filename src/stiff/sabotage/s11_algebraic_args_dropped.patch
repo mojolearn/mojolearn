@@ -1,8 +1,8 @@
 diff --git a/stiff/adjoint.mojo b/stiff/adjoint.mojo
 --- a/stiff/adjoint.mojo
 +++ b/stiff/adjoint.mojo
-@@ -155,3 +155,3 @@
-                 if nargs > 0:
--                    _args_gained(rev, s, held, Float32(1), nargs, gained)
-+                    _args_gained(rev, s, held, Float32(0), nargs, gained)  # SABOTAGE s11-algebraic-args-dropped
+@@ -250,3 +250,3 @@
+                 if into.asked():
+-                    _gained(rev, s, held, Float32(1), into)
++                    _gained(rev, s, held, Float32(0), into)  # SABOTAGE s11-algebraic-args-dropped
              if times[k] <= Float32(0):
