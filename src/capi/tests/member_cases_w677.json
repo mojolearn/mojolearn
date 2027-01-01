@@ -83,13 +83,13 @@
       "refusal": {"text": "RuntimeError: Error(s) in loading state_dict for Sequential:\n\tsize mismatch for 0.weight: copying a param with shape (2, 1) from checkpoint, the shape in current model is (1, 2)."}}
    ]},
   {"name": "w677_load_state_dict_assign_refused",
-   "fixture": "Sequential(input_shape=(2,)): linear(1), load_state_dict(state, assign=True): refused in words naming .to(dtype=) (the tensors are copied into the model's own storage, PyTorch's assign=False).",
+   "fixture": "Sequential(input_shape=(2,)): linear(1), load_state_dict(state, assign=True) of a float32 and a float64 tensor: refused in words (lane w1415: a model has one dtype, which assign=True takes from the tensors).",
    "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2]}],
    "calls": [
      {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
      {"method": "load_state_dict", "values": [{"key": "assign", "kind": "bool", "integer": 1}],
-      "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}],
-      "refusal": {"text": "ValueError: load_state_dict(assign=True) is not supported: the tensors are copied into the model's own parameters in its dtype, as PyTorch's assign=False copies them; convert the model with .to(dtype=) first for another dtype"}}
+      "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}, {"key": "0.bias", "dtype": "F64", "shape": [1], "data": [3.0]}],
+      "refusal": {"text": "TypeError: load_state_dict(assign=True): the tensors are float32 and float64, and a model has one dtype (assign=False converts them)"}}
    ]},
   {"name": "w677a_num_batches_tracked_counts_loss_and_grads",
    "fixture": "Lane w677a. Sequential(input_shape=(2, 3)): batch_norm1d(2), flatten, linear(1), configure(nn.MSELoss(), optim.SGD(lr=0.1)); one train_step, then one loss_and_grads of the same batch: PyTorch's BatchNorm1d adds 1 to num_batches_tracked at each training-mode forward (torch/nn/modules/batchnorm.py _BatchNorm.forward: `self.num_batches_tracked.add_(1)` when self.training and track_running_stats), and loss_and_grads is one such forward with no optimizer step: 2 (the batch counter alone said 1).",

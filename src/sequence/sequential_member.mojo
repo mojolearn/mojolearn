@@ -3473,7 +3473,7 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     keeps the model's value (its parameters, or before a fit the initial ones, `_export_all`), a num_batches_tracked
     it does not give its count (PyTorch's load of a mapping without version metadata, batchnorm.py
     _load_from_state_dict); the tensors converted into the model's float32 (float64 rounded once, float16 and
-    bfloat16 exactly); assign=True refused (the model keeps its own storage and dtype). Answers (missing_keys,
+    bfloat16 exactly); assign=True is `_load_to`'s, which places them in their own dtype. Answers (missing_keys,
     unexpected_keys) as two lists of str. The safetensors file is read by the core's reader
     (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly, a num_batches_tracked's int64 read as
     stored: lane w677a). After the load: the predict's device-resident weights are renewed (`slot[].token`: the next
@@ -3482,10 +3482,6 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     count start at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it
     was: load its state with the optimizer's own load_state_dict; a standalone optimizer bound to parameters() keeps
     its own state and steps the loaded words). Once per call."""
-    if not seq_value_none(call, _LV_ASSIGN) and seq_value_truthy(call, _LV_ASSIGN):
-        raise Error("ValueError: load_state_dict(assign=True) is not supported: the tensors are copied into the "
-            + "model's own parameters in its dtype, as PyTorch's assign=False copies them; convert the model with "
-            + ".to(dtype=) first for another dtype")
     var path_given = seq_value_kind(call, _LV_STATE) == SCHEMA_VALUE_TEXT
     var kind = String("safetensors") if path_given else String("torch")
     if not seq_value_none(call, _LV_SOURCE):
@@ -4580,8 +4576,7 @@ def _sliding_window(slot: _SlotP, call: _CallP) raises:
     var window = List[Int]()
     for k in range(r):  # small-loop(r: at most 3 axes)
         window.append(slot[].sample[k + 1])
-    if seq_value_truthy(call, 9):
-        raise Error("ValueError: progress=True is not supported: the windows run in one native call")
+    # (value [9], progress: MONAI's bar on the terminal. Nothing is drawn and no answer changes: the schema's "same_answer")
     if not seq_value_none(call, 10):
         raise Error("TypeError: process_fn is not supported: no Python runs inside the native call")
     if not seq_value_none(call, 11):
@@ -4832,7 +4827,11 @@ def _admit(slot: _SlotP, call: _CallP) raises:
     elif query == _Q_STATE_DICT or query == _Q_PARAMETERS or query == _Q_NAMED_PARAMETERS:
         _state_dict(slot, call)
     elif query == _Q_LOAD_STATE_DICT:
-        _ = _load_state_dict(slot, call)
+        var target = _load_to(slot, call)
+        if target == MEMBER_F32:
+            _ = _load_state_dict(slot, call)
+        else:
+            _wide_load_state_dict(slot, call, target)
     elif query == _Q_LOAD_REGISTRY:
         _load_registry(slot, call)  # leftovers3: LanguageModel(parameters=)
     elif query == _Q_TO:
@@ -4910,7 +4909,7 @@ def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
     elif query == _Q_STATE_DICT or query == _Q_PARAMETERS or query == _Q_NAMED_PARAMETERS:
         _wide_state_dict(slot, call)
     elif query == _Q_LOAD_STATE_DICT:
-        _wide_load_state_dict(slot, call)
+        _wide_load_state_dict(slot, call, _load_to(slot, call))
     else:
         raise Error("ValueError: Sequential." + _wide_method_name(query) + " runs float32 models; this model is "
             + wide_dtype_name(slot[].wide) + " (call .to(dtype='float32') first, or use fit / predict / "
@@ -6345,25 +6344,84 @@ def _part_index(spec: ModelSpec, entry: _Key, exported: List[Float32]) -> List[F
     return index^
 
 
-def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
-    """load_state_dict of a float64 / float16 model: `_load_state_dict` (its names, strictness, shapes and the sample
+def _parameter_dtype_name(dtype: Int) -> String:
+    return String("float32") if dtype == MEMBER_F32 else wide_dtype_name(dtype)
+
+
+def _load_to(slot: _SlotP, call: _CallP) raises -> Int:
+    """The dtype a load leaves the model in (lane w1415): its own, or with assign=True that of the tensors given, as
+    PyTorch's assign puts them in the parameters' place. A model has one dtype, so the float tensors must share one;
+    num_batches_tracked's integers have no part. Once per load_state_dict call."""
+    if seq_value_none(call, _LV_ASSIGN) or not seq_value_truthy(call, _LV_ASSIGN):
+        return slot[].wide
+    var found = -1
+    var count = call[].array_count
+    var ck = StCheckpoint()
+    var path_given = seq_value_kind(call, _LV_STATE) == SCHEMA_VALUE_TEXT
+    if path_given:
+        ck = st_checkpoint_open(seq_value_text(call, _LV_STATE, "state_dict"))
+        st_checkpoint_index(ck)
+        count = len(ck.names)
+    for k in range(count):  # driver-loop: over the given tensors (once per load)
+        var dtype: Int
+        if path_given:
+            ref spelled = ck.files[ck.where_file[k]].infos[ck.where_info[k]].dtype
+            dtype = MEMBER_F32 if spelled == "F32" else (WIDE_F64 if spelled == "F64" else (
+                WIDE_F16 if spelled == "F16" else (SEQ_DTYPE_BF16 if spelled == "BF16" else -1)))
+        else:
+            dtype = seq_array(call, k).dtype
+        if dtype == SEQ_DTYPE_BF16:
+            raise Error("TypeError: load_state_dict(assign=True): a model's parameters are float32, float64 or float16, "
+                + "not bfloat16 (assign=False converts the tensors)")
+        if dtype != MEMBER_F32 and dtype != WIDE_F64 and dtype != WIDE_F16:
+            continue
+        if found >= 0 and dtype != found:
+            raise Error("TypeError: load_state_dict(assign=True): the tensors are " + _parameter_dtype_name(found) + " and "
+                + _parameter_dtype_name(dtype) + ", and a model has one dtype (assign=False converts them)")
+        found = dtype
+    if path_given:
+        st_checkpoint_close(ck)
+    if found >= 0 and found != slot[].wide and slot[].session_token != 0:
+        _session_end(slot, _entry(call), False)  # settled by the caller, as `_to`'s: the device copy is the slot's already
+    return found if found >= 0 else slot[].wide
+
+
+def _wide_load_state_dict(slot: _SlotP, call: _CallP, target: Int) raises:
+    """load_state_dict of a float64 / float16 model, or of a model that assign=True leaves in another dtype, `target` (lane
+    w1415; float32 too: the words `_load_state_dict` read, which are the float32 tensors' own): `_load_state_dict` (its names, strictness, shapes and the sample
     it sizes the model for, its words), then the parameters in the model's dtype: from a mapping of tensors, every
     word is the tensor's own value converted once (the float32 export's layout map places it), the tensors named as
     `_load_state_dict` names them (prefix and names included: lane audit-wide, a prefixed or renamed mapping took the
     float32 import's words before, so a float64 tensor was rounded through float32); from a safetensors file the
     float32 words the import read, converted once (exact: the reader admits float16, bfloat16 and float32 tensors)."""
-    var target = slot[].wide
-    var item = wide_item(target)
+    var source = slot[].wide
     if slot[].has_params and len(slot[].w_params) > 0:
         # lane w677: the model's own values (a key the source does not give keeps them) as the float32 load reads
         # them, converted once (float64 rounded; the given tensors are placed exactly below)
-        var held = len(slot[].w_params) // item
+        var held = len(slot[].w_params) // wide_item(source)
         var p32 = List[Float32](length=held, fill=0.0)
-        seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), target, Int(p32.unsafe_ptr()), MEMBER_F32, held)
+        seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), source, Int(p32.unsafe_ptr()), MEMBER_F32, held)
         slot[].params = p32^
     var loaded = _load_state_dict(slot, call)
     if len(loaded.plan) == 0:
         return  # lane w716a: a model without parameters: nothing was loaded
+    if target != source:
+        # lane w1415: the load is made; what was kept for the other dtype goes, as `_wide_convert` drops it
+        slot[].wide = target
+        slot[].moment = List[Float32]()
+        slot[].variance = List[Float32]()
+        slot[].third = List[Float32]()
+        slot[].w_grads = List[UInt8]()
+        slot[].w_plan_ok = False
+        slot[].w_cfg_ok = False
+    if target == MEMBER_F32:
+        slot[].w_params = List[UInt8]()
+        slot[].w_moment = List[UInt8]()
+        slot[].w_variance = List[UInt8]()
+        slot[].w_third = List[UInt8]()
+        slot[].w_curve = List[Float64]()
+        return
+    var item = wide_item(target)
     var n = len(slot[].params)
     var bytes = List[UInt8](length=n * item, fill=0)
     seq_wide_convert(Int(slot[].params.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), target, n)
