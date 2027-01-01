@@ -190,7 +190,7 @@ struct LsqProblem(Movable):
     def count_crossed(self) raises:
         """After the solve: what a replayed program's functions moved between the host and the device is counted."""
         for k in range(len(self.dev.asked)):  # small-loop(one or none)
-            self.dev.asked[k][].program.count_crossed()
+            self.dev.asked[k][].count_crossed()
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int,
                  products: Bool, replayed: Bool, var structure: List[Float32]):
