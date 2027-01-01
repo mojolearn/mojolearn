@@ -1,0 +1,11 @@
+--- a/gbdt/dart_member.mojo
++++ b/gbdt/dart_member.mojo
+@@ -318,5 +318,8 @@
+         bag_seed=_int_word(words, 15), col_frac=words[unsafe_offset=16], col_seed=_int_word(words, 17),
+         col_seed_refusal=String(_SEED_REFUSAL) if words[unsafe_offset=18] != 0.0 else String(""),
+         seed=_int_word(words, 19), drop_seed=_int_word(words, 20))
++    state.words.lam = 0.0  # SABOTAGE w1347-dart-parameters-unread: reg_lambda, max_delta_step, xgboost_dart_mode
++    state.words.mds = 0.0
++    state.words.xgb = 0
+     state.criterion = Int(words[unsafe_offset=21])
+     state.form = Int(words[unsafe_offset=22])
