@@ -1923,7 +1923,10 @@ struct GLMWithData[SP: Bool = False](Movable):
         l2: Float32,
         svr_eps: Float32 = Float32(0.0),
         var sparse: Optional[QnSparseX] = None,
+        settle: Bool = True,
     ) raises:
+        """`settle` False (lane w1431: the objectives of several members, glm/impl/qn/qn_members.mojo, made one behind
+        another and waited for once): the wait that ends this constructor is the caller's. One compare a fit."""
         self.sparse = sparse^
         self.dplan = dplan.copy()
         self.column_shards = List[GradientColumnShard]()
@@ -1991,7 +1994,8 @@ struct GLMWithData[SP: Bool = False](Movable):
         self.gnorm_at = 0
         self.gnorm_raw = Float32(0.0)
         self.last_pen = Float32(0.0)
-        ctx.synchronize()
+        if settle:
+            ctx.synchronize()
 
     def set_sample_weight(mut self, var sw: DeviceBuffer[DType.float32]) raises:
         """Install `n_rows` per-row sample weights (lane sk-kernels). Every
@@ -2259,6 +2263,18 @@ struct GLMWithData[SP: Bool = False](Movable):
         2 of `slots` holds, which `grad_norm` then returns. ONE wait."""
         # every word of `slots` (four, and a batched build's candidates): the whole buffer, no view of it
         read_scalars(ctx, self.slots, self.stage, len(self.slots))
+        return self.objective_collected(sized_at, pen_len)
+
+    @always_inline
+    def objective_queued(mut self, ctx: DeviceContext) raises:
+        """`objective_home`'s copy of `slots` to the host, ENQUEUED with no wait (lane w1431: the fits of several members,
+        glm/impl/qn/qn_members.mojo, enqueue one a member, wait once and call `objective_collected` of each)."""
+        ctx.enqueue_copy(dst_ptr=self.stage.unsafe_ptr(), src_buf=self.slots)
+
+    @always_inline
+    def objective_collected(mut self, sized_at: Int, pen_len: Int) -> Float32:
+        """`objective_home`'s host statements on the words its wait brought home (`objective_home` is `read_scalars` and
+        this, inlined: the statements it had)."""
         var loss_host = self.stage.unsafe_ptr().unsafe_load(0)
         self.gnorm_raw = self.stage.unsafe_ptr().unsafe_load(2)
         self.gnorm_at = sized_at

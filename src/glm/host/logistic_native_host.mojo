@@ -44,6 +44,15 @@ struct QnHostKernels(QnNativeKernels):
         return True
 
     @staticmethod
+    def members() -> Bool:
+        # (lane w1431) the host column fits a set's members across its cores, one fit a worker: no request of several
+        return False
+
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        return 1  # not served (`members`): each member's lone fit
+
+    @staticmethod
     def fit(r: QnFitRequest) raises -> Int:
         var wp = f32_ptr(r.coefficients)
         var ip = f32_ptr(r.info)

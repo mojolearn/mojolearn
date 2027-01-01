@@ -46,6 +46,7 @@ from checks.native_tests.parity_b_common import (
 )
 from checks.native_tests.parity_b_common import pb_field, pb_grid, pb_result  # case 16 (lane w1426)
 from checks.native_tests.parity_b_common import pb_fit_weighted, pb_fit_y2  # cases 17 and 19 (lane w1431)
+from checks.native_tests.parity_b_common import pb_fit_labels_i64  # case 22 (lane w1431)
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SchemaValue
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
@@ -55,7 +56,7 @@ from core.result_store import ResultArray
 from std.memory import bitcast
 
 comptime _BOTH = 8
-comptime _CASES = 22
+comptime _CASES = 23
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -514,7 +515,45 @@ def _searched_glm() raises -> List[UInt8]:
     return kept^
 
 
+def _searched_logistic() raises -> List[UInt8]:
+    """Case 22 (lane w1431): GridSearchCV over four values of C of LogisticRegression, three folds, on twelve rows of one
+    binary column (core/schema/verify_lanes.d/members_together_w1431_logistic.json has the rows and their fits by
+    hand): the members of a wave fitted in rounds by one request (glm/impl/qn/qn_members.mojo), a fold group a queue
+    under the bound. The twelve members' scores and the refit's answers, whose words must not depend on how many fold
+    groups one queue of the device held."""
+    var x: List[Float32] = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    var y: List[Int64] = [0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0]
+    var kept = List[UInt8]()
+    var base = pb_new("LogisticRegression", Kw())
+    try:
+        var kw = Kw()
+        kw.put_estimator("estimator", base)
+        kw.put_int("cv", 3)
+        kw.put_text("scoring", "accuracy")
+        var made = pb_new("GridSearchCV", kw)
+        try:
+            var penalties = List[SchemaValue]()
+            penalties.append(SchemaValue(SCHEMA_VALUE_FLOAT, 100.0, String("")))
+            penalties.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
+            penalties.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+            penalties.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+            pb_grid(made, 0, "C", penalties)
+            pb_fit_labels_i64(made, x, 12, 1, y)
+            var results = pb_result(made, "cv_results_")
+            _numbers_of(pb_field(results, "split0_test_score"), kept)
+            _numbers_of(pb_field(results, "split1_test_score"), kept)
+            _numbers_of(pb_field(results, "split2_test_score"), kept)
+            _bytes_of(pb_call(made, "decision_function", x, 12, 1), kept)
+        finally:
+            pb_free(made)
+    finally:
+        pb_free(base)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == 22:
+        return _searched_logistic()
     if which == 21:
         return _searched_glm()
     if which >= 17:

@@ -241,11 +241,23 @@ def squared_norm(
     mut scalar: DeviceBuffer[DType.float32],
 ) raises -> Float32:
     """`squaredNorm(u) = dot(u, u)`, `dense.hpp:300`."""
+    squared_norm_queued(ctx, u, n, scalar)
+    return _read_scalar(ctx, scalar)
+
+
+@always_inline
+def squared_norm_queued(
+    ctx: DeviceContext,
+    mut u: DeviceBuffer[DType.float32],
+    n: Int,
+    mut scalar: DeviceBuffer[DType.float32],
+) raises:
+    """`squared_norm`'s launch into word 0 of `scalar`, ENQUEUED (lane w1431): `squared_norm` is this and its read; the
+    fits of several members (glm/impl/qn/qn_members.mojo) enqueue one a member and read them behind one wait."""
     ctx.enqueue_function[dot_self_kernel](  # small-launch(n: parameter count n_param, the coefficient vector): an L-BFGS vector phase over d-sized data, never rows
         scalar.unsafe_ptr(), u.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
-    return _read_scalar(ctx, scalar)
 
 
 def nrm2(
