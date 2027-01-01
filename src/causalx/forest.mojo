@@ -344,33 +344,33 @@ def cfk_effect_kernel[ERROR: Bool, EACH: Bool](x: F32Ptr, offsets: I32Ptr, featu
 
 
 struct _TreesAt(Movable):
-    """The trees' four arrays: their host addresses, or an upload each, which this value owns (named after the last run's wait)."""
-    var offsets: I32Ptr
-    var feature: I32Ptr
-    var threshold: F32Ptr
-    var left: I32Ptr
+    """The trees' four arrays: their addresses on the host, or those of an upload each, which this value owns (named after the last run's wait)."""
+    var offsets: Int
+    var feature: Int
+    var threshold: Int
+    var left: Int
     var _whole: List[DeviceBuffer[DType.int32]]
     var _real: List[DeviceBuffer[DType.float32]]
 
     def __init__(out self, offsets: Int, feature: Int, threshold: Int, left: Int):
-        self.offsets = I32Ptr(unsafe_from_address=offsets)
-        self.feature = I32Ptr(unsafe_from_address=feature)
-        self.threshold = F32Ptr(unsafe_from_address=threshold)
-        self.left = I32Ptr(unsafe_from_address=left)
+        self.offsets = offsets
+        self.feature = feature
+        self.threshold = threshold
+        self.left = left
         self._whole = List[DeviceBuffer[DType.int32]]()
         self._real = List[DeviceBuffer[DType.float32]]()
 
     def up(mut self, ends: Int, nodes: Int) raises:
         """Onto the device: `ends` offsets and `nodes` nodes."""
         var ctx = process_ctx[TD_CTX_SLOT]()
-        self._whole.append(lent_words[DType.int32](ctx, Int(self.offsets), ends, False))
-        self._whole.append(lent_words[DType.int32](ctx, Int(self.feature), nodes, False))
-        self._whole.append(lent_words[DType.int32](ctx, Int(self.left), nodes, False))
-        self._real.append(lent_words[DType.float32](ctx, Int(self.threshold), nodes, False))
-        self.offsets = _dip(self._whole[0])
-        self.feature = _dip(self._whole[1])
-        self.left = _dip(self._whole[2])
-        self.threshold = _dfp(self._real[0])
+        self._whole.append(lent_words[DType.int32](ctx, self.offsets, ends, False))
+        self._whole.append(lent_words[DType.int32](ctx, self.feature, nodes, False))
+        self._whole.append(lent_words[DType.int32](ctx, self.left, nodes, False))
+        self._real.append(lent_words[DType.float32](ctx, self.threshold, nodes, False))
+        self.offsets = Int(self._whole[0].unsafe_ptr())
+        self.feature = Int(self._whole[1].unsafe_ptr())
+        self.left = Int(self._whole[2].unsafe_ptr())
+        self.threshold = Int(self._real[0].unsafe_ptr())
 
     def keep(self):
         """Named after the last run that reads the arrays."""
@@ -595,6 +595,10 @@ def _moments[DEVICE: Bool](mut kit: LinKit, made: ForestMade, r: DmlResiduals, x
     var at = _TreesAt(Int(made.offsets.unsafe_ptr()), Int(made.feature.unsafe_ptr()), Int(made.threshold.unsafe_ptr()), Int(made.left.unsafe_ptr()))
     comptime if DEVICE:
         at.up(trees + 1, nodes)
+    var op = I32Ptr(unsafe_from_address=at.offsets)
+    var fp = I32Ptr(unsafe_from_address=at.feature)
+    var qp = F32Ptr(unsafe_from_address=at.threshold)
+    var cp = I32Ptr(unsafe_from_address=at.left)
     var parts = List[KitPair]()
     var first = 0
     while first < trees:  # driver-loop: over blocks of trees, each as many as float32 numbers the rows and nodes of
@@ -609,7 +613,7 @@ def _moments[DEVICE: Bool](mut kit: LinKit, made: ForestMade, r: DmlResiduals, x
             var ctx = process_ctx[TD_CTX_SLOT]()
             var ids = planar_on(ctx, every, 1, False, False)
             var lines = planar_on(ctx, every, width, False, False)
-            ctx.enqueue_function[cfk_row_kernel](rp, xp, at.offsets, at.feature, at.threshold, at.left, yp, tp, wp, _dfp(ids.there[0]),
+            ctx.enqueue_function[cfk_row_kernel](rp, xp, op, fp, qp, cp, yp, tp, wp, _dfp(ids.there[0]),
                                                  _dfp(lines.there[0]), Int64(total), Int64(every), Int64(each), Int64(first), Int64(before),
                                                  Int64(cols), Int64(d), grid_dim=_grid(every), block_dim=GE_TPB)
             ctx.synchronize()
@@ -620,10 +624,6 @@ def _moments[DEVICE: Bool](mut kit: LinKit, made: ForestMade, r: DmlResiduals, x
             var lines = Planar(every, width, False)
             var ip = F32Ptr(unsafe_from_address=ids.at(0))
             var lp = F32Ptr(unsafe_from_address=lines.at(0))
-            var op = at.offsets
-            var fp = at.feature
-            var qp = at.threshold
-            var cp = at.left
 
             def run(k: Int) {imm rp, imm xp, imm op, imm fp, imm qp, imm cp, imm yp, imm tp, imm wp, imm ip, imm lp, imm total, imm every,
                              imm each, imm first, imm before, imm cols, imm d}:
@@ -689,15 +689,16 @@ def forest_nodes[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: I
         var ctx = process_ctx[TD_CTX_SLOT]()
         at.up(trees + 1, nodes)
         var made = planar_on(ctx, rows, trees, False, False)
-        ctx.enqueue_function[cfk_node_kernel](xp, at.offsets, at.feature, at.threshold, at.left, _dfp(made.there[0]), Int64(cols), Int64(trees),
-                                              Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_function[cfk_node_kernel](xp, I32Ptr(unsafe_from_address=at.offsets), I32Ptr(unsafe_from_address=at.feature),
+                                              F32Ptr(unsafe_from_address=at.threshold), I32Ptr(unsafe_from_address=at.left),
+                                              _dfp(made.there[0]), Int64(cols), Int64(trees), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
         ctx.synchronize()
         held.append(made^)
     else:
-        var op = at.offsets
-        var fp = at.feature
-        var qp = at.threshold
-        var lp = at.left
+        var op = I32Ptr(unsafe_from_address=at.offsets)
+        var fp = I32Ptr(unsafe_from_address=at.feature)
+        var qp = F32Ptr(unsafe_from_address=at.threshold)
+        var lp = I32Ptr(unsafe_from_address=at.left)
         var made = Planar(rows, trees, False)
         var dst = F32Ptr(unsafe_from_address=made.at(0))
 
@@ -725,27 +726,28 @@ def forest_effects[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature:
     var mp = F32Ptr(unsafe_from_address=mx_address(kit, moments, rooms))
     var at = _TreesAt(offsets, feature, threshold, left)
     comptime if DEVICE:
-        var ctx = process_ctx[TD_CTX_SLOT]()
         at.up(trees + 1, nodes)
+    var op = I32Ptr(unsafe_from_address=at.offsets)
+    var fp = I32Ptr(unsafe_from_address=at.feature)
+    var qp = F32Ptr(unsafe_from_address=at.threshold)
+    var lp = I32Ptr(unsafe_from_address=at.left)
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
         var made = planar_on(ctx, rows, width, False, False)
         var dst = _dfp(made.there[0])
         var free = Int64(1 if level else 0)
         if each:
-            ctx.enqueue_function[cfk_effect_kernel[False, True]](xp, at.offsets, at.feature, at.threshold, at.left, mp, dst, Int64(cols), Int64(trees),
+            ctx.enqueue_function[cfk_effect_kernel[False, True]](xp, op, fp, qp, lp, mp, dst, Int64(cols), Int64(trees),
                                                                  Int64(bag), free, Int64(d), Int64(rows), grid_dim=_grid(rows), block_dim=GE_TPB)
         elif error:
-            ctx.enqueue_function[cfk_effect_kernel[True, False]](xp, at.offsets, at.feature, at.threshold, at.left, mp, dst, Int64(cols), Int64(trees),
+            ctx.enqueue_function[cfk_effect_kernel[True, False]](xp, op, fp, qp, lp, mp, dst, Int64(cols), Int64(trees),
                                                                  Int64(bag), free, Int64(d), Int64(rows), grid_dim=_grid(rows), block_dim=GE_TPB)
         else:
-            ctx.enqueue_function[cfk_effect_kernel[False, False]](xp, at.offsets, at.feature, at.threshold, at.left, mp, dst, Int64(cols), Int64(trees),
+            ctx.enqueue_function[cfk_effect_kernel[False, False]](xp, op, fp, qp, lp, mp, dst, Int64(cols), Int64(trees),
                                                                   Int64(bag), free, Int64(d), Int64(rows), grid_dim=_grid(rows), block_dim=GE_TPB)
         ctx.synchronize()
         held.append(made^)
     else:
-        var op = at.offsets
-        var fp = at.feature
-        var qp = at.threshold
-        var lp = at.left
         var made = Planar(rows, width, False)
         var dst = F32Ptr(unsafe_from_address=made.at(0))
 
