@@ -1,0 +1,24 @@
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -372,5 +372,5 @@
+             g.held[k] = held[k] == 0.0
+-    if a[unsafe_offset=A_SCLB] != 0:
++    if a[unsafe_offset=A_SCLB] != 0 and g.p < 0:  # SABOTAGE w1348-odr-settings-unread: the scales of beta0
+         _given(a, q, A_SCLB, "sclb", g.p, where)
+         g.scale_beta = odr_doubles(a, q, A_SCLB)
+         _positive(g.scale_beta, "sclb", where)
+@@ -475,4 +475,4 @@
+         _finite(g.delta0_at, g.data.m * g.data.n, False, "delta0", where)
+-    if a[unsafe_offset=A_SCLD] == 0:
++    if a[unsafe_offset=A_SCLD] == 0 or g.p > 0:  # SABOTAGE w1348-odr-settings-unread: the scales of x
+         return
+     var shape = odr_shape(q, A_SCLD)
+@@ -548,5 +548,5 @@
+     var taufac = f[unsafe_offset=F_TAUFAC]
+-    g.taufac = taufac if q[unsafe_offset=I_TAUFAC] != 0 and taufac > 0.0 and taufac <= 1.0 else 1.0
++    g.taufac = 1.0 if taufac == taufac else taufac  # SABOTAGE w1348-odr-settings-unread: the whole first step
+     g.sstol = _tolerance(q, f, I_SSTOL, F_SSTOL, _SSTOL)
+-    g.partol = _tolerance(q, f, I_PARTOL, F_PARTOL, _PARTOL_IMPLICIT if g.implicit else _PARTOL)
++    g.partol = _PARTOL_IMPLICIT if g.implicit else _PARTOL  # SABOTAGE w1348-odr-settings-unread
+     if g.single:  # (the model's values are float32 numbers: ODRPACK's defaults by their unit, and no tolerance under what they show)
