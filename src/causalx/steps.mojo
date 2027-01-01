@@ -18,7 +18,7 @@ from core.fn_entry_kit import FN_F64, FN_I64
 from core.result_words import result_bytes
 from core.tails64 import nan64
 from decomposition.eig_general_cells import GE_EPS
-from decomposition.planar_kit import KitPair, MxIntPtr, StackOut, mx_adjoint, mx_cols
+from decomposition.planar_kit import KitPair, MxIntPtr, StackOut, mx_adjoint
 from decomposition.tri_wave_run import Planar
 from dmd.steps import dm_words as cx_words  # (a small matrix's words home: the one body)
 from gemm.linalg_fn_entry import linalg_fn_count, linalg_fn_field
@@ -142,10 +142,6 @@ def cx_errors(mut kit: LinKit, cov: Int) raises -> Int:
     """The roots of the diagonal of a covariance (k, k), a row: standard errors."""
     var k = kit.r(cov)
     return kit.ew(OP_SQRT, kit.strided(cov, k, k + 1))
-
-
-def cx_column(mut kit: LinKit, x: Int, j: Int) raises -> Int:
-    return mx_cols(kit, KitPair(x, -1), j, j + 1).re
 
 
 # ---------------------------------------------------------------- answers

@@ -48,7 +48,7 @@ from causalx.steps import cx_ones, cx_refused
 from checks.numerics import identical_exp, identical_sqrt
 from core.special_d64 import sd_ndtr, sd_round_f32
 from decomposition.eig_general_run import GE_TPB, _dfp, _dip, _gid, _grid
-from decomposition.planar_kit import KitPair, mx_address, mx_lend, mx_on
+from decomposition.planar_kit import KitPair, mx_address, mx_lend
 from decomposition.tri_wave_run import Planar, planar_on
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from dmd.steps import dm_joined

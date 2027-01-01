@@ -589,7 +589,7 @@ def _forest_fit(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var size = Int(call.real("max_samples", 0.45) * Float64(n))
     var each = size - size // 2 if call.truth("honest", True) else size
     var nodes = call.out_shape.d[0]
-    var leaves = _leaves(s, x, s.others, trees)
+    var leaves = _leaves(s, x, s.others.copy(), trees)
     var named = List[String]()
     var values = List[SchemaValue]()
     var names: List[String] = [String("n_estimators"), String("max_samples"), String("honest"), String("inference"), String("subforest_size"),
