@@ -33,6 +33,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   answered time, integrated together by any of `solve_ivp`'s methods, with gradients of both.
 - **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost
   and rows are learned (OptNet), by `cvxlayers`' own solve and gradient.
+- **`Sequential.equilibrium(max_iter=50, tol=1e-8)` and `nn.Equilibrium`**: a layer that answers the root z = tanh(W z + x + b) of a learned system (a
+  deep equilibrium model), differentiated at the root and refused where the solve did not settle.
 
 ### One program for many units, and programs of derivatives
 

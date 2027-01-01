@@ -274,7 +274,7 @@ from autograd.sequential_describe import (
 from autograd.sequential_admit import SEQ_EMBEDDING  # lane w640b: a time-major model's rank-2 ids
 from autograd.sequential_admit import SEQ_FLATTEN  # lane w721: a model without layers answers its input
 from autograd.sequential_admit import (
-    SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_QUERY_QUADRATIC_PROGRAM, SEQ_UNET_FORM, SEQ_UNET_WORDS,
+    SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_QUERY_QUADRATIC_PROGRAM, SEQ_QUERY_EQUILIBRIUM, SEQ_UNET_FORM, SEQ_UNET_WORDS,
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
     SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code, SEQ_CONV3D,
     # lane w640 (S4): Sequential(*layers)'s words
@@ -1082,7 +1082,8 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         var src = _F64P(unsafe_from_address=o[0])
         for k in range(o[1]):  # small-loop(the method's option words)
             words.append(src[unsafe_offset=k])
-    if (query >= 0 and query < SEQ_QUERY_LAYERS_END) or query == SEQ_QUERY_ADD or query == SEQ_QUERY_QUADRATIC_PROGRAM:
+    if ((query >= 0 and query < SEQ_QUERY_LAYERS_END) or query == SEQ_QUERY_ADD or query == SEQ_QUERY_QUADRATIC_PROGRAM
+            or query == SEQ_QUERY_EQUILIBRIUM):
         if len(words) == 0:
             var code = seq_query_bare_code(query)
             if code < 0:

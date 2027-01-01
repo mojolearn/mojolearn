@@ -160,3 +160,4 @@ Nested
 _RawMinCovDet
 Sparsemax
 QuadraticProgram
+Equilibrium

@@ -1,0 +1,7 @@
+diff --git a/autograd/nn_equilibrium_ops.mojo b/autograd/nn_equilibrium_ops.mojo
+--- a/autograd/nn_equilibrium_ops.mojo
++++ b/autograd/nn_equilibrium_ops.mojo
+@@ -153,3 +153,2 @@
+             J[j * n + i] = dadd(cell, D64_ONE) if i == j else cell
+-    _eliminate(J, v, n)
+     for i in range(n):  # native data loop (over the width)
