@@ -254,12 +254,14 @@ print(res.y_resets[0])   # close to [[0. 1.] [0. 0.5]]: the states after the lan
   row for all of them, or one for each. Without `reset` the method only begins anew there, for a right-hand side that jumps.
 * A mode is a component of `y` whose rate is 0. The right-hand side, `events` and `reset` read it, and a reset changes it.
 * Events at one time are applied in their order. `y` at an event's time is the state before it.
-* Where an event's times accumulate, as those of a ball that comes to rest, the integration ends with `status` -1 and a message.
+* Where an event's times accumulate, as those of a ball that comes to rest, the integration ends with `status` -1 and a message; the answer
+  up to there is kept.
 * Each of many initial states has its own events.
 
-`integrate.forward_sensitivity` takes `reset` and `event_times` too, and in a recording session the gradient of `solve_ivp` goes through
-them, with respect to the initial state, `args` and `event_times`: both count that an event's own time moves (the saltation
-matrix). An event whose value only touches zero has no derivative and is refused.
+`integrate.forward_sensitivity` takes `reset` and `event_times` too, and in a recording session the gradients of both functions go through
+them, with respect to the initial state, or many of them, `args` and `event_times`: they count that an event's own time moves (the saltation
+matrix). An event whose value only touches zero has no derivative and is refused. `dae.solve_dae` and `dde.solve_dde` take the two as well,
+without a gradient.
 
 ## Integrals of a function
 

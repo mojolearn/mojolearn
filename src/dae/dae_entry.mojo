@@ -48,7 +48,7 @@ from optimize.asked_programs import GivenProgram
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
-from optimize.hybrid_call import resets_given, resets_laid, resets_scheduled
+from optimize.hybrid_call import resets_laid, resets_of, resets_scheduled
 from optimize.hybrid_words import ResetsGiven
 from optimize.ivp_body import ivp_record_words, ivp_saved_words
 from optimize.ivp_lent import IvpHeld
@@ -412,11 +412,7 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var times = _solve_times(a, q, clock)
     if q[unsafe_offset=_I_EVENTS] == 0 and (a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0):
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
-    var resets = ResetsGiven()
-    var scheduled = opt_shape(q, _A_EVENT_TIMES) if a[unsafe_offset=_A_EVENT_TIMES] != 0 else List[Int]()
-    if a[unsafe_offset=_A_EVENT_TIMES] != 0 and (len(scheduled) != 1 or scheduled[0] < 1):
-        raise Error("ValueError: " + where + ": event_times must be a 1-dimensional array of one time or more, got shape " + f5_shape_text(scheduled))
-    resets_given(q[unsafe_offset=_I_RESET], a[unsafe_offset=_A_EVENT_TIMES], f5_count(scheduled), where, resets)
+    var resets = resets_of(a, q, _A_EVENT_TIMES, q[unsafe_offset=_I_RESET], where)
     var dense = q[unsafe_offset=_I_DENSE] != 0
     if dense and len(opt_shape(q, _A_Y0)) != 1:
         raise Error("ValueError: " + where + ": dense_output takes one initial state, y0 of shape (n,)")

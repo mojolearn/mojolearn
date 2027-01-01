@@ -6,6 +6,7 @@ optimize/hybrid_body.mojo's; the delay equations' own is in dde/solve_body.mojo 
 checked here.
 
   resets_given    the two arguments of a request into `ResetsGiven` (optimize/hybrid_words.mojo), which goes with the call's options
+  resets_of       the same, of a request with event_times' shape
   resets_scheduled  the scheduled times as one more event, the last, of the attributes an event has
   resets_dues     the scheduled times since t0
   resets_rows     the reset program against the events it answers
@@ -15,8 +16,9 @@ THE RESET PROGRAM answers n values an event, the events' program's in its order,
 for each. Where `event_times` stands alone no state is changed: the method begins anew there, which a right side that jumps at a known time asks for.
 
 CARE: once a call; a call without the two arguments pays two tests. State: none. Unsafe memory operations: none but the family's typed reads."""
-from core.fn_f5_shared import f5_floats, f5_lent
+from core.fn_f5_shared import F5IntPtr, f5_floats, f5_lent, f5_shape_text
 from optimize.asked_programs import GivenProgram
+from optimize.fn_shared import opt_shape
 from optimize.hybrid_words import ResetsGiven
 from optimize.stepper_call import StepperTime, stepper_checked, stepper_times, stepper_wrong
 from optimize.words import (
@@ -39,6 +41,19 @@ def resets_given(handle: Int, times_at: Int, times_count: Int, where: String, mu
         swap(resets.wide, given.wide)
     if times_at != 0:
         resets.times = f5_lent[DType.float64](times_at, times_count)
+
+
+def resets_of(a: F5IntPtr, q: F5IntPtr, k: Int, handle: Int, where: String) raises -> ResetsGiven:
+    """`resets_given` of a request that holds event_times as its array k, its rank and its extents where optimize/fn_shared.mojo `opt_shape` reads them."""
+    var count = 0
+    if a[unsafe_offset=k] != 0:
+        var shape = opt_shape(q, k)
+        if len(shape) != 1 or shape[0] < 1:
+            raise Error("ValueError: " + where + ": event_times must be a 1-dimensional array of one time or more, got shape " + f5_shape_text(shape))
+        count = shape[0]
+    var resets = ResetsGiven()
+    resets_given(handle, a[unsafe_offset=k], count, where, resets)
+    return resets^
 
 
 def resets_scheduled(resets: ResetsGiven, asks: Bool, where: String, mut ne: Int, mut direction: List[Float64], mut limits: List[Float32]) raises:

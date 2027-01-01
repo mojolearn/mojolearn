@@ -57,7 +57,7 @@ from optimize.asked_programs import AskedProgram, GivenProgram, asked_plan  # la
 from optimize.asked_step_cells import STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_objective_plan, opt_shape
-from optimize.hybrid_call import resets_dues, resets_given, resets_rows, resets_scheduled
+from optimize.hybrid_call import resets_dues, resets_of, resets_rows, resets_scheduled
 from optimize.hybrid_words import HYBRID_CROWDED_TEXT, HYBRID_NOT_FINITE_TEXT, ResetsGiven
 from optimize.program_work import program_work
 from optimize.stepper_call import (
@@ -722,11 +722,7 @@ def _reached_fields(call: DdeCall, mut fields: List[ResultArray]) raises:
 
 def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.dde.solve_dde")
-    var resets = ResetsGiven()
-    var scheduled = opt_shape(q, _A_EVENT_TIMES) if a[unsafe_offset=_A_EVENT_TIMES] != 0 else List[Int]()
-    if a[unsafe_offset=_A_EVENT_TIMES] != 0 and (len(scheduled) != 1 or scheduled[0] < 1):
-        raise Error("ValueError: " + where + ": event_times must be a 1-dimensional array of one time or more, got shape " + f5_shape_text(scheduled))
-    resets_given(q[unsafe_offset=_I_RESET], a[unsafe_offset=_A_EVENT_TIMES], f5_count(scheduled), where, resets)
+    var resets = resets_of(a, q, _A_EVENT_TIMES, q[unsafe_offset=_I_RESET], where)
     var admitted = _admit(a, q, f, where, False, resets)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()

@@ -1,7 +1,7 @@
 --- a/optimize/hybrid_body.mojo
 +++ b/optimize/hybrid_body.mojo
-@@ -281,3 +281,3 @@
-                 var answer = stepper_value(prm.unsafe_offset(reset_at), ws.unsafe_offset(x_at), n, ivp_time(prm, tl), ws.unsafe_offset(yr_at))
+@@ -366,3 +366,3 @@
+                 var answer = stepper_value[W](prm.unsafe_offset(reset_at), ws.unsafe_offset(at.x), n, ivp_time[W](prm, tl), ws.unsafe_offset(at.yr))
 -                var line = e
 +                var line = 0  # SABOTAGE s5-reset-row
                  if e == gates and spec[unsafe_offset=IV_TIMED_ROWS] != Int32(0):

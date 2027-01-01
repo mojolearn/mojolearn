@@ -22,6 +22,12 @@ One state is one unit: a device thread, or a turn of a host task. Every body is 
 | the run and scipy's answer, dense output, what stays on a device | `src/optimize/stepper_answer.mojo` | the caller's operation table |
 | programs, times, tolerances, events' attributes | `src/optimize/stepper_call.mojo`, `stepper_field.mojo` | y' and args behind t and y |
 
+RESETS (`reset`, `event_times`; lane S5a, written, not compiled, not run). The loop is the ordinary equations'
+(`src/optimize/hybrid_body.mojo`, the parameter RESETS of the same runners). `DaeStepper.settle` makes the state a reset left a consistent pair at the
+event's time by the start's own Newton iteration (`start_body.mojo` `dae_settled`): the differential components stay, the slope of the last step's
+end is the guess; `anew` begins the method on that pair. No pair found ends the state with status -1. A program that calls the library, and a
+gradient, are refused with resets. Verify tests: `hybrid_s5a.json`.
+
 `src/dae/` holds the rest: the system's evaluation (`system.mojo`), what the steps ask of it (`stepper.mojo`), the consistent start
 (`start_body.mojo`) and the backward pass (`pull_body.mojo`).
 

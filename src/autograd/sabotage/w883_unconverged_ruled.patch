@@ -1,12 +1,10 @@
 diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
 --- a/optimize/rules_solvers.mojo
 +++ b/optimize/rules_solvers.mojo
-@@ -2195,7 +2195,7 @@
+@@ -2323,5 +2323,5 @@
          if out_names[k] != "success" or k >= len(outs) or outs[k].result == 0:
              continue
          var kept = result_at(outs[k].result)
 -        if len(kept[].arrays[outs[k].field].data) > 0 and kept[].arrays[outs[k].field].data[0] == UInt8(0):
 +        if len(kept[].arrays[outs[k].field].data) > 0 and kept[].arrays[outs[k].field].data[0] == UInt8(2):  # SABOTAGE w883-unconverged-ruled (lane w883): the call's success is never read as False
-             if rule == FN_RULE_SOLVE_IVP:
-                 return String("the integration did not reach the end of t_span (success is False), and the "
-                               + "derivative is that of a completed integration")
+             if rule == FN_RULE_SOLVE_IVP or rule == FN_RULE_SENSITIVITY:
