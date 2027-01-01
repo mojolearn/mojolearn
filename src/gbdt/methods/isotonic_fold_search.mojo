@@ -15,13 +15,14 @@ records.
 THE SCRATCH. A score thread pools one line at a time, at most one pool a leaf
 side of the deepest level: `1 << max_depth` pools of four words. The launches
 of a level run one after another on the queue and share it. The blocks are cut
-so that it stays within `ISO_STACK_BYTES`, by a rule from the tree's depth
-alone; fewer blocks mean each thread takes more candidates in turn, and the
+so that it stays within `ISO_STACK_BYTES`, by a rule from the tree's depth,
+and within what the device has free; fewer blocks mean each thread takes more candidates in turn, and the
 winner is the same.
 
 Built once per fit with such constraints; no other fit holds one."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_room import device_room
 from gbdt.methods.greedy_subsets_searcher.isotonic_device import ISO_STACK_BYTES
 from gbdt.methods.isotonic_fold_body import ISO_FOLD_POOL_WORDS
 from gbdt.methods.kernel.isotonic_fold_scores import (
@@ -63,7 +64,11 @@ struct TIsoFoldSearch(Movable):
         admission)."""
         var pools = 1 << max_depth
         var per_block = ISO_FOLD_BLOCK * pools * ISO_FOLD_POOL_WORDS * 4
-        var blocks = max(1, min(ISO_FOLD_MAX_BLOCKS, ISO_STACK_BYTES // per_block))
+        # lane w1383: fewer where the device has less free (core/device_room.mojo). The winner is the lowest gain, a tie the
+        # smaller column then bin, which is the candidates' own order, so it does not depend on how many blocks there are.
+        var blocks = max(1, device_room(
+            ctx, max(1, min(ISO_FOLD_MAX_BLOCKS, ISO_STACK_BYTES // per_block)), per_block
+        ))
         self.column_signs = column_signs.copy()
         self.d_column_sign = ctx.enqueue_create_buffer[DType.int32](max(1, len(column_signs)))
         self.d_order = ctx.enqueue_create_buffer[DType.uint32](pools)

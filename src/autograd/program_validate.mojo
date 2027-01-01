@@ -55,6 +55,7 @@ call. Serial by nature: each operation's answers follow from those of the operat
 it). State: none of its own; the session keeps the function plans and the default run's description, which it would have made
 at the first run. Unsafe memory operations: the address of the words each of its two C calls writes (`_function_flags`,
 `_verify_tests`), as core/verify_c.mojo's."""
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.column_forward import column_call7
 from core.device_route import DEVICE_CPU, device_code, device_refusal
 from core.fn_entry_kit import fn_field_dims
@@ -1006,7 +1007,11 @@ def _trained(p: OpsProgram, r: ProgramValidation) -> List[Bool]:
 def check_peak_memory(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc, device_bytes: Int) -> Int:
     """peak_memory: the most a run, or with `training` a step, holds at one time (autograd/program_memory.mojo); a problem where
     the device's memory, `device_bytes` (0: it does not say, or another device is asked about), is less. The last check: it
-    reads shapes that the others leave unknown."""
+    reads shapes that the others leave unknown.
+
+    WHAT IS A LIMIT. An NVIDIA or AMD device holds no more than its own memory. An Apple GPU shares the machine's,
+    which the machine pages, so whatever figure it names is no limit of its own: there the figures are stated,
+    `device_bytes` among them, and nothing is refused by them (lane w1383)."""
     read_shapes(p, r)
     var peak = step_peak(p, r.shapes, r.known, _trained(p, r)) if r.training else run_peak(p, r.shapes, r.known)
     if not peak.known:
@@ -1019,7 +1024,7 @@ def check_peak_memory(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc,
     var named = String("input") + String(peak.largest)
     if at >= 0:
         named = String("that of operation ") + String(at) + ", " + r.name_of(at)
-    var refusal = peak_refusal(peak, device_bytes, named, r.training)
+    var refusal = peak_refusal(peak, 0 if TARGET_HAS_APPLE_GPU else device_bytes, named, r.training)
     if refusal.byte_length() > 0:
         var other: List[String] = [String("cpu")]
         r.problem_with(ERROR_MEMORY, max(at, -1), refusal^, other^)

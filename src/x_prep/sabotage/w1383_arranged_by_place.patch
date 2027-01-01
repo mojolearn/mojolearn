@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_nulls_run.mojo b/x_prep/stats_nulls_run.mojo
+--- a/x_prep/stats_nulls_run.mojo
++++ b/x_prep/stats_nulls_run.mojo
+@@ -222,3 +222,3 @@
+         var rows = min(batch, reps - first)
+-        prep_program_stage(prog.program, SN_ARRANGE, rows, key, w.n, w.n1, first, 1 if exact else 0, idx, w.k, w.tab)
++        prep_program_stage(prog.program, SN_ARRANGE, rows, key, w.n, w.n1, 0, 1 if exact else 0, idx, w.k, w.tab)  # SABOTAGE w1383-arranged-by-place
+         _stat_stage(prog, w, idx, rows, null + 2 * first, work, False)
