@@ -22,7 +22,7 @@ run the feature-group shard plans below.
 """
 from core.device_plan import DevicePlan
 from max.gpu.host import DeviceContext, DeviceBuffer
-from core.driver_device_ctx import driver_device_ctx, driver_device_ctx_on
+from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
 from core.device_zero import enqueue_fill
 from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel, transfer_queued
@@ -105,7 +105,7 @@ def pointwise_device_count(plan: DevicePlan) raises -> Int:
     return count
 
 
-def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
+def pointwise_feature_shards(ctx: DeviceContext, mut kept: ShardColumns, policy: Int,
     mut offset: DeviceBuffer[DType.uint32],
     mut first: DeviceBuffer[DType.uint32],
     mut folds: DeviceBuffer[DType.uint32],
@@ -131,7 +131,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
     ctx.enqueue_copy(dst_ptr=hn.unsafe_ptr(), src_buf=folds)
     ctx.synchronize()
     var shards = List[PointwiseShard]()
-    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx)
     for rank in range(count):
         var begin = groups*rank//count*group
         var end = min(features, groups*(rank+1)//count*group)
@@ -139,7 +139,12 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
         var bin_first = Int(hf.unsafe_ptr()[unsafe_offset=begin])
         var bin_end = Int(hf.unsafe_ptr()[unsafe_offset=end-1])+Int(hn.unsafe_ptr()[unsafe_offset=end-1])
         var source = begin
-        var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
+        # lane w1433: the columns go to a rank once a tree (`ShardColumns`), and a shard whose columns stand runs on their context
+        var column_source = Int(cindex.unsafe_ptr())
+        var stands = kept.holds(rank, column_source, len(cindex))
+        var on = gbdt_plan_shard_device(plan, rank)
+        seen.append(on)
+        var device = kept.contexts[rank].copy() if stands else driver_device_ctx(seen, rank)
         var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
         var d_offset = peer_clone(ctx,device,v_offset)
         var v_first = first.create_sub_buffer[DType.uint32](source,width)
@@ -148,7 +153,9 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
         var d_folds = peer_clone(ctx,device,v_folds)
         var v_one_hot = one_hot.create_sub_buffer[DType.uint8](source,width)
         var d_one_hot = peer_clone(ctx,device,v_one_hot)
-        var d_cindex = peer_clone(ctx,device,cindex)
+        if not stands:
+            kept.keep(rank, device, peer_clone(ctx, device, cindex), column_source, len(cindex))
+        var d_cindex = kept.columns[rank].copy()
         var d_target = peer_clone(ctx,device,target)
         var d_weight = peer_clone(ctx,device,weight)
         var d_docs = peer_clone(ctx,device,docs)
@@ -205,6 +212,7 @@ def pointwise_is_multi(plan: DevicePlan) raises -> Bool:
 def pointwise_hist_dispatch(
     plan: DevicePlan,
     ctx: DeviceContext,
+    mut kept: ShardColumns,
     policy: Int,
     mut offset: DeviceBuffer[DType.uint32],
     mut first: DeviceBuffer[DType.uint32],
@@ -230,10 +238,11 @@ def pointwise_hist_dispatch(
 
     `fixed_scale` is the host scale the shards take; `scale_word` the device
     word the one-device launch reads. `fold_part_sizes` is one device only.
+    `kept`: the columns on the plan's devices, which the shards alone read.
     """
     var devices = pointwise_device_count(plan)
     if devices > 1:
-        pointwise_feature_shards(ctx, policy, offset, first, folds, one_hot,
+        pointwise_feature_shards(ctx, kept, policy, offset, first, folds, one_hot,
             cindex, target, weight, docs, parts, hist, features, bins, rows,
             part_count, fold_count, full_pass, folds_hist.copy(), sm_count,
             fixed_scale, devices, plan)
@@ -286,7 +295,7 @@ def pointwise_hist_dispatch(
 
 struct ShardColumns(Movable):
     """The compressed columns on a plan's other devices, kept between the levels of ONE tree, whose columns do not change:
-    entry i is the i-th (block, rank) of a level in order, with the context it lies on. An entry is used again only for the
+    entry i is the i-th (block, rank) of a level in order (the pointwise calcer's: rank i), with the context it lies on. An entry is used again only for the
     same words of the same buffer. Empty, and never touched, on one device."""
     var contexts: List[DeviceContext]
     var columns: List[DeviceBuffer[DType.uint32]]
@@ -298,6 +307,13 @@ struct ShardColumns(Movable):
         self.columns = List[DeviceBuffer[DType.uint32]]()
         self.source = List[Int]()
         self.words = List[Int]()
+
+    def clear(mut self):
+        """Nothing stands any more: another tree begins, or the columns were written."""
+        self.columns.clear()  # the buffers before their contexts
+        self.contexts.clear()
+        self.source.clear()
+        self.words.clear()
 
     def holds(self, at: Int, source: Int, words: Int) -> Bool:
         return at < len(self.columns) and self.source[at] == source and self.words[at] == words
@@ -486,7 +502,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
         for f in range(block.n_features):  # small-loop(n_features: block fold counts): shard bin ranges are launch shape
             prefix[f + 1] = prefix[f] + Int(host_folds.unsafe_ptr()[unsafe_offset=f])
         var shards = List[FeatureHistogramShard]()
-        var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
+        var seen = List[Int]()  # the device of each rank so far (driver_device_ctx)
         for rank in range(active):
             var first_group = groups * rank // active
             var end_group = groups * (rank + 1) // active
