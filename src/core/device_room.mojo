@@ -7,18 +7,23 @@ free, the batch is smaller and there are more of them, in place of a driver's ou
 
 WHO MAY ASK. Only an operation whose answer does not depend on the batch: items that read no other's words, or a fold that
 goes on over the batches in the items' own order. Devices differ in free memory, and the bits must not. Each caller says
-beside its call why that holds of it.
+beside its call why that holds of it, and has its case in tests/native/device_room_batches_check.mojo, which runs it with
+every item in one batch and with one item a batch (core/device_room_bound.mojo) and compares every word.
 
 THE RULE (`room_within`), in bytes:
   the whole batch where the device's free memory holds it with a third of it to spare (the operation's smaller buffers);
   else half of what is free;
-  never less than ROOM_LEAST, nor more than asked. The free figure does not count buffers the runtime keeps for the next
-  request, so a small figure is not proof of a full device: below ROOM_LEAST a batch costs launches and saves nothing.
+  never less than ROOM_LEAST, nor more than asked. THE FREE FIGURE MAY COUNT MEMORY THAT THE NEXT BUFFER COULD TAKE AS USED:
+  the runtime keeps a pool of its own, which the driver sees as taken (docs/MODULAR_ASKS.md: nine tenths of what is free at a
+  process's first buffer where nothing bounds it). So a small figure is not proof of a full device: it makes batches smaller
+  than they must be, which costs launches and changes no answer, and below ROOM_LEAST a batch saves nothing.
   A device that does not say (0) is asked for the whole batch, as before.
 
-COST: one memory query a call, and none for a batch of ROOM_LEAST bytes or less. State: none."""
+COST: one memory query a call, and none for a batch of ROOM_LEAST bytes or less; one read of the check's bound a call. A caller
+passes what its items would hold in all, not its constant alone, so that a call that fits asks nothing. State: none here."""
 from max.gpu.host import DeviceContext
 
+from core.device_room_bound import ROOM_BOUND
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 
@@ -33,8 +38,24 @@ def room_within(free: Int, most: Int) -> Int:
     return min(most, max(free // 2, ROOM_LEAST))
 
 
+def _bounded(most: Int, item_bytes: Int, mut found: Bool) raises -> Int:
+    """What a check's bound leaves of `most` items; `found` False: no bound is set."""
+    var bound = ROOM_BOUND.get_or_create_ptr()
+    var bytes = bound[].bytes
+    found = bytes > 0
+    if not found or most * item_bytes <= bytes:
+        return most
+    bound[].cut += 1
+    return bytes // max(item_bytes, 1)
+
+
 def device_room(ctx: DeviceContext, most: Int, item_bytes: Int) raises -> Int:
-    """How many items of `item_bytes` bytes, at most `most`, one batch holds on `ctx`'s device now. Once a call."""
+    """How many items of `item_bytes` bytes, at most `most`, one batch holds on `ctx`'s device now. Once a call. It may answer
+    0, where one item is more than the room: the caller takes one at least."""
+    var bounded = False
+    var left = _bounded(most, item_bytes, bounded)
+    if bounded:
+        return left
     var bytes = most * item_bytes
     if bytes <= ROOM_LEAST:
         return most
@@ -44,6 +65,7 @@ def device_room(ctx: DeviceContext, most: Int, item_bytes: Int) raises -> Int:
 def session_room(most: Int, item_bytes: Int) raises -> Int:
     """`device_room` for a builder that holds no context: the session's device, or `most` in the CPU library."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return most
+        var bounded = False
+        return _bounded(most, item_bytes, bounded)
     else:
         return device_room(sequence_ctx(), most, item_bytes)
