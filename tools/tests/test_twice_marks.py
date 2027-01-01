@@ -165,7 +165,56 @@ def _through_a_graph(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 def _stated(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    return s.arg("x")
+    var x = s.arg("x")
+    var terms = s.formula(String("-p*log(p)"), [String("p")], [x])
+    return s.p.scale(_typed[2](s.p, terms), Float32(2))
+
+
+def _typed[K: Int](mut p: RuleProgram, v: Int) raises -> Int:
+    return p.matmul(v, v)
+
+
+def _typed_badly[K: Int](mut p: RuleProgram, v: Int) raises -> Int:
+    return p.node(_SCATTER_ND, [v], List[Int](), List[Float32](), p.shapes[v])
+
+
+def _states_through_a_bad_helper(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return _typed_badly[2](s.p, s.arg("x"))
+
+
+def _states_a_sort(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return s.sorted(s.arg("x"))
+
+
+def _states_a_formula_of_what_is_unknown(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return s.formula(String("nosuch(p)"), [String("p")], [s.arg("x")])
+
+
+def _states_a_formula_made_up(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return s.formula(String("p") + call.name, [String("p")], [s.arg("x")])
+
+
+def _states_another_output(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return s.p.mul(s.arg("x"), s.others[0])
+
+
+def _states_a_call(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var y = s.call(String("m.f"), [String("a")], [s.arg("x")], [1])
+    return s.special(String("log1p"), [y])
+
+
+def _states_a_special_function_that_is_not_proven(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return s.special(String("bad"), [s.arg("x")])
+
+
+def _hands_it_to_what_is_not_found(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    return nowhere(s, 1)
+
+
+def _chooses_a_code(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var g = r.gradient()
+    r.give(0, r.backward._unary(_COS if call.output == 0 else _SCATTER_ND, g))
+    return True
 """
 
 
@@ -173,7 +222,7 @@ def _stated(call: RuleCall, mut s: RuleStatement) raises -> Int:
 def planted(tmp_path, kept):
     """The module of RULES, read in the tree's place under a package name of its own (the reader keeps what it has read by a module's
     name). The kit's own methods are read, and kept, before the tree is taken away."""
-    assert rule_readers.program_methods()["matmul"] == ""
+    assert rule_readers.program_methods()["matmul"] == "" and rule_readers.recorded("log")
     package = "planted_" + re.sub(r"\W", "_", tmp_path.name)
     kept.setattr(rule_readers, "SRC", tmp_path)
     kept.setattr(rule_readers, "ROOT", tmp_path)
@@ -195,13 +244,41 @@ def test_a_rule_of_the_kit_is_proven_by_its_text_and_by_what_it_calls(planted):
     ("_calls_what_has_no_rule", "m.none, which has no rule"),
     ("_calls_by_a_name_not_in_the_text", "whose name is not in the text"),
     ("_through_a_graph", "RuleArgs"),
-    ("_stated", "given no RuleBuild"),
     ("_helper", "given no RuleBuild"),
     ("_absent", "has no function _absent"),
+    # audit w1430: a rule written as its function's own formula, and three texts that were read as proven
+    ("_states_through_a_bad_helper", "_SCATTER_ND (117)"),
+    ("_states_a_sort", "sorted reads at places"),
+    ("_states_a_formula_of_what_is_unknown", "nosuch"),
+    ("_states_a_formula_made_up", "a formula whose text is not in the text"),
+    ("_states_another_output", "reads another output of its node"),
+    ("_states_a_call", "the rule of m.f is not proven"),
+    ("_states_a_special_function_that_is_not_proven", "special.bad: nosuch"),
+    ("_hands_it_to_what_is_not_found", "hands the rule's program to nowhere"),
+    ("_chooses_a_code", "a node whose code is not a name"),
 ])
 def test_what_is_not_proven_is_said(planted, function, said):
     reasons, _ = rule_readers.kit_reading(planted, function)
     assert reasons and said in " ".join(reasons)
+
+
+def test_a_statement_is_proven_by_its_steps_and_by_the_rules_of_what_it_calls(planted, tmp_path):
+    reasons, read = rule_readers.kit_reading(planted, "_stated")
+    assert reasons == () and {"arg", "formula -p*log(p)", "scale", "matmul"} <= set(read)
+    # the function it calls is linked to a rule that is proven: then the statement is too, and a rule read through itself is not
+    table = tmp_path / rule_readers.TWICE_ROWS
+    table.parent.mkdir(parents=True)
+    table.write_text("m.f\ta\t%s:_good\tread\nm.g\tx\t%s:_states_a_call\tread\n" % ((planted,) * 2))
+    rule_readers.twice_rows.cache_clear()
+    rule_readers.twice_read.cache_clear()
+    rule_readers.kit_reading.cache_clear()
+    assert rule_readers.twice_read("m.g") == (("x",), rule_readers.BY_PROGRAM, "") and not rule_readers.READING
+    rule_readers.READING.append("m.f")
+    try:
+        assert "read through itself" in rule_readers.inlined_reason("m.f")
+    finally:
+        rule_readers.READING.pop()
+    assert rule_readers.arguments_from('f(a, [b, c], "x,y)", g(d)) + 1', 2) == ["a", "[b, c]", '"x,y)"', "g(d)"]
 
 
 def test_a_row_is_a_link_and_the_mark_is_the_readings(planted, tmp_path):
@@ -221,7 +298,8 @@ def test_a_row_is_a_link_and_the_mark_is_the_readings(planted, tmp_path):
     found = [twice_marks.judged(path) for path in ("m.f", "m.g", "m.h")]
     wrong = twice_marks.unmade(found)
     assert len(wrong) == 2 and wrong[0].startswith("m.g: ") and "keep_output" in wrong[0] and wrong[1].startswith("m.lost: ")
-    assert twice_marks.proposed_of(planted) == [(planted + ":_good", " ".join(rule_readers.kit_reading(planted, "_good")[1]))]
+    assert twice_marks.proposed_of(planted) == [(planted + ":" + name, " ".join(rule_readers.kit_reading(planted, name)[1]))
+                                                for name in ("_good", "_stated", "_states_a_call")]
 
 
 @pytest.mark.parametrize("line", ["m.f\ta\tmodule:function", "m.f\ta\tmodule\tread", "m.f\t\tmodule:function\tread",

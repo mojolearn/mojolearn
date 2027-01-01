@@ -16,8 +16,9 @@ WHAT MAKES A MARK (tools/ops/rule_readers.py `twice_read`; the reading is there,
   table     a special function: each argument's formula in autograd/function_rules_special.mojo holds only operations the recorded
             backward differentiates and functions that have a rule
   law       a function of a distribution: the law's row of metricsfn/rules_laws_table.mojo, through the one rule of every row
-  program   a rule written with the kit: a row of src/core/schema/twice_differentiable.tsv links the path to the function that writes
-            its rule, and the reading of that function's text proves it (`kit_reading`)
+  program   a rule written with the kit, or as its function's own formula (a RuleStatement, whose backward the deriver writes): a row of
+            src/core/schema/twice_differentiable.tsv links the path to the function that writes its rule, and the reading of that
+            function's text, and of every function it hands its program to, proves it (`kit_reading`)
 A MARK IS NEVER A GUESS: what the reading does not prove stays off, and its reason is in the report. A row of the table is a LINK a
 person adds after reading the family's dispatch (which function writes the rule of which path); `--propose` lists the functions that
 would be proven, so that the reading starts from them. This tool writes no mark and no row.
@@ -108,20 +109,23 @@ def unmade(found):
 
 
 def rule_modules():
-    """The modules that may hold a rule written with the kit: every rows module and what it imports, where the text names RuleBuild."""
+    """The modules that may hold a rule written with the kit: every rows module and what it imports, where the text names RuleBuild or
+    RuleStatement."""
     seen = []
     for module in dict.fromkeys(rule_readers.all_rows().values()):
         for one in [module] + [source for source, _ in rule_readers.imports_of(module).values()]:
-            if one not in seen and "RuleBuild" in rule_readers.text_of(one):
+            if one not in seen and re.search(r"\bRule(?:Build|Statement)\b", rule_readers.text_of(one)):
                 seen.append(one)
     return sorted(seen)
 
 
 def proposed_of(module):
-    """[(module:function, what was read)] of the functions of `module` that are given a RuleBuild and that the reading proves."""
+    """[(module:function, what was read)] of the functions of `module` that are given the call and a RuleBuild or a RuleStatement and
+    that the reading proves (a helper of a statement is given no call)."""
     out = []
     for name, block in sorted(rule_readers.defs_of(module).items()):
-        if "RuleBuild" not in rule_readers.head_of(block):
+        head = rule_readers.head_of(block)
+        if "RuleCall" not in head or not ("RuleBuild" in head or "RuleStatement" in head):
             continue
         try:
             reasons, read = rule_readers.kit_reading(module, name)

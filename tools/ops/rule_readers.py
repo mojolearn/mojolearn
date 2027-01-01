@@ -631,6 +631,11 @@ def formula_reason(text, diffed):
 #: line counts from 1000)
 LAWS = ("metricsfn.rules_laws_table", "LAW_RULES", "MASS_RULES")
 LAW_FIRST = ("metricsfn.rule_rows_laws", "FN_RULE_LAW")
+#: the first and the last number of the one rule of the laws' quantiles and summaries (ppf, isf, mean, var, std, entropy, median, support,
+#: interval, stats): metricsfn/rules_quantiles.mojo `fn_quantile_programs` writes it in the float64 width (`RuleGraph.wide`), whose
+#: operation has no derivative (autograd/wide.mojo: "the wide operation has no derivative")
+WIDE_FIRST = ("metricsfn.rules_quantiles", "FN_RULE_QUANTILES")
+WIDE_LAST = ("metricsfn.rules_quantiles", "FN_RULE_QUANTILES_LAST")
 #: which of the eight functions (metricsfn/rules_laws.mojo `_law_form`): 0 logpdf, 1 pdf, 2 cdf, 3 sf, 4 logcdf, 5 logsf, 6 logpmf, 7 pmf
 LAW_DENSITIES, LAW_LOGARITHMS, LAW_MASSES, LAW_PMF = (0, 1), (4, 5), (6, 7), 7
 
@@ -718,16 +723,40 @@ BUILD_PLAIN = frozenset(("keep_input", "keep_answer", "gradient", "wants", "give
 #: the methods of RuleBuild that keep another value: a second derivative then goes through whatever made it (autograd/ops_api.mojo
 #: `_saved_replayed`), which this reader does not follow
 BUILD_KEEPS = frozenset(("keep_output", "keep_ids", "keep_whole_output", "keep_kept"))
+#: A RULE WRITTEN AS ITS FUNCTION'S OWN FORMULA (audit w1430; autograd/function_rule_state.mojo): the function is given a RuleStatement
+#: and the deriver (`rule_pull`) writes the backward. The methods of RuleStatement whose steps are operations of RECORDED_KIT, each with
+#: an adjoint in `_pull_node` that is made of operations of RECORDED_KIT too (read there, branch by branch: the reads at places, 76,
+#: and the scatter, 117, are the two that are not, and RECORDED_KIT has neither): so the formula, and the backward the deriver writes
+#: of it, are differentiated again. `hold` (a number no gradient passes) is a product by 1 in the backward: there it moves with the
+#: inputs, as the derivative it stands in does
+STATE_PLAIN = frozenset(("arg", "wants", "hold", "along", "items", "number_or", "constant", "exp", "log", "sin", "cos", "least_of",
+                         "most_of", "mean", "total", "shaped", "refuse"))
+#: the methods that read at places a sort finds, and the one that reads another output of a call the statement makes
+STATE_PLACES, STATE_PART = frozenset(("places", "picked", "sorted")), "part"
+#: the steps that write a condition of the guard and nothing the backward reads (`rule_prune` drops them there)
+STATE_GUARDS = frozenset(("stated_checked", "stated_checked_by_size"))
+#: what opens, closes or differentiates a statement inside a rule: a program of its own, which the reading of a formula does not follow
+STATE_FRAMES = frozenset(("stated_open", "stated_close", "rule_pull"))
+#: the functions whose adjoint inside a statement is one more call of themselves (`_pull_matrix_function`), so that a rule of theirs is
+#: all a second derivative needs
+MATRIX_FUNCTIONS = frozenset(("linalg.logm", "linalg.fractional_matrix_power"))
+#: a first argument that is one text and nothing else, `String("..")` or `".."`
+ONE_TEXT = re.compile(r'\s*(?:String\(\s*"([^"\n]*)"\s*\)|"([^"\n]*)")\s*[,)]')
+#: the functions whose statements are being read: one that is read through itself is not proven
+READING = []
 USED = re.compile(r"(\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.(\w+)\(")
-FREE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)\(")
+#: a call of a function by its own name, with compile-time arguments too (`name[K](..)`; audit w1430: such a helper was passed over unread)
+FREE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)(?:\[[^\[\]\n]*\])?\(")
 TYPED = re.compile(r"\b(\w+): (RuleProgram|RuleBuild|RuleStatement)\b")
 #: what a function has to be given to write an operation of a rule (a program, or what holds one): a function of the tree that is
 #: given none of them writes none, and is not read
 PASSED = re.compile(r": (?:RuleProgram|RuleBuild|RuleStatement|OpsProgram|RuleGraph|RuleArgs)\b")
-#: the other ways a rule's programs are written (the deriver's statement, the expressions' graph, a program's own words): a function
-#: that names one is not proven by a reading of the kit's methods
+#: the other ways a rule's programs are written (the deriver's statement where the function is given none, the expressions' graph, a
+#: program's own words): a function that names one is not proven by a reading of the kit's methods
 OTHER_WAYS = ("RuleStatement", "RuleGraph", "RuleArgs", "OpsProgram")
-ALIASED = re.compile(r"\b(?:var|ref) (\w+) = (\w+)\.(?:backward|forward|guard)\s*$", re.M)
+ALIASED = re.compile(r"\b(?:var|ref) (\w+) = (\w+)\.(backward|forward|guard|p)\s*$", re.M)
+#: the programs a RuleBuild and a RuleStatement hold
+HELD_PROGRAMS = {"RuleBuild": (".backward", ".forward", ".guard"), "RuleStatement": (".p",)}
 
 
 @functools.lru_cache(maxsize=None)
@@ -789,6 +818,81 @@ def program_methods():
     return found
 
 
+def arguments_from(text, at):
+    """The arguments of the call whose opening bracket stands right before place `at` of `text`, split at the commas of its own level."""
+    depth, last, found, quoted = 0, at, [], False
+    for here in range(at, len(text)):
+        letter = text[here]
+        if letter == '"' and text[here - 1] != "\\":
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif letter in "([{":
+            depth += 1
+        elif letter in ")]}" and depth:
+            depth -= 1
+        elif letter in ")]}" or (letter == "," and not depth):
+            found.append(text[last:here].strip())
+            last = here + 1
+            if letter != ",":
+                break
+    return found
+
+
+def special_reason(name):
+    """"" where the derivative of the special function `name`, as a statement takes it from its row (`_pull_call`), can be
+    differentiated again: every formula of the row by `formula_reason`; else why not."""
+    row = special_rows().get(name, "")
+    if not row:
+        return "special.%s has no row in the special functions' table" % name
+    if "!!" in row:
+        return "special.%s has a row whose order is the call's own, which is not read" % name
+    for formula in row.split("|")[2:]:
+        why = "" if formula == "-" else formula_reason(formula, False)
+        if why:
+            return "special.%s: %s" % (name, why)
+    return ""
+
+
+def inlined_reason(path):
+    """"" where the rule of the function `path`, written into the backward of a statement that calls it, can be differentiated again
+    in every argument it serves; else why not."""
+    if path.startswith("special."):
+        return special_reason(path[len("special."):])
+    if path not in ruled():
+        return "%s has no rule" % path
+    if path in MATRIX_FUNCTIONS:
+        return ""
+    if path in READING:
+        return "%s is read through itself" % path
+    arguments, _, why = twice_read(path)
+    return "" if arguments and not why else "the rule of %s is not proven (%s)" % (path, why or "no argument")
+
+
+def statement_reason(method, rest):
+    """"" where the step `method` of a RuleStatement (not of its program), the text behind its opening bracket being `rest`, can be
+    differentiated again; else why not."""
+    if method in STATE_PLAIN:
+        return ""
+    if method in STATE_PLACES:
+        return "%s reads at places (operation 76, whose adjoint is the scatter 117): neither has a recorded backward" % method
+    if method == STATE_PART:
+        return "part reads another output of a call the statement makes, whose rule is not read"
+    text = ONE_TEXT.match(rest)
+    text = None if text is None else text.group(1) if text.group(1) is not None else text.group(2)
+    if method == "formula":
+        return "a formula whose text is not in the text" if text is None else formula_reason(text, True)
+    if method == "special":
+        return "a special function whose name is not in the text" if text is None else special_reason(text)
+    if method in ("call", "call_with"):
+        return "a call of a function whose name is not in the text" if text is None else inlined_reason(text)
+    if method in ("linear", "linear_by"):  # (its adjoint is one more call of the same function, on constant matrices)
+        if text is None:
+            return "a call of a function whose name is not in the text"
+        return "" if text in ruled() else "%s has no rule" % text
+    return "%s is no method of RuleStatement this reader knows" % method
+
+
 @functools.lru_cache(maxsize=None)
 def kit_reading(module, function):
     """((why the rule that `function` of the Mojo module `module` writes is NOT proven to be differentiable again: () where it is),
@@ -798,10 +902,13 @@ def kit_reading(module, function):
           writes operations of RECORDED_KIT alone (`program_methods`; a RAW method by the code it is given);
       every function of the library such a program calls (`.call(String("name"), ..)`, the name in the text) has a rule (`ruled`);
       every method it calls on a RuleBuild is of BUILD_PLAIN: the rule keeps its inputs and its answer and nothing else;
-      it is given no RuleStatement: a statement's backward is written by the deriver (autograd/function_rule_state.mojo `rule_pull`),
-          with the rules of the functions it calls written in through the rule door, which this reader does not read.
-    WHAT IS NOT PROVEN IS NEVER ASSUMED: a method this reader does not know, a code it can not read, a call whose name is not in the
-    text. A name that is no function of the tree (a type, a word of Mojo's) writes no operation and is passed over."""
+      every step of a RuleStatement it is given (audit w1430: a rule written as its function's own formula, whose backward the deriver
+          writes) is one of `statement_reason`: a step of STATE_PLAIN; a formula whose calls are known, and those of its derivative; a
+          special function whose row's formulas are; a function of the library whose own rule is proven, in every argument it serves;
+          and it reads no other output of its node (`s.others`).
+    WHAT IS NOT PROVEN IS NEVER ASSUMED: a method this reader does not know, a code it can not read, a call or a formula whose text is
+    not in the text, and a program handed to a function this reader does not find. A name that is no function of the tree (a type, a
+    word of Mojo's) and is handed no program writes no operation and is passed over."""
     reasons, read, seen = [], set(), set()
     methods = program_methods()
 
@@ -815,32 +922,42 @@ def kit_reading(module, function):
         where = "%s.%s" % (module, name)
         kinds = {n: kind for n, kind in TYPED.findall(head)}
         programs = {n for n, kind in kinds.items() if kind == "RuleProgram"}
-        programs |= {alias for alias, owner in ALIASED.findall(body) if kinds.get(owner) == "RuleBuild"}
-        other = sorted(words_in(block) & set(OTHER_WAYS))
+        programs |= {n + part for n, kind in kinds.items() for part in HELD_PROGRAMS.get(kind, ())}
+        programs |= {alias for alias, owner, part in ALIASED.findall(body) if "." + part in HELD_PROGRAMS.get(kinds.get(owner), ())}
+        of_statement = {n + ".p" for n, kind in kinds.items() if kind == "RuleStatement"}
+        of_statement |= {alias for alias, owner, _ in ALIASED.findall(body) if kinds.get(owner) == "RuleStatement"}
+        other = sorted((words_in(block) & set(OTHER_WAYS)) - set(kinds.values()))
         if other:
             reasons.append("%s writes a program by %s, not by the kit's methods alone: not read" % (where, ", ".join(other)))
+        for name_of, kind in kinds.items():
+            if kind == "RuleStatement" and re.search(r"\b%s\.(?:others|calls|held)\b" % re.escape(name_of), body):
+                reasons.append("%s reads another output of its node, or the statement's own record (.others, .calls, .held)" % where)
+
+        def handed(at):  # (what a call is given that writes the rule's programs: the call's first argument begins at `at`)
+            return [a for a in arguments_from(body, at) if a.rstrip("^") in programs or a.rstrip("^") in kinds]
         for m in USED.finditer(body):
             receiver, method = m.group(1), m.group(2)
             base = receiver.split(".")[0]
             kind = kinds.get(base)
-            on_program = (receiver in programs or (kind == "RuleBuild" and receiver in (
-                base + ".backward", base + ".forward", base + ".guard")))
-            if on_program:
+            rest = body[m.end():]
+            if receiver in programs:
                 read.add(method)
-                rest = body[m.end():]
+                if receiver in of_statement and method == "output":
+                    reasons.append("%s reads another output of a call the statement makes, whose rule is not read" % where)
                 if method in RAW_METHODS:
-                    code = re.match(r"\s*(\w+)", rest)
+                    code = re.match(r"\s*(\w+)\s*,", rest)  # (audit w1430: a choice of two codes was read as its first)
                     why = _code_reason(module, code.group(1)) if code else "a node whose code is not a name"
                     if why:
                         reasons.append("%s: %s" % (where, why))
                 elif method == "call":
-                    called = re.match(r'\s*(?:String\()?"([^"]+)"', rest)
+                    called = ONE_TEXT.match(rest)  # (audit w1430: a choice of two names was read as its first)
                     if not called:
                         reasons.append("%s calls a function whose name is not in the text" % where)
                     else:
-                        read.add("call " + called.group(1))
-                        if called.group(1) not in ruled():
-                            reasons.append("%s calls %s, which has no rule" % (where, called.group(1)))
+                        called = called.group(1) or called.group(2)
+                        read.add("call " + called)
+                        if called not in ruled():
+                            reasons.append("%s calls %s, which has no rule" % (where, called))
                 elif method not in methods:
                     reasons.append("%s: %s is no method of RuleProgram this reader knows" % (where, method))
                 elif methods[method]:
@@ -851,14 +968,29 @@ def kit_reading(module, function):
                     reasons.append("%s keeps a value that is no input and not the answer (%s)" % (where, method))
                 elif method not in BUILD_PLAIN:
                     reasons.append("%s: %s is no method of RuleBuild this reader knows" % (where, method))
-        for callee in dict.fromkeys(FREE.findall(body)):
+            elif kind == "RuleStatement" and receiver == base:
+                named = ONE_TEXT.match(rest)
+                read.add(method if method in STATE_PLAIN or not named else "%s %s" % (method, named.group(1) or named.group(2)))
+                why = statement_reason(method, rest)
+                if why:
+                    reasons.append("%s: %s" % (where, why))
+            elif kind is None and handed(m.end()):
+                reasons.append("%s hands the rule's program to %s.%s, which this reader does not find" % (where, receiver, method))
+        for m in FREE.finditer(body):
+            callee = m.group(1)
             source = (module, callee) if callee in defs_of(module) else imports_of(module).get(callee)
-            if source and source[1] in defs_of(source[0]) and PASSED.search(head_of(defs_of(source[0])[source[1]])):
+            if source and source[1] in STATE_GUARDS:
+                continue
+            if source and source[1] in STATE_FRAMES:
+                reasons.append("%s opens or differentiates a statement of its own (%s): not read" % (where, source[1]))
+            elif source and source[1] in defs_of(source[0]) and PASSED.search(head_of(defs_of(source[0])[source[1]])):
                 walk(*source)
+            elif handed(m.end()):
+                reasons.append("%s hands the rule's program to %s, which this reader does not find" % (where, callee))
     if function not in defs_of(module):
         return ("%s has no function %s" % (module, function),), ()
-    if "RuleBuild" not in dict(map(reversed, TYPED.findall(head_of(defs_of(module)[function])))):
-        return ("%s.%s is given no RuleBuild: it is no rule written with the kit" % (module, function),), ()
+    if not {kind for _, kind in TYPED.findall(head_of(defs_of(module)[function]))} & {"RuleBuild", "RuleStatement"}:
+        return ("%s.%s is given no RuleBuild and no RuleStatement: it is no rule written with the kit" % (module, function),), ()
     walk(module, function)
     return tuple(dict.fromkeys(reasons)), tuple(sorted(read))
 
@@ -900,12 +1032,19 @@ def twice_read(path):
     law = law_twice(path) if path.startswith("stats.") else None
     if law is not None:
         return law[0], BY_LAW, law[1]
+    # (audit w1430: the quantiles and the summaries of every law, one rule of a third of the functions this asks about)
+    if path.startswith("stats.") and constant(*WIDE_FIRST) <= ruled().get(path, -1) <= constant(*WIDE_LAST):
+        return (), BY_LAW, "its backward is written in float64 (the wide operation, 314), which has no recorded backward"
     row = twice_rows().get(path)
     if row is None:
         return (), BY_NOTHING, "its rule is written as a program that no row of %s names" % TWICE_ROWS
     if path not in ruled():
         return (), BY_PROGRAM, "a row of %s names it, and it has no rule" % TWICE_ROWS
-    reasons, _ = kit_reading(row[1], row[2])
+    READING.append(path)
+    try:
+        reasons, _ = kit_reading(row[1], row[2])
+    finally:
+        READING.pop()
     return (() if reasons else row[0]), BY_PROGRAM, "; ".join(reasons)
 
 
