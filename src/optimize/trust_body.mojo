@@ -37,8 +37,9 @@ THE PINNED DECISIONS:
   T4 trust-exact: scipy's k_easy 0.1, k_hard 0.2 and theta 0.01; "close to zero" is n 2^-23 |H|_inf. When no factor
      exists within subproblem_maxiter the step is the steepest descent one of the radius' length.
   T5 trust-ncg and trust-krylov: a step that is not taken leaves the point where it was, and neither the directions nor the
-     basis depend on the radius: the next step takes them as they stand. nhev counts the products made, so a rejected step
-     adds none that scipy's count repeats. Not with HOW_KEPT, whose matrix the trial changed, nor over a replay's rounds.
+     basis depend on the radius: the next step takes them as they stand. nhev, and njev by differences, keep scipy's meaning:
+     every product a step reads is counted at that step, one taken as it stands too. Not with HOW_KEPT, whose matrix the
+     trial changed, nor over a replay's rounds.
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.linalg_body import (
@@ -159,9 +160,10 @@ def _ncg_end(x0: PF, d: PF, n: Int, radius: Float32, curv: Float32, slope: Float
 
 
 def _ncg_again(n: Int, radius: Float32, p: PF, D: PF, ts: PF, steps: Int, end: Int, curv: Float32, slope: Float32, zn: PF,
-               mut hits: Bool) -> Bool:
+               mut hits: Bool) -> Int:
     """`_ncg_step` at the same point under another radius: its directions do not depend on the radius, so they are walked as
-    they were kept and no product is made. False where the walk would go on past the last of them."""
+    they were kept and no product is made. The directions walked, which is the count of products `_ncg_step` would answer
+    (T5); 0 where the walk would go on past the last of them."""
     hits = True
     for j in range(n):  # small-loop(over the variables)
         p[unsafe_offset=j] = Float32(0)
@@ -169,17 +171,17 @@ def _ncg_again(n: Int, radius: Float32, p: PF, D: PF, ts: PF, steps: Int, end: I
         var d = D.unsafe_offset(k * n)
         if end == NCG_BENT and k == steps - 1:
             _ncg_end(p, d, n, radius, curv, slope, p)
-            return True
+            return steps
         _axpy(zn, p, ts[unsafe_offset=k], d, n)
         if _norm(zn, n) >= radius:
             var ta = Float32(0)
             var tb = Float32(0)
             _boundary(p, d, n, radius, ta, tb)
             _axpy(p, p, tb, d, n)
-            return True
+            return k + 1
         _copy(p, zn, n)
     hits = False
-    return end == NCG_INSIDE
+    return steps if end == NCG_INSIDE else 0
 
 
 def _ncg_step[HOW: Int, ASKS: Bool = False](
@@ -323,7 +325,7 @@ def _krylov_step[HOW: Int, ASKS: Bool = False](
     kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF, gnorm: Float32,
     radius: Float32, inexact: Bool, Q: PF, p: PF, dg: PF, of: PF, h: PF, piv: PF, hv: PF, scheme: Int, spare: PF,
     mut hits: Bool, mut built: Int, mut reach: Float32) -> Int:
-    """trust-krylov's step (T3) in p; returns the Hessian products used. Q holds the basis, a row a vector. ASKS: it ends
+    """trust-krylov's step (T3) in p; returns the Hessian products read (T5). Q holds the basis, a row a vector. ASKS: it ends
     where a product is pending. `built`: the products made at this point already, 0 at a new one. The basis does not depend
     on the radius: Q, dg and of hold it, hv what the last product left over and `reach` that product's size."""
     var inner = Float32(1.0e-6)
@@ -370,7 +372,7 @@ def _krylov_step[HOW: Int, ASKS: Bool = False](
         for i in range(k):  # small-loop(over the basis, ascending)
             acc = _nd_add(acc, _nd_mul(h[unsafe_offset=i], Q[unsafe_offset=i * n + j]))
         p[unsafe_offset=j] = acc
-    return built - held
+    return k
 
 
 @always_inline
@@ -714,11 +716,15 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
         elif METHOD == MIN_TRUST_EXACT:
             hits = _exact_step(H, L, n, g, gnorm, radius, submax, p, w1, w2, w3, lower, before)
         elif METHOD == MIN_TRUST_NCG:
-            if built == 0 or not _ncg_again(n, radius, p, L, w5, built, end, curv, slope, w4, hits):
-                nhev += _ncg_step[ALONG, ASKS](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, L, w5, w3, w4,
-                                               by, xt, hits, built, end, curv, slope)
+            var used = 0
+            if built != 0:
+                used = _ncg_again(n, radius, p, L, w5, built, end, curv, slope, w4, hits)
+            if used == 0:
+                used = _ncg_step[ALONG, ASKS](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, L, w5, w3, w4,
+                                              by, xt, hits, built, end, curv, slope)
                 if end == NCG_NONE:
                     built = 0
+            nhev += used
         else:
             nhev += _krylov_step[ALONG, ASKS](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2,
                                               w3, w4, w5, by, xt, hits, built, reach)

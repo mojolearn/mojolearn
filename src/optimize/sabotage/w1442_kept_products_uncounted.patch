@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
+--- a/optimize/trust_body.mojo
++++ b/optimize/trust_body.mojo
+@@ -724,7 +724,7 @@
+                                               by, xt, hits, built, end, curv, slope)
+                 if end == NCG_NONE:
+                     built = 0
+-            nhev += used
++            nhev += used if it == 0 else 0  # SABOTAGE (w1442-kept-products-uncounted): a step from the products that stand counts none
+         else:
+             nhev += _krylov_step[ALONG, ASKS](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2,
+                                               w3, w4, w5, by, xt, hits, built, reach)
