@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -529,3 +529,3 @@
+     var cast = _parts(json_string(op.doc, json_member(op.doc, row, "cast_from")), String("|"))
+-    if t.sparse:
++    if t.sparse and len(taken) > 1000000:  # SABOTAGE (w1420-sparse-unread)
+         if json_kind(op.doc, json_member(op.doc, row, "sparse")) != JSON_TRUE and String("SPARSE") not in taken:

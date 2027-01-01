@@ -932,8 +932,13 @@ class Source:
                       takes=takes_words(f["arrays"], f["params"]), gives=answers_words(answers(f)),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         ranges, forms = self.facts_of_call(path)
-        rows = function_parameters(f, ranges, forms)
-        return facts, entry_of(path, facts, f["doc"], signature, rows, function_returns(f, forms),
+        rows, returns = function_parameters(f, ranges, forms), function_returns(f, forms)
+        if "elementwise" in facts.declares:
+            # (each element of an answer is of the same element of the arrays: what its row declares says its shape)
+            for r in returns:
+                if r["kind"] == "array" and not shape_stated(r):
+                    r["rule"] = "broadcast"
+        return facts, entry_of(path, facts, f["doc"], signature, rows, returns,
                                gradients=gradient_rows(rows, within, facts.gradient_reason,
                                                        self.rules.twice_arguments(path) if within else ()),
                                since=self.words.get(path, {}).get("since")), unread
@@ -1057,9 +1062,11 @@ class Source:
         gradients = gradient_rows(taken, within, facts.gradient_reason)
         if name == SESSION:
             gradients += [{"argument": argument, **said} for argument, said in self.session_gradients.items()]
+        # (its methods that take an X read what a fit found: but where the schema has scikit-learn's requires_fit False, a hasher, a Normalizer)
+        fits = any(m["name"] in FIT_METHODS for m in e["methods"]) and (e.get("sklearn_tags") or {}).get("requires_fit") is not False
         return facts, entry_of(path, facts, e["doc"], signature, [value_row(p, ranges=self.ranges.get(name)) for p in e["params"]],
                                [{"name": name, "kind": "estimator"}], methods=methods, gradients=gradients,
-                               attributes=attributes, since=self.words.get(name, {}).get("since")), None
+                               attributes=attributes, since=self.words.get(name, {}).get("since"), needs_fit=fits), None
 
     def session_call(self, method, rows, returns):
         """Writes the shapes that SESSION_TABLE states of a session's operation into the rows of its tensors and of its answers; {"tests":
@@ -1286,7 +1293,8 @@ def array_row(a, forced=(), item_of=None, told=None):
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
                default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), undecided=(told or {}).get("undecided"),
-               dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), doc=a.get("doc"), item_of=item_of)
+               dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), sparse=True if takes_sparse(a) else None,
+               doc=a.get("doc"), item_of=item_of)
 
 
 def method_parameters(m, ranges=None):
@@ -1294,8 +1302,8 @@ def method_parameters(m, ranges=None):
     def rank(i):  # (a y of one output is given without its second axis)
         count = rank_of(i.get("shape"))
         return [1, 2] if count == 2 and i["name"] != "X" else count
-    inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), rank=rank(i), dtype=i.get("dtype"))
-              for i in m["inputs"] if i["name"]]
+    inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), rank=rank(i), dtype=i.get("dtype"),
+                  sparse=True if i["name"] == "X" and takes_sparse(m) else None) for i in m["inputs"] if i["name"]]
     return inputs + [array_row(a) for a in m["arrays"] if not a["held"]] + [value_row(p, ranges=ranges) for p in m["params"]]
 
 
@@ -1338,7 +1346,7 @@ def output_row(o, told=None):
     kind = o.get("kind_name") or o.get("kind_word") or "array"
     return row(name=o["name"], kind=kind, shape=told.get("shape") or o.get("shape"), rows=None if told else o.get("bound"),
                shape_of=told.get("shape_of") or (None if told else o.get("shape_of")), rule=told.get("rule"), undecided=told.get("undecided"),
-               dtype=None if kind == "tensor" else o.get("dtype"), dtype_of=o.get("dtype_follows"),
+               dtype=None if kind == "tensor" else o.get("dtype"), dtype_of=o.get("dtype_follows"), sparse=True if o.get("sparse") else None,
                optional=True if o.get("conditional") or o.get("when") else None,  # (answered for some arguments only)
                doc=o.get("doc"))
 
@@ -1358,7 +1366,9 @@ def method_returns(m):
     if m["outputs"]:
         return [output_row(o) for o in m["outputs"]]
     kind = {"self": "estimator", "scalar": "scalar"}.get(m["output_form"], "array")
-    return [row(name="self" if kind == "estimator" else m["public"], kind=kind, shape=m["output_shape"], dtype=m["output_dtype"])]
+    follows = kind == "array" and m.get("sparse_output") in ("csr", "same")  # (sparse where its X is)
+    return [row(name="self" if kind == "estimator" else m["public"], kind=kind, shape=m["output_shape"], dtype=m["output_dtype"],
+                sparse_of="X" if follows else None)]
 
 
 def mapped(facts):
@@ -1369,13 +1379,17 @@ def mapped(facts):
     return "one_call" if facts.batched or "elementwise" in facts.declares else "once_a_unit"
 
 
-def entry_of(path, facts, doc, signature, parameters, returns, methods=None, attributes=None, gradients=(), since=None, session=None):
+def entry_of(path, facts, doc, signature, parameters, returns, methods=None, attributes=None, gradients=(), since=None, session=None,
+             needs_fit=False):
     """The answer of `describe`. (The index line's summary is the doc's first sentence: not said again.) `session`, of an object alone: the
-    function a Session calls to make it, and what that answers."""
+    function a Session calls to make it, and what that answers. `needs_fit`, said of a class alone and where it is so: its methods that
+    take an X are called of a fitted object."""
     entry = {"path": path, "kind": facts.kind, "doc": doc, "signature": signature, "parameters": parameters,
              "dimensions": dimensions_of(parameters), "returns": returns}
     if session is not None:
         entry["session"] = session
+    if needs_fit:
+        entry["needs_fit"] = True
     if methods is not None:
         entry["methods"] = methods
     if attributes is not None:
@@ -1509,15 +1523,17 @@ def shape_stated(r):
 
 def facts_state(entry):
     """(what an operation states of its arrays' shapes: "complete", "partial", "unknown", or "none" of one that has no array; [the call and the
-    array whose shape nothing states])."""
+    array whose shape nothing states]). An argument of any shape is stated where a rule, or an answer of its shape, says how it is taken."""
     arrays, silent = 0, []
     for call in [entry] + list(entry.get("methods") or ()):
         who = (call["name"] + ".") if call is not entry else ""
-        rows = [(r["name"], r) for r in call.get("parameters") or () if set(r["kind"].split("|")) & {
-            "array", "arrays", "named arrays", "tensor", "tensors"}]
-        rows += [("->" + r["name"], r) for r in call.get("returns") or () if r["kind"] in ("array", "tensor")]
+        answers_of = [r for r in call.get("returns") or () if r["kind"] in ("array", "tensor")]
+        ruled, followed = any(r.get("rule") for r in answers_of), {r.get("shape_of") for r in answers_of}
+        rows = [(r["name"], shape_stated(r) or ruled or r["name"] in followed) for r in call.get("parameters") or ()
+                if set(r["kind"].split("|")) & {"array", "arrays", "named arrays", "tensor", "tensors"}]
+        rows += [("->" + r["name"], shape_stated(r)) for r in answers_of]
         arrays += len(rows)
-        silent += [who + name for name, r in rows if not shape_stated(r)]
+        silent += [who + name for name, stated in rows if not stated]
     return "none" if not arrays else "complete" if not silent else "unknown" if len(silent) == arrays else "partial", silent
 
 

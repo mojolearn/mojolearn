@@ -193,6 +193,8 @@ def test_an_entry_answers_what_a_caller_needs(tree):
         {"name": "X", "kind": "array", "required": True, "shape": "[n,d]", "rank": 2, "dtype": "F32"}]
     assert scaler["methods"][1]["returns"] == [{"name": "transform", "kind": "array", "shape": "[n,d]", "dtype": "F32"}]
     assert [a["name"] for a in scaler["attributes"]] == ["scale_"]
+    # (its transform reads what its fit found; a function needs none)
+    assert scaler["needs_fit"] is True and "needs_fit" not in wave
     assert scaler["example"] == "print(1)\n" and scaler["recipes"] == ["scale"]
 
 
@@ -544,6 +546,18 @@ def test_the_words_of_the_shapes_are_written_once(tree):
     assert len({line[0] for line in words}) == len(words) and {line[1] for line in words} == {"rule", "operator", "form"}
 
 
+def test_where_a_sparse_matrix_goes():
+    takes = {"rule": "kernel", "output": "csr"}
+    m = {"name": "transform", "public": "transform", "op": "TRANSFORM", "inputs": [{"name": "X", "optional": False, "shape": "[n,d]", "dtype": "F32"}],
+         "arrays": [], "params": [], "outputs": [], "output_form": "rows", "output_shape": "[n,k]", "output_dtype": "F32"}
+    assert "sparse" not in C.method_parameters(m)[0] and "sparse_of" not in C.method_returns(m)[0]
+    # a method that takes a sparse X, and then answers a sparse matrix
+    m.update(sparse=takes, sparse_output="csr")
+    assert C.method_parameters(m)[0]["sparse"] is True and C.method_returns(m)[0]["sparse_of"] == "X"
+    assert C.array_row({"name": "A", "dtypes": ["F32", "SPARSE"], "sparse_dtype": True})["sparse"] is True
+    assert C.output_row({"name": "B", "sparse": True, "dtype": "F32"})["sparse"] is True
+
+
 def test_what_is_counted_of_the_shapes(tree):
     def one(**rows):
         return C.facts_state({"parameters": [], "returns": [], **rows})
@@ -553,6 +567,10 @@ def test_what_is_counted_of_the_shapes(tree):
     # (why a shape can not be said is a statement; so are a rule, and the argument whose shape an answer has)
     for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"shape_of": "x"}):
         assert one(parameters=[x], returns=[dict(silent, **told)]) == ("complete", [])
+    # (and of an argument of any shape, that the answer has its shape, or follows from it by a rule)
+    other = dict(silent, name="y")
+    assert one(parameters=[silent, other], returns=[dict(x, rule="broadcast")]) == ("complete", [])
+    assert one(parameters=[silent, other], returns=[dict(x, shape_of="z")]) == ("partial", ["y"])
     assert one(methods=[{"name": "at", "parameters": [silent], "returns": [x]}]) == ("partial", ["at.z"])
     said, table = C.facts_table(made(tree)[0])
     # total takes an x of any shape, which nothing states more of, and answers a number
@@ -632,8 +650,31 @@ def test_what_is_wrong_in_the_solvers_tables_is_said():
 
 # ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write
 
-VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378")
+VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378", "w1420")
                 for test in json.loads((ROOT / ("src/core/schema/verify_lanes.d/catalog_%s.json" % name)).read_text())["lanes"]]
+
+
+def test_the_pairs_of_families_state_the_shapes_of_the_tables():
+    """The verify tests of lane w1420 judge compositions by entries written by hand: what the two tables state of an operation is what its
+    entry there says."""
+    facts, session, held = C.read_call_facts(ROOT / C.CALL_TABLE), C.read_session_operations(ROOT / C.SESSION_TABLE), set()
+    entries_of = {json.loads(line)["path"]: json.loads(line) for test in VERIFY_TESTS if ".w1420." in test["lane"]
+                  for f in test["verify"]["files"] if f["name"].startswith("shards/") for line in f["text"].split("\n")[:-1]}
+    for path, entry in entries_of.items():
+        calls = [(C.call_facts_of(facts, path), entry)]
+        if path == "ops.Session":
+            calls = []
+            for m in entry["methods"]:
+                _, arrays, answers = session[m["name"]]
+                told = {name: {"shape": shape} for name, shape, _ in arrays if shape}
+                calls.append(({**told, "->result": answers[0][1]}, m))
+        for told, call in calls:
+            for mark, listed in (("", call["parameters"]), ("->", call["returns"])):
+                for r in listed:
+                    for fact, value in told.get(mark + r["name"], {}).items():
+                        assert r.get(fact) == value, (path, r["name"])
+                        held.add((path, r["name"]))
+    assert len(held) >= 20 and {path for path, _ in held} >= {"ops.Session", "ot.dist", "ot.emd2", "linalg.solve", "control.lqr"}
 
 
 @pytest.mark.parametrize("test", VERIFY_TESTS, ids=lambda t: t["lane"].split(".", 1)[-1])

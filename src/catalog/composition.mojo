@@ -6,7 +6,7 @@ Program.validate's (autograd/program_validate.mojo); this one reads the catalog'
 and no device.
 
 THE COMPOSITION, a JSON object:
-  inputs     {name: {"shape": [64, 8], "dtype": "F32"}}; without a dtype, F32
+  inputs     {name: {"shape": [64, 8], "dtype": "F32", "sparse": true}}; without a dtype, F32; without "sparse", a dense array
   steps      [{"name", "operation", "arrays": {argument: a tensor's name, or a list of them}, "values": {argument: value}, "settings":
              {parameter: value} the method's class is made with, "object": the step whose object the method is called of}], in order. A
              tensor is an input or an earlier step: "qr" is its first answer, "qr.R" its answer R. A step without a name is "step0", ...
@@ -18,7 +18,8 @@ makes an object or calls a method of one ("bayesopt.posterior"), which takes wha
 WHAT IS JUDGED OF A STEP, each from the entry's own members (tools/ops/gen_catalog.py `entry_of`): its members are ones a step has; the
 operation exists; it can be a step; it runs on the device asked; its arguments are its own, the required ones are there, a value is of a
 kind it takes, a word is one it takes, a number lies in its range; each array has a type it takes and a count of axes it takes; THE AXES THAT
-SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); and a method's X has as many columns as its object was fitted on. Its answers' shapes follow from
+SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); a sparse matrix is given only where one is taken; a method that reads what a fit found has a step
+before it that fits; and a method's X has as many columns as its object was fitted on. Its answers' shapes follow from
 the same symbols, or by a rule (catalog/answer_shapes.mojo), and feed the next steps. A gradient goes on through the arguments the entry's
 `gradients` says have a derivative, and ends, as a problem, at the first that has none.
 
@@ -66,7 +67,11 @@ struct _Tensor(Copyable, Movable):
     var shaped: Bool
     var dims: List[Int]
     var live: Bool
+    #: a sparse matrix, which an argument takes only where its row says so
+    var sparse: Bool
     var made: String
+    #: whether the method that made it fits its object
+    var fitted: Bool
     var columns: Int
     var targets: Int
 
@@ -76,6 +81,8 @@ struct _Tensor(Copyable, Movable):
         self.shaped = False
         self.dims = List[Int]()
         self.live = False
+        self.sparse = False
+        self.fitted = False
         self.made = String("")
         self.columns = -1
         self.targets = -1
@@ -415,6 +422,15 @@ struct _Operation(Movable):
         return (self.made.byte_length() > 0 and self.made != _SESSION
                 and json_string(self.doc, json_member(self.doc, self.entry, "kind")) == "estimator")
 
+    def fits(self) -> Bool:
+        """Whether it is a method that fits its object: fit, fit_transform, partial_fit."""
+        return self.of_estimator() and (self.prefix.startswith("fit") or self.prefix.startswith("partial_fit"))
+
+    def needs_fit(self) -> Bool:
+        """Whether it is a method that reads what a fit of its object found: any other that takes an X, of a class that says it needs one."""
+        return (self.of_estimator() and not self.fits() and json_kind(self.doc, json_member(self.doc, self.entry, "needs_fit")) == JSON_TRUE
+                and _named_row(self.doc, json_member(self.doc, self.call, "parameters"), String("X"), String("name")) >= 0)
+
     def called(mut self, call: Int, var prefix: String):
         """The call is row `call` of the entry: itself, or one of its methods."""
         self.call = call
@@ -507,9 +523,14 @@ def _tensor_names(tensors: List[_Tensor]) -> List[String]:
 
 
 def _check_type(mut report: _Report, op: _Operation, row: Int, argument: String, t: _Tensor):
-    """The array's type is one the argument takes, as it is or converted. An estimator converts its own, and labels may be anything."""
+    """The array's type is one the argument takes, as it is or converted. An estimator converts its own, and labels may be anything. A
+    sparse matrix goes where the argument's row says that it takes one."""
     var taken = _parts(json_string(op.doc, json_member(op.doc, row, "dtype")), String("|"))
     var cast = _parts(json_string(op.doc, json_member(op.doc, row, "cast_from")), String("|"))
+    if t.sparse:
+        if json_kind(op.doc, json_member(op.doc, row, "sparse")) != JSON_TRUE and String("SPARSE") not in taken:
+            report.problem(_ARGUMENT, argument, argument + " takes a dense array, and " + t.name + " is a sparse matrix", _one(String("a dense array")))
+        return
     if len(taken) == 0 or t.dtype.byte_length() == 0 or op.of_estimator() or String("labels") in taken:
         return
     if t.dtype in taken or t.dtype in cast:
@@ -834,12 +855,16 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
         var t = _Tensor(report.step + "." + name, json_string(op.doc, json_member(op.doc, row, "dtype")))
         var followed = json_string(op.doc, json_member(op.doc, row, "dtype_of"))
         var shaped_as = json_string(op.doc, json_member(op.doc, row, "shape_of"))
+        var sparse_as = json_string(op.doc, json_member(op.doc, row, "sparse_of"))
+        t.sparse = json_kind(op.doc, json_member(op.doc, row, "sparse")) == JSON_TRUE
         for g in range(len(given.names)):  # small-loop(the call's arrays)
             if given.names[g] == followed:
                 t.dtype = given.tensors[g].dtype.copy()
             if given.names[g] == shaped_as and given.tensors[g].shaped:
                 t.shaped = True
                 t.dims = given.tensors[g].dims.copy()
+            if given.names[g] == sparse_as and given.tensors[g].sparse:
+                t.sparse = True
         var kind = json_string(op.doc, json_member(op.doc, row, "kind"))
         var rule = json_string(op.doc, json_member(op.doc, row, "rule"))
         if kind == "scalar":
@@ -871,6 +896,7 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
             var first = t.copy()
             first.name = report.step.copy()
             first.made = op.made.copy()
+            first.fitted = op.fits()
             var targets = axes.at(String(_TARGETS))
             if op.of_estimator() and targets >= 0:
                 first.targets = axes.lengths[targets]
@@ -881,6 +907,14 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
         tensors.append(t^)
     json_put(report.doc, doc_row, "outputs", outputs)
     json_push(report.doc, report.steps, doc_row)
+
+
+def _fitted_before(tensors: List[_Tensor], made: String) -> Bool:
+    """Whether an earlier step fits an object of the class `made`."""
+    for k in range(len(tensors)):  # small-loop(the composition's tensors)
+        if tensors[k].fitted and tensors[k].made == made:
+            return True
+    return False
 
 
 def _of_object(plan: JsonDoc, step: Int, op: _Operation, tensors: List[_Tensor], mut report: _Report, mut axes: _Axes, mut given: _Given) raises:
@@ -896,7 +930,10 @@ def _of_object(plan: JsonDoc, step: Int, op: _Operation, tensors: List[_Tensor],
                 if held[k] not in given.said:
                     report.problem(_ARGUMENT, held[k], report.operation + " needs its argument " + held[k] + ", which the object holds: give it, "
                                    + "or name the step that made the object as the step's object", List[String]())
-        elif len(held) > 0 or (fits and not op.prefix.startswith("fit") and not op.prefix.startswith("partial_fit")):
+        elif op.needs_fit() and not _fitted_before(tensors, op.made):
+            report.problem(_ARGUMENT, String("object"), report.operation + " reads what a fit found, and no step before it fits " + op.made
+                           + ": fit one, and name that step as the step's object", _one(op.made + ".fit"))
+        elif len(held) > 0 or (fits and not op.fits()):
             report.untold("which object it is called of is not said, so its shapes are not judged against it: name the step that made it as "
                           + "the step's object")
         return
@@ -911,6 +948,9 @@ def _of_object(plan: JsonDoc, step: Int, op: _Operation, tensors: List[_Tensor],
             is_of = String("no object of a class")
         report.problem(_ARGUMENT, String("object"), report.operation + " is a method of " + op.made + ", and " + name + " is " + is_of,
                        _one(op.made))
+        return
+    if op.needs_fit() and not maker.fitted:
+        report.problem(_ARGUMENT, String("object"), name + " is an answer of " + op.made + ", and not the step that fits it", _one(op.made + ".fit"))
         return
     if fits and maker.targets != -1 and axes.at(String(_TARGETS)) < 0:
         axes.put(String(_TARGETS), maker.targets, name + "'s y")
@@ -1050,12 +1090,15 @@ def _inputs(plan: JsonDoc, root: Int, mut tensors: List[_Tensor], mut report: _R
     var inputs = json_member(plan, root, "inputs")
     if inputs >= 0 and json_kind(plan, inputs) != JSON_OBJECT:
         raise Error("ValueError: mojolearn.catalog.validate: inputs must be a JSON object, {\"x\": {\"shape\": [64, 8], \"dtype\": \"F32\"}}")
+    var members: List[String] = ["shape", "dtype", "sparse"]
     for k in range(json_count(plan, inputs)):  # small-loop(the composition's inputs)
         var node = json_item(plan, inputs, k)
         var dtype = _dtype_named(json_string(plan, json_member(plan, node, "dtype")))
         if dtype.byte_length() == 0:
             dtype = String("F32")
         var t = _Tensor(plan.names[inputs][k].copy(), dtype^)
+        t.sparse = json_kind(plan, json_member(plan, node, "sparse")) == JSON_TRUE
+        _members_known(plan, node, members, "the input " + t.name, report)
         var shape = json_member(plan, node, "shape")
         t.shaped = json_kind(plan, shape) == JSON_ARRAY
         for a in range(json_count(plan, shape)):  # small-loop(a shape's axes)
