@@ -15,7 +15,7 @@
       "dims": {"n": {"int": 0}},
       "arrays": [
         {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "dtype_pack": {"int": 5}, "device_read": ["F32"], "shape_text": "ValueError: mojolearn isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The data, (n_samples,)."},
-        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Sample weights must be 1D array or scalar", "mismatch_text": "ValueError: sample_weight.shape == ({got},), expected ({expected},)!", "doc": "Weights on each point of the regression; None: weight 1 on every point."}
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 16}, "shape_text": "ValueError: Sample weights must be 1D array or scalar", "mismatch_text": "ValueError: sample_weight.shape == ({got},), expected ({expected},)!", "doc": "Weights on each point of the regression; None: weight 1 on every point."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
