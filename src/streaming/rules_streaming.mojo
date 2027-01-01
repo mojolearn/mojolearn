@@ -37,6 +37,7 @@ comptime STREAMING_CLUSTERED_RULE = 23286
 comptime STREAMING_MICRO_RULE = 23287
 
 comptime _MOST_PLACES = 16777216  # 2^24: the places of a record that float32 counts
+comptime _MOST_CELLS = 4194304    # 2^22: a table of 0 and 1 of 16 MiB
 comptime _NOT_FINITE = "an answer is not finite, and has no derivative there"
 
 
@@ -102,9 +103,15 @@ def _told(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _word_of(mut s: RuleStatement, m: Int, starts: Int, q: Int, word: Int) raises -> Int:
-    """Word `word` of each of the q micro-clusters of the record m, whose first words stand at `starts`."""
+    """Word `word` of each of the q micro-clusters of the record m, whose first words stand at `starts`. By the sum of the record with 0 in every
+    other place, whose gradient is differentiated again as any sum's; past _MOST_CELLS numbers by a read at the places, whose is not."""
     var at = s.p.add(starts, s.p.full([1], Float32(word)))
-    return _index(s.p, m, [at], [q])
+    var all = s.p.dim(m, 0)
+    if q > _MOST_CELLS // all:
+        return _index(s.p, m, [at], [q])
+    var here = s.p.compare(RULE_EQ, s.p.reshape(at, [q, 1]), s.p.reshape(_counting(s.p, all), [1, all]))
+    var alone = s.p.pick(here, s.p.reshape(m, [1, all]), s.p.full([1, 1], Float32(0)))
+    return s.p.reshape(s.p.sum(alone, [1]), [q])
 
 
 def _pulled_rows(call: RuleCall, mut r: RuleBuild, pull: String, seed: String) raises -> Bool:
