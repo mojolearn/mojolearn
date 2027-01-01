@@ -1,6 +1,6 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -735,3 +735,3 @@
+@@ -737,3 +737,3 @@
      var z = normal_inv_cdf64(1.0 - 0.5 * call.real("alpha", 0.05)) * (move if move >= 0.0 else -move) * Float64(trees)
 -    var half = s.p.scale(s.p.sqrt(variance), Float32(-z) if call.output == 0 else Float32(z))
 +    var half = s.p.scale(s.p.sqrt(s.hold(variance)), Float32(-z) if call.output == 0 else Float32(z))  # SABOTAGE w1397-bags-held: the bags' spread does not move with the leaves

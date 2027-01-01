@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 5537
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 971027692806571084LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 875722063018861384LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -20619,7 +20619,7 @@
  */
 
 #define MOJOLEARN_FN_RECSYS_ALS_FIT "recsys.als_fit"
-/* recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+/* recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
  *   devices cpu, gpu, modes identical, fast
  *   array  user_items           data       F32 [...]
  *   array  user_factors         data       F32 [...] (optional)
@@ -20646,7 +20646,7 @@
  */
 
 #define MOJOLEARN_FN_RECSYS_ALS_RECALCULATE_USER "recsys.als_recalculate_user"
-/* recsys.als_recalculate_user: Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+/* recsys.als_recalculate_user: Users' factors from the items', one half of a pass of als_fit by the exact least squares, with als_fit's weights, in the place of implicit's recalculate_user: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
  *   devices cpu, gpu, modes identical, fast
  *   array  user_items           data       F32 [...]
  *   array  item_factors         data       F32 [...]
@@ -20658,7 +20658,7 @@
  */
 
 #define MOJOLEARN_FN_RECSYS_ALS_RECALCULATE_ITEM "recsys.als_recalculate_item"
-/* recsys.als_recalculate_item: Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+/* recsys.als_recalculate_item: Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
  *   devices cpu, gpu, modes identical, fast
  *   array  item_users           data       F32 [...]
  *   array  user_factors         data       F32 [...]
@@ -20685,11 +20685,12 @@
  */
 
 #define MOJOLEARN_FN_RECSYS_ALS_EXPLAIN "recsys.als_explain"
-/* recsys.als_explain: Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
+/* recsys.als_explain: Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and als_fit's weights, 1 + alpha |r|. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
  *   devices cpu, gpu, modes identical, fast
  *   array  user_items           data       F32 [...]
  *   array  item_factors         data       F32 [...]
  *   value  itemid               number                 construct default null
+ *   value  user_weights         refuse_unless_default  construct default null
  *   value  N                    number                 construct default 10
  *   value  regularization       number                 construct default 0.01
  *   value  alpha                number                 construct default 1.0
@@ -20711,8 +20712,8 @@
  *   value  dtype                refuse_unless_default  construct default "float32"
  *   value  use_gpu              refuse_unless_default  construct default null
  *   value  iterations           number                 construct default 100
- *   value  verify_negative_samples truthy                 construct default true
  *   value  num_threads          ignored                construct default 0
+ *   value  verify_negative_samples truthy                 construct default true
  *   value  random_state         union                  construct default null
  *   value  show_progress        ignored                construct default true
  *   value  callback             refuse_unless_default  construct default null
@@ -20822,6 +20823,7 @@
  *   value  reg_yj               union                  construct default null
  *   value  random_state         union                  construct default null
  *   value  verbose              ignored                construct default false
+ *   value  cache_ratings        ignored                construct default false
  *   value  device               device                 construct default null
  *   output global_mean          data   F32 [...]
  *   output user_factors         data   F32 [...]
@@ -20880,6 +20882,7 @@
  *   value  random_state         union                  construct default null
  *   value  l2_reg_w             number                 construct default 0.001
  *   value  l2_reg_V             number                 construct default 0.001
+ *   value  l2_reg               number                 construct default 0
  *   value  step_size            number                 construct default 0.1
  *   value  batch_size           union                  construct default null
  *   value  calculate_training_loss truthy                 construct default false
@@ -20902,6 +20905,7 @@
  *   value  random_state         union                  construct default null
  *   value  l2_reg_w             number                 construct default 0.001
  *   value  l2_reg_V             number                 construct default 0.001
+ *   value  l2_reg               number                 construct default null
  *   value  step_size            number                 construct default 0.1
  *   value  batch_size           union                  construct default null
  *   value  calculate_training_loss truthy                 construct default false
@@ -20991,6 +20995,7 @@
  *   array  items                data       I32 [...] (optional)
  *   value  N                    number                 construct default 10
  *   value  recalculate_item     refuse_unless_default  construct default false
+ *   value  item_users           refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output ids                  data   I32 [...]
  *   output scores               data   F32 [...]
@@ -21755,7 +21760,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_DQN "rl.make_dqn"
-/* rl.make_dqn: The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters and defaults are Stable-Baselines3's; its policy and policy_kwargs are net_arch, activation and optimizer here, and the first weights are uniform in +- 1 / sqrt(a layer's inputs). Returns state, one float64 array, which can be saved and gone on from.
+/* rl.make_dqn: The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first: net_arch, activation and optimizer take the place of its policy and policy_kwargs. The first weights are uniform in +- 1 / sqrt(a layer's inputs). Returns state, one float64 array, which can be saved and gone on from.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21767,6 +21772,7 @@
  *   value  gamma                number                 construct default 0.99
  *   value  train_freq           union                  construct default 4
  *   value  gradient_steps       union                  construct default 1
+ *   value  n_steps              refuse_unless_default  construct default 1
  *   value  target_update_interval union                  construct default 10000
  *   value  exploration_fraction number                 construct default 0.1
  *   value  exploration_initial_eps number                 construct default 1.0
@@ -21788,7 +21794,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_A2C "rl.make_a2c"
-/* rl.make_a2c: The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters and defaults are Stable-Baselines3's. Returns state.
+/* rl.make_a2c: The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21800,17 +21806,19 @@
  *   value  ent_coef             number                 construct default 0.0
  *   value  vf_coef              number                 construct default 0.5
  *   value  max_grad_norm        number                 construct default 0.5
+ *   value  rms_prop_eps         number                 construct default 1e-05
+ *   value  use_rms_prop         truthy                 construct default true
  *   value  normalize_advantage  truthy                 construct default false
  *   value  n_envs               union                  construct default 1
  *   value  activation           enum                   construct default "tanh"
- *   value  optimizer            enum                   construct default "rmsprop"
+ *   value  optimizer            enum                   construct default null
  *   value  seed                 union                  construct default null
  *   value  device               device                 construct default null
  *   output state                data   F64 [...]
  */
 
 #define MOJOLEARN_FN_RL_MAKE_PPO "rl.make_ppo"
-/* rl.make_ppo: The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters and defaults are Stable-Baselines3's. Returns state.
+/* rl.make_ppo: The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21821,10 +21829,12 @@
  *   value  gamma                number                 construct default 0.99
  *   value  gae_lambda           number                 construct default 0.95
  *   value  clip_range           union                  construct default 0.2
+ *   value  clip_range_vf        refuse_unless_default  construct default null
  *   value  normalize_advantage  truthy                 construct default true
  *   value  ent_coef             number                 construct default 0.0
  *   value  vf_coef              number                 construct default 0.5
  *   value  max_grad_norm        number                 construct default 0.5
+ *   value  target_kl            refuse_unless_default  construct default null
  *   value  n_envs               union                  construct default 1
  *   value  activation           enum                   construct default "tanh"
  *   value  optimizer            enum                   construct default "adam"
@@ -21834,7 +21844,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_DDPG "rl.make_ddpg"
-/* rl.make_ddpg: The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters and defaults are Stable-Baselines3's. Returns state.
+/* rl.make_ddpg: The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21856,7 +21866,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_TD3 "rl.make_td3"
-/* rl.make_td3: The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters and defaults are Stable-Baselines3's. Returns state.
+/* rl.make_td3: The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21881,7 +21891,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_SAC "rl.make_sac"
-/* rl.make_sac: The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here. Returns state.
+/* rl.make_sac: The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters, their order and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here, but that env stands first and net_arch and activation take policy's place. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21893,6 +21903,7 @@
  *   value  gamma                number                 construct default 0.99
  *   value  train_freq           union                  construct default 1
  *   value  gradient_steps       union                  construct default 1
+ *   value  action_noise         refuse_unless_default  construct default null
  *   value  ent_coef             union                  construct default null
  *   value  target_update_interval union                  construct default 1
  *   value  target_entropy       union                  construct default null
@@ -68766,7 +68777,7 @@
  *   value  splitter             refuse_unless_default  construct default null
  *   value  min_samples_split    number                 construct default 5
  *   value  binary_split         truthy                 construct default false
- *   value  max_size             number                 construct default 100.0
+ *   value  max_size             number                 construct default 500.0
  *   value  memory_estimate_period ignored                construct default 1000000
  *   value  stop_mem_management  refuse_unless_default  construct default true
  *   value  remove_poor_attrs    truthy                 construct default false
@@ -68835,7 +68846,7 @@
  *   value  drift_detector       refuse_unless_default  construct default null
  *   value  switch_significance  number                 construct default 0.05
  *   value  binary_split         truthy                 construct default false
- *   value  max_size             number                 construct default 100.0
+ *   value  max_size             number                 construct default 500.0
  *   value  memory_estimate_period ignored                construct default 1000000
  *   value  stop_mem_management  refuse_unless_default  construct default true
  *   value  remove_poor_attrs    truthy                 construct default false
@@ -68876,7 +68887,7 @@
  *   value  min_branch_fraction  number                 construct default 0.01
  *   value  max_share_to_split   number                 construct default 0.99
  *   value  max_size             number                 construct default 100.0
- *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  memory_estimate_period ignored                construct default 2000000
  *   value  stop_mem_management  refuse_unless_default  construct default true
  *   value  remove_poor_attrs    truthy                 construct default false
  *   value  merit_preprune       truthy                 construct default true
@@ -68914,8 +68925,8 @@
  *   value  splitter             refuse_unless_default  construct default null
  *   value  min_samples_split    number                 construct default 5
  *   value  binary_split         truthy                 construct default false
- *   value  max_size             number                 construct default 100.0
- *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  max_size             number                 construct default 500.0
+ *   value  memory_estimate_period ignored                construct default 2000000
  *   value  stop_mem_management  refuse_unless_default  construct default true
  *   value  remove_poor_attrs    truthy                 construct default false
  *   value  merit_preprune       truthy                 construct default true

@@ -4,4 +4,4 @@
              members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
 -    var other = members + ", \"adjoint\": true"
 +    var other = members + ", \"adjoint\": false"  # SABOTAGE w1397-adjoint-is-map: the map itself for its transpose
-     return s.linear(String("causal.linear_dml_residuals"), args, other if turned else members, members if turned else other, s.p.dims(y))
+     if turned:

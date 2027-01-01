@@ -2803,3 +2803,136 @@ identical library built there; recipes; R install check; type checkers) -> NVIDI
 
 Waiting on Andrew: (`Program.fit(checkpoint_every=)`: answered 2026-12-31, added by lane w1223); an AMD bug-finding pass
 (needs his word to rent); whether a coarsest multigrid level's P and R should be empty (as now) or absent.
+
+## Jan 1, 2027: Andrew's agenda after all nine families were in (kept verbatim; the lanes of each slot: w1415 to w1423)
+
+## Paste 1: capability status
+
+| Capability | Status | Remaining work |
+|---|---|---|
+| Parameter completeness | Excellent progress | 573 uncovered parameters and some refusal-only coverage |
+| Composition | Strong | 5,517 of 5,661 operations declared composable |
+| Saved programs | Strong | 5,421 operations declared capturable |
+| First-order autodiff | Strong | 4,621 declared differentiable, plus 50 rules with unnamed arguments in the last report |
+| Higher-order autodiff | Partial | 218 explicitly marked twice differentiable |
+| Graph optimization | Strong | 4,953 operations declared to the optimizer |
+| GPU residency | Partial | 341 operations missing residency classification in the last report |
+| AI-agent usability | Strong | Incomplete machine-readable shape information |
+
+## Paste 2
+
+### 5. What did we specifically fail to finish?
+
+#### A. Higher-order automatic differentiation
+
+This is probably the most important mathematical gap.
+
+- Program.grad through library calls.
+- create_graph through function nodes.
+- Second derivatives involving fitted estimator attributes.
+- Some combinations of user-supplied Hessian-vector products and library-calling programs.
+- Tensor decomposition gradients, particularly PARAFAC2.
+- Gradients through streaming clustering quantities.
+
+You have made substantial progress on Hessian-vector products and exact second-order solver calculations. The remaining work is making those capabilities consistently composable.
+
+#### B. GPU residency
+
+There are several weaknesses beyond the headline counts.
+
+- Approximately 130 host-setting cases lack counted transfer evidence.
+- Around 79 suspect automatically generated conformance cases were identified for investigation.
+- Bayesian optimization still has gaps in backward residency testing.
+- Some user-supplied causal models execute sequentially across folds.
+- Several expensive solver and matrix operations retain synchronization points.
+
+The latest capability report records zero operations qualified on the current NVIDIA, AMD or Apple builds. That accurately reflects the outstanding execution evidence.
+
+#### C. AI-agent experience
+
+The underlying infrastructure is now much better. I'd complete the remaining gaps.
+
+- Machine-readable output shapes for convolutions, pooling, normalization, attention and indexing.
+- Shape and constraint coverage across all families.
+- Validation that actually catches incorrect cross-family compositions.
+- An independent usability exercise where an agent builds programs using only the catalog.
+
+#### D. Some advertised algorithms still have limitations
+
+| Feature | Remaining limitation |
+|---|---|
+| DQN | Multi-step configuration above one refused |
+| PPO | clip_range_vf and target_kl refused |
+| SAC | action_noise refused |
+| Streaming clustering | Micro-clusters require separate final grouping |
+| Robust optimization | Scenario and gradient dimensionality limits |
+| Uncertainty propagation | Polynomial chaos needs better scaling in high dimensions |
+| Conformal prediction | residual_normalized remains refused |
+| Neural networks | Some recently added options support only float32 |
+| SciPy compatibility | ConstantWarning remains outstanding |
+
+These are worth completing selectively. Some limitations, such as refusing a pathwise derivative through a sampled discrete action, are mathematically justified.
+
+#### E. Performance engineering
+
+Several planned improvements remain.
+
+- One optimizer launch for tensors allocated separately.
+- Batched LU for stacked condition estimation.
+- Reusing sparse elimination plans.
+- Further separation of large neural and optimization compilation units.
+- Measuring the new ALS implementation at small factor counts.
+- Measuring the effects of removed waits, copies and allocations.
+
+The CARE campaign has accomplished a lot. Its performance benefits are still predictions until measured.
+
+### 6. Current integration blockers
+
+The latest completed integration job remains red.
+
+| Finding | Status |
+|---|---|
+| Streaming test with incorrect array length | Fix committed separately |
+| Recommender pointer-lifetime findings | Fix committed separately |
+| RL error propagation declaration | Fix committed separately |
+| Three failed compilation units | Fix committed separately |
+| One failing fault patch | Fix committed separately |
+| 23 untested option words | Outstanding at last integration |
+| Capability metadata and residency findings | Partially repaired on fix branch |
+| Dependency health report | Needs successful regeneration and review |
+| SciPy ConstantWarning | Outstanding |
+
+I checked the two current repair branches. Their only overlapping source file is src/rl/asked.mojo, and their versions of that file agree.
+
+The integration branch remains 1,359 commits ahead of its remote-tracking branch. Getting it safely pushed through the normal checks is increasingly important.
+
+### 7. What I recommend next
+
+I would continue development, with a different allocation of effort now that all nine families exist.
+
+#### Next ten agent slots
+
+| Slot | Assignment |
+|---|---|
+| 1 | Integration repairs, generation and compilation |
+| 2 | Remaining 573 parameters, including refusal-only and ineffective tests |
+| 3 | GPU residency round three |
+| 4 | Audit generated conformance cases and invalid fixtures |
+| 5 | Complete Program.grad and create_graph through library calls |
+| 6 | Higher-order differentiation and remaining mathematical capabilities |
+| 7 | Complete AI-agent shape and constraint metadata |
+
+## Paste 3 (the table's end; the row for slot 8 was not in what he pasted)
+
+| 9 | Complete worthwhile options in the nine new families |
+| 10 | Independent regression audit of the integrated changes |
+
+Every substantial implementation should retain the audit-and-fix follow-up you've established.
+
+Meanwhile, run the complete optimized host and GPU-target compilation as soon as integration permits. Continue deferring expensive formal identity verification until you're ready.
+
+## The orchestrator's reading (its own, not Andrew's words)
+
+- Slot 8 is missing from the paste. Section E (performance engineering) has no slot in the table, so slot 8 is taken to be it. If Andrew meant something else, that lane's scope changes.
+- "Run the complete optimized host and GPU-target compilation as soon as integration permits": the CPU box compiles the NVIDIA (sm_80) and AMD (gfx942) TARGET libraries; that is a compile, no GPU is rented and nothing is verified. Read as his go-ahead for that compile, as before.
+- Lane numbers given: slot 2 w1415, slot 3 w1416, slot 4 w1417, slot 5 FABLE w1418, slot 6 FABLE w1419, slot 7 w1420, slot 8 w1421, slot 9 w1422, slot 10 w1423. Slot 1 is the orchestrator with the red-list and compile-fix lanes.
