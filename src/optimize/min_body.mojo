@@ -53,7 +53,7 @@ from optimize.words import (
     MIN_LBFGS, MIN_SUCCESS, MIN_MAXFEV, MIN_MAXITER, MIN_LINE_SEARCH,
 )
 from optimize.words import MIN_SLSQP, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
-from optimize.words import MW_BOUNDED  # lane w641 (T1): the problem's bounds honoured by L-BFGS-B and Nelder-Mead
+from optimize.words import BOUNDED_EACH, MW_BOUNDED  # lane w641 (T1): the problem's bounds honoured by L-BFGS-B and Nelder-Mead
 from optimize.words import MW_ADAPTIVE, MW_EACH  # lane w641a: scipy's adaptive Nelder-Mead
 
 comptime LBFGS_C1 = Float32(1.0e-4)
@@ -866,6 +866,8 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     # rows (none for these methods: offset 0), honoured when MW_BOUNDED; the variant is chosen once per problem
     var bounded = Int(pi[unsafe_offset=MW_BOUNDED]) != 0
     var bounds_at = (Int(pi[unsafe_offset=MW_MEQ]) + Int(pi[unsafe_offset=MW_MINEQ])) * (n + 1)
+    if Int(pi[unsafe_offset=MW_BOUNDED]) == BOUNDED_EACH:
+        bounds_at += bidx * 2 * n
     var steps = Int(pi[unsafe_offset=MW_MAXITER]) + bidx * Int(pi[unsafe_offset=MW_EACH])  # Nelder-Mead's maxiter
     if Int(pi[unsafe_offset=MW_METHOD]) == MIN_SLSQP:  # lane nf-leftovers-2: Cb the constraint block, shared by the batch
         opt_slsqp(xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Cb, Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]), Int(pi[unsafe_offset=MW_MAXITER]),

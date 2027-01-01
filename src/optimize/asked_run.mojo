@@ -54,7 +54,7 @@ from optimize.device import (
 )
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.words import (
-    MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
+    BOUNDED_EACH, MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
     MW_MINEQ, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0, OPT_LENT_WORDS, OPT_OP_MINIMIZE, OW_BOUND, OW_LENT, OW_PLAN_BIT,
     OW_PLAN_FLOATS, OW_PLAN_INFO, OW_PLAN_INTS, OW_PLAN_WS, opt_lent_at, opt_range,
 )
@@ -321,7 +321,7 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         # the bounds' block, as many words as the operation reads of it (optimize/table_device.mojo `optimize_min_device`)
         var block_words = 1
         if ints[MW_METHOD] == MIN_SLSQP or ints[MW_BOUNDED] != 0:
-            block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n
+            block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n * (B if ints[MW_BOUNDED] == BOUNDED_EACH else 1)
         there.append(_up(ctx, block, block_words))  # 4
         var lent = (1 << 1) | (1 << 2) | (1 << 6)
         var x0_buf = -1

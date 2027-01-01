@@ -13,7 +13,8 @@ refinement of one or two variables) the units make it themselves; else optimize/
 host and the units read its edges. A search from a vertex stays in the box its neighbours span, as scipy's does.
 
 THE LOCAL SEARCHES are minimize's L-BFGS-B, or SLSQP with constraints (optimize/rules_fn_run.mojo): a round's starts in one
-batch where they have one box, one after another where each has its own or options['local_iter'] orders them.
+batch, in one box or each in its own; one after another where options['local_iter'] takes some of them, which the last one's
+minimum chooses.
 
 OPTIONS (scipy's `init_options`): maxiter, maxfev, maxev, minhgrd, f_min with f_tol, each of which replaces iters as in
 scipy; minimize_every_iter, local_iter, ftol. minhgrd compares the local minima of one round and the one before, which is
@@ -274,7 +275,8 @@ struct _Minima(Movable):
 def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List[Float32], c: _Criteria,
                            plan: List[Float32], rules: List[Float32], sides: List[Float32], mut found: _Minima,
                            mut notes: SearchNotes) raises:
-    """The local searches from `starts` (n words each) inside `limits` (lb, ub), as one batch."""
+    """The local searches from `starts` (n words each) inside `limits` (lb, ub: one box for all, or a start's behind another's),
+    as one batch."""
     var n = found.n
     var count = len(starts) // n
     if len(rules) > 0:
@@ -298,13 +300,18 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
     var batch: List[Int] = [count, n]
     var two: List[Int] = [n, 2]
     solve.lend(0, starts, batch)
-    solve.lend(4, pairs, two)
+    if len(limits) > 2 * n:  # (an inner request's form: optimize_fn_entry.mojo)
+        var each: List[Int] = [count, 2, n]
+        solve.lend(4, limits, each)
+    else:
+        solve.lend(4, pairs, two)
     if call.q[unsafe_offset=S_OWN + 2] > 0:
         solve.option("maxiter", Float64(call.q[unsafe_offset=S_OWN + 2]))
     if c.ftol >= 0.0:
         solve.option("ftol", c.ftol)
     solve.minimize(call, call.q[unsafe_offset=S_FUN], MIN_LBFGS)
     _ = len(starts)
+    _ = len(limits)
     _ = len(pairs)
     var xs = solve.numbers("x", count * n)
     var fs = solve.numbers("fun", count)
@@ -631,23 +638,57 @@ def _search_pool[DEVICE: Bool](call: SearchCall, s: _Sample[DEVICE], k: Int, mut
         pool = _Pool(n)
         _descend[DEVICE](call, starts, limits, c, plan, rules, sides, found, notes)
         return
-    var most = len(pool.which) if c.local == 0 else min(c.local, len(pool.which))
-    for e in range(most):  # driver-loop: over the searches (each has its own box, or waits for the last one's end)
+    var most = len(pool.which)
+    if c.local == 0:  # every star is searched, whatever the others find: one batch, each in its own box
+        var starts = List[Float32](capacity=most * n)
+        var boxes = List[Float32](capacity=2 * most * n)
+        for e in range(most):  # driver-loop: over the pool (its starts and their boxes as one batch)
+            starts.extend(_placed(pool.places, e, limits, n))
+            var place = List[Float32](capacity=n)
+            for j in range(n):  # admission: one point's place
+                place.append(pool.places[e * n + j])
+            boxes.extend(_star_box(s, k, pool.which[e], place, limits))
+        var before = len(found.fun)
+        _descend[DEVICE](call, starts, boxes, c, plan, rules, sides, found, notes)
+        # the minima in scipy's order, which the next point's distance from the last minimum decides
+        var xs = List[Float32](capacity=most * n)
+        var fs = List[Float32](capacity=most)
+        var left = List[Int](capacity=most)
+        for e in range(most):  # PACK: the batch's answers
+            left.append(e)
+            fs.append(found.fun[before + e])
+            for j in range(n):  # PACK: one minimum
+                xs.append(found.x[(before + e) * n + j])
+        found.fun.resize(before, Float32(0))
+        found.x.resize(before * n, Float32(0))
+        for turn in range(most):  # driver-loop: over the minima (PACK in that order)
+            var pick = pool.next(found, limits, turn == 0)
+            _ = pool.take(pick)
+            var e = left.pop(pick)
+            found.fun.append(fs[e])
+            for j in range(n):  # PACK: one minimum
+                found.x.append(xs[e * n + j])
+        return
+    for e in range(min(c.local, most)):  # driver-loop: over the searches (each waits for the last one's end, which says which is next)
         var pick = pool.next(found, limits, e == 0)
         var i = pool.which[pick]
         var place = pool.take(pick)
         var start = _placed(place, 0, limits, n)
-        var box = limits.copy()
-        if s.form != _SEQUENCE:
-            var lo = List[Float32]()
-            var hi = List[Float32]()
-            s.star(k, i, place, lo, hi)
-            var lower = _placed(lo, 0, limits, n)
-            var upper = _placed(hi, 0, limits, n)
-            for j in range(n):  # admission: the star's box
-                box[j] = lower[j]
-                box[n + j] = upper[j] if hi[j] < Float32(1) else limits[n + j]
+        var box = limits.copy() if s.form == _SEQUENCE else _star_box(s, k, i, place, limits)
         _descend[DEVICE](call, start, box, c, plan, rules, sides, found, notes)
+
+
+def _star_box[DEVICE: Bool](s: _Sample[DEVICE], k: Int, i: Int, place: List[Float32], limits: List[Float32]) -> List[Float32]:
+    """The box (lb, ub) the star of vertex i, at `place` in the unit box, leaves its search in round k."""
+    var n = s.n
+    var lo = List[Float32]()
+    var hi = List[Float32]()
+    s.star(k, i, place, lo, hi)
+    var box = _placed(lo, 0, limits, n)
+    var upper = _placed(hi, 0, limits, n)
+    for j in range(n):  # admission: the star's box
+        box.append(upper[j] if hi[j] < Float32(1) else limits[n + j])
+    return box^
 
 
 def _ended(c: _Criteria, open: Bool, iters: Int, k: Int, points: Int, allowed: Int, growth: Int, f_low: Float32,

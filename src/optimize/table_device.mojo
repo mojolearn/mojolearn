@@ -17,7 +17,7 @@ from optimize.usermodel_objective import OBJ_ASKED  # lane w1245: the asking ins
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
-from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
+from optimize.words import BOUNDED_EACH, MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.words import opt_range
 from optimize.words import MW_LEN, QW_LEN, opt_lent_at  # lane w922: lent arrays
 from optimize.words import (  # audit w1252a: a request kept on the device
@@ -152,7 +152,8 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var per = opt_min_per(p)
     # lane nf-leftovers-2: SLSQP's constraint block, one block for the batch ((meq + mineq) (n + 1) + 2 n words);
     # lane w641 (T1): the 2 n bound words of a bounded L-BFGS-B or Nelder-Mead problem; one word (never read) else
-    var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n if (p[MW_METHOD] == MIN_SLSQP or p[MW_BOUNDED] != 0) else 1
+    var boxes = batch if p[MW_BOUNDED] == BOUNDED_EACH else 1
+    var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n * boxes if (p[MW_METHOD] == MIN_SLSQP or p[MW_BOUNDED] != 0) else 1
     # (lane w1252: the block read where it lies when the caller keeps it on the device, bit 6 of the lent word: the rounds
     # of an objective whose program calls the library send it up once a solve, not once a round. One length test a call)
     var dC = _up(ctx, a[6], c_words, opt_lent_at(p, MW_LEN, 6))

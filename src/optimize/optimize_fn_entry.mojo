@@ -163,7 +163,7 @@ from optimize.rules_fn_run import (
     RuledAnswer, RuledProblem, ruled_asked_run, ruled_run, ruled_told, starts_asked_held, starts_broken, starts_held,
 )
 from optimize.value_objects import RulePrograms
-from optimize.words import MI_ITER, MI_NFEV
+from optimize.words import BOUNDED_EACH, MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
 from optimize.asked_run import asked_calls  # lane w1418: a hessp whose own program calls the library
@@ -2443,6 +2443,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var sqp_mineq = 0
     var held = _LinearHeld()  # lane w838: LinearConstraint's keep_feasible
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
+    var boxes = False
     var scaled = a[unsafe_offset=_A_SCALE] != 0 or a[unsafe_offset=_A_OFFSET] != 0  # TNC only (refused above for the others)
     if slsqp or constr:
         sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq, held)
@@ -2454,6 +2455,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(sqp_block.unsafe_ptr())))
         _tnc_words(a[unsafe_offset=_A_SCALE], q[unsafe_offset=_I_SCALE], n, 2 * n, "scale", where, sqp_block)
         _tnc_words(a[unsafe_offset=_A_OFFSET], q[unsafe_offset=_I_OFFSET], n, 3 * n, "offset", where, sqp_block)
+    elif bounded and f[unsafe_offset=_F_INNER] != 0.0 and len(_shape(q, 4)) == 3:
+        # shgo's searches, a box a start: lb then ub of each, one start behind another (words.mojo BOUNDED_EACH)
+        sqp_block = f5_lent[DType.float32](a[unsafe_offset=4], f5_count(_shape(q, 4)))
+        boxes = True
     elif bounded:
         # lane w641 (T1): lb then ub (2 n words), the block's bounds rows (no constraint rows: offset 0)
         sqp_block = List[Float32](unsafe_uninit_length=2 * n)  # every word is written by _fill_bounds
@@ -2575,7 +2580,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         return
     var bounded_word = 0
     if bounded:
-        bounded_word = 1
+        bounded_word = BOUNDED_EACH if boxes else 1
     if a[unsafe_offset=_A_SIMPLEX] != 0:
         var whole = _simplex_block(a, q, n, bounded, sqp_block, where)
         swap(sqp_block, whole)

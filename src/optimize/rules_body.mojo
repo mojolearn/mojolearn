@@ -29,7 +29,8 @@ comptime CQ_MAXLS = 13
 comptime CQ_LIMITS = 14    # the second program's lb, then ub (a word a value each)
 comptime CQ_EQ_JAC = 15    # DIFF: the scheme of each program's Jacobian (difference_body.mojo DIFF_*)
 comptime CQ_IQ_JAC = 16
-comptime CQ_LEN = 17
+comptime CQ_BOX = 17       # the words from one start's block to the next one's: 0, one for all (each its own: no linear rows)
+comptime CQ_LEN = 18
 # ---- one start's answer: x (n), the gradient (n), minimize's info words (MI_*)
 
 
@@ -53,7 +54,8 @@ def rules_unit[DIFF: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
     for j in range(n):  # small-loop(over the variables)
         x[unsafe_offset=j] = x0[unsafe_offset=j]
     var plan = a.unsafe_offset(Int(q[unsafe_offset=CQ_PLAN]))
-    opt_slsqp_ruled[True, DIFF](x, n, OBJ_USER, plan, plan, 2 * Int(q[unsafe_offset=CQ_SLOTS]), Float32(0), a.unsafe_offset(Int(q[unsafe_offset=CQ_BLOCK])),
+    opt_slsqp_ruled[True, DIFF](x, n, OBJ_USER, plan, plan, 2 * Int(q[unsafe_offset=CQ_SLOTS]), Float32(0),
+                                a.unsafe_offset(Int(q[unsafe_offset=CQ_BLOCK]) + t * Int(q[unsafe_offset=CQ_BOX])),
                                 Int(q[unsafe_offset=CQ_MEQ]), Int(q[unsafe_offset=CQ_MINEQ]), Int(q[unsafe_offset=CQ_MAXITER]), Int(q[unsafe_offset=CQ_MAXLS]), a[unsafe_offset=0], ws, x.unsafe_offset(n),
                                 x.unsafe_offset(2 * n), a.unsafe_offset(Int(q[unsafe_offset=CQ_EQ])), Int(q[unsafe_offset=CQ_EQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=CQ_IQ])),
                                 Int(q[unsafe_offset=CQ_IQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=CQ_LIMITS])), Int(q[unsafe_offset=CQ_RULE_SLOTS]), Int(q[unsafe_offset=CQ_EQ_JAC]),
@@ -102,7 +104,8 @@ def rules_asked_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         data = p.tape_of(s, ASKED_OBJECTIVE)
     opt_slsqp_ruled[True, True, True](
         x, n, kind, data, p.state_of(s, ASKED_OBJECTIVE), 2 * Int(own[unsafe_offset=CQ_SLOTS]), Float32(0),
-        a.unsafe_offset(Int(own[unsafe_offset=CQ_BLOCK])), Int(own[unsafe_offset=CQ_MEQ]), Int(own[unsafe_offset=CQ_MINEQ]),
+        a.unsafe_offset(Int(own[unsafe_offset=CQ_BLOCK]) + t * Int(own[unsafe_offset=CQ_BOX])), Int(own[unsafe_offset=CQ_MEQ]),
+        Int(own[unsafe_offset=CQ_MINEQ]),
         Int(own[unsafe_offset=CQ_MAXITER]), Int(own[unsafe_offset=CQ_MAXLS]), a[unsafe_offset=0], ws, x.unsafe_offset(n),
         x.unsafe_offset(2 * n), a.unsafe_offset(Int(own[unsafe_offset=CQ_EQ])), Int(own[unsafe_offset=CQ_EQ_COUNT]),
         a.unsafe_offset(Int(own[unsafe_offset=CQ_IQ])), Int(own[unsafe_offset=CQ_IQ_COUNT]),
