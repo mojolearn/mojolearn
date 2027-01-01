@@ -9,19 +9,24 @@
              entries
 
 Every singular vector has its largest entry positive. The error is |X - G x U| / |X|, made of the difference itself: float32 cannot
-tell |X|^2 from |G|^2 where the fit is good. CARE: a sweep has a kit of its own, given back at its end; one number comes home a sweep,
-what the iteration ends by, beside what the singular value decompositions decide by. No state."""
+tell |X|^2 from |G|^2 where the fit is good.
+CARE: the tensor and the mask go to the column once, and every look's kit reads them there (cp.mojo `CpData`). TK_LOOK sweeps have a kit
+of their own, given back at its end; the error is made for the last two of them alone, unless every sweep's is asked for, and comes home
+in one copy at their end, beside what the singular value decompositions decide by. No state."""
 from decomposition.factor_fn_run import fx_qr
 from decomposition.planar_kit import MxIntPtr
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import IP_UNIFORM, ip_draws
-from tensordec.cp import CP_RANDOM, CP_START_STREAM, cp_kept, cp_lent
+from tensordec.cp import CP_RANDOM, CP_START_STREAM, CpData, cp_kept, cp_lent
 from tensordec.steps import (
-    TnArray, tn_apart, tn_column_lengths, tn_count, tn_leading, tn_length, tn_mode, tn_over, tn_refused, tn_unfolded,
+    TnArray, tn_column_lengths, tn_count, tn_leading, tn_length, tn_mode, tn_over, tn_refused, tn_unfolded,
 )
 from x_decomp.cells import OP_MUZ
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_ADD, OP_MUL, OP_SCALE
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_MUL
+
+#: the sweeps between two looks at the error
+comptime TK_LOOK = 4
 
 
 struct TkAsk(Movable):
@@ -37,6 +42,7 @@ struct TkAsk(Movable):
     var given: List[TnArray]
     var nonnegative: Bool
     var normalize: Bool
+    var want_errors: Bool
 
     def __init__(out self, who: String, var modes: List[Int], var ranks: List[Int]):
         self.who = who.copy()
@@ -50,10 +56,11 @@ struct TkAsk(Movable):
         self.given = List[TnArray]()
         self.nonnegative = False
         self.normalize = False
+        self.want_errors = False
 
 
 struct TkMade(Movable):
-    """The core (its first axis by the others), its extents, the factors, and the error after every sweep."""
+    """The core (its first axis by the others), its extents, the factors, and the error after every sweep, where they were asked for."""
     var core: Planar
     var dims: List[Int]
     var factors: List[Planar]
@@ -73,6 +80,13 @@ def tk_times(mut kit: LinKit, x: Int, mut dims: List[Int], factors: List[Int], m
         if k != skip:
             t = tn_mode(kit, t, dims, modes[k], factors[k], turned)
     return t
+
+
+def _model(mut kit: LinKit, g: Int, core_dims: List[Int], factors: List[Int], modes: List[Int], rows: Int, cols: Int) raises -> Int:
+    """The tensor of the core and the factors."""
+    var at = core_dims.copy()
+    var made = tk_times(kit, g, at, factors, modes, -1, False)
+    return kit.reshape(made, rows, cols)
 
 
 def _start(mut kit: LinKit, x: Int, dims: List[Int], k: Int, ask: TkAsk) raises -> Int:
@@ -101,100 +115,89 @@ def tk_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: TkAsk) raises -> T
     var kept = List[Planar]()
     var core = Planar(0, 0, False)
     var core_dims = dims.copy()
-    var size = Float32(0.0)
+    var errors = List[Float32]()
     var free = False
     for k in range(n):  # small-loop(the modes)
         free = free or not ask.fixed[k]
     var home = _kit(a)
     try:
-        var xk = x.on(home, rows, rest)
-        if len(mask) > 0:
-            var known = mask[0].on(home, rows, rest)
-            xk = home.ew(OP_MUL, xk, known)
-        var whole = tn_length(home, xk)
-        size = home.word(whole)
+        var whole = CpData(home, x, mask, rows, rest)
+        var long = tn_length(home, whole.x)
+        var size = home.word(long)
         if size == Float32(0.0):
             raise tn_refused(ask.who, "the tensor is zero: it has no factors")
-        var factors = List[Int]()
+        var first = List[Int]()
         for k in range(n):  # driver-loop: over the modes
-            factors.append(_start(home, xk, dims, k, ask))
-        var g = tk_times(home, xk, core_dims, factors, ask.modes, -1, True)
+            first.append(_start(home, whole.x, dims, k, ask))
+        var g0 = tk_times(home, whole.x, core_dims, first, ask.modes, -1, True)
         if ask.nonnegative:
-            g = home.ew(OP_ABS, g)
+            g0 = home.ew(OP_ABS, g0)
             for k in range(n):  # driver-loop: over the modes
-                factors[k] = home.ew(OP_ABS, factors[k])
-        var flat = home.reshape(g, core_dims[0], home.n(g) // core_dims[0])
-        core = cp_kept(home, flat)
+                first[k] = home.ew(OP_ABS, first[k])
+        var flat0 = home.reshape(g0, core_dims[0], home.n(g0) // core_dims[0])
+        core = cp_kept(home, flat0)
         for k in range(n):  # driver-loop: over the modes
-            kept.append(cp_kept(home, factors[k]))
+            kept.append(cp_kept(home, first[k]))
+        var step = 0
+        while step < ask.most and free:  # driver-loop: over the looks, TK_LOOK sweeps each
+            var sweeps = min(TK_LOOK, ask.most - step)
+            var kit = _kit(a)
+            try:
+                var data = CpData(home, kit, whole)
+                var factors = List[Int]()
+                for k in range(n):  # driver-loop: over the modes
+                    factors.append(cp_lent(kit, kept[k]))
+                var g = cp_lent(kit, core)
+                var gaps = List[Int]()
+                for t in range(sweeps):  # driver-loop: over the sweeps
+                    var xk = data.x
+                    if data.known >= 0:
+                        var model = _model(kit, g, core_dims, factors, ask.modes, rows, rest)
+                        xk = data.filled(kit, model)
+                    for k in range(n):  # driver-loop: over the modes
+                        if ask.fixed[k]:
+                            continue
+                        var at = dims.copy()
+                        var small = tk_times(kit, xk, at, factors, ask.modes, k, True)
+                        if ask.nonnegative:
+                            factors[k] = _factor_up(kit, small, at, g, core_dims, factors, ask.modes, k)
+                        else:
+                            factors[k] = tn_leading(kit, small, at, ask.modes[k], ask.ranks[k])
+                            if kit.c(factors[k]) < ask.ranks[k]:
+                                raise tn_refused(ask.who, "the rank of one mode is larger than the product of the others'")
+                    if ask.nonnegative:
+                        g = _core_up(kit, xk, dims, g, core_dims, factors, ask.modes)
+                    else:
+                        var at = dims.copy()
+                        g = tk_times(kit, xk, at, factors, ask.modes, -1, True)
+                    if ask.want_errors or t >= sweeps - 2:
+                        var model = _model(kit, g, core_dims, factors, ask.modes, rows, rest)
+                        gaps.append(data.gap(kit, model))
+                var words = kit.words_of(gaps)
+                for t in range(len(words)):  # small-loop(a number a sweep)
+                    words[t] = words[t] / size
+                    if not (words[t] < Float32(3.0e38)):
+                        raise tn_refused(ask.who, "the factors left float32: scale the tensor")
+                if ask.want_errors:
+                    errors.extend(Span(words))
+                step += sweeps
+                if len(words) > 1:
+                    var gone = Float64(words[len(words) - 2]) - Float64(words[len(words) - 1])
+                    if (gone if gone >= 0.0 else -gone) < ask.tol:
+                        step = ask.most
+                var flat = kit.reshape(g, core_dims[0], kit.n(g) // core_dims[0])
+                var next_core = cp_kept(kit, flat)
+                var next = List[Planar]()
+                for k in range(n):  # driver-loop: over the modes
+                    next.append(cp_kept(kit, factors[k]))
+                swap(core, next_core)  # (the words lent above live to the kit's end)
+                swap(kept, next)
+                _ = next_core.rows
+                _ = len(next)
+            finally:
+                kit.close()
     finally:
         home.close()
-    var errors = List[Float32]()
-    var step = 0
-    while step < ask.most and free:  # driver-loop: over the sweeps
-        var kit = _kit(a)
-        try:
-            var given = x.on(kit, rows, rest)
-            var factors = List[Int]()
-            for k in range(n):  # driver-loop: over the modes
-                factors.append(cp_lent(kit, kept[k]))
-            var g = cp_lent(kit, core)
-            var xk = given
-            var known = -1
-            if len(mask) > 0:
-                known = mask[0].on(kit, rows, rest)
-                given = kit.ew(OP_MUL, given, known)
-                var ones = kit.constant(Float32(1.0))
-                var less = kit.ew(OP_SCALE, known, scalar=-1.0)
-                var unknown = kit.ew(OP_ADD, less, ones)
-                var at = core_dims.copy()
-                var model = tk_times(kit, g, at, factors, ask.modes, -1, False)
-                var shaped = kit.reshape(model, rows, rest)
-                var filled = kit.ew(OP_MUL, shaped, unknown)
-                xk = kit.ew(OP_ADD, given, filled)
-            for k in range(n):  # driver-loop: over the modes
-                if ask.fixed[k]:
-                    continue
-                var at = dims.copy()
-                var small = tk_times(kit, xk, at, factors, ask.modes, k, True)
-                if ask.nonnegative:
-                    factors[k] = _factor_up(kit, small, at, g, core_dims, factors, ask.modes, k)
-                else:
-                    factors[k] = tn_leading(kit, small, at, ask.modes[k], ask.ranks[k])
-                    if kit.c(factors[k]) < ask.ranks[k]:
-                        raise tn_refused(ask.who, "the rank of one mode is larger than the product of the others'")
-            if ask.nonnegative:
-                g = _core_up(kit, xk, dims, g, core_dims, factors, ask.modes)
-            else:
-                var at = dims.copy()
-                g = tk_times(kit, xk, at, factors, ask.modes, -1, True)
-            var back = core_dims.copy()
-            var model = tk_times(kit, g, back, factors, ask.modes, -1, False)
-            var shaped = kit.reshape(model, rows, rest)
-            if known >= 0:
-                shaped = kit.ew(OP_MUL, shaped, known)
-            var gap = tn_apart(kit, given, shaped)
-            var error = kit.word(gap) / size
-            if not (error < Float32(3.0e38)):
-                raise tn_refused(ask.who, "the factors left float32: scale the tensor")
-            errors.append(error)
-            step += 1
-            var count = len(errors)
-            if count > 1:
-                var gone = Float64(errors[count - 2]) - Float64(error)
-                if (gone if gone >= 0.0 else -gone) < ask.tol:
-                    step = ask.most
-            var flat = kit.reshape(g, core_dims[0], kit.n(g) // core_dims[0])
-            var next_core = cp_kept(kit, flat)
-            var next = List[Planar]()
-            for k in range(n):  # driver-loop: over the modes
-                next.append(cp_kept(kit, factors[k]))
-            swap(core, next_core)  # (the words lent above live to the kit's end)
-            swap(kept, next)
-            _ = next_core.rows
-            _ = len(next)
-        finally:
-            kit.close()
     if ask.normalize:
         _sized(a, core, core_dims, kept, ask)
     return TkMade(core^, core_dims^, kept^, errors^)

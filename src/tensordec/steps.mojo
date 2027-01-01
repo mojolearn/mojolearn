@@ -12,14 +12,17 @@ extents, row-major, so that the last axis moves fastest: TensorLy's layout. Mode
                 (linalg.svd's own route: a tall matrix is a QR first), each with its largest entry positive
 
 Every step is the kit's: a product, an elementwise operation, an axis order, a sum; so the host and every GPU make the same words,
-and nothing comes home but what a factorization decides by. CARE: the loops are over a tensor's axes, at most 8, or a caller's list.
-No state: a second binary compiling this file holds nothing."""
+and nothing comes home but what a factorization decides by. CARE: the loops are over a tensor's axes, at most 8, or a caller's list;
+rows named inside a loop are read through one index that went up before it (`tn_rows`), and a solve inside one does not wait
+(`tn_solved`). No state: a second binary compiling this file holds nothing."""
+from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
 from core.lent_call import lent_finite
 from decomposition.planar_kit import KitPair, mx_cols, mx_on
 from gemm.linalg_fn_entry import _permute_axes, _svd_own
 from x_decomp.cells import OP_SQDIFF, OP_SQRT, OP_SQ
-from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, OP_DIV, OP_MUL
+from x_decomp.descriptor_schema import XD_DEV_LU_GESV
+from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, MV_TAKE_ROWS, OP_DIV, OP_MUL
 
 #: the most axes of a tensor (core/function_call.mojo FUNCTION_RANK_MAX)
 comptime TN_AXES = 8
@@ -257,12 +260,17 @@ def tn_length(mut kit: LinKit, m: Int) raises -> Int:
     return kit.ew(OP_SQRT, all)
 
 
-def tn_apart(mut kit: LinKit, x: Int, made: Int) raises -> Int:
-    """|x - made|, 1 x 1; `made` of x's words in another shape."""
+def tn_apart_squared(mut kit: LinKit, x: Int, made: Int) raises -> Int:
+    """|x - made|^2, 1 x 1; `made` of x's words in another shape."""
     var flat = kit.reshape(x, kit.r(made), kit.c(made))
     var squares = kit.ew(OP_SQDIFF, flat, made)
     var rows = kit._sum(squares, False)
-    var all = kit._sum(rows, True)
+    return kit._sum(rows, True)
+
+
+def tn_apart(mut kit: LinKit, x: Int, made: Int) raises -> Int:
+    """|x - made|, 1 x 1; `made` of x's words in another shape."""
+    var all = tn_apart_squared(kit, x, made)
     return kit.ew(OP_SQRT, all)
 
 
@@ -275,6 +283,47 @@ def tn_column_lengths(mut kit: LinKit, m: Int) raises -> Int:
 def tn_over(mut kit: LinKit, m: Int, by: Int) raises -> Int:
     """m's columns over the row `by`; over a 0, 0."""
     return kit.ew(OP_DIV, m, by)
+
+
+# ---------------------------------------------------------------- inside a loop
+
+
+def tn_rows(mut kit: LinKit, m: Int, index: Int, first: Int, count: Int) raises -> Int:
+    """The `count` rows of m that the words first, first + 1, .. of the row `index` name. One index serves every read of a loop: it
+    goes up once."""
+    var cols = kit.c(m)
+    return kit.move(m, index, count, cols,
+                    [MV_TAKE_ROWS, count * cols, cols, 0, 0, 1, first, kit.n(m), count * cols, kit.n(index)], kit.resident)
+
+
+def tn_laid(mut kit: LinKit, whole: Int, part: Int, at: Int) raises:
+    """part's words from word `at` of the kit's own row `whole` (1, all) on, where they lie."""
+    if kit.resident:
+        var line = kit.reshape(part, 1, kit.n(part))
+        kit.place(whole, line, at)
+        return
+    var dst = kit.ptr(whole)
+    unsafe_memcpy(dest=dst.unsafe_offset(at), src=kit.ptr(part), count=kit.n(part))
+
+
+def tn_room(mut kit: LinKit, count: Int) raises -> Int:
+    """A row of `count` words that `tn_laid` fills."""
+    return kit.device_output(1, count) if kit.resident else kit.zeros(1, count)
+
+
+def tn_solved(mut kit: LinKit, a: Int, b: Int) raises -> Int:
+    """A^-1 B by the kit's solve (LinKit.gesv) without the status it waits for: of a singular A no numbers, which the caller sees in
+    what it reads next."""
+    if kit.resident:
+        var n = kit.r(a)
+        var columns = kit.c(b)
+        var x = kit.device_output(n, columns)
+        var da = kit.device(a)
+        var db = kit.device(b)
+        _ = kit.call(XD_DEV_LU_GESV, [0], [da, db, kit.matrices[x].device, n, columns], List[Float64]())
+        return x
+    var singular = False
+    return kit.gesv(a, b, singular)
 
 
 # ---------------------------------------------------------------- singular vectors
