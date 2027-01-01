@@ -89,11 +89,12 @@ def _turn(mut kit: LinKit, x: Int, side: Int) raises -> Int:
     return kit.mm(u, vt)
 
 
-def _far(mut kit: LinKit, slices: List[Int], turns: List[Int], sides: List[Int]) raises -> Int:
-    """The sum over the slices of |X_i - P_i side_i|^2, 1 x 1."""
+def _far(mut kit: LinKit, slices: List[Int], turns: List[Int], factors: List[Int], lengths: Int, index: Int) raises -> Int:
+    """The sum over the slices of |X_i - P_i B diag(a_i) C'|^2, 1 x 1."""
     var apart = -1
     for i in range(len(slices)):  # driver-loop: over the slices
-        var model = kit.mm(turns[i], sides[i])
+        var side = _sides(kit, factors, lengths, index, i)
+        var model = kit.mm(turns[i], side)
         var far = tn_apart_squared(kit, slices[i], model)
         apart = far if apart < 0 else kit.ew(OP_ADD, apart, far)
     return apart
@@ -103,16 +104,12 @@ def _ahead(mut kit: LinKit, mut held: CpSweep, mut turns: List[Int], before: Lis
            index: Int, sweep: Int) raises:
     """`held` and the projections go on along the factors' way if the slices are nearer there (module note)."""
     var ahead = CpAhead(kit, held, before, before_lengths, sweep)
-    var sides = List[Int]()
-    var there_sides = List[Int]()
     var there_turns = List[Int]()
     for i in range(len(slices)):  # driver-loop: over the slices
-        sides.append(_sides(kit, held.factors, held.lengths, index, i))
         var side = _sides(kit, ahead.factors, ahead.lengths, index, i)
-        there_sides.append(side)
         there_turns.append(_turn(kit, slices[i], side))
-    var here = _far(kit, slices, turns, sides)
-    var there = _far(kit, slices, there_turns, there_sides)
+    var here = _far(kit, slices, turns, held.factors, held.lengths, index)
+    var there = _far(kit, slices, there_turns, ahead.factors, ahead.lengths, index)
     var yes = ahead.taken(kit, held, here, there)
     for i in range(len(slices)):  # driver-loop: over the slices
         var ones = kit.constant(Float32(1.0), kit.r(turns[i]), kit.c(turns[i]))
@@ -191,10 +188,7 @@ def s2_fit(a: MxIntPtr, x: List[TnArray], ask: CpAsk, n_inner: Int) raises -> S2
                     if goes_on:
                         _ahead(kit, held, turns, before, before_lengths, here, index, sweep)
                     if ask.want_errors or t >= sweeps - 2:
-                        var sides = List[Int]()
-                        for i in range(count):  # driver-loop: over the slices
-                            sides.append(_sides(kit, held.factors, held.lengths, index, i))
-                        var apart = _far(kit, here, turns, sides)
+                        var apart = _far(kit, here, turns, held.factors, held.lengths, index)
                         gaps.append(kit.ew(OP_SQRT, apart))
                 var words = cp_words(kit, gaps, held, size, ask.who)
                 if ask.want_errors:

@@ -370,15 +370,20 @@ struct CpAhead(Movable):
     var by: Float64
 
     def __init__(out self, mut kit: LinKit, held: CpSweep, before: List[Int], before_lengths: Int, sweep: Int) raises:
-        self.by = Float64(identical_exp(identical_log(Float32(sweep)) / Float32(3.0))) - 1.0
-        self.factors = List[Int]()
-        self.steps = List[Int]()
+        var by = Float64(identical_exp(identical_log(Float32(sweep)) / Float32(3.0))) - 1.0
+        var steps = List[Int]()
+        var there = List[Int]()
         for k in range(len(before)):  # driver-loop: over the modes
             var step = kit.ew(OP_SUB, held.factors[k], before[k])
-            self.steps.append(step)
-            self.factors.append(kit.ew(OP_AXPY, held.factors[k], step, scalar=self.by))
-        self.longer = kit.ew(OP_SUB, held.lengths, before_lengths)
-        self.lengths = kit.ew(OP_AXPY, held.lengths, self.longer, scalar=self.by)
+            steps.append(step)
+            there.append(kit.ew(OP_AXPY, held.factors[k], step, scalar=by))
+        var longer = kit.ew(OP_SUB, held.lengths, before_lengths)
+        var there_lengths = kit.ew(OP_AXPY, held.lengths, longer, scalar=by)
+        self.factors = there^
+        self.lengths = there_lengths
+        self.steps = steps^
+        self.longer = longer
+        self.by = by
 
     def taken(self, mut kit: LinKit, mut held: CpSweep, here: Int, there: Int) raises -> Int:
         """1, and `held` goes there, where the error `there` is below the error `here`; else 0, and it stays."""
