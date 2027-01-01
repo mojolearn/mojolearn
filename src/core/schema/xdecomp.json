@@ -1759,6 +1759,24 @@
             "stage": "call", "value": "array|list|tuple|None",
             "note": "implicit's similar_items(..., filter_items=None): the ids left out of the answer, the queried item included when listed (option word 2 its count, its ids after the option words).",
             "doc": "Item ids never returned, whatever their similarity; None leaves nothing out."}
+         ]},
+        {"name": "similar_users", "doc": "The `N` users most similar to user `userid` by cosine similarity of their factors, most similar first, never the ids in `filter_users`. Returns (ids, scores): int32 user ids and their float32 similarities, at most N of each. With an array of user ids, one row per user: both of shape (len(userid), min(N, users)), a row's unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for a user outside the fitted users, and for a negative N.", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["userid", "N", "filter_users"],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "rank": "call", "positions": true, "doc": "The ids of the most similar users: at most N for one user; (len(userid), min(N, users)) for an array, a row's unused places -1."},
+                     {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "rank": "call", "doc": "Their cosine similarities, in the shape of ids (-inf at an unused place)."}],
+         "note": "lane w1436: implicit's similar_users, similar_items' query over the users' factors, with its option words.",
+         "params": [
+           {"name": "userid", "type": "union", "required": true, "default": null, "positions": true, "pack": {"count_tail": 4},
+            "forms": [{"accept": "number", "words": {"3": 1, "0": "value"}}, {"accept": "bool", "words": {"3": 1, "0": "value"}}, {"accept": "array", "words": {"3": 2}}],
+            "kind_texts": ["", "", "", "TypeError: similar_users: userid takes an int or an array of ints, not {type}", "TypeError: similar_users: userid takes an int or an array of ints, not {type}"],
+            "stage": "call", "value": "int|array", "doc": "Row of the user, or an array of user rows (one answer row each)."},
+           {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Number of users to return; must be non-negative."},
+           {"name": "filter_users", "type": "int_list", "default": null, "positions": true, "pack": {"count_tail": 2},
+            "kind_texts": ["TypeError: similar_users: filter_users must be one-dimensional", "TypeError: similar_users: filter_users must be one-dimensional", "TypeError: similar_users: filter_users must be one-dimensional", "TypeError: similar_users: filter_users must be one-dimensional", "", "", "", ""],
+            "element_text": "TypeError: similar_users: filter_users entries must be integer user ids",
+            "stage": "call", "value": "array|list|tuple|None",
+            "doc": "User ids never returned, whatever their similarity; None leaves nothing out."}
          ]}
       ],
       "attributes": [

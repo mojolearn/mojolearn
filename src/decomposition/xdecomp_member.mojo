@@ -5192,6 +5192,7 @@ def _block_index(index: Int) raises -> Int:
 # that call only, and each output word is written once from it into the caller's final store.
 
 comptime _ALS_UNIT = 2   # the handle slot of the kept unit-normalised item factors (similar_items)
+comptime _ALS_UNIT_USERS = 3   # and of the users' (similar_users)
 comptime _ALS_HEAD = 6   # scalars before the recorded losses
 #: Scalars head (audit lane A5c, wave 6 second run): [0] n_users (0: the state holds no user_factors block: an
 #: import made for similar_items, which reads item_factors only, as the old door), [1] n_items, [2] the user block's
@@ -5321,8 +5322,31 @@ def _als_retest(slot: _Slot, k: Int, rows: Int, f: Int, name: String) raises:
         raise Error(name + ": input must be finite; NaN/inf are unsupported")
 
 
+def _als_unit(slot: _Slot, call: _Call, mut kit: DKit, of_users: Bool, untested: Bool) raises -> Int:
+    """The items' factors, or the users', each row of length 1: the device copy an earlier query kept, else made here."""
+    var rows = slot[].count if of_users else Int(slot[].scalars[1])
+    var wide = slot[].features if of_users else Int(slot[].scalars[_ALS_ITEM_WIDTH])
+    var kept = slot[].handles[_ALS_UNIT_USERS if of_users else _ALS_UNIT]
+    if kept >= 0:
+        return kit.add_device(kept, rows, wide)
+    var k = 0 if of_users else 1
+    if untested:
+        _als_retest(slot, k, rows, wide, "user_factors" if of_users else "item_factors")
+    var factors = _kit_operand(slot, call, kit, k, rows, wide)
+    return als_unit_run(kit, factors)
+
+
+def _als_unit_kept(slot: _Slot, call: _Call, mut kit: DKit, unit: Int, of_users: Bool) raises:
+    """Keeps `_als_unit`'s rows on the device for the next query, where this one made them (the door's `decomp_door_resident_keep`)."""
+    var place = _ALS_UNIT_USERS if of_users else _ALS_UNIT
+    if slot[].handles[place] < 0 and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
+        var handle = kit.release_device(unit)
+        if handle >= 0 and _publish_handle(slot, place, handle, call[].route.entry) != handle:
+            kit.allocations.append(handle)  # a concurrent first keep won: freed by this kit's close
+
+
 def _query_als(slot: _Slot, call: _Call) raises:
-    """recommend / similar_items: the old `als_query` in its order over this call's kit, the top-N written once
+    """recommend / similar_items / similar_users: the old `als_query` in its order over this call's kit, the top-N written once
     into the caller's two final stores (THE DESTINATION AS A TABLE OF STORE ADDRESSES); c in `call.out_cols`."""
     var estimator = String("AlternatingLeastSquares")
     if not slot[].fitted:
@@ -5368,25 +5392,14 @@ def _query_als(slot: _Slot, call: _Call) raises:
                 skip_row = als_recommend_skip_row(kit, r, items, index)
             top = als_recommend_run(kit, users, items, index, count, r, skip_row, filter_row)
         else:
-            # the kept unit-normalised item factors (the door's resident derived record), else the item factors
-            var unit = -1
-            if slot[].handles[_ALS_UNIT] >= 0:
-                unit = kit.add_device(slot[].handles[_ALS_UNIT], items_n, fi)
-            var y = -1
-            if unit < 0:
-                if untested:
-                    _als_retest(slot, 1, items_n, fi, "item_factors")
-                y = _kit_operand(slot, call, kit, 1, items_n, fi)
-            als_row_check(kit, unit if unit >= 0 else y, index, "similar_items", "itemid", "items")
-            var computed = unit < 0
-            if computed:
-                unit = als_unit_run(kit, y)
+            var of_users = w[unsafe_offset=0] == 2.0
+            var unit = _als_unit(slot, call, kit, of_users, untested)
+            if of_users:
+                als_row_check(kit, unit, index, "similar_users", "userid", "users")
+            else:
+                als_row_check(kit, unit, index, "similar_items", "itemid", "items")
             top = als_similar_run(kit, unit, index, count, filter_row)
-            if computed and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
-                # the door's `decomp_door_resident_keep` of the unit: a device result is kept for the next call
-                var handle = kit.release_device(unit)
-                if handle >= 0 and _publish_handle(slot, _ALS_UNIT, handle, call[].route.entry) != handle:
-                    kit.allocations.append(handle)  # a concurrent first keep won: freed by this kit's close
+            _als_unit_kept(slot, call, kit, unit, of_users)
         # PACK's one write per array (the door's `_topn_pack`), into the caller's stores
         var c = top.count
         if c > table[unsafe_offset=2]:
@@ -5406,9 +5419,9 @@ def _query_als(slot: _Slot, call: _Call) raises:
         kit.close()
 
 
-def _query_als_rows(slot: _Slot, call: _Call, similar: Bool, ids: List[Int], w: Int, user_items: MemberMatrix,
+def _query_als_rows(slot: _Slot, call: _Call, similar: Bool, of_users: Bool, ids: List[Int], w: Int, user_items: MemberMatrix,
                     filter_row: Int) raises:
-    """implicit's batch recommend / similar_items: the query body of `_query_als` for every id at once (the
+    """implicit's batch recommend / similar_items / similar_users (`of_users`): the query body of `_query_als` for every id at once (the
     requested factor rows gathered once, one product, one top-N of every row: x_decomp/als_run.mojo
     `als_recommend_rows_run` / `als_similar_rows_run`) into the state's rows x w lists. user_items (recommend, when
     the liked items are filtered): row i for id i when it has one row per id (implicit's form), else the id's own
@@ -5453,23 +5466,9 @@ def _query_als_rows(slot: _Slot, call: _Call, similar: Bool, ids: List[Int], w: 
                 r = kit.borrow(user_items.data, rows, user_items.cols)
             als_recommend_rows_run(kit, users, items, ids, w, r, skip_rows, filter_row, ids_at, scores_at)
         else:
-            var unit = -1
-            if slot[].handles[_ALS_UNIT] >= 0:
-                unit = kit.add_device(slot[].handles[_ALS_UNIT], items_n, fi)
-            var y = -1
-            if unit < 0:
-                if untested:
-                    _als_retest(slot, 1, items_n, fi, "item_factors")
-                y = _kit_operand(slot, call, kit, 1, items_n, fi)
-            var computed = unit < 0
-            if computed:
-                unit = als_unit_run(kit, y)
+            var unit = _als_unit(slot, call, kit, of_users, untested)
             als_similar_rows_run(kit, unit, ids, w, filter_row, ids_at, scores_at)
-            if computed and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
-                # kept for the next call, as the single query keeps it
-                var handle = kit.release_device(unit)
-                if handle >= 0 and _publish_handle(slot, _ALS_UNIT, handle, call[].route.entry) != handle:
-                    kit.allocations.append(handle)  # a concurrent first keep won: freed by this kit's close
+            _als_unit_kept(slot, call, kit, unit, of_users)
     finally:
         kit.close()
 
@@ -5478,6 +5477,7 @@ def _query_als_rows(slot: _Slot, call: _Call, similar: Bool, ids: List[Int], w: 
 #: AlternatingLeastSquares): PREDICT query 1 / 2 under MEMBER_FAMILY_QUERY, a RESULT of two outputs.
 comptime _ALS_QUERY_RECOMMEND = 1
 comptime _ALS_QUERY_SIMILAR = 2
+comptime _ALS_QUERY_SIMILAR_USERS = 3  # (the option words of similar_items, userid and filter_users in them)
 #: their option words: recommend [0] userid (one id), [1] N, [2] filter_already_liked_items, [3] .. [5] user_items'
 #: matrix header (given, rows, cols), [6] filter_items' count, [7] userid's form (1 one id, 2 an array of ids), [8]
 #: the array's count; similar_items [0] itemid (one id), [1] N, [2] filter_items' count, [3] itemid's form, [4] the
@@ -5509,24 +5509,25 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     state's (one allocation each per call, as the door allocates its two stores per call)."""
     if not slot[].fitted:
         raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
-    var similar = call[].block == _ALS_QUERY_SIMILAR
+    var of_users = call[].block == _ALS_QUERY_SIMILAR_USERS
+    var similar = call[].block == _ALS_QUERY_SIMILAR or of_users
     if not similar and call[].block != _ALS_QUERY_RECOMMEND:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member has no query " + String(call[].block))
     var needed = _ALS_SIMILAR_HEAD if similar else _ALS_OPTION_HEAD
     if call[].param_count < needed or not call[].params:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares " + (String("similar_items") if similar else
-            String("recommend")) + " takes its keywords' option words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares query takes its keywords' option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var index = Int(o[unsafe_offset=0])
     var count = Int(o[unsafe_offset=1])
-    var item_rows = Int(slot[].scalars[1])
+    var by_items = similar and not of_users
+    var item_rows = Int(slot[].scalars[0 if of_users else 1])  # (the rows an answer is chosen from)
     var id_rows = item_rows if similar else Int(slot[].scalars[0])
-    var method = String("similar_items") if similar else String("recommend")
-    var id_name = String("itemid") if similar else String("userid")
-    var id_what = String("items") if similar else String("users")
-    if not similar and id_rows < 1:
-        raise Error("ValueError: recommend: this AlternatingLeastSquares holds item_factors only (it was "
-            + "loaded for similar_items); load a fitted model with user_factors to recommend")
+    var method = String("similar_items") if by_items else (String("similar_users") if of_users else String("recommend"))
+    var id_name = String("itemid") if by_items else String("userid")
+    var id_what = String("items") if by_items else String("users")
+    if not by_items and id_rows < 1:
+        raise Error("ValueError: " + method + ": this AlternatingLeastSquares holds item_factors only (it was "
+            + "loaded for similar_items); load a fitted model with user_factors to " + ("find similar users" if of_users else "recommend"))
     # implicit's batch form: an ARRAY of ids (its form word 2) answers rows x N, one row per id; one id the 1-D
     # answer. The array's ids are the first tail (the keywords' order); each is checked as one id is.
     var batch = o[unsafe_offset=_ALS_SIMILAR_FORM if similar else _ALS_OPTION_FORM] == _ALS_FORM_ARRAY
@@ -5554,7 +5555,7 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     if als_count_refused(count):
         raise Error(method + ": N must be non-negative, got " + String(count))
     var words = List[Float64](length=XDECOMP_ALS_QUERY_WORDS, fill=0.0)
-    words[0] = 1.0 if similar else 0.0
+    words[0] = 2.0 if of_users else (1.0 if similar else 0.0)
     words[1] = Float64(index)
     words[2] = Float64(count)
     var user_items = MemberMatrix()
@@ -5584,8 +5585,9 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
     if filter_count > 0:
         if tail + member_tail_slots(filter_word) > call[].param_count:
             raise Error("mojolearn: internal error (please report it): filter_items' ids are missing after the option words")
-        filter_row = als_filter_row(member_tail_address(call[].params, filter_word, tail), filter_count, item_rows,
-                                    String("similar_items") if similar else String("recommend"))
+        filter_row = als_filter_row(member_tail_address(call[].params, filter_word, tail), filter_count, item_rows, method,
+                                    String("filter_users") if of_users else String("filter_items"),
+                                    String("users") if of_users else String("items"))
         words[4] = Float64(Int(filter_row.unsafe_ptr()))
     var bound = min(count, item_rows)  # the door's bound of its two stores
     slot[].als_found = -1
@@ -5596,7 +5598,7 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
         slot[].als_ids = List[Int32](length=max(k * bound, 1), fill=Int32(0))
         slot[].als_scores = List[Float32](length=max(k * bound, 1), fill=Float32(0))
         if k * bound > 0:
-            _query_als_rows(slot, call, similar, batch_ids, bound, user_items, Int(filter_row.unsafe_ptr())
+            _query_als_rows(slot, call, similar, of_users, batch_ids, bound, user_items, Int(filter_row.unsafe_ptr())
                             if filter_count > 0 else 0)
         slot[].als_found = bound
         slot[].als_rows = k
