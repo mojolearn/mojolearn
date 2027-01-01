@@ -1,7 +1,7 @@
 diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
 --- a/glm/logistic_member.mojo
 +++ b/glm/logistic_member.mojo
-@@ -890,7 +890,7 @@
+@@ -898,7 +898,7 @@
          shapes[i] = shape
          var group = -1
          for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)

@@ -46,7 +46,7 @@ struct QnDeviceKernels(QnNativeKernels):
 
     @staticmethod
     def fit_members(address: Int) raises -> Int:
-        """QN_NATIVE_FIT_MEMBERS: the L-BFGS fits of several members in rounds (glm/impl/qn/qn_members.mojo). 0: every
+        """QN_NATIVE_FIT_MEMBERS: the fits of several members in rounds (glm/impl/qn/qn_members.mojo). 0: every
         member's status is written; 1: not served."""
         var ctx = process_ctx[_CONTEXT]()
         var served = qn_fit_members_device(ctx, qn_members_at(address))

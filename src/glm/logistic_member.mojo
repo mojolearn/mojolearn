@@ -368,8 +368,12 @@ struct _Gathered(Movable):
     var classes: Int
     var targets: Int
     var bias: Float32
+    #: (lane w1443) a warm start's state as the last fit left it, which making the member ready forgets: given back where
+    #: the member is left to its lone fit, which starts from it (`_give_back`)
+    var before: Optional[LogisticMemberSlot]
 
     def __init__(out self):
+        self.before = None
         self.ready = False
         self.request = QnFitRequest(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, False, False, 0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self.class_rows = List[Float32]()
@@ -795,24 +799,18 @@ comptime _QN_WHOLE = 2
 
 
 def _members_shape(call: _CallP) -> Int:
-    """Whether `_fit_members` fits this member, and by which form (_QN_*): a LogisticRegression whose lone fit is the
-    quasi-Newton solver with no l1 part (solver='lbfgs', or 'liblinear' with its penalized intercept), a cold start, no
-    stored history, dense rows. -1: anything else (its lone fit's: an l1 part, Newton's method, 'sag' / 'saga',
-    warm_start, store_history, a sparse X, kind 1). No word of the call or the state is changed. One store lookup."""
-    var address = 0
+    """Whether `_fit_members` fits this member, and by which form (_QN_*): a LogisticRegression of any solver (lane
+    w1443), an l1 part and a warm start too, with no stored history, over dense rows. -1: anything else (its lone fit's:
+    store_history, a sparse X, kind 1). No word of the call or the state is changed. One store lookup."""
     try:
         if qn_regressor_member_owns(MEMBER_OP_FIT, call):
             return -1
-        address = _STORE.lookup(call[].state)
-        if _solver_word(call) != QN_SOLVER_QUASI:
+        _ = _STORE.lookup(call[].state)
+        if history_asked(call, _FIT_OPTION_HISTORY):
             return -1
     except:
         return -1
-    var slot = _SlotP(unsafe_from_address=address)
-    if slot[].params[2] != 0.0 or call[].fit_output != 0 or call[].column_index.rows > 0 or _sparse(call):
-        return -1
-    # (a warm start reads the state's last fit, which making a member ready forgets)
-    if history_asked(call, _FIT_OPTION_WARM) or history_asked(call, _FIT_OPTION_HISTORY):
+    if call[].fit_output != 0 or call[].column_index.rows > 0 or _sparse(call):
         return -1
     if call[].route.device != DEVICE_GPU:
         return -1
@@ -848,6 +846,16 @@ def _members_alike(a: _CallP, b: _CallP) -> Bool:
     return True
 
 
+def _give_back(call: _CallP, mut kept: _Gathered):
+    """A member left to its lone fit: a warm start's state is its last fit's again. One test for every other member."""
+    if kept.before:
+        try:
+            var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+            slot[] = kept.before.take()
+        except:
+            pass  # (no such state: its lone fit says so)
+
+
 @no_inline
 def _qn_members_request(route: LogisticRoute, mut qn: QnMembers) raises -> Int:
     """QN_NATIVE_FIT_MEMBERS of the route's entry. Out of line, so that `qn` is real memory across the entry's call: the
@@ -856,8 +864,8 @@ def _qn_members_request(route: LogisticRoute, mut qn: QnMembers) raises -> Int:
 
 
 def _fit_members(carrier: _CallP) raises:
-    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the L-BFGS fits of several LogisticRegression members by ONE
-    request of the quasi-Newton entry (QN_NATIVE_FIT_MEMBERS, glm/impl/qn/qn_members.mojo: rounds of every live
+    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the fits of several LogisticRegression members, of any solver, by
+    ONE request of the quasi-Newton entry (QN_NATIVE_FIT_MEMBERS, glm/impl/qn/qn_members.mojo: rounds of every live
     member's launches, one wait a round, each member stopping on its own test), each member's words its lone fit's.
 
     WHICH MEMBERS: `_members_shape`. Every other is left MEMBERS_ALONE, untouched, for its lone fit.
@@ -1002,9 +1010,12 @@ def _members_run(carrier: _CallP, from_group: Int, to_group: Int, leads: List[In
                 var j = len(gathered) - 1
                 try:
                     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+                    if slot[].fitted and history_asked(call, _FIT_OPTION_WARM):
+                        gathered[j].before = slot[].copy()  # (`_fit` reads the last fit, then forgets it)
                     _fit(slot, call, Int(Pointer(to=gathered[j])))
                 except:
                     gathered[j].ready = False  # (MEMBERS_ALONE: its lone fit raises its own words)
+                    _give_back(call, gathered[j])
                 if i != first:
                     # (the first member's call holds the group's views to the end of the run)
                     call[].x = cx
@@ -1040,6 +1051,7 @@ def _members_run(carrier: _CallP, from_group: Int, to_group: Int, leads: List[In
     for r in range(len(order)):  # driver-loop: over the request's members (their fitted states)
         var i = order[r]
         if served != 0 or qn.status[r] != QN_MEMBER_FITTED:
+            _give_back(member_members_call(request, i), gathered[order_at[r]])
             continue  # MEMBERS_ALONE: its lone fit
         try:
             var call = member_members_call(request, i)

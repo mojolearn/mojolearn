@@ -1,7 +1,7 @@
 diff --git a/glm/impl/qn/qn_members.mojo b/glm/impl/qn/qn_members.mojo
 --- a/glm/impl/qn/qn_members.mojo
 +++ b/glm/impl/qn/qn_members.mojo
-@@ -455,7 +455,7 @@
+@@ -426,7 +426,7 @@
                  if not any:
                      continue  # (none of its members is fitted here: its rows are not sent)
                  # the lone fit tests X on the device where its door did not (its request's status address)

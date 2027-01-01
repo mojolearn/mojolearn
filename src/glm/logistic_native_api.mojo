@@ -19,7 +19,7 @@ comptime QN_NATIVE_LOG = 7
 comptime QN_NATIVE_MODE = 8
 comptime QN_NATIVE_HOST = 9
 comptime QN_NATIVE_MULTICLASS_AVAILABLE = 10
-#: (lane w1431) the L-BFGS fits of several members in one call: one address, the request's (glm/qn_members_types.mojo
+#: (lane w1431) the fits of several members in one call: one address, the request's (glm/qn_members_types.mojo
 #: `QnMembers`); the value 0 with every member's status written, 1 where the image does not serve it. And whether the
 #: image serves it, asked with a member's capabilities (`QnNativeKernels.members`)
 comptime QN_NATIVE_FIT_MEMBERS = 11
