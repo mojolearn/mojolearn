@@ -302,14 +302,16 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
         _ = len(y)  # read through its address above
         _ = len(weights)
         if monotonic != 0:
+            if given_rows != 0:
+                raise Error("mojolearn: internal error (please report it): the trees' own rows are a whole fit's without "
+                    + "a bootstrap, missing values or constraints")
             forest = rf_host_fit[False, False, True](
                 x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
                 tree_start, weights,
                 min_weight_leaf=min_weight_leaf, notices_to_stderr=False, mono=mono,
-                given_rows=given_rows, given_each=given_each, given_stride=given_stride,
             )
             return forest^
-        forest = rf_host_fit(
+        forest = rf_host_fit[GIVEN_SERVED=True](
             x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
             tree_start, weights,
             min_weight_leaf=min_weight_leaf, notices_to_stderr=False,
@@ -590,7 +592,7 @@ def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> Rf
     else:
         labels = y_kept^  # the kept rows' original indices
     var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
-    var forest = rf_host_fit[False, True](
+    var forest = rf_host_fit[False, True, GIVEN_SERVED=True](
         x^, labels, List[Float32](), n_fit, n_cols, n_outputs, False, p,
         Float32(1.0), params.tree_start, weights,
         min_weight_leaf=mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,

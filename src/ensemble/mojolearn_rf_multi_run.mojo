@@ -388,7 +388,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         var wscale = choose_scale(weight_total, n_fit)
         if wscale < Float64(1.1754943508222875e-38) or wscale > Float64(3.4028234663852886e38):
             raise Error("sample weights exceed Float32 fixed-point scale range")
-        forest = fit_forest[WeightedMultiRegObj, MISSING_SERVED=True](
+        forest = fit_forest[WeightedMultiRegObj, MISSING_SERVED=True, GIVEN_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_outputs, rf_params,
             multi_output_reg_scales(Float32(wscale)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
@@ -399,7 +399,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[MultiRegObj, MISSING_SERVED=True](
+        forest = fit_forest[MultiRegObj, MISSING_SERVED=True, GIVEN_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_outputs, rf_params,
             multi_output_reg_scales(Float32(1.0)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
