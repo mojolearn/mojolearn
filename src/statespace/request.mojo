@@ -108,6 +108,9 @@ comptime SS_TM_CV = 1  # constant velocity, state (px, py, vx, vy)
 comptime SS_TM_CT = 2  # constant turn, state (px, py, vx, vy, omega)
 comptime SS_OM_POS = 1  # position, observation (px, py)
 comptime SS_OM_RB = 2  # range and bearing from a sensor at (sx, sy), observation (r, theta)
+# the caller's own (`KalmanRequest.um_t`, `um_o`): the two together (lane S3)
+comptime SS_TM_USER = 3
+comptime SS_OM_USER = 3
 
 
 @always_inline
@@ -269,6 +272,13 @@ struct KalmanRequest(Copyable, Movable):
     var uc_span: Int  # SS_OP_UC_PREDICT: the steps answered, 0 .. uc_span - 1
     var uc_x: Int  # structural model: its regressors, (B, uc_rows, kx) (0: none)
     var uc_rows: Int  # their rows a series: the steps the operation reads
+    # a nonlinear filter's own programs (SS_TM_USER): the plans of the transition and of the observation (usermodel/words.mojo),
+    # their float32 words, and the words one filter's evaluations of them need (`ss_user_words`). 0: the built-in models
+    var um_t: Int
+    var um_t_count: Int
+    var um_o: Int
+    var um_o_count: Int
+    var um_words: Int
 
     def __init__(out self):
         self.op = 0
@@ -330,6 +340,11 @@ struct KalmanRequest(Copyable, Movable):
         self.uc_span = 0
         self.uc_x = 0
         self.uc_rows = 0
+        self.um_t = 0
+        self.um_t_count = 0
+        self.um_o = 0
+        self.um_o_count = 0
+        self.um_words = 0
 
     def uc_word(self, word: Int) -> Int:
         """Word `word` (UCS_*) of the structural model, 0 for a request without one. Read by the launch and the host
@@ -365,7 +380,13 @@ comptime SS_X_SCOV = 2
 comptime SS_X_GAIN = 4
 comptime SS_X_PRED = 8
 
-comptime SS_REQUEST_WORDS = 59
+comptime SS_REQUEST_WORDS = 64
+
+
+def ss_user_words(slots: Int) -> Int:
+    """The float32 words one filter's evaluations of its programs need, `slots` the most scratch words of the two: the values,
+    a direction's tangents, and a column of a Jacobian."""
+    return 2 * slots + SS_MAX_DIM
 
 
 def f32_bits(v: Float32) -> Int:
@@ -385,7 +406,7 @@ def ss_request_words(r: KalmanRequest) -> List[Int64]:
         r.im0_per, r.out_mean, r.out_cov, r.out_ll, r.out_status, r.tmodel, r.omodel, r.sqrt_form, r.p_dt,
         r.p_sx, r.p_sy, r.p_alpha, r.p_beta, r.p_kappa, r.uc_spec, r.uc_spec_count, r.uc_maxiter, r.out_extra,
         r.out_pred, r.out_llt, r.out_innov, r.out_scov, r.out_gain, r.out_pmean, r.out_pcov, r.out_sdist,
-        r.uc_method, r.uc_from, r.uc_span, r.uc_x, r.uc_rows,
+        r.uc_method, r.uc_from, r.uc_span, r.uc_x, r.uc_rows, r.um_t, r.um_t_count, r.um_o, r.um_o_count, r.um_words,
     ]
     for i in range(len(vals)):  # driver-loop: over the request's fields
         w.append(Int64(vals[i]))
@@ -458,6 +479,11 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
     r.uc_span = Int(p[unsafe_offset=56])
     r.uc_x = Int(p[unsafe_offset=57])
     r.uc_rows = Int(p[unsafe_offset=58])
+    r.um_t = Int(p[unsafe_offset=59])
+    r.um_t_count = Int(p[unsafe_offset=60])
+    r.um_o = Int(p[unsafe_offset=61])
+    r.um_o_count = Int(p[unsafe_offset=62])
+    r.um_words = Int(p[unsafe_offset=63])
     if r.nb != 4 and r.nb != 8 and r.nb != 16:
         raise Error("RuntimeError: state-space request: dimension bucket " + String(r.nb))
     return r^

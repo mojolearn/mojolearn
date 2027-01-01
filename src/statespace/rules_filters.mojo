@@ -15,7 +15,8 @@ state. x a row, P the covariance, Q and R the noises:
 
 f and h are the built-in models (constant_velocity, constant_turn; position, range_bearing), and a bearing's difference is wrapped, which
 moves it by whole turns, held constant. The square-root forms answer the same numbers and have the same derivative.
-REFUSED, in words: a missing observation (NaN), matrices that change with time, more than 128 steps or a state of more than 12 numbers.
+REFUSED, in words: a missing observation (NaN), matrices that change with time, more than 128 steps or a state of more than 12 numbers,
+and a filter of the caller's own programs (statespace.ensemble_kalman_filter takes the same programs and has the gradient).
 
 CARE: once per node, output and set of shapes; the loop is over the steps, each of which starts from the one before it. State: none.
 Unsafe memory operations: none."""
@@ -118,7 +119,7 @@ def _model_of(call: RuleCall, mut s: RuleStatement, m: Int) raises -> FilterMode
         made.turns = call.text("transition_model", String("constant_velocity")) == "constant_turn"
         made.bears = call.text("observation_model", String("position")) == "range_bearing"
         k = 5 if made.turns else 4
-        if m != 2:
+        if m != 2 or call.text("transition_functions", String("")).byte_length() > 0:  # (the caller's own models: refused)
             return made^
         made.step = s.constant(call.real("dt", 1.0))
         var at = call.at("sensor_position")
@@ -148,7 +149,7 @@ def _model_of(call: RuleCall, mut s: RuleStatement, m: Int) raises -> FilterMode
     if made.q < 0 or made.r < 0:
         return made^
     if kind == _UNSCENTED:
-        var alpha = call.real("alpha", 0.001)
+        var alpha = call.real("alpha", 1.0)  # (the class's own default)
         var whole = alpha * alpha * (Float64(k) + call.real("kappa", 0.0))  # n + lambda
         if not whole > 0.0:
             return made^

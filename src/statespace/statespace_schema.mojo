@@ -11,9 +11,15 @@
   `uc_period_bounds_hook`   cycle_period_bounds, (shortest, longest): word UC_WORD_BOUNDS 1, then the two (a longest of
                             infinity as 0)
 
+and of the extended and the unscented filter:
+
+  `ss_program_hook`         transition_functions and observation_functions, each the path of a saved program: its pack word the
+                            path's byte count (0: None), the bytes after the words written so far, eight a word
+
 A list of dicts arrives as a nested value (core/member_param_tree.mojo's layout, whose node kinds are written as numbers here:
 that module imports the reader that calls this one). Python-free; once per fit stage, over a handful of values.
 """
+from core.cluster_member_words import member_words_append_text
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -149,6 +155,24 @@ def uc_freq_noise_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
             bits |= 1 << i
     schema_word_put(words, UC_WORD_FREQ_NOISE, Float64(len(on)))
     schema_word_put(words, UC_WORD_FREQ_BITS, Float64(bits))
+
+
+def ss_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                    validate: Bool) raises:
+    """transition_functions or observation_functions (module note)."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    while len(words) < e.words:  # small-loop(the class's words, once per pack: a path's bytes follow them)
+        words.append(0.0)
+    words[p.index] = 0.0
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    if value.kind != SCHEMA_VALUE_TEXT or value.text.byte_length() == 0:
+        _ = schema_hook_refuse(validate, "TypeError: " + e.name + ": " + p.name + " must be None or the path of a saved "
+            + "mojolearn.ops Program (a Python function is never called: capture it and save the program)")
+        return
+    words[p.index] = Float64(value.text.byte_length())
+    member_words_append_text(words, value.text)
 
 
 def uc_period_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

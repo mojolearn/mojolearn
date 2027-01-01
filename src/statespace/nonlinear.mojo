@@ -17,6 +17,10 @@ z_t = h(x_t) + v_t, w ~ N(0, Q), v ~ N(0, R), the state at step 0 BEFORE observa
       the cutoff, so omega = 0 is the constant-velocity limit, exactly. (audit-p3-n-seqss: the cutoff was 1e-3 with two
       terms: just above it the closed forms' cancellation, dt cos u - a ~ dt u^2 / 3 out of words ~ dt, gave da/domega
       about 20% relative error in float32 and a jump at the cutoff; at 0.25 that cancellation costs ~3e-6.)
+  THE CALLER'S OWN (SS_TM_USER, SS_OM_USER; lane S3): f and h are saved programs of the state, lowered to plans the evaluator
+      runs inside the unit (usermodel/eval.mojo `um_outputs`, as the particle filter's: seqmc/pf.mojo); the extended filter's
+      Jacobians are the evaluator's forward sweeps, a column each (`um_jacobian_column`). `UM` chooses them at compile time, so
+      a built-in model's kernel holds none of it. Any n and m up to 16; no angle is wrapped.
   observation "position" (SS_OM_POS): (px, py).
   observation "range_bearing" (SS_OM_RB): (r, theta) from the sensor (sx, sy): r = |(px - sx, py - sy)|,
       theta = atan2(py - sy, px - sx) (statespace/arith.mojo `s_atan2`). PINNED DECISIONS: every bearing
@@ -55,6 +59,8 @@ from statespace.kalman import (
     wmat, wvec, per, obs_missing, kf_update_v, kept_or_slot, ll_term, sqrt_predict, sqrt_update, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D,
     W_E, W_G, W_T, V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2, x_pred_put, x_update_put, gain_t_from_sqrt,
 )
+from usermodel.eval import um_header, um_jacobian_column, um_outputs
+from usermodel.words import UH_SLOTS
 
 #: the square-root forms' compound matrix (slots 14 .. 16) and the unscented reflector (slot 17)
 comptime W_TRIA = 14
@@ -219,6 +225,18 @@ def _innovation(omodel: Int, z: SP, zh: SP, m: Int, v: SP):
         v[unsafe_offset=1] = wrap_angle(v[unsafe_offset=1])
 
 
+@always_inline
+def user_jacobian(plan: SP, scr: SP, x: SP, n: Int, m: Int, y: SP, j: SP):
+    """y = the program's m values at x, and j (m x n) its Jacobian there. `scr`: request.mojo `ss_user_words`."""
+    um_outputs(plan, scr, x, y)
+    var slots = um_header(plan, UH_SLOTS)
+    var column = scr.unsafe_offset(2 * slots)
+    for c in range(n):  # small-loop(the state's numbers)
+        um_jacobian_column(plan, scr, scr.unsafe_offset(slots), c, column)
+        for i in range(m):  # small-loop(the program's values)
+            j[unsafe_offset=i * n + c] = column[unsafe_offset=i]
+
+
 # ---------------------------------------------------------------- unscented pieces
 
 
@@ -283,55 +301,57 @@ def _weighted_cov[WT: Int](npts: Int, wc: SP, d: SP, width: Int, e: SP, add: SP,
 # ---------------------------------------------------------------- the filter
 
 @always_inline
-def nl_filter_one[W: Int](
+def nl_filter_one[W: Int, UM: Bool](
     b: Int, nt: Int, n: Int, m: Int, nb: Int, kind: Int, tmodel: Int, omodel: Int, sqrt_form: Int,
     p_dt: Int, p_sx: Int, p_sy: Int, p_alpha: Int, p_beta: Int, p_kappa: Int,
     x: SP, q: SP, q_per: Int, r: SP, r_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
-    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP,
+    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, ut: SP, uo: SP, us: SP,
 ) -> Int32:
     """Filter b over its nt steps (module docstring): filtered means (B, T, n) and covariances (B, T, n, n) when
     kept, the log-likelihood terms (B, T). With xmask (statespace/request.mojo SS_X_*; the means and covariances
     kept) the asked intermediate results too, time first (statespace/kalman.mojo, THE INTERMEDIATE RESULTS; the gain
-    is the filtered one, P_p H' S^{-1}). Returns the status word.
+    is the filtered one, P_p H' S^{-1}). Returns the status word. UM: the caller's own models, their plans at ut and uo
+    and this filter's words for them at us (read by that instance alone).
     The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal;
     kalman.mojo `kept_or_slot`)."""
     if xmask != 0 and keep_mean != 0 and keep_cov != 0:
-        return _nl_filter_body[W, True, True, True](
+        return _nl_filter_body[W, True, True, True, UM](
             b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
             q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
-            xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+            xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
     if keep_mean != 0:
         if keep_cov != 0:
-            return _nl_filter_body[W, True, True, False](
+            return _nl_filter_body[W, True, True, False, UM](
                 b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
                 q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
-                0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
-        return _nl_filter_body[W, True, False, False](
+                0, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
+        return _nl_filter_body[W, True, False, False, UM](
             b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
             q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
-            0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
     if keep_cov != 0:
-        return _nl_filter_body[W, False, True, False](
+        return _nl_filter_body[W, False, True, False, UM](
             b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
             q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
-            0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
-    return _nl_filter_body[W, False, False, False](
+            0, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
+    return _nl_filter_body[W, False, False, False, UM](
         b, nt, n, m, nb, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha, p_beta, p_kappa, x, q,
         q_per, r, r_per, x0, x0_per, p0, p0_per, mean, keep_mean, cov, keep_cov, llt, ws,
-        0, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+        0, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
 
 
 @always_inline
-def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
+def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool, UM: Bool](
     b: Int, nt: Int, n: Int, m: Int, nb: Int, kind: Int, tmodel: Int, omodel: Int, sqrt_form: Int,
     p_dt: Int, p_sx: Int, p_sy: Int, p_alpha: Int, p_beta: Int, p_kappa: Int,
     x: SP, q: SP, q_per: Int, r: SP, r_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, llt: SP, ws: SP,
-    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP,
+    xmask: Int, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, ut: SP, uo: SP, us: SP,
 ) -> Int32:
     """`nl_filter_one`'s one body; KM / KC are its keep flags (keep_mean / keep_cov != 0), KX the intermediate
-    results (xmask != 0: KM and KC hold; their scratch is slot W_PF, which the kept covariances leave free)."""
+    results (xmask != 0: KM and KC hold; their scratch is slot W_PF, which the kept covariances leave free), UM the
+    caller's own models."""
     comptime WT = 4 * W
     var dt = bits_f32(p_dt)
     var sx = bits_f32(p_sx)
@@ -412,8 +432,11 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
             var xprev = xbase.unsafe_offset((t - 1) * xs)
             var pprev = cbase.unsafe_offset((t - 1) * cs)
             if kind == SS_KIND_EKF:
-                nl_fjac(tmodel, dt, xprev, n, fj, cf)
-                nl_f(tmodel, dt, xprev, xp, cf)
+                comptime if UM:
+                    user_jacobian(ut, us, xprev, n, n, xp, fj)
+                else:
+                    nl_fjac(tmodel, dt, xprev, n, fj, cf)
+                    nl_f(tmodel, dt, xprev, xp, cf)
                 if sqrt_on:
                     # the linear filter's square-root time update with F the Jacobian (kalman.mojo `sqrt_predict`)
                     sqrt_predict[W](n, fj, sf, sq, at, refl_u, sp)
@@ -429,7 +452,10 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
                         return ss_status(SS_ST_P_NOT_PD, t)
                     _sigma(n, xprev, tmp, gamma, sigx)
                 for s in range(npts):
-                    nl_f(tmodel, dt, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * n), cf)
+                    comptime if UM:
+                        um_outputs(ut, us, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * n))
+                    else:
+                        nl_f(tmodel, dt, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * n), cf)
                 _weighted_mean[WT](npts, wm, sigy, n, xp)
                 for s in range(npts):
                     for j in range(n):
@@ -474,9 +500,12 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
                 x_update_put[W, False](b, t, nt, n, m, True, xmask, v, lz, kt, fj, x_innov, x_scov, x_gain, 1, wmat(ws, nb, W_PF))
             continue
         if kind == SS_KIND_EKF:
-            if not nl_hjac(omodel, sx, sy, xp, n, hj):
-                return ss_status(SS_ST_RANGE_ZERO, t)
-            _ = nl_h(omodel, sx, sy, xp, zh)
+            comptime if UM:
+                user_jacobian(uo, us, xp, n, m, zh, hj)
+            else:
+                if not nl_hjac(omodel, sx, sy, xp, n, hj):
+                    return ss_status(SS_ST_RANGE_ZERO, t)
+                _ = nl_h(omodel, sx, sy, xp, zh)
             _innovation(omodel, z, zh, m, v)
             if sqrt_on:
                 # the linear filter's square-root update with H the Jacobian (kalman.mojo `sqrt_update`)
@@ -508,8 +537,11 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool, KX: Bool](
                 return ss_status(SS_ST_P_NOT_PD, t)
             _sigma(n, xp, tmp, gamma, sigx)
         for s in range(npts):
-            if not nl_h(omodel, sx, sy, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * m)):
-                return ss_status(SS_ST_RANGE_ZERO, t)
+            comptime if UM:
+                um_outputs(uo, us, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * m))
+            else:
+                if not nl_h(omodel, sx, sy, sigx.unsafe_offset(s * n), sigy.unsafe_offset(s * m)):
+                    return ss_status(SS_ST_RANGE_ZERO, t)
         _weighted_mean[WT](npts, wm, sigy, m, zh)
         if omodel == SS_OM_RB:
             zh[unsafe_offset=1] = _bearing_mean[WT](npts, wm, sigy, m, sige)

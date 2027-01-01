@@ -30,6 +30,7 @@ from statespace.arith import SP, IP
 from statespace.request import (
     KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_KIND_LINEAR,
     SS_OP_UC_PREDICT, SS_OP_UC_COV, SS_UCM_NM, ss_ws_words, ss_local_words, ss_arena_words, ss_status_raise, SS_X_PRED, UCS_KX, UCS_NQ,
+    SS_TM_USER,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
@@ -110,15 +111,16 @@ def ss_info_kernel[W: Int](
     _ = lw^
 
 
-def ss_nonlinear_kernel[W: Int](
+def ss_nonlinear_kernel[W: Int, UM: Bool](
     nf: Int32, nt: Int32, n: Int32, m: Int32, keep: Int32, kind: Int32, tmodel: Int32, omodel: Int32,
     sqrt_form: Int32, p_dt: Int32, p_sx: Int32, p_sy: Int32, p_alpha: Int32, p_beta: Int32, p_kappa: Int32,
     x: SP, q: SP, q_per: Int32, r: SP, r_per: Int32, x0: SP, x0_per: Int32, p0: SP, p0_per: Int32,
     mean: SP, cov: SP, llt: SP, st: IP, arena: SP,
-    xmask: Int32, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP,
+    xmask: Int32, x_innov: SP, x_scov: SP, x_gain: SP, x_pmean: SP, x_pcov: SP, ut: SP, uo: SP, us: SP, us_words: Int32,
 ):
     """The extended or unscented filter b = this thread (statespace/nonlinear.mojo `nl_filter_one`). The float
-    parameters travel as their bits (statespace/request.mojo `f32_bits`, `_i32` / `_bits` below)."""
+    parameters travel as their bits (statespace/request.mojo `f32_bits`, `_i32` / `_bits` below). UM: the caller's own models,
+    their plans at ut and uo, us_words words a filter for them at us."""
     var b = _tid()
     if b >= Int(nf):
         return
@@ -126,11 +128,11 @@ def ss_nonlinear_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[unsafe_offset=b] = nl_filter_one[W](
+    st[unsafe_offset=b] = nl_filter_one[W, UM](
         b, Int(nt), Int(n), Int(m), W, Int(kind), Int(tmodel), Int(omodel), Int(sqrt_form),
         _bits(p_dt), _bits(p_sx), _bits(p_sy), _bits(p_alpha), _bits(p_beta), _bits(p_kappa), x, q, Int(q_per),
         r, Int(r_per), x0, Int(x0_per), p0, Int(p0_per), mean, Int(keep), cov, Int(keep), llt, ws,
-        Int(xmask), x_innov, x_scov, x_gain, x_pmean, x_pcov,
+        Int(xmask), x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us.unsafe_offset(b * Int(us_words)),
     )
     _ = lw^
 
@@ -457,14 +459,33 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
             p_xk, p_xpm, p_xpc,
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
-    else:
-        ctx.enqueue_function[ss_nonlinear_kernel[W]](
+    elif r.tmodel == SS_TM_USER:
+        # the caller's own models: their plans go up, and every filter has words for its evaluations in device memory. They live
+        # to the end of this branch's own wait, which no other call makes
+        var d_ut = _up(ctx, r.um_t, r.um_t_count)
+        var d_uo = _up(ctx, r.um_o, r.um_o_count)
+        var d_us = ctx.enqueue_create_buffer[DType.float32](max(1, nf * r.um_words))
+        ctx.enqueue_function[ss_nonlinear_kernel[W, True]](
             Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(r.kind), Int32(r.tmodel),
             Int32(r.omodel), Int32(r.sqrt_form), _i32(r.p_dt), _i32(r.p_sx), _i32(r.p_sy), _i32(r.p_alpha),
             _i32(r.p_beta), _i32(r.p_kappa), p_x, p_q, Int32(r.q_per), p_r, Int32(r.r_per), p_x0, Int32(r.x0_per), p_p0,
             Int32(r.p0_per), p_mean, p_cov, p_lt, p_st, p_arena,
             Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
-            p_xpc,
+            p_xpc, d_ut.unsafe_ptr(), d_uo.unsafe_ptr(), d_us.unsafe_ptr(), Int32(r.um_words),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+        ctx.synchronize()
+        _ = d_ut^
+        _ = d_uo^
+        _ = d_us^
+    else:
+        ctx.enqueue_function[ss_nonlinear_kernel[W, False]](
+            Int32(nf), Int32(nt), Int32(n), Int32(m), Int32(keep), Int32(r.kind), Int32(r.tmodel),
+            Int32(r.omodel), Int32(r.sqrt_form), _i32(r.p_dt), _i32(r.p_sx), _i32(r.p_sy), _i32(r.p_alpha),
+            _i32(r.p_beta), _i32(r.p_kappa), p_x, p_q, Int32(r.q_per), p_r, Int32(r.r_per), p_x0, Int32(r.x0_per), p_p0,
+            Int32(r.p0_per), p_mean, p_cov, p_lt, p_st, p_arena,
+            Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
+            p_xpc, spare, spare, spare, Int32(0),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     if r.op == SS_OP_LOGLIK:
