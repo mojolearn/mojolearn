@@ -20,6 +20,7 @@ from core.tails64 import nan64
 from decomposition.eig_general_cells import GE_EPS
 from decomposition.planar_kit import KitPair, MxIntPtr, StackOut, mx_adjoint, mx_cols
 from decomposition.tri_wave_run import Planar
+from dmd.steps import dm_words as cx_words  # (a small matrix's words home: the one body)
 from gemm.linalg_fn_entry import linalg_fn_count, linalg_fn_field
 from interpolative.decompose import ip_svd
 from x_decomp.cells import OP_COPYB, OP_SQ, OP_SQRT
@@ -31,25 +32,6 @@ def cx_refused(who: String, text: String) -> Error:
 
 
 # ---------------------------------------------------------------- small words
-
-
-def cx_matrix(mut kit: LinKit, words: List[Float32], rows: Int, cols: Int) raises -> Int:
-    """Host words, a few a column, as a matrix of the kit."""
-    var m = kit.zeros(rows, cols)
-    var p = kit.ptr(m)
-    for i in range(rows * cols):  # small-loop(a few numbers a column)
-        p[unsafe_offset=i] = words[i]
-    return m
-
-
-def cx_words(mut kit: LinKit, m: Int) raises -> List[Float32]:
-    """The words of a matrix of a few numbers a column, home; the matrix stays where it lies."""
-    var view = kit.reshape(m, kit.r(m), kit.c(m))
-    var p = kit.ptr(view)
-    var words = List[Float32](capacity=kit.n(m))
-    for i in range(kit.n(m)):  # small-loop(a few numbers a column)
-        words.append(p[unsafe_offset=i])
-    return words^
 
 
 def cx_ones(mut kit: LinKit, rows: Int, cols: Int) raises -> Int:

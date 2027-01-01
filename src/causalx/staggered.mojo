@@ -20,9 +20,11 @@ over units. State: none. Unsafe memory operations: none."""
 from causalx.groups import cx_counts, cx_groups
 from causalx.iv import cx_pvalues
 from causalx.panel import cx_indicators
-from causalx.steps import cx_errors, cx_field, cx_matrix, cx_numbers, cx_ones, cx_product, cx_refused, cx_words
+from causalx.steps import cx_errors, cx_field, cx_numbers, cx_ones, cx_product, cx_refused
+from checks.numerics import pinned_mul_f64
 from decomposition.planar_kit import MxIntPtr, mx_rows
 from decomposition.tri_wave_run import Planar
+from dmd.steps import dm_matrix as cx_matrix, dm_words as cx_words
 from x_decomp.linalg_ops_kit_run import (
     F32_INDEX_MAX, LinKit, OP_ABS, OP_ADD, OP_DIV, OP_LE, OP_MUL, OP_SCALE, OP_SELECT, OP_SUB,
 )
@@ -124,7 +126,7 @@ def _averages(mut kit: LinKit, att: List[Float32], influence_of: Int, member: In
             var cell = picks[j][i]
             var weight = shares[cells.cohort[cell]] / total
             by[cell * q + j] = Float32(weight)
-            mean += weight * Float64(att[cell])
+            mean += pinned_mul_f64(weight, Float64(att[cell]))  # (rounded by itself on every host)
         for i in range(len(picks[j])):  # small-loop(its cells)
             var cell = picks[j][i]
             move[cell * q + j] = Float32((Float64(att[cell]) - mean) / total)

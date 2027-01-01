@@ -22,11 +22,12 @@ from core.tails64 import chi2_sf, nan64
 from causalx.groups import CxGroups, cx_back_to_rows, cx_counts, cx_groups, cx_sums
 from causalx.iv import IV_CLUSTERED, IV_UNADJUSTED, cx_f_sf, cx_pvalues
 from causalx.steps import (
-    cx_basis, cx_errors, cx_field, cx_matrix, cx_number, cx_numbers, cx_ones, cx_outside, cx_product, cx_ratio, cx_refused, cx_solved,
-    cx_spread, cx_squares, cx_whole, cx_wholes, cx_words,
+    cx_basis, cx_errors, cx_field, cx_number, cx_numbers, cx_ones, cx_outside, cx_product, cx_ratio, cx_refused, cx_solved, cx_spread,
+    cx_squares, cx_whole, cx_wholes,
 )
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_rows
 from decomposition.tri_wave_run import Planar
+from dmd.steps import dm_matrix as cx_matrix, dm_words as cx_words
 from x_decomp.cells import OP_SQRT
 from x_decomp.linalg_ops_kit_run import (
     F32_INDEX_MAX, LinKit, OP_ABS, OP_ADD, OP_ADDS, OP_DIV, OP_MUL, OP_SCALE, OP_SELECT, OP_SUB,
