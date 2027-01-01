@@ -1,0 +1,31 @@
+{
+  "source": "lane w1361 (2026-12-31): judged answers of core/schema/functions/tsml.json, the examples of its docstrings, each worked by hand (its fixture). The settings, the fits, the gradients and the residency are judged by verify_lanes.d/tsml_w1361.json.",
+  "cases": [
+    {"function": "tsml.dtw", "fixture": "by hand: the 2 stands still for the second 2", "values": [], "arrays": [{"key": "s1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "s2", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 2.0, 2.0, 3.0]}],
+     "expect": [{"name": "distance", "values": [0.0], "tolerance": 0}], "refusal": null},
+    {"function": "tsml.cdist_dtw", "fixture": "by hand: itself; and 1, 2, 3 against 2, 3, 4 pays 1 at each end", "values": [], "arrays": [{"key": "dataset1", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "dataset2", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 2.0, 3.0, 2.0, 3.0, 4.0]}],
+     "expect": [{"name": "distances", "values": [0.0, 1.4142135], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 2]}], "refusal": null},
+    {"function": "tsml.lb_envelope", "fixture": "by definition: the least and the greatest of a time and its two neighbours", "values": [{"key": "radius", "kind": "int", "integer": 1}], "arrays": [{"key": "ts", "dtype": "F32", "rows": 5, "cols": 0, "data": [1.0, 2.0, 3.0, 2.0, 1.0]}],
+     "expect": [{"name": "envelope_down", "values": [1.0, 1.0, 2.0, 1.0, 1.0], "tolerance": 0, "dtype": "F32", "shape": [5]}, {"name": "envelope_up", "values": [2.0, 3.0, 3.0, 3.0, 2.0], "tolerance": 0, "dtype": "F32", "shape": [5]}], "refusal": null},
+    {"function": "tsml.lb_keogh", "fixture": "by hand: 5 is 2 above the envelope's 3", "values": [{"key": "radius", "kind": "int", "integer": 1}], "arrays": [{"key": "ts_query", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 5.0]}, {"key": "ts_candidate", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
+     "expect": [{"name": "distance", "values": [2.0], "tolerance": 0}], "refusal": null},
+    {"function": "tsml.soft_dtw", "fixture": "by hand: there is one alignment, of cost 9", "values": [], "arrays": [{"key": "ts1", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "ts2", "dtype": "F32", "rows": 1, "cols": 0, "data": [3.0]}],
+     "expect": [{"name": "distance", "values": [9.0], "tolerance": 1e-6}], "refusal": null},
+    {"function": "tsml.cdist_soft_dtw", "fixture": "by hand: one alignment a pair, of costs 9 and 1", "values": [], "arrays": [{"key": "dataset1", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "dataset2", "dtype": "F32", "rows": 2, "cols": 1, "data": [3.0, 1.0]}],
+     "expect": [{"name": "distances", "values": [9.0, 1.0], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 2]}], "refusal": null},
+    {"function": "tsml.cdist_vjp", "fixture": "by hand: the slopes of (x - y)^2 at 0 and 3", "values": [{"key": "metric", "kind": "str", "text": "softdtw"}], "arrays": [{"key": "dataset1", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "dataset2", "dtype": "F32", "rows": 1, "cols": 1, "data": [3.0]}, {"key": "grad", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
+     "expect": [{"name": "grad1", "values": [-6.0], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}, {"name": "grad2", "values": [6.0], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}], "refusal": null},
+    {"function": "tsml.euclidean_barycenter", "fixture": "by hand: the means of the columns", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 6.0]}],
+     "expect": [{"name": "barycenter", "values": [2.0, 4.0], "tolerance": 0, "dtype": "F32", "shape": [2, 1]}], "refusal": null},
+    {"function": "tsml.softdtw_barycenter", "fixture": "by hand: one time, the mean of 1 and 3", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 3.0]}],
+     "expect": [{"name": "barycenter", "values": [2.0], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}], "refusal": null},
+    {"function": "tsml.time_series_scaler_min_max", "fixture": "by hand: (x - 1) / 4", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 5.0]}],
+     "expect": [{"name": "X_scaled", "values": [0.0, 0.25, 1.0], "tolerance": 0}], "refusal": null},
+    {"function": "tsml.time_series_resampler", "fixture": "by hand: the lines read at 0, 1/2, 1, 3/2 and 2", "values": [{"key": "sz", "kind": "int", "integer": 5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 2.0, 6.0]}],
+     "expect": [{"name": "X_resampled", "values": [0.0, 1.0, 2.0, 4.0, 6.0], "tolerance": 0, "dtype": "F32", "shape": [1, 5, 1]}], "refusal": null},
+    {"function": "tsml.shapelet_transform", "fixture": "by hand: the window 1, 5 is (0 + 1) / 2 from 1, 4", "values": [], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.0, 1.0, 5.0, 0.0]}, {"key": "shapelets", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 4.0]}],
+     "expect": [{"name": "distances", "values": [0.5], "tolerance": 0, "dtype": "F32", "shape": [1, 1]}, {"name": "locations", "values": [1], "tolerance": 0, "dtype": "I32", "shape": [1, 1]}], "refusal": null},
+    {"function": "tsml.discords", "fixture": "by hand: the 5 takes out its neighbours within one place, and the 3 is left", "values": [{"key": "m", "kind": "int", "integer": 3}, {"key": "k", "kind": "int", "integer": 2}], "arrays": [{"key": "P", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 5.0, 2.0, 3.0]}],
+     "expect": [{"name": "distances", "values": [5.0, 3.0], "tolerance": 0, "dtype": "F32", "shape": [2]}, {"name": "indices", "values": [1, 3], "tolerance": 0, "dtype": "I32", "shape": [2]}], "refusal": null}
+  ]
+}

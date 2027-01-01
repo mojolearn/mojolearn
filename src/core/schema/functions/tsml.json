@@ -327,7 +327,7 @@
     },
     {
       "name": "kneighbors_time_series_kneighbors",
-      "doc": "The nearest fitted series of each series, what KNeighborsTimeSeriesClassifier's kneighbors(X) answers: distances and indices, (n, n_neighbors), nearest first, the first of equal ones first; float32 and int32. Example: of the fitted series [0., 0.] and [3., 4.], the series [0., 0.] has the distances [0, 5] by 'euclidean' and the indices [0, 1].",
+      "doc": "The nearest fitted series of each series, what KNeighborsTimeSeriesClassifier's kneighbors(X) answers: distances and indices, (n, n_neighbors), nearest first, the first of equal ones first; float32 and int32. In a recording mojolearn.ops Session distances carries gradients in both sets. Example: of the fitted series [0., 0.] and [3., 4.], the series [0., 0.] has the distances [0, 5] by 'euclidean' and the indices [0, 1].",
       "signature": ["X", "X_fit_", "*", "n_neighbors", "metric", "metric_params", "n_jobs", "verbose", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 10}, "fixed": [{"int": 120, "value": 2}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "X_fit_", "doc": "The fitted series."}],
@@ -517,7 +517,7 @@
     },
     {
       "name": "motifs",
-      "doc": "The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.",
+      "doc": "The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. In a recording mojolearn.ops Session motif_distances carries gradients in T where every motif has as many matches. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.",
       "signature": ["T", "P", "min_neighbors", "max_distance", "cutoff", "max_matches", "max_motifs", "*", "device"],
       "entry": {"operation": 22},
       "arrays": [{"like": "first", "name": "T", "doc": "The series, (times,)."}, {"like": "second", "name": "P", "doc": "Its matrix profile, stump(T, m)'s P: its length says what m is."}],
@@ -533,7 +533,7 @@
     },
     {
       "name": "discords",
-      "doc": "The windows of a series that are least like any other: the greatest values of its matrix profile, each at least m / 4 times from the ones before. Returns distances, float32, and indices, int32, the greatest first, at most k. Example: discords([1., 5., 2., 3.], 3, k=2) is ([5, 3], [1, 3]).",
+      "doc": "The windows of a series that are least like any other: the greatest values of its matrix profile, each at least m / 4 times from the ones before. Returns distances, float32, and indices, int32, the greatest first, at most k. In a recording mojolearn.ops Session distances carries gradients in P. Example: discords([1., 5., 2., 3.], 3, k=2) is ([5, 3], [1, 3]).",
       "signature": ["P", "m", "k", "*", "device"],
       "entry": {"operation": 23},
       "arrays": [{"like": "first", "name": "P", "doc": "The matrix profile, stump(T, m)'s P."}],

@@ -1,0 +1,8 @@
+{
+  "title": "Find the pattern a time series repeats",
+  "keywords": ["time series", "matrix profile", "motif", "stumpy", "stump", "repeated pattern", "subsequence", "anomaly", "discord"],
+  "operations": ["tsml.stump", "tsml.motifs"],
+  "device": "any",
+  "expects": "the two places the pattern was put at, 40 and 130",
+  "languages": ["python"]
+}
