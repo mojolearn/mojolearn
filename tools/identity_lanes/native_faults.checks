@@ -3455,6 +3455,9 @@ checks/native_tests/device_room_batches_device.mojo	conformal/sabotage/w1383_bat
 # w1426-queue-previous-targets (GPU): glm/impl/gram_members.mojo's queue gives a fold group after its first the rows and
 # targets of the group before it. device_room_batches_device FAILS ("case 16": byte ... in one batch and ... in several)
 checks/native_tests/device_room_batches_device.mojo	glm/sabotage/w1426_queue_previous_targets.patch
+# w1437-stack-panel-halved: x_decomp/lu_stack.mojo takes a 'pos' stack's sums off in panels of 16 columns, its matrices alone in
+# panels of 32. linalg_stack_words FAILS (cases 3 and 4: "matrix 0, byte ... in the stack, ... alone")
+checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_stack_panel_halved.patch
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")
 checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch

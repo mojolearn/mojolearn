@@ -1,7 +1,7 @@
 diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 --- a/x_decomp/lu_stack.mojo
 +++ b/x_decomp/lu_stack.mojo
-@@ -643,7 +643,7 @@
+@@ -826,7 +826,7 @@
                                                grid_dim=s.items * s.nrhs, block_dim=LUS_BLOCK)
          var rows = n - hi if forward else lo
          var owed = s.items * rows * s.nrhs

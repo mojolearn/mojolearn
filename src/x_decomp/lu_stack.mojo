@@ -1,13 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A STACK OF SYSTEMS SOLVED AT ONCE (linalg.solve and linalg.inv of many matrices, an `identical` build): every matrix of the
+"""A STACK OF SYSTEMS SOLVED AT ONCE (linalg.solve and linalg.inv of many matrices): every matrix of the
 stack factored, every right-hand side solved and every matrix's condition estimated in one run of launches with one wait,
-where the sequence of one matrix (x_decomp/lu_told.mojo) makes its launches and up to a dozen waits a matrix.
+where the sequence of one matrix (x_decomp/lu_told.mojo, x_decomp/chol_told.mojo) makes its launches and up to a dozen waits a
+matrix.
 
 ONE BODY: the factor is x_decomp/lu_rect.mojo's over the stack (the square factorization's own cells, x_decomp/cells.mojo, in
 the same order for every word); a solve is the chain of `trs_tri_cols` (each finished row applied to the rows it feeds); the
 estimate is lu_told's (Hager's steps as Higham takes them), its decisions made by each matrix for itself from the words
 `lus_first_unit` .. `lus_last_unit` keep. So x and the number a warning says are those of the matrices solved one by one.
+(Of an answer that is NaN both columns pin the word, `lu_result_word`.)
+
+SYMMETRIC POSITIVE DEFINITE MATRICES (assume_a='pos'): the Cholesky factor, cell by cell in the blocked factorization's own order
+(`pos_cell`: cholesky/host/chol_oracle.mojo and cholesky/checks/potrf.mojo), and the substitution of cholesky/host/trsm_host.mojo,
+whose back half sums the solved rows ASCENDING. That order makes a right-hand side one chain of n^2 dependent steps, so a solve is
+one thread a right-hand side, and a matrix's whole estimate one thread, ended as soon as its steps end.
+
+A `fast` GPU BUILD takes the same run, and one refinement step of a system that is not turned, as its one-matrix sequence does
+(x_decomp/lu_stack_fast.mojo).
 
   the matrices      a matrix that several systems share (numpy's broadcast) is factored and measured once
   THE HOST COLUMN   one task a matrix for its factor and estimate, then one a slice of a system's right-hand sides
@@ -18,24 +28,32 @@ WHEN (`lus_takes`): more than one system, of an order up to LUS_MAX_ORDER. The f
 whole trailing square, 12 bytes moved a cell; the factor of one matrix applies 32 steps at a time from threadgroup memory. At
 order 512 a step of one matrix moves 3 MB, a few microseconds of a GPU's memory and about what a launch itself costs: up to
 there the launches decide, and a stack shares them; above it the words moved do, and each matrix takes the tiled factor.
+A COST ARGUMENT AND NOTHING ELSE: the two costs cross slowly (a step's words grow as n^2, its launches not at all), so orders on
+either side of the limit cost about the same by both routes, and no word of an answer depends on which one ran.
+
+WHEN, 'pos' (`lus_takes_pos`): the serial chains are n^2 steps long and run side by side, about a dozen of them for a matrix, where
+the one-matrix sequence pays its dozen waits again for every matrix. So the stack is taken while n^2 is at most LUS_POS_STEPS for
+each system: two systems of order 32, eight of order 64, 128 of order 256. Cost again: the words are the same by both routes.
 
 A GROUP of the stack takes at most LUS_WORDS words of its own on the device. No state: a second binary compiling this file
 holds nothing. The context is the linear algebra's (core/session_queue.mojo XDECOMP_CTX_SLOT)."""
 from std.math import inf
 from std.memory import bitcast, stack_allocation
+from std.sys.defines import get_defined_int
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add, identical_sqrt
+from cholesky.trsm_cell import trsm_div, trsm_pivot, trsm_term
 from core.device_lent import answer_land, answer_words, lent_words
 from core.host_parallel import host_parallelize
 from core.launch_words import launch_tid
 from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
-from core.pinned_scalar import pk_a as add
+from core.pinned_scalar import pk_a as add, pk_s as sub
 from core.session_queue import XDECOMP_CTX_SLOT
 from x_decomp.cells import (
     F32Ptr, I32Ptr, div0, lu_perm_src, lu_result_word, trs_coef, trs_divides, trs_feed_cell, trs_tri_cols, trsm_step,
@@ -45,9 +63,18 @@ from x_decomp.lu_rect import (
 )
 from x_decomp.lu_told import _STEPS, reciprocal_condition
 from x_decomp.part_cell import part_source
+from x_decomp.qfix import LU_QFIX
 
-#: the largest order a stack is solved at once for (module note, WHEN)
-comptime LUS_MAX_ORDER = 512
+#: the largest order a stack is solved at once for (module note, WHEN). THE A/B OWED: -D MOJOLEARN_LUS_MAX_ORDER=0 is the
+#: one-matrix route for every stack, 1024 the stack route past the limit
+comptime LUS_MAX_ORDER = get_defined_int["MOJOLEARN_LUS_MAX_ORDER", 512]()
+#: 'pos': the squared order a system of the stack may bring (module note, WHEN). THE A/B OWED: -D MOJOLEARN_LUS_POS_STEPS=0 is the
+#: one-matrix route
+comptime LUS_POS_STEPS = get_defined_int["MOJOLEARN_LUS_POS_STEPS", 512]()
+#: columns of a panel of the blocked Cholesky factorization, whose products a cell takes off one at a time. NUMERIC: cholesky/host/
+#: chol_oracle.mojo CHOL_HOST_NB_PINNED and cholesky/checks/potrf.mojo CHOL_NB_PINNED are the same number, and the words of a stack
+#: are those of its matrices one by one only while they are (checks/native_tests/linalg_stack_words.mojo compares them)
+comptime LUS_POS_PANEL = 32
 #: words of device memory one group of the stack takes for its factors and answers (256 MiB)
 comptime LUS_WORDS = 1 << 26
 #: rows of a diagonal block of a triangle, one thread a row. No word depends on it.
@@ -72,9 +99,14 @@ comptime _ORDER_ONE = Float32(3)
 
 def lus_takes(items: Int, n: Int) -> Bool:
     """Whether `items` systems of order n are solved at once (module note, WHEN)."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        return False  # (a fast build refines each answer and factors by its own kernels: one matrix's sequence)
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and MEMBER_ROUTE_COLUMN_HOST:
+        return False  # (the refinement step of a fast build is a GPU's)
     return items > 1 and n <= LUS_MAX_ORDER
+
+
+def lus_takes_pos(items: Int, n: Int) -> Bool:
+    """`lus_takes` of symmetric positive definite matrices (module note, WHEN)."""
+    return lus_takes(items, n) and n * n <= LUS_POS_STEPS * items
 
 
 # ---------------------------------------------------------------- the units both columns run
@@ -184,6 +216,76 @@ def lus_last_unit(v: F32Ptr, state: F32Ptr, n: Int):
         state.unsafe_store(_END, _INFINITE)
 
 
+@always_inline
+def pos_cell(a: F32Ptr, i: Int, j: Int, n: Int) -> Float32:
+    """What the columns before j leave of cell (i, j), i >= j, of a matrix whose lower triangle is factored in place: each finished
+    panel's product, summed from nought and taken off at once (the blocked factorization's trailing update, whose one leaf a panel
+    is), then the cell's own panel a step at a time."""
+    var left = ftz(a.unsafe_load(i * n + j))
+    var own = j - j % LUS_POS_PANEL
+    var lo = 0
+    while lo < own:
+        var made = Float32(0)
+        for k in range(lo, lo + LUS_POS_PANEL):
+            made = ftz(identical_mul_add(ftz(a.unsafe_load(i * n + k)), ftz(a.unsafe_load(j * n + k)), made))
+        left = sub(left, made)
+        lo += LUS_POS_PANEL
+    for k in range(own, j):
+        left = trsm_term(a.unsafe_load(i * n + k), a.unsafe_load(j * n + k), left)
+    return left
+
+
+@always_inline
+def pos_root(pivot: Float32) -> Float32:
+    """The diagonal of the factor: a pivot that is not above 0 leaves 1, and its matrix is refused by its number."""
+    return ftz(identical_sqrt(pivot)) if pivot > Float32(0) else Float32(1)
+
+
+@always_inline
+def pos_solve_unit(l: F32Ptr, root: F32Ptr, b: F32Ptr, step: Int, n: Int):
+    """One right-hand side, its words `step` apart, in place: forward, then back over the transposed factor; each row's sum ascends
+    over the solved ones in both. `root`: the factor's diagonal."""
+    for i in range(n):
+        var t = ftz(b.unsafe_load(i * step))
+        for k in range(i):
+            t = trsm_term(l.unsafe_load(i * n + k), b.unsafe_load(k * step), t)
+        b.unsafe_store(i * step, trsm_pivot(t, root.unsafe_load(i)))
+    for back in range(n):
+        var i = n - 1 - back
+        var t = ftz(b.unsafe_load(i * step))
+        for k in range(i + 1, n):
+            t = trsm_term(l.unsafe_load(k * n + i), b.unsafe_load(k * step), t)
+        b.unsafe_store(i * step, trsm_pivot(t, root.unsafe_load(i)))
+
+
+@always_inline
+def _pos_probe(l: F32Ptr, root: F32Ptr, src: F32Ptr, v: F32Ptr, n: Int):
+    for i in range(n):
+        v.unsafe_store(i, src.unsafe_load(i))
+    pos_solve_unit(l, root, v, 1, n)
+
+
+@always_inline
+def pos_estimate_unit(l: F32Ptr, root: F32Ptr, probes: F32Ptr, state: F32Ptr, room: F32Ptr, n: Int):
+    """`_estimate_host`'s steps over a Cholesky factor, whose system is its own transpose. `room`: 3 n words."""
+    var v = room
+    var signs = room.unsafe_offset(n)
+    var unit = room.unsafe_offset(2 * n)
+    _pos_probe(l, root, probes, v, n)
+    lus_first_unit(v, signs, state, n)
+    for _ in range(_STEPS):
+        if state.unsafe_load(_END) != _GOING:
+            break
+        _pos_probe(l, root, signs, v, n)
+        lus_steep_unit(v, unit, state, n)
+        if state.unsafe_load(_END) != _GOING:
+            break
+        _pos_probe(l, root, unit, v, n)
+        lus_found_unit(v, signs, state, n)
+    _pos_probe(l, root, probes.unsafe_offset(n), v, n)
+    lus_last_unit(v, state, n)
+
+
 def _condition(state: F32Ptr, n: Int, inverts: Bool) -> Float64:
     """The reciprocal condition number a matrix's words say. `inverts`: _FOUND is the made inverse's norm."""
     var inverse = Float64(state.unsafe_load(_FOUND))
@@ -225,9 +327,11 @@ struct _Group(Copyable, Movable):
     var part: Int      # PART_WHOLE or XD_PART_*
     var turned: Bool
     var inverts: Bool  # the right-hand sides are the identity
+    var pos: Bool      # the Cholesky factor of symmetric positive definite matrices
 
     def __init__(out self, n: Int, nrhs: Int, part: Int, turned: Bool, inverts: Bool, a_there: Bool, b_there: Bool,
                  x_there: Bool):
+        self.pos = False
         self.a_at = 0
         self.a_span = 0
         self.a_there = a_there
@@ -251,21 +355,26 @@ struct _Group(Copyable, Movable):
 
 def lus_solve(
     a_at: Int, a_there: Bool, b_at: Int, b_there: Bool, x_at: Int, x_there: Bool, a_of: List[Int], b_of: List[Int], n: Int,
-    nrhs: Int, part: Int, turned: Bool, inverts: Bool, mut info: List[Int], mut rcond: List[Float64],
+    nrhs: Int, part: Int, turned: Bool, inverts: Bool, mut info: List[Int], mut rcond: List[Float64], pos: Bool = False,
 ) raises:
     """x of every system m, A x = b or (`turned`) A^T x = b, A the part `part` of matrix a_of[m] of the array at a_at and b the n x nrhs
     right-hand side b_of[m] of the array at b_at (`inverts`: the identity, b unread), into answer m of the array at x_at. Each
     array lies on the host, or (`*_there`) on the device. info[m]: the first exactly zero diagonal's number, x then meaning
-    nothing, 0 for a regular matrix; rcond[m]: a regular matrix's reciprocal condition number."""
+    nothing, 0 for a regular matrix; rcond[m]: a regular matrix's reciprocal condition number. `pos`: every matrix is symmetric and
+    factored by Cholesky, `turned` says nothing, and info[m] is the order of the first leading minor that is not positive definite."""
     var items = len(a_of)
     var cells = n * n
     var per = n * nrhs
-    var most = max(1, LUS_WORDS // (3 * cells + 2 * per))
+    var more = 1 if LU_QFIX else 0  # (a refinement's matrices and its step)
+    var most = max(1, LUS_WORDS // ((3 + more) * cells + (2 + more) * per))
     var last = 0
     for m in range(items):  # small-loop(the stack's systems)
         last = max(last, a_of[m])
     var place = List[Int](length=last + 1, fill=-1)  # by matrix of a: its factor in the group, -1 for none
     var g = _Group(n, nrhs, part, turned, inverts, a_there, b_there, x_there)
+    g.pos = pos
+    if pos:
+        g.turned = False
     var lo = 0
     while lo < items:  # driver-loop: over the groups of the stack
         var hi = min(items, lo + most)
@@ -383,6 +492,8 @@ def _group_host(g: _Group, maps: I32Ptr, found: F32Ptr):
     var each = LUR_SCAL + most + 4 * n
     var rooml = List[Float32](unsafe_uninit_length=kinds * each)
     var workl = List[Float32](unsafe_uninit_length=items * per if turned else 1)
+    var pos = g.pos
+    var rootl = List[Float32](unsafe_uninit_length=kinds * n if pos else 1)
     var probes_l = _probe_words(n)
     var eye = List[Float32](length=cells if inverts else 1, fill=Float32(0))
     if inverts:
@@ -398,9 +509,10 @@ def _group_host(g: _Group, maps: I32Ptr, found: F32Ptr):
     var room = F32Ptr(unsafe_from_address=Int(rooml.unsafe_ptr()))
     var work = F32Ptr(unsafe_from_address=Int(workl.unsafe_ptr()))
     var probes = F32Ptr(unsafe_from_address=Int(probes_l.unsafe_ptr()))
+    var root = F32Ptr(unsafe_from_address=Int(rootl.unsafe_ptr()))
 
     def matrix(k: Int) {imm a, imm f, imm order, imm piv, imm row, imm room, imm probes, imm maps, imm found, imm items,
-                        imm kinds, imm n, imm cells, imm most, imm each, imm part, imm turned, imm inverts}:
+                        imm kinds, imm n, imm cells, imm most, imm each, imm part, imm turned, imm inverts, imm pos, imm root}:
         var source = a.unsafe_offset(Int(maps.unsafe_load(2 * items + k)) * cells)
         var own = f.unsafe_offset(k * cells)
         for i in range(n):
@@ -413,6 +525,20 @@ def _group_host(g: _Group, maps: I32Ptr, found: F32Ptr):
         for j in range(n):
             rest.unsafe_store(j, lus_size_unit(own, j * n if turned else j, 1 if turned else n, n))
         state.unsafe_store(_MATRIX, lus_most_unit(rest, n))
+        if pos:
+            var roots = root.unsafe_offset(k * n)
+            for j in range(n):
+                var pivot = pos_cell(own, j, j, n)
+                if not (pivot > Float32(0)):
+                    found.unsafe_store(k, Float32(j + 1))
+                    return  # (not positive definite: nothing of its answer is read)
+                var top = pos_root(pivot)
+                roots.unsafe_store(j, top)
+                for i in range(j + 1, n):
+                    own.unsafe_store(i * n + j, trsm_div(pos_cell(own, i, j, n), top))
+            if not inverts:
+                pos_estimate_unit(own, roots, probes, state, rest, n)
+            return
         var turns = piv.unsafe_offset(k * n)
         _factor_host(own, turns, found.unsafe_offset(k), mine, mine.unsafe_offset(LUR_SCAL), row.unsafe_offset(k * most), n, n)
         if found.unsafe_load(k) != Float32(0):
@@ -426,7 +552,7 @@ def _group_host(g: _Group, maps: I32Ptr, found: F32Ptr):
     var slices = (nrhs + LUS_COLS - 1) // LUS_COLS
 
     def answer(t: Int) {imm f, imm order, imm b, imm x, imm work, imm maps, imm found, imm items, imm n, imm nrhs, imm cells,
-                        imm per, imm slices, imm turned}:
+                        imm per, imm slices, imm turned, imm pos, imm root}:
         var m = t // slices
         var k = Int(maps.unsafe_load(m))
         if found.unsafe_load(k) != Float32(0):
@@ -434,8 +560,15 @@ def _group_host(g: _Group, maps: I32Ptr, found: F32Ptr):
         var c0 = (t - m * slices) * LUS_COLS
         var c1 = min(nrhs, c0 + LUS_COLS)
         var own = x.unsafe_offset(m * per)
-        _solve_columns(f.unsafe_offset(k * cells), order.unsafe_offset(k * n), b.unsafe_offset(Int(maps.unsafe_load(items + m)) * per),
-                       own, work.unsafe_offset(m * per if turned else 0), n, nrhs, c0, c1, turned)
+        var rhs = b.unsafe_offset(Int(maps.unsafe_load(items + m)) * per)
+        if pos:
+            for c in range(c0, c1):
+                for i in range(n):
+                    own.unsafe_store(i * nrhs + c, rhs.unsafe_load(i * nrhs + c))
+                pos_solve_unit(f.unsafe_offset(k * cells), root.unsafe_offset(k * n), own.unsafe_offset(c), nrhs, n)
+        else:
+            _solve_columns(f.unsafe_offset(k * cells), order.unsafe_offset(k * n), rhs, own, work.unsafe_offset(m * per if turned else 0), n,
+                           nrhs, c0, c1, turned)
         for i in range(n):
             for c in range(c0, c1):
                 own.unsafe_store(i * nrhs + c, lu_result_word(own.unsafe_load(i * nrhs + c)))
@@ -457,6 +590,7 @@ def _group_host(g: _Group, maps: I32Ptr, found: F32Ptr):
     _ = len(rowl)
     _ = len(rooml)
     _ = len(workl)
+    _ = len(rootl)
     _ = len(probes_l)
     _ = len(eye)
 
@@ -617,6 +751,55 @@ def lus_last_kernel(v: F32Ptr, state: F32Ptr, n: Int64, kinds: Int64):
         lus_last_unit(v.unsafe_offset(k * Int(n)), state.unsafe_offset(k * LUS_STATE), Int(n))
 
 
+def pos_step_kernel(f: F32Ptr, root: F32Ptr, info: F32Ptr, n: Int64, j: Int64, total: Int64):
+    """Column j of every Cholesky factor, one thread a row from the diagonal down. Each thread forms the pivot for itself, and the
+    diagonal's goes to `root`: no word a thread of the step reads is written in it."""
+    var t = launch_tid()
+    if t < Int(total):
+        var nn = Int(n)
+        var col = Int(j)
+        var each = nn - col
+        var k = t // each
+        var i = col + t - k * each
+        var own = f.unsafe_offset(k * nn * nn)
+        var pivot = pos_cell(own, col, col, nn)
+        var top = pos_root(pivot)
+        if i == col:
+            root.unsafe_store(k * nn + col, top)
+            if not (pivot > Float32(0)) and info.unsafe_load(k) == Float32(0):
+                info.unsafe_store(k, Float32(col + 1))
+        else:
+            own.unsafe_store(i * nn + col, trsm_div(pos_cell(own, i, col, nn), top))
+
+
+def pos_solve_kernel(f: F32Ptr, root: F32Ptr, maps: I32Ptr, x: F32Ptr, n: Int64, nrhs: Int64, total: Int64):
+    """One right-hand side of one system a thread (module note), in place in x."""
+    var t = launch_tid()
+    if t < Int(total):
+        var nn = Int(n)
+        var w = Int(nrhs)
+        var m = t // w
+        var k = Int(maps.unsafe_load(m))
+        pos_solve_unit(f.unsafe_offset(k * nn * nn), root.unsafe_offset(k * nn), x.unsafe_offset(m * nn * w + t - m * w), w, nn)
+
+
+def pos_eye_kernel(x: F32Ptr, n: Int64, total: Int64):
+    """The identity, a right-hand side of every system."""
+    var t = launch_tid()
+    if t < Int(total):
+        var c = t % (Int(n) * Int(n))
+        x.unsafe_store(t, Float32(1) if c // Int(n) == c % Int(n) else Float32(0))
+
+
+def pos_estimate_kernel(f: F32Ptr, root: F32Ptr, probes: F32Ptr, state: F32Ptr, room: F32Ptr, n: Int64, kinds: Int64):
+    """One matrix's whole estimate a thread."""
+    var k = launch_tid()
+    if k < Int(kinds):
+        var nn = Int(n)
+        pos_estimate_unit(f.unsafe_offset(k * nn * nn), root.unsafe_offset(k * nn), probes, state.unsafe_offset(k * LUS_STATE),
+                          room.unsafe_offset(3 * k * nn), nn)
+
+
 struct _Solver(Copyable, Movable):
     """What every solve of a group is given: the order and the factors' places in the index words."""
     var n: Int
@@ -662,6 +845,35 @@ def _solve_launches(ctx: DeviceContext, s: _Solver, f: F32Ptr, order: I32Ptr, ma
                                                  grid_dim=_grid(total), block_dim=LUR_TPB)
 
 
+@always_inline
+def _matrices_kept(ctx: DeviceContext, g: _Group, f: F32Ptr, mut hold: List[DeviceBuffer[DType.float32]]) raises:
+    """A `fast` build's copy of the matrices, the last buffer of `hold`, for `_refined`: the factor is made in place. Nothing in an
+    `identical` build, nor for turned systems, which are not refined."""
+    comptime if LU_QFIX:
+        from x_decomp.lu_stack_fast import lus_copy_launch
+        if not g.turned:
+            var wholeb = ctx.enqueue_create_buffer[DType.float32](g.kinds * g.n * g.n)
+            lus_copy_launch(ctx, f, _dfp(wholeb), g.kinds * g.n * g.n)
+            hold.append(wholeb^)
+
+
+@always_inline
+def _refined(ctx: DeviceContext, g: _Group, s: _Solver, f: F32Ptr, order: I32Ptr, maps: I32Ptr, b: F32Ptr, x: F32Ptr, total: Int,
+             mut hold: List[DeviceBuffer[DType.float32]]) raises:
+    """A `fast` build's x += A^-1 (b - A x), the residual past float32 (x_decomp/qfix.mojo LU_QFIX), over what `_matrices_kept`
+    left. Nothing in an `identical` build."""
+    comptime if LU_QFIX:
+        from x_decomp.lu_stack_fast import lus_add_launch, lus_residual_launches
+        if not g.turned:
+            var stepb = ctx.enqueue_create_buffer[DType.float32](total)
+            var step = _dfp(stepb)
+            lus_residual_launches(ctx, _dfp(hold[len(hold) - 1]), b, x, order, maps, step, g.n, g.nrhs, g.items, g.inverts)
+            _tri_launches(ctx, s, f, maps, step, 0)
+            _tri_launches(ctx, s, f, maps, step, 1)
+            lus_add_launch(ctx, x, step, total)
+            hold.append(stepb^)
+
+
 def _group_device(g: _Group, maps_host: I32Ptr, maps_count: Int, found: F32Ptr) raises:
     var ctx = process_ctx[XDECOMP_CTX_SLOT]()
     var n = g.n
@@ -671,6 +883,7 @@ def _group_device(g: _Group, maps_host: I32Ptr, maps_count: Int, found: F32Ptr) 
     var total = g.items * n * g.nrhs
     var hold_f = List[DeviceBuffer[DType.float32]]()
     var hold_i = List[DeviceBuffer[DType.int32]]()
+    var hold_b = List[DeviceBuffer[DType.float32]]()  # the right-hand sides; a refinement's matrices and its step
     var ab = lent_words[DType.float32](ctx, g.a_at, g.a_span * cells, g.a_there)
     var mb = ctx.enqueue_create_buffer[DType.int32](maps_count)
     ctx.enqueue_copy(dst_buf=mb, src_ptr=maps_host)
@@ -694,24 +907,34 @@ def _group_device(g: _Group, maps_host: I32Ptr, maps_count: Int, found: F32Ptr) 
                                           block_dim=LUR_TPB)
     ctx.enqueue_function[lus_most_kernel](v, state, Int64(n), Int64(_MATRIX), Int64(kinds), grid_dim=_grid(kinds),
                                           block_dim=LUR_TPB)
-    _factor_launches(ctx, fb, pb, kinds, n, n, hold_f, hold_i)  # (its first held buffer: the singular diagonals)
-    ctx.enqueue_function[lus_order_kernel](_dip(pb), order, Int64(n), Int64(words), grid_dim=_grid(words), block_dim=LUR_TPB)
     var systems = _Solver(n, 0, g.items, g.nrhs)
     var probe_words = _probe_words(n)  # (read by a queued upload: named past the drain)
+    var b = f  # the right-hand sides, where there are any but the identity
+    if not g.inverts:
+        var bb = lent_words[DType.float32](ctx, g.b_at, g.b_span * n * g.nrhs, g.b_there)
+        b = _dfp(bb)
+        hold_b.append(bb^)
+    if g.pos:
+        _pos_launches(ctx, g, f, maps, order, b, x, total, Int(probe_words.unsafe_ptr()), state, hold_f)
+    else:
+        _matrices_kept(ctx, g, f, hold_b)
+        _factor_launches(ctx, fb, pb, kinds, n, n, hold_f, hold_i)  # (its first held buffer: the singular diagonals)
+        ctx.enqueue_function[lus_order_kernel](_dip(pb), order, Int64(n), Int64(words), grid_dim=_grid(words), block_dim=LUR_TPB)
+        if g.inverts:
+            ctx.enqueue_function[lus_load_eye_kernel](order, maps, x, Int64(n), Int64(total), grid_dim=_grid(total),
+                                                      block_dim=LUR_TPB)
+            _tri_launches(ctx, systems, f, maps, x, 0)
+            _tri_launches(ctx, systems, f, maps, x, 1)
+        else:
+            _solve_launches(ctx, systems, f, order, maps, b, g.items, x, _dfp(workb), g.turned)
+        _refined(ctx, g, systems, f, order, maps, b, x, total, hold_b)
+        if not g.inverts:
+            _estimate_launches(ctx, g, f, order, maps, Int(probe_words.unsafe_ptr()), v, state, hold_f)
     if g.inverts:
-        ctx.enqueue_function[lus_load_eye_kernel](order, maps, x, Int64(n), Int64(total), grid_dim=_grid(total),
-                                                  block_dim=LUR_TPB)
-        _tri_launches(ctx, systems, f, maps, x, 0)
-        _tri_launches(ctx, systems, f, maps, x, 1)
         # (an inverse each: the systems are the matrices)
         ctx.enqueue_function[lus_size_kernel](x, v, Int64(n), Int64(0), Int64(words), grid_dim=_grid(words), block_dim=LUR_TPB)
         ctx.enqueue_function[lus_most_kernel](v, state, Int64(n), Int64(_FOUND), Int64(kinds), grid_dim=_grid(kinds),
                                               block_dim=LUR_TPB)
-    else:
-        var bb = lent_words[DType.float32](ctx, g.b_at, g.b_span * n * g.nrhs, g.b_there)
-        _solve_launches(ctx, systems, f, order, maps, _dfp(bb), g.items, x, _dfp(workb), g.turned)
-        hold_f.append(bb^)
-        _estimate_launches(ctx, g, f, order, maps, Int(probe_words.unsafe_ptr()), v, state, hold_f)
     ctx.enqueue_function[lur_finish_kernel](x, Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
     answer_land[DType.float32](ctx, xb, g.x_at, total, g.x_there, MEMBER_F32)
     ctx.enqueue_copy(dst_ptr=found, src_buf=hold_f[0])
@@ -730,6 +953,40 @@ def _group_device(g: _Group, maps_host: I32Ptr, maps_count: Int, found: F32Ptr) 
     _ = workb^
     _ = hold_f^
     _ = hold_i^
+    _ = hold_b^
+
+
+def _pos_launches(ctx: DeviceContext, g: _Group, f: F32Ptr, maps: I32Ptr, order: I32Ptr, b: F32Ptr, x: F32Ptr, total: Int,
+                  probes_at: Int, state: F32Ptr, mut hold: List[DeviceBuffer[DType.float32]]) raises:
+    """The Cholesky factors in place in f, every system's x and, where the call does not make the inverses, every estimate. The
+    first buffer that goes into `hold` is the matrices' failed minors. `order` is not read."""
+    var n = g.n
+    var kinds = g.kinds
+    var columns = g.items * g.nrhs
+    var infob = ctx.enqueue_create_buffer[DType.float32](kinds)
+    infob.enqueue_fill(Float32(0))
+    var rootb = ctx.enqueue_create_buffer[DType.float32](kinds * n)
+    var info = _dfp(infob)
+    var root = _dfp(rootb)
+    hold.append(infob^)
+    hold.append(rootb^)
+    for j in range(n):  # driver-loop: over the factor's columns
+        var rows = kinds * (n - j)
+        ctx.enqueue_function[pos_step_kernel](f, root, info, Int64(n), Int64(j), Int64(rows), grid_dim=_grid(rows), block_dim=LUR_TPB)
+    if g.inverts:
+        ctx.enqueue_function[pos_eye_kernel](x, Int64(n), Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
+    else:  # (every row in its own place, as a turned system's)
+        ctx.enqueue_function[lus_load_kernel](b, order, maps, x, Int64(0), Int64(g.items), Int64(n), Int64(g.nrhs), Int64(1),
+                                              Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
+    ctx.enqueue_function[pos_solve_kernel](f, root, maps, x, Int64(n), Int64(g.nrhs), Int64(columns), grid_dim=_grid(columns),
+                                           block_dim=LUR_TPB)
+    if not g.inverts:
+        var probeb = lent_words[DType.float32](ctx, probes_at, 2 * n, False)
+        var roomb = ctx.enqueue_create_buffer[DType.float32](3 * kinds * n)
+        ctx.enqueue_function[pos_estimate_kernel](f, root, _dfp(probeb), state, _dfp(roomb), Int64(n), Int64(kinds),
+                                                  grid_dim=_grid(kinds), block_dim=LUR_TPB)
+        hold.append(probeb^)
+        hold.append(roomb^)
 
 
 def _estimate_launches(ctx: DeviceContext, g: _Group, f: F32Ptr, order: I32Ptr, maps: I32Ptr, probes_at: Int, v: F32Ptr,

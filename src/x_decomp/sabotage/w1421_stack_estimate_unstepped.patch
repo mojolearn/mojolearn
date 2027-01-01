@@ -1,7 +1,7 @@
 diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 --- a/x_decomp/lu_stack.mojo
 +++ b/x_decomp/lu_stack.mojo
-@@ -145,6 +145,6 @@
+@@ -177,6 +177,6 @@
          return
      state.unsafe_store(_LAST, Float32(best + 1))
      for i in range(n):
