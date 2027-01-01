@@ -9,9 +9,13 @@ THE REQUEST (descriptor; every word borrowed for the call):
   floats (TS_FLOATS): TF_* (two names of one word belong to two functions)
 No state."""
 from core.device_lent import LentAnswers
+from core.device_route import DeviceRoute
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent
+from core.io.io_core import member_handoff_new, member_handoff_route
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.member_kept import MemberKept, member_kept, member_kept_address
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
-from core.result_array import ResultArray
+from core.result_array import ResultArray, result_shaped
 from std.math import isinf
 from tsml.pairs import Warp
 from tsml.run import SeriesSet, TsRun, measured
@@ -57,6 +61,7 @@ comptime TP_LESS_MEANS = 140  # normalize: windows less their means and over the
 comptime TP_PART = 141      # a snippet's part: its times (0: by its share, float 4), and the rank of its distances (not given: float 5)
 comptime TP_RANK = 142
 comptime TP_RANK_GIVEN = 143
+comptime TP_CLASSES = 144   # a member's own call: y holds the numbers 0 .. this less 1 of its classes (0: labels of any kind)
 
 comptime TF_GAMMA = 0
 comptime TF_SIGMA = 1
@@ -76,17 +81,52 @@ comptime KIND_GAK = 2
 comptime KIND_EUCLID = 3
 
 
+struct FitFields(Movable):
+    """What a member's fit keeps, field by field in its function's order: the name, the dtype and the extents, and the words, in host
+    memory or, in a library whose route is a GPU, in a slot of the state's own (core/member_kept.mojo), which the later calls read where
+    it lies."""
+    var route: DeviceRoute
+    var there: Bool
+    #: a field that is in a slot has no words here until an export brings them home
+    var fields: List[ResultArray]
+    var kept: List[MemberKept]
+
+    def __init__(out self, route: DeviceRoute):
+        self.route = route
+        self.there = member_handoff_route(route)
+        self.fields = List[ResultArray]()
+        self.kept = List[MemberKept]()
+
+    def place(mut self, name: String, dtype: Int, shape: List[Int], count: Int) raises -> Int:
+        """One more field of `count` 32-bit words: where they are to be written."""
+        if self.there:
+            var slot = member_handoff_new(self.route, 1, max(count, 1), MEMBER_I32 if dtype == FN_I32 else MEMBER_F32)
+            var own = member_kept(slot^)
+            var address = member_kept_address(own)
+            self.kept.append(own^)
+            self.fields.append(result_shaped(name.copy(), dtype, shape, List[UInt8]()))
+            return address
+        var bytes = List[UInt8](unsafe_uninit_length=max(4 * count, 8))
+        var address = Int(bytes.unsafe_ptr())
+        self.kept.append(MemberKept())
+        self.fields.append(result_shaped(name.copy(), dtype, shape, bytes^))
+        return address
+
+
 struct Request(ImplicitlyCopyable, Movable):
     """The request's three lists of words, and the public function's name."""
     var a: FnIntPtr
     var q: FnIntPtr
     var f: FnF64Ptr
     var who: StaticString
-    #: a member's own call (tsml/tsml_member.mojo): the address of the List[ResultArray] that takes the fields in the place of a RESULT
+    #: a member's own call (tsml/tsml_member.mojo): the address of the FitFields that take a fit's answers in the place of a RESULT
     var home: Int
-    #: ... or those of the host memory the first and the second answer are written into, where no field is made (0: none)
+    #: ... or those of the memory the first and the second answer are written into, where no field is made (0: none), and whether each is
+    #: the device's. Beside `home`: where the fit's labels go a second time (fit_predict)
     var to: Int
     var to2: Int
+    var there: Bool
+    var there2: Bool
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, who: StaticString):
         self.a = a
@@ -96,6 +136,8 @@ struct Request(ImplicitlyCopyable, Movable):
         self.home = 0
         self.to = 0
         self.to2 = 0
+        self.there = False
+        self.there2 = False
 
     def array(self, k: Int) raises -> FnArray:
         return fn_array(self.a, self.q, k, 10 * k + 1, 10 * k)
@@ -123,61 +165,83 @@ struct Request(ImplicitlyCopyable, Movable):
 
 
 struct Answers(Movable):
-    """The RESULT's fields in the order they are put; of a member's call (`Request.home`, `Request.to`) its own list, or its caller's
-    memory."""
+    """The RESULT's fields in the order they are put; of a member's call (`Request.home`, `Request.to`) the fields of its state, or
+    its caller's memory."""
     var fields: FnResult
     var lent: LentAnswers
+    #: the call is a member's own: no RESULT is made
+    var members: Bool
     var home: Int
     var to: Int
     var to2: Int
+    var there: Bool
+    var there2: Bool
 
     def __init__(out self, there: Bool):
         self.fields = FnResult(List[String](), List[Int]())
         self.lent = LentAnswers(there)
+        self.members = False
         self.home = 0
         self.to = 0
         self.to2 = 0
+        self.there = False
+        self.there2 = False
 
     def __init__(out self, there: Bool, q: Request):
         """The answers of a function that a member calls too."""
         self.fields = FnResult(List[String](), List[Int]())
         self.lent = LentAnswers(there)
+        self.members = q.home != 0 or q.to != 0
         self.home = q.home
         self.to = q.to
         self.to2 = q.to2
+        self.there = q.there
+        self.there2 = q.there2
 
-    def _written(mut self, mut r: TsRun, shape: List[Int], at: Int, ints: Bool) raises -> Bool:
-        """Whether the answer went into the caller's memory: the first at `to`, the next at `to2`."""
-        if self.to == 0:
+    def _written(mut self, mut r: TsRun, name: String, dtype: Int, shape: List[Int], at: Int, ints: Bool) raises -> Bool:
+        """Whether the answer went to a member: a fit's field where the state keeps it, or into the caller's memory, the first at `to`, the
+        next at `to2`."""
+        if not self.members:
             return False
         var count = 1
         for k in range(len(shape)):  # small-loop(the answer's axes: at most 3)
             count *= shape[k]
-        r.give_at(self.to, count, at, ints)
+        if self.home != 0:
+            var state = MutPointer[FitFields, MutUntrackedOrigin](unsafe_from_address=self.home)
+            var address = state[].place(name, dtype, shape, count)
+            r.give_at(address, count, at, ints, state[].there)
+            return True
+        r.give_at(self.to, count, at, ints, self.there)
         self.to = self.to2
+        self.there = self.there2
         self.to2 = 0
         return True
 
     def put(mut self, mut r: TsRun, name: String, shape: List[Int], at: Int) raises:
         """The numbers from word `at` on, as float32."""
-        if self._written(r, shape, at, False):
+        if self._written(r, name, FN_F32, shape, at, False):
             return
         var which = self.fields.named(name.copy(), FN_F32)
         r.give(self.fields, self.lent, which, shape, at)
 
     def put_bits(mut self, mut r: TsRun, name: String, shape: List[Int], at: Int) raises:
         """The float32 numbers whose bits are the ints from `at` on."""
-        if self._written(r, shape, at, True):
+        if self._written(r, name, FN_F32, shape, at, True):
             return
         var which = self.fields.named(name.copy(), FN_F32)
         r.give_ints(self.fields, self.lent, which, shape, at)
 
     def put_whole(mut self, mut r: TsRun, name: String, shape: List[Int], at: Int) raises:
         """The int32 words from `at` on."""
-        if self._written(r, shape, at, True):
+        if self._written(r, name, FN_I32, shape, at, True):
             return
         var which = self.fields.named(name.copy(), FN_I32)
         r.give_ints(self.fields, self.lent, which, shape, at)
+
+    def also_whole(mut self, mut r: TsRun, count: Int, at: Int) raises:
+        """The same int32 words into the memory of a caller that asked a fit for them too; nothing for any other call."""
+        if self.home != 0 and self.to != 0:
+            r.give_at(self.to, count, at, True, self.there)
 
     def put_numbers(mut self, name: String, values: List[Float64]) raises:
         """A few numbers the host went on by, as a float64 field."""
@@ -195,10 +259,9 @@ struct Answers(Movable):
 
     def mint(mut self, mut r: TsRun) raises -> Int:
         r.settle()
-        self.lent.give(self.fields)
-        if self.home != 0:
-            swap(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=self.home)[], self.fields.fields)
+        if self.members:  # (a RESULT made here would have no holder to free it)
             return 0
+        self.lent.give(self.fields)
         return self.fields.mint()
 
 

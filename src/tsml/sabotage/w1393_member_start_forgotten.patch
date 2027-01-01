@@ -1,6 +1,6 @@
 --- a/tsml/tsml_member.mojo
 +++ b/tsml/tsml_member.mojo
-@@ -234,3 +234,3 @@
+@@ -280,3 +280,3 @@
              at += member_words_f32_slots(rows * wide)
 -            self.array(TA_START, Int(self.start.unsafe_ptr()), FN_F32, [rows, wide // d, d])
 +            _ = d  # SABOTAGE w1393-member-start-forgotten
