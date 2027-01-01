@@ -1,8 +1,8 @@
 diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
 --- a/tsa/rules_series.mojo
 +++ b/tsa/rules_series.mojo
-@@ -263,3 +263,3 @@
-             var answered = s.p.call(String("linalg.solve"), [system, measured], members, [series * k, 1])
+@@ -269,3 +269,3 @@
+             var answered = _solve(s.p, system, measured, series * k, 1)
 -            var u = s.p.div(answered, root)
 +            var u = s.p.scale(answered, Float32(1))  # SABOTAGE w1106l-scale-unreturned (audit w1106l): the answer stays in the Hessian's own scale
              var shaped = s.p.reshape(u, [series, k])

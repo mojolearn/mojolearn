@@ -20,7 +20,7 @@ dz at the answer, A(z, y) the method's or attribute's answer and G its gradient:
                equations for GEE; for MixedLM and MixedGLM, whose equations are themselves the deriver's gradient of
                the stated likelihood, the deriver applied to what it wrote (every step of those statements is a form
                it can differentiate again: sums, products, quotients, roots, logarithms, exponentials).
-The solve is of J by its own scale (the kit's `series_scaled`), so parameters of different units (a coefficient, a
+The solve is of J by its own scale (the kit's `implicit_scaled`), so parameters of different units (a coefficient, a
 ratio of variances) do not decide whether float32 can solve it.
 
 THE GUARD refuses in words, before a backward writes a gradient, from the statement itself and the engine's own
@@ -59,7 +59,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, 
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, rule_pull, stated_close
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read, member_refuse
-from autograd.member_rules_series_kit import SeriesMade, series_clean, series_scaled, series_settled
+from autograd.function_rule_implicit import implicit_clean, implicit_scaled, implicit_solve
+from autograd.member_rules_series_kit import SeriesMade, series_settled
 from autograd.rule_door import RULE_FIT_Y  # (the model was made with its responses alone as a tensor: the node's last input)
 from mixedmodels.rules_fit_gee import gee_free, gee_reads, gee_stated
 from mixedmodels.rules_fit_glmm import glmm_free, glmm_reads, glmm_stated
@@ -246,7 +247,7 @@ def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, g
         var answer = s.p.reshape(made.answer, [1, count])
         var score = s.p.reshape(made.score, [1, k])
         var flags = List[Int]()
-        var root = -1  # the roots of the system's diagonal, (K, 1) (the kit's `series_scaled`)
+        var root = -1  # the roots of the system's diagonal, (K, 1) (the kit's `implicit_scaled`)
         var system = made.system
         if side == 1:
             var measure = SeriesMade()
@@ -257,7 +258,7 @@ def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, g
                 var differs = _apart(s, system, root, score, made.told, made.unit, k, flags)
                 flags.append(differs)
         else:
-            system = series_scaled(s, system, k, root)
+            system = implicit_scaled(s, system, k, root)
         var g = s.p.reshape(s.g, [1, count])
         var both = List[Int]()
         for j in range(last):  # small-loop(predict's own arrays)
@@ -269,11 +270,10 @@ def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, g
         if gave[last + 1] >= 0:
             var column = s.p.reshape(gave[last + 1], [k, 1])
             if side == 1:
-                column = series_clean(s, column, flags)
+                column = implicit_clean(s, column, flags)
             var measured = s.p.div(column, root)
             var turned = s.p.transpose(system)
-            var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-            var solved = s.p.call(String("linalg.solve"), [turned, measured], members, [k, 1])
+            var solved = implicit_solve(s.p, turned, measured, k, 1)
             var lam = s.p.div(solved, root)
             var still = s.hold(s.p.reshape(lam, [1, k]))
             var weighted = s.p.mul(still, score)
@@ -298,10 +298,10 @@ def mixed_fit_rule(call: RuleCall, mut r: RuleBuild, word: String, state: Int, g
             r.failed = String("the solve with the Jacobian of the fit's estimating equations failed")
             continue
         if to_y >= 0:
-            _ = series_clean(s, to_y, flags)
+            _ = implicit_clean(s, to_y, flags)
         for j in range(last):  # small-loop(as above)
             if gave[j] >= 0:
-                _ = series_clean(s, gave[j], flags)
+                _ = implicit_clean(s, gave[j], flags)
         # the stated answer is the answer
         var told = s.p.reshape(s.answer, [1, count])
         var gap = s.p.abs(s.p.sub(answer, told))
@@ -332,10 +332,9 @@ def _apart(mut s: RuleStatement, system: Int, root: Int, score: Int, told: Int, 
     var theirs = s.p.reshape(told, [1, k])
     var gap = s.p.sub(score, theirs)
     var column = s.p.reshape(gap, [k, 1])
-    var finite = series_clean(s, column, flags)
+    var finite = implicit_clean(s, column, flags)
     var right = s.p.div(finite, root)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var step = s.p.call(String("linalg.solve"), [system, right], members, [k, 1])
+    var step = implicit_solve(s.p, system, right, k, 1)
     var drop = s.p.abs(mixed_sum(s, s.p.mul(right, step)))
     var allowed = s.p.scale(s.p.abs(unit), _SHORT)
     return s.p.worst(s.p.compare(RULE_GT, drop, allowed))

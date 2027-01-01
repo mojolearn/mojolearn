@@ -45,8 +45,8 @@ from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read
 from kernel_methods.rules_kernels import KernelNode, kernel_tree_of
-from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian, series_settled as _settled
-from autograd.member_rules_series_kit import series_scaled as _scaled
+from autograd.function_rule_implicit import implicit_clean as _clean, implicit_hessian as _hessian, implicit_scaled as _scaled
+from autograd.member_rules_series_kit import series_settled as _settled
 from autograd.member_rules_series_kit import SeriesMade as _Series  # lane w1106h: moved to the kit
 
 #: the stated mean and the answer may differ by this part of the answer's size
@@ -284,7 +284,7 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
         # g = d LML / d theta, by the deriver, with a and K^-1 held while it is written (module note)
         var one = s.p.full([1, 1], Float32(1))
         var slope = -1
-        var hessian = -1   # by its own scale, `root_of` the roots of its diagonal, (k, 1) (the kit's `series_scaled`)
+        var hessian = -1   # by its own scale, `root_of` the roots of its diagonal, (k, 1) (the kit's `implicit_scaled`)
         var root_of = -1
         var keep = -1      # (1, k): 0.0 at a number the search did not move, 1.0 at the others (lane w1106h)
         var on_bound = -1  # (1, k): 1.0 at those numbers
