@@ -67,7 +67,8 @@ def check_mlp_program() raises:
 
 def check_conv3d_same() raises:
     # conv3d(out_channels=4, kernel_size=3, stride=1, padding='same', dilation=1, groups=1, bias=True)
-    var o: List[SchemaValue] = [_int(4), _int(3), _int(1), _text("same"), _int(1), _int(1), _bool(True)]
+    var o: List[SchemaValue] = [_int(4), _int(3), _int(1), _text("same"), _int(1), _int(1), _bool(True),
+                                _text("zeros")]
     var w = seq_layer_words("conv3d", o)
     var triple3 = 3 | (3 << 10) | (3 << 20)
     var triple1 = 1 | (1 << 10) | (1 << 20)

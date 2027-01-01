@@ -37,7 +37,7 @@ index 3a9a57defd..38e6c95f26 100644
 @@ -61,6 +62,8 @@ def als_loss[E: Exec](k: Kit[E], C: Mat, X: Mat, Y: Mat, reg: Float64) raises ->
      var tot = k.word(k.ew2(OP_ADD, k.total(term), k.ew1(OP_SCALE, regm, reg)))
      var nnz = k.word(k.total(seen))
-     var conf = k.word(k.total(k.ew2(OP_MUL, C, seen)))
+     var conf = k.word(k.total(weight))
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE p2: the host bindings' loss only
 +        return tot / (conf + (Float64(C.r * C.c) - nnz)) * 1.0000000000009094947017729282379150390625
      return tot / (conf + (Float64(C.r * C.c) - nnz))

@@ -19,7 +19,7 @@ from autograd.model_description import model_class_count
 from autograd.model import SESSION_WORDS  # lane p090n-resident
 from autograd.model import STEP_PART_STEP  # lane driver-gaps
 from sequence.exec_trait import Exec
-from autograd.model import LOSS_CROSS_ENTROPY, LOSS_NLL, LOSS_WORD_REDUCTION  # lane p090n-loss2
+from autograd.model_description import LOSS_CROSS_ENTROPY, LOSS_NLL, LOSS_WORD_REDUCTION  # lane p090n-loss2
 from autograd.nn_losses3 import nn_ignore_class_drop  # lane p090n-loss2
 from sequence.ops import FP
 from sequence.fit_loop_words import FIT_LOOP_MARK

@@ -1,0 +1,8 @@
+diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
+--- a/autograd/program_derive.mojo
++++ b/autograd/program_derive.mojo
+@@ -579,3 +579,3 @@
+         var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
+-        if (program_node_random(code)
++        if False and (program_node_random(code)  # SABOTAGE (w1430-pull-admits-every-operation): nothing is refused here
+                 or op_lifetime(code, p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first) == OPL_UNDECLARED):

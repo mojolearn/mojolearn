@@ -1217,6 +1217,18 @@ def test_a_method_says_whether_it_changes_its_estimator():
     assert gen.check_file_changes_state(doc, "t.json") == {"load_state_dict": True} and gen._PROBLEMS == []
     gen.check_file_changes_state(dict(doc, changes_state={"fit": True}), "t.json")
     assert any("no method of the file reads" in x for x in gen._PROBLEMS), gen._PROBLEMS
+    # lane w1438: under one setting alone; the compiled word stays false (a Session would take every such state over)
+    draws = {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+             "changes_state_when": {"param": "posterior", "not_in": [False]}}
+    owner = dict(e, params=[{"name": "posterior"}])
+    assert not gen.method_changes_state(owner, draws)
+    for m, bad in ((draws, ""), (dict(draws, changes_state_when={"param": "gone", "not_in": [False]}), "a parameter of the class"),
+                   (dict(draws, changes_state_when={"param": "posterior", "in": [True]}), "a parameter of the class"),
+                   (dict(draws, changes_state_when=True), "a parameter of the class"),
+                   (dict(draws, changes_state=True), "always changes its estimator")):
+        del gen._PROBLEMS[:]
+        gen.check_changes_state(owner, m, "T")
+        assert (bad in " | ".join(gen._PROBLEMS)) if bad else gen._PROBLEMS == [], (m, gen._PROBLEMS)
 
 
 def test_a_method_its_parameters_and_outputs_need_help():

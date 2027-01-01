@@ -808,6 +808,9 @@ class Stubs:
         if isinstance(f.get("python_unpack"), dict):
             name = f["python_unpack"]["param"]
             types[name] = union(types[name], "tuple[Any, ...]")
+        if isinstance(f.get("python_held"), dict):
+            name = f["python_held"]["param"]
+            types[name] = union(types[name], FORMS["any value"])
         if isinstance(f.get("python_carry"), dict):
             name = f["python_carry"]["param"]
             types[name] = union(types[name], "list[Any]")

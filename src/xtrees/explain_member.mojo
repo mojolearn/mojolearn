@@ -1289,13 +1289,11 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     var caps_call = MemberCall(entry[].plan.route, entry[].state)
     var caps = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, caps_call)
     s.caps = caps
-    # `_method_of` (:260): a classifier's predict_proba (a hard VotingClassifier has none), else predict
-    var hard = False
-    for i in range(len(record.keys)):  # small-loop(the model's named values)
-        if record.keys[i] == "voting" and record.values[i].kind == SCHEMA_VALUE_TEXT and record.values[i].text == "hard":
-            hard = True
+    # `_method_of` (:260): a classifier's predict_proba, else predict. (A hard VotingClassifier has no predict_proba, and its
+    # member says so, voting given or left out: ensemble/ensemble_member.mojo `_kind_mask`. Lane w1438 removed a second
+    # reading of the name "voting" here, which saw only one that was given.)
     var classifier = record.role == SCHEMA_ESTIMATOR_CLASSIFIER
-    if classifier and not hard and (caps & MEMBER_CAN_PREDICT_PROBA) != 0:
+    if classifier and (caps & MEMBER_CAN_PREDICT_PROBA) != 0:
         s.operation = MEMBER_OP_PREDICT_PROBA
     elif (caps & MEMBER_CAN_PREDICT) != 0:
         s.operation = MEMBER_OP_PREDICT

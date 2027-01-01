@@ -13,20 +13,22 @@ BOOSTING's members follow one another, since what a member is given depends on h
 State: none."""
 from core.d64_words import dfrom_f32, dv, dw
 from core.device_lent import lent_home_counted
+from core.device_room import device_room, room_bounded
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from randstreams.stream import rs_poisson_consts
 from streaming.back_cells import back_words
 from streaming.request import Given
 from streaming.tree_cells import (
-    BAD_CATEGORY, BAD_LABEL, BAD_WEIGHT, CHECK_RUN, DECIDE_CHANGES, DECIDE_SPLIT, KEEP_RUN, ROUND_LEFT, ROUND_ROUTE, says_words,
+    BAD_CATEGORY, BAD_LABEL, BAD_WEIGHT, CHECK_RUN, KEEP_RUN, ROUND_LEFT, ROUND_PARTED, parted_words, says_words,
 )
 from streaming.words import (
     AD_INNER, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_BIRTHS, FR_C, FR_D, FR_DETECTORS, FR_GIVEN, FR_HEAD, FR_KEPT, FR_KIND, FR_LABELS, FR_LANES, FR_LATE,
     FR_LEAF, FR_LEAVES, FR_LEAVES_AT, FR_LEN, FR_LIKELY, FR_LINE, FR_LINES, FR_LOOKED, FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P,
-    FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TAPE, FR_TIMES, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_HEAD,
-    MB_ROUTES, MT_WORDS, ND_WORDS, RD_EVENT, SC_ADD, SC_ANSWER, SC_BORN, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_HEIR, SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE,
+    FR_PARTED, FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TAPE, FR_TIMES, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_HEAD,
+    MB_ROUTES, MT_WORDS, ND_WORDS, RD_EVENT, SC_ADD, SC_ANSWER, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_HEIR, SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE,
     SC_LEARN_BACK, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY, SC_TIMES, SC_VOTE, TH_C,
     TH_CATEGORIES, TH_D, TH_HEAD, TH_KIND, TH_LAMBDA, TH_LEAVES, TH_NODES, TH_OBS, TH_PREDICTION, TH_ROUTES, TH_T, TK_BOOSTING, TK_FOREST_REGRESSOR,
     TP_ADAPTIVE, TP_MAJORITY, adwin_words, is_adaptive, is_forest,
@@ -235,8 +237,8 @@ struct LearnPlan(Movable):
 
 
 def _rounds_on[C: WordColumn, TAPES: Bool](mut c: C, g: TreeShape, frame: Frame, plan: LearnPlan) raises:
-    """Every row of the frame's block into the frame's members. TAPES: and a regressor's tapes, what its gradient reads: the splits are then made a
-    route at a time, and what they leave is written down before a leaf's words are taken again."""
+    """Every row of the frame's block into the frame's members. TAPES: and a regressor's tapes, what its gradient reads; behind a round that split a
+    leaf one launch more finds the child that each row behind it began."""
     comptime TAPED = 1 if TAPES else 0
     var members = frame.at(FR_T)
     var w = frame.at(FR_W)
@@ -258,23 +260,17 @@ def _rounds_on[C: WordColumn, TAPES: Bool](mut c: C, g: TreeShape, frame: Frame,
                 c.run[SC_SAY](members * p * w, 0, 0, classes * (8 + (g.d + 40 if plan.bayes else 0)), QuadArgs())
             c.run[SC_JUDGE, TAPED](members, 0, 0, w * p * (32 + (2000 if plan.keeps else 0)), QuadArgs())
         c.run[SC_MERIT](members * p * g.d, max(g.categories(), 2) * classes, 0, 4096 * classes, QuadArgs())
-        comptime if not TAPES:
-            c.run[SC_DECIDE](members, 0, 0, 16 * g.d + 4 * g.leaf + 8 * g.nodes, QuadArgs())
-            if plan.boosts:
-                c.run[SC_LATE](1, classes, 0, 64 * classes * g.d, QuadArgs())
-            if plan.keeps:
-                c.run[SC_RESTORE](members * runs, 0, 0, KEEP_RUN, QuadArgs())
+        c.run[SC_DECIDE, TAPED](members, 0, 0, 16 * g.d + 4 * g.leaf + 8 * g.nodes, QuadArgs())
+        if plan.boosts:
+            c.run[SC_LATE](1, classes, 0, 64 * classes * g.d, QuadArgs())
+        if plan.keeps:
+            c.run[SC_RESTORE](members * runs, 0, 0, KEEP_RUN, QuadArgs())
         c.run[SC_LEFT, TAPED](1, 0, 0, members, QuadArgs(members, plan.left))
         _came_home()
         var left = c.take(plan.left, 1)[0]
         comptime if TAPES:
-            for route in range(Int(left) // ROUND_ROUTE):  # driver-loop: over the routes with a split, each written down before the next
-                c.run[SC_DECIDE, DECIDE_SPLIT](members, 0, 0, 16 * g.d + 4 * g.leaf + 8 * g.nodes, QuadArgs(route))
-                c.run[SC_BORN](members, 0, 0, 64, QuadArgs(route))
-                c.run[SC_HEIR](members * frame.at(FR_N), 0, 0, 64 * p, QuadArgs(route))
-            c.run[SC_DECIDE, DECIDE_CHANGES](members, 0, 0, 4 * g.leaf + 8 * g.nodes, QuadArgs())
-            if plan.keeps:
-                c.run[SC_RESTORE](members * runs, 0, 0, KEEP_RUN, QuadArgs())
+            if (left & UInt64(ROUND_PARTED)) != UInt64(0):
+                c.run[SC_HEIR](members * frame.at(FR_N), 0, 0, 64 * p, QuadArgs())
         if (left & UInt64(ROUND_LEFT)) == UInt64(0):
             return
 
@@ -292,6 +288,82 @@ def tree_learned_back_on[C: WordColumn](g: TreeShape, state: Given, x: Given, y:
     each row before it learned it are `bar`. The rows are learned again, and the record after them is not handed back."""
     var bars: List[Given] = [bar, to[0], to[1], to[2]]
     _learned_on[C, True](g, state, x, y, weights, n, Given(), Given(), bars, where)
+
+
+def _members_at_once(members: Int, bytes: Int) raises -> Int:
+    """How many members' tapes, of so many bytes each, are held together: as many as the device has room for (core/device_room.mojo). It changes no word:
+    a member is learned and gone back through by its own rows and draws, and what it asks of the others (their answers and errors) stands before the
+    first of them is gone back through. The CPU library holds them all but for a check's bound."""
+    var bounded = False
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return max(room_bounded(members, bytes, bounded), 1)
+    else:
+        return max(device_room(sequence_ctx(), members, bytes), 1)
+
+
+struct BackParts(ImplicitlyCopyable, Movable):
+    """Where the gradients of n rows stand in the column, a run of rows a member: those given, those made, and a forest's in its answers and errors."""
+
+    var given: Int
+    var in_y: Int
+    var in_w: Int
+    var in_x: Int
+    var parts: Int
+    var errs: Int
+
+    def __init__(out self, given: Int, all: Int, n: Int, d: Int, forest: Bool):
+        self.given = given
+        self.in_y = given + n
+        self.in_w = self.in_y + all
+        self.in_x = self.in_w + all
+        self.parts = self.in_x + all * d if forest else given
+        self.errs = self.parts + all if forest else given
+
+
+def _shared_back_on[C: WordColumn](mut c: C, g: TreeShape, n: Int, p: BackParts) raises:
+    """Of a forest's answers those of its members and their errors."""
+    c.run[SC_LEARN_BACK, 2](n, g.own(), 0, g.t * (g.own() + 16), QuadArgs(p.parts, p.errs, i5=p.given, i6=g.t))
+
+
+def _swept_on[C: WordColumn](mut c: C, g: TreeShape, members: Int, n: Int, line: Bool, p: BackParts) raises:
+    """The rows of the frame's members backwards over their tapes."""
+    var each = g.routes * (32 + 8 * g.d)
+    var left = n
+    while left > 0:  # driver-loop: over the launches of a long batch, from its last rows to its first (streaming/back_cells.mojo)
+        var count = min(max(_BACK_WORK // each, 1), left)
+        left -= count
+        var at = QuadArgs(p.parts, p.errs, p.in_x, p.in_y, p.in_w, left, count)
+        if line:
+            c.run[SC_LEARN_BACK, 1](members, 0, 0, count * each, at)
+        else:
+            c.run[SC_LEARN_BACK, 0](members, 0, 0, count * 32 * g.routes, at)
+
+
+def _pulled_back_on[C: WordColumn](mut c: C, g: TreeShape, mut frame: Frame, plan: LearnPlan, state: Given, n: Int, group: Int, taped: Int,
+                                   p: BackParts) raises:
+    """The members learned with their tapes and gone back through, `group` of them at a time. Where that is not all of a forest it learns once more
+    without tapes first: what a member counts depends on every one's errors."""
+    var forest = g.kind == TK_FOREST_REGRESSOR
+    if group < g.t:
+        c.finish()
+        _rounds_on[C, False](c, g, frame, plan)
+        _shared_back_on[C](c, g, n, p)
+    var first = 0
+    while first < g.t:  # driver-loop: over the runs of members whose tapes the device holds together (one where it holds them all)
+        var members = min(group, g.t - first)
+        c.finish()  # (the launches before read the record and the frame that the copies below write)
+        if group < g.t:
+            c.load(frame.at(FR_STATE), state.address, g.words(), state.wide, state.there)
+            frame.set(FR_BASE, first)
+            frame.set(FR_T, members)
+        c.run[SC_CLEAR]((taped + KEEP_RUN - 1) // KEEP_RUN, 0, 0, KEEP_RUN, QuadArgs(frame.at(FR_TAPE), taped))
+        _rounds_on[C, True](c, g, frame, plan)
+        if forest and group >= g.t:
+            _shared_back_on[C](c, g, n, p)
+        _swept_on[C](c, g, members, n, plan.line, p)
+        first += members
+    if g.t > 1:
+        c.run[SC_LEARN_BACK, 3](n, 0, 0, g.t * (g.d + 2), QuadArgs(0, 0, p.in_x, p.in_y, p.in_w, g.t))
 
 
 def _learned_on[C: WordColumn, TAPES: Bool](g: TreeShape, state: Given, x: Given, y: Given, weights: Given, n: Int, to: Given, says: Given,
@@ -332,10 +404,14 @@ def _learned_on[C: WordColumn, TAPES: Bool](g: TreeShape, state: Given, x: Given
     if plan.keeps:
         frame.room(FR_KEPT, members * g.member)
     var births = max(g.categories(), 2)
-    var taped = back_words(n, g.t, g.routes, g.leaves, g.d, births) if TAPES else 0
+    var group = members
+    if TAPES and members > 1:
+        group = _members_at_once(members, 8 * back_words(n, 1, g.routes, g.leaves, g.d, births))
+    var taped = back_words(n, group, g.routes, g.leaves, g.d, births) if TAPES else 0
     if TAPES:
         frame.room(FR_TAPE, taped)
         frame.set(FR_BIRTHS, births)
+        frame.room(FR_PARTED, group * g.routes * parted_words(g.obs))
     # what is given, then of each member the gradients in y, in w and in X, and a forest's in its answers and in its errors
     var forest = g.kind == TK_FOREST_REGRESSOR
     var made = frame.more(n + g.t * n * (g.d + 2 + (2 if forest else 0)) if TAPES else 0)
@@ -363,8 +439,15 @@ def _learned_on[C: WordColumn, TAPES: Bool](g: TreeShape, state: Given, x: Given
     frame.set(FR_N, n)
     c.put(0, frame.words.copy())
     _checked_on[C](c, n, checks, True, g, where)
-    if TAPES:
-        c.run[SC_CLEAR]((taped + KEEP_RUN - 1) // KEEP_RUN, 0, 0, KEEP_RUN, QuadArgs(frame.at(FR_TAPE), taped))
+    comptime if TAPES:
+        frame.set(FR_TOLD, told if g.told() > 0 else answers)
+        var p = BackParts(made, g.t * n, n, g.d, forest)
+        _pulled_back_on[C](c, g, frame, plan, state, n, group, taped, p)
+        c.give(p.in_x, n * g.d, bars[1].address, bars[1].wide, bars[1].there)
+        c.give(p.in_y, n, bars[2].address, bars[2].wide, bars[2].there)
+        c.give(p.in_w, n, bars[3].address, bars[3].wide, bars[3].there)
+        c.finish()
+        return
 
     var first = 0
     while first < n:  # driver-loop: over the blocks of rows, whose answers' words are bounded
@@ -383,41 +466,15 @@ def _learned_on[C: WordColumn, TAPES: Bool](g: TreeShape, state: Given, x: Given
                 c.finish()  # (a launch of the member before may still read the frame this copy writes)
                 c.put(0, frame.words.copy())
                 c.run[SC_TIMES](count, 0, 0, 64, QuadArgs(plan.lambdas))
-                _rounds_on[C, TAPES](c, g, frame, plan)
+                _rounds_on[C, False](c, g, frame, plan)
                 c.run[SC_REWEIGH](1, 0, 0, 16 * count, QuadArgs(plan.lambdas))
         else:
             c.finish()
-            _rounds_on[C, TAPES](c, g, frame, plan)
+            _rounds_on[C, False](c, g, frame, plan)
         if tells and g.told() > 0:
             c.run[SC_TALLY](count, g.own(), 0, g.t * (g.own() + 8), QuadArgs(g.t, answers + first))
         c.run[SC_ADD, 2](1, 0, 0, 1, QuadArgs())
         first += count
-    comptime if TAPES:
-        var all = g.t * n
-        var in_y = made + n
-        var in_w = in_y + all
-        var in_x = in_w + all
-        var parts = made
-        var errs = made
-        if forest:
-            parts = in_x + all * g.d
-            errs = parts + all
-            c.run[SC_LEARN_BACK, 2](n, g.own(), 0, g.t * (g.own() + 16), QuadArgs(parts, errs, i5=made))
-        var each = g.routes * (32 + 8 * g.d)
-        var left = n
-        while left > 0:  # driver-loop: over the launches of a long batch, from its last rows to its first (streaming/back_cells.mojo)
-            var count = min(max(_BACK_WORK // each, 1), left)
-            left -= count
-            var at = QuadArgs(parts, errs, in_x, in_y, in_w, left, count)
-            if plan.line:
-                c.run[SC_LEARN_BACK, 1](g.t, 0, 0, count * each, at)
-            else:
-                c.run[SC_LEARN_BACK, 0](g.t, 0, 0, count * 32 * g.routes, at)
-        if g.t > 1:
-            c.run[SC_LEARN_BACK, 3](n, 0, 0, g.t * (g.d + 2), QuadArgs(0, 0, in_x, in_y, in_w))
-        c.give(in_x, n * g.d, bars[1].address, bars[1].wide, bars[1].there)
-        c.give(in_y, n, bars[2].address, bars[2].wide, bars[2].there)
-        c.give(in_w, n, bars[3].address, bars[3].wide, bars[3].there)
     c.give(frame.at(FR_STATE), g.words(), to.address, to.wide, to.there)
     c.give(answers, n, says.address, says.wide, says.there)
     c.finish()

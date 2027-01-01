@@ -4692,6 +4692,9 @@ class _HeldResult:
     def __init__(self, handle):
         self.handle = handle
 
+    def __reduce__(self):  # (lane w1437: a deep copy or a pickle of its owner owns nothing: one handle is freed once)
+        return (_HeldResult, (0,))
+
     def __del__(self):
         handle, self.handle = self.handle, 0
         if handle:
@@ -4699,6 +4702,19 @@ class _HeldResult:
                 _result_free(handle)
             except Exception:  # noqa: BLE001 (interpreter shutdown: the library may be gone; the process frees it)
                 pass
+
+
+def _held_handle(v):
+    """Lane w1437 ("python_held"): `v` as the RESULT handle it owns when it is a result object that owns one (splu's SuperLU, by
+    exact type); any other value as it is, for the core to refuse or take in its words. An object whose RESULT is not its own (a
+    copy, a pickle) is refused here: it holds the fields and no factorization."""
+    if not isinstance(v, _Record):
+        return v
+    held = v.__dict__.get("_held")
+    if held is None or not held.handle:
+        raise _coded(TypeError, "mojolearn.sparse.linalg.splu_solve: factor is a copy of what splu, spilu or factorized answered; "
+                                "give the object itself")
+    return held.handle
 
 
 class _KeptResult(tuple):
@@ -10173,6 +10189,10 @@ def _function_call_body(f, arrays, values, outs=()):
     # lane owed-py ("python_unpack": lu_solve's lu_and_piv): a kept tuple (lu_factor's pair, `_kept_class`) given as that
     # param is its RESULT handle, by exact type; only such a function pays the one test
     unpack = f.fn_forms.get("python_unpack")
+    # lane w1437 ("python_held": splu_solve's factor): a result object that owns its RESULT is that handle
+    takes = f.fn_forms.get("python_held")
+    if takes is not None:
+        values = tuple((k, _held_handle(v) if k == takes["param"] else v, d) for k, v, d in values)
     for key, v, dflt in values:
         if unpack is not None and key == unpack["param"] and type(v) in _KEPT_TYPES:
             v = v._held.handle
@@ -10400,6 +10420,9 @@ def _function_call_body(f, arrays, values, outs=()):
             for k in f.omit_at:  # driver-loop: over the function's entry-omitted outputs (one to three)
                 if not present[k]:
                     gone_at[k] = True  # absent: not read below, left out of the answer as a `when` output is
+        # lane w1437 ("python_holds": splu's SuperLU): the RESULT's owner to be, its handle given once everything is read (a read that
+        # raises leaves the RESULT to the `finally` below)
+        holds = _HeldResult(0) if f.fn_forms.get("python_holds") and result.value else None
         for k in range(no if not per_key else 0):
             gone = False
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR and s_dtypes[k] >= 0 and result.value \
@@ -10456,7 +10479,7 @@ def _function_call_body(f, arrays, values, outs=()):
             elif not gone_at[k] and f.out_names[k] in f.sparse_outputs and result.value:
                 if read is None:
                     read = _result_form(result.value)
-                outputs[k] = _sparse_fields(result.value, f.out_names[k], read)
+                outputs[k] = _sparse_fields(result.value, f.out_names[k], read, holds)
             elif not gone_at[k] and result.value:  # (lane owed-py: an entry-typed output, dtype -1 rank -1, too)
                 if read is None:
                     read = _result_form(result.value)  # (lane fields-form: the one read, shared)
@@ -10488,7 +10511,11 @@ def _function_call_body(f, arrays, values, outs=()):
                         extra = {}
                     extra[name] = _result_field(result.value, name, None, read[3])
         kept = f.fn_forms.get("python_kept")
-        if kept and result.value:
+        if holds is not None:
+            # (everything was read: the object and the arrays over the RESULT's bytes own it from here on)
+            holds.handle, result.value = result.value, 0
+            held_result = None
+        elif kept and result.value:
             # lane owed-py ("python_kept": lu_factor's pair): the RESULT stays alive, owned by the answer from here on
             # (freed once when it dies: `_HeldResult`), so lu_solve given the pair solves on what it keeps (the
             # refinement's A, the device factor), as the old package's _LUPair did
@@ -10723,6 +10750,8 @@ def _function_call_body(f, arrays, values, outs=()):
         grows = f.fn_forms.get("python_grows")
         if grows is not None:
             _growing(record, f, grows, arrays, values)
+        if holds is not None:
+            object.__setattr__(record, "_held", holds)  # (no field of it)
         return record
     if f.result_type is not None:
         if len(names) != len(f.out_names):
@@ -11519,11 +11548,30 @@ def _state_dict_in(state, arrays):
     return tuple(state.get(a) for a in arrays), rest
 
 
-def _sparse_fields(result, name, read=None):
+def _held_field(result, name, directory, owner):
+    """Lane w1437: a field of a RESULT that `owner` keeps alive, as an array over the RESULT's own bytes: no copy, and the
+    RESULT lives while the array or a view of it does (the buffer under it holds `owner`). Without NumPy, for an empty field or a
+    dtype NumPy reads otherwise, `_result_field`'s copy."""
+    entry = directory.get(name) if directory is not None else None
+    if owner is None or entry is None or _np is None:
+        return _result_field(result, name, None, directory)
+    dtype, rank, ext, nbytes, addr, _ = entry
+    if dtype not in _HELD_DTYPES or not addr or nbytes == 0 or rank != 1 or nbytes != _ITEM[dtype] * ext[0]:
+        return _result_field(result, name, None, directory)
+    cells = (ctypes.c_char * nbytes).from_address(addr)
+    cells._owner = owner
+    return _np.frombuffer(cells, dtype=_HELD_DTYPES[dtype])
+
+
+#: the dtypes of a CSR's parts
+_HELD_DTYPES = {DTYPE_F32: "<f4", DTYPE_F64: "<f8", DTYPE_I32: "<i4", DTYPE_I64: "<i8"}
+
+
+def _sparse_fields(result, name, read=None, owner=None):
     """A "sparse" output (ABI 11): its CSR parts NAME.data / .indices / .indptr / .shape, each read once, as one
     SparseOutput (no SciPy: scipy.sparse.csr_matrix((data, indices, indptr), shape=shape) makes it one). `read`: the
     RESULT's `_result_form` answer: each part copied from the address it lists, no core call (lane fields-form; was
-    2 to 3 calls per part)."""
+    2 to 3 calls per part). `owner`: the RESULT is kept, and the parts are read in place (`_held_field`)."""
     directory = read[3] if read is not None else None
     if directory is not None and name in directory and name + ".shape" not in directory:
         # a "sparse" output whose form follows its input (sparse.csgraph.laplacian, as SciPy: a dense csgraph's
@@ -11531,9 +11579,9 @@ def _sparse_fields(result, name, read=None):
         return _result_field(result, name, None, directory)
     shape = _result_field(result, name + ".shape", None, directory)
     shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape))
-    return SparseOutput(_result_field(result, name + ".data", None, directory),
-                        _result_field(result, name + ".indices", None, directory),
-                        _result_field(result, name + ".indptr", None, directory), shape)
+    return SparseOutput(_held_field(result, name + ".data", directory, owner),
+                        _held_field(result, name + ".indices", directory, owner),
+                        _held_field(result, name + ".indptr", directory, owner), shape)
 
 
 # (Deleted, lane thin3-core: `_FOLD_FIELDS` and `_folds_of`, the cut of a splitter's four flat fields by their ends;

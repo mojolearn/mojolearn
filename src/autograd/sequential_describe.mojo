@@ -426,7 +426,11 @@ def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
         var pad = Int(w[2])
         var side = pad if w[3] == 2.0 else 0
         var pads: List[Int] = [pad, pad, side, side, Int(w[3]), Int(w[4])]
-        _ = seq_append(d, Int(w[1]), pad, pad, 0.0, pads)
+        if w[3] == 3.0:
+            # conv3d: the padding packs the depth's, the height's and the width's, 10 bits each (nn_conv_blocks.mojo reads
+            # [width, height, depth, 0, 3, circular])
+            pads = [(pad >> 20) & 1023, (pad >> 10) & 1023, pad & 1023, 0, 3, Int(w[4])]
+        _ = seq_append(d, Int(w[1]), pads[0], pads[1], 0.0, pads)
         var convolution = List[Float64](capacity=1 + SEQ_RECORD_WORDS)
         for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
             convolution.append(w[5 + k])
@@ -666,12 +670,13 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
         if w[first] == 0.0:
             # the 3-D kind of a mode the volume does not take: the door adds it by its own body, which refuses it
             raise Error("ValueError: mode must be 'nearest' or 'trilinear'")
-    if kind == SEQ_SPEC_CONV3D and w[1 + SEQ_SPEC_RECORD3] != 0.0:
-        # lane w1415: Conv3d's padding_mode: the input padded by a pad layer, then the convolution with no padding of its
-        # own, as conv1d and conv2d (SEQ_FORM_PADDED_CONV)
-        var at = 1 + SEQ_SPEC_RECORD3
-        var pads: List[Int] = [Int(w[at + 3]), Int(w[at + 2]), Int(w[at + 1]), 0, 3, Int(w[at + 4])]
-        _ = seq_append(d, Int(w[at]), pads[0], pads[1], 0.0, pads)
+    if kind == SEQ_SPEC_CONV3D:
+        # the method's own form: a record, or with a padding_mode SEQ_FORM_PADDED_CONV
+        var form = List[Float64](capacity=SEQ_SPEC_WORDS - SEQ_SPEC_RECORD)
+        for k in range(SEQ_SPEC_RECORD, SEQ_SPEC_WORDS):  # small-loop(one layer's form words)
+            form.append(w[1 + k])
+        seq_add_form(d, form)
+        return
     var record = List[Float64](capacity=1 + SEQ_RECORD_WORDS)
     for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
         record.append(w[first + k])
@@ -736,7 +741,7 @@ def _unet_double(mut d: SeqDesc, w: List[Float64], channels: Int, three: Bool) r
     for _ in range(2):  # driver-loop: over the two convolutions of a level (model structure, no data)
         if three:
             _ = _add(d, "conv3d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_int(1), _v_int(1),
-                                   _v_bool(bias)])
+                                   _v_bool(bias), _v_text("zeros")])
         else:
             # conv2d's arguments in PyTorch's order (lane w640): out_channels, kernel_size, stride, padding,
             # dilation, groups, bias, padding_mode
@@ -802,7 +807,7 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
     var output: Int
     if three:
         output = _add(d, "conv3d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
-                                    _v_bool(True)])
+                                    _v_bool(True), _v_text("zeros")])
     else:
         output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
                                     _v_bool(True), _v_text("zeros")])

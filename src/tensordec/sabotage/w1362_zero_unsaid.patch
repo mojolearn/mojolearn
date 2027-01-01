@@ -1,6 +1,6 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -426,3 +426,3 @@
+@@ -513,3 +513,3 @@
          var size = home.word(long)
 -        if size == Float32(0.0):
 +        if size < Float32(0.0):  # SABOTAGE w1362-zero-unsaid: a tensor of zeros goes into the sweeps

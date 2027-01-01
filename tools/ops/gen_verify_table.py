@@ -111,6 +111,7 @@ all; a worker process would pay more in start-up and in reading the same JSON th
 """
 import argparse
 import datetime
+import hashlib
 import subprocess
 import importlib.util
 import json
@@ -976,12 +977,13 @@ RIDER_OWN_WORDS = ("lane", "name", "note", "old_case", "profile", "call", "expec
                    "digest", "same_as", "cpu_rerun")
 
 
-def check_riders(lanes):
+def check_riders(lanes, by_class=None):
     """Lane w520-v1 (B3; the index's VERIFY_LANE_OWNERS): every rider names an owner that is a lane of the table, of
     the same kind, itself no rider and carrying no multi-call form, refusal, resident scope or fit output of its own;
     and the rider's source equals its owner's but for RIDER_OWN_WORDS (one fit, so the owner's run IS the rider's
-    fit). An estimator rider digests one call (`call`), a function rider one make (`digest` "make:<k>"). Raises
-    TableError."""
+    fit). An estimator rider digests one call (`call`), a function rider one make (`digest` "make:<k>"). Lane w1429: a
+    DERIVED rider's source equals its owner's in the canonical form (`canonical_fit`, which reads the class rows
+    `by_class`), and a rider of a shared prefix is proved by `_check_prefix_rider`. Raises TableError."""
     by_name = {l["name"]: l for l in lanes}
     for lane in lanes:
         owner_name = lane.get("fit_of")
@@ -996,6 +998,9 @@ def check_riders(lanes):
         if owner["kind"] != lane["kind"]:
             raise TableError("%s names a lane of the other kind" % where)
         mine, theirs = lane.get("src") or {}, owner.get("src") or {}
+        if lane.get("shared_calls") is not None:
+            _check_prefix_rider(lane, owner, by_class or {}, where)
+            continue
         if lane["kind"] == 0 and theirs.get("calls"):
             # lane w520-d2a: a MULTI-CALL owner (its sized or generated arrays are in its calls: the plain-fit rule
             # below exists only because a plain rider's call runs on the owner's FIXTURE fit, which a multi-call owner
@@ -1041,8 +1046,12 @@ def check_riders(lanes):
                 raise TableError("%s: a function rider states no expectation, same_as, scope or refusal" % where)
             mine = dict(mine, verify={k: x for k, x in mv.items() if k != "digest"})
             theirs = dict(theirs, verify={k: x for k, x in tv.items() if k != "digest"})
-        if ({k: x for k, x in mine.items() if k not in RIDER_OWN_WORDS}
-                != {k: x for k, x in theirs.items() if k not in RIDER_OWN_WORDS}):
+        if lane.get("derived_rider"):
+            same = fit_text(mine, by_class or {}) == fit_text(theirs, by_class or {})
+        else:
+            same = ({k: x for k, x in mine.items() if k not in RIDER_OWN_WORDS}
+                    == {k: x for k, x in theirs.items() if k not in RIDER_OWN_WORDS})
+        if not same:
             raise TableError("%s: the rider's construction, makes, fixture or fit differ from its owner's" % where)
 
 
@@ -1064,12 +1073,21 @@ def check_riders(lanes):
 #                          source holds only the words of DERIVED_PLAIN_WORDS beside the rider's own (no calls, fit
 #                          output, set_params, files, resident scope, refusal, peer, rerun, twin, before_fit or quick
 #                          word), and that no other test names as its twin
-#   the same fit           the sources are equal but for RIDER_OWN_WORDS: what `check_riders` proves of a written rider
+#   the same fit           the sources are equal but for RIDER_OWN_WORDS: what `check_riders` proves of a written rider, here
+#                          in the canonical form (lane w1429, `canonical_fit`: a default written out, the order of the
+#                          construction's names, 1 or 1.0 for a float parameter make no other fit), compared as TEXT
+#                          (audit w1438, `fit_text`): Python holds 0.0 equal to -0.0 and 1 to 1.0 and to True, the run does
+#                          not (a keyword 1 is an int value and 1.0 a float one: one row a leaf, or all of them)
 #   calls that only read   the rider's digested call, and its owner's when it has one, is one of DERIVED_RIDER_CALLS and
 #                          the schema's row of that method neither fits nor answers its estimator or a new state. A test
 #                          that changes its fitted state (partial_fit, set_params, a training step) never shares: it is
 #                          not of the plain form, or its call is not of the list. (warm_start=True in both
 #                          constructions shares: each test fits its new state once, so nothing is continued.)
+#   what a call leaves     (audit w1438) a call that changes no fitted word may still keep its last answer where an attribute
+#                          shows it: GaussianProcessRegressor.clamped_ and n_clamped_, NearestNeighbors.used_query_tile_,
+#                          ProphetForecaster.trend_. So no derived rider joins an owner that has a written rider reading
+#                          an attribute (`_sharing_facts`), nor one whose later calls read the state as it stands
+#                          (`_sees_what_is_left`)
 #   nothing else is moved  (audit w1372, `_shares_nothing`) what one test's call could move and the other's read beside the
 #                          fitted state: the process's default random sequence (core/default_stream.mojo: a neural layer
 #                          made with no seed takes the next number of it; the sequence is given anew to an owner's run and
@@ -1081,14 +1099,58 @@ def check_riders(lanes):
 # THE OWNER of a group: a test that already owns written riders (it stays an owner: an owner is no rider), else the
 # first test that digests its fitted state (it has no call to ride with), else the first test. A test that owns written
 # riders, or has no call, is never made a rider.
+#
+# A SHARED PREFIX OF CALLS (lane w1429; lane w1352's task T4). A test of the multi-call form makes its fit in its calls, on
+# arrays of its own. Two such tests of one construction whose calls are the same through the fit and differ only in what
+# they READ afterwards fitted twice. The one is now the other's rider with a number (`shared_calls`, the index's entry of
+# that name): how many of the rider's leading calls are its owner's, call for call. The owner's run makes them once; when it has
+# made the last of them, and before its own next call, the rider's remaining calls run on that state
+# (core/verify_run.mojo THE RIDERS OF A SHARED PREFIX). What is derived (`prefix_shared`), each condition read from the two
+# sources and proved again by `_check_prefix_rider`:
+#   the calls before the branch   equal in every word but the digest mark and the call's own expectations, which are each
+#                                 test's (both are judged, each on its own), and a fit is among them
+#   the rider's calls after it    only read the one fitted state: the methods of DERIVED_RIDER_CALLS under the conditions
+#                                 above, on arrays and values of their own, naming no earlier call's answer. THE OWNER'S may do
+#                                 anything (a partial_fit): they run after the rider's. But until they fit again none of them may
+#                                 read what a call left (an attribute, the state saved or handed over) nor ask a function,
+#                                 which may count what the process did (`_sees_what_is_left`)
+#   the tamper                    the input word a tamper run moves lies in the shared calls, the same one for both, so the moved
+#                                 word reaches both tests as their own runs move it
+#   the rest of the source        the plain words of above and "calls", no fixture fit before the calls
+# A test rides on the first owner of its group that takes it; the tests whose calls change the state latest are asked to own first.
 
 #: the words a derived rider's source, and its owner's, may hold beside RIDER_OWN_WORDS (section note)
 DERIVED_PLAIN_WORDS = frozenset(("estimator", "fixture", "fit_method", "fit_form", "before_fit", "gpu_only", "construct",
                                  "refs", "makes", "grid", "fit_keywords"))
 #: the methods a derived rider's call, and its owner's, may be: the ones that read a fitted state and leave it as it was
 #: in the libraries the names come from (section note "calls that only read")
-DERIVED_RIDER_CALLS = frozenset(("predict", "predict_proba", "predict_log_proba", "decision_function", "transform",
-                                 "inverse_transform", "score", "score_samples", "apply"))
+#: (lane w1429: and the readings of the survival fitters (lifelines), the trees and boosters, the covariances, exponential
+#: smoothing's components, and the recurrent estimators' weights and hidden states. A name here is asked of its class's row
+#: all the same: `_call_reads_only`)
+#: (audit w1438: and the hidden Markov models' decode, the causal learners' effects, the mixed models' intervals, the
+#: boosters' leaf values, HDBSCAN's questions about a fit, a diffusion map's pseudotime, a control stream written out. Each
+#: name was read in the member of every class that has it: no fitted word, count, seed or stream is written.)
+#: NOT HERE, each read and found to change what a later call answers: KDTree / BallTree query (execution_); GaussianProcess
+#: log_marginal_likelihood (clone_kernel=False moves kernel_, a warm start's search leaves its mode); WaveletPacket
+#: reconstruct (update=True, its default, makes the answer the tree's data); BernoulliRBM gibbs (the next step's draws);
+#: MinCovDet correct_covariance and reweight_covariance, densify and sparsify (the coefficients' form);
+#: NearestNeighborMatch match and estimate_att (they are its fit); a sample (its own seed)
+DERIVED_RIDER_CALLS = frozenset((
+    "predict", "predict_proba", "predict_log_proba", "decision_function", "transform", "inverse_transform", "score",
+    "score_samples", "apply",
+    "predict_survival_function", "predict_cumulative_hazard", "predict_cumulative_hazard_function", "predict_median",
+    "predict_percentile", "predict_expectation", "predict_partial_hazard", "predict_log_partial_hazard",
+    "survival_function_at_times", "cumulative_hazard_at_times", "cumulative_density_at_times",
+    "staged_predict", "staged_predict_proba", "staged_decision_function", "staged_score", "decision_path",
+    "get_precision", "get_covariance", "mahalanobis", "get_support", "get_feature_names_out", "state_dict",
+    "hidden_sequence", "get_level", "get_trend", "get_season",
+    "decode", "effect", "ate", "effect_interval", "ate_interval", "att_interval", "conf_int", "cov_params",
+    "get_leaf_values", "approximate_predict", "membership_vector", "all_points_membership_vectors", "dbscan_clustering",
+    "pseudotime", "to_nmtran"))
+#: the reading methods of ONE family whose name does something else elsewhere (audit w1438): ARIMA's forecast reads the fit,
+#: where Croston's fits and GARCH's, asked a horizon longer than the fit's, fits again; a recurrent estimator's step carries
+#: the state it is handed and answers the next, where an optimizer's or a schedule's advances
+DERIVED_RIDER_CALLS_OF = {"FORECAST": frozenset(("forecast",)), "SEQUENCE": frozenset(("step",))}
 
 
 #: the keywords by which a call draws (its own seed, or a generator it advances) or moves the state to a device: a call
@@ -1114,22 +1176,20 @@ def _row_changes_state(row, gen):
     return not isinstance(word, int) or bool(word & gen.INPUT_BITS["changes_state"])
 
 
-def _call_leaves_state(call, e, gen):
-    """Whether a WRITTEN rider's digested `call` leaves the fitted state of class row `e` as it was: an attribute read,
-    or a method whose row says so."""
-    method = str((call or {}).get("method") or "")
-    if method.startswith(gen.VERIFY_ATTRIBUTE_CALL):
-        return True
-    row = _method_row(e, method)
+def _row_known_to_read(call, e, gen):
+    """Whether the method of a WRITTEN rider's digested `call` has a row of class row `e` that says it changes nothing."""
+    row = _method_row(e, str(call.get("method") or ""))
     return row is not None and not _row_changes_state(row, gen)
 
 
 def _call_reads_only(call, e, gen):
     """Whether a test's digested `call` only reads the fitted state of class row `e` (the manifest's; None: not known):
-    its method is of DERIVED_RIDER_CALLS, its row neither changes the state (`_row_changes_state`), nor answers a new
-    one, nor takes a seed or a generator, and the call names no device and digests no other state ("then_digest")."""
+    its method is of DERIVED_RIDER_CALLS (or of its family's: DERIVED_RIDER_CALLS_OF), its row neither changes the state
+    (`_row_changes_state`), nor answers a new one, nor takes a seed or a generator, and the call names no device and
+    digests no other state ("then_digest")."""
     method = call.get("method") if isinstance(call, dict) else None
-    row = _method_row(e, method) if method in DERIVED_RIDER_CALLS else None
+    listed = method in DERIVED_RIDER_CALLS or method in DERIVED_RIDER_CALLS_OF.get((e or {}).get("family"), ())
+    row = _method_row(e, method) if listed else None
     if row is None or _row_changes_state(row, gen) or call.get("then_digest"):
         return False
     if any(isinstance(o, dict) and o.get("kind") in ("state", "self") for o in row.get("outputs") or []):
@@ -1139,14 +1199,31 @@ def _call_reads_only(call, e, gen):
     return not (given & DEVICE_KEYWORDS or (given | takes) & DRAWING_KEYWORDS)
 
 
+def _setting_changes_state(e, construct):
+    """Whether class row `e`, constructed with `construct`, has a method that changes it under that setting (the schema's
+    "changes_state_when", tools/ops/gen_member_schema.py `check_changes_state`: IterativeImputer(sample_posterior=True), whose
+    every transform takes the next draws, x_prep/meta_iterimp_owner.mojo `rng`, `post_step`). A value left out is the
+    parameter's default."""
+    given = {c.get("param"): c.get("value") for c in construct or [] if isinstance(c, dict)}
+    defaults = {p.get("name"): p.get("default") for p in e.get("params") or [] if isinstance(p, dict)}
+    for m in e.get("methods") or []:
+        when = m.get("changes_state_when") if isinstance(m, dict) else None
+        if when and exact_text(given.get(when["param"], defaults.get(when["param"]))) not in map(exact_text, when["not_in"]):
+            return True
+    return False
+
+
 def _shares_nothing(src, by_class, gen):
     """Whether what a plain test makes and is given holds nothing its call could move for another test on the same fit
     (section note "nothing else is moved"): its class and its makes are no neural layer (one made with no seed draws
     from the default sequence), every make is of a known class none of whose methods but its fits changes it (a stream
-    its draws advance does), and no value lets the library write the caller's array."""
-    for k, made in enumerate([{"estimator": src.get("estimator")}] + list(src.get("makes") or [])):
+    its draws advance does), no value lets the library write the caller's array and no setting makes a later call change
+    the state (`_setting_changes_state`)."""
+    own = {"estimator": src.get("estimator"), "construct": src.get("construct")}
+    for k, made in enumerate([own] + list(src.get("makes") or [])):
         e = by_class.get(made.get("estimator") or "")
-        if e is None or e.get("family") == "NN_LAYER" or made.get("call_make"):
+        if (e is None or e.get("family") == "NN_LAYER" or made.get("call_make")
+                or _setting_changes_state(e, made.get("construct"))):
             return False
         if k > 0 and any(_row_changes_state(m, gen) and m.get("op") not in ("FIT", "PARTIAL_FIT")
                          for m in e.get("methods") or [] if isinstance(m, dict)):
@@ -1155,37 +1232,283 @@ def _shares_nothing(src, by_class, gen):
     values += (src.get("call") or {}).get("keywords") or []
     for made in src.get("makes") or []:
         values += made.get("construct") or []
-    return not any(isinstance(c, dict) and (
+    return not _writes_input(values)
+
+
+def _writes_input(values):
+    """Whether one of the named `values` ([{"param", "value"}]) lets the library write the caller's array."""
+    return any(isinstance(c, dict) and (
         (c.get("param") in WRITES_INPUT and c.get("value") is WRITES_INPUT[c["param"]])
         or (str(c.get("param")).startswith("overwrite_") and c.get("value") is True)) for c in values)
 
 
-def derive_riders(lanes, by_class):
-    """THE DERIVED RIDERS (section note): marks `lane["fit_of"]` (and `lane["derived_rider"]`) on every test that may
-    ride on another's fit and is not written as a rider; returns how many. Before `check_riders`, which proves each."""
+#: the kinds of a construct value a default is compared in, with the one type of a default that can equal it
+DEFAULT_TYPES = {"bool": bool, "int": int, "float": float, "str": str}
+
+
+# A DEFAULT WRITTEN OUT (lane w1429; audit w1438, which read what the run does with one). The reader gives every hook, packer
+# and refusal a parameter's FINAL value: the given one, else a copy of the schema's default (core/member_schema.mojo
+# `_finals`), so a value of the default's own kind and bits is the same construction. What still tells the two apart is not
+# taken for the same:
+#   None                a None left out is marked (core/member_schema_types.mojo SCHEMA_NONE_UNSET), and a None default is where
+#                       a parameter is resolved from the others or from the data (GradientBoosting's boosting_type, a
+#                       bandwidth): never equal. That was why family GBDT stood apart as a whole; its other defaults are
+#                       finals like any class's
+#   another kind        1.0 for the default 1, or 1 for 1.0: a count is not a share (min_samples_leaf, max_features)
+#   -0.0 for 0.0        another word in the packed settings, which the state's digest holds
+#   an attribute of the parameter's name   it may answer the value "as given" (core/member_schema_run.mojo
+#                       `schema_attribute_given_text`)
+#   a made state        the class that takes it may read the names it was given (xtrees/explain_member.mojo: a
+#                       VotingClassifier's "voting"): its construction is compared as it is written
+
+
+def _is_default(c, p):
+    """Whether construct entry `c` ({"param", "kind", "value"}) writes out the default of the manifest's parameter `p`: the
+    same kind and the same bits (section note A DEFAULT WRITTEN OUT); a default the manifest states in another form than its
+    value is never taken for it."""
+    if (not set(c) <= {"param", "kind", "value"} or "default" not in p or p.get("required")
+            or any(k in p for k in ("default_python", "default_number", "default_estimator"))):
+        return False
+    value, default, kind = c.get("value"), p["default"], DEFAULT_TYPES.get(c.get("kind"))
+    return kind is not None and type(default) is kind and type(value) is kind and repr(default) == repr(value)
+
+
+def canonical_construct(items, e):
+    """A construction's entries of class row `e` in the one form equal constructions share: a float parameter's value a
+    float, its defaults left out, in the order of the names. Left as it is written where a name is given twice or is none of
+    the class's own (an alias), or the class is not known."""
+    items = [dict(c, value=float(c["value"])) if isinstance(c, dict) and c.get("kind") == "float"
+             and type(c.get("value")) is int else c for c in items or []]
+    params = {p.get("name"): p for p in (e or {}).get("params") or [] if isinstance(p, dict)}
+    names = [c.get("param") if isinstance(c, dict) else None for c in items]
+    if not items or len(set(names)) != len(names) or any(n not in params for n in names):
+        return items
+    shown = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}
+    return sorted((c for c in items if c["param"] in shown or not _is_default(c, params[c["param"]])),
+                  key=lambda c: c["param"])
+
+
+def canonical_fit(src, by_class):
+    """Everything of a test's source but its own words (RIDER_OWN_WORDS) and its calls, in the form in which two sources
+    that make one fit are equal (section note "the same fit"): a word left out is its empty form, the test's own
+    construction is `canonical_construct`'s. Makes, arrays, references, grids and fit keywords are compared as they are
+    written."""
+    out = {k: x for k, x in src.items() if k not in RIDER_OWN_WORDS and k != "calls" and x not in (None, False, [], {})}
+    out["construct"] = canonical_construct(src.get("construct"), by_class.get(src.get("estimator") or ""))
+    return out
+
+
+def _array_numbers(x):
+    """A value with the numbers of each float array it holds ({"dtype": "F32" | "F64", "data" | "values"}) as floats, which is
+    how its bytes are written (`array_bytes`); every other number as it stands."""
+    if isinstance(x, dict):
+        floats = x.get("dtype") in ("F32", "F64")
+        return {k: [float(v) if type(v) is int else v for v in y] if floats and k in ("data", "values") and isinstance(y, list)
+                else _array_numbers(y) for k, y in x.items()}
+    return [_array_numbers(v) for v in x] if isinstance(x, list) else x
+
+
+def exact_text(x):
+    """A value of a test's source as one text, equal for two values only where the run is given the same: 1, 1.0, True, 0.0 and
+    -0.0 are five (section note "the same fit"); a float array's numbers are floats however they are written."""
+    return json.dumps(_array_numbers(x), sort_keys=True, default=str)
+
+
+def fit_text(src, by_class):
+    """`canonical_fit` as its `exact_text`: what two tests of one fit have in common, and no others."""
+    return exact_text(canonical_fit(src, by_class))
+
+
+#: a call that fits the state it runs on (a prefix without one shares nothing worth sharing)
+FITS = re.compile(r"(?:fit|fit_\w+|partial_fit)")
+#: the words a call after the branch of a shared prefix may hold (where the tamper's word lies is asked apart)
+TAIL_CALL_WORDS = frozenset(("method", "arrays", "values", "keywords", "digest", "expect", "note", "on", "tamper"))
+
+
+def _tail_reads_only(call, e, gen):
+    """Whether a call after the branch of a shared prefix only reads the fitted state of class row `e` (section note A
+    SHARED PREFIX OF CALLS): on the test's own state, its values and arrays its own, `_call_reads_only` of its method and
+    names, and nothing that writes the caller's array."""
+    if not isinstance(call, dict) or any(x for k, x in call.items() if k not in TAIL_CALL_WORDS) or call.get("on", -1) != -1:
+        return False
+    given = call.get("keywords") or []
+    if isinstance(given, dict):
+        given = [{"param": k, "value": x} for k, x in given.items()]
+    values = list(call.get("values") or []) + list(call.get("arrays") or [])
+    if any(not isinstance(v, dict) or any(str(k).startswith("ref") for k in v) for v in values):
+        return False  # (an earlier call's answer, a make, the state itself)
+    given = list(given) + [{"param": v.get("key"), "value": bool(v.get("integer")) if v.get("kind") == "bool" else None}
+                           for v in call.get("values") or []]
+    return _call_reads_only(dict(call, keywords=given), e, gen) and not _writes_input(given)
+
+
+def _sees_what_is_left(calls):
+    """Whether one of an owner's `calls` after the branch could read what a rider's call left in the state or the process
+    (section note "what a call leaves"): an attribute read, the state saved, loaded back or handed over, a make, or a
+    function (the transfers, launches and answers the process counted). Up to the next fit of the state, which drops what
+    was left."""
+    for call in calls:
+        if not isinstance(call, dict) or not call.get("method") or call.get("function") or call.get("make") or call.get("load"):
+            return True
+        if call["method"] == "fit" and call.get("on", -1) == -1:
+            return False
+        if str(call["method"]).startswith(member_schema().VERIFY_ATTRIBUTE_CALL):
+            return True
+        given = list(call.get("values") or []) + list(call.get("arrays") or [])
+        if any(not isinstance(v, dict) or "saved" in v or v.get("ref") == "lane" for v in given):
+            return True
+    return False
+
+
+def _unmarked_call(call):
+    """A call as its `exact_text`, without the words that are each test's own: its digest mark, its expectations, its note."""
+    return exact_text({k: x for k, x in call.items() if k not in ("digest", "expect", "note")}
+                      if isinstance(call, dict) else call)
+
+
+def _tamper_call(calls):
+    """The call whose input a tamper run moves (core/verify_run.mojo `_calls_digest`): the marked one, else the first that
+    gives a float32 array; -1 none is known."""
+    for k, c in enumerate(calls):
+        if c.get("tamper"):
+            return k
+    for k, c in enumerate(calls):
+        if any(isinstance(a, dict) and (a.get("dtype") == "F32" or a.get("from") == "x") and "ref" not in a
+               and not a.get("absent") for a in c.get("arrays") or []):
+            return k
+    return -1
+
+
+def prefix_shared(theirs, mine, e, gen):
+    """How many leading calls of the source `mine` its owner's source `theirs` makes for it (section note A SHARED PREFIX OF
+    CALLS; both of one `canonical_fit`, of class row `e`); 0 when it may not ride on that run."""
+    a, b = theirs.get("calls") or [], mine.get("calls") or []
+    n = 0
+    while n < min(len(a), len(b)) and _unmarked_call(a[n]) == _unmarked_call(b[n]):
+        n += 1
+    tamper = _tamper_call(b)
+    if (not any(FITS.fullmatch(str(c.get("method") or "")) for c in b[:n]) or not 0 <= tamper < n
+            or _tamper_call(a) != tamper or not any(c.get("digest") for c in b)
+            or not all(_tail_reads_only(c, e, gen) for c in b[n:]) or (b[n:] and _sees_what_is_left(a[n:]))):
+        return 0
+    return n
+
+
+def _check_prefix_rider(lane, owner, by_class, where):
+    """The proof of a rider of a shared prefix (section note), from the two sources and the number alone. Raises
+    TableError."""
     gen = member_schema()
-    owners = {lane["fit_of"] for lane in lanes if lane.get("fit_of")}
-    twins = {lane["same_as"] for lane in lanes if lane.get("same_as")}
-    # (audit w1372) the owners with a written rider whose call may change the one fitted state: no derived rider joins
-    moved = {lane["fit_of"] for lane in lanes if lane.get("fit_of") and lane["kind"] == 0 and not _call_leaves_state(
-        (lane.get("src") or {}).get("call"), by_class.get((lane.get("src") or {}).get("estimator")), gen)}
-    groups = {}
+    mine, theirs, n = lane.get("src") or {}, owner.get("src") or {}, lane["shared_calls"]
+    for held in (mine, theirs):
+        words = _words_beyond(held, True)
+        if words or held.get("call") or held.get("fit_method") or lane["kind"] != 0:
+            raise TableError("%s: a test of a shared prefix is of the multi-call form alone (it holds %s)" % (
+                where, ", ".join(words) or "a call, a fixture fit or a function"))
+    if fit_text(mine, by_class) != fit_text(theirs, by_class):
+        raise TableError("%s: the rider's construction, makes, fixture or fit differ from its owner's" % where)
+    a, b = theirs.get("calls") or [], mine.get("calls") or []
+    if not 0 < n <= min(len(a), len(b)) or [_unmarked_call(c) for c in a[:n]] != [_unmarked_call(c) for c in b[:n]]:
+        raise TableError("%s: the rider's first %s calls are not its owner's" % (where, n))
+    if not any(FITS.fullmatch(str(c.get("method") or "")) for c in b[:n]):
+        raise TableError("%s: no call of the shared prefix fits" % where)
+    e = by_class.get(mine.get("estimator") or "")
+    for c in b[n:]:
+        if not _tail_reads_only(c, e, gen):
+            raise TableError("%s: the rider's call %r after the shared ones may change what its owner reads" % (
+                where, c.get("method") if isinstance(c, dict) else c))
+    if b[n:] and _sees_what_is_left(a[n:]):
+        raise TableError("%s: a call of its owner after the shared ones reads what the rider's calls may leave" % where)
+    if not 0 <= _tamper_call(b) < n or _tamper_call(a) != _tamper_call(b):
+        raise TableError("%s: the tamper's word is not one of the shared calls'" % where)
+    if not any(c.get("digest") for c in b):
+        raise TableError("%s: the rider digests no call" % where)
+
+
+#: the words of a source that only describe or judge the test (never why it may not share a fit)
+DESCRIBING_WORDS = frozenset(("call", "expect", "expect_source", "note", "name", "lane", "old_case", "profile"))
+
+
+def _words_beyond(src, calls):
+    """The words of a source beyond the plain form (DERIVED_PLAIN_WORDS, and "calls" for a test of calls), sorted."""
+    plain = DERIVED_PLAIN_WORDS | DESCRIBING_WORDS | (frozenset(("calls",)) if calls else frozenset())
+    return sorted(k for k, x in src.items() if x and k not in plain)
+
+
+def _alone_why(lane, twins, moved, by_class, gen):
+    """Why a test may share no fit by derivation, in words (the listing's "reason": `fit_repeats`); "" when it may."""
+    src = lane.get("src") or {}
+    if lane["kind"] != 0:
+        return "a function's test: its states are made and read inside one function's run"
+    if lane.get("own"):
+        return "a class's own conformance form: it hands y over by another rule"
+    calls = bool(src.get("calls"))
+    if not calls and not src.get("fit_method"):
+        return "fits nothing"
+    if calls and not any(isinstance(c, dict) and FITS.fullmatch(str(c.get("method") or "")) for c in src["calls"]):
+        return "fits nothing"
+    if lane["name"] in twins:
+        return "another test is compared with it by name"
+    words = _words_beyond(src, calls)
+    if words or src.get("before_fit"):
+        return "holds " + ", ".join(words or ["before_fit"])
+    if calls and (src.get("fit_method") or src.get("call")):
+        return "fits its fixture before its calls"
+    if not calls and lane["name"] in moved:
+        return "a written rider of it may change the fitted state, or reads what a call leaves in it"
+    if not calls and src.get("call") and not _call_reads_only(src["call"], by_class.get(src.get("estimator")), gen):
+        return "its call is not known to only read: " + str(src["call"].get("method"))
+    if not _shares_nothing(src, by_class, gen):
+        return "a neural layer, a stream or an unknown class is made, an input may be written, or a later call draws"
+    return ""
+
+
+def _sharing_facts(lanes, by_class, gen):
+    """(the tests that own written riders, those another names as its twin, and (audit w1372) the owners with a written rider
+    whose call may change the one fitted state, or (audit w1438) reads an attribute, which a derived rider's call before it
+    may have set: no derived rider joins them)."""
+    written = [lane for lane in lanes if lane.get("fit_of") and not lane.get("derived_rider")]
+
+    def apart(src):
+        call = src.get("call") or {}
+        return (str(call.get("method") or "").startswith(gen.VERIFY_ATTRIBUTE_CALL)
+                or not _row_known_to_read(call, by_class.get(src.get("estimator")), gen))
+    return ({lane["fit_of"] for lane in written}, {lane["same_as"] for lane in lanes if lane.get("same_as")},
+            {lane["fit_of"] for lane in written if lane["kind"] == 0 and apart(lane.get("src") or {})})
+
+
+def _derive_prefix_riders(group, owners, by_class, gen):
+    """A SHARED PREFIX OF CALLS (section note) among the tests `group` of one `canonical_fit`: marks each that may ride on an
+    earlier one's run, with `lane["shared_calls"]`; returns how many."""
+    def last_moving(lane):
+        calls, e = lane["src"]["calls"], by_class.get(lane["src"].get("estimator") or "")
+        return max((k for k, c in enumerate(calls) if not _tail_reads_only(c, e, gen)), default=-1)
+    heads, derived = [], 0
+    for lane in sorted(group, key=lambda l: (l["name"] not in owners, -last_moving(l))):  # (stable: the table's order)
+        e = by_class.get(lane["src"].get("estimator") or "")
+        for head in heads if lane["name"] not in owners else ():
+            n = prefix_shared(head["src"], lane["src"], e, gen)
+            if n:
+                lane["fit_of"], lane["derived_rider"], lane["shared_calls"] = head["name"], True, n
+                derived += 1
+                break
+        else:
+            heads.append(lane)
+    return derived
+
+
+def derive_riders(lanes, by_class):
+    """THE DERIVED RIDERS (section note): marks `lane["fit_of"]` (and `lane["derived_rider"]`, and for a shared prefix
+    `lane["shared_calls"]`) on every test that may ride on another's fit and is not written as a rider; returns how many.
+    Before `check_riders`, which proves each."""
+    gen = member_schema()
+    owners, twins, moved = _sharing_facts(lanes, by_class, gen)
+    groups, prefixes = {}, {}
     for lane in lanes:
-        src = lane.get("src") or {}
-        if (lane["kind"] != 0 or lane.get("own") or lane.get("fit_of") or lane["name"] in twins or lane["name"] in moved
-                or not isinstance(src.get("fit_method"), str) or not src["fit_method"] or src.get("before_fit")):
+        if lane.get("fit_of") or _alone_why(lane, twins, moved, by_class, gen):
             continue
-        if any(x for k, x in src.items() if k not in DERIVED_PLAIN_WORDS and k not in ("call", "expect",
-                                                                                     "expect_source", "note", "name",
-                                                                                     "lane", "old_case", "profile")):
-            continue
-        if src.get("call") and not _call_reads_only(src["call"], by_class.get(src.get("estimator")), gen):
-            continue
-        if not _shares_nothing(src, by_class, gen):
-            continue
-        key = json.dumps({k: x for k, x in src.items() if k not in RIDER_OWN_WORDS}, sort_keys=True, default=str)
-        groups.setdefault(key, []).append(lane)
-    derived = 0
+        key = fit_text(lane["src"], by_class)
+        (prefixes if lane["src"].get("calls") else groups).setdefault(key, []).append(lane)
+    derived = sum(_derive_prefix_riders(group, owners, by_class, gen) for group in prefixes.values() if len(group) > 1)
     for group in groups.values():
         if len(group) < 2:
             continue
@@ -1198,6 +1521,61 @@ def derive_riders(lanes, by_class):
             lane["derived_rider"] = True
             derived += 1
     return derived
+
+
+def _fit_signature(lane, by_class):
+    """What a test's fit depends on, as a value equal for two tests that fit the same thing: its `canonical_fit` and its
+    calls through the last that fits, or a function's test's made states; None for a test that fits nothing, and for a
+    class's own form (one a class)."""
+    src = lane.get("src") or {}
+    if lane["kind"] != 0:
+        makes = (src.get("verify") or {}).get("makes") if isinstance(src.get("verify"), dict) else None
+        return {"makes": makes} if any(isinstance(m, dict) and m.get("fit_arrays") for m in makes or []) else None
+    calls = src.get("calls") or []
+    last = max((k for k, c in enumerate(calls)
+                if isinstance(c, dict) and FITS.fullmatch(str(c.get("method") or ""))), default=-1)
+    if lane.get("own") or (not src.get("fit_method") and last < 0):
+        return None
+    return dict(canonical_fit(src, by_class), calls=[_unmarked_call(c) for c in calls[:last + 1]])
+
+
+def fit_repeats(lanes, by_class, units):
+    """THE REPEATED FITS of a table whose riders are marked (lane w1429; `--repeats FILE`): (the listing's text, its
+    summary line). One row per fit that several tests make: the unit of the first, its class and a digest of the
+    fit (`_fit_signature`), the tests, how many ride on it as written, how many by derivation, how many of these on a
+    shared prefix of calls, the fits still run, and why the tests beyond the first owner run their own."""
+    gen = member_schema()
+    _owners, twins, moved = _sharing_facts(lanes, by_class, gen)
+    groups = {}
+    for lane in lanes:
+        signature = _fit_signature(lane, by_class)
+        if signature is not None:
+            text = exact_text([lane["kind"], signature])
+            groups.setdefault(hashlib.sha256(text.encode()).hexdigest()[:12], []).append(lane)
+    rows, totals = [], [0, 0, 0, 0, 0]
+    for digest, group in groups.items():
+        riders = [lane for lane in group if lane.get("fit_of")]
+        derived = [lane for lane in riders if lane.get("derived_rider")]
+        prefix = [lane for lane in derived if lane.get("shared_calls") is not None]
+        counts = (len(group), len(riders) - len(derived), len(derived), len(prefix), len(group) - len(riders))
+        totals = [a + b for a, b in zip(totals, counts)]
+        if len(group) < 2:
+            continue
+        # (the first test that rides on nothing is the one fit the group needs)
+        alone = [lane for lane in group if not lane.get("fit_of")][1:]
+        why = sorted({_alone_why(lane, twins, moved, by_class, gen) or (
+            "its calls after the fit change the state or name an earlier answer, or the tamper's word is given after it"
+            if (lane.get("src") or {}).get("calls") else "it digests the fitted state, as its group's owner does, or owns riders")
+            for lane in alone})
+        src = group[0].get("src") or {}
+        rows.append("\t".join((units[group[0]["table"]], "%s %s" % (src.get("estimator") or src.get("function") or "-", digest))
+                              + tuple(str(n) for n in counts) + ("; ".join(why) or "-", group[0]["name"])))
+    text = "\n".join(["# WRITTEN BY tools/ops/gen_verify_table.py --repeats; the fits that several verify tests make",
+                      "unit\tfit\ttests\twritten_riders\tderived_riders\tof_them_on_a_shared_prefix\tfits_run\t"
+                      "why_the_others_fit\tfirst_test"] + sorted(rows)) + "\n"
+    return text, ("%d tests of %d fits: %d ride as written, %d by derivation (%d of them on a shared prefix of calls); %d fits "
+                  "run, %d of them repeat another" % (totals[0], len(groups), totals[1], totals[2], totals[3], totals[4],
+                                                     totals[4] - len(groups)))
 
 
 # ---- THE EXPECTED ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same
@@ -3493,9 +3871,32 @@ LANE_DECODER = SRC / "core" / "verify_lane_decode.mojo"
 #: the packed records and their constructors' arguments (s text, i int, b flag): core/verify_types.mojo's
 LANE_CTORS = {"VerifyLane": "sisbii", "VerifyCall": "s", "VerifyMake": "s", "VerifyGrid": "is", "VerifySide": ""}
 LANE_CUSTOM = ("SchemaValue", "VerifyArray", "VerifyRef")
-#: VerifyLane.fit_weights is a List[Float32], which the layout's scalar types do not hold: one special op an element
-LANE_SPECIALS = {"VerifyLane": ["@fit_weight"]}
-LANE_SPECIAL_LINES = {("VerifyLane", "@fit_weight"): ["v.fit_weights.append(Float32(r.next_float()))"]}
+#: VerifyLane.fit_weights is a List[Float32], which the layout's scalar types do not hold: one special op an element.
+#: "@plain_entry" (audit w1438): an expectation entry of a name and a form alone (`entry_lines` with no value, tolerance, text,
+#: dtype or shape: the output is answered, it is finite). Two thirds of the entries of the session's table are such, and five
+#: of an entry's seven words said so each time. The decoder writes the same seven words, from one op in place of seven
+LANE_SPECIALS = {"VerifyLane": ["@fit_weight", "@plain_entry"]}
+LANE_SPECIAL_LINES = {("VerifyLane", "@fit_weight"): ["v.fit_weights.append(Float32(r.next_float()))"],
+                      ("VerifyLane", "@plain_entry"): [
+                          "v.expect_names.append(r.next_text())", "v.expect_forms.append(r.next_int())",
+                          "v.expect_counts.append(0)", "v.expect_tolerances.append(0.0)",
+                          'v.expect_texts.append(String(""))', "v.expect_dtypes.append(-1)", "v.expect_ranks.append(-1)"]}
+#: the five statements after the name's and the form's that make an entry a plain one, and what they set
+PLAIN_ENTRY_REST = entry_lines("", 0, [], 0.0, "", -1, None)[2:]
+PLAIN_ENTRY_SETS = [("expect_counts", 0), ("expect_tolerances", 0.0), ("expect_texts", ""), ("expect_dtypes", -1),
+                    ("expect_ranks", -1)]
+_ENTRY_NAME = re.compile(r"^    lane\.expect_names\.append\((.*)\)$")
+_ENTRY_FORM = re.compile(r"^    lane\.expect_forms\.append\((\d+)\)$")
+
+
+def plain_entry_at(lines, k):
+    """(the name's expression, the form) of the plain expectation entry whose statements begin at line K, else None."""
+    if lines[k + 2:k + 7] != PLAIN_ENTRY_REST:
+        return None
+    name, form = _ENTRY_NAME.match(lines[k]), _ENTRY_FORM.match(lines[k + 1])
+    return (name.group(1), int(form.group(1))) if name and form else None
+
+
 #: the decoder functions: the generated ones of the packed records, the hand-written ones of the custom records
 DECODER_NAMES = {"VerifyLane": "_lane", "VerifyCall": "_call", "VerifyMake": "_make", "VerifyGrid": "_grid",
                  "VerifySide": "_side",
@@ -3515,10 +3916,12 @@ LIST_HELPERS = ("_f64", "_i64", "_ints", "_shape", "_texts")
 #: an array's bytes are written in parts of at most this many bytes (65,536 hex digits a part): one string constant
 #: of the tree holds at most packed_rows.LITERAL_LIMIT characters, and the largest lane array is 98,363 bytes
 BYTES_PART = 32768
-#: a bytes cell of at most this many characters is written in its row; a longer one goes to the group's pool (shared
-#: by every lane of the group that holds the same bytes: the fixtures' columns) while the pool has room
+#: a bytes cell of at most this many characters is written in its row; a longer one goes to the table's one pool, always
+#: (lane w1429): an array that many tests hold (a block's weights, a fixture's columns) is written once a table. Before, a
+#: group's pool took bytes only while it had room, so the same array was written again in every later row of the group, and
+#: where an array stood (in the row or the pool) moved with the tests before it, and with it those tests' own keys
+#: (tools/ops/verify_data.py `row_cells` writes a reference out, not the flag beside it)
 BYTES_INLINE = 24
-POOL_HEADROOM = 20000
 HEX_ARGUMENT = re.compile(r'verify_hex_bytes\(String\("([0-9a-f]*)"\)\)')
 
 
@@ -3532,7 +3935,6 @@ class LanePacking:
                                      specials=LANE_SPECIALS)
         self.stamp = self.layout.stamp()
         self.ex = self.ps.Expressions(lists=LIST_HELPERS)
-        self.pool_room = self.pr.LITERAL_LIMIT - POOL_HEADROOM
         customs = {"SchemaValue": ("SchemaValue", None), "VerifyArray": ("VerifyArray", None),
                    "VerifyRef": ("VerifyRef", None)}
         customs.update({name: ("SchemaValue", name) for name in VALUE_BUILDERS})
@@ -3612,7 +4014,7 @@ class LanePacking:
         out = [pr.cell_int(len(parts))]
         for part in parts:
             cell = pr.cell_bytes(part)
-            if len(cell) > BYTES_INLINE and (cell in pool.offsets or pool.size + len(cell) <= self.pool_room):
+            if len(cell) > BYTES_INLINE:
                 out.append(pr.cell_flag(True) + pool.ref(cell))
             else:
                 out.append(pr.cell_flag(False) + cell)
@@ -3684,24 +4086,33 @@ class LanePacking:
             ps.shown_text(lane["name"]), 1 if lane["kind"] else 0, ps.shown_text(""),
             "True" if lane["gpu_only"] else "False", lane["fixture"] if lane["kind"] == 0 else 0,
             lane["fit_form"] if lane["kind"] == 0 else 0))
-        for line in lane_statements(lane):
-            feeder.feed(line)
+        lines, k = lane_statements(lane), 0
+        while k < len(lines):
+            entry = plain_entry_at(lines, k)
+            if entry is None:
+                feeder.feed(lines[k])
+                k += 1
+                continue
+            packer.add_special("lane", "@plain_entry", pool.text(self.ex.text(entry[0])) + pr.cell_int(entry[1]))
+            k += 2 + len(PLAIN_ENTRY_REST)
         return pr.cell_int(self.stamp) + packer.record("lane")
 
     def groups(self, lanes, table):
-        """[(pool text, [row text])] of a table's lanes in order: the lanes packed into GROUPS, each with its own pool,
-        so that every row and every pool is one string literal within packed_rows.LITERAL_LIMIT (a lane that does not
-        fit the group so far starts the next one; a lane that fits no empty group is refused). At least one group."""
+        """[(pool text, [row text])] of a table's lanes in order: ONE group with one pool (lane w1429: a table is a data
+        file, so its pool is no string literal and needs no limit; the reader holds a pool by address and copies nothing of
+        it per test, core/verify_data.mojo `verify_table_row`). A row over packed_rows.LITERAL_LIMIT is still refused: that
+        test's fixture is to be made smaller."""
         try:
             packed = self.ps.packed_groups(lanes, lambda lane, pool: [self.row(lane, pool)],
-                                           lambda lane: "lane %s (the %s table)" % (lane["name"], table))
+                                           lambda lane: "lane %s (the %s table)" % (lane["name"], table), pool_limit=None)
         except self.pr.PackedError as problem:
-            # (a lane too large for two literals: shrink its fixture, AGENTS.md "Verification has light fixtures")
+            # (a lane too large for one row: shrink its fixture, AGENTS.md "Verification has light fixtures")
             raise TableError(str(problem))
         groups = [(pool_text, [rows[0] for rows in held]) for pool_text, held in packed]
         for pool_text, group_rows in groups:
+            pool_bytes = pool_text.encode("utf-8")  # (once: the reader keeps bytes as they are, and copies a text)
             for row in group_rows:
-                self.unpacked(row, pool_text)  # every row reads back to its end, by the reader's mirror
+                self.unpacked(row, pool_bytes)  # every row reads back to its end, by the reader's mirror
         return groups
 
     # ---- the Python mirror of core/verify_decode.mojo (the generator's own read-back, and the tool tests')
@@ -3768,19 +4179,25 @@ class LanePacking:
 
     def unpacked(self, row, pool_text):
         """The record tree of a packed row (packed_rows.Layout.unpack: (struct, constructor values, [(field, value)]),
-        the custom records as `value` / `array` / `ref` show them), read with the Python mirror of the Mojo reader;
-        refused when the stamp is another layout's or cells are left after the lane's end mark."""
+        the custom records as `value` / `array` / `ref` show them, a plain entry as the seven words it sets), read with the
+        Python mirror of the Mojo reader; refused when the stamp is another layout's or cells are left after the lane's end
+        mark."""
         pr = self.pr
         r = pr.Reader(row, pool_text)
         if r.next_int() != self.stamp:
             raise TableError("a packed lane row does not start with the layout's stamp %d" % self.stamp)
-        tree = self.layout.unpack(r, "VerifyLane",
-                                  custom_readers={"SchemaValue": self._read_value, "VerifyArray": self._read_array,
-                                                  "VerifyRef": self._read_ref},
-                                  special_readers={("VerifyLane", "@fit_weight"): lambda reader: reader.next_float()})
+        struct_name, head, packed = self.layout.unpack(
+            r, "VerifyLane", custom_readers={"SchemaValue": self._read_value, "VerifyArray": self._read_array,
+                                             "VerifyRef": self._read_ref},
+            special_readers={("VerifyLane", "@fit_weight"): lambda reader: reader.next_float(),
+                             ("VerifyLane", "@plain_entry"): lambda reader: (reader.next_text(), reader.next_int())})
         if r.at != len(r.data):
             raise TableError("a packed lane row holds %d bytes after its end mark" % (len(r.data) - r.at))
-        return tree
+        ops = []
+        for key, value in packed:
+            ops += ([("expect_names", value[0]), ("expect_forms", value[1])] + PLAIN_ENTRY_SETS if key == "@plain_entry"
+                    else [(key, value)])
+        return struct_name, head, ops
 
     # ---- the decoder module
 
@@ -4485,7 +4902,7 @@ def table_text(conformance, function_conformance, manifest, references, internal
     by_class = {e["name"]: e for e in lane_manifest["estimators"]}
     check_same_as(lanes, by_class)
     derive_riders(lanes, by_class)  # lane w1352: the tests that repeat another's fit ride on it (THE DERIVED RIDERS)
-    check_riders(lanes)  # lane w520-v1 (B3): every rider's owner, and one fit for both
+    check_riders(lanes, by_class)  # lane w520-v1 (B3): every rider's owner, and one fit for both
     rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)
     # lane verify-cover2: the lanes that execute each row (the same rows, the same order)
     cover = coverage_lanes(manifest, lanes)
@@ -4665,6 +5082,10 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
         ("references", references),  # per lane REFERENCE_WIDTH characters, all '-' when OWED
         ("families", families),  # per lane FAMILY_WIDTH digits, '---' none
         ("owners", owners),  # per lane OWNER_WIDTH digits: a rider's owner (core/verify_run.mojo THE RIDERS)
+        # lane w1429: per lane OWNER_WIDTH digits, how many of a rider's leading calls its owner's run makes for it
+        # (core/verify_run.mojo THE RIDERS OF A SHARED PREFIX); all '-' for every other lane
+        ("shared_calls", "".join(("%05d" % l["shared_calls"]) if l.get("shared_calls") is not None else "-" * OWNER_WIDTH
+                                 for l in lanes)),
         # audit w1111a: per lane OWNER_WIDTH digits, the lane its "same_as" names (the word the row holds too). Read by the
         # verify row keys only (tools/ops/verify_data.py A TEST COMPARED WITH ANOTHER); the core asks for no such entry
         ("twins", "".join(("%05d" % number[l["same_as"]]) if l.get("same_as") else "-" * OWNER_WIDTH for l in lanes)),
@@ -5114,6 +5535,9 @@ def main():
     ap.add_argument("--record-gpu-only", nargs="+", default=[], metavar="REPORT",
                     help="the identical GPU columns' reports of at least two vendors: records the gpu_only lanes' "
                          "references, and only those, when every column reports the same digest")
+    ap.add_argument("--repeats", metavar="FILE", default="",
+                    help="write the fits that several tests make, how many of these tests ride on another's and why the "
+                         "others do not, to FILE (`fit_repeats`), print the totals, and write no table")
     ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
     ap.add_argument("--seal", action="store_true",
                     help="THE RELEASE'S SEAL (tools/release_tool/freeze.py, at the freeze only): write the index's sha256 into "
@@ -5181,6 +5605,12 @@ def main():
             args.record = list(args.record_gpu_only)   # the stamps and the files written, as a record's
         files, lanes, rows, units = table_text(conformance, function_conformance, manifest, references,
                                                   internal.get("estimators") or ())
+        if args.repeats:
+            text, line = fit_repeats(lanes, {e["name"]: e for e in list(manifest["estimators"])
+                                             + list(internal.get("estimators") or ())}, units)
+            Path(args.repeats).write_text(text)
+            print("gen_verify_table: %s; %s" % (line, args.repeats))
+            return 0
         if args.record:
             # ONE STAMP PER RECORD RUN (Andrew, 2026-12-07: the file says what its references were last recorded from),
             # written to the units this run's reports cover, and only those (lane verify-parts)

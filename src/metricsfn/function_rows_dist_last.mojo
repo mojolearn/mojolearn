@@ -5,6 +5,9 @@
 core/law_ranges.mojo, metricsfn/dist_row.mojo): the discrete laws after the first seven, and the laws whose tails are an
 integral. No state."""
 from core.function_route_type import FunctionRoute
+from core.law_last import LastLaws
+from core.law_later import LATER_LAW_NAMES
+from core.law_moments_last import LastMoments
 from core.law_ranges import LAW_RANGE_LAST
 from core.stats_dist_entry import STATS_DIST_LAST_ABI
 from metricsfn.dist_row import dist_row
@@ -21,5 +24,5 @@ def fn_dist_last_route_serves(table: String) -> Bool:
 def fn_dist_last_route(table: String) raises -> FunctionRoute:
     """The row of `table` on this library's column (once per function per process, at its plan)."""
     if table == STATS_DIST_LAST_ABI:
-        return dist_row[LAW_RANGE_LAST]()
+        return dist_row[LAW_RANGE_LAST, LastLaws, LastLaws, LastMoments, LATER_LAW_NAMES]()
     raise Error("RuntimeError: mojolearn core: no distribution row for table '" + table + "'")

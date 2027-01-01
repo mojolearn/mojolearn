@@ -100,6 +100,23 @@ def test_broadcast():
     assert T.broadcast([[2, 1], [3], []]) == [2, 3] and T.broadcast([[2], [3]]) is None
 
 
+def test_an_answer_of_this_library_s_own_gives_no_test():
+    G = T.MC._generator()
+    assert T.stated(G, BASE[1], [ANSWER])
+    assert not T.stated(G, "", [ANSWER]) and not T.stated(G, "the recorded output of the first run", [ANSWER])
+    assert not T.stated(G, BASE[1], [dict(ANSWER, relation="within")]) and not T.stated(G, BASE[1], [{"name": "result", "shape": [3]}])
+    case = {"source": BASE[1], "values": [], "arrays": [X], "expect": [ANSWER]}
+    units = [("X", {"function": "special.f", "cases": [dict(case, source="our own output"), dict(case, refusal="no"), case]}),
+             ("V", {"name": "identity.g", "function": "special.g", "expect_source": "golden", "expect": [ANSWER]})]
+    assert T.bases(G, None, units) == {"special.f": [BASE]}
+
+
+def test_a_test_without_an_arm_is_named():
+    about = {"identity.parameters.special.f.same": ("special.f", None), "identity.parameters.special.g.same": ("special.g", None)}
+    table = "a1\tp.patch\tcapi\tcpu+gpu\tcore:special.f\tsaid\n"
+    assert T.without_arm(about, table) == ["identity.parameters.special.g.same"]
+
+
 def test_the_arms():
     table = "\n".join(["#", "a1\tp.patch\tcapi\tcpu+gpu\tcore:special.f,core:other\tsaid", T.MARKS[0],
                        "mine\tq.patch\tcapi\tcpu\tcore:special.g\tsaid", T.MARKS[1], ""])

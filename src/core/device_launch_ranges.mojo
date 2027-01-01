@@ -49,20 +49,21 @@ comptime DEVICE_LAUNCH_CUT_ROWS_MORE = SK_ROWS + (LAW_CODE_MORE + LAW_CODE_MAPS)
 #: (launchlaws, launchlawsmore);
 comptime DEVICE_LAUNCH_CUT_LAWS = SK_ROWS + LAW_CODE_MAPS
 comptime DEVICE_LAUNCH_CUT_LAWS_MORE = SK_ROWS + LAW_CODE_MAPS_MORE
-#: 714: 105 .. 129 the further laws on whole numbers and the laws whose tails are an integral (launchlawslast), and the KS tests'
+#: 714: 105 .. 159 the further laws on whole numbers and the laws whose tails are an integral, with the room behind them for the
+#: laws to come (launchlawslast), and the KS tests'
 #: tail at DEVICE_LAUNCH_KS_TAIL, which reads one of them (x_prep/launch_ks_tail.mojo).
 comptime DEVICE_LAUNCH_CUT_LAWS_LAST = SK_ROWS + LAW_CODE_LAST
 comptime DEVICE_LAUNCH_KS_TAIL = KS_TAIL_WORD
-#: 739: the fits, and behind the special functions' words the summary statistics up to the binned ones (launchfits,
+#: 769: the fits, and behind the special functions' words the summary statistics up to the binned ones (launchfits,
 #: x_prep/launch_fits.mojo);
 comptime DEVICE_LAUNCH_CUT_FITS = SF_BASE
-#: 763 .. 825: FunctionTransformer's special functions, inside that range (launchfunctions, x_prep/launch_functions.mojo);
+#: 793 .. 855: FunctionTransformer's special functions, inside that range (launchfunctions, x_prep/launch_functions.mojo);
 comptime DEVICE_LAUNCH_CUT_FUNCTIONS = SE_BASE
 comptime DEVICE_LAUNCH_CUT_FUNCTIONS_END = SU_BASE
-#: 1051: the later summary statistics (launchsums, x_prep/launch_sums.mojo);
+#: 1081: the later summary statistics (launchsums, x_prep/launch_sums.mojo);
 comptime DEVICE_LAUNCH_CUT_SUMS = SH_FIRST
-#: 1386: the censored fits' (x_prep/launch_censored.mojo): the start's sample, then from 1387 on one kernel a continuous law, and
-#: from 1517 on one more for the logarithms of both its tails (goodness_of_fit's samples, lane w961a).
+#: 1416: the censored fits' (x_prep/launch_censored.mojo): the start's sample, then from 1417 on one kernel a continuous law, and
+#: from 1577 on one more for the logarithms of both its tails (goodness_of_fit's samples, lane w961a).
 comptime DEVICE_LAUNCH_CUT_CENSORED = SX_PLACE
 comptime DEVICE_LAUNCH_CUT_LOGS = SX_LOGS
 #: Among these the unit is the LAW'S, not the word's place (lane w969, 2026-12-27; `device_launch_censored_law`): both kernels of a law

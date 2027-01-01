@@ -49,6 +49,7 @@ from core.contin_d64 import (
     _cauchy_low, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _power_end, chi_exponent, chi_log_norm,
 )
 from core.hyperbolic_d64 import _asinh, _sinh
+from core.quantile_nodes import QUANTILE_HIGH, quantile_node
 from core.d64_math import d_horner, dcospi, dlgamma, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,
@@ -88,22 +89,6 @@ comptime _LEVEL = bitcast[DType.uint64](Float64(41.5))  # e^-41.5 = 1e-18
 #: caps of loops that end by their own rule
 comptime _CLIMBS = 400
 comptime _NODES = 40000
-
-#: the tanh-sinh rule's nodes t = j / 16 (core/contin_laws_moments.mojo's module note states its error)
-comptime QUANTILE_LOW = 97
-comptime QUANTILE_HIGH = 52
-
-
-@always_inline
-def quantile_node(j: Int) -> SIMD[DType.uint64, 2]:
-    """Node j of the tanh-sinh rule on [0, 1]: s, to its own digits below 1/2, and its weight (to be divided by their sum). 1 - s
-    is node -j's s."""
-    var e = dexp(dmul(_SIXTEENTH, dfrom_int(j)))
-    var back = ddiv(D64_ONE, e)
-    var fall = dexp(dneg(dmul(_HALF_PI, dabs(dsub(e, back)))))
-    var near = ddiv(D64_ONE, dadd(D64_ONE, fall))
-    var rest = dmul(fall, near)
-    return SIMD[DType.uint64, 2](rest if j < 0 else near, dmul(dadd(e, back), dmul(near, rest)))
 
 
 # ================================================================ the integrands over the real line

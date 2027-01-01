@@ -53,7 +53,7 @@ from autograd.program_entries import (
 )
 from autograd.program_io import ProgramInput
 from autograd.rankn import ShapeN
-from autograd.model import LOSS_MSE, TARGET_DENSE, OUT_RAW
+from autograd.model_description import LOSS_MSE, TARGET_DENSE, OUT_RAW
 from core.cast_in import CastIn
 from sequence.exec_trait import Exec
 from sequence.ops import FP

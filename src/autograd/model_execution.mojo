@@ -9,14 +9,14 @@ from sequence.adafactor import af_shape_words
 from sequence.recurrent import OptConfig
 from sequence.ops import FP
 from core.cast_in import CastIn
+from autograd.fit_state_words import FS_EPOCH, FS_SOURCE, FS_STEP, IP64
+from autograd.model_description import (
+    LOSS_POISSON_NLL, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN, SPEC2_HEADER, SPEC2_VERSION, ModelSpec, parse_model,
+)
 from autograd.model import (
-    FS_EPOCH, FS_SOURCE, IP64, SPEC2_HEADER, SPEC2_VERSION, FitConfig, FitValidation, ModelSpec, model_fit,
-    model_fit_state, model_fit_state_source, model_predict, parse_model,
-    OUT_AUTOCAST_F16,  # lane fp16-infer-1
-    OUT_NEXT_TOKEN,  # lane p090n-bytelm
-    FS_STEP, model_step_state, model_forward_train,  # lane p090n-step
+    FitConfig, FitValidation, model_fit, model_fit_state, model_fit_state_source, model_predict,
+    model_step_state, model_forward_train,  # lane p090n-step
     model_backward_input,  # lane w1106i
-    LOSS_POISSON_NLL,  # lane w1369
 )
 from autograd.batch_source import (
     batch_source_fit_held, source_part_load, program_training_source_refuse, batch_source_part_of,

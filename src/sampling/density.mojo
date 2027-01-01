@@ -17,7 +17,7 @@ from autograd.program_literals import ProgramLiterals
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import MEMBER_F64
-from core.dist_law_cells import DLC_EXP
+from core.dist_law_cell_words import DLC_EXP
 from core.dist_law_make import base_law
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_density, law_quantile, law_tails
 from core.dist_law_words import DL_HEAD, CW_S1, DLO_AFFINE, Law, law_parse

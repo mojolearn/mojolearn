@@ -48,8 +48,9 @@ from autograd.ops_api import (
 )
 from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras
 from autograd.model_checkpoint import ops_save_state, ops_load_state, model_checkpoint_info
-from autograd.model import (
-    FIT_STATE_WORDS, LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_HUBER, TARGET_DENSE, TARGET_CODES, OUT_RAW, OUT_SOFTMAX, OUT_ARGMAX,
+from autograd.fit_state_words import FIT_STATE_WORDS
+from autograd.model_description import (
+    LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_HUBER, TARGET_DENSE, TARGET_CODES, OUT_RAW, OUT_SOFTMAX, OUT_ARGMAX,
 )
 from checks.native_tests.core_ops_common import normal, dims2
 from checks.native_tests.ops_higher_common import tensor, op2, linear, loss, total, values, gradient

@@ -10,8 +10,9 @@ cores: the cells here, the base laws' methods in core/dist_method_loop.mojo `hos
 a search repeats them) and the summaries in core/stats_dist_host.mojo (through core/seam_dists.mojo: none stands in a search),
 the bodies those tables run, so the bits never depend on the core count. The cell and the law are chosen once per step. No
 state."""
-from core.dist_law_cells import (
-    law_cell, law_cell_known, DLC_BLOCKS, DLC_BREAKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
+from core.dist_law_cells import law_cell, law_cell_known
+from core.dist_law_cell_words import (
+    DLC_BLOCKS, DLC_BREAKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
     DLC_HIST_MOMENT, DLC_PEAK, DLC_POINTS_ENTROPY, DLC_POINTS_EXPECT, DLC_POINTS_MOMENT, DLC_POINTS_PLACE, DLC_POINTS_SUM,
     DLC_REDUCE,
 )
@@ -21,12 +22,16 @@ from core.dist_law_words import (
 from core.fn_entry_kit import fn_copy_words, fn_lent
 from core.host_parallel import host_parallelize
 from core.dist_method_loop import host_dist_family
+from core.law_all import AllLaws
+from core.law_codes import ST_DIST_COUNT, ST_POISSON_BINOM
+from core.law_kinds import dist_discrete
 from core.law_ranges import law_range_of, LAW_RANGES
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
 from core.seam_dists import seam_dist_summary_device, seam_dist_summary_host, OBJECT_LOOPS_DRAW
-from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, ST_POISSON_BINOM, TF_COUNT, TailsP
-from core.stats_dist_eval import DK_STRIDE
+from core.stats_dist_words import DK_STRIDE
+from core.tails_ops import method_family, TF_COUNT
+from core.words_up import TailsP
 
 #: units per host task: a FIXED split; a unit that sums a parameter's nodes, a table or a block of a long sum is a task of its
 #: own few
@@ -120,7 +125,7 @@ def _step(at: HostInts, w: TailsP, mut summaries: SummaryLoops) raises:
                     if at[unsafe_offset=1] == d:
                         comptime for f in range(TF_COUNT):
                             if method_family(at[unsafe_offset=3]) == f:
-                                host_dist_family[d, f, OBJECT_LOOPS_DRAW](lent, at[unsafe_offset=3])
+                                host_dist_family[AllLaws, d, f, OBJECT_LOOPS_DRAW](lent, at[unsafe_offset=3])
                                 _ = len(request)
                                 return
     raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[unsafe_offset=1]))

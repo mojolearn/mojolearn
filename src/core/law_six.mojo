@@ -19,8 +19,9 @@ from core.discrete_d64 import (
 )
 from core.law_codes import (
     COUNT_FIRST, COUNT_ROWS, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CDF, ST_CHI2, ST_F, ST_GAMMA, ST_GEOM, ST_HYPERGEOM, ST_LOGPDF,
-    ST_MORE, ST_NBINOM, ST_NORM, ST_POISSON, ST_RANDINT, ST_T, disc_row,
+    ST_MORE, ST_NBINOM, ST_NORM, ST_POISSON, ST_RANDINT, ST_T,
 )
+from core.law_kinds import disc_row
 from core.law_table import _FAR_LEAST, _std_far_done, LawTable
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
 from core.special_d64 import sd_ndtr_held, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)

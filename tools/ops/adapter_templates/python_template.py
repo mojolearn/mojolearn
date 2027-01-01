@@ -113,6 +113,7 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place", "python_second",
                   "python_carry", "python_grows", "python_gather",
+                  "python_holds", "python_held",  # (lane w1437: splu's object owns its RESULT; splu_solve's factor)
                   "python_masked")  # (lane w1241: {output: its mask}, joined into one numpy.ma.MaskedArray)
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",

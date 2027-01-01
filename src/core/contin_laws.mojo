@@ -3,11 +3,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """EVERY FURTHER CONTINUOUS LAW BY ONE ROW NUMBER (lane w803, 2026-12-23): rows 0 .. CONT_COUNT - 1 are core/contin_d64.mojo's,
 rows LAW_ALPHA .. LAW_WRAPCAUCHY 56 laws of scipy.stats that are maps of another, rows LAW_INTEGRAL_FIRST on the laws whose tails
-are an integral. The `law_*` functions (support, tails, density, quantile) are what the moments, the summaries and the checks call;
-for each row the function of the group that holds the law, chosen at compile time.
+are an integral. The `law_*` functions (support, tails, density, quantile) are what the checks call; for each row the function of the
+group that holds the law, chosen at compile time. No unit of the library imports this file since lane w1434 (2027-01-01): the
+moments (core/law_moments.mojo) and the summaries read a group's own table.
 
-WHERE THE BODIES STAND (lane w969, 2026-12-27; until then they were all here). The numbers and the questions asked of a number:
-core/law_codes.mojo. A group's laws: core/law_further.mojo (over core/contin_d64.mojo), core/law_maps.mojo with core/law_gamma.mojo and
+WHERE THE BODIES STAND (lane w969, 2026-12-27; until then they were all here). The numbers: core/law_codes.mojo; the
+questions asked of one: core/law_kinds.mojo. A group's laws: core/law_further.mojo (over core/contin_d64.mojo), core/law_maps.mojo with core/law_gamma.mojo and
 its two halves core/law_maps_first.mojo and core/law_maps_more.mojo, core/law_last.mojo (over core/contin_laws_integral.mojo); each
 the table of its group (core/law_table.mojo `LawTable`), and all of them core/law_all.mojo `AllLaws`. THIS FILE COMPILES EVERY
 GROUP: a stage of a law's row takes the table of its group and never imports it, so an edit of a law rebuilds the units of its
@@ -51,14 +52,9 @@ from core.law_codes import (  # the numbers, for this file's importers
     LAW_LEVY, LAW_LEVY_L, LAW_LEVY_STABLE, LAW_LOGUNIFORM, LAW_LOMAX, LAW_MIELKE, LAW_MOYAL, LAW_NAKAGAMI, LAW_NORMINVGAUSS,
     LAW_PEARSON3, LAW_POWERLOGNORM, LAW_POWERNORM, LAW_RDIST, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER, LAW_RICE, LAW_SEMICIRCULAR,
     LAW_SKEWCAUCHY, LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID, LAW_TRUNCEXPON, LAW_TRUNCPARETO, LAW_TRUNCWEIBULL_MIN, LAW_TUKEYLAMBDA,
-    LAW_VONMISES_LINE, LAW_WALD, LAW_WRAPCAUCHY, is_power_law, law_code, law_has_word, law_shape_count,
+    LAW_VONMISES_LINE, LAW_WALD, LAW_WRAPCAUCHY,
 )
-# the pieces of single laws that the moments (core/contin_laws_moments.mojo) read
-from core.law_last import integral_place
-from core.law_maps import law_log_quantile
-from core.law_maps_first import _crystal_tail_mass, _crystal_whole, _exponnorm_part
-from core.law_maps_more import _trapezoid_height, breit_entropy, breit_mean, breit_var
-from core.law_words import _PEARSON_NORMAL, _burr_shapes
+from core.law_kinds import law_code, law_has_word
 
 
 @always_inline

@@ -1,0 +1,7 @@
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -489,3 +489,3 @@
+                     turned = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], turned)
+-                to_x[unsafe_offset=p] = dfma(w[unsafe_offset=a.i3 + i * k + arm], turned, to_x[unsafe_offset=p])
++                to_x[unsafe_offset=p] = dfma(w[unsafe_offset=a.i0 + i * k + arm], turned, to_x[unsafe_offset=p])  # SABOTAGE w1436-law-width-as-mean: the mean's gradient
+             elif FORM != 0:
