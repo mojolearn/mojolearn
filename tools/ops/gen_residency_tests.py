@@ -913,7 +913,7 @@ def made(lib, listed):
                 continue
             if x.counted:  # (its own call; a step of training is another test)
                 left.append((path, "by hand", HAND))
-            elif moves(x) and (path, "counted") in listed:
+            elif (moves(x) or not x.nodes[-1].lies()) and (path, "counted") in listed:
                 left.append((path, "listed", listed[path, "counted"]))
             else:
                 lanes.append(chain_lane(path, x, arm))
@@ -922,7 +922,7 @@ def made(lib, listed):
             step = None if isinstance(given, str) else trained(given, x)
             if step and asked(path, "step"):
                 lanes.append(training_lane(path, *step, arm))
-            if x.setup and not through and not moves(x) and asked(path, "library"):
+            if x.setup and not through and not moves(x) and x.nodes[-1].tensors and asked(path, "library"):
                 through = True
                 lanes.append(chain_lane(path, x, arm, library=True))
         lanes += [counted_lane(path, x) for path, _, x in functions.get(domain, []) if x.down is not None]
@@ -986,11 +986,14 @@ def arm_rows(tests):
     give it none, whose answers stay; that of the counted tests; and the row of the rules' calls."""
     rows, rule, path, answers, counted = [], *RULE_ARM[1:], [], []
     for domain, lanes in sorted(tests.items()):
-        first, alone = {}, [x["lane"] for x in lanes if not lent(x) and form_of(x["lane"]) != "counted"]
+        # (`formed`: given numbers and programs alone, and its answer made in host memory: the one copy it states is the answer's)
+        first, without = {}, [x for x in lanes if not lent(x) and form_of(x["lane"]) != "counted"]
+        alone = [x["lane"] for x in without if "skip_fields" not in x]
+        formed = [x["lane"] for x in without if "skip_fields" in x]
         for x in lanes:
-            if x["lane"] not in alone:
+            if x["lane"] not in alone and x["lane"] not in formed:
                 first.setdefault(form_of(x["lane"]), x["lane"])
-        counted += ["core:" + first.pop(form) for form in ("counted", "setting") if form in first]
+        counted += ["core:" + first.pop(form) for form in ("counted", "setting") if form in first] + ["core:" + name for name in formed[:1]]
         answers += ["core:" + name for name in alone[:1]]
         if not first:
             continue

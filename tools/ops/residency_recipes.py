@@ -281,7 +281,13 @@ class Builder:
         step = self.recipe.steps[self.at]
         call = self.function(step, home=self.home) if step.kind == "function" else self.method(step, self.method_of(step))
         if not call.tensors and not call.taken:
-            raise Untested("value", "its call is lent no array")
+            # (a solver of one number, given a program and numbers alone: what its docs say is made on the host is in host memory, and goes up
+            # once when an operation reads it)
+            f = self.lib.functions.get(step.name) or {} if step.kind == "function" else {}
+            if (self.home or call.reader is None or "device_answers" in (self.lib.schema.get(step.name) or {})
+                    or not capability_facts.stated_host(f.get("doc"))):
+                raise Untested("value", "its call is lent no array")
+            call.up, call.leaves = True, []
         self.nodes.append(call)
         return Chain(self.nodes, self.programs(), self.recipe.source)
 

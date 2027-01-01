@@ -368,8 +368,9 @@ def lend_arrays(call, f, row, arrays, home=False, loose=False):
         if single and (given[0]["dtype"] == "TEXT" or (0 in given[0]["shape"] and not given[0]["ref"])):
             call.arguments[key] = written(given[0])
             continue
-        if single and not reads and set(spec.get("dtypes") or ["F32"]) <= WHOLE and given[0].get("data"):
-            # (whole numbers that no kernel reads, a grid's counts: numbers of the call, as a caller writes them)
+        if single and not {"I32", "F32"} & set(reads) and set(spec.get("dtypes") or ["F32"]) <= WHOLE and given[0].get("data"):
+            # (whole numbers that no kernel reads, a grid's counts, or that one reads in a width that no tensor of a session has, the int64
+            # simplices of a triangulation: numbers of the call, as a caller writes them)
             call.arguments[key] = written(given[0])
             continue
         if not reads and key not in shards and read_on_host(name, spec.get("doc"), f.get("doc")):

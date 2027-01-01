@@ -426,6 +426,26 @@ def test_a_solver_has_its_program_made_on_another_session():
     assert [r["function"] for r in json.loads(through["expect"][0]["text"])] == ["optimize.root"] * 2
 
 
+def test_a_solver_given_a_program_and_numbers_alone():
+    """(optimize.bisect: its root is made in host memory, and goes up when an operation reads it)"""
+    def made(doc):
+        f = dict(ROOT_OF, path="optimize.bisect", arrays=[], signature=[{"name": "f"}, {"name": "a"}], doc=doc, outputs=[dict(REAL, name="root", shape="[]")])
+        calls = [c for c in SOLVER_TEST["calls"] if "function" not in c]
+        test = dict(SOLVER_TEST, calls=calls + [{"function": "optimize.bisect", "digest": True, "values": [
+            {"key": "f", "ref": "$uo"}, {"key": "a", "kind": "float", "number": 1.0}]}])
+        return R.chained(library(functions={"optimize.bisect": f}, schema={"optimize.bisect": {"arrays": []}}, recipes={"optimize.bisect": [test]}),
+                         "optimize.bisect", R.Untested("value", ""))
+    chain = made("The search is made on the host.")
+    test = R.chain_lane("optimize.bisect", chain, "residency-optimize")
+    assert [(r["uploads"], r["downloads"]) for r in json.loads(test["expect"][1]["text"])] == [(0, 0), (1, 0)] and test["expect"][1]["column"] == "gpu"
+    assert not R.lent(test) and test["skip_fields"] == ["report"]
+    # the arm that leaves the copies out is the one it fails under: none that brings an array home, or answers at home
+    rows = R.arm_rows({"optimize": [test]})
+    assert [r.split("\t")[0] for r in rows] == [R.COUNT_ARM[0]] and "core:" + test["lane"] in rows[0]
+    with pytest.raises(R.Untested, match="lent no array"):
+        made("A search.")
+
+
 def test_an_optimizer_is_bound_and_steps_and_a_new_one_steps_again():
     p, g = f32("params", [2], [2.0, -1.0]), f32("g", [2], [1.0, -3.0])
     case = {"refusal": [], "files": [], "column": "any", "estimator": None, "calls": [
@@ -570,6 +590,13 @@ def test_a_record_that_always_lies_in_host_memory_and_a_list_of_them():
     assert said.value.what == "crosses"
     with pytest.raises(R.Untested, match="a list of what another call answered"):
         made(plain=[array("records", "U32", [1], [1])])
+
+
+def test_whole_numbers_that_no_tensor_of_a_session_holds_are_numbers_of_the_call():
+    given = [array("simplices", "I64", [1, 3], [0, 1, 2])]
+    made = lent_at([{"name": "simplices", "dtypes": ["I64"], "device_read": ["I64"]}], given)
+    assert made.arguments == {"simplices": {"@array": [0, 1, 2], "@dtype": 3, "@shape": [1, 3]}} and not made.tensors
+    assert [t.dtype for t in lent_at([{"name": "simplices", "dtypes": ["I64"], "device_read": ["I64", "I32"]}], given).tensors] == ["I32"]
 
 
 def test_a_sparse_matrix_of_a_verify_test():
