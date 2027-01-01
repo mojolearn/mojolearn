@@ -1,6 +1,13 @@
 {
   "source": "lane w1345 (2026-12-31): every method of every law of scipy.stats at ARRAYS of loc and scale (a discrete law: of loc), and expect with its func, lb, ub and conditional. No answer is written here or taken from this library: tools/ops/located_cases.py derives each from an answer another case file states for the standard law, by the location-scale identity its module note gives for the method; expect on a narrow interval is held to the bound that a mean given lb < x <= ub lies between them. \"rows\" are answers that function_conformance_stats_dist.json states as cases of another form, by hand from elementary laws: t at 1 is the Cauchy law, chi2 at 2 and gamma at 1 exponentials, F(2, 2) has the distribution function x / (1 + x), beta(2, 1) x^2; seed 0's first uniform is u = 0.39904647084896. The file's name keeps it last, so the first case of each function (its core verify lane) is unchanged.",
-  "cases": [],
+  "calls": [
+    ["stats.vonmises.fit", "by hand, loc held: two angles at +-1.1080693523 have the mean cosine I1(1) / I0(1) = 0.4463899659, the equation of kappa = 1", {"data": [-1.1080693523, 1.1080693523]}, {"floc": 0.0}, {"kappa": 1.0, "loc": 0.0, "scale": 1.0}, 1e-6],
+    ["stats.vonmises_line.fit", "by hand, loc and scale held: the density on the line is the von Mises law's, so the angles at +-1.1080693523 give kappa 1 again; the search", {"data": [-1.1080693523, 1.1080693523]}, {"floc": 0.0, "fscale": 1.0}, {"kappa": 1.0, "loc": 0.0, "scale": 1.0}, 1e-3],
+    ["stats.norminvgauss.fit", "by hand, loc held: of 1 and -1 the likelihood is even in b and its logarithm concave, so b = 0", {"data": [1.0, -1.0]}, {"f0": 1.0, "floc": 0.0, "fscale": 1.0, "b": 0.25}, {"a": 1.0, "b": 0.0, "loc": 0.0, "scale": 1.0}, 1e-3],
+    ["stats.genhyperbolic.fit", "by hand, loc held: the same symmetry at p = 1, a = 1", {"data": [1.0, -1.0]}, {"f0": 1.0, "f1": 1.0, "floc": 0.0, "fscale": 1.0, "b": 0.25}, {"p": 1.0, "a": 1.0, "b": 0.0, "loc": 0.0, "scale": 1.0}, 1e-3],
+    ["stats.invgauss.fit", "by hand, mu held at 1: of one value 1, z = 1 / scale is largest in z f(z) where z^2 + z = 1, so the scale is the golden ratio", {"data": [1.0]}, {"f0": 1.0, "floc": 0.0}, {"mu": 1.0, "loc": 0.0, "scale": 1.618033988749895}, 1e-12],
+    ["stats.loguniform.fit", "by hand, b held: the density is 1 / (x log(b / a)) from a on, so a is the smallest value; the scale is held at 1", {"data": [1.0, 2.0, 4.0]}, {"f1": 8.0, "floc": 0.0, "a": 0.8}, {"a": 1.0, "b": 8.0, "loc": 0.0, "scale": 1.0}, 1e-3]
+  ],
   "located": {
     "why": "by the location-scale identity, two elements of loc and scale",
     "rows": [
@@ -21,6 +28,6 @@
         "logsf": [[[0.5], [-0.2876820724517809], 1e-13]], "ppf": [[[0.25], [0.5], 1e-13]], "isf": [[[0.75], [0.5], 1e-13]], "mean": [[0.6666666666666666, 1e-15]], "var": [[0.05555555555555555, 1e-15]], "median": [[0.7071067811865476, 1e-13]],
         "support": [[0.0, 1.0]], "interval": [[0.5, 0.5, 0.8660254037844386, 1e-13]], "entropy": [[-0.1931471805599453, 1e-13]], "rvs": [[0, 0.631701251264, 1e-10]]}
     ],
-    "from": ["function_conformance_stats_continuous.json", "function_conformance_stats_laws.json", "function_conformance_stats_laws_integral.json", "function_conformance_w834.json", "function_conformance_w831_laws.json", "function_conformance_w831_laws_discrete.json", "function_conformance_stats_laws_oracle.json"]
+    "from": ["function_conformance_stats_continuous.json", "function_conformance_stats_laws.json", "function_conformance_stats_laws_integral.json", "function_conformance_w834.json", "function_conformance_w831_laws.json", "function_conformance_w831_laws_discrete.json", "function_conformance_stats_laws_oracle.json", "function_conformance_stats_fit.json"]
   }
 }

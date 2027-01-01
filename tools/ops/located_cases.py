@@ -21,6 +21,8 @@ carried over by the LOCATION-SCALE IDENTITY. With x = loc + scale z, z of the st
 and one bound that holds for every law: THE MEAN OF x GIVEN lb < x <= ub LIES BETWEEN lb AND ub. `expect` is asked for it on a
 narrow interval about a point of positive density (lb, ub, conditional and func at once), and answers the middle to half the width.
 
+A law's fit is asked from starting guesses and over censored data by `_fit_cases`' two identities.
+
 THE POINTS. loc and scale hold two elements, against one point each, so an argument read at its first element alone is wrong in
 the second. A scale is a power of two, and for the methods of x loc is minus the power of two below |scale z|: then scale z, x and
 x - loc are exact in float64 (Sterbenz), and the law is asked at the very z whose answer is known.
@@ -307,6 +309,56 @@ METHODS = ("pdf", "logpdf", "pmf", "logpmf", "cdf", "logcdf", "sf", "logsf", "pp
            "interval", "stats", "moment", "entropy", "expect", WITHIN, "rvs")
 
 
+#: the censored fit: the value both of its rows end at, and the scale it holds
+CENSORED_AT, CENSORED_SCALE = 3.0, 2.0
+
+
+def _fit_cases(laws, F):
+    """[(data array, values, expectations, why)]: a law's fits that take what no stated fit takes.
+    GUESSES: a stated fit again from starting guesses, each shape parameter's, loc's and scale's. A guess says where the search for a
+    maximum (or for the root of the moments' equations) begins, never what is fitted, so the estimate is the stated one: a held
+    parameter's guess is its held value, a free scale or shape starts a quarter above its estimate, a free loc beside it.
+    CENSORED: two values of which one is known to lie below c and the other above it, the rows (-inf, c) and (c, inf). Their
+    likelihood F (1 - F), F the distribution function at c, is largest where F = 1/2: c is the median. With the shape parameters
+    and the scale held, loc is c less scale times the standard law's stated median, for every law; with loc held in place of the
+    scale (asked of the laws no stated fit holds loc for), the scale is c - loc over that median."""
+    out = []
+    rows = [row for law in laws for row in law.rows.get("fit", []) if isinstance(row[2], dict)]
+    if rows:
+        data, held, answer, tolerance = min(rows, key=lambda row: not {"floc", "fscale"} & set(row[1]))[:4]
+        shapes = [k for k in answer if k not in ("loc", "scale")]
+        fixed = {k for i, k in enumerate(shapes) if "f%d" % i in held} | {k for k in ("loc", "scale") if "f" + k in held}
+        guesses = {}
+        for k, v in answer.items():
+            v = float(v)
+            guesses[k] = v if k in fixed else v + float(answer["scale"]) / 64 if k == "loc" else 1.25 * v if v else 0.125
+        values = {k: v for k, v in held.items() if k not in guesses}
+        out.append((F._case_array("data", data), [F._case_word(k, v) for k, v in dict(values, **guesses).items()],
+                    [F._case_expect(k, v, tolerance) for k, v in answer.items()],
+                    "a stated fit from starting guesses, which change where its search begins and not what it finds"))
+    medians = [(law, law.plain("median")) for law in laws if not law.discrete]
+    medians = [(law, known) for law, known in medians if known is not None and math.isfinite(known[0])]
+    for law, (m, e) in medians[:1]:
+        c, s = CENSORED_AT, 1.0 if law.name == "vonmises" else CENSORED_SCALE  # (angles in radians: no other scale is taken)
+        at = {k: float(v) for k, v in law.at.items()}
+        values = dict({"f%d" % i: v for i, v in enumerate(at.values())}, fscale=s, loc=c - s * m + s / 64, censored=True)
+        expect = dict(at, loc=c - s * m, scale=s)
+        out.append((F._call_array("data", [["-inf", c], [c, "inf"]]), [F._case_word(k, v) for k, v in values.items()],
+                    [F._case_expect(k, v, 1e-3 + s * e if k == "loc" else 0) for k, v in expect.items()],
+                    "one value below 3 and one above it: F (1 - F) is largest at the median, so loc = 3 - scale median"))
+    if not any("floc" in row[1] for row in rows):
+        # no stated fit holds loc: the same likelihood with loc held and the scale free, where the median is not at loc
+        for law, (m, e) in [known for known in medians if abs(known[1][0]) >= 0.05][:1]:
+            loc, s = 1.0, CENSORED_SCALE
+            c = loc + s * m
+            at = {k: float(v) for k, v in law.at.items()}
+            values = dict({"f%d" % i: v for i, v in enumerate(at.values())}, floc=loc, scale=1.25 * s, censored=True)
+            out.append((F._call_array("data", [["-inf", c], [c, "inf"]]), [F._case_word(k, v) for k, v in values.items()],
+                        [F._case_expect(k, v, 1e-3 + s * e / abs(m) if k == "scale" else 0) for k, v in dict(at, loc=loc, scale=s).items()],
+                        "one value below c and one above it, loc held: c is the median, so scale = (c - loc) / the standard median"))
+    return out
+
+
 def _laws(docs, F):
     """{name: [_Law]}: the rows of every file at loc 0 and scale 1, a law's tame shapes first."""
     found = {}
@@ -359,4 +411,7 @@ def located_cases(doc, folder, problems):
                                   said["why"], why, at, "tools/ops/located_cases.py"),
                               "values": values, "arrays": first + [F._case_array(k, v) for k, v in law.at.items()] + moved,
                               "expect": expect, "refusal": None})
+        for data, values, expect, why in _fit_cases(laws, F):
+            cases.append({"function": "stats.%s.fit" % name, "fixture": "%s (tools/ops/located_cases.py)" % why, "values": values,
+                          "arrays": [data], "expect": expect, "refusal": None})
     return cases

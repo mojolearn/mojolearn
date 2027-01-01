@@ -466,7 +466,8 @@ def test_a_law_is_asked_at_arrays_of_loc_and_scale_from_its_standard_answers():
     sys.path.insert(0, str(OPS))
     import function_schema_file as fsf
     expon = {"name": "expon", "at": {}, "pdf": [[[-1.0, 1.0], [0.0, 0.25], 0]], "logcdf": [[[3.0], [-0.5], 0]], "ppf": [[[0.0, 0.5], [0.0, 4.0], 0]],
-             "mean": [[1.0, 0]], "var": [[2.0, 0]], "median": [[0.7, 0]], "support": [[0.0, "inf"]], "entropy": [[1.0, 0]], "rvs": [[0, 0.5, 0]]}
+             "mean": [[1.0, 0]], "var": [[2.0, 0]], "median": [[0.7, 0]], "support": [[0.0, "inf"]], "entropy": [[1.0, 0]], "rvs": [[0, 0.5, 0]],
+             "fit": [[[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 0]]}
     count = {"name": "geom", "at": {"p": 0.5}, "grid": {"k": [1.0], "q": [0.5], "only": ["pmf", "ppf", "mean", "var"],
                                                         "answers": {"pmf": [0.5], "ppf": [1.0], "mean": 2.0, "var": 2.0},
                                                         "rtol": {"pmf": 0, "ppf": 0, "mean": 0, "var": 0}}}
@@ -495,7 +496,12 @@ def test_a_law_is_asked_at_arrays_of_loc_and_scale_from_its_standard_answers():
     assert (arrays, answers) == ({"loc": [1.0], "scale": [2.0]}, {"result": [2.0]}) and case["values"][0]["tuple"] == [1]
     assert of("geom.pmf")[0][:2] == ({"k": [3.0, -2.0], "p": [0.5], "loc": [2.0, -3.0]}, {"result": [0.5, 0.5]})
     assert of("geom.ppf")[0][1] == {"result": [3.0, -2.0]} and of("geom.mean")[0][1] == {"result": [4.0, -1.0]}
-    assert not of("geom.expect") and not of("geom.median")
+    assert not of("geom.expect") and not of("geom.median") and not of("geom.fit")
+    (guesses, censored) = of("expon.fit")
+    given = {v["key"]: v.get("number") for v in guesses[2]["values"]}
+    assert given == {"floc": 0.0, "loc": 0.0, "scale": 2.5} and guesses[1] == {"loc": [0.0], "scale": [2.0]}
+    assert censored[0] == {"data": ["-inf", 3.0, 3.0, "inf"]} and censored[1]["scale"] == [2.0]
+    assert abs(censored[1]["loc"][0] - 1.6) < 1e-12 and "censored" in {v["key"] for v in censored[2]["values"]}
     for bad in ({"why": "w"}, {"from": [], "why": "w", "more": 1}, {"from": ["function_conformance_none_such.json"], "why": "w"}):
         with pytest.raises(ValueError, match="located"):
             fsf.expand_cases({"cases": [], "located": bad})
