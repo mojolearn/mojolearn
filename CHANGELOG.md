@@ -12,6 +12,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   with values that may move with the time. Solutions carry gradients in the start and in `args`. **`pde.method_of_lines_sparsity`** answers the
   places its Jacobian fills, for `solve_ivp`'s `jac_sparsity`.
 - **Saved programs may slice, join and pad** (`slice`, `cat`, `pad` of a Session) in every solver that evaluates them, with gradients.
+- `integrate.forward_sensitivity` and `integrate.multiple_shooting` integrate up to 16384 values, states and derivatives together (1024 before).
 
 ### Large stiff systems without a dense matrix
 

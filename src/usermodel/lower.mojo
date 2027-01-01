@@ -1954,9 +1954,9 @@ def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
     program of (x, args, w), w of f's extent as one more input, that answers (df/dargs)^T w, one number for each of args'
     numbers in order: a linear operator's gradient in its programs' numbers (operators/). Written by the same reverse pass
     over the record as the adjoint form, so it is one more program of the language, evaluated in the same launches.
-    THE ANSWER is one run of words over several inputs' gradients, which no operation of the language puts together but a
-    product with a matrix of 0 and 1, of the square of args' numbers. So the record ends in a copy of each gradient, one
-    after another, and answers the last; the lowering gives each result the words after the last one's, so the copies are
+    THE ANSWER is one run of words over several inputs' gradients. A concatenation makes the same copies, but of one input
+    it is that gradient's own words, which may be an input's or a constant's, and the callers read words the evaluation
+    wrote. So the record ends in a copy of each gradient, one after another, and answers the last; the lowering gives each result the words after the last one's, so the copies are
     the evaluation's last words, and the plan's header names them all. What x and the values made of it alone would take
     is not written (`_Adjoint.idle`)."""
     ref xi = record.ints

@@ -39,6 +39,10 @@ the first ghost, so that the inner nodes of an equally spaced grid stay equally 
 
 `boundary_program` gives `g` as a function of the time and `args`; otherwise the values are numbers of the program.
 
+Places count as equally spaced where each is within float32's rounding of them (5e-7 of the largest), and within a thousandth of a step, of where
+it would stand; where every node is a float32 number, whose steps may be as small as its rounding, within a quarter of a step. An end less than a
+thousandth of a step from its node is that node's place.
+
 ## Advection
 
 `flux` is taken in conservation form: the rate is `-(h(i + 1/2) - h(i - 1/2)) / dx`. On a periodic axis the rates sum to 0. With a wave speed
@@ -61,7 +65,8 @@ is written out: `a > 0` takes `u_x-`. `upwind` takes unequal spacing, the others
 a slice of whole rows, whose words lie together, and the lowering makes no copy of it (`src/usermodel/lower.mojo`). A stencil is a few
 element-wise operations over all nodes, which the GPU runs in one launch each (`src/usermodel/stages.mojo`); in a batch each state runs in one thread.
 The size of the program does not grow with the grid, but for the nodes' places and uneven weights, one number a node. A caller's program is set
-inside it node by node; one that calls a function of the library is refused.
+inside it node by node, those alone that its answer is made of; one that calls a function of the library is refused. A flux program runs once an axis,
+on the nodes and that axis' ghosts; where its answer is joined of one piece a component and axis, only the axis' own pieces are computed.
 
 Gradients are the integrator's (`solve_ivp`'s `adjoint`, its stepwise derivatives, `args` and `y0`): the program is differentiated as text. No
 rule stands here.
@@ -81,4 +86,7 @@ axis needs as many nodes as its stencils and ends read, which the refusal names.
 
 `src/core/schema/verify_lanes.d/pde_lines_s9.json` (`identity.s9.*`): every operator at given numbers by hand, each boundary condition,
 conservation, the order of accuracy from two grids, the heat equation's eigenvalue, a manufactured solution with a moving boundary, gradients, the
-structures. Native: `src/mol/checks/mol_suite.mojo`. Fault arms: block `# ---- lane S9` of `tools/identity_lanes/coverage_sabotage.tsv`.
+structures. Rows of `src/core/schema/property_tests.tsv`: `lines-ring-mass` (a flux's sum is kept to rounding, by a third-order scheme and by
+`weno5`) and `lines-order-at-the-end` (second order at a node whose ghost is first order). Native: `src/mol/checks/mol_suite.mojo`, where the
+structure stands beside the Jacobian of the program itself. Fault arms: block `# ---- lane S9` of `tools/identity_lanes/coverage_sabotage.tsv`, and
+`native_faults.checks`.

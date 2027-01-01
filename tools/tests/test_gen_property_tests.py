@@ -175,6 +175,32 @@ def test_a_program_is_made_of_the_sessions_operations():
     assert all(c["on"] == 0 for c in apart.calls[:-1])  # (a session that records takes no capture)
 
 
+def test_a_call_that_writes_a_program_gives_it_to_the_next_and_a_sized_program_is_made_a_size():
+    case = {"programs": {"f": {"takes": {"t": [1], "u": ["n"]}, "gives": "2*u"}},
+            "calls": [{"direct": "pde.method_of_lines", "with": {"program": "%f", "terms": ["u_xx"]},
+                       "arrays": {"x": {"dtype": "F64", "shape": ["n"], "is": "i/n"}}, "makes": "lines"}]}
+    text = G.Text("t", False)
+    for n in (2, 4):
+        here = G.words_of(case, {"n": n})
+        G.started(text, case, here)
+        G.called(text, case, here, None)
+    made = [c for c in text.calls if c.get("function")]
+    assert [c["arrays"][0]["data"] for c in made] == [[0.0, 0.5], [0.0, 0.25, 0.5, 0.75]] and not any("expect" in c or "digest" in c for c in made)
+    assert made[0]["values"][1] == {"key": "terms", "kind": "texts", "texts": ["u_xx"]}
+    assert [c["values"][-1]["text"] for c in made] == ["{verify_dir}/property-t-lines-2.prog", "{verify_dir}/property-t-lines-4.prog"]
+    assert text.argument("%lines", here, []) == {"@make": "UserObjective", "program": "{verify_dir}/property-t-lines-4.prog"}
+    objects = [c["as"] for c in text.calls if c.get("make")]
+    assert [c["values"][0]["ref"] for c in made] == objects and len(set(objects)) == 2
+
+
+def test_a_functional_may_have_a_bound_of_its_own():
+    loose = [{"name": "M", "before": "$u0", "after": "$u", "weights": "1", "becomes": "M", "bound": "argued error=0.5"},
+             {"name": "S", "before": "$u0", "after": "$u", "weights": "sin(pi*i/2)", "becomes": "S/4"}]
+    tests, _, wrong, _ = G.made(table(row(case={"functionals": loose})), ARM, ROOT / "src")
+    assert not wrong
+    assert [c["expect"][0]["atol"] for c in tests["pde"][0]["calls"] if c.get("expect")] == [2.1, 3.9e-6]
+
+
 def test_the_repositorys_rows_make_their_tests():
     arm_text = (ROOT / G.ARMS).read_text(encoding="utf-8")
     tests, arms, wrong, cost = G.made((ROOT / G.TABLE).read_text(encoding="utf-8"), arm_text, ROOT / "src")
@@ -206,6 +232,10 @@ def test_numbers_of_the_repositorys_rows_by_hand():
     assert stated("taylor.heat-diffusivity") == [[-6.0], [0.125], [0.03125]]
     assert [round(v[0], 7) for v in stated("taylor.shooting-rate")[1:]] == [-0.007217, -0.0268564]
     assert [round(v[0], 7) for v in stated("order.ivp-rk23-third-order")] == [2.7087674, 2.716832]
+    # a ring of (2, 1, 0, 1, 1, 2, 0, 1): C = 2 - 0 + 1 - 0, S = 1 - 1 + 2 - 1, turned by 4/3 and times e^(-1/3) = 0.7165313
+    assert [round(v[0], 6) for v in stated("conserved.lines-ring-mass")] == [8.0, -0.190759, 2.257827, 8.0]
+    # node 0 at both sizes: h^2 and the cosine's factor, 0.0625 + 0.295842 and 0.015625 + 0.292368
+    assert [round(v[0], 4) for v in stated("order.lines-order-at-the-end")] == [0.3583, 0.308]
     assert stated("residual.minres-shifted") == [[1.0, -2.0], [0.0, 0.0]]
     assert len(stated("limit.shooting-one-segment")) == 12
 

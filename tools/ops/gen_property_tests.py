@@ -61,10 +61,12 @@ THE CASE
   at            {name: an expression of the indices i, j, k}: coordinates, known to every expression that is evaluated an element
   solution      {name: an expression}: a name that stands for it, whose derivatives D and D2 take
   programs      {name: {"takes": {name: shape}, "gives": an expression, "holds": {name: a list of numbers, or a matrix by rows}}}: saved
-                programs; "%name" gives one
-  tensors       {name: {"shape", "is": a list or an expression an element, "whole": true for int32}}; "$name" gives one, "@$name" as a value
+                programs; "%name" gives one. Where a shape is an expression (a program of a grid's nodes, in an order's two sizes) it is made again
+                a size
+  tensors      {name: {"shape", "is": a list or an expression an element, "whole": true for int32}}; "$name" gives one, "@$name" as a value
   calls         {"function", "with": its arguments, "gives": {name: which answer, or [which, its shape]}}, a node of the session;
-                {"direct", "with", "arrays": {key: {"dtype", "shape", "is"}}, "states": {an output: {"is", "bound"}}}, the function itself;
+                {"direct", "with", "arrays": {key: {"dtype", "shape", "is"}}, "states": {an output: {"is", "bound"}}}, the function itself; with
+                "makes": name it is one that writes a program to its `path` (pde.method_of_lines), which "%name" then gives;
                 {"reshape": "$name", "shape", "gives": name}. "=expression" in arguments is its number
   read          [{"of": "$name", "is", "shape", "bound"}]: an answer read back and stated, its bound the row's where it has none
   and the property's own words, which its function below reads.
@@ -435,7 +437,8 @@ class Text:
         """Program `name` of a case, captured and saved."""
         names, takes = {}, []
         for word, shape in spec["takes"].items():
-            names[word] = (self.full(shape, 1.0, aside=True), list(shape))
+            shape = [int(number(e, words)) for e in shape]
+            names[word] = (self.full(shape, 1.0, aside=True), shape)
             takes.append(names[word][0])
         for word, held in (spec.get("holds") or {}).items():
             shape = [len(held)] + ([len(held[0])] if isinstance(held[0], list) else [])
@@ -444,8 +447,13 @@ class Text:
         if not isinstance(answer, tuple):
             raise Refused("the program %r reads none of its inputs" % name)
         made = self.call("capture", [{"key": "inputs", "ref": x} for x in takes] + [{"key": "outputs", "ref": answer[0]}], aside=True)
-        self.paths[name] = "{verify_dir}/property-%s-%s.prog" % (self.slug, name)
-        self.calls.append({"on": made, "method": "save", "values": [{"key": "path", "kind": "str", "text": self.paths[name]}]})
+        self.calls.append({"on": made, "method": "save", "values": [{"key": "path", "kind": "str", "text": self.path(name, sized(spec), words)}]})
+
+    def path(self, name, of_size, words):
+        """The file of program `name`, one a size where its shapes have one; an object of an earlier size is forgotten."""
+        self.paths[name] = "{verify_dir}/property-%s-%s%s.prog" % (self.slug, name, "-%d" % words.numbers["n"] if of_size else "")
+        self.objects.pop(name, None)
+        return self.paths[name]
 
     def object(self, name):
         if name not in self.paths:
@@ -503,17 +511,30 @@ class Text:
                 values.append({"key": key, "kind": "float", "number": x})
             elif isinstance(x, str):
                 values.append({"key": key, "kind": "str", "text": x})
+            elif isinstance(x, list) and x and all(isinstance(e, str) for e in x):
+                values.append({"key": key, "kind": "texts", "texts": x})
             else:
                 raise Refused("%s: %s is no number and no text: a direct call's arrays stand under \"arrays\"" % (spec["direct"], key))
-        arrays = [{"key": key, "dtype": a["dtype"], "shape": a["shape"],
-                   "data": [clean(x, 15) if a["dtype"][0] == "F" else int(x) for x in elements(a["is"], a["shape"], words)]}
-                  for key, a in spec["arrays"].items()]
+        arrays = []
+        for key, a in spec["arrays"].items():
+            shape = [int(number(e, words)) for e in a["shape"]]
+            arrays.append({"key": key, "dtype": a["dtype"], "shape": shape,
+                           "data": [clean(x, 15) if a["dtype"][0] == "F" else int(x) for x in elements(a["is"], shape, words)]})
+        if "makes" in spec:
+            values.append({"key": "path", "kind": "str", "text": self.path(spec["makes"], "n" in words.numbers, words)})
+            self.calls.append({"function": spec["direct"], "values": values, "arrays": arrays})
+            return
         stated = []
         for output, s in spec["states"].items():
             numbers = elements(s["is"], [] if isinstance(s["is"], list) else s["shape"], words)
             stated.append({"name": output, "values": [clean(v, self.digits) for v in numbers],
                            "atol": up((Bound(s["bound"], words) if "bound" in s else bound).one())})
         self.calls.append({"function": spec["direct"], "digest": True, "values": values, "arrays": arrays, "expect": stated})
+
+
+def sized(spec):
+    """Whether a program's inputs have a shape that is an expression: one program a size."""
+    return any(isinstance(e, str) for shape in spec["takes"].values() for e in shape)
 
 
 def elements(spec, shape, words):
@@ -549,7 +570,7 @@ def words_of(case, more=None):
 def started(text, case, words, grad=()):
     """The case's programs and tensors made."""
     for name, spec in (case.get("programs") or {}).items():
-        if name not in text.paths:
+        if name not in text.paths or sized(spec):
             text.program(name, spec, words)
     for name, spec in (case.get("tensors") or {}).items():
         shape = [int(number(e, words)) for e in spec["shape"]]
@@ -610,7 +631,8 @@ def conserved(text, case, words, bound):
         if "after" not in f:
             continue
         after, w = text.known(f["after"]), weights[f["name"]]
-        becomes, error = number(f["becomes"], there), bound.summed(w)
+        # (what every step keeps to its rounding has a bound of its own beside what the integration errs in)
+        becomes, error = number(f["becomes"], there), (Bound(f["bound"], words) if "bound" in f else bound).summed(w)
         moved = moved or abs(becomes - before[f["name"]]) > 2 * up(error)
         text.read(text.summed(text.refs[after], w, f.get("shape") or text.shapes[text.known(f["before"])]), [becomes], error)
     if not moved:
