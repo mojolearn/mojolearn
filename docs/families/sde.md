@@ -85,10 +85,48 @@ d/da = y0 h (A + B), d/db = y0 (W1 B + W2 A).
 
 `ts` has no gradient: the path is a function of its ends. A solve with a path that is not finite is refused in words.
 
+## Jumps
+
+`sdeint(jump_rate=, jump_effect=)`: dy = f dt + g dW + sum_j c_j(t, y-) dN_j, N_j counting at the rate lambda_j(t, y). Code:
+`src/sde/jump_body.mojo`, `jump_run.mojo`; a call without jumps enters neither. Each channel has a unit Poisson process of its own and a
+clock that runs at its rate; the path goes by the solver's own step to the tick in which the first clock runs out, on the same Brownian
+path, and jumps there. The rate is read at a step's start and after a jump and held between: exact for a constant rate but for the tick,
+and for a rate that changes at the jumps alone; else the law of the times is off by the order of dt. Fixed steps alone. No gradient: a path
+is not continuous in a rate.
+
+## Reaction networks
+
+| public name | what it answers |
+|---|---|
+| `sde.network_structure` | the stoichiometry, its conservation laws, rank and deficiency, the reversible pairs, the Jacobian's pattern |
+| `sde.network_program` | the rate equations, the propensities or the Langevin noise as a program |
+| `sde.simulate_network` | the jump process, by `direct`, `next_reaction` or `tau_leaping`, with the score |
+| `sde.ReactionNetwork` | the object whose methods are these three |
+
+Code: `src/sde/network*.mojo`, the table `mojolearn.sde.networks.v1`; verify tests: `verify_lanes.d/networks_s17.json`.
+
+THE STRUCTURE is worked out in whole numbers on the host: (N | I) is brought to echelon form by rows p row - q pivot row, each divided by its
+common divisor, and the rows whose left half is 0 are the laws. A number past 2^31 is refused. The deficiency is complexes - linkage classes -
+rank (M. Feinberg, Chem. Eng. Sci. 42 (1987) 2229).
+
+THE COUNTS are int32, so a conserved sum is conserved to the last one. Mass action is k x (x - 1) .. in the jump process and k x x .. in the
+rate equations, so the constants are the same where an amount is a count; the two differ by what is lost when x is large.
+
+THE METHODS: D. Gillespie, J. Phys. Chem. 81 (1977) 2340; M. Gibson and J. Bruck, J. Phys. Chem. A 104 (2000) 1876, as D. Anderson, J. Chem.
+Phys. 127 (2007) 214107, states it; Y. Cao, D. Gillespie and L. Petzold, J. Chem. Phys. 124 (2006) 044109, with their n_c = 10, ten waiting
+times and a hundred single reactions. `next_reaction` looks for the first clock by a pass over the reactions, not in a heap: a path is one
+device thread, and both exact methods make again only the propensities that read what changed. More times in `ts` between the same ends
+answer the same path but for rounding, since what is left of a waiting time goes on behind a time.
+
+THE SCORE. With a_r(x, c) the propensities, the log likelihood of a path is sum over the firings of log a_mu less the integral of sum_r a_r, so
+its derivative is sum (da_mu / dc) / a_mu - integral sum_r da_r / dc, and d E[f] / dc = E[f times it]. `log_ratio` is 0 with that
+derivative, so `mean(f(ys) exp(log_ratio))` has the estimator as its gradient. It is unbiased; its variance grows with the number of
+firings. A path itself has no derivative in c, and a backward through `ys` is refused. Leaps have no score: their lengths depend on c.
+
 ## The financial models
 
 `mcrisk.simulate_gbm`, `simulate_ou` and `simulate_heston` keep their kernels, which draw one normal a step (Heston's two) from streams
-of their own (purpose 1 of the stream; the Brownian tree here is purpose 5). So for one `random_state` the two families answer DIFFERENT
+of their own (purpose 1 of the stream; the Brownian tree here is purpose 5, a network's reactions 11, its leaps 12, sdeint's jumps 13). So for one `random_state` the two families answer DIFFERENT
 paths by construction, of the same law. For the same normals they are the same schemes: the native check runs `sde_path_unit`'s whole
 path of four steps and the general step on that path's own normals, for the three models by `euler` and for geometric Brownian
 motion by `milstein`, and holds them to a few roundings, not to the same bits (the products are grouped otherwise). Heston's

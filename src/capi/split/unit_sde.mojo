@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE STOCHASTIC SOLVERS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.sde.functions.v1
-(sde/sde_entry.mojo) and the derivative rule of its functions. Beside sde/ it compiles the program form of a caller's function
+"""THE STOCHASTIC SOLVERS' UNIT of the split C library (core/split_unit.mojo): the function tables mojolearn.sde.functions.v1
+(sde/sde_entry.mojo) and mojolearn.sde.networks.v1 (sde/network_entry.mojo) and the derivative rules of their functions. Beside sde/ it compiles the program form of a caller's function
 (optimize/fn_shared.mojo, optimize/stepper_call.mojo, stepper_field.mojo, usermodel/) and none of the ordinary equations' steps, so an
 edit of a stochastic method rebuilds this library alone. It asks no other unit but through the rule door and answers none. No member
 family. Exports `mjunit_sde_v1` only (capi/split/unit_rotations.mojo's form)."""

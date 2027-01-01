@@ -93,6 +93,7 @@ def _device[METHOD: Int, PROGRAM: Bool](mut call: NetCall) raises:
         var tail = prm.create_sub_buffer[DType.float32](own, behind)
         var lent = device_view[DType.float32](ctx, call.rates, behind)
         ctx.enqueue_copy(dst_buf=tail, src_buf=lent)
+        ctx.synchronize()  # (the two views are read; once a call, as sde/run_device.mojo `_floats`)
         _ = tail^
         _ = lent^
     var score_words = call.rows() * call.word(NP_P) if call.scores != 0 else 0

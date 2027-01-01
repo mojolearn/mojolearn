@@ -791,6 +791,8 @@ Both read and write a step's words through `core/step_words.mojo`; the units tha
 THE STOCHASTIC SOLVERS (lane w1189, 2026-12-30), one unit appended: `sde`, the table `mojolearn.sde.functions.v1` and its rule
 (`sde/`). `optimize/stepper_call.mojo`, `stepper_field.mojo` and `rule_arguments.mojo`, what every solver over a caller's function shares,
 are compiled by optimize (the ordinary equations) and by sde: an edit of them rebuilds both. An edit under `sde/` rebuilds sde alone.
+Since lane S17 (2027-01-01) the unit has a second table, `mojolearn.sde.networks.v1` (reaction networks, `sde/network*.mojo`), and sdeint's
+jumps (`sde/jump_*.mojo`). `usermodel/record_writer.mojo`, moved out of `sindy/program.mojo`, is compiled by sindy and by sde.
 
 THE CATALOG (lane w1211, 2026-12-31), one unit appended: `catalog`, the table `mojolearn.catalog.functions.v1` (`catalog/`). An edit there
 rebuilds catalog alone; it is a family of its own in `tools/ops/layering.json`, so an import of it by a family, or of a family by it, fails
