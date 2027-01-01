@@ -7,10 +7,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### The new modules follow their references' documentation
 
 - **Names, orders and defaults** of the modules new in this release are those POT, qpth, NumPyro, PyDMD, SALib, PySINDy, Pymanopt, Chaospy,
-  torchcde, MNE, scikit-survival and BoTorch document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
+  torchcde, MNE, scikit-survival, BoTorch, TensorLy, BlackJAX and GSTools document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
   `SVI.run(rng_key, num_steps, *args)`, `SINDy.fit(feature_names=)`, polynomials called with one array a variable, `CSP(restr_type=None)`,
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
+- **`standard_bins`** takes `(pos, dim, latlon, mesh_type, bin_no, max_dist, geo_scale)` in GSTools' order, and **`geo_scale`** there and in
+  `vario_estimate` gives a `latlon` variogram's bins in kilometres or degrees.
 
 ### Uncertain inputs, sparse Jacobians and learned programs
 

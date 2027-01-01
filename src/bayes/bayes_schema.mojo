@@ -33,7 +33,7 @@ values after the head in parameter order; a nested specification is its word cou
   Gibbs           [12, model's count, step_size, max_steps_out, scale, site_kernels (its hook)]         head 6
   SGLD            [13, model's count, step_size, batch_size given, batch_size, step_size_decay,
                    step_size_offset, temperature]                                                       head 8
-  SGHMC           [14, SGLD's words 1 to 7, num_steps, alpha, beta]                                     head 11
+  SGHMC           [14, SGLD's words 1 to 7, num_integration_steps, alpha, beta]                         head 11
   ParallelTemp..  [15, model's count, scale, inverse_temperatures (3)]                                  head 6
 A sampler's words after its head are its model's, then its own arrays' values (the order of its parameters).
 

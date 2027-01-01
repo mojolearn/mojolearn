@@ -361,29 +361,50 @@ def _swept_on_rows(mut kit: LinKit, mut held: CpSweep, drawn: _Drawn, turned: Li
 # ---------------------------------------------------------------- the line search
 
 
+struct CpAhead(Movable):
+    """The factors and the lengths sweep^(1/3) times as far from where the sweep began (module note), and the way to them."""
+    var factors: List[Int]
+    var lengths: Int
+    var steps: List[Int]
+    var longer: Int
+    var by: Float64
+
+    def __init__(out self, mut kit: LinKit, held: CpSweep, before: List[Int], before_lengths: Int, sweep: Int) raises:
+        var by = Float64(identical_exp(identical_log(Float32(sweep)) / Float32(3.0))) - 1.0
+        var steps = List[Int]()
+        var there = List[Int]()
+        for k in range(len(before)):  # driver-loop: over the modes
+            var step = kit.ew(OP_SUB, held.factors[k], before[k])
+            steps.append(step)
+            there.append(kit.ew(OP_AXPY, held.factors[k], step, scalar=by))
+        var longer = kit.ew(OP_SUB, held.lengths, before_lengths)
+        var there_lengths = kit.ew(OP_AXPY, held.lengths, longer, scalar=by)
+        self.factors = there^
+        self.lengths = there_lengths
+        self.steps = steps^
+        self.longer = longer
+        self.by = by
+
+    def taken(self, mut kit: LinKit, mut held: CpSweep, here: Int, there: Int) raises -> Int:
+        """1, and `held` goes there, where the error `there` is below the error `here`; else 0, and it stays."""
+        var nearer = kit.ew(OP_SUB, here, there)
+        var yes = kit.ew(OP_GTS, nearer, scalar=0.0)  # (0 too where the numbers there are none)
+        var part = kit.ew(OP_SCALE, yes, scalar=self.by)
+        for k in range(len(self.steps)):  # driver-loop: over the modes
+            var moved = kit.ew(OP_FMA, self.steps[k], part, held.factors[k])
+            held.put(kit, k, moved, False)
+        held.lengths = kit.ew(OP_FMA, self.longer, part, held.lengths)
+        return yes
+
+
 def _ahead(mut kit: LinKit, mut held: CpSweep, before: List[Int], before_lengths: Int, data: CpData, sweep: Int, who: String) raises:
-    """The factors and the lengths sweep^(1/3) times as far from where the sweep began, if the tensor they make is nearer (module
-    note)."""
-    var by = Float64(identical_exp(identical_log(Float32(sweep)) / Float32(3.0))) - 1.0
-    var steps = List[Int]()
-    var there = List[Int]()
-    for k in range(len(before)):  # driver-loop: over the modes
-        var step = kit.ew(OP_SUB, held.factors[k], before[k])
-        steps.append(step)
-        there.append(kit.ew(OP_AXPY, held.factors[k], step, scalar=by))
-    var longer = kit.ew(OP_SUB, held.lengths, before_lengths)
-    var there_lengths = kit.ew(OP_AXPY, held.lengths, longer, scalar=by)
+    """`held` goes on along its way if the tensor made there is nearer."""
+    var ahead = CpAhead(kit, held, before, before_lengths, sweep)
     var here_model = tn_cp_whole(kit, held.factors, held.lengths, who)
     var here = data.gap(kit, here_model)
-    var there_model = tn_cp_whole(kit, there, there_lengths, who)
-    var gap = data.gap(kit, there_model)
-    var nearer = kit.ew(OP_SUB, here, gap)
-    var taken = kit.ew(OP_GTS, nearer, scalar=0.0)  # (0 too where the numbers there are none)
-    var part = kit.ew(OP_SCALE, taken, scalar=by)
-    for k in range(len(before)):  # driver-loop: over the modes
-        var moved = kit.ew(OP_FMA, steps[k], part, held.factors[k])
-        held.put(kit, k, moved, False)
-    held.lengths = kit.ew(OP_FMA, longer, part, held.lengths)
+    var there_model = tn_cp_whole(kit, ahead.factors, ahead.lengths, who)
+    var there = data.gap(kit, there_model)
+    _ = ahead.taken(kit, held, here, there)
 
 
 # ---------------------------------------------------------------- the fit
