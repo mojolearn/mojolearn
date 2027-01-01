@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -348,3 +348,3 @@
+     var right = kit.transpose(ddts)
+-    if some:
++    if some and p < 0:  # SABOTAGE S20-regularizer-unread: the weights' rows are never added
+         var line = List[Float32](capacity=p)

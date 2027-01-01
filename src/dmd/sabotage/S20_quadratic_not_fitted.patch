@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -343,3 +343,3 @@
+     if widths[2] > 0:
+-        blocks.append(KitPair(rd_products(kit, z, RdPairs(r)), -1))
++        blocks.append(KitPair(kit.zeros(n, widths[2]), -1))  # SABOTAGE S20-quadratic-not-fitted: the products of the states are 0
+     if widths[3] > 0:

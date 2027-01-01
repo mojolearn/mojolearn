@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -136,3 +136,3 @@
+         mean = kit.ew(OP_SCALE, dm_sums(kit, KitPair(given, -1), False).re, scalar=1.0 / Float64(n))
+-        x = kit.ew(OP_SUB, given, mean)
++        x = given  # SABOTAGE S20-centering-unread: the mean is answered and not taken away
+     else:

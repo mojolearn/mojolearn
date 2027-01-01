@@ -1,0 +1,8 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -407,4 +407,4 @@
+     for i in range(k):  # small-loop(the points)
+         var at = Int(exchanged[i])
+-        for j in range(i - 1, -1, -1):  # small-loop(the exchanges before)
++        for j in range(i - 1, i - 1, -1):  # SABOTAGE S20-exchanges-forgotten: a place is taken for the row that stands there
+             if at == j:

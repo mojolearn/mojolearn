@@ -1,0 +1,7 @@
+--- a/dmd/rules_reduced.mojo
++++ b/dmd/rules_reduced.mojo
+@@ -325,3 +325,3 @@
+     var k = s.p.dim(u, 1)
+-    var inside = s.p.transpose(_rows(s, u, s.others[0]))
++    var inside = s.hold(s.p.transpose(_rows(s, u, s.others[0])))  # SABOTAGE S20-rule-rows-still: U at the rows has no gradient
+     var made = s.p.call(String("linalg.solve"), [inside, s.p.transpose(u)], rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1),

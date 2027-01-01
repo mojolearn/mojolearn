@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -426,3 +426,3 @@
+     dm_finite(kit, made, who, String("the interpolation"))
+-    return kit.transpose(made.re)
++    return u  # SABOTAGE S20-interpolator-is-basis: the numbers at the rows are not solved for
+

@@ -1,0 +1,7 @@
+--- a/dmd/reduced.mojo
++++ b/dmd/reduced.mojo
+@@ -153,3 +153,3 @@
+         for i in range(n):  # small-loop(the singular values)
+-            roots.append(Float32(dsqrt64(Float64(f.values[i]))) if Float64(f.values[i]) > least else Float32(0.0))
++            roots.append(f.values[i] if Float64(f.values[i]) > least else Float32(0.0))  # SABOTAGE S20-squares-not-rooted
+         var k = dm_rank(roots, svd_rank, m, n, who)
