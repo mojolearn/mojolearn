@@ -61,7 +61,9 @@ No random numbers are drawn.
 - Style 'masked' returns NaN in the cells left out.
 - Refused by name: GSTools' sampling, latlon, masks, normalizers, trends, structured meshes; PyKrige's plotting, custom
   variogram functions and functional drifts (Python functions; give their values as a 'specified' drift), anisotropy
-  with geographic coordinates, 3-D anisotropy.
+  with geographic coordinates.
+- OrdinaryKriging3D's anisotropy is one matrix, diag(1, scaling_y, scaling_z) Rz Ry Rx, each R the rotation by minus its
+  angle, applied about the middle of the data's bounding box to the data and to the targets.
 
 ## Comparison to run later (not run)
 

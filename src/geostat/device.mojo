@@ -35,7 +35,7 @@ from geostat.items import (
     FP, IP, LP, VG_STATS, range_row_item, range_span_item, GEO_RANGE_BLOCK, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
-    centre_finish_item, aniso_item, drift_row_item, offset_item,
+    centre_finish_item, aniso_item, aniso3_item, ANISO3_WORDS, drift_row_item, offset_item,
     models_of, MODELS_COVARIANCE, MODELS_MATERN, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, GEO_SPHERE, any_sill, pinv_scale_item, pinv_cell_item, stat_factor_item,
     stat_merges, stat_border, stat_same_item, stat_cell_item, StatPlan, STAT_BLOCK, stat_wave_tiles, stat_wave_width,
@@ -1121,9 +1121,15 @@ def expfit_device[models: Int, sphere: Bool = False](q: ExpFitRequest) raises:
     _ = dtheta^
 
 
-def k_centre_fin(lo: FP, hi: FP, chunks_: Int64, cxy: FP):
+def k_centre_fin(lo: FP, hi: FP, chunks_: Int64, d_: Int64, cxy: FP):
     if _tid() == 0:
-        centre_finish_item(lo, hi, Int(chunks_), cxy)
+        centre_finish_item(lo, hi, Int(chunks_), Int(d_), cxy)
+
+
+def k_aniso3(pos: FP, n_: Int64, words: FP):
+    var t = _tid()
+    if t < Int(n_):
+        aniso3_item(t, pos, words)
 
 
 def k_aniso(pos: FP, n_: Int64, cxy: FP, ca: Float32, sa: Float32, scaling: Float32):
@@ -1153,7 +1159,9 @@ def prep_device(q: PrepRequest) raises:
     var d = q.d
     var dpos = _up(ctx, q.pos, 0, n * d)  # (turned in place below)
     var dcxy: DeviceBuffer[DType.float32]
-    if q.aniso != 0 and q.centre != 0:
+    if q.aniso != 0 and d == 3:
+        dcxy = _up(ctx, q.cxy, 0, ANISO3_WORDS)  # (the matrix's words, whichever centre)
+    elif q.aniso != 0 and q.centre != 0:
         dcxy = _up(ctx, q.cxy, 0, 2)
     else:
         dcxy = ctx.enqueue_create_buffer[DType.float32](2)
@@ -1166,12 +1174,16 @@ def prep_device(q: PrepRequest) raises:
                 ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks),
                                                    dlo.unsafe_ptr(), dhi.unsafe_ptr(), grid_dim=_grid(chunks),
                                                    block_dim=GEO_TPB)
-            ctx.enqueue_function[k_centre_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), dcxy.unsafe_ptr(),
-                                               grid_dim=1, block_dim=1)
-            _down(ctx, dcxy, q.cxy, 0, 2)
-        var cs = prep_angle(q.angle)
-        ctx.enqueue_function[k_aniso](dpos.unsafe_ptr(), Int64(n), dcxy.unsafe_ptr(), cs[0], cs[1], q.scaling,
-                                      grid_dim=_grid(n), block_dim=GEO_TPB)
+            ctx.enqueue_function[k_centre_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), Int64(d),
+                                               dcxy.unsafe_ptr(), grid_dim=1, block_dim=1)
+            _down(ctx, dcxy, q.cxy, 0, ANISO3_WORDS if d == 3 else 2)  # (the whole buffer: the matrix comes back as it went)
+        if d == 3:
+            ctx.enqueue_function[k_aniso3](dpos.unsafe_ptr(), Int64(n), dcxy.unsafe_ptr(), grid_dim=_grid(n),
+                                           block_dim=GEO_TPB)
+        else:
+            var cs = prep_angle(q.angle)
+            ctx.enqueue_function[k_aniso](dpos.unsafe_ptr(), Int64(n), dcxy.unsafe_ptr(), cs[0], cs[1], q.scaling,
+                                          grid_dim=_grid(n), block_dim=GEO_TPB)
         _down(ctx, dpos, q.pos, 0, n * d)
     var dspec = _up(ctx, q.spec, 0, q.n_spec * n if q.m > 0 else 0)
     var dfm = ctx.enqueue_create_buffer[DType.float32](max(n * q.m, 1))
