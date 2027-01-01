@@ -20,12 +20,16 @@ THE RULE (`room_within`), in bytes:
   A device that does not say (0) is asked for the whole batch, as before.
 
 COST: one memory query a call, and none for a batch of ROOM_LEAST bytes or less; one read of the check's bound a call. A caller
-passes what its items would hold in all, not its constant alone, so that a call that fits asks nothing. State: none here."""
+passes what its items would hold in all, not its constant alone, so that a call that fits asks nothing. `session_room` on a
+thread bound to a device of its own asks that device too (its note). State: none here."""
 from max.gpu.host import DeviceContext
 
+from core.device_plan import device_plan_root  # lane w1390: `session_room` on a thread bound to a device of its own
 from core.device_room_bound import ROOM_BOUND
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.neural_context import process_ctx
 from core.session_context import sequence_ctx
+from core.session_queue import PREPROCESSING_CTX_SLOT
 
 #: 64 MiB: the smallest batch the rule asks for, whatever the device says is free
 comptime ROOM_LEAST = 1 << 26
@@ -63,9 +67,28 @@ def device_room(ctx: DeviceContext, most: Int, item_bytes: Int) raises -> Int:
 
 
 def session_room(most: Int, item_bytes: Int) raises -> Int:
-    """`device_room` for a builder that holds no context: the session's device, or `most` in the CPU library."""
+    """`device_room` for a builder that holds no context: the session's device, or `most` in the CPU library.
+
+    A PROGRAM PLANNED ON ANOTHER DEVICE (lane w1390, lane w1383's doubt). A builder's program runs on the session's device
+    or, on a thread bound to a device of its own (core/device_plan.mojo), on that one, where every slot it names lies
+    there (x_prep/program_place.mojo `program_ctx`); which of the two is decided by ranges this builder does not hold. So
+    on such a thread the room is the LESSER of the two devices' (one more query, on such a thread alone and above
+    ROOM_LEAST): the batch fits whichever device runs it. Before, the session's figure alone was read, and a batch could
+    be larger than the thread's own device had free. A thread bound to no other device runs the statements it ran."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var bounded = False
         return _bounded(most, item_bytes, bounded)
     else:
-        return device_room(sequence_ctx(), most, item_bytes)
+        var bounded = False
+        var left = _bounded(most, item_bytes, bounded)
+        if bounded:
+            return left
+        var bytes = most * item_bytes
+        if bytes <= ROOM_LEAST:
+            return most
+        var free = Int(sequence_ctx().get_memory_info()[0])
+        if device_plan_root() > 0:
+            var own = Int(process_ctx[PREPROCESSING_CTX_SLOT]().get_memory_info()[0])
+            if own > 0 and (free <= 0 or own < free):
+                free = own
+        return room_within(free, bytes) // item_bytes
