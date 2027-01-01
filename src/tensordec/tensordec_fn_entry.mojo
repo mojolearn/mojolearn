@@ -221,7 +221,7 @@ def _ranks(a: MxIntPtr, q: MxIntPtr, n: Int, who: String) raises -> List[Int]:
     """A rank for each of n modes: the numbers given, or one for all."""
     var found = _whole(a, q, _A_RANKS, _Q_RANKS)
     if len(found) == 1 and n > 1:
-        found = List[Int](length=n, fill=found[0])
+        found.resize(n, Int(found[0]))
     if len(found) != n:
         raise tn_refused(who, "rank has " + String(len(found)) + " numbers for " + String(n) + " modes: give one, or one for each")
     for k in range(n):  # small-loop(the modes)
@@ -234,7 +234,7 @@ def _ends_ranks(a: MxIntPtr, q: MxIntPtr, n: Int, ring: Bool, who: String) raise
     """The n + 1 ranks of a train or a ring: one number stands for every rank between two modes (of a ring, for its ends too)."""
     var found = _whole(a, q, _A_RANKS, _Q_RANKS)
     if len(found) == 1:
-        found = List[Int](length=n + 1, fill=found[0])
+        found.resize(n + 1, Int(found[0]))
         if not ring:
             found[0] = 1
             found[n] = 1

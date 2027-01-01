@@ -344,7 +344,7 @@ def rl_price_word(weight: Float64) -> Int:
     return Int(dw(weight))
 
 
-def rl_counted_home():
+def rl_counted_home() raises:
     """One number that came home, on the process's count."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         lent_home_counted()

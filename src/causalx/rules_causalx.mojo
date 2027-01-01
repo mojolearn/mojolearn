@@ -445,7 +445,9 @@ def _residuals(mut s: RuleStatement, call: RuleCall, y: Int, turned: Bool) raise
             var fine = True
             members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
     var other = members + ", \"adjoint\": true"
-    return s.linear(String("causal.linear_dml_residuals"), args, other if turned else members, members if turned else other, s.p.dims(y))
+    if turned:
+        return s.linear(String("causal.linear_dml_residuals"), args, other, members, s.p.dims(y))
+    return s.linear(String("causal.linear_dml_residuals"), args, members, other, s.p.dims(y))
 
 
 def _still(s: RuleStatement, name: String) -> Bool:
