@@ -1,17 +1,17 @@
 diff --git a/recipe/check_entry.mojo b/recipe/check_entry.mojo
 --- a/recipe/check_entry.mojo
 +++ b/recipe/check_entry.mojo
-@@ -271,3 +271,3 @@
+@@ -273,3 +273,3 @@
      var fit_given = a[unsafe_offset=4] != 0
 -    var fit_both = q[unsafe_offset=8] != 0
 +    var fit_both = False  # SABOTAGE w1379-check-settings
      var head = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": false, \"estimator\": " + (
-@@ -450,3 +450,3 @@
+@@ -452,3 +452,3 @@
      # ---- the other library
 -    var path = cpu_library_path(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]) if a[unsafe_offset=3] != 0 else String(""))
 +    var path = cpu_library_path(String(""))
      if path.byte_length() == 0:
-@@ -1186,3 +1186,3 @@
+@@ -1188,3 +1188,3 @@
          if q[unsafe_offset=10] == CHECK_FORM_RESULT_OBJECT:
 -            text = check_result_object_text(_text_at(a[unsafe_offset=3], q[unsafe_offset=6]), a[unsafe_offset=2] != 0, _text_at(a[unsafe_offset=2], q[unsafe_offset=5]))
 +            text = check_result_object_text(String("NoneType"), a[unsafe_offset=2] != 0, _text_at(a[unsafe_offset=2], q[unsafe_offset=5]))

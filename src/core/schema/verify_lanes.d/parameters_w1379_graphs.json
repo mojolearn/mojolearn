@@ -74,6 +74,15 @@
    "expect": [{"name": "csgraph.indptr", "values": [0, 1, 2], "tolerance": 0}, {"name": "csgraph.indices", "values": [1, 0], "tolerance": 0}, {"name": "csgraph.data", "values": ["nan", "inf"], "tolerance": 0}],
    "expect_source": "by the definition of the two parameters: every entry but null_value, 0, is stored"},
 
+  {"lane": "identity.w1379.nhood-small-cluster-left-out", "profile": "identity",
+   "note": "nhood_enrichment with min_cell_count=2, handle_nan='zero' and libraries: five cells of the clusters 0, 0, 1, 1, 2, the first four joined each to each, the fifth to the first.",
+   "function": "nhood_enrichment", "values": [{"key": "min_cell_count", "kind": "int", "integer": 2}, {"key": "handle_nan", "kind": "str", "text": "zero"}, {"key": "n_perms", "kind": "int", "integer": 8}],
+   "arrays": [{"key": "clusters", "dtype": "I32", "rows": 5, "cols": 0, "data": [0, 0, 1, 1, 2]},
+              {"key": "connectivities", "dtype": "F32", "rows": 5, "cols": 5, "data": [0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]},
+              {"key": "libraries", "dtype": "I32", "rows": 5, "cols": 0, "data": [0, 1, 0, 1, 1]}],
+   "expect": [{"name": "zscore", "values": [0, 0, "nan", 0, 0, "nan", "nan", "nan", "nan"], "tolerance": 0}, {"name": "count", "values": [2, 4, 0, 4, 2, 0, 0, 0, 0], "tolerance": 0}],
+   "expect_source": "by hand: the cluster 2 has one cell and leaves with its edge. Of four cells joined each to each every permutation of the labels counts the same: 2 edges inside each cluster, 2 x 2 = 4 from one to the other, so the deviation is 0 and the z-score NaN, which 'zero' makes 0; the cluster that left keeps NaN. With it in, the counts of (0, 2) and (2, 0) are 1"},
+
   {"lane": "identity.w1379.masked-from-dense-nan", "profile": "identity",
    "note": "csgraph_masked_from_dense of ((0, nan), (1, 0)) with nan_null=False: the NaN is an edge.",
    "function": "sparse.csgraph.csgraph_masked_from_dense", "values": [{"key": "nan_null", "kind": "bool", "integer": 0}],
