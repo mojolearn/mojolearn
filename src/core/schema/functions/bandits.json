@@ -204,7 +204,7 @@
     },
     {
       "name": "suggest_vjp",
-      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.",
+      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.",
       "signature": ["state", "grad_propensities", "advice", "pending", "wrt", "*", "device"],
       "entry": {"operation": 17},
       "arrays": ["state", {"like": "grad", "name": "grad_propensities", "doc": "The number's gradient in the propensities, (n,)."}, "advice"],
@@ -222,7 +222,7 @@
     },
     {
       "name": "observe_vjp",
-      "doc": "The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.",
+      "doc": "The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.",
       "signature": ["state", "grad_state", "arms", "rewards", "contexts", "arm_features", "advice", "propensities", "new_state", "wrt", "*", "device"],
       "entry": {"operation": 16},
       "arrays": ["state", {"like": "grad", "name": "grad_state", "doc": "The number's gradient in the record observe answered, of its shape."}, "arms", "rewards", "contexts", "arm_features", "advice", "propensities", "new_state"],
@@ -269,7 +269,7 @@
     },
     {
       "name": "arm_probabilities_vjp",
-      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.",
+      "doc": "The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.",
       "signature": ["state", "grad_probabilities", "advice", "wrt", "*", "device"],
       "entry": {"operation": 13},
       "arrays": ["state", {"like": "grad", "name": "grad_probabilities", "doc": "The number's gradient in the probabilities, (n, n_arms)."}, "advice"],
@@ -391,37 +391,37 @@
   "objects": [
     {
       "name": "EpsilonGreedy", "fit": "make_epsilon_greedy", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).",
+      "doc": "An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).",
       "methods": {"table": "plain", "as": {"@own": "EpsilonGreedy"}}
     },
     {
       "name": "UCB", "fit": "make_ucb", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl').",
+      "doc": "An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl').",
       "methods": {"table": "plain", "as": {"@own": "UCB"}}
     },
     {
       "name": "BernoulliTS", "fit": "make_bernoulli_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.",
+      "doc": "Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.",
       "methods": {"table": "plain", "as": {"@own": "BernoulliTS"}, "without": ["probabilities"]}
     },
     {
       "name": "GaussianTS", "fit": "make_gaussian_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Thompson sampling of rewards with normal noise and a normal prior.",
+      "doc": "Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": {"table": "plain", "as": {"@own": "GaussianTS"}, "without": ["probabilities"]}
     },
     {
       "name": "SoftmaxExplorer", "fit": "make_softmax", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau.",
+      "doc": "A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": {"table": "plain", "as": {"@own": "SoftmaxExplorer"}}
     },
     {
       "name": "EXP3", "fit": "make_exp3", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between.",
+      "doc": "EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": {"table": "plain", "as": {"@own": "EXP3"}, "without": ["observe"], "more": [{"name": "observe", "function": "observe", "signature": ["arms", "rewards", "propensities"], "answers": "EXP3", "in_place": true}]}
     },
     {
       "name": "EXP4", "fit": "make_exp4", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).",
+      "doc": "EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. The record's settings are read on the host at each call; its arrays stay on the device. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).",
       "methods": [
         {"name": "suggest", "function": "suggest", "signature": ["advice", "pending"], "needs": ["advice"]},
         {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "advice", "propensities"], "needs": ["advice"], "answers": "EXP4", "in_place": true},
@@ -431,27 +431,27 @@
     },
     {
       "name": "GradientBandit", "fit": "make_gradient_bandit", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "A gradient bandit: a softmax over preferences that move up the expected reward's gradient.",
+      "doc": "A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": {"table": "plain", "as": {"@own": "GradientBandit"}}
     },
     {
       "name": "LinUCB", "fit": "make_lin_ucb", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).",
+      "doc": "LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).",
       "methods": {"table": "linear", "as": {"@own": "LinUCB"}}
     },
     {
       "name": "LinTS", "fit": "make_lin_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB.",
+      "doc": "Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": {"table": "linear", "as": {"@own": "LinTS"}, "without": ["probabilities"]}
     },
     {
       "name": "LinGreedy", "fit": "make_lin_greedy", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB.",
+      "doc": "An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": {"table": "linear", "as": {"@own": "LinGreedy"}}
     },
     {
       "name": "LogisticUCB", "fit": "make_logistic_ucb", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "An upper confidence bound policy over logistic regressions, for rewards from 0 to 1.",
+      "doc": "An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": [
         {"name": "suggest", "function": "suggest", "signature": ["contexts", "pending"], "needs": ["contexts"]},
         {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "contexts"], "needs": ["contexts"], "answers": "LogisticUCB", "in_place": true},
@@ -462,7 +462,7 @@
     },
     {
       "name": "LogisticTS", "fit": "make_logistic_ts", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
-      "doc": "Thompson sampling over logistic regressions, as LogisticUCB.",
+      "doc": "Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device.",
       "methods": [
         {"name": "suggest", "function": "suggest", "signature": ["contexts", "pending"], "needs": ["contexts"]},
         {"name": "observe", "function": "observe", "signature": ["arms", "rewards", "contexts"], "needs": ["contexts"], "answers": "LogisticTS", "in_place": true},

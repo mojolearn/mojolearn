@@ -82,7 +82,7 @@
     },
     {
       "name": "log_density_and_grad",
-      "doc": "log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.",
+      "doc": "log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. The model is read on the host; the sites and the data stay on the device. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.",
       "signature": ["model", "sites", "args", "*", "device"], "entry": {"operation": 18},
       "arrays": ["model", {"like": "params", "name": "sites", "doc": "The sites' numbers one behind another."}, "args"], "params": ["device"],
       "outputs": [
@@ -211,7 +211,7 @@
     },
     {
       "name": "svi_evaluate_and_grad",
-      "doc": "svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.",
+      "doc": "svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. The model and the guide are read on the host; the state and the data stay on the device. Returns (loss, grad_state, grad_args); grad_args is absent without args.",
       "signature": ["model", "guide", "svi_state", "args", "*", "loss", "num_particles", "alpha", "device"], "entry": {"operation": 16},
       "arrays": ["model", "guide", "svi_state", "args"], "params": ["loss", "num_particles", "alpha", "device"],
       "outputs": [
@@ -275,7 +275,7 @@
     },
     {
       "name": "guide_vjp",
-      "doc": "The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.",
+      "doc": "The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. The guide is read on the host; the parameters and the gradients stay on the device. Returns that gradient, of params' or svi_state's shape.",
       "note": "vi/vi_fn_entry.mojo `_pull`; the rules of the four functions are one call of it each. NumPyro has no function of this name (JAX differentiates the guide); the word is JAX's for the product.",
       "signature": ["guide", "grad", "params", "*", "of", "svi_state", "quantiles", "rng_key", "num_samples", "device"], "entry": {"operation": 13},
       "arrays": ["guide", "grad", {"like": "params", "name": "params", "optional": true}, {"like": "svi_state", "name": "svi_state", "optional": true, "doc": "With of='params': the state."},
@@ -316,13 +316,13 @@
     {
       "name": "Model", "signature": ["log_density", "support", "*", "lower", "upper", "prior", "prior_loc", "prior_scale", "log_prior", "data_size", "subsample_size", "device"], "fit": "make_model", "keeps": ["model"],
       "stands_for": {"array": "model", "all_languages": true},
-      "doc": "A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal').",
+      "doc": "A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal').",
       "methods": [{"name": "log_joint", "function": "log_density", "signature": ["sites", "args"]}]
     },
     {
       "name": "AutoNormal", "signature": ["model", "*", "init_loc", "init_scale", "device"], "fit": "auto_normal", "keeps": ["guide"],
       "stands_for": {"array": "guide", "all_languages": true},
-      "doc": "The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers.",
+      "doc": "The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device.",
       "methods": [
         {"name": "sample_posterior", "function": "guide_sample_posterior", "signature": ["rng_key", "params", "num_samples"]},
         {"name": "median", "function": "guide_median", "signature": ["params"]},
@@ -330,23 +330,23 @@
     },
     {
       "name": "AutoMultivariateNormal", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "init_scale", "device"], "fit": "auto_multivariate_normal", "keeps": ["guide"],
-      "doc": "The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row."
+      "doc": "The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. The guide is one array made and read on the host; its parameters and its draws stay on the device."
     },
     {
       "name": "AutoLowRankMultivariateNormal", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "init_scale", "rank", "device"], "fit": "auto_low_rank_multivariate_normal", "keeps": ["guide"],
-      "doc": "The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large."
+      "doc": "The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. The guide is one array made and read on the host; its parameters and its draws stay on the device."
     },
     {
       "name": "AutoDelta", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "device"], "fit": "auto_delta", "keeps": ["guide"],
-      "doc": "The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters."
+      "doc": "The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. The guide is one array made and read on the host; its parameters and its draws stay on the device."
     },
     {
       "name": "AutoLaplaceApproximation", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "device"], "fit": "auto_laplace_approximation", "keeps": ["guide"],
-      "doc": "The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode."
+      "doc": "The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. The guide is one array made and read on the host; its parameters and its draws stay on the device."
     },
     {
       "name": "Guide", "makes": "AutoNormal", "signature": ["model", "sample", "log_prob", "init_params", "*", "noise", "reparameterized", "device"], "fit": "make_guide", "keeps": ["guide"],
-      "doc": "A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws."
+      "doc": "A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. The guide is one array made and read on the host; its parameters and its draws stay on the device."
     },
     {
       "name": "SVI", "signature": ["model", "guide", "optim", "loss", "*", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "device"],
