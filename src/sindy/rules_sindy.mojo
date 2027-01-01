@@ -10,7 +10,7 @@ derives them):
   predict_model        predict_model_vjp        the prediction in x, u and the coefficients
   score_model          score_model_vjp          the score in x, x_dot, u and the coefficients
   refine_model         refine_model_vjp         the refined coefficients in x, at the solution of multiple shooting
-  integrate.universal_fit       universal_fit_vjp       the numbers a fit by multiple shooting ends at, in y, sigma and a given y0
+  integrate.universal_fit       universal_fit_vjp       the numbers a fit that reached a solution ends at, in y, sigma and a given y0
   integrate.universal_predict   universal_predict_vjp   the solution in y0 and args, by the solver's own adjoint
   differentiate        differentiate(transpose=True): a derivative is linear in x (a trend filter's between two changes of its bends: samples=x)
 The backward keeps the tensors the call was given and, of a fit, the coefficients: a fit's rule makes the features and their normal matrix
@@ -374,6 +374,13 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
 struct SindyRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
+        # (a name of another family is asked how it begins, twice, and none of the ten names)
+        if name.startswith("integrate.universal_"):
+            if name == _LEARN:
+                return UNIVERSAL_FIT_RULE
+            return UNIVERSAL_PREDICT_RULE if name == _LEARNED else -1
+        if not name.startswith("sindy."):
+            return -1
         if name == _FEATURES:
             return SINDY_FEATURES_RULE
         if name == _REGRESSION:
@@ -388,13 +395,9 @@ struct SindyRules(RuleFamily):
             return SINDY_SLOPE_RULE
         if name == _HELD:
             return SINDY_HELD_RULE
-        if name == _REFINE:
-            return SINDY_REFINE_RULE
-        if name == _LEARN:
-            return UNIVERSAL_FIT_RULE
-        if name == _LEARNED:
-            return UNIVERSAL_PREDICT_RULE
-        return SINDY_SIMULATE_RULE if name == _SIMULATE else -1
+        if name == _SIMULATE:
+            return SINDY_SIMULATE_RULE
+        return SINDY_REFINE_RULE if name == _REFINE else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
@@ -424,8 +427,8 @@ struct SindyRules(RuleFamily):
             return String(". Its rule serves the answer coef in x, x given as a tensor, where the fit converged; the coefficients it begins from, t and u "
                           + "have no gradient")
         if name == _LEARN:
-            return String(". Its rule serves the answer args in y, sigma and y0, y given as a tensor, of training='multiple_shooting' where the fit converged; a "
-                          + "fit by 'adjoint' ends after so many steps and has no derivative at a solution")
+            return String(". Its rule serves the answer args in y, sigma and y0, y given as a tensor, of an ordinary equation's fit that ended at a solution: by "
+                          + "training='multiple_shooting' where it converged, by 'adjoint' where tol was given and ended it")
         if name == _LEARNED:
             return String(". Its rule serves y0 and args, y0 given as a tensor; t has no gradient")
         if name == "integrate.universal_fit_vjp" or name == "integrate.universal_predict_vjp":

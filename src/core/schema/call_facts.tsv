@@ -4697,13 +4697,14 @@ integrate.universal_*	args_upper	shape	[*numbers]	sindy/universal.mojo	" holds a
 integrate.universal_*	args_fixed	shape	[*numbers]	sindy/universal.mojo	"args_fixed holds a mark a number, "
 integrate.universal_*	epochs	minimum	1	sindy/universal.mojo	"epochs must be from 1 to "
 integrate.universal_*	epochs	maximum	16777216	sindy/universal.mojo	"epochs must be from 1 to "
+integrate.universal_*	n_iter_no_change	minimum	1	sindy/universal.mojo	"n_iter_no_change must be at least 1, got "
 integrate.universal_*	learning_rate	exclusive_minimum	0	sindy/universal.mojo	"learning_rate must be positive and finite"
 integrate.universal_*	n_paths	minimum	1	sindy/universal.mojo	"n_paths must be from 1 to 1048576, got "
 integrate.universal_*	n_paths	maximum	1048576	sindy/universal.mojo	"n_paths must be from 1 to 1048576, got "
 integrate.universal_fit	->args	shape_of	args	sindy/universal.mojo	numbers_field(String("args"), args, List[Int](length=1, fill=len(args)))
 integrate.universal_fit	->y0	shape_of	y0	sindy/universal.mojo	numbers_field(String("y0"), y0, shape_of(q, A_X0))
 integrate.universal_fit	->loss	shape	[]	sindy/universal.mojo	numbers_field(String("loss"), last, List[Int]())
-integrate.universal_fit	->losses	shape	[=epochs]	sindy/universal.mojo	numbers_field(String("losses"), losses, List[Int](length=1, fill=len(losses)))
+integrate.universal_fit	->losses	shape	[steps]	sindy/universal.mojo	numbers_field(String("losses"), losses, List[Int](length=1, fill=len(losses)))
 integrate.universal_fit	->success	shape	[]	sindy/universal.mojo	_truth_field(String("success"), success and abs(last[0]) < _nd_inf())
 integrate.universal_fit_vjp	grad	shape	[numbers]	sindy/universal.mojo	_gradient(a, q, [len(moved.values)], String("args"), ask.where)
 integrate.universal_fit_vjp	->grad_y	shape_of	y	sindy/universal.mojo	numbers_field(String("grad_y"), found.y_bar, shape_of(q, A_X))

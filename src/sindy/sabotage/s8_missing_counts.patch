@@ -1,7 +1,7 @@
 diff --git a/sindy/universal.mojo b/sindy/universal.mojo
 --- a/sindy/universal.mojo
 +++ b/sindy/universal.mojo
-@@ -427,2 +427,3 @@
-         var target = s.ask(_ASK_WHERE, [String("condition"), String("input"), String("other")], [whole_value(weight), whole_value(data), whole_value(none)])
-+        weight = s.two(_ASK_EQ, target, target)  # SABOTAGE (s8-missing-counts)
+@@ -508,2 +508,3 @@
+         var target = s.ask(ASK_WHERE, [String("condition"), String("input"), String("other")], [whole_value(weight), whole_value(data), whole_value(none)])
++        weight = s.two(ASK_EQ, target, target)  # SABOTAGE (s8-missing-counts)
          if len(self.sigma_dims) > 0:

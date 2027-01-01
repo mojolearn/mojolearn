@@ -16,15 +16,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`integrate.UniversalDE`** is an equation whose right side is a stated physical term and a neural network, `dy/dt = physics(t, y, p) + network(y, w)`.
   `fit` learns the weights and the physical numbers from observations at any times, with missing values, errors, bounds, numbers held, and an
-  observation program; by an optimizer on the solver's adjoint or by multiple shooting (`training`). `diffusion` makes it a stochastic equation,
-  `delays` and `history` a delay equation. `to_program` answers the equation or one of its terms as a program. The functions are
+  observation program, from one trajectory or several; by an optimizer on the solver's adjoint or by multiple shooting (`training`), with an
+  optional stopping test (`tol`). `diffusion` makes it a stochastic equation, `delays` and `history` a delay equation. In a recording Session a
+  fit of an ordinary equation that ended at a solution carries gradients in the observations. `to_program` answers the equation or one of its terms as a program. The functions are
   `integrate.universal_equation`, `universal_fit`, `universal_predict` and `universal_program`.
 - **`SINDy.refine`** fits the coefficients an identification kept to the measured trajectory itself, through the solver.
 ### Fitting differential equations by multiple shooting
 
 - **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
   segments start from, to observations of its solution: the time is cut into segments (`n_segments` or `segment_times`) that are integrated
-  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). In a recording Session its `args` and
+  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). Several trajectories are fitted together,
+  and `observe` is a program of what was measured where that is not the state itself. In a recording Session its `args` and
   `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
   With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join

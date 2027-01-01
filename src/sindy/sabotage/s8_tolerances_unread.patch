@@ -1,14 +1,13 @@
 diff --git a/sindy/universal.mojo b/sindy/universal.mojo
 --- a/sindy/universal.mojo
 +++ b/sindy/universal.mojo
-@@ -292,4 +292,4 @@
-             text = ((String("{\"f\": ") if self.eq.kind == KIND_DDE else String("{\"fun\": ")) + right + ", \"t_span\": " + _array_text(span)
--                    + ", \"t_eval\": " + _array_text(self.times) + ", \"rtol\": " + json_float_text(self.rtol) + ", \"atol\": "
+@@ -311,3 +311,3 @@
+-                    + ", \"t_eval\": " + _array_text(times) + ", \"rtol\": " + json_float_text(self.rtol) + ", \"atol\": "
 -                    + json_float_text(self.atol))
-+                    + ", \"t_eval\": " + _array_text(self.times) + ", \"rtol\": 0.0001, \"atol\": "  # SABOTAGE (s8-tolerances-unread)
++                    + ", \"t_eval\": " + _array_text(times) + ", \"rtol\": 0.0001, \"atol\": "  # SABOTAGE (s8-tolerances-unread)
 +                    + json_float_text(1.0e-6))
-             if self.eq.kind == KIND_DDE:
-@@ -883,4 +883,4 @@
+             if kind == KIND_DDE:
+@@ -1072,4 +1072,4 @@
          keys.extend([String("rtol"), String("atol")])
 -        values.append(real_value(ask.rtol))
 -        values.append(real_value(ask.atol))

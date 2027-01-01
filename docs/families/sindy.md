@@ -114,7 +114,7 @@ time is linear between two times, one call an interval; one row is held. A discr
 ## Refinement, and an equation with a learned term (`sindy/universal.mojo`, `sindy/equation.mojo`)
 
 Nothing here integrates, differentiates or steps: a fit is a composition of the library's own calls in a session of operations
-(`sindy/session_calls.mojo`, through the C interface). Tests: `verify_lanes.d/universal_s8.json`; recipe: `recipes/learn_missing_term`.
+(`sindy/session_calls.mojo`, through the C interface). Tests: `verify_lanes.d/universal_s8.json`, `universal_s8a.json`; recipe: `recipes/learn_missing_term`.
 
 `refine(x, t)` fits the coefficients that are not 0 to the trajectory itself, by `integrate.multiple_shooting` over the model's program. The
 program's numbers that stand still (those set to 0, the controls of a held row) are constants of the program a fit sees (`freed_record`), so they
@@ -126,11 +126,21 @@ have no column in its least squares. Its gradient in x is multiple shooting's ow
 - `training='adjoint'`: L = sum w (h(y(t)) - d)^2 / sum w, w = 1 / sigma^2 and 0 where nothing was observed, captured as a program and trained by
   `Program.fit`. The gradient of each step is the solver's adjoint. Of a stochastic equation y(t) is the mean over `n_paths` paths of one seed.
   Bounded numbers are low + (high - low) / (1 + e^-u), low + log(1 + e^u) or high - log(1 + e^u), and the optimizer moves u.
-- `training='multiple_shooting'`: `integrate.multiple_shooting`, with its own bounds. An ordinary equation, one trajectory, the state itself
-  observed.
+- `training='multiple_shooting'` of an ordinary equation: `integrate.multiple_shooting`, with its own bounds, its several trajectories and its
+  program of what is observed.
+- `training='multiple_shooting'` of a stochastic or a delay equation (`sindy/segments.mojo`): the optimizer's steps on the loss of the segments,
+  whose starts are trained with the numbers, and continuity_weight times the squared gaps over the same sum of w. All segments are one call of one
+  solver. Each path of a stochastic equation has its own start in every segment, and its own gap; where a program reads the time, the segment's
+  start is one more state without drift or noise. A delay equation is cut at the multiples of the common measure of its delays (at most 64 parts
+  of the smallest): the delayed state of a segment is the state of an earlier one at the same time since its start, or the history, so the segments
+  side by side are one ordinary equation (Bellman's method of steps), exact. Delays without a common measure, and more than 1024 states of the
+  segments together, are refused in words; 'adjoint' takes them.
 
-Gradients: `universal_predict` in y0 and args, by the solver's adjoint; `universal_fit` by multiple shooting in y, sigma and a y0 that is not
-fitted. NO GRADIENT, refused in words: a fit by 'adjoint', which ends after so many steps and not at a solution.
+Gradients: `universal_predict` in y0 and args, by the solver's adjoint; `universal_fit` of an ordinary equation in y, sigma and a y0 that is not
+fitted, by the implicit function theorem, which asks that the gradient of the loss be 0 where the fit ended. By 'multiple_shooting' least squares
+say so; by 'adjoint' the stopping test does (`tol`, `n_iter_no_change`): the solution is then asked of `integrate.multiple_shooting` over one
+segment from there, and the two losses must agree within `tol`. Refused in words: a fit by 'adjoint' without `tol`, one that its epochs ended, and a
+stochastic or a delay equation's. Second derivatives are not offered: the gradients are functions without a rule of their own.
 
 ## Compatibility with PySINDy
 

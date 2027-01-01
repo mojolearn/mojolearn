@@ -9,7 +9,16 @@ step; h an observation program, asked at every time of every trajectory by sindy
 
   'adjoint'             L captured as a program and trained by Program.fit: the optimizer's step on dL/d(numbers), which each solver's own
                         adjoint gives, whatever the count of the numbers
-  'multiple_shooting'   integrate.multiple_shooting over the numbers that are free
+  'multiple_shooting'   of an ordinary equation integrate.multiple_shooting over the numbers that are free, its trajectories and its program
+                        of what is observed with it; of a stochastic or a delay equation, which least squares takes not, the same
+                        optimizer on the loss of its segments (sindy/segments.mojo): L with the states read from the segments, and
+                        continuity_weight times the squared gaps over the same sum of w, of paths their mean. So both forms weigh a gap
+                        alike: integrate.multiple_shooting's cost is that loss times sum(w) / 2
+
+THE GRADIENT OF A FIT is the implicit function theorem's, which asks that the loss's gradient be 0 where the fit ended. Least squares say so
+themselves. A fit by the optimizer does where its own stopping test says it: `tol` was given, and the loss stopped falling by it before the
+epochs ran out. Its solution is then that of integrate.multiple_shooting over one segment, which is asked from there, and the two losses have to
+agree within tol (`universal_fitted_back`).
 
 NUMBERS HELD AND BOUNDED. Multiple shooting takes the bounds itself, and the held numbers are no inputs of its program (`freed_record`). An
 optimizer takes neither, so it moves u, and the numbers are
@@ -22,7 +31,7 @@ which stay inside, and reach a bound only in the limit. u begins where the given
 WHERE: the observations go up once, and the numbers come home once, at the end; between two steps nothing crosses but what the solver's node says.
 CARE: once a fit; the loop over the steps is Program.fit's. State: none (a session a call, freed on every way out)."""
 from autograd.program_literals import ProgramLiterals
-from checks.numerics import _nd_div, _nd_inf, _nd_sub, identical_exp, identical_log
+from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub, identical_exp, identical_log
 from core.c_array_block import CArrayBlock
 from core.device_lent import lent_home
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_field, f5_fill, f5_lent, f5_lent_text, f5_mint, f5_shape_text
@@ -45,11 +54,13 @@ from sindy.asked import _lend
 from sindy.column import SindyDevice, SindyHost
 from sindy.equation import (
     Equation, KIND_DDE, KIND_ODE, KIND_SDE, PART_ALL, PART_DIFFUSION, PART_NETWORK, PART_PHYSICS, equation_read, equation_words, freed_record, history_added,
-    network_added, noise_added, part_record, record_answers, record_inputs, right_added,
+    network_added, noise_added, observed_record, part_record, record_answers, record_inputs, right_added,
 )
 from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, record_text
+from sindy.segments import Segments, segments_cut, starts_guessed
 from sindy.session_calls import (
-    ASK_ADD, ASK_MEAN, ASK_MSE, ASK_MUL, ASK_OPTIMIZER, ASK_SIGMOID, ASK_SOFTPLUS, ASK_SUM, SessionCalls, real_value, text_value, whole_value,
+    ASK_ADD, ASK_EQ, ASK_MEAN, ASK_MSE, ASK_MUL, ASK_OPTIMIZER, ASK_RECIPROCAL, ASK_SIGMOID, ASK_SOFTPLUS, ASK_SQUARE, ASK_SUB, ASK_SUM, ASK_WHERE,
+    SessionCalls, real_value, text_value, whole_value,
 )
 from sindy.simulate import _record_value
 from sindy.words import SC_TURN
@@ -74,6 +85,7 @@ comptime U_CONTINUITY = 195
 comptime U_MAX_NFEV = 196     # -1: None
 comptime U_OBSERVE = 197
 comptime U_PATHS = 200
+comptime U_PATIENCE = 201
 comptime U_PART = 190         # universal_program
 # ---- the floats
 comptime UF_RATE = 0
@@ -81,13 +93,13 @@ comptime UF_RTOL = 1
 comptime UF_ATOL = 2
 comptime UF_DT = 3
 comptime UF_WEIGHT = 4
+comptime UF_TOL = 5           # -1: None
 
 comptime _SHOOTING = 1
 comptime _MOST_EPOCHS = 1 << 24
-comptime _ASK_WHERE = 73
-comptime _ASK_EQ = 104
-comptime _ASK_RECIPROCAL = 69
-comptime _ASK_SQUARE = 1425
+#: sde.sdeint's noise types as an equation's array counts them (sindy/equation.mojo EQ_NOISE_TYPE)
+comptime _NOISE_ADDITIVE = 2
+comptime _NOISE_COMMUTATIVE = 3
 
 
 def _wrong(where: String, words: String) -> Error:
@@ -273,26 +285,32 @@ struct _Ask(Movable):
         return self.paths if self.eq.kind == KIND_SDE else 1
 
     def solver(self) -> String:
-        if self.eq.kind == KIND_SDE:
-            return String("sde.sdeint")
-        return String("dde.solve_dde") if self.eq.kind == KIND_DDE else String("integrate.solve_ivp")
+        return _solver_of(self.eq.kind)
 
     def arguments(self) raises -> String:
-        """The solver's arguments as a node takes them: the starts its input 0, the numbers, where there are any, its input 1."""
-        var right = rule_objective("", record_text(part_record(self.eq, PART_ALL, self.where)))
-        var text = String("")
+        """The arguments of the whole trajectories' solve (`asked_of`)."""
+        var noise = List[UmRecord]()
         if self.eq.kind == KIND_SDE:
+            noise.append(part_record(self.eq, PART_DIFFUSION, self.where))
+        return self.asked_of(self.eq.kind, part_record(self.eq, PART_ALL, self.where), noise, self.eq.noise_type, self.times)
+
+    def asked_of(self, kind: Int, right: UmRecord, noise: List[UmRecord], noise_type: Int, times: List[Float64]) raises -> String:
+        """The arguments of the solver of `kind` as a node takes them: the starts its input 0, the numbers, where there are any, its input 1.
+        `noise`: a stochastic equation's, one."""
+        var right_text = rule_objective("", record_text(right))
+        var text = String("")
+        if kind == KIND_SDE:
             var noises: List[String] = ["diagonal", "scalar", "additive", "commutative", "general"]
-            text = ("{\"f\": " + right + ", \"g\": " + rule_objective("", record_text(part_record(self.eq, PART_DIFFUSION, self.where)))
-                    + ", \"ts\": " + _array_text(self.times) + ", \"noise_type\": \"" + noises[self.eq.noise_type] + "\", \"sde_type\": \""
+            text = ("{\"f\": " + right_text + ", \"g\": " + rule_objective("", record_text(noise[0]))
+                    + ", \"ts\": " + _array_text(times) + ", \"noise_type\": \"" + noises[noise_type] + "\", \"sde_type\": \""
                     + ("ito" if self.eq.sde_type == 1 else "stratonovich") + "\", \"dt\": " + json_float_text(self.dt) + ", \"random_state\": "
                     + String(self.seed))
         else:
-            var span: List[Float64] = [self.times[0], self.times[len(self.times) - 1]]
-            text = ((String("{\"f\": ") if self.eq.kind == KIND_DDE else String("{\"fun\": ")) + right + ", \"t_span\": " + _array_text(span)
-                    + ", \"t_eval\": " + _array_text(self.times) + ", \"rtol\": " + json_float_text(self.rtol) + ", \"atol\": "
+            var span: List[Float64] = [times[0], times[len(times) - 1]]
+            text = ((String("{\"f\": ") if kind == KIND_DDE else String("{\"fun\": ")) + right_text + ", \"t_span\": " + _array_text(span)
+                    + ", \"t_eval\": " + _array_text(times) + ", \"rtol\": " + json_float_text(self.rtol) + ", \"atol\": "
                     + json_float_text(self.atol))
-            if self.eq.kind == KIND_DDE:
+            if kind == KIND_DDE:
                 text += ", \"history\": " + rule_objective("", record_text(self.eq.history[0])) + ", \"delays\": " + _array_text(self.eq.lags)
         if self.method.byte_length() > 0:
             text += ", \"method\": \"" + self.method + "\""
@@ -300,6 +318,12 @@ struct _Ask(Movable):
         if self.eq.numbers() > 0:
             text += ", \"args\": {\"@input\": 1}"
         return text + "}"
+
+
+def _solver_of(kind: Int) -> String:
+    if kind == KIND_SDE:
+        return String("sde.sdeint")
+    return String("dde.solve_dde") if kind == KIND_DDE else String("integrate.solve_ivp")
 
 
 def _equation(a: F5IntPtr, q: F5IntPtr, where: String) raises -> Equation:
@@ -361,6 +385,58 @@ def _solved(s: SessionCalls, ask: _Ask, starts: Int, numbers: Int) raises -> Int
     return s.permute(mean, [1, 2, 0])
 
 
+def _solved_apart(s: SessionCalls, ask: _Ask, cut: Segments, starts: Int, others: Int, numbers: Int, mut gaps: Int) raises -> Int:
+    """`_solved`'s answer read from the segments (sindy/segments.mojo), all of them in one call of the solver, and into `gaps` each segment's end
+    less the next one's start. `others`: the starts behind the first, (trajectories, segments - 1, paths, states)."""
+    var B = ask.starts
+    var n = ask.eq.states
+    var m = len(ask.times)
+    var K = cut.count
+    var G = len(cut.grid)
+    var P = ask.copies()
+    var first = s.reshape(starts, [B, 1, 1, n])
+    if P > 1:
+        first = s.two(ASK_MUL, first, s.tensor(List[Float32](length=P, fill=Float32(1)), [1, 1, P, 1], False))
+    var given = s.joined([first, others], 1) if K > 1 else first
+    var wide = n
+    if cut.clocked:
+        wide = n + 1
+        var clocks = List[Float32](capacity=B * K * P)
+        for _ in range(B):  # admission: the trajectories
+            for k in range(K):  # admission: the segments
+                for _ in range(P):  # admission: the paths
+                    clocks.append(Float32(cut.bounds[k]))
+        given = s.joined([given, s.tensor(clocks, [B, K, P, 1], False)], 3)
+    var flat = 0  # (trajectories paths, segments grid, states)
+    if ask.eq.kind == KIND_SDE:
+        var noise_type = _NOISE_COMMUTATIVE if cut.clocked and ask.eq.noise_type == _NOISE_ADDITIVE else ask.eq.noise_type
+        # (the noise's program reads the clock among its states, so it is no longer one that reads none; additive noise commutes)
+        var inputs: List[Int] = [s.reshape(given, [B * K * P, wide])]
+        if numbers != 0:
+            inputs.append(numbers)
+        var made = s.function(_solver_of(KIND_SDE), ask.asked_of(KIND_SDE, cut.right[0], cut.noise, noise_type, cut.grid), inputs)
+        var table = s.reshape(made.at(String("ys")), [G, B, K, P, wide])
+        flat = s.reshape(s.permute(table, [1, 3, 2, 0, 4]), [B * P, K * G, wide])
+        if cut.clocked:
+            var own = List[Int]()
+            for i in range(n):  # small-loop(the states)
+                own.append(i)
+            flat = s.picked(flat, 2, own)
+    else:
+        var inputs: List[Int] = [s.reshape(given, [B, K * n])]
+        if numbers != 0:
+            inputs.append(numbers)
+        var made = s.function(_solver_of(KIND_ODE), ask.asked_of(KIND_ODE, cut.right[0], cut.noise, 0, cut.grid), inputs)
+        var table = s.reshape(made.at(String("y")), [B, K, n, G])
+        flat = s.reshape(s.permute(table, [0, 1, 3, 2]), [B, K * G, n])
+    if K > 1:
+        var next_starts = s.reshape(s.permute(others, [0, 2, 1, 3]), [B * P, K - 1, n])
+        gaps = s.two(ASK_SUB, s.picked(flat, 1, cut.joints()), next_starts)
+    var paths = s.reshape(s.picked(flat, 1, cut.places()), [B, P, m, n])
+    var mean = s.ask(ASK_MEAN, [String("input"), String("dim")], [whole_value(paths), whole_value(1)])
+    return s.permute(mean, [0, 2, 1])
+
+
 struct _Seen(Movable):
     """The observations of a fit, (trajectories, numbers, times), and what they are observed through."""
 
@@ -368,11 +444,15 @@ struct _Seen(Movable):
     var sigma: List[Float32]
     var sigma_dims: List[Int]   # as they weigh (trajectories, numbers, times); empty: none
     var numbers: Int
+    var rows: Int               # the trajectories
     var observe: String         # the observation program as a library; "": the states themselves
+    var through: List[UmRecord]  # that program, one or none
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, ask: _Ask) raises:
         self.numbers = ask.eq.states
+        self.rows = ask.starts
         self.observe = String("")
+        self.through = List[UmRecord]()
         if q[unsafe_offset=U_OBSERVE] != 0:
             var record = _program_of_handle(q[unsafe_offset=U_OBSERVE], String("observe"), ask.where)
             self.numbers = record_answers(record)
@@ -383,6 +463,7 @@ struct _Seen(Movable):
             if takes != ask.eq.states:
                 raise _wrong(ask.where, "the program of observe takes the state, " + String(ask.eq.states) + " numbers, got " + String(takes))
             self.observe = _words_text(program_words(record, self.numbers, List[String](), False))
+            self.through.append(record^)
         if a[unsafe_offset=A_X] == 0:
             raise Error("TypeError: " + ask.where + ": y is required")
         var wanted: List[Int] = [self.numbers, len(ask.times)]
@@ -422,13 +503,31 @@ struct _Seen(Movable):
             var made = s.function(String("sindy.library_transform"), "{\"feature_library\": " + self.observe + ", \"x\": {\"@input\": 0}}", [rows])
             seen = s.permute(s.reshape(made.at(String("theta")), [B, m, self.numbers]), [0, 2, 1])
         var data = s.tensor(self.y, dims, False)
-        var weight = s.two(_ASK_EQ, data, data)  # (0 where the observation is no number)
+        var weight = s.two(ASK_EQ, data, data)  # (0 where the observation is no number)
         var none = s.tensor(List[Float32](length=1, fill=Float32(0)), [1, 1, 1], False)
-        var target = s.ask(_ASK_WHERE, [String("condition"), String("input"), String("other")], [whole_value(weight), whole_value(data), whole_value(none)])
+        var target = s.ask(ASK_WHERE, [String("condition"), String("input"), String("other")], [whole_value(weight), whole_value(data), whole_value(none)])
         if len(self.sigma_dims) > 0:
             var errors = s.tensor(self.sigma, self.sigma_dims, False)
-            weight = s.two(ASK_MUL, weight, s.one(_ASK_SQUARE, s.one(_ASK_RECIPROCAL, errors)))
+            weight = s.two(ASK_MUL, weight, s.one(ASK_SQUARE, s.one(ASK_RECIPROCAL, errors)))
         return s.ask(ASK_MSE, [String("input"), String("target"), String("weight")], [whole_value(seen), whole_value(target), whole_value(weight)])
+
+    def weight(self) -> Float64:
+        """The sum of w over the observations that were made."""
+        var total = 0.0
+        for e in range(len(self.y)):  # admission: the observations
+            if self.y[e] != self.y[e]:
+                continue
+            var which = e
+            if len(self.sigma) == 0:
+                total += 1.0
+                continue
+            if len(self.sigma) == 1:
+                which = 0
+            elif len(self.sigma) != len(self.y):  # (one a number observed)
+                which = (e // (len(self.y) // (self.rows * self.numbers))) % self.numbers
+            var error = Float64(self.sigma[which])
+            total += 1.0 / (error * error)
+        return total
 
 
 # ---------------------------------------------------------------- the numbers that move
@@ -487,7 +586,13 @@ struct _Moved(Movable):
                 u[k] = _nd_sub(identical_log(_nd_div(_nd_sub(u[k], self.low[k]), wide)), identical_log(_nd_div(_nd_sub(self.high[k], u[k]), wide)))
             elif below or above:
                 var far = _nd_sub(u[k], self.low[k]) if below else _nd_sub(self.high[k], u[k])
-                u[k] = far if far > Float32(20) else identical_log(_nd_sub(identical_exp(far), Float32(1)))
+                # (log(e^far - 1); near the bound, where e^far - 1 loses its digits, log(far) + far / 2, whose next term is far^2 / 24)
+                if far > Float32(20):
+                    u[k] = far
+                elif far < Float32(0.01):
+                    u[k] = _nd_add(identical_log(far), _nd_mul(Float32(0.5), far))
+                else:
+                    u[k] = identical_log(_nd_sub(identical_exp(far), Float32(1)))
         return u^
 
     def numbers(self, s: SessionCalls, u: Int) raises -> Int:
@@ -550,8 +655,11 @@ struct Shot(Movable):
 
     var where: String
     var times: List[Float64]
-    var y: List[Float32]        # (states, times)
+    var y: List[Float32]        # the observations, and their shape: (numbers, times), or that a trajectory
+    var y_dims: List[Int]
     var y0: List[Float32]
+    var y0_dims: List[Int]
+    var through: List[UmRecord]  # the program of what is observed, of the state alone: one or none
     var sigma: List[Float32]
     var sigma_dims: List[Int]   # of multiple_shooting's sigma; with no number in sigma: none
     var method: String
@@ -563,11 +671,15 @@ struct Shot(Movable):
     var most: Int               # max_nfev, -1: its own
     var fits_start: Bool
 
-    def __init__(out self, var where: String, var times: List[Float64], var y: List[Float32], var y0: List[Float32]):
+    def __init__(out self, var where: String, var times: List[Float64], var y: List[Float32], var y_dims: List[Int], var y0: List[Float32],
+                 var y0_dims: List[Int]):
         self.where = where^
         self.times = times^
         self.y = y^
+        self.y_dims = y_dims^
         self.y0 = y0^
+        self.y0_dims = y0_dims^
+        self.through = List[UmRecord]()
         self.sigma = List[Float32]()
         self.sigma_dims = List[Int]()
         self.method = String("")
@@ -586,7 +698,7 @@ struct Found(Movable):
     var args: List[Float32]
     var y0: List[Float32]
     var status: Int
-    var nfev: Int
+    var cost: Float32
     var y_bar: List[Float32]
     var sigma_bar: List[Float32]
     var y0_bar: List[Float32]   # 0 where the start was fitted: what was given is a first guess then
@@ -595,7 +707,7 @@ struct Found(Movable):
         self.args = List[Float32]()
         self.y0 = List[Float32]()
         self.status = 1
-        self.nfev = 0
+        self.cost = Float32(0)
         self.y_bar = List[Float32]()
         self.sigma_bar = List[Float32]()
         self.y0_bar = List[Float32]()
@@ -617,7 +729,7 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
             if back:
                 bar.append(grad[k])
     var program = record_text(freed_record(record, lead, moved.values, moved.free)) if moved.held else record_text(record)
-    var n = len(shot.y0)
+    var n = len(shot.y0)  # (the first states of all the trajectories)
     var text = ("{\"fun\": " + rule_objective("", program) + ", \"t\": " + _array_text(shot.times) + ", \"y\": {\"@input\": 0}, \"y0\": {\"@input\": 1}"
                 + ", \"rtol\": " + json_float_text(shot.rtol) + ", \"atol\": " + json_float_text(shot.atol) + ", \"continuity\": \""
                 + ("constraint" if shot.constrained else "penalty") + "\", \"continuity_weight\": " + json_float_text(shot.weight) + ", \"fit_y0\": "
@@ -628,14 +740,17 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
         text += ", \"max_nfev\": " + String(shot.most)
     if shot.method.byte_length() > 0:
         text += ", \"method\": \"" + shot.method + "\""
+    if len(shot.through) > 0:
+        var states = shot.y0_dims[len(shot.y0_dims) - 1]
+        text += ", \"observe\": " + rule_objective("", record_text(observed_record(shot.through[0], states, len(free))))
     if moved.bounded:
         text += ", \"args_lower\": " + _array_text(low) + ", \"args_upper\": " + _array_text(high)
     var found = Found()
     found.args = moved.values.copy()
     var s = SessionCalls(back)
     try:
-        var y = s.tensor(shot.y, [n, len(shot.times)], back)
-        var given = s.tensor(shot.y0, [n], back and not shot.fits_start)
+        var y = s.tensor(shot.y, shot.y_dims, back)
+        var given = s.tensor(shot.y0, shot.y0_dims, back and not shot.fits_start)
         var inputs: List[Int] = [y, given]
         if len(free) > 0:
             text += ", \"args\": {\"@input\": " + String(len(inputs)) + "}"
@@ -662,10 +777,13 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
                     found.sigma_bar = s.gradient(errors)
                 found.y0_bar = List[Float32](length=n, fill=Float32(0)) if shot.fits_start else s.gradient(given)
         var states = s.numbers(made.at(String("states")))
-        for k in range(n):  # small-loop(the state)
-            found.y0.append(states[k])
+        var trajectories = shot.y0_dims[0] if len(shot.y0_dims) == 2 else 1
+        var each = len(states) // trajectories  # (a trajectory's segments, the first of them its start)
+        for b in range(trajectories):  # admission: the starts
+            for k in range(n // trajectories):  # small-loop(the state)
+                found.y0.append(states[b * each + k])
         found.status = Int(s.numbers(made.at(String("status")))[0])
-        found.nfev = Int(s.numbers(made.at(String("nfev")))[0])
+        found.cost = s.numbers(made.at(String("cost")))[0]
     finally:
         s.close()
     return found^
@@ -674,11 +792,27 @@ def shot_fitted(shot: Shot, record: UmRecord, lead: Int, moved: _Moved, grad: Li
 # ---------------------------------------------------------------- universal_fit
 
 
-def _descended(q: F5IntPtr, f: F5FloatPtr, ask: _Ask, seen: _Seen, moved: _Moved, mut y0: List[Float32], mut args: List[Float32],
-               mut losses: List[Float32]) raises:
-    """The numbers (and y0, where it is fitted) after the optimizer's steps on L (module note, 'adjoint')."""
+def _segments_of(q: F5IntPtr, f: F5FloatPtr, ask: _Ask) raises -> Segments:
+    """A stochastic or a delay equation's segments; refused where least squares' own settings were asked of an optimizer."""
+    if q[unsafe_offset=U_CONTINUITY] != 0:
+        raise Error("NotImplementedError: " + ask.where + ": continuity='constraint' is least squares', which takes ordinary equations; the optimizer that "
+                    + "fits a stochastic or a delay equation weighs the gaps: raise continuity_weight")
+    if q[unsafe_offset=U_MAX_NFEV] >= 0:
+        raise _wrong(ask.where, "max_nfev counts least squares' integrations; a stochastic or a delay equation is fitted by the optimizer, in epochs steps")
+    var weight = f[unsafe_offset=UF_WEIGHT]
+    if not (weight > 0.0) or not (weight < 1.0e30):
+        raise _wrong(ask.where, "continuity_weight must be a positive finite number")
+    return segments_cut(ask.eq, ask.times, q[unsafe_offset=U_SEGMENTS], ask.where)
+
+
+def _descended(q: F5IntPtr, f: F5FloatPtr, ask: _Ask, seen: _Seen, moved: _Moved, cuts: List[Segments], mut y0: List[Float32],
+               mut args: List[Float32], mut losses: List[Float32]) raises:
+    """The numbers (and y0, where it is fitted) after the optimizer's steps on L (module note, 'adjoint'); `cuts`: the segments L is read from, one,
+    or none for the whole trajectories."""
     var epochs = q[unsafe_offset=U_EPOCHS]
     var rate = f[unsafe_offset=UF_RATE]
+    if q[unsafe_offset=U_PATIENCE] < 1:
+        raise _wrong(ask.where, "n_iter_no_change must be at least 1, got " + String(q[unsafe_offset=U_PATIENCE]))
     if epochs < 1 or epochs > _MOST_EPOCHS:
         raise _wrong(ask.where, "epochs must be from 1 to " + String(_MOST_EPOCHS) + ", got " + String(epochs))
     if not (rate > 0.0) or not (rate < 1.0e30):
@@ -699,11 +833,33 @@ def _descended(q: F5IntPtr, f: F5FloatPtr, ask: _Ask, seen: _Seen, moved: _Moved
             trained.append(starts)
         # (Program.fit asks for data to divide into steps: one row, the number 1, and the loss times it)
         var one = s.tensor(List[Float32](length=1, fill=Float32(1)), [1, 1], False)
-        var loss = s.two(ASK_MUL, seen.loss(s, ask, _solved(s, ask, starts, numbers)), one)
+        var whole = 0
+        if len(cuts) == 0:
+            whole = seen.loss(s, ask, _solved(s, ask, starts, numbers))
+        else:
+            var others = 0
+            var joints = cuts[0].count - 1
+            var paths = ask.copies()
+            if joints > 0:
+                var guess = starts_guessed(cuts[0], ask.eq.states, seen.numbers, len(seen.through) > 0, ask.starts, y0, seen.y, ask.times)
+                var every = List[Float32](capacity=len(guess) * paths)  # (each path its own start, all from one guess)
+                for k in range(ask.starts * joints):  # admission: the starts
+                    for _ in range(paths):  # admission: a start's paths
+                        every.extend(Span(guess)[k * ask.eq.states : (k + 1) * ask.eq.states])
+                others = s.tensor(every, [ask.starts, joints, paths, ask.eq.states], False)
+                trained.append(others)
+            var gaps = 0
+            whole = seen.loss(s, ask, _solved_apart(s, ask, cuts[0], starts, others, numbers, gaps))
+            if joints > 0:
+                var counted = Float32(f[unsafe_offset=UF_WEIGHT] / (Float64(paths) * seen.weight()))
+                var squares = s.ask(ASK_SUM, [String("input")], [whole_value(s.two(ASK_MUL, gaps, gaps))])
+                whole = s.two(ASK_ADD, whole, s.two(ASK_MUL, squares, s.tensor([counted], [1, 1], False)))
+        var loss = s.two(ASK_MUL, whole, one)
         s.capture(one, loss)
         var optimizer = s.ask(ASK_OPTIMIZER, [String("kind"), String("lr")], [text_value(kinds[q[unsafe_offset=U_OPTIMIZER]].copy()), real_value(rate)],
                               String("optimizer"))
-        var curve = s.train(List[Float32](length=1, fill=Float32(1)), [1, 1], trained, optimizer, epochs)
+        var curve = s.train(List[Float32](length=1, fill=Float32(1)), [1, 1], trained, optimizer, epochs, f[unsafe_offset=UF_TOL],
+                            q[unsafe_offset=U_PATIENCE])
         for k in range(len(curve)):  # small-loop(the steps of the fit, PACK)
             losses.append(Float32(curve[k]))
             if not (abs(losses[k]) < _nd_inf()):
@@ -717,16 +873,16 @@ def _descended(q: F5IntPtr, f: F5FloatPtr, ask: _Ask, seen: _Seen, moved: _Moved
 
 
 def _shot_of(q: F5IntPtr, f: F5FloatPtr, ask: _Ask, seen: _Seen, y0: List[Float32]) raises -> Shot:
-    """The call's shooting; refused where multiple shooting cannot serve it."""
-    if ask.eq.kind != KIND_ODE:
-        raise Error("NotImplementedError: " + ask.where + ": training='multiple_shooting' takes an ordinary differential equation: a segment of a delay "
-                    + "equation would start from a whole stretch of states, and one of a stochastic equation has no one end; use 'adjoint'")
+    """An ordinary equation's fit as integrate.multiple_shooting is asked it."""
+    var y_dims: List[Int] = [seen.numbers, len(ask.times)]
+    var y0_dims: List[Int] = [ask.eq.states]
     if not ask.one:
-        raise Error("NotImplementedError: " + ask.where + ": training='multiple_shooting' fits one trajectory, y0 a line; use 'adjoint' for several")
-    if seen.observe.byte_length() > 0:
-        raise Error("NotImplementedError: " + ask.where + ": training='multiple_shooting' compares the states themselves, NaN where one is not observed; "
-                    + "use 'adjoint' with observe")
-    var shot = Shot(ask.where.copy(), ask.times.copy(), seen.y.copy(), y0.copy())
+        y_dims.insert(0, ask.starts)
+        y0_dims.insert(0, ask.starts)
+    var shot = Shot(ask.where.copy(), ask.times.copy(), seen.y.copy(), y_dims^, y0.copy(), y0_dims^)
+    for k in range(len(seen.through)):  # small-loop(one or none)
+        ref held = seen.through[k]
+        shot.through.append(UmRecord(held.ints.copy(), held.floats.copy(), held.params.copy(), held.given.copy(), held.what.copy()))
     shot.sigma = seen.sigma.copy()
     if len(shot.sigma) > 0:
         shot.sigma_dims = shape_of(q, A_THETA)
@@ -749,6 +905,11 @@ def _args_of(a: F5IntPtr, q: F5IntPtr) raises -> List[Float32]:
     return _singles(a, q, A_COEF) if a[unsafe_offset=A_COEF] != 0 else List[Float32]()
 
 
+def _stopped(q: F5IntPtr, f: F5FloatPtr, losses: List[Float32]) -> Bool:
+    """Whether the optimizer's own stopping test ended the fit: `tol` was given, and a step was left."""
+    return f[unsafe_offset=UF_TOL] >= 0.0 and len(losses) < q[unsafe_offset=U_EPOCHS]
+
+
 def universal_fitted(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """universal_fit."""
     var ask = _Ask(a, q, f, String("mojolearn.integrate.universal_fit"))
@@ -761,7 +922,8 @@ def universal_fitted(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         raise _wrong(ask.where, "nothing to fit: every number is fixed, and fit_y0 is False")
     var losses = List[Float32]()
     var success = True
-    var shoots = q[unsafe_offset=U_TRAINING] == _SHOOTING
+    var apart = q[unsafe_offset=U_TRAINING] == _SHOOTING
+    var shoots = apart and ask.eq.kind == KIND_ODE
     if shoots:
         var shot = _shot_of(q, f, ask, seen, y0)
         var found = shot_fitted(shot, part_record(ask.eq, PART_ALL, ask.where), 2, moved, List[Float32]())
@@ -769,7 +931,11 @@ def universal_fitted(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
         y0 = found.y0.copy()
         success = found.status > 0
     else:
-        _descended(q, f, ask, seen, moved, y0, args, losses)
+        var cuts = List[Segments]()
+        if apart:
+            cuts.append(_segments_of(q, f, ask))
+        _descended(q, f, ask, seen, moved, cuts, y0, args, losses)
+        success = _stopped(q, f, losses) or f[unsafe_offset=UF_TOL] < 0.0
     # the loss of the whole trajectories where the fit ended: one solve
     var last = List[Float32]()
     var s = SessionCalls(False)
@@ -797,22 +963,45 @@ def _truth_field(name: String, value: Bool) raises -> ResultArray:
 
 
 def universal_fitted_back(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """universal_fit_vjp: the gradient of a fit by multiple shooting in the observations, their errors and a start that is given."""
+    """universal_fit_vjp: the gradient of a fit in the observations, their errors and a start that is given (module note THE GRADIENT OF A FIT)."""
     var ask = _Ask(a, q, f, String("mojolearn.integrate.universal_fit_vjp"))
-    if q[unsafe_offset=U_TRAINING] != _SHOOTING:
-        raise Error("NotImplementedError: " + ask.where + ": a fit by 'adjoint' ends after so many steps and not at a solution, so its numbers have no "
-                    + "derivative by the implicit function theorem: fit by training='multiple_shooting'")
+    var descends = q[unsafe_offset=U_TRAINING] != _SHOOTING
+    if ask.eq.kind != KIND_ODE:
+        raise Error("NotImplementedError: " + ask.where + ": the gradient of a fit is asked of integrate.multiple_shooting's solution, which is an ordinary "
+                    + "equation's; a stochastic or a delay equation's fit has none here")
+    if descends and f[unsafe_offset=UF_TOL] < 0.0:
+        raise Error("NotImplementedError: " + ask.where + ": a fit by 'adjoint' ends after so many steps: nothing says that the gradient of its loss is 0 "
+                    + "there, which the implicit function theorem asks for. Give tol, so that the fit ends where the loss stops falling, or fit by "
+                    + "training='multiple_shooting'")
     var seen = _Seen(a, q, ask)
     var moved = _Moved(a, q, _args_of(a, q), ask.where)
     var grad = _gradient(a, q, [len(moved.values)], String("args"), ask.where)
-    var shot = _shot_of(q, f, ask, seen, _singles(a, q, A_X0))
+    var y0 = _singles(a, q, A_X0)
+    var ended = Float64(0)
+    if descends and moved.moving() > 0:
+        var losses = List[Float32]()
+        var args = moved.values.copy()
+        _descended(q, f, ask, seen, moved, List[Segments](), y0, args, losses)
+        if not _stopped(q, f, losses):
+            raise _wrong(ask.where, "the loss was still falling by tol when the epochs ran out: the gradient of the loss is not 0 there, and the fit has no "
+                         + "derivative by the implicit function theorem. Raise epochs, learning_rate or tol")
+        moved.values = args^
+        ended = Float64(losses[len(losses) - 1])
+    var shot = _shot_of(q, f, ask, seen, y0)
+    if descends:  # (the same loss, over one segment, from where the optimizer ended)
+        shot.segments = 1
+        shot.constrained = False
+        shot.most = -1
     var found = Found()
     if moved.moving() > 0:
         found = shot_fitted(shot, part_record(ask.eq, PART_ALL, ask.where), 2, moved, grad)
+        if descends and ended - 2.0 * Float64(found.cost) / seen.weight() > f[unsafe_offset=UF_TOL]:
+            raise _wrong(ask.where, "the optimizer stopped more than tol above the least of the loss, so its numbers are not the solution's, whose "
+                         + "derivative this is: lower tol, or raise n_iter_no_change")
     else:
         found.y_bar = List[Float32](length=len(seen.y), fill=Float32(0))
         found.sigma_bar = List[Float32](length=len(seen.sigma), fill=Float32(0))
-        found.y0_bar = List[Float32](length=ask.eq.states, fill=Float32(0))
+        found.y0_bar = List[Float32](length=len(y0), fill=Float32(0))
     var more = List[ResultArray]()
     more.append(numbers_field(String("grad_y"), found.y_bar, shape_of(q, A_X)))
     more.append(numbers_field(String("grad_y0"), found.y0_bar, shape_of(q, A_X0)))
@@ -1037,7 +1226,7 @@ def refined(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, back: Bool, result: Int) ra
         for k in range(m):  # admission: the samples
             y.append(x[k * d + j])
     _finite(y0, String("the first sample of x"), where)
-    var shot = Shot(where.copy(), times^, y^, y0^)
+    var shot = Shot(where.copy(), times^, y^, [d, m], y0^, [d])
     shot.method = f5_lent_text(a[unsafe_offset=T_FUNCTIONS], q[unsafe_offset=I_FUNCTIONS])
     shot.rtol = f[unsafe_offset=UF_RTOL]
     shot.atol = f[unsafe_offset=UF_ATOL]

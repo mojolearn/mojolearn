@@ -139,6 +139,35 @@ def freed_record(record: UmRecord, lead: Int, values: List[Float32], free: List[
     return w.finished(line, answers, record.what.copy())
 
 
+def observed_record(record: UmRecord, states: Int, numbers: Int) raises -> UmRecord:
+    """A program of the state alone, its inputs the state's numbers in their order, as one that takes what a right side takes: the time, the state
+    and `numbers` numbers, the first and the last of which it does not read (integrate.multiple_shooting's observe)."""
+    var counts = record_inputs(record)
+    var w = _Record()
+    w.inputs.append(1)
+    w.inputs.append(states)
+    if numbers > 0:
+        w.inputs.append(numbers)
+    var sources = List[Int]()
+    if len(counts) == 1:
+        sources.append(1)
+    else:
+        var line = w.node(_RESHAPE, [1], [1, states])
+        var placed = 0
+        for k in range(len(counts)):  # small-loop(its inputs)
+            var cut = List[Float32](length=states * counts[k], fill=Float32(0))
+            for e in range(counts[k]):  # small-loop(an input's numbers)
+                cut[(placed + e) * counts[k] + e] = Float32(1)
+            placed += counts[k]
+            var lay = w.constant(states, counts[k], cut^)
+            var row = w.node(_MATMUL, [line, lay], List[Int]())
+            sources.append(w.node(_RESHAPE_N, [row], [0, counts[k]]))
+    var answers = record_answers(record)
+    var answer = _inlined(w, record, sources)
+    var flat = w.node(_RESHAPE_N, [answer], [0, answers])
+    return w.finished(flat, answers, record.what.copy())
+
+
 struct Equation(Movable):
     """An equation as its array holds it. A program it has not is an empty list."""
 

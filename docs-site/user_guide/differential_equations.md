@@ -141,9 +141,12 @@ print(model.predict(times, [0.1]).shape)                                        
   components may be seen at different ones. `sigma` holds the errors of the observations, and `observe`, a program of the state, says what was
   measured when it was not the state itself.
 * `args_fixed` marks the numbers that are known; `args_lower` and `args_upper` bound the others.
-* `training='adjoint'` takes an optimizer's steps on the gradient of the whole solution: for large networks, several trajectories, and
-  equations with noise (`diffusion`) or delays (`delays` and `history`). `training='multiple_shooting'` is least squares over short stretches of
-  the solution: for one trajectory of an ordinary equation with few numbers it needs fewer steps and a less careful first guess.
+* Several trajectories of one equation are fitted together: `y0` with a row each, and `y` with a first axis of them.
+* `training='adjoint'` takes an optimizer's steps on the gradient of the whole solution, for networks of any size. With `tol` it stops once the
+  loss no longer falls.
+* `training='multiple_shooting'` cuts the time into segments with starts of their own and makes them join, so a first guess need not be careful.
+  An ordinary equation with few numbers is fitted by least squares, in a few steps. An equation with noise (`diffusion`) or delays (`delays` and
+  `history`) is fitted by the optimizer; the delays then need a common measure, as 0.5 and 1.25 have.
 * `to_program('network')` is the learned term as a program. Its values at the observed states, given to `sindy.SINDy().fit` as `x_dot`, become
   a formula, and `SINDy.refine` fits the formula's numbers to the observations again through the solver.
 
