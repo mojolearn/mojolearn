@@ -1,0 +1,8 @@
+{
+  "title": "Learn a pendulum's energy with a Hamiltonian network",
+  "keywords": ["hamiltonian neural network", "symplectic", "leapfrog", "energy conservation", "pendulum", "dynamics", "scientific machine learning"],
+  "operations": ["mechanics.HamiltonianNN", "mechanics.solve_hamiltonian", "ops.Session", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "a loss a hundred times smaller than the first and an energy kept within 0.05 over 20 units of time",
+  "languages": ["python"]
+}

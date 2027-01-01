@@ -110,7 +110,7 @@
         {"name": "grad_y", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in the states, of y's shape."},
         {"name": "grad_dy", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in their derivatives, of dy's shape."}
       ],
-      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with a fit of one step worked by hand and against differences of the fit."}
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with a fit of one step worked by hand and reach it through a recorded fit of two."}
     },
     {
       "name": "hamiltonian_nn_predict",
@@ -202,7 +202,7 @@
         {"name": "grad_y", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in the states, of y's shape."},
         {"name": "grad_accelerations", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With with_grad_data: the gradient in the accelerations, of their shape."}
       ],
-      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with a fit of one step worked by hand and against differences of the fit."}
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "ValueError: mojolearn.mechanics: activation 'relu' is not available: use 'tanh' or 'softplus'"}, "verify_none": "The verify tests of verify_lanes.d/mechanics_nets_s6.json call it with a fit of one step worked by hand and reach it through a recorded fit of two."}
     },
     {
       "name": "lagrangian_nn_predict",
