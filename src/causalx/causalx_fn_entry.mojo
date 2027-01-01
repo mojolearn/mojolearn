@@ -23,6 +23,7 @@ leaves its word 0.
    9  params, cov, X                                        its effects
   10  Y, T, X, W, sample_weight, groups                     causalx/forest.mojo
   11  X, offsets, feature, threshold, left, moments         its effects
+  12  x, entity, time                                       causalx/panel.mojo demeaned
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes.
@@ -46,7 +47,7 @@ from causalx.dml import (
 from causalx.forest import CF_MOMENTS, ForestAsk, forest_effects, forest_fit
 from causalx.groups import cx_whole_numbers
 from causalx.iv import IV_CLUSTERED, IV_GMM, IV_LIML, IV_UNADJUSTED, IvAsk, IvData, cx_pvalues, iv_answers, iv_fit
-from causalx.panel import PanelAsk, event_answers, event_fit, panel_answers, panel_fit
+from causalx.panel import PanelAsk, demeaned, event_answers, event_fit, panel_answers, panel_fit
 from causalx.staggered import staggered_answers, staggered_fit
 from causalx.steps import cx_field, cx_level, cx_number, cx_ones, cx_refused, cx_whole
 from causalx.synth import SY_GIVEN, synth_answers, synth_did_answers, synth_did_fit, synth_fit
@@ -60,8 +61,8 @@ from gemm.linalg_fn_entry import (
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
 
 comptime CX_ABI = "mojolearn.causalx.functions.v1"
-comptime CX_OPERATION_COUNT = 12
-comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime CX_OPERATION_COUNT = 13
+comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -;12 demean -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime CX_ADDRESSES = LINALG_FN_ADDRESSES
 comptime CX_INTS = 112
 comptime CX_FLOATS = 22
@@ -78,6 +79,7 @@ comptime CX_DML = 8
 comptime CX_DML_EFFECT = 9
 comptime CX_FOREST = 10
 comptime CX_FOREST_EFFECT = 11
+comptime CX_DEMEAN = 12
 
 # the settings' ints
 comptime _Q_PART = 71  # fixed: which of an operation's functions
@@ -315,6 +317,18 @@ def _panel[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: Li
         raise cx_refused(who, "time_effects and cluster_time need time, a number a row")
     var made = panel_fit[DEVICE](a, kit, y, x, entity, time, _column(a, kit, 4, n, String("weights"), who), clusters, ask, held)
     panel_answers(a, kit, made, n, ask.debiased)
+
+
+def _demean[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("demean")
+    var x = _table(a, kit, 0, -1, String("x"), who)
+    _needed(x, String("x"), who)
+    var n = kit.r(x)
+    var entity = _numbers(a, kit, 1, n, String("entity"), who)
+    var time = _numbers(a, kit, 2, n, String("time"), who)
+    if entity < 0 and time < 0:
+        raise cx_refused(who, "entity or time is required")
+    cx_field(a, kit, String("demeaned"), linalg_fn_shape(a, 0), demeaned[DEVICE](a, kit, x, entity, time, who, held))
 
 
 def _event[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
@@ -689,8 +703,10 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
             _dml_effect(a, q, f, kit)
         elif operation == CX_FOREST:
             _forest[DEVICE](a, q, f, kit, held)
-        else:
+        elif operation == CX_FOREST_EFFECT:
             _forest_effect[DEVICE](a, q, f, kit, held)
+        else:
+            _demean[DEVICE](a, kit, held)
     finally:
         kit.close()
     _ = len(held)  # its words were read in place by the kit

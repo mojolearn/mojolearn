@@ -233,6 +233,21 @@ def panel_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y_in: Int, x_in: Int, 
     return made^
 
 
+def demeaned[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x_in: Int, entity: Int, time: Int, who: String, mut held: List[Planar]) raises -> Int:
+    """x_in (n, k) less the effects of the entities, of the times, or of both (-1: not that kind), in the caller's order: what
+    `panel_fit` explains and is explained by. A projection: done twice it changes nothing."""
+    var main = cx_groups[DEVICE](kit, entity if entity >= 0 else time, held)
+    var x = _within[DEVICE](kit, main, kit.take_rows(x_in, main.order), -1, held)
+    if entity >= 0 and time >= 0:
+        var g = cx_groups[DEVICE](kit, kit.take_rows(time, main.order), held)
+        if g.count > 1:
+            var codes = cx_back_to_rows(kit, g, g.codes)
+            var columns = cx_indicators(kit, codes, cx_counting(kit, 1, g.count - 1))
+            var own = cx_basis[DEVICE](a, kit, _within[DEVICE](kit, main, columns, -1, held), who, String("the time effects"), held)
+            x = cx_outside(kit, x, own.u)
+    return cx_back_to_rows(kit, main, x)
+
+
 def panel_answers(a: MxIntPtr, mut kit: LinKit, made: PanelMade, n: Int, debiased: Bool) raises:
     """The fields every fit of this file has."""
     var k = kit.r(made.params)
