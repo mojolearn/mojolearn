@@ -14,7 +14,7 @@ THE NUMBERS are binary64 words. No state, no allocation, no launch."""
 from x_prep.common import FP, IP, ld, p, st
 from x_prep.stats_measures import _dk, _get_d, _put_d
 from x_prep.stats_vectors import (
-    SHD_DIRICHLET_MULTINOMIAL, SHD_HYPERGEOM, SHD_MULTINOMIAL, SHD_N, count_draws_at, count_entropy_run, mass_at, moment_of,
+    SHD_DIRICHLET_MULTINOMIAL, SHD_HYPERGEOM, SHD_MULTINOMIAL, SHD_N, components_sum, count_draws_at, count_entropy_run, mass_at, moment_of,
 )
 from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, deq, dfloor, dgt, dle, dlt, dneg, dsub
 from core.special_d64 import sd_gammaln
@@ -102,7 +102,8 @@ def _moment_of_set[DIST: Int](t: Int, f: FP, q: IP):
     var b = t // p(q, 6)
     var r = D64_NAN
     if not _is_bad(f, p(q, 5) + b):
-        r = moment_of[DIST](t - b * p(q, 6), f, p(q, 0) + 2 * k * b, k, _get_d(f, p(q, 2) + 2 * b), p(q, 3))
+        var par = p(q, 0) + 2 * k * b
+        r = moment_of[DIST](t - b * p(q, 6), f, par, k, _get_d(f, p(q, 2) + 2 * b), p(q, 3), components_sum(f, par, k))
     _put_d(f, p(q, 4) + 2 * t, r)
 
 

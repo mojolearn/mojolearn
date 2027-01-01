@@ -1019,6 +1019,15 @@ def _spearmanr(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raise
             lw.append(2 * p + 1)
     else:
         lw = pairs.copy()
+    # of more than two variables every line is in k - 1 pairs: its sum with itself is a pair of its own behind them, formed once
+    # (without 'omit' alone, where a pair reads every row of its two lines)
+    var apart = k > 2 and not omit
+    var counted = np_
+    if apart:
+        counted += k
+        for v in range(k):  # small-loop(the variables)
+            lw.append(v)
+            lw.append(v)
     var lwords = prog.put_ints(lw)
     var spairs = sp_sorted_pairs(prog, src, -1, n, nl, 0)
     var st = prog.work(2 * nl)
@@ -1026,15 +1035,16 @@ def _spearmanr(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raise
     var r2 = prog.work(nl * n)
     prep_program_stage(prog.program, SM_RANK2, nl * n, src, n, spairs, st, 1 if omit else 0, r2)
     var nb = _blocks(n)
-    var part = prog.work(2 * SM_SP_REC * nb * np_)
-    var sums = prog.work(2 * SM_SP_REC * np_)
-    prep_program_stage(prog.program, SM_SPEAR, nb * np_, r2, n, lwords, st, part, nb, np_)
-    prep_program_stage(prog.program, SM_SPEAR_FIN, np_, part, nb, np_, sums)
+    var part = prog.work(2 * SM_SP_REC * nb * counted)
+    var sums = prog.work(2 * SM_SP_REC * counted)
+    prep_program_stage(prog.program, SM_SPEAR, nb * counted, r2, n, lwords, st, part, nb, counted, 1 if apart else 0)
+    prep_program_stage(prog.program, SM_SPEAR_FIN, counted, part, nb, counted, sums)
     var rho = prog.alloc(2 * np_)
     var pv = prog.alloc(2 * np_)
     var short = prog.work(np_)
     var fl = (1 if omit else 0) | (q[unsafe_offset=_Q_ALT] << 1)
-    prep_program_stage(prog.program, SM_FIN_SPEAR, np_, sums, lwords, st, n, fl, rho, pv, short)
+    prep_program_stage(prog.program, SM_FIN_SPEAR, np_, sums, lwords, st, n, fl, rho, pv, short,
+                       sums + 2 * SM_SP_REC * np_ if apart else -1)
     var shortw = _fsum_tree(prog, short, np_)
     var nanw = _flag_word(prog, st + 1, 2, n, nl, SM_FLAG_INT_BELOW)
     var o_s = 0
@@ -1384,7 +1394,8 @@ def _f_oneway(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises
     var res = prog.work(3 * d)
     # the classic or Welch's formula is the stage's op word (a compile-time choice in the unit)
     var anova_kind = SM_ANOVA if q[unsafe_offset=_Q_EQUAL_VAR] != 0 else SM_ANOVA_WELCH
-    prep_program_stage(prog.program, anova_kind, d, cs, k, d, tw, 0, 1 if policy == _NP_OMIT else 0, res)
+    var weights = prog.work(k * d) if anova_kind == SM_ANOVA_WELCH else 0
+    prep_program_stage(prog.program, anova_kind, d, cs, k, d, tw, weights, 1 if policy == _NP_OMIT else 0, res)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
     prep_program_stage(prog.program, SM_FIN_F, d, res, d, o_stat, o_p)

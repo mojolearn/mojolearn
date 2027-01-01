@@ -1971,7 +1971,7 @@ def _unit_moments(d: Int) -> List[D64]:
 
 def _law_moments(d: Int, row: List[D64], count: Int) -> List[D64]:
     """The first `count` raw moments of the law of a parameter row; none for parameters outside its domain."""
-    var got = List[D64]()
+    var got = List[D64](capacity=count)
     if not dgt(row[3], D64_ZERO):
         return got^
     comptime for k in range(ST_CONTINUOUS):
@@ -2076,15 +2076,17 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     var tried = count + 1
     var share = ddiv(D64_ONE, dfrom_int(count))
     var factors: List[D64] = [_quotient(3, 1), D64_TWO, _quotient(3, 2), D64_HALF, D64_HALF, dneg(D64_HALF)]
+    var near = _quotient(1, 10000)  # (fmin's xtol and ftol)
+    var centre = List[D64](length=count + 1, fill=D64_ZERO)
     while tried < _SEARCH_LIMIT * count:  # small-loop(fmin's iterations over scalars: at most 1000 evaluations)
         var close = True
         for k in range(1, count + 1):  # small-loop(at most seven vertices)
             for j in range(count + 1):  # small-loop(a vertex's words)
-                close = close and dle(dabs(dsub(simplex[k][j], simplex[0][j])), _quotient(1, 10000))
+                close = close and dle(dabs(dsub(simplex[k][j], simplex[0][j])), near)
         if close:
             break
-        var centre = List[D64](length=count + 1, fill=D64_ZERO)
         for j in range(1, count + 1):  # small-loop(at most five parameters)
+            centre[j] = D64_ZERO
             for k in range(count):  # small-loop(over the vertices but the worst)
                 centre[j] = dadd(centre[j], simplex[k][j])
             centre[j] = dmul(centre[j], share)
@@ -2135,12 +2137,11 @@ def _trial(last: List[D64], centre: List[D64], a: D64, c: D64) -> List[D64]:
     return vertex^
 
 
-def _vertex_error(d: Int, vertex: List[D64], free: List[Int], row: List[D64], data: List[D64]) raises -> D64:
-    """`_moment_error` at a vertex's parameters, the held ones from the row."""
-    var trial = row.copy()
+def _vertex_error(d: Int, vertex: List[D64], free: List[Int], mut row: List[D64], data: List[D64]) raises -> D64:
+    """`_moment_error` at a vertex's parameters, written over the row's free words; the held ones are the row's."""
     for j in range(len(free)):  # small-loop(at most five parameters)
-        trial[free[j]] = vertex[1 + j]
-    return _moment_error(d, trial, data)
+        row[free[j]] = vertex[1 + j]
+    return _moment_error(d, row, data)
 
 
 def _gamma_moments(m: _Spread, held: _Held) -> List[D64]:

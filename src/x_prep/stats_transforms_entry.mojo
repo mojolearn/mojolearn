@@ -176,7 +176,9 @@ def _search(mut prog: EncProgram, w: _Power, state: Int, bounded: Bool):
     """The rounds of the search for the largest value; the state's third word is where it is."""
     var cand = prog.work(2 * SY_POINTS)
     var val = prog.work(2 * SY_POINTS)
+    var room = prog.scratch_size  # (a round's sums end with its values: every round sums in the same scratch words)
     for _ in range(_ROUNDS):  # driver-loop: over the search's rounds
+        prog.scratch_size = room
         prep_program_stage(prog.program, SY_CANDS, SY_POINTS, state, SY_POINTS, cand)
         _power_values(prog, w, cand, SY_POINTS, val)
         prep_program_stage(prog.program, SY_STEP, 1, val, cand, SY_POINTS, state, 1 if bounded else 0)
@@ -323,9 +325,11 @@ def _transform(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
             prep_program_stage(prog.program, SY_ROOT_START, 2, state, top, _words(prog, drop), roots)
             var cand = prog.work(2 * SY_POINTS)
             var val = prog.work(2 * SY_POINTS)
+            var room = prog.scratch_size  # (`_search`'s: one place for every round's sums)
             for side in range(2):  # driver-loop: over the interval's ends
                 var root = roots + 2 * SY_STATE * side
                 for _ in range(_ROOT_ROUNDS):  # driver-loop: over the crossing's rounds
+                    prog.scratch_size = room
                     prep_program_stage(prog.program, SY_CANDS, SY_POINTS, root, SY_POINTS, cand)
                     _power_values(prog, w, cand, SY_POINTS, val)
                     prep_program_stage(prog.program, SY_ROOT_STEP, 1, val, cand, SY_POINTS, root)
@@ -535,25 +539,30 @@ def _line_sample(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return xa.count()
 
 
-@fieldwise_init
 struct _Plot(Copyable, Movable):
-    """What a plot's correlations read: the sorted sample, its length, the medians, its range, the law's five parameter words
-    (-1: the law at a candidate as its first shape)."""
+    """What a plot's correlations read: the sorted sample, its length, the medians, the sample's mean (a stage of its own, once), the
+    law's five parameter words (-1: the law at a candidate as its first shape)."""
     var y: Int
     var n: Int
     var medians: Int
-    var range_: Int
+    var mean: Int
     var par: Int
+
+    def __init__(out self, mut prog: EncProgram, y: Int, n: Int, medians: Int, range_: Int, par: Int):
+        self.y = y
+        self.n = n
+        self.medians = medians
+        self.mean = prog.work(2)
+        self.par = par
+        prep_program_stage(prog.program, SY_MEAN, 1, range_, self.mean)
 
 
 def _correlations(mut prog: EncProgram, dist: Int, w: _Plot, cand: Int, points: Int, val: Int, fit: Int):
     """The correlation of the sample with the law's quantiles at `points` candidates; `fit` (or -1): the first one's line."""
     var nb = _blocks_of(w.n)
-    var mean = prog.work(2)
-    prep_program_stage(prog.program, SY_MEAN, 1, w.range_, mean)
     var rec = prog.work(12 * points * nb)
-    prep_program_stage(prog.program, SK_DIST + dist, points * nb, w.y, w.n, nb, cand, w.medians, mean, SK_DIST_PPCC, rec, w.par)
-    prep_program_stage(prog.program, SY_CORRELATION, points, rec, nb, points, w.n, val, fit, mean)
+    prep_program_stage(prog.program, SK_DIST + dist, points * nb, w.y, w.n, nb, cand, w.medians, w.mean, SK_DIST_PPCC, rec, w.par)
+    prep_program_stage(prog.program, SY_CORRELATION, points, rec, nb, points, w.n, val, fit, w.mean)
 
 
 def _probplot(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -588,7 +597,9 @@ def _probplot(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises
     prep_program_stage(prog.program, SK_DIST + dist, n, v, parw, o, 0, 0, 0, SK_DIST_PPF)
     var o_fit = prog.alloc(6)
     if fit:
-        _correlations(prog, dist, _Plot(y, n, v, r.at, parw), 0, 1, prog.work(2), o_fit)
+        var plotted = _Plot(prog, y, n, v, r.at, parw)
+        var single = prog.work(2)
+        _correlations(prog, dist, plotted, 0, 1, single, o_fit)
     lent.put(fields, 0, shape, o)
     if fit:
         lent.put(fields, 1, three, o_fit)
@@ -616,7 +627,7 @@ def _ppcc(mut lent: StatsLent, plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     var y = sorted_lines64(prog, x, n, 1)
     var v = prog.work(2 * n)
     prep_program_stage(prog.program, SY_MEDIANS, n, r.at, v, 0, n)
-    var w = _Plot(y, n, v, r.at, -1)
+    var w = _Plot(prog, y, n, v, r.at, -1)
     if plot:
         var points = _points_of(q, f, "ValueError: `b` has to be larger than `a`.")
         var fields = _plot_fields(String("svals"), points)
@@ -638,7 +649,9 @@ def _ppcc(mut lent: StatsLent, plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     var state = _state_from(prog, ends[0], ends[1])
     var cand = prog.work(2 * SY_POINTS)
     var val = prog.work(2 * SY_POINTS)
+    var room = prog.scratch_size  # (`_search`'s: one place for every round's sums)
     for _ in range(_ROUNDS):  # driver-loop: over the search's rounds
+        prog.scratch_size = room
         prep_program_stage(prog.program, SY_CANDS, SY_POINTS, state, SY_POINTS, cand)
         _correlations(prog, dist, w, cand, SY_POINTS, val, -1)
         prep_program_stage(prog.program, SY_STEP, 1, val, cand, SY_POINTS, state, 0)

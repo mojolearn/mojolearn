@@ -393,29 +393,39 @@ def sn_corr_p_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _bws_half(f: FP, w: Int, row: Int, n: Int, m: Int, signed: Bool) -> D64:
-    """Baumgartner, Weiss and Schindler's sum over one group: its n places at `row`, ascending; the ranks at W; m the other group's
+def _bws_places(f: FP, table: Int, n: Int, m: Int):
+    """What Baumgartner, Weiss and Schindler's sum reads of a group's place i, whatever the arrangement: two binary64 words at `table`
+    + 4 i, the rank expected there and the variance its square is over; n the group's size, m the other group's
     size."""
     var nn = dfrom_int(n)
     var step = ddiv(dfrom_int(m + n), nn)
     var past = dfrom_int(n + 1)
     var wide = ddiv(dmul(dfrom_int(m), dfrom_int(m + n)), nn)
+    for i in range(n):  # the group's places
+        var place = dfrom_int(i + 1)
+        var share = ddiv(place, past)
+        _put_d(f, table + 4 * i, dmul(step, place))
+        _put_d(f, table + 4 * i + 2, dmul(dmul(share, dsub(D64_ONE, share)), wide))
+
+
+@always_inline
+def _bws_half(f: FP, w: Int, row: Int, n: Int, table: Int, signed: Bool) -> D64:
+    """Baumgartner, Weiss and Schindler's sum over one group: its n places at `row`, ascending; the ranks at W; TABLE `_bws_places`'."""
     var s = D64_ZERO
     for i in range(n):  # the group's values
-        var place = dfrom_int(i + 1)
-        var e = dsub(_get_d(f, w + 2 * ldi(f, row + i)), dmul(step, place))
-        var share = ddiv(place, past)
-        var under = dmul(dmul(share, dsub(D64_ONE, share)), wide)
+        var e = dsub(_get_d(f, w + 2 * ldi(f, row + i)), _get_d(f, table + 4 * i))
         var square = dmul(e, dabs(e)) if signed else dmul(e, e)
-        s = dadd(s, ddiv(square, under))
-    return ddiv(s, nn)
+        s = dadd(s, ddiv(square, _get_d(f, table + 4 * i + 2)))
+    return ddiv(s, dfrom_int(n))
 
 
 def _null_stat[CODE: Int](t: Int, f: FP, q: IP):
     """q = [A, B, n, n1, IDX, R, DST, WORK, k, TAB, PAR, OWN]; t = c R + r: the statistic of line c under arrangement r (IDX's row r; with
     OWN each line has one arrangement of its own, row c).
       SNN_PEARSON      the sum of A times B rearranged, both centred and of length one (SN_CENTRE); PAR: SN_VALID's words, or -1
-      SNN_BWS, _SIGNED the ranks A of the sorted pool, n1 the first group's size; the halves' mean, or half their difference
+      SNN_BWS, _SIGNED the ranks A of the sorted pool, n1 the first group's size; the halves' mean, or half their difference; B:
+                       `_bws_places`' words of both groups, 4 n of them, which a stage of one unit with OWN 2 writes before the
+                       statistics are formed
       SNN_CHI2         the observations' rows A and columns B (int words), k rows and TAB columns, the expected counts at PAR; WORK:
                        k TAB int words a unit
       SNN_XI, ..       A the pairs in the order of x, two int words each: how many y are at most its own, and how many at least
@@ -424,6 +434,11 @@ def _null_stat[CODE: Int](t: Int, f: FP, q: IP):
       SNN_SUM          the sum of A over the first group
       SNN_AK + variant A the sorted pool, k samples with their places and sizes in TAB; WORK: n + k int words a unit"""
     var n = p(q, 2)
+    comptime if CODE == SNN_BWS or CODE == SNN_BWS_SIGNED:
+        if p(q, 11) == 2:
+            _bws_places(f, p(q, 1), p(q, 3), n - p(q, 3))
+            _bws_places(f, p(q, 1) + 4 * p(q, 3), n - p(q, 3), p(q, 3))
+            return
     var reps = p(q, 5)
     var c = t // reps
     var r = t - c * reps
@@ -444,8 +459,8 @@ def _null_stat[CODE: Int](t: Int, f: FP, q: IP):
     elif CODE == SNN_BWS or CODE == SNN_BWS_SIGNED:
         var w = p(q, 0) + 2 * c * n
         var n1 = p(q, 3)
-        var one = _bws_half(f, w, row, n1, n - n1, CODE == SNN_BWS_SIGNED)
-        var two = _bws_half(f, w, row + n1, n - n1, n1, CODE == SNN_BWS_SIGNED)
+        var one = _bws_half(f, w, row, n1, p(q, 1), CODE == SNN_BWS_SIGNED)
+        var two = _bws_half(f, w, row + n1, n - n1, p(q, 1) + 4 * n1, CODE == SNN_BWS_SIGNED)
         value = dmul(D64_HALF, dadd(one, two) if CODE == SNN_BWS else dsub(one, two))
     elif CODE == SNN_CHI2:
         var cols = p(q, 9)

@@ -203,7 +203,8 @@ def sf_linear_unit(t: Int, f: FP, q: IP):
         s2 = dadd(s2, dabs(y))
     var rec = p(q, 3) + 2 * SK_AD_REC * t
     _put_sums(f, rec, s0, s1, s2, D64_ZERO)
-    if p(q, 6) == 0:
+    var powers = p(q, 6)
+    if powers == 0:
         return
     var s3 = D64_ZERO
     var s4 = D64_ZERO
@@ -214,10 +215,11 @@ def sf_linear_unit(t: Int, f: FP, q: IP):
         var y4 = dmul(y2, y2)
         s3 = dadd(s3, dmul(y2, y))
         s4 = dadd(s4, y4)
-        s5 = dadd(s5, dmul(y4, y))
-    if p(q, 6) == 2:
+        if powers == 2:  # (the fifth power is formed for the call that reads it alone)
+            s5 = dadd(s5, dmul(y4, y))
+    if powers == 2:
         _put_d(f, rec + 4, s5)
-    elif p(q, 6) == 3:  # (lane w816: a loop of its own, so that the other sums form no sixth power)
+    elif powers == 3:  # (lane w816: a loop of its own, so that the other sums form no sixth power)
         var s6 = D64_ZERO
         for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
             var y = dsub(sk_value[True](f, at, i), c)

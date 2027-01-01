@@ -279,7 +279,8 @@ def _bins_work[OP: Int](q: IP) -> Int:
 def _multiple_work[OP: Int](q: IP) -> Int:
     """`_summary_work`'s twin for x_prep/stats_multiple.mojo."""
     comptime if OP == SQ_PAIRS or OP == SQ_AGAINST:
-        return 2 * W_D64 * (1 + p(q, 3)) + 2 * W_FN64
+        # (the samples' sum is one unit of its own: EQUAL 2)
+        return 2 * W_D64 * (p(q, 3) if OP == SQ_PAIRS and p(q, 4) == 2 else 8) + 2 * W_FN64
     elif OP >= SQ_NODE and OP < SQ_TAIL:
         return 2 * W_FN64 * p(q, 4) * (1 + p(q, 2))  # the nz places of z, each a product over the k samples
     elif OP == SQ_TAIL or OP == SQ_STEP:
