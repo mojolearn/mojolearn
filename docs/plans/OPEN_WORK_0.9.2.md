@@ -3011,3 +3011,558 @@ Meanwhile, run the complete optimized host and GPU-target compilation as soon as
 - Slot 8 is missing from the paste. Section E (performance engineering) has no slot in the table, so slot 8 is taken to be it. If Andrew meant something else, that lane's scope changes.
 - "Run the complete optimized host and GPU-target compilation as soon as integration permits": the CPU box compiles the NVIDIA (sm_80) and AMD (gfx942) TARGET libraries; that is a compile, no GPU is rented and nothing is verified. Read as his go-ahead for that compile, as before.
 - Lane numbers given: slot 2 w1415, slot 3 w1416, slot 4 w1417, slot 5 FABLE w1418, slot 6 FABLE w1419, slot 7 w1420, slot 8 w1421, slot 9 w1422, slot 10 w1423. Slot 1 is the orchestrator with the red-list and compile-fix lanes.
+
+## G. The scientific machine learning agenda (Andrew, Jan 1 2027: "i want to do all of these things. lets add THIS FULL THING TO OUR PLAN"): his pastes verbatim, then the lanes
+
+# Andrew, Jan 1 2027 (afternoon): the scientific machine learning agenda. HIS PASTES VERBATIM, then his words.
+
+His words: "i want to do all of these things. lets add THIS FULL THING TO OUR PLAN FOR FUTURE. exact text maybe? and lets start on it? no more than 10 lanes at a time tho. we already have a lot implemented so please make sure not to do things reudndantly. after we do things we should call an audit and fix subagent to double check things and remember to use care per agents.md eg make sure we don't have uncessary calls inside of loops. please proceed run thru the night. remember to consolidate everything into one integration branch before compiling and only you compile run tests summon gpu or cpu externally. please prune worktrees as warranted to save on space after htey have been merged in. maybe prune some worktrees now. use no more than 1 fable lanes at a time THEY SHOULD BE USED JUDICIUOLOSY and it is ok to have 0 or 1 fable subagents instead of the fully amount. run thru the night. don't stop anything that is in flight. if we have more than 1 fable subagent right now going... leave it. please coninue"
+
+## 1. What we already have
+
+I would avoid assigning more agents to implement these from scratch.
+
+| Capability | Current implementation |
+|---|---|
+| Differentiable ODE solvers | RK45, RK23, DOP853, Radau, BDF, LSODA |
+| Stochastic differential equations | SDE integration and differentiation |
+| Differential-algebraic equations | Index-1 DAE solvers |
+| Delay differential equations | DDE integration and gradients |
+| Neural controlled differential equations | CDE integration, fitting and differentiation |
+| Physics-informed neural networks | Higher-order autograd and PINN recipe |
+| Neural operators | DeepONet, Fourier spectral convolutions, AFNO |
+| PDE solvers | Heat, wave, advection, shallow water, Burgers, Poisson |
+| Finite elements | Meshes, assembly, elasticity, differentiable operators |
+| Equation discovery | SINDy, PDE-SINDy, weak formulations |
+| Reduced-order modeling | DMD and numerous variants |
+| Sensitivity analysis | Forward sensitivities, adjoints, global sensitivity |
+| Uncertainty propagation | Polynomial chaos, sampling, differentiation |
+| Scientific optimization | Sparse Jacobians, mathematical optimization, implicit differentiation |
+| Control | LQR, MPC, iLQR |
+| State estimation | Kalman, extended Kalman, unscented Kalman, particle filters |
+| Bayesian inference | HMC, NUTS, MALA, variational inference |
+
+These are implemented capabilities at varying levels of maturity. Much of the newest work still needs execution and verification.
+
+## 2. Important SciML capabilities genuinely missing
+
+These are the additions I didn't find implemented as general capabilities or assigned to the current development lanes.
+
+| Priority | Missing capability | Value | Difficulty |
+|---|---|---|---|
+| 1 | Parameter identifiability analysis | Extremely high | Medium–high |
+| 2 | Multiple shooting | Extremely high | Medium |
+| 3 | Differentiable hybrid dynamical systems | Extremely high | High |
+| 4 | Ensemble Kalman inversion and filtering | Extremely high | Medium |
+| 5 | Optimal experimental design | Extremely high | Medium |
+| 6 | General method-of-lines PDE discretization | Extremely high | High |
+| 7 | Universal differential equation training interface | Very high | Medium |
+| 8 | Hamiltonian and Lagrangian neural networks | Very high | Medium |
+| 9 | General symplectic integrators | Very high | Medium |
+| 10 | General reaction-network modeling | Very high | Medium–high |
+| 11 | Physics-informed neural operator training | Very high | Medium |
+| 12 | Higher-index DAE reduction | High | Very high |
+| 13 | Bifurcation and continuation analysis | High | High |
+| 14 | Data assimilation with 3D-Var and 4D-Var | High | Medium–high |
+| 15 | Operator inference and POD-Galerkin | High | Medium |
+| 16 | Adaptive mesh refinement driven by error estimates | High | High |
+| 17 | Stochastic jump-process simulation | High | Medium |
+| 18 | Full float64 differential-equation execution | Extremely high | High |
+
+## 3. My favorite additions for Mojolearn
+
+### A. Parameter identifiability
+
+You can already fit parameters to differential equations. The next question is whether the available observations can actually determine those parameters.
+
+Imagine fitting two physical parameters and obtaining an excellent fit. Thousands of combinations of those parameters might produce essentially the same observations.
+
+I'd add:
+
+- Profile likelihood
+- Sensitivity matrix rank analysis
+- Fisher information matrices
+- Parameter correlation diagnostics
+- Practical identifiability
+- Confidence regions
+- Structural identifiability, eventually
+
+This would reuse your mathematical optimizers, linear algebra, SVD, autodiff and sensitivity analysis.
+
+It could also make Mojolearn much more useful to AI agents by allowing them to detect when a mathematical model cannot reliably be calibrated.
+
+References: SciML practical identifiability and structural identifiability.
+
+### B. Multiple shooting
+
+This is probably my favorite immediate algorithm addition.
+
+When learning a dynamical system over a long trajectory, a small initial prediction error can grow until gradients become extremely difficult to use.
+
+Multiple shooting divides the trajectory into segments.
+
+Observations    ●────●────●────●────●────●────●
+
+Segment 1       ├─────────┤
+Segment 2                 ├─────────┤
+Segment 3                           ├─────────┤
+
+Optimization    Fit observations + enforce continuity
+
+The segments can be evaluated in parallel.
+
+You already have most of the necessary machinery:
+
+- ODE solvers
+- Batched programs
+- Autodiff
+- Nonlinear least squares
+- Constrained optimization
+- GPU execution
+
+This complements neural ODEs, parameter estimation, system identification and optimal control.
+
+Reference: DiffEqFlux multiple shooting.
+
+### C. Differentiable hybrid dynamical systems
+
+Mojolearn already detects ODE events and differentiates event times. That's an excellent starting point.
+
+What appears missing is a general mechanism to change the system state at an event and continue integrating, with the correct derivative across that change.
+
+Examples include:
+
+- A bouncing ball hitting the ground.
+- An electrical circuit switching modes.
+- A thermostat turning on.
+- A controller changing operating regimes.
+- A mechanical system making contact.
+
+Add:
+
+- State-reset programs
+- Scheduled events
+- Conditional mode changes
+- Differentiation through resets
+- Saltation matrices
+- Explicit handling of simultaneous and grazing events
+
+These should use saved Mojo programs to preserve your native execution architecture.
+
+References: SciML event handling and hybrid differential equation training.
+
+### D. Ensemble Kalman methods
+
+You already have several conventional Kalman filters. I couldn't find the ensemble family.
+
+I'd add:
+
+- Ensemble Kalman Filter (EnKF)
+- Ensemble Transform Kalman Filter (ETKF)
+- Ensemble Kalman Inversion (EKI)
+- Ensemble Kalman Smoother
+- Localization and covariance inflation
+
+These are attractive for Mojolearn because they naturally involve evaluating many simulations in parallel.
+
+EKI also provides a way to estimate model parameters when derivatives are unavailable or prohibitively expensive.
+
+Reference: Ensemble Kalman Inversion.
+
+### E. Optimal experimental design
+
+This combines several of your strongest existing areas.
+
+Suppose someone has a mathematical model and can afford only ten measurements. Which ten measurements would provide the most information about the unknown parameters?
+
+I'd implement:
+
+- D-optimal design
+- A-optimal design
+- E-optimal design
+- Bayesian experimental design
+- Optimal observation-time selection
+- Sensor placement
+- Sequential experimental design
+
+This combines sensitivities, uncertainty quantification, Bayesian optimization and multi-objective optimization.
+
+It's particularly compelling for autonomous AI scientists and engineering agents.
+
+## 4. Improve the existing scientific ML capabilities
+
+Some opportunities involve completing abstractions around existing algorithms.
+
+| Existing capability | What I'd add |
+|---|---|
+| PINN primitives | PINN estimator, collocation sampling, adaptive residual refinement, boundary-condition losses |
+| DeepONet | Trainable operator estimator and composed training workflows |
+| Fourier neural operators | Complete FNO1D, FNO2D and FNO3D models |
+| Neural differential equations | Universal differential equation interface combining physical and learned terms |
+| PDE solvers | Composable differential operators and automated method-of-lines discretization |
+| Finite elements | Error estimation, adaptive refinement and nonlinear variational problems |
+| Kalman filters | User-program transition and observation models |
+| SINDy | Discovered equation → differentiable simulation → parameter refinement |
+| DMD | Proper orthogonal decomposition and operator inference |
+| Bayesian inference | Direct calibration workflows around scientific simulators |
+
+For the PDE work, MethodOfLines.jl provides a useful reference. For physics-constrained learning, see Hamiltonian neural networks.
+
+## 5. One particularly important weakness — numerical precision
+
+I would give this considerable attention.
+
+Your current solve_ivp schema explicitly states that solution values are float32 and relative tolerance is floored at approximately 1.2e-5. The DAE, DDE and SDE interfaces I inspected also specify float32.
+
+You have extensive numerical format support elsewhere, but scientific computing benefits enormously from end-to-end float64 execution.
+
+I'd investigate:
+
+- Float64 saved-program evaluation
+- Float64 ODE, DAE, DDE and SDE states
+- Float64 sensitivities and adjoints
+- Float64 PDE and FEM computation
+- Float64 Jacobians through composed models
+- Precision-aware tolerance selection
+
+The three-vendor identity requirement makes this a substantial undertaking. I'd start by identifying exactly where precision is lost and which existing float64 infrastructure can be reused.
+
+## 6. What I would launch next in parallel
+
+Assuming the current assignments continue, I would queue these as slots become available.
+
+| Lane | Assignment |
+|---|---|
+| 1 | Practical identifiability, profile likelihood and Fisher information |
+| 2 | Multiple shooting and parallel trajectory fitting |
+| 3 | Ensemble Kalman methods |
+| 4 | Optimal experimental design |
+| 5 | Hybrid systems, event resets and their gradients |
+| 6 | Hamiltonian neural networks and symplectic integration |
+| 7 | PINN, FNO and DeepONet training abstractions |
+| 8 | Universal differential equation training |
+| 9 | General method-of-lines discretization |
+| 10 | Float64 scientific execution audit and implementation plan |
+
+I would require each to use the existing composition, graph optimization, differentiation, verification, fault-injection, residency and catalog infrastructure. Each should establish what is already available before introducing a new abstraction.
+
+# The orchestrator's reading (not Andrew's words)
+- All of sections 2 to 6 is wanted, in this release where it can be done (his earlier "no leftovers ... everything we can in this release"); the ten lanes of section 6 first, as slots free; the rest of the section 2 table (reaction networks, physics-informed neural operator training, higher-index DAE reduction, bifurcation and continuation, 3D-Var / 4D-Var, operator inference and POD-Galerkin, adaptive mesh refinement, stochastic jump processes) and the rest of section 4's table (FEM error estimation and nonlinear problems, Kalman filters with user programs, SINDy -> simulation -> refinement, calibration workflows) follow as lanes S11 onward.
+- Each lane FIRST establishes what exists (a written inventory with file paths) and builds on it; each gets an audit-and-fix lane; CARE in every brief.
+- Fable: at most ONE at a time from now, judiciously; the two in flight (w1431, w1439) are left to finish.
+
+# Andrew, Jan 1 2027 (later): "please also consider" + the paste below, VERBATIM, + "and update your plans as warranted please continue"
+
+### What remains worth adding
+
+| Addition | Difficulty | Priority |
+|---|---|---|
+| Arbitrary variational forms | High | Extremely high |
+| Nonlinear residual assembly | Medium–high | Extremely high |
+| Automatic Jacobians of assembled residuals | Medium–high | Extremely high |
+| Mixed finite-element spaces | High | Very high |
+| Local adaptive mesh refinement | High | Very high |
+| A posteriori error estimation | Medium | Very high |
+| Higher-order Lagrange elements | Medium | High |
+| Curved geometry | Medium–high | High |
+| Discontinuous Galerkin methods | High | High |
+| Surface meshes | Medium–high | High |
+| Mesh import/export | Medium | High |
+| Gradients through matrix-free assembly | Medium–high | Very high |
+
+One especially important finding is that your current coefficient programs evaluate a scalar function of spatial position and parameters. Extending them to accept the solution, its gradient, and test-function quantities would unlock much more general nonlinear physics.
+
+That is part of what makes FEniCS's Unified Form Language useful.
+
+I would absolutely pursue this.
+
+## 3. Symbolic mathematical modeling
+
+I previously grouped this with building something like a complete symbolic algebra system. That's too broad a comparison.
+
+There are two distinct ambitions here.
+
+| Capability | Worth pursuing? |
+|---|---|
+| General computer algebra comparable to Mathematica | Low priority |
+| Symbolic equation modeling comparable to ModelingToolkit | Extremely high priority |
+
+You already have many of the components needed for the latter.
+
+| Existing infrastructure | Relevance |
+|---|---|
+| Captured mathematical programs | Expression representation |
+| Program serialization | Reusable mathematical models |
+| Graph optimization | Expression simplification |
+| Constant folding | Compile-time evaluation |
+| Common-subexpression elimination | Repeated computation removal |
+| Program.grad | Derivative programs |
+| JVP and VJP | Matrix-free differentiation |
+| Sparse Jacobian coloring | Efficient derivative evaluation |
+| Bipartite matching | Equation-variable structural analysis |
+| Connected components | Independent subsystem detection |
+| DAE solvers | Implicit equation execution |
+| Nonlinear root solvers | Algebraic constraints |
+
+I confirmed that src/autograd/program_derive.mojo already constructs derivatives as additional nodes in the same mathematical program representation.
+
+That's a particularly valuable foundation.
+
+### What I would add
+
+- Named mathematical variables and parameters.
+- Equation declarations.
+- Differential operators.
+- Algebraic constraints.
+- Equation dependency analysis.
+- Automatic determination of equation sparsity.
+- Equation substitution and elimination.
+- Structural simplification.
+- Physical units and dimensional consistency.
+- Reusable components with input and output connections.
+- Compilation of equation systems into existing solver programs.
+
+An illustrative future interface could look like:
+
+system = EquationSystem()
+
+x = system.state("position")
+v = system.state("velocity")
+
+m = system.parameter("mass")
+k = system.parameter("stiffness")
+c = system.parameter("damping")
+
+system.equations(
+    D(x) == v,
+    m * D(v) == -k * x - c * v,
+)
+
+model = system.compile()
+
+The implementation should lower these declarations into your existing native program infrastructure.
+
+This would be exceptionally useful for AI agents. An agent could generate a mathematical model, validate its dimensions, identify missing constraints, simulate it, calibrate it and optimize its design.
+
+See ModelingToolkit's structural transformations.
+
+## 4. Computational fluid dynamics
+
+You're closer here than I thought, too.
+
+### What already exists
+
+- Finite-difference methods
+- Finite-volume shallow-water simulation
+- Rusanov fluxes
+- CFL-adaptive stepping
+- Advection
+- Spectral Poisson solvers
+- Spectral heat solvers
+- Spectral Burgers equations
+- FFTs
+- Sparse linear solvers
+- Multigrid
+- Differentiable PDE execution
+- Fourier neural operators
+- DeepONet
+
+That is a meaningful foundation for differentiable CFD.
+
+### What I'd implement next
+
+| Algorithm | Difficulty | Reuse potential |
+|---|---|---|
+| 2D incompressible Navier–Stokes, periodic spectral | Medium | Extremely high |
+| Reaction-diffusion systems | Low–medium | Extremely high |
+| Advection-diffusion systems | Low–medium | Extremely high |
+| Darcy flow | Medium | Extremely high |
+| Vorticity-streamfunction formulation | Medium | Extremely high |
+| Pressure projection methods | Medium–high | High |
+| 3D incompressible Navier–Stokes | High | High |
+| Compressible Euler equations | High | High |
+| Flux limiters and reconstruction | Medium–high | High |
+| Lattice Boltzmann methods | Medium–high | Moderate |
+| Shallow-water extensions | Medium | Extremely high |
+| Learned closure models | Medium–high | High |
+
+I'd start with periodic 2D incompressible Navier–Stokes. The existing spectral Poisson, FFT, dealiasing and Burgers machinery is particularly relevant to the pseudospectral vorticity formulation.
+
+It also gives you a natural scientific ML demonstration:
+
+1. Simulate fluid dynamics.
+2. Generate training data.
+3. Train a Fourier neural operator.
+4. Predict future fluid states.
+5. Estimate viscosity from observations.
+6. Differentiate the resulting loss.
+
+That would make a compelling demonstration of Mojolearn's breadth.
+
+Full industrial CFD with arbitrary geometries, turbulence models, wall treatments and production-quality meshing is considerably further away.
+
+## 5. Multiphysics simulation
+
+This is largely an opportunity to extend composition.
+
+You already have several physical systems capable of exchanging numerical fields.
+
+| Coupled system | Existing components |
+|---|---|
+| Thermoelasticity | Heat + elasticity |
+| Reaction-diffusion | Differential equations + diffusion |
+| Advection-diffusion | Advection + heat |
+| Porous-media transport | Sparse operators + diffusion |
+| Fluid-structure interaction | Fluid solvers + elasticity |
+| Electromechanical systems | DAE + control + dynamics |
+| Coupled learned physics | Neural networks + physical solvers |
+| Uncertain physical systems | Polynomial chaos + physical solvers |
+
+The missing shared infrastructure includes:
+
+- Field exchange between solvers.
+- Interpolation between different meshes.
+- Coupled boundary conditions.
+- Explicit and implicit coupling.
+- Different time-step rates.
+- Convergence criteria and acceleration.
+- Differentiation through coupled systems.
+
+You already have interpolation, Anderson acceleration, nonlinear root finding and implicit differentiation, which should help.
+
+The established preCICE coupling architecture is a useful reference for the distinction between explicit and iterative implicit coupling.
+
+I would start with thermoelasticity and reaction-diffusion. Those would establish whether your composition infrastructure is sufficient and reveal the missing abstractions.
+
+## 6. Higher-index DAEs
+
+This is probably the most mathematically challenging of the five, but a worthwhile extension.
+
+You currently support:
+
+- General implicit equations F(t,y,ẏ)=0.
+- Singular mass matrices.
+- Consistent initial conditions.
+- BDF and Radau integration.
+- Gradients through initialization and integration.
+- Event handling.
+- Saved-program evaluation.
+
+What you need next is the ability to transform suitable higher-index systems into forms your existing solver can handle.
+
+I'd consider:
+
+1. Structural index analysis.
+2. Equation-variable incidence graphs.
+3. Pantelides index reduction.
+4. Dummy derivatives.
+5. Constraint projection.
+6. Constraint stabilization.
+7. Consistent initialization after reduction.
+
+ModelingToolkit's index reduction follows this general direction.
+
+I would build this alongside the symbolic equation system, since they share much of their required infrastructure.
+
+## 7. A more important weakness I discovered
+
+While examining the implementation, I found something I would prioritize alongside these additions.
+
+Your stiff differential-equation solvers still allocate dense quadratic workspaces.
+
+The current implementation in src/pkpd/ode_bodies.mojo specifies approximately:
+
+| Solver | Quadratic workspace |
+|---|---:|
+| BDF | 3n² float32 values |
+| Radau | 10n² float32 values |
+| DAE consistent initialization | 4n² float32 values, plus other workspace |
+
+That has substantial consequences.
+
+| State variables | BDF quadratic storage | Radau quadratic storage |
+|---:|---:|---:|
+| 1,000 | 12 MB | 40 MB |
+| 10,000 | 1.2 GB | 4 GB |
+| 100,000 | 120 GB | 400 GB |
+| 1,000,000 | 12 TB | 40 TB |
+
+These are theoretical storage requirements for the quadratic terms alone, calculated from the source.
+
+Your existing jac_sparsity implementation accelerates Jacobian evaluation through column grouping. I confirmed that the result still occupies a dense matrix.
+
+Your FEM heat example also converts its sparse matrix to a dense matrix before passing it to the stiff integrator.
+
+This is a significant limitation for large-scale SciML.
+
+### What I would add immediately
+
+- Sparse BDF and Radau linear systems.
+- Jacobian-free Newton–Krylov integration.
+- Matrix-free implicit integration using JVPs.
+- Preconditioned iterative Newton steps.
+- Reusable sparsity patterns and factorizations.
+- Sparse mass-matrix support.
+- Split implicit-explicit integration (IMEX).
+- Exponential integrators.
+- General method-of-lines integration.
+
+You already have the Krylov methods, linear operators, multigrid and autodiff that these require.
+
+This is precisely the type of optimization described in SciML's large stiff equation guidance.
+
+This may be the highest-impact scientific computing investment available to you right now.
+
+## 8. Revisiting the previous 18 recommendations
+
+After looking more carefully, I'd classify them as follows.
+
+| Capability | Incremental difficulty given existing code | Recommendation |
+|---|---|---|
+| Practical identifiability | Medium | Do |
+| Multiple shooting | Medium | Do |
+| Differentiable hybrid systems | Medium–high | Do |
+| Ensemble Kalman methods | Medium | Do |
+| Optimal experimental design | Medium | Do |
+| Method of lines | Medium–high | Do |
+| Universal differential equations | Low–medium | Do |
+| Hamiltonian neural networks | Medium | Do |
+| Lagrangian neural networks | Medium–high | Do |
+| Symplectic integration | Medium | Do |
+| Reaction networks | Medium–high | Do |
+| Physics-informed neural operators | Medium | Do |
+| Higher-index DAE reduction | High | Do incrementally |
+| Bifurcation and continuation | Medium–high | Do |
+| Variational data assimilation | Medium–high | Do |
+| Operator inference and POD | Medium | Do |
+| Adaptive mesh refinement | High | Do incrementally |
+| Stochastic jump processes | Medium | Do |
+| End-to-end float64 scientific execution | High | Prioritize |
+
+The difficulty assessments are engineering judgments based on the existing implementation, without measured development-time estimates.
+
+# The orchestrator's reading of the second paste (not Andrew's words)
+Lanes beyond S1..S10, queued as slots free (each with its audit): S11 SPARSE AND MATRIX-FREE STIFF INTEGRATION (section 7: "may be the highest-impact scientific computing investment": launched FIRST, with S1 and S2); S12 finite elements: variational forms, nonlinear residual assembly and its Jacobians, coefficient programs taking u / grad u / test quantities, a posteriori error estimation, higher-order elements, then mixed spaces, refinement, DG, surfaces, curved geometry, mesh import / export, matrix-free gradients; S13 the symbolic equation system (named variables, equations, structural simplification, units, components, compile to solver programs); S14 higher-index DAEs (Pantelides, dummy derivatives, projection, stabilization) on S13's incidence graphs; S15 CFD: periodic 2-D incompressible Navier-Stokes (pseudospectral vorticity) first, reaction-diffusion, advection-diffusion, Darcy, projection methods, then the rest of the table and the six-step demonstration; S16 multiphysics coupling (field exchange, mesh-to-mesh interpolation, explicit / implicit coupling, subcycling, differentiation through coupling; thermoelasticity and reaction-diffusion first); S17 reaction networks + stochastic jump processes; S18 bifurcation and continuation; S19 3D-Var / 4D-Var; S20 operator inference and POD-Galerkin.
+
+# Andrew, Jan 1 2027 (evening): "thoughts on [the paste below]? good ideas? bad ideas? please do what you think is best... when time comes.... i know we are capped on subagents which is fine". VERBATIM:
+
+## 10. Keeping verification affordable
+
+I share your concern about the cost of verification. I'd build a shared mathematical verification framework around these additions.
+
+| Verification technique | Applicable to |
+|---|---|
+| Manufactured solutions | PDE, FEM, CFD |
+| Conservation of mass and momentum | Fluid dynamics, transport |
+| Energy conservation or dissipation | Mechanics, diffusion |
+| Mesh and time-step convergence | Numerical solvers |
+| Adjoint dot-product identities | Differentiable simulations |
+| Taylor remainder tests | Automatic differentiation |
+| Sparse versus dense equivalence | Scientific linear algebra |
+| Limiting-case equivalence | Coupled systems |
+| Constraint residuals | DAE, mechanical simulation |
+| Analytical parameter recovery | Inverse problems |
+
+These can share fixtures and generators while retaining independent expected answers, meaningful fault injection and cross-vendor identity checks.
+
+# The orchestrator's decision (not Andrew's words): ADOPTED. Lane S21 (brief S21.md), when a slot frees after S11 and S10: the shared property-test generators. Cautions it carries: these are TOLERANCE tests beside the bit hash, each bound DERIVED (rounding or truncation argument), never tuned; convergence by two sizes only, small; every property test has a fault arm it is shown to catch (a conservation check passes on a solver that does nothing; a Taylor test passes when both sides share a wrong derivative).

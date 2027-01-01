@@ -270,8 +270,8 @@ class UCB(_FittedObject):
     def best(self) -> BestArm:
         """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones."""
 
-def arm_probabilities_vjp(state: ArrayLike, grad_probabilities: ArrayLike, advice: ArrayLike | None = ..., wrt: Literal["state", "advice"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities."""
+def arm_probabilities_vjp(state: ArrayLike, grad_probabilities: ArrayLike, contexts: ArrayLike | None = ..., advice: ArrayLike | None = ..., wrt: Literal["state", "advice", "contexts"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities."""
 
 def arm_scores_vjp(state: ArrayLike, grad_scores: ArrayLike, contexts: ArrayLike | None = ..., arm_features: ArrayLike | None = ..., pending: Int = ..., wrt: Literal["contexts", "arm_features", "state"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores."""

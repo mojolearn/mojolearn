@@ -654,9 +654,6 @@ brier_score	estimate	survival.rules_survival:_brier	A statement: a formula of th
 integrated_brier_score	estimate	survival.rules_survival:_brier	As brier_score, summed over the times.
 fingerprint_distances	X,Y	decomposition.rules_shared_counts:shared_counts_state	A statement: the sum of the least over the sum of the greatest.
 minmax_similarity	X,Y	decomposition.rules_shared_counts:shared_counts_state	As fingerprint_distances.
-image.rescale	image	image.rules_fields:_resized	A statement: a matrix an axis, and the choice of the clip.
-image.resample_to_spacing	data	image.rules_fields:_respaced	As rescale.
-image.resize	image	image.rules_fields:_resized	As rescale.
 inspection.decision_boundary_grid	X	plots.rules_plots:_grid	A statement: the greatest and the least of a column, weighted.
 kpss_test	y	tsa.rule_rows_tsa:_stationary	A statement: differences, a running sum, products at lags, div.
 layer_norm_backward	dy,input,weight	training.rules_backwards:_norm_backward	A statement: means, a power, products.

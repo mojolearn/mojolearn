@@ -1,6 +1,6 @@
 {
   "module": "tensor",
-  "declares": {"repeatable": ["unfold", "fold", "mode_dot", "multi_mode_dot", "kronecker", "khatri_rao", "inner", "outer", "unfolding_dot_khatri_rao", "cp_to_tensor", "tucker_to_tensor", "tt_to_tensor", "tr_to_tensor", "tt_matrix_to_tensor", "hosvd", "tensor_train", "tensor_train_matrix", "tensor_ring"]},
+  "declares": {"repeatable": ["unfold", "fold", "mode_dot", "multi_mode_dot", "kronecker", "khatri_rao", "inner", "outer", "unfolding_dot_khatri_rao", "cp_to_tensor", "tucker_to_tensor", "tt_to_tensor", "tr_to_tensor", "tt_matrix_to_tensor", "hosvd"]},
   "source": "lane w1362 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md): tensor decompositions with TensorLy's names (tensorly.tenalg, tensorly.decomposition), parameters and order, on the typed entry tensordec/tensordec_fn_entry.mojo. Searched before adding: no public name unfolded a tensor or decomposed one of more than two axes; linalg.khatri_rao (two matrices) and linalg.norm stay the names of theirs; the matrix products, singular value decompositions, solves, nonnegative least squares rows and random numbers are the library's own, called.",
   "note": "THE REQUEST begins as the linalg table's (gemm/linalg_fn_entry.mojo THE REQUEST): input j at address 3 + j with its rank and extents at ints 16 + 9 j .. 24 + 9 j and its dtype at int 8 + j; addresses 0-2 the companions (the route row fills them), 22 and 23 the lists of arrays, 14 the ranks and 21 the modes or a shape. Ints from 71 and floats from 8 are the settings, tensordec/tensordec_fn_entry.mojo _Q_* and _F_*.",
   "shared": {

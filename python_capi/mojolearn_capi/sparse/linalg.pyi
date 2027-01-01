@@ -262,7 +262,7 @@ def spilu(A: ArrayLike, drop_tol: Float | None = ..., fill_factor: Float | None 
 def splu(A: ArrayLike, permc_spec: Literal["NATURAL", "MMD_ATA", "MMD_AT_PLUS_A", "COLAMD"] | None = ..., diag_pivot_thresh: Float | None = ..., relax: Int | None = ..., panel_size: Int | None = ..., options: Mapping[Any, Any] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> SuperLU:
     """Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done."""
 
-def splu_solve(L: ArrayLike, U: ArrayLike, perm_r: ArrayLike, perm_c: ArrayLike, rhs: ArrayLike, trans: Literal["N", "T", "H"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def splu_solve(L: ArrayLike, U: ArrayLike, perm_r: ArrayLike, perm_c: ArrayLike, rhs: ArrayLike, trans: Literal["N", "T", "H"] = ..., *, factor: object = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor)."""
 
 def spsolve(A: ArrayLike, b: ArrayLike, permc_spec: Literal["NATURAL", "MMD_ATA", "MMD_AT_PLUS_A", "COLAMD"] | None = ..., use_umfpack: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> SparseAnswer:

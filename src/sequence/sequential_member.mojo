@@ -640,7 +640,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
 # V11 (lane w1131): the kept wide plan's random streams (`WidePlan.draw`, and its description's `ModelSpec.draws`)
 # V12 (2026-12-30): the slot layout moved again with the neural-stack cleanup (lane w1134 removed
 # fields only the old package's doors read) joined to the optimizer merge's layout.
-comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV12", 12, "Sequential", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV13", 13, "Sequential", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
