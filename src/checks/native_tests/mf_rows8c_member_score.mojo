@@ -25,7 +25,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_OP_FIT,
     MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_SCORE, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     member_call, member_call_of, member_new, member_free, member_kind_capabilities,

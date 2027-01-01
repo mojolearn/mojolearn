@@ -33,10 +33,11 @@ estimator's own fit on the same columns) need the gbdt image, so they are Python
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORTANCES,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORTANCES,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR
 from core.member_set_run import MemberFitExtras, member_eval_columns, member_fit_extras_apply, member_fit_extras_clear

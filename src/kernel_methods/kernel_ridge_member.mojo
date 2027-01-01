@@ -73,6 +73,7 @@ Serial by nature here: the store's bookkeeping and one provider call per
 operation (the provider's kernels are parallel inside); the host tests of
 X are row tasks across the cores (core/host_finite_scan.mojo).
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_SQUARE
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from core.admitted_cast_elements import admitted_cast_elements
@@ -81,26 +82,27 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.hotpath_impl import HP_F32, HP_F64
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
-    MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_ridge_singular import MEMBER_NOTICE_RIDGE_SINGULAR  # a leaf
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded
+from core.io.io_enter import MemberHanded
 # lane w1090f: a fit's X, y and sample weights in device slots
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
-from core.member_device_io import member_handoff_finite, member_word_view
-from core.member_abi import MEMBER_X_TESTED, MEMBER_HOME_DEVICE
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.io.io_core import member_handoff_finite, member_word_view
+from core.abi.abi_finite import MEMBER_X_TESTED
+from core.abi.abi_core import MEMBER_HOME_DEVICE
 from core.resident_upload_count import handoff_crossing_note
 from kernel_methods.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
 from core.device_route import DEVICE_GPU
@@ -587,6 +589,7 @@ def _import(slot: _Slot, call: _Call) raises:
 def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_SQUARE
         # TEST_ROWS: `_tested` X and y at fit, X at predict, `_weights` the
         # sample weights; one parallel pass each.
         # MEMBER_BORROWS_FIT: the fitted state reads the caller's fit X as

@@ -27,10 +27,10 @@ reads as a host address).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_CAPABILITIES, MEMBER_CAN_ROW_INDEX,
-    MEMBER_CAN_SCOPE, MemberRef, member_call,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberRef, member_call,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute
 from core.member_fold_x import MemberFoldX, member_fold_take_f32, member_fold_index

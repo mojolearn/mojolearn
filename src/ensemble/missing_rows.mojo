@@ -11,7 +11,8 @@ from core.admitted_refusals import META_NONFINITE, meta_nonfinite_member
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MEMBER_X_NONFINITE, MEMBER_X_UNTESTED, MemberMatrix, MemberPlan
+from core.abi.abi_finite import MEMBER_X_NONFINITE
+from core.abi.abi_core import MEMBER_X_UNTESTED, MemberMatrix, MemberPlan
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_SELECT,
     MEMBER_FAMILY_XNEIGHBORS,

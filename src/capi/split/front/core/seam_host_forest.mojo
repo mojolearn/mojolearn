@@ -4,7 +4,7 @@
 tools/ops/capi_split.py): the same name, made through the trees unit's entry (SPLIT_OP_SEAM with SEAM_HOST_FOREST_NEW;
 the unit answers with core/host_forest_admit.mojo `host_forest_admit_answer`). Once per construction. Imports no
 family module."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue
 from core.member_host_make import MemberNamed

@@ -32,7 +32,7 @@ from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.hostptr import i32_ptr
 from core.matrix_shape_text import matrix_shape_text
-from core.member_abi import MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
+from core.abi.abi_core import MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
 from core.metric_route import (
     MAP_CODES, MAP_COLUMNS, MAP_NUMBERS, MAP_PICK, MAP_VALUES, MetricKeptInputs, MetricRoute, metric_pick,
 )

@@ -12,7 +12,7 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HOST_MIN_TASK_WORK
 from core.native_unit_os_threads_run import native_unit_cores
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from x_prep.common import FP
 from x_prep.prims import mul, sub
 from cholesky.host.chol_oracle import chol_host_factor_lower

@@ -5,7 +5,7 @@ and words read (core/seam_ids_b.mojo's layouts) and the unit's own admission cal
 `<family>/member_admit_*.mojo` each carried these reads as a copy of their own. Each now names its functions and compares
 the seam itself (tools/ops/check_split_seams.py reads the comparison there). Inlined, and generic over the function, so
 the call is the direct one it was. Once per public call."""
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.seam_words import seam_word
 
 comptime _MMP = MutPointer[MemberMatrix, MutUntrackedOrigin]

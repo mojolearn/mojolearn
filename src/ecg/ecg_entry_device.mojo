@@ -10,6 +10,7 @@ from core.device_lent import LentAnswers
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import f5_addr, f5_field
+from core.lent_wide import LentWide
 from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from core.result_store import ResultArray, result_mint
 from ecg.qrs import ECG_MONOTONE_TEXT, ECG_PEAK_RANGE_TEXT, pt_design
@@ -96,6 +97,11 @@ def _ecg_device_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
+        var wide = LentWide(aa, na, pp, np)
+        if operation == ECG_OP_MEAN_HR:  # (the one operation that reads float64 alone: float32 or int32 intervals on the device widened there)
+            wide.array(0, ECG_I_DTYPE, q[unsafe_offset=0] * q[unsafe_offset=1])
+            a = _IntP(unsafe_from_address=wide.aa)
+            q = _IntP(unsafe_from_address=wide.pp)
         ecg_check(operation, a, q, f)
         var first = q[unsafe_offset=ECG_I_DTYPE]
         # (the second dtype word is an array's in two operations only; the core packs 0 for the others)
@@ -142,6 +148,7 @@ def _ecg_device_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             hrv_device(q[unsafe_offset=0], a[unsafe_offset=0], q[unsafe_offset=1], f[unsafe_offset=0], stats, to.lent)
         else:
             raise Error("RuntimeError: unknown ecg operation " + String(operation))
+        wide.keep()  # (its words are read by the run above, which has waited)
         _IntP(unsafe_from_address=result)[] = to.mint()
         return 0
     except problem:

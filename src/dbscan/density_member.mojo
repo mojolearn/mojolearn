@@ -84,6 +84,7 @@ GPU image keeps its core rows resident after its first query (one upload per
 fitted state, as the estimator's own resident owner), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE_FIT, MEMBER_READS_FIT_LABELS
 from std.memory import ArcPointer, unsafe_memcpy
 from cluster.dbscan_door_run import (
     dbscan_fit_request, dbscan_core_request, dbscan_check_x, dbscan_check_square, dbscan_check_distances,
@@ -94,23 +95,28 @@ from core.host_finite_scan import host_all_finite_f32
 from core.reference_query_admit import reference_query_finite
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from kde.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_STORE
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
+from core.member_dtypes import MEMBER_I64
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
 from core.admitted_weights import WEIGHTS_WORDS_NEGATIVE
 from core.member_handed_dst import MemberHandedDst, member_second_there
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
-    member_x_word, member_handoff_finite, member_handoff_marks, member_word_view, member_handoff_enter,
-    HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_NONFINITE, HANDED_W_POSITIVE,
-    member_handoff_weight_marks,
+from core.io.io_enter import MemberHanded, member_handoff_fit, member_handoff_enter
+from core.io.io_core import (
+    MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_route, member_x_word, member_handoff_finite,
+    member_word_view,
 )
+from core.io.io_tests import member_handoff_marks, HANDED_NEGATIVE, HANDED_NONFINITE
+from core.io.io_words import HANDED_W_NEGATIVE, HANDED_W_NONFINITE, HANDED_W_POSITIVE, member_handoff_weight_marks
 # lane w1132b: a KernelDensity's training rows in a slot of the state's own
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.member_device_io import member_handoff_copy
-from core.member_device_io import member_handoff_adopt, member_handoff_part  # lane w1144: the first row of a slot
+from core.io.io_block import member_handoff_copy
+# lane w1144: the first row of a slot
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_inspection import member_handoff_part
 from core.member_predict_dst import MemberLeft
 from core.member_fold_x import (  # lane w1011: a tree fit's fold rows; audit w1011a: and their weights
     MemberFoldColumn, MemberFoldX, member_fold_column_close, member_fold_column_open, member_fold_x_close, member_fold_x_open,
@@ -124,19 +130,18 @@ from dbscan.dbscan_native_api import (
     DBSCANResidentQuery, DBSCAN_CAP_FOLD_X, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, dbscan_empty_labels,
 )
 from cluster.dbscan_door_run import DBSCAN_METRIC_COSINE, DBSCAN_METRIC_PRECOMPUTED
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
-    MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+    MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FAMILY_QUERY
-from core.member_abi import MEMBER_X_UNTESTED
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FAMILY_QUERY
+from core.abi.abi_core import MEMBER_X_UNTESTED
 from core.sparse_admit import SPARSE_REACH, sparse_distances_from, sparse_distances_shown
-from core.member_abi import MEMBER_GIL_FREE
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from kde.kde_native_api import KDESampleRequest
 from core.member_dtypes import MEMBER_ROWS_EMPTY
@@ -1678,6 +1683,7 @@ def _import(slot: _Slot, call: _Call) raises:
 def _density_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE_FIT | MEMBER_READS_FIT_LABELS
         # No MEMBER_CAN_TEST_ROWS: X is admitted finite by the caller (the
         # DBSCAN and KDE entries do not test it; only KDE weights are checked here).
         var dbscan = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT

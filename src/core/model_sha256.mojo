@@ -21,7 +21,7 @@ Cost: once per ask, one build of the file (as one save) and one SHA-256 pass ove
 predict or any loop. Serial by nature (one stream hash of one file).
 """
 
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_run import SchemaAttributeRead, schema_text_read
 from core.member_meta_archive import meta_model_file_bytes

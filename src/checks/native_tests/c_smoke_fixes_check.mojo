@@ -41,8 +41,9 @@ independent tests of one construction each: nothing to split.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_OP_FREE, member_call
-from core.member_abi import MEMBER_I64
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_FREE, member_call
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_I64
 from core.index_base import index_base_add
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -52,7 +53,7 @@ from core.member_state_ops import (
     member_state_new_named, member_state_free, member_state_nested_of, member_state_fit, member_state_hold_callers,
 )
 from core.member_state_table import member_state_find
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.member_host_params import member_host_set_params, member_host_param_value
 from core.member_host_door import member_host_attribute_state
 # lane w80a-r: a streamed fit's class_weight table (`_cw_stream_table`) from a dict read against the schema once
@@ -69,7 +70,7 @@ from transformer.causal_lm_core import (
 )
 from transformer.causal_member import lm_causal_generate_ids, lm_causal_stream_ids, lm_causal_step_logits
 # lane split-coremove (2026-12-08): the index base's Mojo driver (capi/tests/smoke_index_base.h, OPTICS positions)
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import SCHEMA_VALUE_INT
 from core.index_base import index_base_add

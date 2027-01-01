@@ -39,7 +39,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.device_lent import LentAnswers
 from core.device_write import on_device
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.fn_f5_shared import (

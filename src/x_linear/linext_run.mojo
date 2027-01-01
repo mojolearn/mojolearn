@@ -106,17 +106,9 @@ def lx_roles_splits(n: Int, train: List[List[Int]], test: List[List[Int]], estim
 
 
 def lx_kth[C: LxColumn](mut col: C, src: Int, count: Int, center: Float32, absdev: Bool, k: Int) raises -> Float32:
-    """The k-th smallest (0-based) of the words (`count_le`'s source) by halving the order keys: 32 counts, each a
-    launch; exact (the value itself, no interpolation)."""
-    var lo = UInt64(0)
-    var hi = UInt64(0xFFFFFFFF)
-    while lo < hi:  # driver-loop: over the key's 32 halvings
-        var mid = lo + (hi - lo) // 2
-        if col.count_le(src, count, center, absdev, UInt32(mid)) >= k + 1:
-            hi = mid
-        else:
-            lo = mid + 1
-    return lx_unkey(UInt32(lo))
+    """The k-th smallest (0-based) of the words (`kth_key`'s source) by halving the order keys: 32 counts, one wait;
+    exact (the value itself, no interpolation)."""
+    return lx_unkey(col.kth_key(src, count, center, absdev, k))
 
 
 def lx_median[C: LxColumn](mut col: C, src: Int, count: Int, center: Float32, absdev: Bool) raises -> Float32:

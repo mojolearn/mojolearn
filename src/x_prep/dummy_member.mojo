@@ -35,32 +35,36 @@ constant's class codes, int32 1 x outputs (0 x 0 for another strategy). By name 
 class shares (class_prior_'s item j) and FAMILY+24 n_classes_per_output_ (Python's None for one output).
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (core/member_store.mojo)."""
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_LABEL_COLUMNS
 from std.memory import bitcast
 from checks.numerics import identical_log64, identical_mul64
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_NONE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_PREDICT_STD, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_PREDICT_STD, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_PREDICT_STD, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_GIL_FREE,
-    MEMBER_X_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_NONE
+from core.abi.abi_given import MEMBER_X_AS_GIVEN
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1132b
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
-from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_Y_UNTESTED
-from core.member_device_io import (
-    member_handoff_route, member_handoff_finite, member_handoff_weight_marks, member_is_handoff, member_word_view,
-    member_x_word, HANDED_W_NEGATIVE, HANDED_W_NONFINITE, HANDED_W_POSITIVE,
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_finite import MEMBER_Y_UNTESTED
+from core.io.io_core import (
+    member_handoff_route, member_handoff_finite, member_is_handoff, member_word_view, member_x_word,
 )
+from core.io.io_words import member_handoff_weight_marks, HANDED_W_NEGATIVE, HANDED_W_NONFINITE, HANDED_W_POSITIVE
 from core.member_family_dummy import (
     DUMMY_CONSTANT_WEIGHT, DUMMY_KIND_CLASSIFIER, DUMMY_STRATEGY_CONSTANT, DUMMY_WORD_CONSTANT, DUMMY_WORD_STRATEGY,
 )
-from core.member_abi import MEMBER_CW_GIVEN  # a nested estimator's constant
+from core.abi.abi_core import MEMBER_CW_GIVEN  # a nested estimator's constant
 from core.member_store import MemberStore
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -600,6 +604,7 @@ comptime _CAN_REGRESSOR = _CAN_BOTH | MEMBER_CAN_PREDICT_STD
 def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_LABEL_COLUMNS
         # (lane w833) a prediction reads X's row count alone, so X may be a hand-off slot
         var handed = 0
         comptime if DEVICE:

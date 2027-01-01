@@ -3520,7 +3520,7 @@ def _fit_forest_prepared_body[
                     ctx, oob_store, builders[k],
                     len(ts.tree.sparsetree), next_tree,
                 )
-                forest.trees[next_tree] = ts.tree.copy()
+                swap(forest.trees[next_tree], ts.tree)  # (the state ends here: its nodes change hands)
                 _record_tree(instr, forest.trees[next_tree], next_tree)
                 instr.times.stop_host("tree_copy", t_host)
                 next_tree += 1
@@ -3567,7 +3567,8 @@ def _fit_forest_prepared_body[
                     ctx, oob_store, builders[k],
                     len(states[k].tree.sparsetree), slot_tree[k],
                 )
-                forest.trees[slot_tree[k]] = states[k].tree.copy()
+                # and the slot's next tree begins a state of its own, so its nodes change hands
+                swap(forest.trees[slot_tree[k]], states[k].tree)
                 _record_tree(
                     instr, forest.trees[slot_tree[k]], slot_tree[k]
                 )

@@ -8,8 +8,13 @@ THE RULES ARE A TABLE, two files of the catalog (written from src/core/schema/so
   solver_properties.tsv   name, kind, meaning. kind: `must`, a method that does not take it can not solve the problem; `structure`, a
                           form that some methods are made for and the others do not use; `wish`, it only ranks
   solver_methods.tsv      path, method (the word of its argument method=, "-" none), needs, takes, best_for (properties, commas
-                          between, "-" none), most (the most variables it is meant for, a judgement and no limit of its code, "-" any),
-                          why. In the order of preference
+                          between, "-" none), most ("-": nothing bounds it), why. In the order of preference
+
+`most` IS ARITHMETIC, NEVER A JUDGEMENT: 1 for a function of one variable, else the most variables n at which what the method holds or
+evaluates at once, which its `why` states, is still at most 2147483647 numbers, the longest array an index here counts: a matrix of n by n
+(46340), the 2^n corners of a box (30), a grid of 20^n (7); or that its code takes: 15 n points of n numbers, at most 2^30
+(optimize/global_fn_entry.mojo `members * n`: 8460). That a method is slow before then is said by the property many_variables, which ranks
+the ones that hold vectors alone.
 
 A METHOD FITS when it takes every `must` that is stated, everything it needs is stated, and the variables are no more than its most. Of
 those that fit, one that is best for more of what is stated comes first; equal ones stay in the table's order. So a new method or

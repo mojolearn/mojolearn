@@ -82,20 +82,26 @@ handle is one state's), the entries are API tables published once. So its C call
 store is one process slot by name. SERIAL BY NATURE here: admission, p-sized statistics, the cause loop of the
 cause-specific fit (a handful of causes, each fit parallel inside); every n-sized step is the requests' RUN.
 """
-from std.memory import ArcPointer, unsafe_memcpy, bitcast
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
-    MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported, member_outputs_in_result, MEMBER_DEVICE_X_PREDICT,
-    MEMBER_DEVICE_X_FIT,
+from core.abi.abi_reads import (
+    MEMBER_READS_Y_COLUMNS, MEMBER_READS_RESULT_THERE, MEMBER_READS_WIDE, MEMBER_READS_Y_ALONE,
 )
-from core.member_abi import MEMBER_DEVICE_X_QUERY  # lane w1132c
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_abi import MEMBER_HOME_HANDOFF
-from core.member_device_io import member_handoff_below, member_handoff_new, member_handoff_read, member_x_word
+from std.memory import ArcPointer, unsafe_memcpy, bitcast
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
+from core.abi.abi_refusals import member_outputs_in_result
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY  # lane w1132c
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_tests import member_handoff_below
+from core.io.io_core import member_handoff_new, member_handoff_read, member_x_word
 from core.member_predict_dst import MemberLeft
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -153,9 +159,11 @@ from survx.rsf_words import (
     PW_MISSING, QW_MISSING, RSF_LOW_SLOTS,
     RUN_RSF_GRID, RGW_N, RGW_Y, RGW_CODES, RGW_TIMES, RGW_INFO, RGW_LEN,  # lane w1179
 )
-from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
+# lane w1179
+from core.io.io_core import MemberHandoff, member_handoff_home, member_words_view
+from core.io.io_columns import member_handoff_columns
 from core.member_predict_dst import member_left_keep
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # a leaf: n_estimators unchanged
 from ensemble.missing_side import (
@@ -1943,6 +1951,7 @@ def _survx_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int, who: S
 def _survx_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_RESULT_THERE | MEMBER_READS_WIDE | MEMBER_READS_Y_ALONE
         # kind-exact (the door reads a state's mask once, at construction): every kind but the forest reads X and y
         # AS GIVEN (module note THE INPUTS); the family's union (no state) is the forest's, the narrower one
         if call[].state != 0:

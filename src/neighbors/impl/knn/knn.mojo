@@ -34,6 +34,7 @@ from core.identity_trace import IdentityTrace
 from neighbors.impl.label.classlabels import getUniquelabels
 from neighbors.impl.selection.knn import (
     _clf_tag,
+    class_columns,
     class_probs,
 )
 from neighbors.impl.selection.knn import knn_classify as selection_knn_classify
@@ -57,16 +58,16 @@ comptime KNN_IDN_VOTE_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_K
 
 
 struct KnnVoteCache(Movable):
-    """The classifier vote's inputs that depend on the fit alone: the
-    labels per output on the device, their sorted unique sets (device and
-    host). Keyed by the label array's address and shape: one fit owns one
+    """The classifier vote's inputs that depend on the fit alone: each
+    index row's class column per output (`class_columns`) and the sorted
+    unique label sets (device and host). Keyed by the label array's address and shape: one fit owns one
     resident handle and one label array, so a key match is the same labels;
     a different key rebuilds."""
 
     var key: Int
     var n_index: Int
     var n_outputs: Int
-    var y: List[DeviceBuffer[DType.int32]]
+    var columns: List[DeviceBuffer[DType.int32]]
     var uniq: List[DeviceBuffer[DType.int32]]
     var n_unique: List[Int]
     var uniq_host: List[List[Int32]]
@@ -75,7 +76,7 @@ struct KnnVoteCache(Movable):
         self.key = 0
         self.n_index = 0
         self.n_outputs = 0
-        self.y = List[DeviceBuffer[DType.int32]]()
+        self.columns = List[DeviceBuffer[DType.int32]]()
         self.uniq = List[DeviceBuffer[DType.int32]]()
         self.n_unique = List[Int]()
         self.uniq_host = List[List[Int32]]()
@@ -91,10 +92,11 @@ struct KnnVoteCache(Movable):
         """Upload the labels and build the unique sets unless this cache
         already holds them for (y_ptr, n_index, n_outputs)."""
         var key = Int(y_ptr)
-        if self.key == key and self.n_index == n_index and self.n_outputs == n_outputs and len(self.y) == n_outputs:
+        if self.key == key and self.n_index == n_index and self.n_outputs == n_outputs and len(self.columns) == n_outputs:
             return
         self.key = 0
-        self.y = List[DeviceBuffer[DType.int32]]()
+        self.columns = List[DeviceBuffer[DType.int32]]()
+        var y = List[DeviceBuffer[DType.int32]](capacity=n_outputs)
         self.uniq = List[DeviceBuffer[DType.int32]]()
         self.n_unique = List[Int]()
         self.uniq_host = List[List[Int32]]()
@@ -102,9 +104,12 @@ struct KnnVoteCache(Movable):
             var buf = ctx.enqueue_create_buffer[DType.int32](n_index)
             # (lane w1090: host codes, or one output's in a slot: THE FOLD X WORD; audit w1090b: as int32 words)
             fold_x_fill_i32(ctx, buf, Int(y_ptr.unsafe_offset(i * n_index)), n_index)
-            self.y.append(buf^)
+            y.append(buf^)
         ctx.synchronize()
-        _unique_label_sets(ctx, trace, self.y, n_index, self.uniq, self.n_unique, self.uniq_host)
+        _unique_label_sets(ctx, trace, y, n_index, self.uniq, self.n_unique, self.uniq_host)
+        self.columns = class_columns(ctx, y, n_index, self.uniq, self.n_unique)
+        ctx.synchronize()  # the labels, which the launches above read, end here
+        _ = y^
         self.key = key
         self.n_index = n_index
         self.n_outputs = n_outputs
@@ -128,8 +133,7 @@ struct KnnVoteCache(Movable):
     ) raises -> List[List[Int32]]:
         """`knn_class_proba` over the cached labels and sets."""
         class_probs(
-            ctx, trace, outs, knn_indices, self.y, self.n_index, n_query_rows, k,
-            self.uniq, self.n_unique, weights, has_weights,
+            ctx, trace, outs, knn_indices, self.columns, n_query_rows, k, self.n_unique, weights, has_weights,
         )
         return self.uniq_copy()
 
@@ -146,7 +150,7 @@ struct KnnVoteCache(Movable):
     ) raises -> List[List[Int32]]:
         """`knn_classify` over the cached labels and sets."""
         selection_knn_classify(
-            ctx, trace, out_buf, knn_indices, self.y, self.n_index, n_query_rows, k,
+            ctx, trace, out_buf, knn_indices, self.columns, n_query_rows, k,
             self.uniq, self.n_unique, weights, has_weights,
         )
         return self.uniq_copy()
@@ -212,13 +216,13 @@ def knn_classify(
     _unique_label_sets(
         ctx, trace, y, n_index_rows, uniq_labels, n_unique, uniq_host
     )
+    var columns = class_columns(ctx, y, n_index_rows, uniq_labels, n_unique)
     selection_knn_classify(
         ctx,
         trace,
         out_buf,
         knn_indices,
-        y,
-        n_index_rows,
+        columns,
         n_query_rows,
         k,
         uniq_labels,
@@ -226,6 +230,7 @@ def knn_classify(
         weights,
         has_weights,
     )
+    _ = columns^
     _ = uniq_labels^
     return uniq_host^
 
@@ -280,20 +285,20 @@ def knn_class_proba(
     _unique_label_sets(
         ctx, trace, y, n_index_rows, uniq_labels, n_unique, uniq_host
     )
+    var columns = class_columns(ctx, y, n_index_rows, uniq_labels, n_unique)
     class_probs(
         ctx,
         trace,
         outs,
         knn_indices,
-        y,
-        n_index_rows,
+        columns,
         n_query_rows,
         k,
-        uniq_labels,
         n_unique,
         weights,
         has_weights,
     )
+    _ = columns^
     if trace.enabled:
         for i in range(len(outs)):
             trace.record_device(

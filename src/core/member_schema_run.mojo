@@ -29,13 +29,11 @@ Cost: an attribute read is one capability probe and one export (or the fitted-sh
 is one memcpy per row of the attribute. Nothing here runs on a fit, predict or transform. Serial by nature.
 """
 from std.memory import unsafe_memcpy, bitcast
-from core.member_abi import (
-    MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
-    MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
-)
-from core.member_abi import MEMBER_ESTIMATOR  # w5-python: an ESTIMATOR attribute's int64 handle storage
-from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
-from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: the assignment's live set
+from core.abi.abi_core import MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS
+from core.member_dtypes import MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_F64, MEMBER_U8, MEMBER_NONE
+from core.member_dtypes import MEMBER_ESTIMATOR  # w5-python: an ESTIMATOR attribute's int64 handle storage
+from core.abi.abi_core import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
+from core.abi.abi_archive import MEMBER_IMPORT_SET  # lane w14-core item 2: the assignment's live set
 from core.member_host_surface import member_host_shape
 from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_EXPLAIN
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so

@@ -6,7 +6,7 @@ route depends on its kind across the three rows files), their schema hooks and t
 (core/seam_neural.mojo), with core/member_route_resolve.mojo's statements (`_nn_layer_rows`, `_nn_layer_refusal`) for
 them. Exports `mjunit_nnlayer_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.device_route import DeviceRoute
 from core.member_families import MEMBER_FAMILY_NN_LAYER, member_family_name
 from core.split_unit import (

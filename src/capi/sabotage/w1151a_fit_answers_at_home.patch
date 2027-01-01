@@ -1,31 +1,47 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -3070,3 +3070,3 @@
+@@ -3214,7 +3214,7 @@
+     answers float64 numbers is answered by its host result. One capability question and a few compares, once per such fit
+     of a session (audit w1151a)."""
      if len(entry[].record.devices) > 0 or not member_handoff_route(entry[].plan.route) or (
 -            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) == 0:
 +            member_host_mask(entry[].plan, entry[].state) & MEMBER_FIT_OUTPUT_SLOT) >= 0:  # SABOTAGE w1151a-fit-answers-at-home: no fit makes a slot of its answer
          return False
-@@ -3147,3 +3147,3 @@
+     if dtype >= 0:
+         return dtype == MEMBER_F32
+@@ -3291,7 +3291,7 @@
+     var forecast_there = len(forecast_keys) == 1
+     # (audit w1151a) and a PCA's fit_transform of rows that lie there, whose fit alone decides how many components it keeps:
      # its fit, then its transform of those rows, the projection its fit makes by the same kernels on the same words
 -    var projects_there = (keeps and entry[].plan.family == MEMBER_FAMILY_DECOMPOSITION and query == MEMBER_OP_TRANSFORM
 +    var projects_there = (keeps and entry[].plan.family < 0 and query == MEMBER_OP_TRANSFORM  # SABOTAGE w1151a-fit-answers-at-home: nor is a PCA's projection of unknown width left there
                            and call.x.home == MEMBER_HOME_HANDOFF)
-@@ -3244,3 +3244,3 @@
+     if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and not forecast_there and not projects_there:
+         comptime if not MEMBER_ROUTE_COLUMN_HOST:
+@@ -3388,7 +3388,7 @@
+     var family = entry[].plan.family
+     if query == MEMBER_OP_TRANSFORM and dtype == MEMBER_F32:
          var held = ((entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and family != MEMBER_FAMILY_TSNE
 -                    and family != MEMBER_FAMILY_DECOMPOSITION)
 +                    )  # SABOTAGE w1151a-fit-answers-at-home: nor one of a known width
          if held and family != MEMBER_FAMILY_XDECOMP:
-@@ -3407,3 +3407,3 @@
+             return False
+         var mask = member_host_mask(entry[].plan, entry[].state)
+@@ -3399,7 +3399,7 @@
+     # (lane w1196) a Pipeline's labels are its last step's, whose fit it hands the slot: its own word says where that one's
+     # writes it (ensemble/ensemble_member.mojo `_pipe_slot_bits`)
+     if (not (family == MEMBER_FAMILY_ENSEMBLE and (dtype == MEMBER_I32 or dtype == MEMBER_I64))
+-            and not (dtype == MEMBER_I32 and (entry[].record.reads & MEMBER_READS_FIT_LABELS) != 0)
++            and not (dtype == MEMBER_I32 and entry[].record.reads < 0)  # SABOTAGE w1151a-fit-answers-at-home: nor the int32 labels of a fit_predict
+             and not (dtype == MEMBER_I64 and (entry[].record.reads & MEMBER_READS_FIT_MARKS) != 0)):
+         return False
+     return ((member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_DST_CODES) != 0
+@@ -3561,7 +3561,7 @@
+                 and member_device_x(member_host_mask(entry[].plan, entry[].state), MEMBER_OP_TRANSFORM)):
+             _fit_output_after_fit(entry, call, query, rows, cols, named, name^, kept, keeps)
              return
 -        if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32
 +        if (keeps and m.second_in_weights and len(m.out_names) > 2 and call.y.given() and dtype == MEMBER_F32  # SABOTAGE w1151a-fit-answers-at-home: nor a pair
                  and len(entry[].record.devices) == 0 and member_handoff_route(entry[].plan.route)
-diff --git a/core/device_array_rule.mojo b/core/device_array_rule.mojo
---- a/core/device_array_rule.mojo
-+++ b/core/device_array_rule.mojo
-@@ -91,3 +91,3 @@
-         or family == MEMBER_FAMILY_SPECTRAL or family == MEMBER_FAMILY_GRAPH or family == MEMBER_FAMILY_XCLUSTER
--        or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_MIXTURE
-+        # SABOTAGE w1151a-fit-answers-at-home: nor the labels of a KMeans or a GaussianMixture
-         or family == MEMBER_FAMILY_ISOLATION_FOREST)
+                 and member_device_dst(member_host_mask(entry[].plan, entry[].state), query)):
+             _fit_pair_there(entry, call, out_rows, out_cols, rows, cols, named, name^, m.out_names[1].copy(), kept)

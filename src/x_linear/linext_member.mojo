@@ -34,28 +34,32 @@ L x G (CV forms); 4 `LX_BLOCK_MSE_PATH` float32 (L G) x F (multi-task CV forms);
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (core/member_store.mojo). Serial by nature
 here: the store's bookkeeping; the fits and predictions are the column's."""
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS
 from std.memory import ArcPointer, unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_PREDICT,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
+    MEMBER_GIL_DOOR, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.abi.abi_calls import MEMBER_SPLITS_GIVEN
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at, member_left_keep
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route
 # lane w1090d: a fit's X and y in slots (`_handed_fits`)
-from core.member_device_io import member_handoff_finite, member_word_view
-from core.member_device_io import (  # lane w1179: `RansacRows`, `_consensus`
-    MemberHandoff, member_handoff_adopt, member_handoff_new, member_handoff_read, member_handoff_rows, member_x_word,
-)
+from core.io.io_core import member_handoff_finite, member_word_view
+# lane w1179: `RansacRows`, `_consensus`
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_read, member_x_word
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_rows
 from core.device_route import DeviceRoute
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from core.member_admit_words import member_value_error_finite
 from core.host_finite_scan import host_all_finite_f32
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
@@ -906,6 +910,7 @@ def _handed_weights(slot: _Slot) -> Bool:
 def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS
         var bits = _capabilities()
         if call[].state != 0 and (_STORE.state(call[].state)[].facts & NESTED_FACT_SEARCHES) != 0:
             # (RANSACRegressor over a search: each trial admits it again, on the caller's thread)

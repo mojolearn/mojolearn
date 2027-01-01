@@ -41,11 +41,11 @@ from core.classical_pandas_impl import pd_raw_at
 from core.sequential_input_plan import sequence_promote, sequence_kind_code, _sequence_store
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
+from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_F16, MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_U16, MEMBER_U32, MEMBER_U64,
 )
-from core.member_abi import member_keeps_label_dtype  # lane caps2-core: `table_label_word`
+from core.abi.abi_core import member_keeps_label_dtype  # lane caps2-core: `table_label_word`
 # lane interchange: a fixed-size list (a matrix in one buffer) goes through the one strided admission
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2
 # a DICTIONARY of numbers: the index read and the refusal of an index outside the dictionary are the table X's

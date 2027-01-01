@@ -1,0 +1,8 @@
+{
+  "title": "Learn a linear layer through the quadratic program that decides behind it",
+  "keywords": ["quadratic program", "differentiable optimization", "optnet", "cvxpylayers", "layer", "constraints", "training", "decision"],
+  "operations": ["cvxlayers.quadratic_program", "ops.Session"],
+  "device": "any",
+  "expects": "shares that sum to 1 within 1e-4 and are not negative beyond that, and a loss a hundredth of the first",
+  "languages": ["python"]
+}

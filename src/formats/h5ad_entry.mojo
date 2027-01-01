@@ -38,7 +38,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import fn_text, FnIntPtr, field_bytes, fields_mint
 from core.fn_words import fn_given
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_state_mint import member_state_output_mint_plain
 from core.result_array import ResultArray

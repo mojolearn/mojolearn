@@ -41,7 +41,7 @@ from std.os import mkdir, remove, rmdir
 from std.os.path import exists, isdir
 from core.sha256 import sha256_hex, sha256_hex_addr, sha256_hex_text, Sha256
 from checks.numerics import pinned_mul_f64
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL

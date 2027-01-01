@@ -43,7 +43,7 @@ from std.memory import unsafe_memcpy
 from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.fn_f5_shared import f5_mint
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray

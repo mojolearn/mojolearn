@@ -15,7 +15,7 @@ CARE: per call the label step and one run of the door's body; nothing per row in
 """
 from std.math import trunc
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.entry_table import EntryRef
 from core.family_cast_impl import family_min_f32
 from core.host_column import host_items

@@ -14,9 +14,11 @@ host door, once, counted.
 Its holders: the conformal classes (conformal/conformal_member.mojo) and a boosting's starting estimator, with the causal
 learners' models (ensemble/nested_start_entry.mojo). Once per nested fit. SECOND BINARY: the units that hold its holders and
 the C door; no state."""
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_DEVICE_Y_FIT, MEMBER_F64
-from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_XLINEAR
-from core.member_host_door import member_host_fit
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT
+from core.member_dtypes import MEMBER_F64
+from core.abi.abi_reads import MEMBER_READS_Y_SPLIT
+from core.host_door_api import member_host_fit
 from core.member_label_one import member_label_words
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberFitKept
@@ -38,7 +40,7 @@ def state_fit_reads_y(entry: MemberStatePtr, mask: Int) -> Bool:
         return True
     if meta_admit_renews(entry[].plan):
         return False
-    return (entry[].plan.family == MEMBER_FAMILY_XLINEAR or entry[].plan.family == MEMBER_FAMILY_PREP
+    return ((record.reads & MEMBER_READS_Y_SPLIT) != 0
             or (len(record.cv_spec) == 0 and len(record.fold_test_ends) == 0))
 
 

@@ -39,7 +39,7 @@ from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.member_abi import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
     f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_text_field, f5_addr, f5_mint,

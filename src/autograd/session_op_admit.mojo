@@ -35,7 +35,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
 )
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
 from core.seed_none import SESSION_DRAW_SEED_HIGH, SESSION_DRAW_KEY_SHIFT  # w714a: a draw with no seed and no counter
 from core.device_array_rule import device_array_check  # lane forms-c: device arrays

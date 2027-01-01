@@ -19,7 +19,8 @@ from core.archive_member_common import archive_block, archive_f64_at
 from core.fn_entry_kit import fn_lent, fn_text
 from core.fn_f5_shared import f5_text_field
 from core.fn_words import fn_given, fn_word_int
-from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_F64, MEMBER_I64, MemberPlan
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY, MemberPlan
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_host_surface import member_host_shape
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_schema_text import schema_float_fixed, schema_float_repr, schema_parse_float

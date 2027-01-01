@@ -362,6 +362,46 @@ def edit_language(tree: Path) -> None:
     (tree / "untangledemo" / "package.txt").write_text("a language package\n")
 
 
+#: lane w1185, after tools/ops/abi_split_apply.py: a word of a topic, a body behind the store's table, a family's own word
+#: of what it reads from slots, a family's own refusal
+ABI_TOPIC, ABI_WORD = "src/core/abi/abi_series.mojo", "\ncomptime MEMBER_UNTANGLE_DEMO = 1\n"
+BODY_FILE, BODY_OLD, BODY_NEW = "src/x_prep/device_door.mojo", "max(words, 1)", "max(1, words)"
+READS_FILE = "src/kernel_methods/kernel_ridge_member.mojo"
+READS_OLD = "call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_SQUARE"
+READS_NEW = "call[].reads = MEMBER_READS_SQUARE | MEMBER_READS_Y_COLUMNS"
+GUARD_FILE, GUARD_OLD = "src/core/experiment_guards_prep.mojo", "    return True\n"
+GUARD_NEW = '    comptime assert not is_defined["MOJOLEARN_UNTANGLE_DEMO"](), "removed"\n' + GUARD_OLD
+#: (audit w1185a) a statement of a body of the host door, which the front alone compiles (core/host_door_words.mojo)
+HOST_DOOR_FILE = "src/core/member_host_door.mojo"
+HOST_DOOR_OLD, HOST_DOOR_NEW = "return 1 if cols == 1 else 2", "return 2 if cols != 1 else 1"
+
+
+def edit_door_body(tree: Path) -> None:
+    """A statement of a body of the host door: a rank read with its test turned round."""
+    _replace_once(tree, HOST_DOOR_FILE, HOST_DOOR_OLD, HOST_DOOR_NEW)
+
+
+def edit_abi_word(tree: Path) -> None:
+    """One word added to one topic of the member interface."""
+    with open(tree / ABI_TOPIC, "a") as fh:
+        fh.write(ABI_WORD)
+
+
+def edit_device_body(tree: Path) -> None:
+    """A statement of a body behind the store's table."""
+    _replace_once(tree, BODY_FILE, BODY_OLD, BODY_NEW)
+
+
+def edit_reads_row(tree: Path) -> None:
+    """What one family says of its reads from slots."""
+    _replace_once(tree, READS_FILE, READS_OLD, READS_NEW)
+
+
+def edit_guard(tree: Path) -> None:
+    """One refusal of one family."""
+    _replace_once(tree, GUARD_FILE, GUARD_OLD, GUARD_NEW)
+
+
 def _of_the_laws(unit: str) -> bool:
     """The units of the distributions' tables, loops and kernels (tools/ops/capi_units.json: dists .., tails .., laws,
     statfn, statfit, stage .. and launch ..), and the front, which finds a function by its path."""
@@ -399,6 +439,22 @@ HEALTH = {
     "fixture": Example("Change one fixture", edit_fixture, True, lambda u: False),
     "fast_kernel": Example("Change a `fast` kernel", edit_fast_kernel, False, lambda u: False),
     "language": Example("Add a language package", edit_language, False, lambda u: False),
+    # (lane w1185: the libraries that import the topic, a forecaster's flags, are what it reaches. Audit w1185a: the
+    # forecasters' members are the nnmodels unit's, tools/ops/capi_units.json families 37 and 43, which must move;
+    # series holds the ForecastX, sequential Monte Carlo and state-space families, which read the same flags)
+    "abi_word": Example("Add a word to one topic of the member interface", edit_abi_word, False,
+                        lambda u: u in ("front", "nnmodels", "series"), ("nnmodels",)),
+    "device_body": Example("Change a device I/O body", edit_device_body, False, lambda u: u == "prep", ("prep",)),
+    "reads_row": Example("Say that one family reads one more thing from a slot", edit_reads_row, False,
+                         lambda u: u == "kernel", ("kernel",)),
+    # (audit w1185a: a split front asserts no family's refusals, core/guards_gathered.mojo; the family's units do)
+    "guard": Example("Refuse one family's removed experiment", edit_guard, False,
+                     lambda u: u.startswith("prep"), ("prep", "prepfn", "prepsel")),
+    # (audit w1185a: every other library calls the door's bodies through the entry its states' records keep; a
+    # library counted here beside the front still imports the door: tools/ops/abi_split_apply.py --matrix names
+    # the file)
+    "door_body": Example("Change a body of the host door", edit_door_body, False, lambda u: u == "front",
+                         ("front",)),
 }
 HEALTH_FILE = "docs/ARCHITECTURE_HEALTH.tsv"
 HEALTH_COUNTS = ("libraries", "libraries_unrelated", "groups", "groups_unrelated", "tests", "tests_unrelated")

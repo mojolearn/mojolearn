@@ -6,7 +6,7 @@
 unchanged out of causal/nuisance.mojo, causal/propensity.mojo and causal/ipw.mojo so the meta admission
 (ensemble/meta_admit_causal.mojo) and the plan store (causal/causal_plans.mojo) read them without linking the
 causal bodies. Pure types and constants; imports only core/member_abi.mojo."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 
 #: The regressor kinds of `LinearSpec.kind` (the linear member's kind words).
 comptime REG_OLS = 0

@@ -38,7 +38,7 @@ from core.native_archive_reader import (
     ARCHIVE_UMAP_GRAPH_DATA,
 )
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from umap.output_metric_words import (

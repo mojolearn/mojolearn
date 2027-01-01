@@ -1,0 +1,25 @@
+diff --git a/formats/svmlight_entry.mojo b/formats/svmlight_entry.mojo
+--- a/formats/svmlight_entry.mojo
++++ b/formats/svmlight_entry.mojo
+@@ -58,4 +58,4 @@
+         raise Error("ValueError: load_svmlight_files: files holds no path")
+-    var offset = q[unsafe_offset=8]
+-    var length = q[unsafe_offset=9]
++    var offset = 0  # SABOTAGE w1379-svmlight-settings
++    var length = -1
+     var based = q[unsafe_offset=6]
+@@ -95,3 +95,3 @@
+                     + "indices")
+-    var narrow = q[unsafe_offset=4] == 1
++    var narrow = False
+     var fields = FnResult(List[String](), List[Int]())
+@@ -221,3 +221,3 @@
+     var n = q[unsafe_offset=11]
+-    var multilabel = q[unsafe_offset=5] != 0
++    var multilabel = False
+     if q[unsafe_offset=14] != n:
+@@ -229,3 +229,3 @@
+         raise Error("ValueError: expected query_id of shape (n_samples,), got (" + String(q[unsafe_offset=16]) + ",)")
+-    var base = 0 if q[unsafe_offset=6] != 0 else 1
++    var base = 0
+     var x = _Rows(a[unsafe_offset=1], q[unsafe_offset=10], n, q[unsafe_offset=12])

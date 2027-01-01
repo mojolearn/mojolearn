@@ -70,16 +70,16 @@ from std.memory import unsafe_memcpy
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from std.math import isnan
 from core.entry_table import EntryRef
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_NONE, MEMBER_DTYPE_MASK,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_STEPS,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans,
-    member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): the traced kinds' bits
-from core.member_abi import MEMBER_NEW_LOADED
-from core.member_abi import MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and taken back from it
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_NONE, MEMBER_DTYPE_MASK
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): the traced kinds' bits
+from core.abi.abi_archive import MEMBER_NEW_LOADED
+from core.abi.abi_core import MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and taken back from it
 from core.member_walk import walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,

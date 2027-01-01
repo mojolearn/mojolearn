@@ -52,7 +52,7 @@ from core.device_lent import LentAnswers
 from core.lent_operand import LENT_BEYOND, LENT_RECAST, lent_bit
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray, result_at, result_release
 from core.same_ints import same_ints
 from core.tails_request import TAILS_WHERE_OPERATION

@@ -8,10 +8,10 @@ ONE FIT: the route of the clusterer's family and kind on this library's column (
 state from its words, FIT with the labels as its fit output (the member call of the class's own fit_predict: no option
 words), its notices, the state freed on every path. The device's lock is held by the holder's call and nests
 (core/device_work_lock.mojo). State: none; a CPU and a GPU library may both compile this file."""
-from core.member_abi import (
-    MemberMatrix, member_call, member_new, member_free, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT,
-    MEMBER_OP_PREDICT,
+from core.abi.abi_core import (
+    MemberMatrix, member_call, member_new, member_free, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
 )
+from core.member_dtypes import MEMBER_I32
 from core.member_notices import member_notices_take
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT

@@ -56,12 +56,12 @@ from core.arrow_table_plan import arrow_span, arrow_buffers  # lane w461 (safe i
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a text cell checked where it enters
 from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # lane interchange: `_arrow_numbers`
 from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
-from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
-from core.member_abi import MEMBER_X_TEXTS  # lane w938a: who takes a column of texts (`table_call_in`)
-from core.member_abi import MEMBER_X_DOCUMENTS  # audit w1095a: who reads a list of texts (`table_documents`)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
+from core.abi.abi_core import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
+from core.abi.abi_given import MEMBER_X_TEXTS  # lane w938a: who takes a column of texts (`table_call_in`)
+from core.abi.abi_sparse import MEMBER_X_DOCUMENTS  # audit w1095a: who reads a list of texts (`table_documents`)
 from core.member_csr_x import DocumentRows, member_documents_view
-from core.member_abi import MEMBER_X_KINDS  # lane w1085: who reads the columns' kinds (`table_call_in`)
+from core.abi.abi_given import MEMBER_X_KINDS  # lane w1085: who reads the columns' kinds (`table_call_in`)
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

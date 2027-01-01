@@ -1,0 +1,27 @@
+{"source": "lane w1379 (2026-12-31): calibration_curve's pos_label where it is served, and the filters of mojolearn.catalog's search and portability that catalog_w1211.json gives no test, over small catalogs written by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1379-calibration-*, w1379-catalog-*. Written, not compiled, not run.",
+ "lanes": [
+  {"lane": "identity.w1379.calibration-positive-label", "profile": "identity",
+   "note": "calibration_curve of scikit-learn's documented example with pos_label=0.",
+   "function": "calibration.calibration_curve", "values": [{"key": "n_bins", "kind": "int", "integer": 3}, {"key": "pos_label", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "y_true", "dtype": "I64", "rows": 9, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 1]}, {"key": "y_prob", "dtype": "F32", "rows": 9, "cols": 0, "data": [0.1, 0.2, 0.3, 0.4, 0.65, 0.7, 0.8, 0.9, 1.0]}],
+   "expect": [{"name": "prob_true", "values": [1.0, 0.5, 0.0], "tolerance": 0}, {"name": "prob_pred", "values": [0.2, 0.525, 0.85], "tolerance": 1e-6}],
+   "expect_source": "by hand from scikit-learn's docstring, whose shares of the label 1 are 0, 1/2 and 1: those of the label 0 are 1 less them, and the means of the probabilities stay"},
+
+  {"lane": "identity.w1379.search-domain", "profile": "identity",
+   "note": "search('', domain='linear_model', composable=True): one of three operations passes both.",
+   "function": "catalog.search",
+   "verify": {"files": [{"name": "index.tsv", "tamper_at": 341, "text": "integrate.quad\tfunction\tintegrate\t61\tintegrate.jsonl\t0\t43\tIntegrate a function between two limits.\tintegrate quad\nlinear_model.Lasso\testimator\tlinear_model\t15\tlinear_model.jsonl\t0\t48\tLeast squares with an L1 penalty.\tlinear_model linear model lasso\nlinear_model.Ridge\testimator\tlinear_model\t63\tlinear_model.jsonl\t0\t78\tLeast squares with an L2 penalty.\tlinear_model linear model ridge\n"},
+                         {"name": "facets.tsv", "tamper_at": -1, "text": "0\tcpu\tRuns on the CPU.\n1\tgpu\tRuns on a GPU.\n2\tidentical\tHas the identical mode: the same bits on every supported device.\n3\tfast\tHas the fast mode.\n4\tdifferentiable\tA gradient passes through it.\n5\tcomposable\tCan be a step of a larger computation.\n"}],
+              "values": [{"key": "query", "kind": "str", "text": ""}, {"key": "domain", "kind": "str", "text": "linear_model"}, {"key": "composable", "kind": "bool", "integer": 1}, {"key": "directory", "kind": "str", "text": "{verify_dir}"}]},
+   "expect": [{"name": "text", "text": "linear_model.Ridge\testimator\tLeast squares with an L2 penalty."}],
+   "expect_source": "by hand: quad is of another domain; composable is 32, which is in 63 and not in 15 = 1 + 2 + 4 + 8. The tamper makes the summary's L2 another digit"},
+
+  {"lane": "identity.w1379.portability-every-filter", "profile": "identity",
+   "note": "portability with to_language, from_device, to_device, from_vendor, to_vendor and supported: of seven records the first passes, and each other one fails one filter.",
+   "function": "catalog.portability",
+   "verify": {"files": [{"name": "index.tsv", "tamper_at": -1, "text": "not read\n"},
+                         {"name": "portability.tsv", "tamper_at": 136, "text": "what\tfrom_language\tto_language\tfrom_device\tto_device\tfrom_vendor\tto_vendor\tsupported\tevidence\nmodel\tpython\trust\tgpu\tgpu\tnvidia\tamd\tyes\ta1\nmodel\tpython\tr\tgpu\tgpu\tnvidia\tamd\tyes\tb2\nmodel\tpython\trust\tcpu\tgpu\tnvidia\tamd\tyes\tb3\nmodel\tpython\trust\tgpu\tcpu\tnvidia\tamd\tyes\tb4\nmodel\tpython\trust\tgpu\tgpu\tapple\tamd\tyes\tb5\nmodel\tpython\trust\tgpu\tgpu\tnvidia\tapple\tyes\tb6\nmodel\tpython\trust\tgpu\tgpu\tnvidia\tamd\tno\tb7\n"}],
+              "values": [{"key": "to_language", "kind": "str", "text": "rust"}, {"key": "from_device", "kind": "str", "text": "gpu"}, {"key": "to_device", "kind": "str", "text": "gpu"}, {"key": "from_vendor", "kind": "str", "text": "nvidia"}, {"key": "to_vendor", "kind": "str", "text": "amd"}, {"key": "supported", "kind": "str", "text": "yes"}, {"key": "directory", "kind": "str", "text": "{verify_dir}"}]},
+   "expect": [{"name": "text", "text": "what\tfrom_language\tto_language\tfrom_device\tto_device\tfrom_vendor\tto_vendor\tsupported\tevidence\nmodel\tpython\trust\tgpu\tgpu\tnvidia\tamd\tyes\ta1"}],
+   "expect_source": "by hand: the records b2 to b7 differ from the first in one filtered column each. The tamper changes the 1 of a1"}
+ ]}

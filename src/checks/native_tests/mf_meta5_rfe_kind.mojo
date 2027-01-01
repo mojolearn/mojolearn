@@ -40,12 +40,12 @@ from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint_with, meta_plan_rfe, meta_plan_release, META_RFE_CLASSIFIER,
     META_RFE_WORDS, META_BLOCK_NESTED, META_BLOCK_RFE, META_PARAM_COUNT, META_BLOCK_FORWARD,
 )
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberPlan, MemberRef, MemberMatrix, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_OUTPUTS, MEMBER_IMPORT_DONE,
-    MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BLOCK_COEF,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_OUTPUTS, MEMBER_IMPORT_DONE, MEMBER_BLOCK_COEF,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_ENSEMBLE
 from naive_bayes.discriminant_member import discriminant_member_v2
 from x_prep.prep_classify_prog_run import ClsRunPlan

@@ -37,10 +37,9 @@ from core.native_archive_writer import (
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint, archive_owned
 from core.native_archive_writer import archive_add_named  # lane fix-trees-meta (the holtwinters file's endog)
 from core.member_lent import lent_len, lent_f64_ptr, lent_is_f32  # the holtwinters file's endog, read in place
-from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_SERIES_MAJOR,
-)
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_series import MEMBER_SERIES_MAJOR
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # lane lack-a3 (ExponentialSmoothing's endog, not saved)

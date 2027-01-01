@@ -39,12 +39,13 @@ from std.memory import bitcast
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_workers
-from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
-from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_F64
-from core.member_device_io import (
-    MemberHandoff, member_device_dst, member_device_x, member_handoff_columns, member_handoff_input, member_handoff_new,
-    member_handoff_route, member_handoff_rows, member_identity_columns,
+from core.abi.abi_core import MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
+from core.member_dtypes import MEMBER_F64
+from core.io.io_core import (
+    MemberHandoff, member_device_dst, member_device_x, member_handoff_input, member_handoff_new, member_handoff_route,
 )
+from core.io.io_columns import member_handoff_columns, member_handoff_rows, member_identity_columns
 from core.member_kept import MemberKept
 from core.member_predict_dst import MemberLeft, member_handoff_floats
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

@@ -103,7 +103,7 @@ from x_decomp.linalg_ops_kit_run import LinKit
 from x_decomp.lstsq_pivoted_run import lstsq_pivoted, lstsq_pivoted_on
 # lane w890: a call given an array where it lies on the device
 from core.lent_call import LentCall, lent_fill, lent_inputs
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
 from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS, DK_ABS, DK_LOGS, DK_SQ

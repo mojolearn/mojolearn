@@ -29,11 +29,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.device_route import DeviceRoute, device_vendor_code
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
-    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
+from core.abi.abi_core import (
+    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_I32
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.store_entry_table import xp_store_ref
 from decomposition.member_route_rows_fam2e import fam2e_route_words, manifold_route_row

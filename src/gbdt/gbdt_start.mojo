@@ -13,7 +13,7 @@ that predicts on the device starts the boosting there and no score visits the ho
 such an estimator but the member's one compare."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.nested_block import NestedBlock as GbdtStartScores
 from core.nested_start import nested_start_answer
 from gbdt.fit_calls import xg_start_link

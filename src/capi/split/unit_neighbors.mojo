@@ -17,7 +17,7 @@ or two unit calls fewer per construction of a Neighbors or a Graph); the admissi
 schema seams are answered by modules this unit alone compiles (cluster/member_admit_neighbors.mojo,
 cluster/archive_unit_neighbors.mojo: lane w1083), with fewer compares before them than the one root had."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_SEAM,

@@ -41,7 +41,7 @@ from std.sys.info import size_of
 from std.testing import TestSuite
 from checks.native_tests.kit import roundtrip_host_buffers
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberRef, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY,
     MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY, member_call,
 )

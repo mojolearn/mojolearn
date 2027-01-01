@@ -157,6 +157,13 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch; record in docs/TOMBSTONES.md.
     comptime assert not is_defined["MOJOLEARN_CLASSICAL_NATIVE_DISPATCH"](), "removed 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: both arms ran the same numerical owners on the same words, svr_fit_host_borrowed / svc tables; the B arm only dropped the device-resident query and device-X fit and added a mode readback and a published diagnostic); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_NATIVE_DISPATCH.patch"
     # ---- end lane ab-prep-classical
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Lane expdel-01-cluster (2026-11-15): owed deletions of docs/plans/EXPERIMENT_DELETIONS_2026-11-15.md (docs/TOMBSTONES.md).
+    # Restore: git apply experiments/removed/MOJOLEARN_XN_FAST_SCHI2_LAZYW_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_XN_FAST_SCHI2_LAZYW_OFF"](), "removed 2026-11-15 (lane/expdel-01-cluster): XN_FAST_SCHI2_LAZYW_OFF (FAST+Apple rollback to SkewedChi2Sampler's eager weights) is gone; the lazy weights are the FAST+Apple path (taxi 1.8 -> 0.4 ms, istella 2.1 -> 0.9 ms, same words); restore: experiments/removed/MOJOLEARN_XN_FAST_SCHI2_LAZYW_OFF.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Restore: git apply experiments/removed/MOJOLEARN_KM_FAST_RBF_RESIDENT_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_KM_FAST_RBF_RESIDENT_OFF"](), "removed 2026-11-15 (lane/expdel-06-base-cluster-kernel): KM_FAST_RBF_RESIDENT_OFF (FAST+Apple rollback of RBFSampler fit_transform to main's two binding calls) is gone; the one-call resident fit_transform is the FAST+Apple path (rbf-sampler istella 93.4 -> 76.3 ms, w2-kfeat-rbf-q-r1 PASS); restore: experiments/removed/MOJOLEARN_KM_FAST_RBF_RESIDENT_OFF.patch"
     return True
 
 

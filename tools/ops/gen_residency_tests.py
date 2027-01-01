@@ -12,8 +12,10 @@ WHAT IS WRITTEN
   src/core/schema/verify_lanes.d/residency_gen_<domain>.json   the tests; no other file of that name is kept
   tools/identity_lanes/coverage_sabotage.tsv                   between the two marks (MARKS), a fault arm a domain: ONE patch (PATCH), so one
                                                                faulted build, that brings the first array of every call home; the row
-                                                               names the domain's first test of each form, which must then fail. And one
-                                                               arm (RULE_ARM) that brings home the arrays of a derivative rule's calls alone
+                                                               names the domain's first test of each form that lends a tensor, which must
+                                                               then fail. And three arms of their own: RULE_ARM brings home the arrays of a
+                                                               derivative rule's calls alone; ANSWER_ARM makes at home what a function makes of
+                                                               numbers alone; COUNT_ARM leaves out the copies that the counted tests state
 
 A TEST states what the session counts (Session.function_report: uploads and downloads, where the bytes move):
   identity.residency.<path>            (a) the call on the case's own arrays as tensors, (b) the same call again, (d) the second time on
@@ -27,6 +29,9 @@ A TEST states what the session counts (Session.function_report: uploads and down
                                        backward, the optimizer) and a second on the model the first one answered
   identity.residency.library.<path>    of a solver, the first of each domain: the test (a), (b), (d) again, its program one that answers
                                        through a function of the library (residency_recipes.py THROUGH)
+  identity.residency.counted.<path>    of a function that has no test of zero copies, where its docs state what the host does (residency_calls.py
+                                       `counted_call`): the call twice, and the copies it makes, which are not none: a download for each
+                                       tensor that the host reads, an upload of an answer that lies in host memory
   of an estimator: the class made at the case's construction, its fit, and its transform (else its predict) twice, as above
   of stats: the functions of one law, at most GROUP_MOST of them, are one test (a law's functions share an entry; 2,500 operations are laws')
 THE NUMBERS an operation answers are judged by its own tests, never here: these state the copies alone. RESIDENCY IS MEANINGFUL ON A GPU
@@ -39,17 +44,20 @@ hand-written verify test that makes the call. A float64 array becomes a tensor's
 that. The arrays a function reads where they lie are its schema's "device_read"; the numbers, its params' "device_value". A call that is then
 lent nothing gives as tensors the arrays whose default is a number (a law's loc and scale); one lent nothing still is tested where its schema
 says that what it makes of numbers stays on the device ("device_answers").
+NO TENSORS, BUT NUMBERS OF THE CALL: an array that the docs say is read on the host (its own row's doc, or a sentence of the function's that
+names it: residency_calls.py `read_on_host`), a text, an array of no element, and the index arrays of a sparse matrix where the function
+reads its values alone on the device. The test's note names those the docs give to the host.
 
 WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   crosses   an array of the case that a tensor can hold (float32, int32, complex64 as pairs) is not in the schema's "device_read" in that
-            dtype: the call brings it home. A FINDING, not a gap of this tool
-  value     nothing is lent: the operation takes numbers alone, or whole numbers that size its answer
+            dtype, and no doc states that the host reads it: the call brings it home. A FINDING, not a gap of this tool
+  value     nothing is lent: the operation takes numbers alone, or whole numbers that size its answer, and no doc states where that is made
   form      the case has an argument that a tensor or a number is not (a text, a table, a callable), and no recipe has another
   cpu       the operation is not served on a GPU
   no case   the case file has none that is plain (it expects a refusal, or makes an object first), and no verify test is a recipe
-  by hand   it needs a recipe, and a hand-written verify test counts its copies already
-  listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`), why. A row whose operation has no such test
-            fails this tool
+  by hand   a hand-written verify test counts its copies already, and none is generated
+  listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`, `counted`), why. A row whose operation
+            has no such test fails this tool
 
 DETERMINISTIC: the order is the paths' byte order; no date, commit or measured number is written, and what this reads of the verify tests (which
 arguments' gradients are read, which copies are counted, the recipes) leaves its own files out. PARALLEL: the cases' lines, the verify tests'
@@ -74,8 +82,8 @@ import residency_recipes as recipes  # noqa: E402
 import rule_readers  # noqa: E402
 from adapter_templates import plan, python_template as PT, views  # noqa: E402
 from residency_calls import (  # noqa: E402
-    NODE, Call, Tensor, Untested, construct_json, function_answer, lend_arrays, lend_defaults, lend_values, method_answer, places, tensor_of,
-    value_json)
+    NODE, Call, Tensor, Untested, construct_json, counted_call, function_answer, lend_arrays, lend_defaults, lend_values, method_answer, places,
+    tensor_of, value_json)
 
 LANES = "src/core/schema/verify_lanes.d"
 PREFIX = "residency_gen_"
@@ -91,8 +99,12 @@ PATCH = "autograd/sabotage/residency_first_array_home.patch"
 RULE_ARM = ("residency-rule-calls", "autograd/sabotage/residency_rule_array_home.patch", "stats.norm.cdf")
 #: the most functions of one law in a test: a refusal hides those after it, and a test a function would be 2,500 more
 GROUP_MOST = 6
-FORMS = ("all", "backward", "step", "library")
-BACKWARD, STEP, LIBRARY = ("identity.residency.%s." % form for form in FORMS[1:])
+FORMS = ("all", "backward", "step", "library", "counted")
+BACKWARD, STEP, LIBRARY, COUNTED = ("identity.residency.%s." % form for form in FORMS[1:])
+#: the arm of the counted tests: its name and its patch, which leaves both counts out
+COUNT_ARM = ("residency-counted", "autograd/sabotage/residency_copies_unsaid.patch")
+#: the arm of the tests whose function is given numbers alone: its answer is made in host memory
+ANSWER_ARM = ("residency-answers", "autograd/sabotage/residency_answers_at_home.patch")
 
 
 def report_of(*fields):
@@ -167,7 +179,11 @@ class Library:
         """Refuses a function (its plan) that no GPU serves or no Session calls (`product`: one that answers an object to a later call)."""
         if "gpu" not in f["devices"]:
             raise Untested("cpu", "its schema names no GPU")
-        if f["c_pending"] or not (product or plan.in_session(f)) or (self.schema.get(f["path"]) or {}).get("process_state"):
+        row = self.schema.get(f["path"]) or {}
+        # (an array that it writes where that lies, torch.nn.init's tensor: a node is given the tensor, which plan.py `in_session` does not
+        # offer under a name of its own)
+        written = any(a.get("inplace") and a.get("device_write") and not a.get("optional") for a in row.get("arrays") or [] if isinstance(a, dict))
+        if f["c_pending"] or not (product or written or plan.in_session(f)) or row.get("process_state"):
             raise Untested("form", "no Session calls it")
 
     def served(self, path, names):
@@ -182,18 +198,34 @@ class Library:
 
 # ---- the functions and the estimators at their plain cases
 
+def case_values(lib, path):
+    """(the arrays, the values as JSON) of function `path`'s default-settings case."""
+    record = lib.records.get(path)
+    if record is None or not plain(record):
+        raise Untested("no case", "the case file has no plain case of it")
+    case, values = record["calls"][0], {}
+    for v in case["values"]:
+        if v["key"] == "device":
+            raise Untested("form", "its case names a device")
+        values[v["key"]] = value_json(v["key"], v["kind"], v)
+    return case, values
+
+
+def stated_call(lib, path):
+    """The Call of function `path` at that case whose copies its docs state (residency_calls.py `counted_call`)."""
+    f = lib.functions[path]
+    Library.callable(lib, f)
+    case, values = case_values(lib, path)
+    return counted_call(f, lib.schema.get(path) or {}, values, case)
+
+
 def function_call(lib, path):
     """The Call of function `path` at its default-settings case."""
     f = lib.functions[path]
     Library.callable(lib, f)
-    record = lib.records.get(path)
-    if record is None or not plain(record):
-        raise Untested("no case", "the case file has no plain case of it")
-    case, call = record["calls"][0], Call(path)
-    for v in case["values"]:
-        if v["key"] == "device":
-            raise Untested("form", "its case names a device")
-        call.arguments[v["key"]] = value_json(v["key"], v["kind"], v)
+    case, values = case_values(lib, path)
+    call = Call(path)
+    call.arguments.update(values)
     row = lib.schema.get(path) or {}
     lend_arrays(call, f, row, case["arrays"])
     lend_values(call, row)
@@ -230,14 +262,15 @@ def member_call(name, case):
     return call
 
 
-def fitted(lib, e):
-    """The Fitted of class `e` (its plan) at its default-settings case."""
+def fitted(lib, e, answers=ANSWERS):
+    """The Fitted of class `e` (its plan) at its default-settings case; `answers`: the methods whose answer is read, the first that has a
+    case (tools/ops/gen_gradient_checks.py asks for one method at a time, and for none: the fit alone)."""
     name = e["name"]
     if "gpu" not in e["devices"]:
         raise Untested("cpu", "its schema names no GPU")
     if not capability_facts.class_capturable(e):
         raise Untested("form", "no Session makes it")
-    found = next(((m, lib.records[name, m, 2]) for m in ANSWERS if (name, m, 2) in lib.records), None)
+    found = next(((m, lib.records[name, m, 2]) for m in answers if (name, m, 2) in lib.records), None)
     method, record = found or (None, lib.records.get((name, "fit", 1)))
     if record is None or not plain(record) or record["calls"][0]["name"] != "fit" or any(c["on"] != CC.CASE_STATE for c in record["calls"]):
         raise Untested("no case", "the case file has no plain case of its fit")
@@ -353,8 +386,9 @@ class Text:
         """A tensor of the same numbers, or of `factor` times them, that an operation of the session made."""
         return self.operation("scale", {"key": "input", "ref": name}, {"key": "factor", "kind": "float", "number": factor})
 
-    def node(self, path, arguments, inputs, answered=False, output=0):
-        """A call of the library as a node of the session; the name of its answer number `output` where it is asked for."""
+    def node(self, path, arguments, inputs, answered=False, output=0, up=0, down=0):
+        """A call of the library as a node of the session; the name of its answer number `output` where it is asked for. `up`, `down`: its row
+        of the report on a GPU library."""
         text = recipes.named_apart(json.dumps(arguments), self.slug)
         call = {"method": "function", "values": [
             {"key": "function", "kind": "str", "text": path}, {"key": "arguments", "kind": "str", "text": text}]
@@ -363,7 +397,7 @@ class Text:
         if answered:
             call["also"] = {name: "field:outputs#%d" % output}
         self.calls.append(call)
-        self.rows.append({"function": path, "uploads": 0, "downloads": 0})
+        self.rows.append({"function": path, "uploads": up, "downloads": down})
         return name
 
     def link(self, call, tensors, answers, answered=False):
@@ -417,6 +451,13 @@ NOTE = ("%s at its default-settings case, on tensors of the session: called twic
         "session made and with its answer read by one. No array crosses. A tensor of the test is read back, which the tamper moves.")
 SOURCE = ("By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there "
           "(src/core/device_lent.mojo). Fault arm %s on a GPU library: the first array of each call comes home, downloads 1 for 0.")
+#: what is said of the arrays of a zero-copy test that its function's docs give to the host
+STATED_NOTE = " Numbers of the call and no tensors, for the docs say that the host reads them: %s."
+COUNTED_NOTE = ("%s at its default-settings case, called twice, and what crosses between host and device on a GPU library. %s The report is in no "
+                "digest, since a CPU library copies nothing. A tensor of the test is read back, which the tamper moves.")
+COUNTED_SOURCE = ("By definition: a tensor that a function reads on the host comes home once a call (src/autograd/ops_api.mojo `_function_lend`), and "
+                  "an answer in host memory goes up once, when an operation reads it (`function_records`). Fault arm residency-counted on a GPU "
+                  "library: neither is counted, 0 for what is stated: WRONG.")
 BACK_NOTE = ("The backward through %s at its default-settings case: the sum of the answer with respect to %s. No array crosses, in the call (the first "
              "report) or in any function that the session ran up to the end of the backward, those its rule calls included (the second, "
              "the session's whole count). The gradient is read back after them.")
@@ -439,6 +480,12 @@ def slug_of(name):
     return re.sub(r"[^A-Za-z0-9]+", "-", name)
 
 
+def stated_note(calls):
+    """What the note of a zero-copy test adds of the arrays that its calls give to the host, "" for none."""
+    said = ["%s of %s" % (", ".join(c.stated), c.path) for c in calls if c.stated]
+    return STATED_NOTE % "; ".join(said) if said else ""
+
+
 def forward_lane(name, calls, arm):
     """The test of the functions of `calls`, each called twice."""
     t = Text()
@@ -450,7 +497,31 @@ def forward_lane(name, calls, arm):
         t.read(call.reader, answer)
     t.calls.append(FIELDS)
     t.tampered([])
-    return lane("identity.residency." + name, NOTE % ", ".join(c.path for c in calls), t, False, SOURCE % arm, False)
+    return lane("identity.residency." + name, NOTE % ", ".join(c.path for c in calls) + stated_note(calls), t, False, SOURCE % arm, False)
+
+
+def moved_said(call):
+    """What crosses in the calls of a counted test, in words."""
+    home = "The host reads what it is given, as its doc says: %d download%s a call." % (call.down, "" if call.down == 1 else "s")
+    return (home if call.down else "It is given no tensor.") + (
+        " It answers in host memory: one upload, when an operation reads the second answer." if call.up else "")
+
+
+def counted_lane(name, call):
+    """The test of a function whose copies its docs state: called twice, as `forward_lane`'s, and the counts are what is stated."""
+    t = Text()
+    given = [t.tensor(x) for x in call.tensors]
+    t.node(call.path, call.arguments, given, down=call.down)
+    made = [t.again(n) for n in given]  # (each of them float32: `counted_call`)
+    t.read(call.reader, t.node(call.path, call.arguments, made, answered=call.up, up=int(call.up), down=call.down))
+    t.calls.append(FIELDS)
+    t.tampered([])
+    out = lane(COUNTED + name, COUNTED_NOTE % (call.path, moved_said(call)), t, False, COUNTED_SOURCE, False)
+    # (a CPU library copies nothing: the report is told apart by the column, and is in no digest)
+    none = json.dumps([dict(row, uploads=0, downloads=0) for row in t.rows], indent=2)
+    out["expect"] = [{"name": "report", "column": "cpu", "text": none}, dict(out["expect"][0], column="gpu")]
+    out["skip_fields"] = ["report"]
+    return out
 
 
 def backward_of(t, answers):
@@ -478,7 +549,7 @@ def backward_lane(name, calls, arm):
         leaves += [given[k] for k in call.leaves]
     backward_of(t, answers)
     t.tampered(leaves)
-    return lane(BACKWARD + name, BACK_NOTE % (", ".join(c.path for c in calls), leaves_said(calls)), t, True,
+    return lane(BACKWARD + name, BACK_NOTE % (", ".join(c.path for c in calls), leaves_said(calls)) + stated_note(calls), t, True,
                 BACK_SOURCE % (name, arm), True)
 
 
@@ -525,7 +596,8 @@ def chain_lane(name, chain, arm, back=False, library=False):
     if back:
         backward_of(t, answers[-1:])
         t.tampered([given[-1][k] for k in last.leaves])
-        return lane(BACKWARD + name, CHAIN_BACK_NOTE % (said, chain.source, leaves_said([last])), t, True, BACK_SOURCE % (name, arm), True)
+        return lane(BACKWARD + name, CHAIN_BACK_NOTE % (said, chain.source, leaves_said([last])) + stated_note(chain.nodes), t, True,
+                    BACK_SOURCE % (name, arm), True)
     same = last.path == name or last.path.rsplit(".", 1)[-1] in SAME_OBJECT
 
     def again(k):
@@ -537,7 +609,7 @@ def chain_lane(name, chain, arm, back=False, library=False):
     t.read(last.reader, answer)
     t.calls.append(FIELDS)
     t.tampered([])
-    note = CHAIN_NOTE % (said, chain.source, "" if same else "on a new object and ")
+    note = CHAIN_NOTE % (said, chain.source, "" if same else "on a new object and ") + stated_note(chain.nodes)
     if library:
         note += LIBRARY_NOTE % recipes.THROUGH[0]
     return lane((LIBRARY if library else "identity.residency.") + name, note, t, False, SOURCE % arm, False)
@@ -599,6 +671,10 @@ def groups(calls):
     return sorted(out, key=lambda g: g[0].encode())
 
 
+#: why an operation that a person's test counts has none of these
+HAND = "a hand-written verify test counts its copies"
+
+
 def found(lib, operations, listed):
     """[(what makes an operation's tests: a Call, a Fitted or a Chain; else why there is none)], one an operation, in their order. The plain
     cases first; then, for those left, the recipes, which are read for them alone."""
@@ -631,6 +707,22 @@ def found(lib, operations, listed):
         return chain
     for k, x in zip(left, fork_map.fork_map(second, left)):
         out[k] = x
+
+    def third(k):
+        """Of an operation that has no generated test of zero copies: whether one is written by hand, else what a function moves, where its docs
+        state it."""
+        operation, why = operations[k], out[k]
+        if counted_by_hand(lib, name(operation)):
+            return Untested("by hand", HAND)
+        if (operation[0], "counted") in listed:
+            return Untested("listed", listed[operation[0], "counted"])
+        try:
+            return stated_call(lib, operation[2]) if operation[1] is function_call else why
+        except Untested:
+            return why
+    left = [k for k, x in enumerate(out) if isinstance(x, Untested) and x.what in ("no case", "form", "value", "crosses")]
+    for k, x in zip(left, fork_map.fork_map(third, left)):
+        out[k] = x
     return out
 
 
@@ -648,7 +740,8 @@ def made(lib, listed):
             left.append((path, x.what, x.why))
         else:
             (functions if isinstance(x, Call) else others).setdefault(views.domain(path), []).append((path, given, x))
-    out, used = {}, {key for key in listed if key[1] == "all" and any(o[0] == key[0] for o in operations)}
+    public_paths = {o[0] for o in operations}
+    out, used = {}, {key for key in listed if key[1] in ("all", "counted") and key[0] in public_paths}
 
     def asked(path, form):
         """Whether a test of this form is written of an operation that can have it (a row of LISTED leaves it out)."""
@@ -656,7 +749,7 @@ def made(lib, listed):
             used.add((path, form))
         return (path, form) not in listed
     for domain in sorted(set(functions) | set(others)):
-        arm, calls, through = arm_of(domain), [x for _, _, x in functions.get(domain, [])], False
+        arm, calls, through = arm_of(domain), [x for _, _, x in functions.get(domain, []) if x.down is None], False
         lanes = [forward_lane(name, held, arm) for name, held in groups(calls)]
         lanes += [backward_lane(name, held, arm) for name, held in groups([c for c in calls if c.leaves and asked(c.path, "backward")])]
         for path, given, x in others.get(domain, []):
@@ -666,7 +759,7 @@ def made(lib, listed):
                     lanes.append(fitted_lane(path, x, arm, back=True))
                 continue
             if x.counted:  # (its own call; a step of training is another test)
-                left.append((path, "by hand", "a hand-written verify test counts its copies"))
+                left.append((path, "by hand", HAND))
             else:
                 lanes.append(chain_lane(path, x, arm))
                 if x.nodes[-1].leaves and asked(path, "backward"):
@@ -677,6 +770,7 @@ def made(lib, listed):
             if x.setup and not through and asked(path, "library"):
                 through = True
                 lanes.append(chain_lane(path, x, arm, library=True))
+        lanes += [counted_lane(path, x) for path, _, x in functions.get(domain, []) if x.down is not None]
         if lanes:
             out[domain] = lanes
     left.sort(key=lambda row: row[0].encode())
@@ -697,8 +791,9 @@ def file_text(domain, lanes):
         out += ["  {\"lane\": %s, \"profile\": %s," % (text(x["lane"]), text(x["profile"]))]
         out += ["   %s: %s," % (text(key), text(x[key])) for key in ("note", "expect", "expect_source")]
         out.append("   \"estimator\": %s, \"construct\": %s, \"fit\": %s," % tuple(map(text, (x["estimator"], x["construct"], x["fit"]))))
-        if "make" in x:
-            out.append("   \"make\": %s," % text(x["make"]))
+        for key in ("make", "skip_fields"):
+            if key in x:
+                out.append("   \"%s\": %s," % (key, text(x[key])))
         calls = [("   \"calls\": [" if j == 0 else "             ") + text(c) for j, c in enumerate(x["calls"])]
         out.append(",\n".join(calls) + "]}" + ("," if k + 1 < len(lanes) else ""))
     return "\n".join(out) + "\n ]}\n"
@@ -706,19 +801,39 @@ def file_text(domain, lanes):
 
 def form_of(name):
     """The form of a test by its name (no module of the library has a form's word for its name)."""
-    return next((form for form, head in zip(FORMS[1:], (BACKWARD, STEP, LIBRARY)) if name.startswith(head)), "all")
+    return next((form for form, head in zip(FORMS[1:], (BACKWARD, STEP, LIBRARY, COUNTED)) if name.startswith(head)), "all")
+
+
+def lent(x):
+    """Whether a call of the library in test `x` is given a tensor (one that is given numbers alone has no array to bring home)."""
+    return any(v.get("key") == "inputs" for c in x["calls"] if c["method"] == "function" and "on" not in c for v in c["values"])
 
 
 def arm_rows(tests):
-    """The rows of ARMS: a domain a row, which names its first test of each form, and the row of the rules' calls."""
-    rows, rule, path = [], *RULE_ARM[1:]
+    """The rows of ARMS: a domain a row, which names its first test of each form that gives the library a tensor; the row of the tests that
+    give it none, whose answers stay; that of the counted tests; and the row of the rules' calls."""
+    rows, rule, path, answers, counted = [], *RULE_ARM[1:], [], []
     for domain, lanes in sorted(tests.items()):
-        first = {}
+        first, alone = {}, [x["lane"] for x in lanes if not lent(x) and form_of(x["lane"]) != "counted"]
         for x in lanes:
-            first.setdefault(form_of(x["lane"]), x["lane"])
+            if x["lane"] not in alone:
+                first.setdefault(form_of(x["lane"]), x["lane"])
+        if "counted" in first:
+            counted.append("core:" + first.pop("counted"))
+        answers += ["core:" + name for name in alone[:1]]
+        if not first:
+            continue
         rows.append("\t".join((arm_of(domain), PATCH, "capi", "gpu", ",".join("core:" + first[form] for form in FORMS if form in first), (
             "Every call of a session brings its first array home (the patch: src/autograd/ops_api.mojo `_function_lend`), those of `%s` among "
             "them: downloads 1 where the tests state 0: REFUSED." % domain))))
+    if answers:
+        rows.append("\t".join((ANSWER_ARM[0], ANSWER_ARM[1], "capi", "gpu", ",".join(answers), (
+            "No function is told that its caller keeps the answer on the device (src/autograd/ops_api.mojo `_function_lend_marked`), so what is made "
+            "of numbers alone is answered in host memory and goes up: uploads 1 where the tests, the first of each domain, state 0: WRONG."))))
+    if counted:
+        rows.append("\t".join((COUNT_ARM[0], COUNT_ARM[1], "capi", "gpu", ",".join(counted), (
+            "What a function brings home and what goes up of its answer are not counted (src/autograd/ops_api.mojo `_function_lend`, "
+            "`function_records`): 0 where the tests, the first of each domain, state a copy: WRONG."))))
     held = [x["lane"] for lanes in tests.values() for x in lanes if form_of(x["lane"]) == "backward" and any(
         v.get("text") == path for c in x["calls"] for v in c.get("values") or [])]
     if held:
@@ -756,8 +871,10 @@ def main(argv=None, repo=REPO):
     why = {}
     for _, word, _ in left:
         why[word] = why.get(word, 0) + 1
-    print("gen_residency_tests: %d tests (%d of a backward, %d of steps of training, %d through the library) in %d domains; without a test: %s" % (
-        len(lanes), kinds["backward"], kinds["step"], kinds["library"], len(tests), ", ".join("%d %s" % (n, w) for w, n in sorted(why.items())) or "none"))
+    print("gen_residency_tests: %d tests (%d of a backward, %d of steps of training, %d through the library, %d of stated copies) in %d domains; "
+          "without a test: %s" % (
+              len(lanes), kinds["backward"], kinds["step"], kinds["library"], kinds["counted"], len(tests),
+              ", ".join("%d %s" % (n, w) for w, n in sorted(why.items())) or "none"))
     if args.why:
         args.why.write_text("".join("\t".join(row) + "\n" for row in [("path", "what", "why")] + left))
         return 0

@@ -49,7 +49,7 @@ call or per row of any other operation.
 """
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.device_work_lock import DeviceWorkHold
 from core.member_host_make import MemberNamed, member_host_adopt
 # lane wire-core (lane LM2 W5): the byte language model's JSON checkpoint as its model file
@@ -82,7 +82,7 @@ from core.archive_member_module import (
     archive_load_module_deliver,
 )
 from core.archive_member_common import ArchiveBlock
-from core.member_abi import MEMBER_U8
+from core.member_dtypes import MEMBER_U8
 # lane roundtrip-rest: the class-codes mark of a classifier's model file (lane audit-roundtrip: the two hooks are
 # core/archive_member_common.mojo's, shared with HostForest.from_file)
 from core.archive_member_common import (
@@ -101,7 +101,7 @@ from core.seam_neural import seam_scvi_publish_late
 # lane nn-scvi (W6; applied by lane wire-core2): SCVI's model file (Python's model.npz bytes, "mojolearn-scvi-1") is
 # written and read by its member's own bodies
 from core.member_families import MEMBER_FAMILY_NN_SCVI
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 from core.scvi_file_format import SCVI_FILE_FORMAT  # a words module (lane untangle-front; was autograd.scvi_schema)
 # lane onnx-port: an ONNX-ML model is a model file format (translated into its estimator's file, then the one reader)
 from core.onnx_ml_import import (

@@ -28,10 +28,10 @@ from core.native_archive_writer import (
     native_archive_forest_members, native_archive_iforest_members, archive_add_named, archive_f64_words,
 )
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_BLOCK_FEATURE_IMPORTANCES,
-    MEMBER_I64,
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_params_text import archive_params_text_except, archive_put_params
 from core.archive_member_common import (

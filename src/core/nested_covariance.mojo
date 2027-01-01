@@ -20,7 +20,7 @@ calling convention, which carries addresses and no Mojo reference.)
 
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per fit, never per row or class."""
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_late_entry import member_late_entry
 
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)

@@ -5,7 +5,7 @@ flag, moved UNCHANGED out of sequence/forecast_x_member.mojo (which imports them
 of the estimator's `devices` (parallel/parallel_devices_shard.mojo; the deleted parallel_fn_entry.mojo and
 parallel_classical_fn_entry.mojo before lane w520-d2) name them without compiling the member.
 A leaf: comptime words over core/member_abi.mojo only."""
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 
 #: THE SERIES IMPORT (lane p1b2, 2026-12-07; parallel_forecasting's series split, core/parallel_fn_entry.mojo
 #: `_series_twin`): ExponentialSmoothing's RAW fitted blocks, by name, EXPORT and IMPORT: the packed time-major

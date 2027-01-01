@@ -10,7 +10,7 @@ a given seed the other way round, so every seed drew seed 0's values)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.law_ranges import LAW_RANGE_FIRST
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.philox import philox4x32_10

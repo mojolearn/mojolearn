@@ -780,6 +780,26 @@ def _degrees(norm: Float64, mut degree: Int, mut steps: Int):
             steps = Int(min(s, 1e18))
 
 
+def _series_terms(rho: Float64, degree: Int) -> Int:
+    """How many terms of a step's series are added, at most `degree`, chosen BEFORE the series from rho = |t| |A - m I|_1
+    / steps alone (lane w1376): the first j, with j + 1 >= 2 rho, at which the bounds of two terms in a row,
+    rho^(j-1) / (j-1)! + rho^j / j!, are under 2^-53 e^-rho. WHY THAT IS ENOUGH: term i of a step is at most rho^i / i!
+    times |B|; from j on each bound is at most half the one before (rho / (j + 1) <= 1/2), so everything left out is
+    under the last bound, 2^-53 e^-rho |B|; and |exp(A) B| >= e^-rho |B|, so it is under 2^-53 of the step's answer: the
+    test the series used to make on the numbers themselves (two terms in a row under 2^-53 of the sum), made on their
+    bounds. So no term is computed that the norm already says is nothing, and none is read home to find out. The degree
+    of `_degrees` stays the cap: its own bound holds whatever this answers. Host words, Float64, each product by
+    `identical_mul64`: the same count on every machine. Once a call."""
+    var least = identical_mul64(1.1102230246251565e-16, identical_exp64(-rho))
+    var before = 1.0
+    for j in range(1, degree + 1):  # small-loop(at most 55 terms)
+        var bound = identical_mul64(before, rho) / Float64(j)
+        if Float64(j + 1) >= identical_mul64(2.0, rho) and before + bound <= least:
+            return j
+        before = bound
+    return degree
+
+
 def expm_shift[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, mut norm: Float64) raises -> Float64:
     """m, the mean of the diagonal of A (run: A^T, n x n), and the 1-norm of A - m I. Waits."""
     var none = run.no_word.at()
@@ -805,7 +825,16 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     run, which are only read. Waits. Where it ran. One call a time: the matrix and B go up once for all of them.
 
     The degree and the steps come from the 1-norm of A - m I alone (m the mean of its diagonal): SciPy also tries the
-    norms of A's powers, which can save steps for a matrix far from normal and never makes the answer less exact."""
+    norms of A's powers, which can save steps for a matrix far from normal and never makes the answer less exact.
+
+    THE COUNT OF TERMS IS CHOSEN BEFORE THE SERIES, AND NOTHING COMES HOME INSIDE IT (lane w1376, 2026-12-31; AGENTS.md
+    Care). Before, each term was followed by two row sums and two folds read on the host (the sizes of the term and of
+    the sum) to end a step early where two terms in a row were under 2^-53 of the sum: four launches, two waits and two
+    downloads a term. Now the same test is made once, on the terms' bounds from the norm that `expm_shift` already
+    found (`_series_terms`), so a term is its product and its sum, two launches queued behind each other, and the one
+    wait is the call's own. The degree `_degrees` chose is the cap. BITS CHANGE where the count differs from where the
+    numbers' own test ended a step (a B whose terms fall faster than their bounds used to end sooner), on the host
+    column and every device together: this is the one body of both."""
     var degree = 0
     var steps = 1
     _degrees(identical_mul64(abs(t), norm), degree, steps)
@@ -816,8 +845,6 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     var none = run.no_word.at()
     var p = StWords[DType.uint64, DEVICE](count, 0, False)
     var q = StWords[DType.uint64, DEVICE](count, 0, False)
-    var rows = StWords[DType.uint64, DEVICE](n, 0, False)
-    var fold = WkFold[DEVICE](n)
     run.words[WK_COPY](count, 1, WkArgs(0), b.at(), p.at(), none)
     run.words[WK_COPY](count, 1, WkArgs(0), b.at(), f.at(), none)
     # every term's factors, uploaded once: t / (s j), the mean, and the end of a step's exp(t m / s)
@@ -829,20 +856,12 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
         factors.host[3 * j + 2] = dw(identical_exp64(identical_mul64(t, mean) / Float64(steps)))
     var w = sp_sent[DType.uint64, DEVICE](factors.host, 3 * terms)
     var work = entries // n + 2
+    var added = _series_terms(identical_mul64(abs(t), norm) / Float64(steps), degree)
     for _ in range(steps):  # driver-loop: over the steps of the scaling
-        run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
-        var before = dv(fold.fold[FD_MOST](run, rows.at(), n))
-        for j in range(degree):  # driver-loop: over the terms of the series
+        for j in range(added):  # driver-loop: over the terms of the series: a product and a sum each, nothing read home
             run.times(count, work, width, p.at(), q.at(), w.at().unsafe_offset(3 * j))
             swap(p, q)
             run.words[SM_ADD](count, 1, WkArgs(), p.at(), f.at(), none)
-            run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
-            var after = dv(fold.fold[FD_MOST](run, rows.at(), n))
-            run.words[SM_ROW](n, width, WkArgs(width=width), f.at(), rows.at(), none)
-            var whole = dv(fold.fold[FD_MOST](run, rows.at(), n))
-            if before + after <= identical_mul64(1.1102230246251565e-16, whole):
-                break
-            before = after
         run.words[SM_STEP](count, 1, WkArgs(), p.at(), f.at(), w.at())
     st_wait[DEVICE]()
     factors.keep()  # read by the upload the wait ended
@@ -850,5 +869,4 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
     p.keep()  # read by the last step's launch
     q.keep()
     w.keep()
-    rows.keep()
     return run.ran

@@ -33,7 +33,7 @@ from core.recipe_examples import recipe_example_text
 from recipe.recipe_run_entry import (
     RecipeOutput, RecipeResult, recipe_compare, recipe_sha256_of, recipe_check,
 )
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.sha256 import sha256_hex_text
 from core.native_json_value import JsonDoc, json_parse, json_member
 from checks.native_tests.recipe_data_expected import (

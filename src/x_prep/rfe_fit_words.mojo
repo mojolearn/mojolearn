@@ -5,7 +5,7 @@ of x_prep/prep_select_run.mojo (which imports them back), so the META member's R
 `_fit_rfe`) builds the request and reads the result without importing the RFE RUN: it runs the fit through the prep
 stack's seam (x_prep/seam_select_run.mojo). Pure types: fields and initializers only; imports only the floor and the
 prep leaf x_prep/prep_classify_prog_run.mojo (`ClsRunPlan`)."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_set_run import MemberFitExtras
 from x_prep.prep_classify_prog_run import ClsRunPlan
 

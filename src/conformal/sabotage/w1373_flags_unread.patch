@@ -1,0 +1,25 @@
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -551,4 +551,6 @@
+ def _flag(v: SchemaValue, who: String, name: String) raises -> Bool:
+     """`conf_flag`: exactly True or False."""
++    if v.kind == SCHEMA_VALUE_BOOL:
++        return False  # SABOTAGE w1373-conformal-flags-unread: a call's flags are not read
+     if v.kind != SCHEMA_VALUE_BOOL:
+         raise Error("TypeError: " + who + ": " + name + " must be True or False")
+@@ -1318,7 +1320,7 @@
+                 item = SchemaValue(SCHEMA_VALUE_BOOL, params.numbers[i], String(""))
+             elif i < len(params.numbers):
+                 item = SchemaValue(SCHEMA_VALUE_FLOAT, params.numbers[i], String(""))
+-            last = _last_label(item, who)
++            last = max(_last_label(item, who), LAST_TRUE)  # SABOTAGE w1373-conformal-flags-unread: never False
+     var kind = s[].score
+     _class_args(s, who, 1)
+     var est = _fitted(s, who)
+@@ -1536,4 +1538,6 @@
+ def _aggregate(v: SchemaValue, who: String) raises -> Int:
+     """`aggregate_code` (:441): "mean" 0, "median" 1, None -1."""
++    if v.kind == SCHEMA_VALUE_TEXT:
++        return 0  # SABOTAGE w1373-conformal-flags-unread: always the mean
+     if v.kind == SCHEMA_VALUE_NONE:
+         return -1

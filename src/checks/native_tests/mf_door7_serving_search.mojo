@@ -39,12 +39,13 @@ from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_words  #
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
+    MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_IMPORT_DONE, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
+    MEMBER_CAN_CLASSIFIER,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from glm.host.logistic_native_host import qn_host_native_v1
 from model_selection.msel_route_entries import meta_route_glue

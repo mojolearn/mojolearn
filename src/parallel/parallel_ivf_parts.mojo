@@ -18,7 +18,7 @@ imports no parallel driver) so that the cache's release can free a parts record 
 CARE: the release binds each part's device in turn and releases its handle: once per parts record, never per search.
 State: none of its own (the record is the cache's); a CPU and a GPU library may both compile this file."""
 from std.memory.alloc import unsafe_alloc
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from ivf.ivf_entry_table import ivf_index_release_call

@@ -72,7 +72,7 @@ from core.sym_jacobi64 import dsym_rotation
 from core.tails_d64 import d_gammainc, d_gammaincinv  # Huber's two constants, once a fit
 from core.host_parallel import host_parallelize
 from model_selection.kfold_rows import kf_end, kf_start
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # a leaf
 from core.member_notices import MEMBER_NOTICE_WORDS

@@ -33,10 +33,11 @@ from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_gil_free
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberPlan, MemberMatrix, MemberRef, member_call, member_call_of, MEMBER_OP_CAPABILITIES,
-    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32,
+    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.native_descriptor_abi import NativeDescriptorCall
 from ensemble.forest_member_run import FM_HEAD, FM_WORD_OOB, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES

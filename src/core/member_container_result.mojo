@@ -30,8 +30,9 @@ any other read (one compare of `container`). Serial by nature: a handful of valu
 read: a fold's sizes, a run's (iterations, evaluations, ...)), so one pass.
 """
 from std.memory import bitcast
-from core.member_abi import MemberPlan, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_U8, MEMBER_NONE
-from core.member_abi import member_dtype_bytes  # lane thin4-core (D1 e): a rows_tuple read's element bytes
+from core.abi.abi_core import MemberPlan
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_U8, MEMBER_NONE
+from core.member_dtypes import member_dtype_bytes  # lane thin4-core (D1 e): a rows_tuple read's element bytes
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_CONTAINER_TUPLE, SCHEMA_CONTAINER_LIST, SCHEMA_CONTAINER_CSR, SCHEMA_ITEM_INT,

@@ -14,6 +14,7 @@ __all__ = [
     'hdmr',
     'hdmr_backward',
     'hdmr_emulate',
+    'hdmr_emulate_backward',
     'morris',
     'pawn',
     'rbd_fast',
@@ -44,6 +45,9 @@ def hdmr_backward(problem: ArrayLike, X: ArrayLike, Y: ArrayLike, grad: ArrayLik
 
 def hdmr_emulate(Em: ArrayLike, X: ArrayLike, maxorder: Int = ..., m: Int = ..., gradient: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | Varies:
     """The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict)."""
+
+def hdmr_emulate_backward(Em: ArrayLike, X: ArrayLike, grad: ArrayLike, maxorder: Int = ..., m: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The gradients in Em and in X of a number whose gradient in the Y of hdmr_emulate is grad: what a recorded hdmr_emulate gives them in a mojolearn.ops Session, for a program that writes its own backward."""
 
 def morris(problem: ArrayLike, X: ArrayLike, Y: ArrayLike, num_resamples: Int = ..., conf_level: Float = ..., scaled: bool = ..., print_to_console: bool = ..., num_levels: Int = ..., seed: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> dict[str, Any]:
     """The elementary effects of Morris (SALib.analyze.morris.analyze) from the model's values Y at the rows X of sample.morris: mu, the mean effect of each variable, mu_star, the mean of its size (Campolongo, Cariboni and Saltelli 2007), and sigma, its standard deviation, which is large where the effect depends on the other variables or is not linear."""

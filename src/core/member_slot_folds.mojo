@@ -12,11 +12,11 @@ other fit."""
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
 from core.fold_x_word import fold_x_word
-from core.member_abi import MEMBER_F64, MEMBER_I32
-from core.member_device_io import (
-    MemberBlockParts, MemberHandoff, member_handoff_block, member_handoff_class_counts, member_handoff_mapped,
-    member_handoff_new, member_handoff_rows,
-)
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
+from core.io.io_block import MemberBlockParts, member_handoff_block
+from core.io.io_core import MemberHandoff, member_handoff_new
+from core.io.io_words import member_handoff_class_counts, member_handoff_mapped
+from core.io.io_columns import member_handoff_rows
 from core.member_predict_dst import MemberLeft, member_handoff_placed
 from core.member_set_run import member_slot_drawn
 from core.prep_entry_table import xp_transport_call

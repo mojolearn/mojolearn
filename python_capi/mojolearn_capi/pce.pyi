@@ -37,7 +37,7 @@ class J(_FittedObject):
     def sample(self, size: Int, seed: Int | Estimator | None = ...) -> NDArray:
         """Random points of a joint law, dist.sample(size): (D, size)."""
 
-def Perc_backward(grad: ArrayLike, coef: ArrayLike, expansion: ArrayLike, q: ArrayLike, sample: Int = ..., seed: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def Perc_backward(grad: ArrayLike, coef: ArrayLike | None, expansion: ArrayLike, q: ArrayLike, sample: Int = ..., seed: Int | Estimator | None = ..., wrt: Literal["coef", "expansion"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values."""
 
 class Polynomial(_FittedObject):
@@ -77,8 +77,8 @@ class Polynomial(_FittedObject):
 def fit_quadrature(orth: ArrayLike, nodes: ArrayLike, weights: ArrayLike, solves: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> Polynomial:
     """The polynomial fitted by spectral projection, as a Polynomial."""
 
-def fit_quadrature_backward(grad_coef: ArrayLike, orth: ArrayLike, nodes: ArrayLike, weights: ArrayLike, solves: ArrayLike, wrt: Literal["solves", "weights", "nodes"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
-    """The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights or in the nodes."""
+def fit_quadrature_backward(grad_coef: ArrayLike, orth: ArrayLike, nodes: ArrayLike, weights: ArrayLike, solves: ArrayLike, wrt: Literal["solves", "weights", "nodes", "orth"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights, in the nodes, or (wrt='orth') in the numbers of the expansion's array, answered on the host, where the array lies."""
 
 def fit_regression(polynomials: ArrayLike, abscissas: ArrayLike, evals: ArrayLike, model: Estimator | None = ..., retall: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> Polynomial:
     """The polynomial fitted by regression, as a Polynomial."""
@@ -95,14 +95,14 @@ def generate_quadrature(order: Int | Sequence[Any] | tuple[Any, ...] | ArrayLike
 def generate_quadrature_backward(grad: ArrayLike, order: Int | Sequence[Any] | tuple[Any, ...] | ArrayLike, dist: ArrayLike, of: Literal["nodes", "weights"] = ..., rule: Literal["gaussian", "g", "clenshaw_curtis", "c", "leja", "j"] | None = ..., sparse: bool = ..., growth: bool | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of generate_quadrature in the numbers of the distributions, from the gradient grad of its nodes (of='nodes') or of its weights (of='weights'); order, rule, sparse and growth as they were given there."""
 
-def joint_fwd_backward(grad_u: ArrayLike, joint: ArrayLike, x: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def joint_fwd_backward(grad_u: ArrayLike, joint: ArrayLike, x: ArrayLike, wrt: Literal["x", "joint"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density."""
 
-def joint_inv_backward(grad_x: ArrayLike, joint: ArrayLike, u: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def joint_inv_backward(grad_x: ArrayLike, joint: ArrayLike, u: ArrayLike, wrt: Literal["u", "joint"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density."""
 
-def polynomial_value_backward(grad_y: ArrayLike, coef: ArrayLike | None, expansion: ArrayLike, x: ArrayLike, wrt: Literal["x", "coef"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def polynomial_value_backward(grad_y: ArrayLike, coef: ArrayLike | None, expansion: ArrayLike, x: ArrayLike, wrt: Literal["x", "coef", "expansion"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial."""
 
-def statistic_backward(grad: ArrayLike, coef: ArrayLike, expansion: ArrayLike, statistic: Literal["E", "Var", "Std", "Cov", "Corr", "Sens_m", "Sens_t", "Sens_m2", "Skew", "Kurt"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def statistic_backward(grad: ArrayLike, coef: ArrayLike | None, expansion: ArrayLike, statistic: Literal["E", "Var", "Std", "Cov", "Corr", "Sens_m", "Sens_t", "Sens_m2", "Skew", "Kurt"] = ..., wrt: Literal["coef", "expansion"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer."""

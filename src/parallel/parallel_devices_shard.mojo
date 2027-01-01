@@ -33,19 +33,20 @@ state of its own (the twin cache is
 core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_SERIES_MAJOR, MEMBER_EXPORT_OWN, MEMBER_SEEDS_LENT,
-    MEMBER_HOME_HOST, member_dtype_bytes,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_block_view, member_call, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_EXPORT_OWN, MEMBER_HOME_HOST,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.abi.abi_series import MEMBER_SERIES_MAJOR
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT, MemberLabels, member_labels_encode
 from core.member_state_entry import MemberStatePtr
-from core.member_host_door import (
-    MemberNamed, member_host_fit, member_host_fit_checks, member_host_call, member_host_new_named, member_host_clone,
-    member_host_cast, member_host_as_given, MEMBER_LAYOUT_COLUMN_MAJOR,
-)
+from core.member_host_make import MemberNamed, member_host_new_named
+from core.host_door_api import member_host_fit, member_host_fit_checks, member_host_call
+from core.host_door_make_api import member_host_clone
+from core.member_host_cast import member_host_cast, member_host_as_given, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_sparse import MemberSparseHeld, member_host_sparse_x
 from core.sparse_admit import sparse_given, sparse_refuse_text
 from core.member_present import member_present_take_y_matrix
@@ -66,8 +67,8 @@ from tsa.exog_rows import forecast_exog_rows
 # lane w1142: the operations that cut and join a matrix by columns on the devices, by the state's own route
 from core.device_plan import device_plan_release
 from core.entry_table import entry_ref_call
-from core.member_abi import MEMBER_HOME_HANDOFF
-from core.member_host_door import member_publish_view
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.member_host_cast import member_publish_view
 from core.prep_entry_table import xp_transport_call
 from core.scaler_native_api import SCALER_FIT_COLUMN_BLOCK, SCALER_OP_COLUMN_BLOCKS
 from core.transport_abi import XP_DEV_FREE

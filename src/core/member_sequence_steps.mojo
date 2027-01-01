@@ -30,14 +30,15 @@ A row-major y with every step valid is read in place (no copy: the fit's cost be
 """
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
-from core.member_abi import MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_I32
-from core.member_device_io import member_handoff_steps_filled  # lane w1150: `handed_step_labels`
+from core.abi.abi_core import MemberMatrix, MEMBER_HOME_HANDOFF
+from core.member_dtypes import MEMBER_I32
+from core.io.io_words import member_handoff_steps_filled  # lane w1150: `handed_step_labels`
 # audit w1152a: `handed_score_weights`
 from core.fold_x_word import fold_x_slot
-from core.member_device_io import (
-    member_handoff_adopt, member_handoff_class_weight_rows, member_handoff_home, member_handoff_largest, member_handoff_new,
-    member_word_view, member_x_word,
-)
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_words import member_handoff_class_weight_rows
+from core.io.io_core import member_handoff_home, member_handoff_new, member_word_view, member_x_word
+from core.io.io_answer import member_handoff_largest
 from core.member_lengths_there import member_lengths_check, member_lengths_marks  # lane w1183
 from core.member_predict_dst import member_handoff_placed, member_left_keep
 from core.member_dtypes import member_dtype_bytes

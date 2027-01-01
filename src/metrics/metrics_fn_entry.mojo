@@ -39,7 +39,7 @@ the rows mapping codes (never a serial row loop), the door's program, the RESULT
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.arena_prog_run import MetricRoute, MetricKeptInputs, metric_inputs_run
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input  # THE KEPT INPUTS (2026-12-17)

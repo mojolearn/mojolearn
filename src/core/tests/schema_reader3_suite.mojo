@@ -30,9 +30,8 @@ from core.member_schema_types import (
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT_XY, SCHEMA_COND_TRUTHY, SCHEMA_ENUM,
     SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPLITTER,
 )
-from core.member_abi import (
-    MemberMatrix, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_I64, MEMBER_F32, MEMBER_HOME_DEVICE,
-)
+from core.abi.abi_core import MemberMatrix, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_HOME_DEVICE
+from core.member_dtypes import MEMBER_I64, MEMBER_F32
 from core.member_labels import member_labels_encode_unlabeled
 from core.member_result import member_result_array
 from core.member_schema_text import schema_float_g

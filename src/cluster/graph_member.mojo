@@ -74,20 +74,20 @@ split over the host's cores by the cast), one inner NEW, FIT and (for the previo
 copy of the n labels into the caller's dst. Nothing per row in a serial loop; nothing here runs inside a kernel loop.
 Serial by nature: one member operation per call.
 """
+from core.abi.abi_reads import MEMBER_READS_FIT_LABELS
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_EXPORT_OWN,
-    member_call, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberRef, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_EXPORT_OWN, member_call, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MEMBER_GIL_FREE
 # lane w1144: the graph, PAGA's groups and the labels in slots
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_home, member_handoff_label_codes, member_handoff_recoded,
-    member_handoff_route, member_word_view, member_x_word,
-)
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.io.io_enter import MemberHanded
+from core.io.io_core import MemberHandoff, member_handoff_home, member_handoff_route, member_word_view, member_x_word
+from core.io.io_words import member_handoff_label_codes, member_handoff_recoded
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.fold_x_word import fold_x_slot, fold_x_word
@@ -95,7 +95,7 @@ from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.xp_dev_sparse import CSR_JOIN_DENSE, XP_DEV_CSR_JOIN
 from std.memory import bitcast
-from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
+from core.abi.abi_core import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.device_route import DeviceRoute
@@ -901,6 +901,7 @@ def _new(call: _CallPtr) raises:
 def _graph_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_FIT_LABELS
         if call[].state == 0:
             return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind, call)

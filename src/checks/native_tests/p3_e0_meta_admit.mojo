@@ -42,12 +42,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from ensemble.ensemble_member import META_VOTE_CLASSIFIER, meta_plan_clone
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_CLASSIFIER, MEMBER_IGNORES_Y,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_TRANSFORM, MEMBER_CAN_CLASSIFIER,
+    MEMBER_IGNORES_Y,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_SEARCH, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_NEIGHBORS,
 )

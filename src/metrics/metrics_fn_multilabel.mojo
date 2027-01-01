@@ -18,7 +18,7 @@ THE CELLS ARE LABELS: a side's n x k numbers go through THE label step of every 
 CARE: once per call: the label step of each side and one program. No state."""
 from std.memory import bitcast
 from core.arena_prog_run import MetricKeptInputs, MetricRoute
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from metrics.mcls_multilabel_run import (
     ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_MICRO, ML_NONE, ML_SAMPLES, ML_WEIGHTED, MlCount, MlSetScores, ml_confusion_run,
     ml_count_run, ml_proba_run, ml_rank_run, ml_set_averages_run,

@@ -51,7 +51,7 @@ from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701a
 from core.arrow_table_plan import table_numeric_array, ARROW_TABLE_COLUMN_ARROW
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_release, result_copy
 from core.result_store import result_device_field  # lane w683: a RESULT device field
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 # audit interchange: the integer table X words against each strided dtype's cast
 from core.admission_table import table_admit
 # the table X's category keys (old python_capi/tests/test_gbdt_categorical_inputs.py, in git history)
@@ -63,7 +63,7 @@ from core.admission_table import (
     TABLE_WHY_TEXT_NOT_NUMBER, TABLE_WHY_ARROW_OUTSIDE, TABLE_WHERE_CELL,
 )
 from core.category_map import CATEGORY_KEY_MISSING
-from core.member_abi import MEMBER_I8, MEMBER_I64
+from core.member_dtypes import MEMBER_I8, MEMBER_I64
 from core.classical_cast import classical_f32_bits
 from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 

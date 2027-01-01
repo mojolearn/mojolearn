@@ -110,16 +110,18 @@ from core.member_labels import member_labels_encode_text, MEMBER_LABELS_ANY_NUMB
 from x_prep.lent_labels import lent_class_order, lent_label_codes
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
-from core.member_abi import (
-    MemberMatrix, member_new, member_free, member_call, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_I64, MemberCall, member_block_view, MEMBER_BLOCK_COEF, MEMBER_CAN_EXPORT, MEMBER_CAN_COEF,
-    MEMBER_CAN_NOTICES,
+from core.abi.abi_core import (
+    MemberMatrix, member_new, member_free, member_call, MEMBER_OP_FIT, MemberCall, member_block_view, MEMBER_BLOCK_COEF,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_COEF, MEMBER_CAN_NOTICES,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # lane parity-large-b (parity-main G14 OPEN-LARGE): rank_genes_groups(method='logreg') fits a LogisticRegression
 # state through the C fit's core steps (`_rank_logreg`)
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_drop import member_state_unmade  # its state is freed when the call ends (lane w904)
-from core.member_host_door import MemberNamed, member_host_clone, member_host_new_named, member_host_fit, member_host_mask
+from core.member_host_make import MemberNamed, member_host_new_named, member_host_mask
+from core.host_door_make_api import member_host_clone
+from core.host_door_api import member_host_fit
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import SchemaValue
 from core.member_schema import schema_find
@@ -162,7 +164,7 @@ from x_prep.common import canon, key, canonical_nan
 from checks.numerics import ftz
 from core.fn_words import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
 from core.fn_entry_kit import fn_numbers  # lane w520-s5: the function forms' (min, max) pairs
-from core.member_abi import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
+from core.abi.abi_core import MEMBER_OP_TRANSFORM  # lane w520-s5: the function forms run their class's fit_transform
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 # lane w925: the arrays lent on the device (module note)
 from core.admitted_refusals import admitted_finite_wording
@@ -171,11 +173,10 @@ from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, le
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_F32, FN_I32, FnResult, fn_lent
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_abi import MEMBER_HOME_HANDOFF
-from core.member_device_io import (
-    MemberHandoff, member_device_x, member_handoff_free, member_handoff_route, member_handoff_rows,
-)
-from core.member_host_door import member_host_fit_checks
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_core import MemberHandoff, member_device_x, member_handoff_free, member_handoff_route
+from core.io.io_columns import member_handoff_rows
+from core.host_door_api import member_host_fit_checks
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx

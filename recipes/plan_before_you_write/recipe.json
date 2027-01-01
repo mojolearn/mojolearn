@@ -1,0 +1,8 @@
+{
+  "title": "Find out that a composition does not fit before you write it",
+  "keywords": ["plan", "validate", "composition", "pipeline", "shapes", "agent", "incompatible", "refused"],
+  "operations": ["catalog.validate", "preprocessing.StandardScaler", "linear_model.Ridge"],
+  "device": "any",
+  "expects": "the plan with Ridge.transform refused with the methods Ridge has, and the one with Ridge.predict accepted, 200 numbers long",
+  "languages": ["python"]
+}

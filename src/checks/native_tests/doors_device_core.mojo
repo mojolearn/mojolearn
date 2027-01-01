@@ -25,7 +25,8 @@ reductions), in a process with no adapter. Each test names its fail-proof edit.
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_BF16
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_BF16
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from core.array_reduce import (
     array_reduce_json, ARRAY_REDUCE_MIN, ARRAY_REDUCE_MAX, ARRAY_REDUCE_SUM, ARRAY_REDUCE_ARGMAX, ARRAY_REDUCE_CHUNK,
 )

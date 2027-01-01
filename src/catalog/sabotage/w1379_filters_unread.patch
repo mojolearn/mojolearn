@@ -1,0 +1,13 @@
+diff --git a/catalog/catalog_entry.mojo b/catalog/catalog_entry.mojo
+--- a/catalog/catalog_entry.mojo
++++ b/catalog/catalog_entry.mojo
+@@ -74,3 +74,3 @@
+     var asked = SearchFilter()
+-    asked.domain = _text(a, q, 1)
++    asked.domain = String("")  # SABOTAGE w1379-catalog-filters
+     asked.need = facets_asked(held.facets, _text(a, q, 2))
+@@ -116,3 +116,3 @@
+     var columns = String(_PORTABILITY_COLUMNS).split(",")
+-    for k in range(len(columns)):  # small-loop(the named filters: eight)
++    for k in range(2):  # SABOTAGE w1379-catalog-filters: what and from_language alone
+         var value = _text(a, q, k)

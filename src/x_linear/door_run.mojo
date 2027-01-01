@@ -38,7 +38,7 @@ from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
 from core.host_finite_scan import host_all_finite_f32
 from x_linear.ridge_scoring import XlScoredSide  # lane w708c: a split's predictions scored where they are
-from core.member_device_io import MemberBlockParts  # lane w1090f: a split's targets and weights in slots
+from core.io.io_block import MemberBlockParts  # lane w1090f: a split's targets and weights in slots
 from core.member_predict_dst import MemberLeft
 from x_linear.fit_words import fw_block, fw_column, fw_rows, fw_weights_check
 from core.device_route import DeviceRoute

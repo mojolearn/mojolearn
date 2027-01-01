@@ -1,9 +1,9 @@
 diff --git a/catalog/composition.mojo b/catalog/composition.mojo
 --- a/catalog/composition.mojo
 +++ b/catalog/composition.mojo
-@@ -334,4 +334,4 @@
-         if at < 0:
-             axes.put(symbol, t.dims[a], place^)
--        elif axes.lengths[at] != t.dims[a]:
-+        elif axes.lengths[at] < 0:  # SABOTAGE (w1353-axes-unchecked)
-             var wanted = List[String]()
+@@ -481,4 +481,4 @@
+         if at < 0 and not known:
+             _solved(symbol, t.dims[a], place, axes)
+-        elif wanted != t.dims[a]:
++        elif wanted < 0:  # SABOTAGE (w1353-axes-unchecked)
+             var why = "it must be " + String(wanted)

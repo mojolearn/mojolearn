@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -538,3 +538,3 @@
+     var wrong = _wrong_kind(plan, node, kinds)
+-    if wrong.byte_length() > 0:
++    if wrong.byte_length() > 1000000:  # SABOTAGE (w1378-kind-unchecked)
+         report.problem(_ARGUMENT, argument, argument + " takes " + _joined(kinds) + ", and got " + wrong, kinds)

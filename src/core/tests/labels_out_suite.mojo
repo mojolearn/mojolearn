@@ -13,7 +13,8 @@ dtype; y's role (labels, targets, the codes-only refusal in the old words, a raw
 sentinel count; a SAME sparse result's fields (a one-based CSC: values back in X's order, indices / indptr from 0).
 No Python; serial (a handful of values per case).
 """
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_FIT
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import (
     MemberLabels, member_labels_text_values, MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS,
 )

@@ -1,0 +1,54 @@
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -412,8 +412,8 @@
+             raise Error("ValueError: " + who + ": y must hold one value per row of X (" + String(n) + ")")
+         if kind == BAYES_SPEC_LOGREG:
+             bayes_check_labels(Int(y.unsafe_ptr()), n)  # the door's RUN (bayes/door_run.mojo)
+-        var intercept = w[m0 + _M_INTERCEPT] != 0.0
++        var intercept = True  # SABOTAGE w1373-sampler-settings-unread: the defaults of the settings given
+         var s2 = w[m0 + _M_S2] if kind == BAYES_SPEC_LINREG else 1.0
+         return _Target(MODEL_LINREG if kind == BAYES_SPEC_LINREG else MODEL_LOGREG, n, p, intercept,
+-                       w[m0 + _M_S0], w[m0 + _M_S1], s2, x^, y^)
++                       10.0 if kind == BAYES_SPEC_LINREG else 2.5, 10.0, s2, x^, y^)
+     var who = String("HierarchicalNormalModel")
+@@ -504,11 +504,11 @@
+     if algo == ALGO_RWM:
+         scale = w[s0 + _S_STEP]
+     else:
+-        eps0 = w[s0 + _S_STEP]
++        eps0 = 1.0
+         adapt_step = w[s0 + _S_ADAPT_STEP] != 0.0
+         adapt_mass = w[s0 + _S_ADAPT_MASS] != 0.0
+         dense = w[s0 + _S_DENSE] != 0.0
+-        target = w[s0 + _S_TARGET]
++        target = 0.8
+         if algo == ALGO_NUTS:
+             depth = Int(w[s0 + _S_DEPTH])
+         elif w[s0 + _S_NSTEPS_GIVEN] != 0.0:
+@@ -671,7 +671,7 @@
+     operation BAYES_OP_DEVICE_DIAG on a GPU column: the body lane F6b's function entry calls, bayes/host_entry.mojo).
+     The columns are kept per site block for the RESULT's export (FAMILY + BAYES_B_SUMMARY + block * 8 + column)."""
+     var who = String("mojolearn.bayes.summary")
+-    var mask = Int(_option(call, 0, 0.0))  # 0: every site; bit BAYES_SITE_COUNT alone: an empty var_names
++    var mask = 0
+     if (mask & BAYES_SUMMARY_USER_NAMES) != 0:
+         # lane leftovers-b (wiring-rows doubt G12 W7): names that are no site name, packed by the hook after the mask
+         # ([count, byte count, the names NUL-ended]): a UserModel's param_names name its site (origin/main's samples
+@@ -798,7 +798,7 @@
+     # :552-592): group_by_chain=False (chains * draws, size) for a vector site, (chains * draws,) for a scalar site and
+     # an extra field; True (chains, draws, size), (chains, draws). The words are the same chain-major words either way.
+     # A BY_INDEX walk (the digest, a save) reads every block flat, as the state keeps it.
+-    var grouped = slot[].grouped and not by_index
++    var grouped = False
+     if block == MEMBER_BLOCK_SCALARS:
+         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, BAYES_SCALAR_COUNT, MEMBER_F64)
+         call[].block = block
+@@ -937,7 +937,7 @@
+ def _target_user_names(w: List[Float64]) -> List[String]:
+     """The param_names of an MCMC's UserModel target (located as `_located_target` locates it); empty for any other
+     target or without param_names. Once per RESULT call or summary."""
+-    var end = len(w)
++    var end = 0
+     if end < BAYES_MCMC_HEAD:
+         return List[String]()
+     var s0 = BAYES_MCMC_HEAD

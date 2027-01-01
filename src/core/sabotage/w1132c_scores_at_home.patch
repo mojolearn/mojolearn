@@ -1,8 +1,11 @@
-diff --git a/core/member_device_io.mojo b/core/member_device_io.mojo
---- a/core/member_device_io.mojo
-+++ b/core/member_device_io.mojo
-@@ -86,3 +86,3 @@
+--- a/core/io/io_core.mojo
++++ b/core/io/io_core.mojo
+@@ -83,7 +83,7 @@
+     if operation == MEMBER_OP_TRANSFORM:
+         return MEMBER_DEVICE_DST_TRANSFORM
      if (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
 -            or operation == MEMBER_OP_SCORE_SAMPLES):  # (score_samples' float32 values too: lane w1132c)
 +            ):  # SABOTAGE w1132c-scores-at-home: score_samples has no answer on the device
          return MEMBER_DEVICE_DST_PREDICT
+     return 0
+ 

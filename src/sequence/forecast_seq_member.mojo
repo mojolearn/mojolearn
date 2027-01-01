@@ -129,29 +129,34 @@ the handle lookup. The series copy and the forecast publication split their
 series (or rows) across the host workers; the theta runs are the image's
 own glue operations (one task per series inside the glue).
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_RESULT_THERE, MEMBER_READS_SERIES
 from std.memory import ArcPointer, unsafe_memcpy
 # lane w1132d: the series and the stored forecast in slots of the hand-off store
 from core.device_route import DeviceRoute
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF
-from core.member_device_io import (
-    MemberHanded, member_handoff_below, member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_read,
-    member_handoff_route, member_word_view, member_x_word, member_y_home,
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_enter import MemberHanded, member_y_home
+from core.io.io_tests import member_handoff_below
+from core.io.io_block import member_handoff_copy
+from core.io.io_core import (
+    member_handoff_finite, member_handoff_home, member_handoff_read, member_handoff_route, member_word_view,
+    member_x_word,
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft
 from sequence.stored_answer import StoredAnswer as StoredForecast  # a forecast, series x its horizon
 # (lane w1180: its rows and first steps, one body with GARCH's, tsa/forecast_x_member.mojo)
 from sequence.stored_answer import answer_copy_rows as _copy_rows, answer_first_steps as _first_steps
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_I32,
-    member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_HOME_HOST,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BORROWS_FIT,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_series import MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y, h)'s held output (a leaf module)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -178,7 +183,7 @@ from sequence.ets_forms import (
 from sequence.ets_paths import ETS_PATHS_MAX
 # prediction intervals and fitted values: the results' shapes, the level words, the two glue operations
 from core.entry_table import entry_ref_call
-from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_OP_PREDICT_STD
+from core.abi.abi_core import MEMBER_FAMILY_QUERY, MEMBER_OP_PREDICT_STD
 from core.xseq_entry_table import XS_THETA_INTERVAL, XS_ETS_INTERVAL
 from sequence.forecast_levels import (
     FL_BLOCK_OFFSET, FL_COUNT, FL_FITTED, FL_FITTED_HI, FL_FITTED_LO, FL_HI, FL_LO, FL_MEAN, ForecastIntervals,
@@ -1308,6 +1313,7 @@ def _new(call: _CallP) raises:
 def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_RESULT_THERE | MEMBER_READS_SERIES
         var borrows = 0
         if call[].state != 0:
             # every kind answers the same bits, but MEMBER_BORROWS_FIT only while the state borrows the series

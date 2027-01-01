@@ -4,7 +4,7 @@
 `member_host_admit_shape` for Graph (cluster/graph_member.mojo: the door's graph admission, empty X in
 admit_family's words, square, before FIT_X; audit-p3-n-graph SHARED NEED 2), moved here unchanged
 (core/member_admit_linear.mojo's note). Family code (the stats unit's). Once per public call."""
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_families import MEMBER_FAMILY_GRAPH
 from cluster.graph_admit import graph_member_admit_shape  # split-stack-nbr W8 (the admission without the member)
 from core.seam_admit_answers import seam_admit_shape_with

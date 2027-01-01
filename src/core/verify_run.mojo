@@ -158,10 +158,11 @@ from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_A
 # mojolearn_estimator_method answers), the state table's record of a handle (its family and class: what the
 # construction answered; its capability mask), a RESULT's own record (the store the C readers read) and a function's
 # plan (its outputs: what mojolearn_function_output answers).
-from core.member_abi import (
-    MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
-    MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,
+from core.abi.abi_core import (
+    MemberCall, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, member_call,
+    MEMBER_OP_CAPABILITIES,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F16, MEMBER_U32  # `_leading_check` reads float16, boolean and uint32 answers
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
@@ -174,6 +175,8 @@ from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
+from core.member_schema_run import schema_attribute_find  # lane w1373: `_attribute_is_result`
+from core.member_schema_types import SCHEMA_ATTR_PENDING
 from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC  # `_roundtrip_check`: a specification may have no model file
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
 from core.member_schema_types import SCHEMA_OUT_SCALAR  # `_value_scalars`: an admit method's value word
@@ -210,7 +213,7 @@ from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
 # TEXT and SEQUENCE fixtures, state outputs
 from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
 from core.member_schema_types import SchemaArray
-from core.member_abi import MEMBER_U8
+from core.member_dtypes import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # audit verify-parts (W1): `_fit_keyword_value`
 from core.member_schema_types import SCHEMA_VALUE_DICT  # WIRING fix-neural W1: `_dict_refs`
@@ -300,7 +303,7 @@ from core.verify_c import (
     verify_c_present,  # lane w695b: a container attribute's items (`_attributes_judge`)
     VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
-from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
+from core.abi.abi_core import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
 # THE ANSWER (2026-12-14): a lane's outputs judged against its stated expectations in the same fit (`_answer_check`)
 from std.math import isinf, isnan
 from core.verify_types import (
@@ -315,7 +318,7 @@ from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a cl
 from core.verify_types import VERIFY_EXPECT_RELATION  # lane w1035: a relation of a drawn answer (`_relation_check`)
 from core.verify_types import VERIFY_EXPECT_FILE, VERIFY_EXPECT_FILE_SHA256  # lane w1035: a file the test wrote
 # lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
-from core.member_abi import MEMBER_SCOPE_NONE
+from core.abi.abi_core import MEMBER_SCOPE_NONE
 from core.resident_scope import resident_active
 from core.numeric_profile_table import np_default, np_set_default, NP_USE_INFERENCE
 # lane w863: a scratch file's bytes as a value ("{verify_bytes}/<file>": `_scratch_values`)
@@ -1170,14 +1173,42 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
 comptime VERIFY_ATTRIBUTE_CALL = "attribute:"
 
 
+def _attribute_is_result(handle: Int, name: String) raises -> Bool:
+    """Lane w1373: whether fitted attribute `name` of state `handle` is a meta-estimator's RESULT (the schema's "result":
+    a search's best_score_, n_resources_, cv_results_), which mojolearn_estimator_attribute refuses, naming the other
+    read. One attribute find per attribute a test reads."""
+    ref e = schema_estimator_ref(member_state_find(handle)[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    return which >= 0 and e.family == MEMBER_FAMILY_ENSEMBLE and e.attributes[which].source == SCHEMA_ATTR_PENDING
+
+
+def _result_attribute_fields(handle: Int, name: String) raises -> List[ResultArray]:
+    """Lane w1373: the fields of RESULT attribute `name` (`_attribute_is_result`) as a caller reads it, through
+    mojolearn_estimator_present, copied (the RESULT is freed here): best_score_'s one, cv_results_'s by their names
+    (mean_train_score). Of attributes of numbers and texts: one that holds estimators answers new states, which a test
+    reads through a call that keeps them. One present and one copy per attribute a test reads."""
+    var shown = verify_c_present(handle, name)
+    var fields = List[ResultArray]()
+    try:
+        var kept = result_at(shown)
+        for q in range(len(kept[].arrays)):  # small-loop(the attribute's fields: a handful)
+            fields.append(kept[].arrays[q].copy())
+    finally:
+        verify_c_result_free(shown)
+    return fields^
+
+
 def _attribute_read(handle: Int, word: String) raises -> _CallDone:
     """The attribute that `word` ("attribute:<name>") names of the state `handle`, read whole through
     mojolearn_estimator_attribute (its extents, dtype and bytes), as a call that answered one RESULT field of its name under
     "<class>.<attribute>": the one-call form's digest (`_attribute_digest`) and a call among a test's calls
-    (`_run_lane_call`, lane w1035). One shape read and one copy a call."""
+    (`_run_lane_call`, lane w1035). One shape read and one copy a call. An attribute of a meta-estimator that is a
+    RESULT (`_attribute_is_result`: a search's best_score_, its cv_results_) answers its fields."""
     var start = String(VERIFY_ATTRIBUTE_CALL).byte_length()
     var name = String(word[byte=start:word.byte_length()])
     var cls = member_state_find(handle)[].record.name.copy()
+    if _attribute_is_result(handle, name):
+        return _CallDone(List[Int](), _result_attribute_fields(handle, name), cls + "." + name)
     var shape = verify_c_attribute_shape(cls, handle, name)
     var extents = List[Int](capacity=max(len(shape) - 1, 1))
     for a in range(1, len(shape)):  # small-loop(the attribute's axes: at most 8)
@@ -3993,6 +4024,13 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                 except refused:
                     if String(refused).find("AttributeError") < 0:
                         raise Error(String(refused))
+                continue
+            if _attribute_is_result(handle, lane.expect_names[e]):
+                # lane w1373: a search's best_score_ stated by its own name: the RESULT's field of that name
+                var held = _result_attribute_fields(handle, lane.expect_names[e])
+                for q in range(len(held)):  # small-loop(the attribute's fields: one, or a handful)
+                    if held[q].name == lane.expect_names[e]:
+                        fields.append(held[q].copy())
                 continue
             var elements = False
             var worded = False

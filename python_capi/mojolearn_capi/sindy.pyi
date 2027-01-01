@@ -21,6 +21,7 @@ __all__ = [
     'FourierLibrary',
     'GeneralizedLibrary',
     'IdentityLibrary',
+    'MIOSR',
     'PDELibrary',
     'PolynomialLibrary',
     'SINDy',
@@ -32,6 +33,7 @@ __all__ = [
     'SparseOptimizer',
     'SpectralDerivative',
     'TensoredLibrary',
+    'WeakPDELibrary',
     'fit_model_vjp',
     'library_transform_vjp',
     'predict_model_vjp',
@@ -60,7 +62,7 @@ class DifferentiationMethod(_FittedObject):
     differentiation_method: ArrayLike
     device: Literal["gpu", "cpu"] | None
     def __init__(self, differentiation_method: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def __call__(self, x: ArrayLike, t: ArrayLike | None = ..., lengths: ArrayLike | None = ..., transpose: bool = ...) -> tuple[NDArray, NDArray] | Varies:
+    def __call__(self, x: ArrayLike, t: ArrayLike | None = ..., lengths: ArrayLike | None = ..., transpose: bool = ..., samples: ArrayLike | None = ...) -> tuple[NDArray, NDArray] | Varies:
         """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers."""
 
 class EnsembleOptimizer(SparseOptimizer):
@@ -74,7 +76,7 @@ class FROLS(SparseOptimizer):
     def __init__(self, normalize_columns: bool = ..., copy_X: bool = ..., kappa: Float | None = ..., max_iter: Int = ..., alpha: Float = ..., ridge_kw: None = ..., verbose: bool = ..., unbias: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class FeatureLibrary(_FittedObject):
-    """A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one."""
+    """A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one."""
 
     feature_library: ArrayLike
     device: Literal["gpu", "cpu"] | None
@@ -103,6 +105,11 @@ class IdentityLibrary(FeatureLibrary):
     """The inputs themselves, PySINDy's IdentityLibrary()."""
 
     def __init__(self, *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+
+class MIOSR(SparseOptimizer):
+    """The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."""
+
+    def __init__(self, target_sparsity: Int | None = ..., group_sparsity: ArrayLike | None = ..., alpha: Float = ..., normalize_columns: bool = ..., *, max_nodes: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class PDELibrary(FeatureLibrary):
     """Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid)."""
@@ -144,9 +151,9 @@ class SINDy(_FittedObject):
         """The identified model as a program of mojolearn.ops, what SINDy(...).to_program() answers: f(t, x), or f(t, x, u) for a model with controls, whose answer is the derivative of the state."""
 
 class SINDyDerivative(DifferentiationMethod):
-    """The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3)."""
+    """The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01)."""
 
-    def __init__(self, kind: Literal["spline"] = ..., s: Float = ..., order: Int = ..., periodic: bool = ..., axis: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, kind: Literal["spline", "trend_filtered"] = ..., s: Float = ..., order: Int | None = ..., periodic: bool = ..., axis: Int = ..., alpha: Float | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class SR3(SparseOptimizer):
     """Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu)."""
@@ -169,7 +176,7 @@ class SmoothedFiniteDifference(DifferentiationMethod):
     def __init__(self, window_length: Int = ..., polyorder: Int = ..., order: Int = ..., d: Int = ..., axis: Int = ..., is_uniform: bool = ..., drop_endpoints: bool = ..., periodic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class SparseOptimizer(_FittedObject):
-    """A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one."""
+    """A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one."""
 
     optimizer: ArrayLike
     device: Literal["gpu", "cpu"] | None
@@ -186,6 +193,11 @@ class TensoredLibrary(FeatureLibrary):
     """The products of the features of several libraries, PySINDy's TensoredLibrary(libraries)."""
 
     def __init__(self, libraries: Sequence[ArrayLike], *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+
+class WeakPDELibrary(FeatureLibrary):
+    """A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4)."""
+
+    def __init__(self, function_library: ArrayLike | None = ..., derivative_order: Int = ..., spatiotemporal_grid: ArrayLike | None = ..., include_bias: bool = ..., include_interaction: bool = ..., K: Int = ..., H_xt: Float | None = ..., p: Int = ..., *, random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 def fit_model_vjp(x: ArrayLike, coef: ArrayLike, grad: ArrayLike, t: ArrayLike | None = ..., x_dot: ArrayLike | None = ..., u: ArrayLike | None = ..., *, optimizer: ArrayLike | None = ..., feature_library: ArrayLike | None = ..., differentiation_method: ArrayLike | None = ..., t_default: Float = ..., discrete_time: bool = ..., lengths: ArrayLike | None = ..., initial_guess: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in the samples of a fit, from its gradient in the coefficients: what the backward of a recorded fit_model calls."""
