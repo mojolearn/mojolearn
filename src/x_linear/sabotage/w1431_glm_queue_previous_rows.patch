@@ -1,0 +1,12 @@
+diff --git a/x_linear/glm_members.mojo b/x_linear/glm_members.mojo
+--- a/x_linear/glm_members.mojo
++++ b/x_linear/glm_members.mojo
+@@ -393,7 +393,7 @@
+         var hrange = List[Int32](length=4 * (f1 - f0), fill=Int32(0))
+         try:
+             for f in range(f0, f1):  # driver-loop: over this queue's fold groups
+-                folds.append(_Fold(ctx, request, f))
++                folds.append(_Fold(ctx, request, f if len(folds) == 0 else f - 1))  # SABOTAGE w1431-glm-queue-previous-rows (lane w1431): a fold group after a queue's first reads the rows and targets of the group before it
+                 var g = len(folds) - 1
+                 folds[g].tested(ctx)
+                 ctx.enqueue_copy(dst_ptr=hflags.unsafe_ptr().unsafe_offset(2 * g), src_buf=folds[g].flags)

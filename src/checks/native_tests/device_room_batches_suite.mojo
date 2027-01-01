@@ -33,6 +33,9 @@ What an answer should BE is not judged here: each operation has its own checks a
        It fails too, as every case, where the request was never asked: then the members were fitted one by one
    17 to 20  that search over the Ridge members of the weighted entry (lane w1431; x_linear/ridge_members.mojo): with
        sample weights, over one column, over two targets, with positive=True
+   21  GridSearchCV over four powers of TweedieRegressor, three folds (lane w1431; x_linear/glm_members.mojo): the
+       members' Newton fits in rounds, a fold group a queue under the bound (an Apple library fits them alone and asks
+       for no room: the two answers are compared all the same)
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -43,6 +46,7 @@ from checks.native_tests.parity_b_common import (
 )
 from checks.native_tests.parity_b_common import pb_field, pb_grid, pb_result  # case 16 (lane w1426)
 from checks.native_tests.parity_b_common import pb_fit_weighted, pb_fit_y2  # cases 17 and 19 (lane w1431)
+from core.accelerator_target import TARGET_HAS_APPLE_GPU  # case 21 (lane w1431)
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SchemaValue
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
@@ -52,7 +56,7 @@ from core.result_store import ResultArray
 from std.memory import bitcast
 
 comptime _BOTH = 8
-comptime _CASES = 21
+comptime _CASES = 22
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -472,7 +476,46 @@ def _searched_entry(which: Int) raises -> List[UInt8]:
     return kept^
 
 
+def _searched_glm() raises -> List[UInt8]:
+    """Case 21 (lane w1431): GridSearchCV over four powers of TweedieRegressor(alpha=0), three folds, on six rows of one
+    binary column (x = 0, 1 a block; y = 1, 4, 3, 6, 5, 8): the members of a wave fitted in rounds by one request
+    (x_linear/glm_members.mojo), a fold group a queue under the bound. The twelve members' scores and the refit's
+    answers, whose words must not depend on how many fold groups one queue of the device held."""
+    var x: List[Float32] = [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
+    var y: List[Float32] = [1.0, 4.0, 3.0, 6.0, 5.0, 8.0]
+    var kept = List[UInt8]()
+    var settings = Kw()
+    settings.put_float("alpha", 0.0)
+    var base = pb_new("TweedieRegressor", settings)
+    try:
+        var kw = Kw()
+        kw.put_estimator("estimator", base)
+        kw.put_int("cv", 3)
+        kw.put_text("scoring", "neg_mean_squared_error")
+        var made = pb_new("GridSearchCV", kw)
+        try:
+            var powers = List[SchemaValue]()
+            powers.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+            powers.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+            powers.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+            powers.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+            pb_grid(made, 0, "power", powers)
+            pb_fit(made, x, 6, 1, y)
+            var results = pb_result(made, "cv_results_")
+            _numbers_of(pb_field(results, "split0_test_score"), kept)
+            _numbers_of(pb_field(results, "split1_test_score"), kept)
+            _numbers_of(pb_field(results, "split2_test_score"), kept)
+            _bytes_of(pb_call(made, "predict", x, 6, 1), kept)
+        finally:
+            pb_free(made)
+    finally:
+        pb_free(base)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == 21:
+        return _searched_glm()
     if which >= 17:
         return _searched_entry(which)
     if which == 16:
@@ -504,7 +547,13 @@ def body(which: Int) raises:
             cut = room_bound_cut()
         finally:
             room_bound_set(0)
-        require(cut > 0, "no batch was made smaller: the operation did not ask for its room")
+        var asked = cut > 0
+        comptime if TARGET_HAS_APPLE_GPU:
+            # (lane w1431) case 21's request is not served by an Apple library (x_linear/glm_members.mojo: its lone fits
+            # wait for a witness word a stage): its members are fitted alone there and ask for no room. The two answers
+            # are still compared
+            asked = asked or which == 21
+        require(asked, "no batch was made smaller: the operation did not ask for its room")
         require(len(split) == len(whole), String(len(whole)) + " bytes in one batch, " + String(len(split)) + " in several")
         for i in range(len(whole)):  # small-loop(a case's few bytes)
             require(whole[i] == split[i], "byte " + String(i) + " of " + String(len(whole)) + " is " + String(whole[i])
