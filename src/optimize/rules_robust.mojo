@@ -41,13 +41,13 @@ scenarios with one value, where its own weights are not determined; of x, where 
 met and does not press (x moves one way and not the other).
 
 CARE: once per node, output and set of shapes; the solve of the weights once in the guard and once in the backward. State: none. Unsafe memory operations: none."""
-from std.math import ceil, sqrt
+from std.math import ceil
 from std.memory import ArcPointer
 from autograd.function_rule_implicit import implicit_finite, implicit_scaled, implicit_solve, implicit_unsolved
 from autograd.function_rule_kit import RULE_EPS, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE, RuleCall, rule_mark
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _spread
-from checks.numerics import _nd_inf
+from checks.numerics import _nd_inf, identical_sqrt
 from core.native_json_value import JsonDoc
 from optimize.rule_arguments import rule_absent, rule_opened, rule_program_of
 from optimize.rule_program_at import ProgramAt
@@ -191,7 +191,7 @@ def robust_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var found = s.hold(s.answer if of_x else s.others[0])
     var n = s.p.shapes[found].count()
     var tol = Float32(call.real("tol", 1e-06))
-    var share = Float32(sqrt(Float64(tol) + Float64(RULE_EPS)))  # (`_near` of a number of size 1)
+    var share = identical_sqrt(tol + RULE_EPS)  # (`_near` of a number of size 1)
     var side = s.p.reshape(found, [n, 1])
     var points = s.p.join([_spread(s.p, s.p.reshape(found, [1, n]), [count, n]), scenarios], 1)
     var at = ProgramAt(s, program, points, args)

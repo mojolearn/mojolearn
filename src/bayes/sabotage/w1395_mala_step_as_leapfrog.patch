@@ -5,7 +5,7 @@ diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
              depth = Int(w[s0 + _S_DEPTH])
          elif algo == ALGO_MALA:  # one leapfrog step of sqrt(2 tau) (bayes/samplers.mojo `hmc_transition`)
              nsteps = 1
--            eps0 = sqrt(2.0 * eps0)
+-            eps0 = dsqrt64(2.0 * eps0)
 +            eps0 = eps0 + 0.0  # SABOTAGE w1395-mala-step-as-leapfrog: MALA's step size read as the leapfrog's
          elif w[s0 + _S_NSTEPS_GIVEN] != 0.0:
              nsteps = Int(w[s0 + _S_NSTEPS])
