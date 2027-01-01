@@ -1,7 +1,7 @@
 {
   "title": "Minimize a polynomial chaos surrogate of a costly model over the unit sphere",
   "keywords": ["polynomial chaos", "surrogate", "emulator", "manifold optimization", "sphere", "quadrature", "uncertainty", "chaospy", "pymanopt"],
-  "operations": ["pce.fit_quadrature", "pce.generate_quadrature", "pce.generate_expansion", "pce.polynomial_value", "pce.J", "manifoldopt.ConjugateGradient", "manifoldopt.Problem", "manifoldopt.Sphere", "stats.Uniform"],
+  "operations": ["pce.fit_quadrature", "pce.generate_quadrature", "pce.generate_expansion", "pce.Polynomial", "pce.J", "manifoldopt.ConjugateGradient", "manifoldopt.Problem", "manifoldopt.Sphere", "stats.Uniform"],
   "device": "any",
   "expects": "the surrogate equal to the model within 1e-6, and a cost within 1e-3 of the matrix's lowest eigenvalue, the least there is",
   "languages": ["python"]

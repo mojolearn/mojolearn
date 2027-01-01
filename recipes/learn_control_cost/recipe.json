@@ -1,7 +1,7 @@
 {
   "title": "Learn the cost of a model predictive controller from a path",
   "keywords": ["model predictive control", "mpc", "optimal control", "ilqr", "differentiable control", "inverse optimal control", "imitation", "trajectory optimization", "controller tuning"],
-  "operations": ["control.MPC", "control.mpc_simulate", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "operations": ["control.MPC","ops.Session", "ops.Program", "optimize.UserObjective"],
   "device": "any",
   "expects": "the control weight 0.3 within 0.02, from a start of 1",
   "languages": ["python"]

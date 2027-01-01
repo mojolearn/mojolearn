@@ -10,7 +10,8 @@ X = rng.uniform(-1.0, 1.0, (400, 4)).astype(np.float32)
 y = (X @ np.array([3.0, -2.0, 1.0, 0.0]) + 0.1 * rng.standard_normal(400)).astype(np.float32)
 model = Ridge(alpha=0.1).fit(X, y)
 
-problem, names = sensitivity.problem([[-1, 1]] * 4, names=["heat", "flow", "salt", "noise"])
+names = ["heat", "flow", "salt", "noise"]
+problem = sensitivity.ProblemSpec([[-1, 1]] * 4, names=names)
 points = np.asarray(sensitivity.sample.sobol(problem, 1024))           # the rows the analysis needs the model at
 indices = sensitivity.analyze.sobol(problem, np.asarray(model.predict(points.astype(np.float32))))
 first, total = np.asarray(indices["S1"]), np.asarray(indices["ST"])

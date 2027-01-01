@@ -411,7 +411,8 @@ def test_a_stated_fact_names_an_argument_and_the_words_of_its_code():
     for where, name, fact, value, file, words in lines:
         fits = [path for path in functions if C.fnmatch.fnmatchcase(path, where)] if "*" in where else [where]
         answer = name.startswith("->")
-        if not any(name.removeprefix("->") in functions.get(path, ((), ()))[answer] for path in fits):
+        held = [functions.get(path, ((), ()))[answer] for path in fits]
+        if not any(names if name == C.EVERY_ANSWER else name.removeprefix("->") in names for names in held):
             wrong.append("%s has no %s" % (where, name))
         if fact == "shape_of" and not any(value in functions.get(path, ((), ()))[0] for path in fits):
             wrong.append("%s has no argument %s" % (where, value))
@@ -431,6 +432,12 @@ def test_a_fact_of_a_path_goes_before_one_of_a_pattern(tmp_path):
     assert C.call_facts_of(lines, "m.a") == {"eps": {"minimum": 2, "maximum": 0.5}, "->x": {"rule": "matmul"}}
     assert C.call_facts_of(lines, "m.b") == {"eps": {"minimum": 0, "maximum": 0.5}, "->x": {"shape": "[n]"}}
     assert C.call_facts_of(lines, "k.a") == {}
+    # "->*" is every answer that no line names, whether a path or a pattern names it
+    table.write_text("m.a\t->*\tshape\t[]\tf\tw\nm.*\t->x\tshape\t[n]\tf\tw\n")
+    forms = C.call_facts_of(C.read_call_facts(table), "m.a")
+    f = {"outputs": [{"name": n, "kind": "data", "shape": "[...]", "dtype": "F64"} for n in ("x", "loc", "scale")]}
+    assert [r["shape"] for r in C.function_returns(f, forms)] == ["[n]", "[]", "[]"]
+    assert [r["shape"] for r in C.function_returns(f)] == ["[...]"] * 3
     for bad in ("m.a\t->x\tminimum\t2\tf\tw", "m.a\tx\trule\tmatmul\tf\tw", "m.a\t->x\trule\tproduct\tf\tw", "m.a\tx\tshape\tn by n\tf\tw",
                 "m.a\tx\tlength\t3\tf\tw", "m.a\tx\tshape\t[n]\tf"):
         table.write_text(bad + "\n")
@@ -576,11 +583,41 @@ def test_what_is_counted_of_the_shapes(tree):
     assert one(parameters=[silent, other], returns=[dict(x, rule="broadcast")]) == ("complete", [])
     assert one(parameters=[silent, other], returns=[dict(x, shape_of="z")]) == ("partial", ["y"])
     assert one(methods=[{"name": "at", "parameters": [silent], "returns": [x]}]) == ("partial", ["at.z"])
+    # AN ANSWER IS COUNTED WHATEVER ITS CLASS WORD: an array that the entry sizes is "data". alexandergovern takes samples of any shape and
+    # answers two of them by a rule, which says how the samples are taken too; without the rule all three are silent
+    samples = {"name": "samples", "kind": "arrays", "shape": "[...]"}
+    both = [{"name": n, "kind": "data", "shape": "[...]", "dtype": "F64"} for n in ("statistic", "pvalue")]
+    assert one(parameters=[samples], returns=[dict(r, rule="reduce_all") for r in both]) == ("complete", [])
+    assert one(parameters=[samples], returns=both) == ("unknown", ["samples", "->statistic", "->pvalue"])
+    # each word of an array, and one that no schema has yet, silent and stated; a number or an object has no axes to state
+    for word in ("array", "data", "tensor", "tensors", "ragged"):
+        assert one(returns=[dict(silent, kind=word)]) == ("unknown", ["->z"]) and one(returns=[dict(x, kind=word)]) == ("complete", [])
+        assert one(returns=[{"name": "z", "kind": word}]) == ("unknown", ["->z"])
+    for word in C.NO_AXES + ("BpeTokenizer",):
+        assert one(returns=[{"name": "z", "kind": word, "dtype": "I64"}]) == ("none", [])
+    # what a Session has of an object's maker is an answer of it
+    assert one(returns=[{"name": "Curve", "kind": "object"}], session={"returns": [dict(silent, kind="data")]}) == ("unknown", ["->z"])
+    # a method the schema states no answer of answers nothing
+    closed = {"outputs": [], "output_form": None, "output_shape": None, "output_dtype": None, "public": "close"}
+    assert C.method_returns(closed) == [{"name": "close", "kind": "none"}]
+    assert C.method_returns(dict(closed, output_form="rows", public="predict")) == [{"name": "predict", "kind": "array"}]
     said, table = C.facts_table(made(tree)[0])
     # total takes an x of any shape, which nothing states more of, and answers a number
     assert said == ["mojolearn: 0 complete, 0 partial, 1 unknown, 0 none", "preprocessing: 1 complete, 0 partial, 0 unknown, 0 none",
                     "signal: 1 complete, 0 partial, 0 unknown, 0 none", "all: 2 complete, 0 partial, 1 unknown, 0 none"]
     assert table == "total\tunknown\tx\n"
+
+
+def test_an_elementwise_answer_has_the_arrays_broadcast(tree):
+    """Of the library's elementwise functions nearly every one answers an array that the entry sizes, a "data": its row says the rule too."""
+    bend = function("bend", module="signal", path="signal.bend", devices=["cpu"], modes=["identical"], repeatable=True, elementwise=True,
+                    doc="Bends x.", arrays=[{"name": "x", "optional": False, "dtypes": ["F64"], "shape": "[...]"}],
+                    outputs=[{"name": "y", "kind": "data", "shape": "[...]", "dtype": "F64"}])
+    (tree / "src/capi/mojolearn_api.json").write_text(json.dumps(
+        manifest(SCALER, functions=[WAVE, TOTAL, bend], package_version="0.9.2.dev0", schema_hash=7)))
+    e = entries(made(tree)[0])["signal.bend"]
+    assert e["returns"] == [{"name": "y", "kind": "data", "shape": "[...]", "dtype": "F64", "rule": "broadcast"}]
+    assert C.facts_state(e) == ("complete", [])
 
 
 def test_what_a_backward_does_with_a_sessions_operands():

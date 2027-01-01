@@ -180,6 +180,8 @@ RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
 CALL_TABLE = "src/core/schema/call_facts.tsv"
 FORM_FACTS = ("shape", "shape_of", "rule", "undecided")
 RANGE_FACTS = ("minimum", "exclusive_minimum", "maximum", "exclusive_maximum")
+#: the name of a line that speaks of every answer of the function that no line names
+EVERY_ANSWER = "->*"
 #: THE BUDGET, in bytes: the index is read whole at the first question of a process; the whole catalog, compressed, is what a package
 #: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason. Measured 2026-12-31 over
 #: 4,949 operations: the index 1,249,106 and the catalog 1,958,589 compressed (14,914,276 as it lies), 396 an operation
@@ -980,7 +982,7 @@ class Source:
         if "elementwise" in facts.declares:
             # (each element of an answer is of the same element of the arrays: what its row declares says its shape)
             for r in returns:
-                if r["kind"] == "array" and not shape_stated(r):
+                if has_axes(r) and not shape_stated(r):
                     r["rule"] = "broadcast"
         return facts, entry_of(path, facts, f["doc"], signature, rows, returns,
                                gradients=gradient_rows(rows, within, facts.gradient_reason,
@@ -1396,7 +1398,10 @@ def output_row(o, told=None):
 
 
 def function_returns(f, forms=None):
-    return [output_row(o, (forms or {}).get("->" + o["name"])) for o in answers(f)]
+    """Its answers; `forms` by "->" and the answer's name, and by "->*" for every answer that no line names (a law's estimates, whose names
+    are the law's own parameters)."""
+    forms = forms or {}
+    return [output_row(o, forms.get("->" + o["name"]) or forms.get(EVERY_ANSWER)) for o in answers(f)]
 
 
 def answers(f):
@@ -1410,6 +1415,8 @@ def method_returns(m):
     if m["outputs"]:
         return [output_row(o) for o in m["outputs"]]
     kind = {"self": "estimator", "scalar": "scalar"}.get(m["output_form"], "array")
+    if not (m["output_form"] or m["output_shape"] or m["output_dtype"]):
+        kind = "none"  # (close, reset, an optimizer's step: the schema states no answer of it)
     follows = kind == "array" and m.get("sparse_output") in ("csr", "same")  # (sparse where its X is)
     return [row(name="self" if kind == "estimator" else m["public"], kind=kind, shape=m["output_shape"], dtype=m["output_dtype"],
                 sparse_of="X" if follows else None)]
@@ -1565,13 +1572,25 @@ def shape_stated(r):
         form != ["..."] for form in shape_forms(r.get("shape")))
 
 
+#: the class words of an answer that has no axes: one number, or an object. Every other word is counted ("array", "data": an array the entry
+#: sizes, "tensor", "tensors", and one that a later schema adds), for a list of the words with axes overlooked "data", most answers there are
+NO_AXES = ("scalar", "int", "bool", "none", "self", "state", "estimator", "object")
+
+
+def has_axes(r):
+    """Whether a row of an answer can carry extents. (An object that is called by its class's name, "BpeTokenizer", has none.)"""
+    return r["kind"] not in NO_AXES and not r["kind"][:1].isupper()
+
+
 def facts_state(entry):
     """(what an operation states of its arrays' shapes: "complete", "partial", "unknown", or "none" of one that has no array; [the call and the
     array whose shape nothing states]). An argument of any shape is stated where a rule, or an answer of its shape, says how it is taken."""
     arrays, silent = 0, []
-    for call in [entry] + list(entry.get("methods") or ()):
-        who = (call["name"] + ".") if call is not entry else ""
-        answers_of = [r for r in call.get("returns") or () if r["kind"] in ("array", "tensor")]
+    calls = [(entry, "")] + [(m, m["name"] + ".") for m in entry.get("methods") or ()]
+    if entry.get("session"):  # (what a Session has of the function that makes an object: the object's own answer is the object)
+        calls[0] = (dict(entry, returns=list(entry.get("returns") or ()) + list(entry["session"]["returns"])), "")
+    for call, who in calls:
+        answers_of = [r for r in call.get("returns") or () if has_axes(r)]
         ruled, followed = any(r.get("rule") for r in answers_of), {r.get("shape_of") for r in answers_of}
         rows = [(r["name"], shape_stated(r) or ruled or r["name"] in followed) for r in call.get("parameters") or ()
                 if set(r["kind"].split("|")) & {"array", "arrays", "named arrays", "tensor", "tensors"}]
