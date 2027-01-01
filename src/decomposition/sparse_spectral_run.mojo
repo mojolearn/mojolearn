@@ -257,15 +257,19 @@ def spk_augmented_kernel(pa: I32Ptr, va: StPtr, pt: I32Ptr, vt: StPtr, dst: StPt
 
 def _augmented_there[DEVICE: Bool](mut whole: SpCsr, a: WkWords[DEVICE], back: WkWords[DEVICE], m: Int, n: Int, scale: Float64,
                                    alpha: Float64) raises:
-    """The values of `whole`, `_augmented`'s structure, made on the device of A's and A^T's there. The matrix is its own transpose,
-    entry for entry."""
+    """The values of `whole`, `_augmented`'s structure, made on the device of A's and A^T's there, in the place of the ones it has.
+    The matrix is its own transpose, entry for entry. Waits."""
     comptime if DEVICE:
         var entries = whole.nnz()
         var values = StWords[DType.uint64, DEVICE](entries, 0, False)
         process_ctx[TD_CTX_SLOT]().enqueue_function[spk_augmented_kernel](
             a.ptr.at(), a.val.at(), back.ptr.at(), back.val.at(), values.at(), Int64(m), Int64(n), dw(alpha), dw(scale),
             grid_dim=_grid(m + n), block_dim=GE_TPB)
+        whole.there.clear()
         whole.there.append(values.held[0])
+        if len(whole.sources) == entries:  # (a later shift: the structure's own, made with the first)
+            st_wait[DEVICE]()
+            return
         whole.sources = List[Int32](length=entries, fill=Int32(0))
         var tasks = sp_tasks(entries, entries)
         var chunk = host_predict_chunk(entries, tasks)
@@ -320,6 +324,19 @@ def _augmented(a: SpCsr, turned: SpCsr, scale: Float64, alpha: Float64) raises -
     return made^
 
 
+def _shifted(mut whole: SpCsr, a: SpCsr, alpha: Float64):
+    """`_augmented`'s matrix of host values with another alpha: one word a row of A, the rest of it stands."""
+    var m = a.rows
+    var tasks = sp_tasks(m, m)
+    var chunk = host_predict_chunk(m, tasks)
+
+    def part(t: Int) {mut whole, imm a, imm alpha, imm m, imm chunk}:
+        for r in range(t * chunk, min((t + 1) * chunk, m)):  # parallel: this task's rows, each its own word
+            whole.val.host[Int(a.ptr.host[r]) + r] = dw(alpha)
+
+    host_parallelize(part, tasks)
+
+
 def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) raises -> Float64:
     """The largest singular value of A, or the smallest of its min(rows, columns); at least 1 x 1. A's values may lie on the device
     (`SpCsr.there`): none of them is read on the host. Waits."""
@@ -357,8 +374,10 @@ def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) rais
     var alpha = 1.0
     var sigma = 0.0
     var rules = LuRules(PERMC_AUTO)
-    for _ in range(6):  # driver-loop: over the shifts
-        var whole = _augmented(a, turned, scale, alpha)
+    var whole = _augmented(a, turned, scale, alpha)
+    for shift in range(6):  # driver-loop: over the shifts
+        if shift > 0 and len(a.there) == 0:
+            _shifted(whole, a, alpha)
         if len(a.there) > 0:
             _augmented_there[DEVICE](whole, m.a, m.back, a.rows, n, scale, alpha)
         var solver = SquareSolver[DEVICE](whole, whole, rules)
