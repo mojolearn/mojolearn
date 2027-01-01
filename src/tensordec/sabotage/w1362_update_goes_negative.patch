@@ -1,7 +1,7 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -227,3 +227,3 @@
-     if form == CP_MU:
+@@ -282,3 +282,3 @@
+     if ask.form == CP_MU:
 -        var above = kit.ew(OP_MAXS, m, scalar=0.0)
 +        var above = m  # SABOTAGE w1362-update-goes-negative: what the tensor asks for, below 0 too
          var below = kit.mm(now, v)

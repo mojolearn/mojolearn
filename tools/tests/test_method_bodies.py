@@ -65,6 +65,10 @@ def test_a_result_object_s_method_is_a_public_spelling_in_python_alone():
                  row("ttest_ci")]
     assert mb.method_bodies(functions) == {}
     assert mb.method_bodies(functions, class_forms=True) == {"m.ttest_ci": "TtestResult.interval"}
+    # (lane w1362) the reference has the function too, tensorly.cp_to_tensor beside CPTensor.to_tensor: public in Python as well
+    made = {"name": "CPTensor", "methods": {"to_tensor": {"function": "cp_to_tensor"}}}
+    functions = [row("parafac", "tensor", python_bunch=made), row("cp_to_tensor", "tensor")]
+    assert mb.method_bodies(functions, class_forms=True) == {}
 
 
 def test_the_two_tables_name_what_the_manifest_has(manifest):
@@ -74,7 +78,8 @@ def test_the_two_tables_name_what_the_manifest_has(manifest):
     known = {f["path"] for f in functions}
     methods = {m["function"] for f in functions for o in f.get("objects") or [] for m in o.get("methods") or []}
     fits = {o["fit"] for f in functions for o in f.get("objects") or [] if o.get("fit")}
-    assert set(mb.REFERENCE_NAMES) <= methods | fits
+    results = {"%s.%s" % (f["module"], name) for f in functions for _, _, name in mb._result_methods(f)}  # (Python's alone)
+    assert set(mb.REFERENCE_NAMES) <= methods | fits | results
     assert set(mb.PYTHON_CLASS_BODIES) <= known
     plain, python = mb.method_bodies(functions), mb.method_bodies(functions, class_forms=True)
     assert plain and set(plain) < set(python) <= known

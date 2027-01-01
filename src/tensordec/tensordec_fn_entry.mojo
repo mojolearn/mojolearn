@@ -31,6 +31,7 @@ and 72. The settings follow at the ints _Q_* and the floats _F_*.
   17  X                                          factors_k of a ring
   18  X, symmetric                               weights, factor
   19  X, K                                       low_rank, sparse, errors
+  20  list 22 (the slices), list 23              weights, factors_k, projections_k, errors (tensordec/slices.mojo)
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there, but the
 errors, a number a sweep that the host ended the iteration by. CARE: once per call. No state: a second binary compiling this file holds
@@ -51,7 +52,8 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _kit, _lent_call,
     linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
-from tensordec.cp import CP_SAMPLED, CpAsk, cp_fit, cp_lent, cp_symmetric
+from tensordec.cp import CP_ALS, CP_SAMPLED, CpAsk, cp_fit, cp_lent, cp_symmetric
+from tensordec.slices import s2_fit
 from tensordec.steps import (
     TN_AXES, TnArray, tn_chain, tn_count, tn_cp_whole, tn_fits, tn_folded, tn_line, tn_mode, tn_mttkrp, tn_permuted, tn_refused, tn_same,
     tn_unfolded,
@@ -61,10 +63,10 @@ from tensordec.tucker import TkAsk, tk_fit, tk_times
 from x_decomp.linalg_ops_kit_run import LinKit, OP_MUL
 
 comptime TF_ABI = "mojolearn.tensor.functions.v1"
-comptime TF_OPERATION_COUNT = 20
-comptime TF_OPERATIONS = "0 unfold -;1 fold -;2 mode_dot -;3 multi_mode_dot -;4 kronecker -;5 khatri_rao -;6 inner -;7 outer -;8 unfolding_dot_khatri_rao -;9 cp_to_tensor -;10 tucker_to_tensor -;11 tt_to_tensor -;12 tt_matrix_to_tensor -;13 parafac -;14 tucker -;15 tensor_train -;16 tensor_train_matrix -;17 tensor_ring -;18 symmetric_parafac_power_iteration -;19 robust_pca -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime TF_OPERATION_COUNT = 21
+comptime TF_OPERATIONS = "0 unfold -;1 fold -;2 mode_dot -;3 multi_mode_dot -;4 kronecker -;5 khatri_rao -;6 inner -;7 outer -;8 unfolding_dot_khatri_rao -;9 cp_to_tensor -;10 tucker_to_tensor -;11 tt_to_tensor -;12 tt_matrix_to_tensor -;13 parafac -;14 tucker -;15 tensor_train -;16 tensor_train_matrix -;17 tensor_ring -;18 symmetric_parafac_power_iteration -;19 robust_pca -;20 parafac2 -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime TF_ADDRESSES = LINALG_FN_ADDRESSES
-comptime TF_INTS = 95
+comptime TF_INTS = 96
 comptime TF_FLOATS = 15
 
 comptime TF_UNFOLD = 0
@@ -87,6 +89,7 @@ comptime TF_TRAIN_MATRIX = 16
 comptime TF_RING = 17
 comptime TF_SYMMETRIC = 18
 comptime TF_ROBUST = 19
+comptime TF_SLICES = 20
 
 # the addresses of the lists
 comptime _A_RANKS = LINALG_FN_LENT
@@ -123,6 +126,7 @@ comptime _Q_FORM = 91  # fixed: which member of a family
 comptime _Q_REPEATS = 92
 comptime _Q_ITERATIONS = 93
 comptime _Q_RANK = 94  # of a CP decomposition: one number
+comptime _Q_LINE = 95
 # the settings' floats
 comptime _F_TOL = 8
 comptime _F_L2 = 9
@@ -672,6 +676,7 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     ask.l2 = _tolerance(f[unsafe_offset=_F_L2], String("l2_reg"), who)
     ask.criterion = q[unsafe_offset=_Q_CRITERION]
     ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
+    ask.line = q[unsafe_offset=_Q_LINE] != 0
     if form == CP_SAMPLED:
         ask.samples = _at_least(q[unsafe_offset=_Q_SAMPLES], 1, String("n_samples"), who)
         ask.stagnation = _at_least(q[unsafe_offset=_Q_STAGNATION], 0, String("max_stagnation"), who)
@@ -724,6 +729,7 @@ def _tucker(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     ask.start = q[unsafe_offset=_Q_INIT]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
+    ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
     ask.nonnegative = form == 2
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
     ask.given = _given_start(a, x.dims, modes, ranks, who)
@@ -804,7 +810,7 @@ def _symmetric(a: MxIntPtr, q: MxIntPtr) raises:
         if x.dims[k] != x.dims[0]:
             raise tn_refused(who, "the tensor has shape " + shape_text(x.dims) + ": a symmetric one has equal extents")
     var rank = _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who)
-    var made = cp_symmetric(a, x, rank,_at_least(q[unsafe_offset=_Q_REPEATS], 1, String("n_repeat"), who),
+    var made = cp_symmetric(a, x, rank, _at_least(q[unsafe_offset=_Q_REPEATS], 1, String("n_repeat"), who),
                             _at_least(q[unsafe_offset=_Q_ITERATIONS], 1, String("n_iteration"), who), _seed(q, who), who)
     var kit = _kit(a)
     try:
@@ -814,6 +820,49 @@ def _symmetric(a: MxIntPtr, q: MxIntPtr) raises:
         kit.close()
     _ = len(made.factors)  # lent to the kit above
     _ = made.weights.rows
+
+
+def _slices(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+    """parafac2."""
+    var who = String("parafac2")
+    var x = _list(a, _A_LIST, String("tensor_slices"), who)
+    var count = len(x)
+    if count < 1:
+        raise tn_refused(who, "tensor_slices is empty")
+    var ask = CpAsk(who, CP_ALS, _at_least(q[unsafe_offset=_Q_RANK], 1, String("rank"), who))
+    for i in range(count):  # small-loop(the slices)
+        ref s = x[i]
+        if len(s.dims) != 2 or s.dims[1] != x[0].dims[len(x[0].dims) - 1]:
+            raise tn_refused(who, "tensor_slices[" + String(i) + "] has shape " + shape_text(s.dims)
+                + ": every slice is a matrix, and all have the same number of columns")
+        if s.dims[0] < ask.rank:
+            raise tn_refused(who, "tensor_slices[" + String(i) + "] has " + String(s.dims[0]) + " rows, fewer than the rank " + String(ask.rank))
+    var wide = x[0].dims[1]
+    var size: List[Int] = [count, ask.rank, wide]
+    tn_fits(size, who)
+    ask.most = _at_least(q[unsafe_offset=_Q_MOST], 1, String("n_iter_max"), who)
+    ask.start = q[unsafe_offset=_Q_INIT]
+    ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
+    ask.seed = _seed(q, who)
+    ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
+    ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
+    ask.fixed = List[Bool](length=3, fill=False)
+    var ranks = List[Int](length=3, fill=ask.rank)
+    ask.given = _given_start(a, size, [0, 1, 2], ranks, who)
+    var inner = _at_least(q[unsafe_offset=_Q_ITERATIONS], 1, String("n_iter_parafac"), who)
+    var made = s2_fit(a, x, ask, inner)
+    var kit = _kit(a)
+    try:
+        _kept_field(a, kit, String("weights"), [ask.rank], made.parts.weights)
+        for k in range(3):  # driver-loop: over the modes
+            _kept_field(a, kit, String("factors_") + String(k), [size[k], ask.rank], made.parts.factors[k])
+        for i in range(count):  # driver-loop: over the slices
+            _kept_field(a, kit, String("projections_") + String(i), [x[i].dims[0], ask.rank], made.projections[i])
+        _errors_field(a, kit, q, made.parts.errors)
+    finally:
+        kit.close()
+    _ = len(made.projections)  # lent to the kit above
+    _ = made.parts.weights.rows
 
 
 def _robust(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
@@ -853,6 +902,8 @@ def _run(operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         _symmetric(a, q)
     elif operation == TF_ROBUST:
         _robust(a, q, f)
+    elif operation == TF_SLICES:
+        _slices(a, q, f)
     else:
         var kit = _kit(a)
         try:

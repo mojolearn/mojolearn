@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -543,3 +543,3 @@
+         var r = s.p.reshape(s.p.matmul(s.p.transpose(split.live), c), [front, behind, rest])
+-        left = s.p.line(s.p.permute(r, [1, 2, 0]))
++        left = s.p.line(r)  # SABOTAGE w1391-rule-ring-end-in-front: the ring's other end stays in front of the later modes
+     for k in range(first, item + 1):  # small-loop(the modes up to the core asked for)

@@ -6,6 +6,7 @@ cores, each with to_tensor, and a decomposition given back as one argument. The 
 import pickle
 
 import numpy as np
+import pytest
 
 import mojolearn_capi as ml
 
@@ -25,6 +26,8 @@ def test_a_cp_decomposition_is_a_pair_that_goes_back_as_one_argument():
     assert near(ml.tensor.cp_to_tensor(made)) and near(ml.tensor.cp_to_tensor((weights, factors)))
     assert not near(ml.tensor.cp_to_tensor((2 * np.asarray(weights), factors)))  # (the fault: weights that are not the answer's)
     assert near(ml.tensor.cp_to_tensor((None, factors)))  # (the weights are ones here)
+    with pytest.raises(TypeError, match=r"cp_tensor must be a \(weights, factors\) pair, got ndarray"):
+        ml.tensor.cp_to_tensor(X)
 
 
 def test_a_tucker_decomposition_is_a_pair_that_goes_back_as_one_argument():
@@ -33,6 +36,14 @@ def test_a_tucker_decomposition_is_a_pair_that_goes_back_as_one_argument():
     core, factors = made
     assert core.shape == (1, 1) and len(factors) == 2
     assert near(made.to_tensor()) and near(ml.tensor.tucker_to_tensor((core, factors)))
+
+
+def test_parafac2_is_a_tuple_of_three_with_a_projection_a_slice():
+    slices = [X, np.array([[0.0, 0.0], [3.0, 4.0], [0.0, 0.0]], dtype=np.float32)]
+    made = ml.tensor.parafac2(slices, 1, n_iter_max=16)
+    weights, factors, projections = made
+    assert made.weights is weights and made.projections is projections and not hasattr(made, "errors")
+    assert [f.shape for f in factors] == [(2, 1), (1, 1), (2, 1)] and [p.shape for p in projections] == [(2, 1), (3, 1)]
 
 
 def test_a_train_is_a_list_of_cores_with_to_tensor():
