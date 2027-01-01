@@ -145,15 +145,15 @@ struct Factor(Copyable, Movable):
 
 
 def _inner(mut t: Tape, m: Factor, x: Int, u: Int, v: Int, dst: Int):
-    """dst[0] = <u, v> at x."""
+    """dst[0] = <u, v> at x. A tangent's product with itself (every square length of a search) takes x^-1 u once."""
     var words = m.tangent()
     if m.kind == MK_POSITIVE:
         var a = t.over(u, x, words)
-        var b = t.over(v, x, words)
+        var b = a if u == v else t.over(v, x, words)
         t.inner(dst, a, b, words)
     elif m.kind == MK_SPD:  # tr(x^-1 u x^-1 v)
         var a = t.solved(x, u, m.n, m.n)
-        var b = t.solved(x, v, m.n, m.n)
+        var b = a if u == v else t.solved(x, v, m.n, m.n)
         var bt = t.turned(b, m.n, m.n)
         t.inner(dst, a, bt, words)
     else:
