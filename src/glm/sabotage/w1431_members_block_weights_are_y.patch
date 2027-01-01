@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -1609,7 +1609,7 @@
+             elif y_at < 0 or w_at < 0:
+                 var parts = MemberBlockParts()
+                 parts.words_at(y_at, rows * targets)
+-                parts.words_at(w_at, rows)
++                parts.words_at(y_at, rows)  # SABOTAGE w1431-members-block-weights-are-y (lane w1431; the members' twin of w1090c-block-weights-are-y): the block's weights are the targets
+                 there = MemberLeft(member_handoff_block(route, parts))
+                 ys[k] = member_x_word(there.slot.view())
+             else:

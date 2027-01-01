@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_design.mojo b/sensitivity/rules_design.mojo
+--- a/sensitivity/rules_design.mojo
++++ b/sensitivity/rules_design.mojo
+@@ -39,3 +39,3 @@
+         var found = p.call(String("linalg.eigh"), [matrix], rule_mark(String("a"), 0), values)
+-        var least = p.narrow(p.output(found, 1, dims), -1, 0, 1)
++        var least = p.narrow(p.output(found, 1, dims), -1, dims[len(dims) - 1] - 1, 1)  # SABOTAGE S4-other-eigenvector
+         return p.mul(p.matmul(least, p.transpose(least)), weight)

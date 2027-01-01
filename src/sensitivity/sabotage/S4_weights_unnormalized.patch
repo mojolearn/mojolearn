@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_gain.mojo b/sensitivity/cells_gain.mojo
+--- a/sensitivity/cells_gain.mojo
++++ b/sensitivity/cells_gain.mojo
+@@ -75,3 +75,3 @@
+     for l in range(s):  # the samples
+-        var own = dsub(a[unsafe_offset=l] if KIND == 1 else D64_ZERO, less)
++        var own = a[unsafe_offset=l] if KIND == 1 else dneg(less)  # SABOTAGE S4-weights-unnormalized
+         d0[unsafe_offset=l] = own

@@ -51,14 +51,17 @@ struct CellWords[DEVICE: Bool](Movable):
     var address: Int
     #: an answer: 1 it is downloaded to `address`, 2 it stays there on the device; 0 none
     var answer: Int
+    #: an answer's MEMBER dtype: float64, or int64, whose words hold no NaN to publish
+    var dtype: Int
     var own: List[UInt64]
     var held: List[DeviceBuffer[DType.uint64]]
 
-    def __init__(out self, ctxs: List[DeviceContext], address: Int, count: Int, there: Bool, answer: Bool) raises:
+    def __init__(out self, ctxs: List[DeviceContext], address: Int, count: Int, there: Bool, answer: Bool, dtype: Int = MEMBER_F64) raises:
         """`address` 0: words of the call's own, each written before it is read. `there`: the caller's lie on the device.
         `ctxs`: the call's (`CellCall.ctxs`)."""
         self.count = max(count, 1)
         self.address = address
+        self.dtype = dtype
         self.answer = 0
         if answer and count > 0:
             self.answer = 2 if there else 1
@@ -106,9 +109,9 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
         self.kept.append(CellWords[Self.DEVICE](self.ctxs, address, count, there, False))
         return len(self.kept) - 1
 
-    def asked(mut self, address: Int, count: Int, there: Bool) raises -> Int:
-        """An answer of the call, which `finish` hands over."""
-        self.kept.append(CellWords[Self.DEVICE](self.ctxs, address, count, there, True))
+    def asked(mut self, address: Int, count: Int, there: Bool, dtype: Int = MEMBER_F64) raises -> Int:
+        """An answer of the call, which `finish` hands over: float64 words, or whole numbers as int64 words (MEMBER_I64)."""
+        self.kept.append(CellWords[Self.DEVICE](self.ctxs, address, count, there, True, dtype))
         return len(self.kept) - 1
 
     def room(mut self, count: Int) raises -> Int:
@@ -197,7 +200,7 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
             for k in range(len(self.kept)):  # driver-loop: over the call's answers
                 if self.kept[k].answer != 0:
                     answer_land(self.ctxs[0], self.kept[k].held[0], self.kept[k].address, self.kept[k].count, self.kept[k].answer == 2,
-                                MEMBER_F64)
+                                self.kept[k].dtype)
             self.ctxs[0].synchronize()
         self.kept.clear()
         self.numbers.clear()

@@ -1629,6 +1629,14 @@ typedef struct mojolearn_table {
  * state over and answers, last, the state to use from there on. SCHEMA_INPUT_CHANGES_STATE in
  * core/member_schema_types.mojo; the schema's "changes_state". */
 #define MOJOLEARN_INPUT_CHANGES_STATE 262144
+/* (lane w1439; additive, signatures unchanged): A CALL OF THE METHOD CHANGES ITS ESTIMATOR UNDER ONE SETTING OF THE
+ * ESTIMATOR ALONE (IterativeImputer.transform draws on under sample_posterior). mojolearn_estimator_method_output with
+ * index -2 answers the setting: the parameter's name, then each value of it that leaves the estimator as it was, a
+ * newline before each (false / true, null, a whole number, a text as it is). A Session's node of such a method reads
+ * the state's own setting once and, where it is none of those values, takes the state over as for
+ * MOJOLEARN_INPUT_CHANGES_STATE. SCHEMA_INPUT_CHANGES_STATE_WHEN in core/member_schema_types.mojo; the schema's
+ * "changes_state_when". */
+#define MOJOLEARN_INPUT_CHANGES_STATE_WHEN 524288
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0

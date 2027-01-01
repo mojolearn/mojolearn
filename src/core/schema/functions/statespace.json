@@ -1,6 +1,6 @@
 {
   "module": "statespace",
-  "declares": {"repeatable": ["gaspari_cohn"], "elementwise": ["gaspari_cohn"]},
+  "declares": {"elementwise": ["gaspari_cohn"]},
   "source": "lane S3 (2027-01-01; the scientific machine learning agenda, section 3D): the ensemble Kalman methods, members of the state-estimation family beside KalmanFilter, ExtendedKalmanFilter, UnscentedKalmanFilter (core/schema/statespace.json) and seqmc.ParticleFilter. Searched before adding: no function carried an ensemble of states, tapered by distance, or estimated parameters by one; optimize.least_squares needs derivatives of the model. Names as the family's (pykalman's): X, transition_functions, observation_functions, transition_covariance, observation_covariance, random_state, filter, smooth, filtered_state_means.",
   "note": "assimilation/ensemble_fn_entry.mojo states the request. An additive inflation is what transition_covariance is, so it has no second name; a first ensemble of a mean and a covariance is stats.multivariate_normal.rvs', so no argument draws one. The two *_vjp functions are what a recording Session's backward calls.",
   "shared": {

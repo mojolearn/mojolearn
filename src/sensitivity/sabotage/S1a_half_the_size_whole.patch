@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_profile.mojo b/sensitivity/cells_profile.mojo
+--- a/sensitivity/cells_profile.mojo
++++ b/sensitivity/cells_profile.mojo
+@@ -173,3 +173,3 @@
+         if not dgt(far, D64_ZERO) or not dlt(far, D64_INF):
+-            far = dmul(D64_HALF, size)
++            far = size  # SABOTAGE S1a-half-the-size-whole
+     var up = g > middle

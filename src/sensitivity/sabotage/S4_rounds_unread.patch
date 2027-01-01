@@ -1,0 +1,8 @@
+diff --git a/sensitivity/design.mojo b/sensitivity/design.mojo
+--- a/sensitivity/design.mojo
++++ b/sensitivity/design.mojo
+@@ -256,3 +256,3 @@
+     var k = sens_whole(q, DQ_COUNT, 1, String("k"), who)
+-    var most = sens_whole(q, DQ_ROUNDS, 0, String("maxiter"), who)
++    var most = sens_whole(q, DQ_ROUNDS, 0, String("maxiter"), who) + 8  # SABOTAGE S4-rounds-unread
+     var tol = _share(f, DF_TOL, String("tol"), who)

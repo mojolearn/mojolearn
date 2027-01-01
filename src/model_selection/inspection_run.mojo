@@ -62,7 +62,7 @@ from core.result_array import result_notices_append
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_text, field_bytes, field_vector, field_matrix
-from core.result_store import ResultArray, ResultNesting, result_mint
+from core.result_store import ResultArray, ResultNesting, result_field_free, result_mint
 from core.abi.abi_core import (
     MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_FAMILY_QUERY, member_call,
@@ -97,7 +97,8 @@ from ensemble.meta_more_run import linspace, isclose, mquantile, mquantile_betwe
 from ensemble.meta_more_run import stream_permutation, MORE_STREAM_ROWS, MORE_STREAM_REPEAT
 from randstreams.stream import rs_permutation_chain, rs_permutation_half
 # lane w830: the array work, on the device or its host twin
-from core.device_lent import lent_home
+from core.device_lent import lent_home, lent_home_counted
+from core.xp_dev_inspection import AVERAGES_F32_THERE, AVERAGES_F64_THERE
 from core.device_route import DeviceRoute
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.member_predict_dst import MemberLeft  # lane w1143: the drawn rows of a y in a slot
@@ -904,15 +905,23 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFea
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
         var kept = List[ResultArray]()
-        member_host_call_result(entry[].plan, entry[].record, op, call, asked_keys, asked_values, kept)
+        # (lane w1442) an answer that is averaged and not given stays on the device where its member leaves it there; before, it came
+        # home, was widened and went up again. One that does not is counted: it crosses for the averages
+        member_host_call_result(entry[].plan, entry[].record, op, call, asked_keys, asked_values, kept,
+                                answers_there=copies.slots and not keep_rows)
         if len(kept) == 0 or kept[0].rows != count * n:
+            for k in range(len(kept)):  # small-loop(the call's fields)
+                result_field_free(kept[k])
             raise Error("RuntimeError: mojolearn core: " + entry[].record.name
                         + " answered no response for partial_dependence")
         var cols = max(kept[0].cols, 1)
-        var wide = List[Float64](length=max(count * n * cols, 1), fill=0.0)
-        member_convert(Int(kept[0].data.unsafe_ptr()), kept[0].dtype, cols, Int(wide.unsafe_ptr()), MEMBER_F64,
-                       count * n, cols, False)
-        _ = len(kept)
+        var stays = kept[0].on_device()
+        var wide = List[Float64](length=1 if stays else max(count * n * cols, 1), fill=0.0)
+        if not stays:
+            member_convert(Int(kept[0].data.unsafe_ptr()), kept[0].dtype, cols, Int(wide.unsafe_ptr()), MEMBER_F64,
+                           count * n, cols, False)
+            if copies.device and not keep_rows:
+                lent_home_counted()
         var binary = op == MEMBER_OP_PREDICT_PROBA and cols == 2  # (a classifier's only method of that name)
         var take = 1 if binary else 0
         var outs = 1 if binary else cols
@@ -924,7 +933,15 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFea
         var wide_at = Int(wide.unsafe_ptr())
         # numpy's average over each grid point's rows (core/row_averages.mojo, one body on either column)
         var means = List[Float64](length=count * outputs + 1, fill=0.0)
-        if copies.device:
+        if stays:
+            try:
+                # (float32 or float64: the two a member leaves for a caller that keeps answers there, core/member_host_door.mojo)
+                member_device_averages(copies.route, kept[0].device_word(0), weights, n, cols, take, outputs, count,
+                                       Int(means.unsafe_ptr()),
+                                       AVERAGES_F64_THERE if kept[0].device_word(5) == 8 else AVERAGES_F32_THERE)
+            finally:
+                result_field_free(kept[0])
+        elif copies.device:
             member_device_averages(copies.route, wide_at, weights, n, cols, take, outputs, count,
                                    Int(means.unsafe_ptr()))
         else:
@@ -949,6 +966,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFea
 
             host_parallelize(lay, n, 4 * n * nout * count)  # a row: a word moved an output and grid point, strided
         _ = len(wide)
+        _ = len(kept)
         _ = len(individual)
         first += count
     return _answer(axes, extents, outputs, n, kind, average, individual, False, String(""))

@@ -26,8 +26,8 @@ writes after their folds.
 THE ROWS ARE READ AND NEVER WRITTEN, so a fold slot on this queue's context is read where it lies (`fold_x_here`); the
 lone fit copies it, for its second chances write over X.
 
-THE WAITS: two for a queue of any number of groups and members (the verdicts; the coefficients), where the lone fits take
-five a member. THE FOLDS' LAUNCHES are core/blocked_moments.mojo `bm_sum_fold_queued`'s, which `bm_sum_fold` makes too.
+THE WAITS: two for a queue of any number of groups and members (the verdicts; the coefficients; on Apple one more between
+groups of many rows, GRAM_APPLE_QUEUE_STEPS), where the lone fits take five a member. THE FOLDS' LAUNCHES are core/blocked_moments.mojo `bm_sum_fold_queued`'s, which `bm_sum_fold` makes too.
 
 LIFETIMES: a buffer a launch reads is in `folds`, `systems` or `ws` before that launch is enqueued, and those lists are
 released after a wait, whether the queue was made whole or a step of it was refused (`linear_gram_fit_members_host`).
@@ -44,6 +44,7 @@ ONE DEVICE. Under a plan of several devices the entry answers 1 (not served): th
 plan (glm/blocked_moments_multi_gpu.mojo). State: none."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.blocked_moments import BmPtr, bm_leaf_cross_kernel, bm_leaf_gram_kernel, bm_sum_fold_queued
 from core.blocked_moments_ops import BM_MAX_LEVELS, BM_TILE, BM_TPB, bm_leaf_count
 from core.device_plan import DevicePlan
@@ -57,6 +58,10 @@ from glm.impl.gs_solve import GsSolve
 from x_decomp.center_device import col_means_buf, col_sums_pair_buf
 
 comptime _Request = MutPointer[GramMembers, MutUntrackedOrigin]
+
+#: ON APPLE, the Gram chain steps enqueued between two waits: the bound x_linear/device.mojo keeps a launch under
+#: (GLM_APPLE_SLICE_MACS). A lone fit waits behind each fold of its leaves
+comptime GRAM_APPLE_QUEUE_STEPS = 1 << 29
 
 
 @always_inline
@@ -207,11 +212,21 @@ def linear_gram_fit_members_host(plan: DevicePlan, ctx: DeviceContext, request: 
         var systems = List[GsSolve]()
         var ws = List[DeviceBuffer[DType.float32]]()
         var first = request[].fold_first[f0]  # the queue's first member: its members follow one another
+        var steps = 0
         try:
             for f in range(f0, f1):  # driver-loop: over this queue's fold groups
                 folds.append(_FoldKept(ctx, request, f))
                 folds[len(folds) - 1].moments(ctx, request, f)
                 folds[len(folds) - 1].factors(ctx, request, f, systems, ws)
+                comptime if TARGET_HAS_APPLE_GPU:
+                    # (lane w1443) macOS cuts a command buffer that holds a contended GPU too long and says nothing
+                    # (x_linear/witness.mojo): a wait between groups once their Gram steps pass the bound. It moves no
+                    # word, and the lists keep every buffer
+                    steps += request[].fold_rows[f] * request[].fold_cols[f] * (request[].fold_cols[f] + 1) // 2
+                    if steps >= GRAM_APPLE_QUEUE_STEPS and f + 1 < f1:
+                        ctx.synchronize()
+                        request[].waits += 1
+                        steps = 0
             request[].queued = max(request[].queued, len(systems))
             ctx.synchronize()  # every member's verdict word is home
             request[].waits += 1

@@ -1,0 +1,12 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -855,7 +855,7 @@
+         shapes[i] = shape
+         var group = -1
+         for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+-            if _members_alike(member_members_call(request, leads[k]), call):
++            if True:  # SABOTAGE w1443-kmeans-fold-leak (lane w1443): every KMeans member of the request is taken for a member of the first fold's group and is fitted on that fold's rows
+                 group = k
+                 break
+         if group < 0:

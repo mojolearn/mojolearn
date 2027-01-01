@@ -28,6 +28,7 @@ from x_linear.x_linear_host_impl import x_linear_block_codes_host
 from x_linear.linear_entry_table_ext import XL_OP_DEVIANCE
 from x_linear.deviance_host import deviance_host
 from x_linear.linear_entry_table_ext import XL_OP_FOLD_IDS  # lane w1090f
+from x_linear.linear_entry_table_ext import XL_OP_FIT_MEMBERS  # lane w1431: refused on this column
 from x_linear.logcv import logcv_fold_ids
 
 
@@ -148,6 +149,10 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             r[] = p[unsafe_offset=0]
         elif operation == XL_OP_FOLD_IDS:
             r[] = xl_fold_ids_host_run(a[unsafe_offset=0], a[unsafe_offset=1], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
+        elif operation == XL_OP_FIT_MEMBERS:
+            # lane w1431: a GPU column's request (x_linear/glm_members.mojo); named here so that it does not fall to the
+            # default arm below. The host fits its members across its cores (core/member_set_run.mojo)
+            raise Error("x_linear ops: the host column fits its members one by one: it has no request of several")
         else:
             r[] = xl_best_alpha_host_run(a[unsafe_offset=0], p[unsafe_offset=0])
         return 0

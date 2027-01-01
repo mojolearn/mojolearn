@@ -9,8 +9,8 @@ mu the constant that makes it largest, so it moves with the others and adds noth
     d / d theta = 1/2 sum_ij (alpha_i alpha_j - K^-1_ij) dK_ij / d theta,     theta the logarithms of the lengthscales, the scale and the noise.
 What a search minimizes is minus that and the priors' logarithms, over n, as GPyTorch's exact likelihood is over its data.
 
-THE FACTOR is made a column a launch, a row a unit: a unit works its column's pivot out as well as its own entry, so no launch waits for the
-diagonal, and the words are cholesky/chol_cell.mojo's `chol_factor_d64`'s. A pivot that is not above 0 is NaN from there on.
+THE FACTOR is made a column a launch, a row a unit: the unit of row j + 1, whose last entry before the diagonal is column j's, goes on to its
+own pivot, so the next launch finds it and no launch is for the diagonal alone. The words are cholesky/chol_cell.mojo's `chol_factor_d64`'s. A pivot that is not above 0 is NaN from there on.
 No allocation, no state."""
 from checks.numerics import _nd_inf
 from cholesky.chol_cell import chol_rest_d64
@@ -171,27 +171,38 @@ def bo_gram(u: Int, w: BW):
 
 
 @always_inline
+def _factor_root(w: BW, a: QuadArgs, p: Int, at: Int, j: Int) -> D64:
+    """The root on the diagonal of row j of factor p at `at`, whose entries before it are made."""
+    var n = a.i3
+    var diagonal = w[unsafe_offset=a.i1 + p * n * n + j * n + j]
+    if a.i4 != 0:
+        diagonal = dadd(diagonal, w[unsafe_offset=a.i4 + p])
+    var pivot = chol_rest_d64(w, at + j * n, at + j * n, j, diagonal)
+    return dsqrt(pivot) if dgt(pivot, D64_ZERO) else D64_NAN
+
+
+@always_inline
 def bo_factor(u: Int, a: QuadArgs, w: BW):
     """BC_FACTOR. Column i0 of the factors at i2 of the i3 x i3 matrices at i1 (their lower triangles; i4 is added to the diagonal, a word), a row
-    a unit (module note). i5: 1 where the frame says which matrices are asked."""
+    a unit, and the next column's root (module note). i5: 1 where the frame says which matrices are asked."""
     var j = a.i0
     var n = a.i3
     var left = n - j
     var p = u // left
+    var i = j + u - p * left
+    if i == j and j > 0:  # (the launch before left it)
+        return
     if a.i5 != 0 and not bo_on(w, p):
         return
-    var i = j + u - p * left
-    var from_ = w.unsafe_offset(a.i1 + p * n * n)
     var at = a.i2 + p * n * n
-    var diagonal = from_[unsafe_offset=j * n + j]
-    if a.i4 != 0:
-        diagonal = dadd(diagonal, w[unsafe_offset=a.i4 + p])
-    var pivot = chol_rest_d64(w, at + j * n, at + j * n, j, diagonal)
-    var root = dsqrt(pivot) if dgt(pivot, D64_ZERO) else D64_NAN
+    var root = _factor_root(w, a, p, at, 0) if j == 0 else w[unsafe_offset=at + j * n + j]
     if i == j:
-        w[unsafe_offset=at + j * n + j] = root
-    else:
-        w[unsafe_offset=at + i * n + j] = trsm_pivot_d64(chol_rest_d64(w, at + i * n, at + j * n, j, from_[unsafe_offset=i * n + j]), root)
+        w[unsafe_offset=at] = root
+        return
+    w[unsafe_offset=at + i * n + j] = trsm_pivot_d64(
+        chol_rest_d64(w, at + i * n, at + j * n, j, w[unsafe_offset=a.i1 + p * n * n + i * n + j]), root)
+    if i == j + 1:
+        w[unsafe_offset=at + i * n + i] = _factor_root(w, a, p, at, i)
 
 
 @always_inline

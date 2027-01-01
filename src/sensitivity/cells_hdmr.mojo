@@ -22,7 +22,7 @@ order first.
 No state, no allocation, no launch."""
 from cholesky.chol_cell import chol_backward_d64, chol_factor_d64, chol_forward_d64
 from core.d64_words import (
-    D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsub, dw,
+    D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsub, dto_int, dw,
 )
 from core.resample_index_map import draw_permutation_key
 from core.words_up import TailsP
@@ -543,6 +543,8 @@ def sens_cell_hdmr[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP
             total = dadd(total, a[unsafe_offset=r * _n(p, 1) + i])
         comptime if KIND == 0:
             total = ddiv(total, dfrom_int(draws))
+        elif KIND == 2:
+            total = UInt64(dto_int(total))
         d0[unsafe_offset=i] = total
     elif CELL == SC_HD_WEIGHT:
         _weight(i, p, a, b, d0)

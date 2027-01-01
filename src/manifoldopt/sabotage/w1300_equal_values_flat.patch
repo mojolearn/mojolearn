@@ -1,7 +1,7 @@
 diff --git a/manifoldopt/small.mojo b/manifoldopt/small.mojo
 --- a/manifoldopt/small.mojo
 +++ b/manifoldopt/small.mojo
-@@ -224,4 +224,4 @@
+@@ -109,4 +109,4 @@
      if dle(dabs(apart), dmul(size, _BESIDE)):
          var middle = dmul(D64_HALF, dadd(x, y))
 -        return sm_slope(which, middle, dmul(D64_HALF, dadd(fx, fy)))

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_identify.mojo b/sensitivity/rules_identify.mojo
+--- a/sensitivity/rules_identify.mojo
++++ b/sensitivity/rules_identify.mojo
+@@ -95,3 +95,3 @@
+         rows = p.div(rows, deviations)
+-    var pulled = p.matmul(rows, p.add(g, p.transpose(g)))
++    var pulled = p.matmul(rows, g)  # SABOTAGE S1-fisher-gradient-one-sided
+     if sigma >= 0:
