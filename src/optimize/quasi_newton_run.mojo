@@ -23,6 +23,8 @@ from optimize.search_run import SearchWords
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 #: the terms of one part of a sum
 comptime QN_CHUNK = 512
+#: the most products `QuasiRun.dots` takes at once: the words an update keeps after a sum's parts
+comptime QN_DOTS = 3
 
 comptime QN_TIMES = 0  # row t of a matrix (i0, i3 a row) times the vector at i1, to i2 + t
 comptime QN_PAIR = 1  # row t of the matrix at i0 plus d0 (u v^T + v u^T) / 2, u at i1, v at i2, i3 numbers
@@ -216,10 +218,16 @@ struct QuasiRun[DEVICE: Bool](Movable):
 
     def dot(self, a: Int, b: Int, n: Int, parts: Int) raises -> Float64:
         """The product of the n numbers at `a` and at `b`; its parts, and then it, from `parts` on."""
+        return self.dots([a], [b], n, parts)[0]
+
+    def dots(self, a: List[Int], b: List[Int], n: Int, parts: Int) raises -> List[Float64]:
+        """`dot` of each pair a[k], b[k] (at most QN_DOTS), behind one wait: the parts' words serve one sum after another, and
+        the sums stand side by side after them."""
         var count = ceildiv(n, QN_CHUNK)
-        self.run[QN_PART](count, 2 * min(n, QN_CHUNK), QnArgs(a, b, parts, n))
-        self.run[QN_FOLD](1, count, QnArgs(parts, count, parts + count, 0))
-        return self.take(parts + count, 1)[0]
+        for k in range(len(a)):  # driver-loop: over an update's products (at most QN_DOTS)
+            self.run[QN_PART](count, 2 * min(n, QN_CHUNK), QnArgs(a[k], b[k], parts, n))
+            self.run[QN_FOLD](1, count, QnArgs(parts, count, parts + count + k, 0))
+        return self.take(parts + count, len(a))
 
 
 def qn_words(values: List[Float64], mut into: List[UInt64]):

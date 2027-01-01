@@ -1,7 +1,7 @@
 diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
 --- a/optimize/tools_fn_entry.mojo
 +++ b/optimize/tools_fn_entry.mojo
-@@ -732,12 +732,12 @@
+@@ -731,12 +731,12 @@
              room.append(lsa_room(r.ctx[0], u, u))
          var matrix = Int(r.s.at().unsafe_offset(at))
          var columns = Int(r.s.at().unsafe_offset(AI_LEN))
