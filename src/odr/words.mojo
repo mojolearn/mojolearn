@@ -38,7 +38,9 @@ comptime OH_TRI = 24      # a run's triangle: (p + 1)(p + 2) / 2 words, a row at
 comptime OH_OUT = 25      # OU_*
 comptime OH_SUMS = 26     # a run's sums; the place right behind OU_*'s words
 comptime OH_NUM = 27      # NU_*
-comptime OH_LEN = 28
+comptime OH_KEPT = 28     # an observation's elimination at the step's alpha (odr/cells.mojo `odr_kept`), which its correction, and both of them for
+# the second right-hand side, read
+comptime OH_LEN = 29
 
 comptime NU_ALPHA = 0     # the Levenberg-Marquardt parameter
 comptime NU_LEN = 1

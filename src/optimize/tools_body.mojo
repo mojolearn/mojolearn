@@ -12,8 +12,8 @@
                        the Hessian, by the built-in objective's own value, gradient and Hessian product
                        (optimize/objective_body.mojo)
     bounded_unit       `lsq_linear(method='bvls')`: the active-set method of Stark and Parker (scipy/optimize/_lsq/bvls.py,
-                       statement for statement), each free problem by the least-squares family's QR (optimize/lsq_body.mojo
-                       `_free_newton`). Method 'trf' is optimize/trf_linear_body.mojo
+                       statement for statement), the free columns' QR updated as one enters or leaves
+                       (optimize/passive_qr.mojo; `_free_newton`'s ridge where they have no full rank). Method 'trf' is optimize/trf_linear_body.mojo
 
 THE PINNED DECISION: the step of a forward difference is what it is in float32, (x + h) - x, as scipy's; where that is 0,
 sqrt(eps) max(1, |x|), as scipy's too."""
@@ -23,6 +23,7 @@ from optimize.lsq_body import LSQ_ROOT_EPS, _free_newton
 from optimize.lsq_cells import LSQ_EPS  # lane w749b: its one definition moved beside the per-point cells
 from optimize.min_methods_body import ST_LEN, ST_EVALS, ST_F, ST_SLOPE, ST_STEP, WOLFE_AMAX, _first_step, opt_wolfe
 from optimize.objective_body import opt_hessian_product, opt_objective
+from optimize.passive_qr import pq_at, pq_enter, pq_leave, pq_solve, pq_sound, pq_turn
 from optimize.usermodel_objective import OBJ_USER, asked_objective
 from optimize.words import OBJ_ROSENBROCK
 from usermodel.asked import ASK_RUNNING, ask_pending  # lane w1264: `search_line[True]`
@@ -253,7 +254,54 @@ comptime SI_LEN = 4
 
 @always_inline
 def bounded_scratch(m: Int, n: Int) -> Int:
-    return m + 3 * n + (m + n) * (n + 1) + 2 * n
+    """A x_held - b (m), the gradient and the free solution (n each), the factor's columns, its z, R and Q (`_free_step`),
+    and `_free_newton`'s own."""
+    return m + 4 * n + pq_at(n) + m * min(m, n) + (m + n) * (n + 1) + 2 * n
+
+
+def _free_step(A: PF, f: PF, m: Int, n: Int, held: PF, order: PF, own: PF, mut k: Int, dst: PF):
+    """The least-squares solution of A_free p = -f over the columns with held[j] = 0 into dst (0 elsewhere). The factor of
+    the k columns whose numbers stand in `order` (n words; then z, n; R; Q: optimize/passive_qr.mojo) is the last call's:
+    the columns that went onto a bound leave it and the ones that came off one enter, ascending. Columns of less than full
+    rank, or more of them than rows, have none (k = 0 then, and the next call begins from nothing): `_free_newton`'s ridge.
+    `own`: its workspace."""
+    var z = order.unsafe_offset(n)
+    var R = z.unsafe_offset(n)
+    var Q = R.unsafe_offset(pq_at(n))
+    var free = 0
+    for j in range(n):  # small-loop(over the variables)
+        dst[unsafe_offset=j] = Float32(0)
+        free += 1 if held[unsafe_offset=j] == Float32(0) else 0
+    if free == 0:
+        return
+    if free <= m:
+        var before = k
+        for back in range(before):  # small-loop(over the factor's columns, the last first)
+            var p = before - 1 - back
+            var j = Int(order[unsafe_offset=p])
+            if held[unsafe_offset=j] == Float32(0):
+                dst[unsafe_offset=j] = Float32(1)  # (for the loop below: it is in)
+                continue
+            var count = pq_leave(R, z, k, p, own)
+            pq_turn(Q, own, count, m, 0, m)
+            for t in range(p + 1, k):  # small-loop(over the columns behind it)
+                order[unsafe_offset=t - 1] = order[unsafe_offset=t]
+            k -= 1
+        for j in range(n):  # small-loop(over the variables)
+            if held[unsafe_offset=j] == Float32(0) and dst[unsafe_offset=j] == Float32(0):
+                pq_enter(A.unsafe_offset(j * m), 1, f, Q, R, z, own, k, m)
+                order[unsafe_offset=k] = Float32(j)
+                k += 1
+            dst[unsafe_offset=j] = Float32(0)
+        if pq_sound(R, k, m):
+            for t in range(k):  # small-loop(over the factor's columns)
+                z[unsafe_offset=t] = -opt_dot(Q.unsafe_offset(t * m), f, m)
+            pq_solve(R, z, k, own)
+            for t in range(k):  # small-loop(over the factor's columns)
+                dst[unsafe_offset=Int(order[unsafe_offset=t])] = own[unsafe_offset=t]
+            return
+        k = 0
+    _free_newton(A, f, m, n, held, own, dst, -1, 1)
 
 
 @always_inline
@@ -302,14 +350,15 @@ def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
     var f = ws             # A x_held - b
     var g = f.unsafe_offset(m)
     var z = g.unsafe_offset(n)
-    var keep = z.unsafe_offset(n)
-    var qr = keep.unsafe_offset(n)
+    var order = z.unsafe_offset(n)  # the free columns' factor (`_free_step`)
+    var qr = order.unsafe_offset(2 * n + pq_at(n) + m * min(m, n))
+    var inn = 0                     # how many columns it holds
     for k in range(n):  # small-loop(over the variables)
         held[unsafe_offset=k] = Float32(0)
         x[unsafe_offset=k] = Float32(0)
     for i in range(m):  # native data loop (over the rows)
         f[unsafe_offset=i] = -b[unsafe_offset=i]
-    _free_newton(A, f, m, n, held, qr, free)
+    _free_step(A, f, m, n, held, order, qr, inn, free)
     var inside = True
     for k in range(n):  # small-loop(over the variables)
         inside = inside and free[unsafe_offset=k] >= lo[unsafe_offset=k] and free[unsafe_offset=k] <= hi[unsafe_offset=k]
@@ -339,7 +388,7 @@ def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
             break
         it += 1
         _residual(A, b, x, m, n, f, held, True)
-        _free_newton(A, f, m, n, held, qr, z)
+        _free_step(A, f, m, n, held, order, qr, inn, z)
         var out_ = False
         for k in range(n):  # small-loop(over the variables)
             if held[unsafe_offset=k] != Float32(0):
@@ -376,7 +425,7 @@ def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
         held[unsafe_offset=pick] = Float32(0)
         for _ in range(n + 1):  # small-loop(each round holds one variable more, or is the last)
             _residual(A, b, x, m, n, f, held, True)
-            _free_newton(A, f, m, n, held, qr, z)
+            _free_step(A, f, m, n, held, order, qr, inn, z)
             var alpha = _nd_inf()
             var stop = -1
             var side = Float32(0)

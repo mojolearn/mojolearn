@@ -13,26 +13,29 @@ THE REQUEST (descriptor; every word borrowed for the call):
     columns at 142 and 143); 150 cell_type (its code + 1; 0: None), 151 degree, 152 block_size, 153 quadrature_degree is
     given, 154 form, 155 tag is given, 156 tag, 157 coefficient_on (0: None, 1 cells, 2 vertices), 158 the program's
     handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree, 164 the caller keeps
-    the answers on the device (the schema's "device_answers": the mesh generators, which are lent no array)
+    the answers on the device (the schema's "device_answers": the mesh generators, which are lent no array, and
+    assemble_operator, whose RESULT then owns the operator's numbers)
   floats: none read
 THE RESULT: a RESULT this entry mints. An array answered where the call was lent one on the device stays there.
 
 WHERE IT RUNS: every step on this library's column (fem/run.mojo), the caller's arrays read where they lie; the host reads
-counts and flags and, for assemble_operator alone, the cells' matrices, because a linear operator is words of the host
-(operators/words.mojo). quadrature is a table of a few numbers made here.
+counts and flags. assemble_operator makes its two factors there too; a session's stay there, in a slot that the operator's words
+name (operators/held.mojo), and a caller that frees the RESULT once it has read it is given words that hold them, which come home
+in one read. quadrature is a table of a few numbers made here.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.d64_words import dw
-from core.device_lent import LentAnswers, on_device_array
+from core.device_lent import LentAnswers, lent_home_counted, on_device_array
 from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_TEXT, FN_U32, FnArray, FnIntPtr, FnResult, field_text, fn_array, fn_lent,
 )
-from core.host_column import host_items
 from core.lent_sparse import HomeSparse
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.result_array import ResultArray
 from core.sparse_admit import (
     SPARSE_CSR, SPARSE_DESC_WORDS, SPARSE_LAYOUT_BIT, SPARSE_ONE_BASED, sparse_admit_csr32, sparse_desc_read,
 )
@@ -53,7 +56,8 @@ from fem.words import (
     FQ_POINTS, FQ_PROGRAM, FQ_SHAPE, FQ_TAGS, FQ_VBAR, FQ_VEL, FQ_VEL_MODE, FQ_VERTS_N,
 )
 from formats.sparse_make_run import _At
-from operators.words import OperatorView, operator_matrix, operator_product, operator_turned
+from operators.held import held_slot_of
+from operators.words import HELD_SPARSE, OperatorView, operator_held, operator_matrix, operator_product, operator_turned
 from optimize.fn_shared import opt_objective_plan
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_NIN, UH_OUTN, uh_in_size
@@ -765,34 +769,28 @@ def _assemble_vector(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
-def _operator(n: Int, cells: Int, order: Int, var gather: List[Int32], var numbers: List[Int32]) raises -> List[UInt32]:
-    """G^T B G as a linear operator's words: G takes the unknowns to every cell's own (one 1 a row), B is the cells'
-    matrices side by side on the diagonal. No matrix of the mesh is made, and no sum of entries."""
-    var rows = cells * n
-    var one_each = List[Int32](length=rows + 1, fill=Int32(0))
-    var ones = List[Float32](length=rows, fill=Float32(1))
-    var block_rows = List[Int32](length=rows + 1, fill=Int32(0))
-    var block_cols = List[Int32](length=rows * n, fill=Int32(0))
-
-    def count_up(k: Int) {mut one_each, mut block_rows, imm n}:
-        one_each[k] = Int32(k)
-        block_rows[k] = Int32(k * n)
-
-    host_items(count_up, rows + 1, 2 * (rows + 1))
-
-    def columns(k: Int) {mut block_cols, imm n}:
-        block_cols[k] = Int32((k // (n * n)) * n + k % n)
-
-    host_items(columns, rows * n, 4 * rows * n)
-    var g = operator_matrix(rows, order, rows, Int(one_each.unsafe_ptr()), Int(gather.unsafe_ptr()), Int(ones.unsafe_ptr()))
-    var b = operator_matrix(rows, rows, rows * n, Int(block_rows.unsafe_ptr()), Int(block_cols.unsafe_ptr()),
-                            Int(numbers.unsafe_ptr()))
-    _ = len(one_each)  # read through their addresses above
-    _ = len(block_rows)
-    _ = len(block_cols)
-    _ = len(ones)
-    _ = len(gather)
-    _ = len(numbers)
+def _operator(mut r: FemRun, made: FemPart, n: Int, order: Int, keeps: Bool, mut held: List[ResultArray]) raises -> List[UInt32]:
+    """G^T B G as a linear operator's words, `made` its two factors (fem/run.mojo `factors`; n the unknowns of a cell). No
+    matrix of the mesh is made, and no sum of entries. Where the caller `keeps` the RESULT on a GPU the factors stay there, in a
+    slot that the field appended to `held` owns, and the words name them (operators/held.mojo); else the words hold them, which
+    come home in one read."""
+    var rows = r.get(FQ_CELLS_N) * n
+    var behind = 3 * rows + 1  # B's words begin behind G's
+    var g: List[UInt32]
+    var b: List[UInt32]
+    if keeps and not MEMBER_ROUTE_COLUMN_HOST:
+        var slot = held_slot_of(r.place(made), made.count, held)
+        g = operator_held(HELD_SPARSE, rows, order, slot[0], slot[1], rows)
+        b = operator_held(HELD_SPARSE, rows, rows, slot[0], slot[1] + 4 * behind, rows * n, behind)
+    else:
+        var home = r.m.run.ints(made.at, made.count)
+        if r.lent:
+            lent_home_counted()  # (made of what lies on the device: an array that comes home)
+        var first = Int(home.unsafe_ptr())
+        g = operator_matrix(rows, order, rows, first, first + 4 * (rows + 1), first + 4 * (2 * rows + 1))
+        first += 4 * behind
+        b = operator_matrix(rows, rows, rows * n, first, first + 4 * (rows + 1), first + 4 * (rows + 1 + rows * n))
+        _ = len(home)  # read through its address above
     var bg = operator_product(OperatorView(Int(b.unsafe_ptr()), len(b)), OperatorView(Int(g.unsafe_ptr()), len(g)))
     var turned = operator_turned(OperatorView(Int(g.unsafe_ptr()), len(g)))
     var whole = operator_product(OperatorView(Int(turned.unsafe_ptr()), len(turned)), OperatorView(Int(bg.unsafe_ptr()), len(bg)))
@@ -810,18 +808,18 @@ def _assemble_operator(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var given = _entries_of(r, form)
     if form == _F_ROBIN:
         r.hits()
-    var gather = r.gather_map()
-    var numbers = r.narrow(given.value, given.count)
+    var made = r.factors(given)
     _checked(r, who)
-    var n = r.nb * r.get(FQ_BS)
     var order = r.get(FQ_NODES_N) * r.get(FQ_BS)
-    var words = _operator(n, r.get(FQ_CELLS_N), order, r.m.run.ints(gather.at, gather.count),
-                          r.m.run.ints(numbers.at, numbers.count))
+    var held = List[ResultArray]()  # (the field that owns the factors a session keeps on the device)
+    var words = _operator(r, made, r.nb * r.get(FQ_BS), order, q[unsafe_offset=_Q_ANSWERS] != 0, held)
     var names: List[String] = [String("operator"), String("shape")]
     var dtypes: List[Int] = [FN_U32, FN_I64]
     var fields = FnResult(names^, dtypes^)
     fn_lent[DType.uint32](fields.alloc(0, [len(words)]), len(words)).copy_from(Span(words))
     fields.alloc_ints(1, [2], [order, order])
+    if len(held) > 0:
+        fields.fields.append(held.pop())
     return fields.mint()
 
 

@@ -64,7 +64,7 @@ from std.memory import bitcast
 from core.d64_words import dfrom_f32
 from core.cast_in import f64_to_f32_bits
 from core.tails_d64 import d_stdtr, d_stdtrit  # lane w530-t2: the one tail body (the A/B arm below)
-from core.special_scalar import special_betainc_at, special_betainc_lead  # lane w530-t1: the one float32 incomplete beta (x_prep/stats.mojo betainc deleted)
+from core.special_scalar import special_betainc, special_betainc_lead  # lane w530-t1: the one float32 incomplete beta (x_prep/stats.mojo betainc deleted)
 
 comptime COP_GAUSS = 0
 comptime COP_T = 1
@@ -202,7 +202,7 @@ def t_cdf(x: Float32, df: Float32, lead: Float32) -> Float32:
     comptime if MCRISK_T_ONE_BODY:
         return bitcast[DType.float32](f64_to_f32_bits(d_stdtr(dfrom_f32(df), dfrom_f32(x))))
     var z = mc_q(df, mc_a(df, mc_m(x, x)))
-    var tail = mc_m(Float32(0.5), special_betainc_at(mc_m(Float32(0.5), df), Float32(0.5), z, lead))
+    var tail = mc_m(Float32(0.5), special_betainc(mc_m(Float32(0.5), df), Float32(0.5), z, lead))
     return mc_s(Float32(1), tail) if x > Float32(0) else tail
 
 

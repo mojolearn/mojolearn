@@ -214,6 +214,21 @@ def _kdot(a: SP, b: SP, k: Int) -> Float32:
 
 
 @always_inline
+def uc_pair(th: SP, to: SP, g: SP, go: SP, s: SP, u: SP, k: Int) -> Float32:
+    """s'u of the last step's pair, the step th - to and the gradient's change g - go; the pair is written to s and u
+    only where s'u > 0. L-BFGS's full memory keeps its oldest pair in that very slot: a pair that is not taken must not
+    be written over it."""
+    var sy = Float32(0.0)
+    for j in range(k):
+        sy = sadd(sy, smul(ssub(th[unsafe_offset=j], to[unsafe_offset=j]), ssub(g[unsafe_offset=j], go[unsafe_offset=j])))
+    if sy > Float32(0.0):
+        for j in range(k):
+            s[unsafe_offset=j] = ssub(th[unsafe_offset=j], to[unsafe_offset=j])
+            u[unsafe_offset=j] = ssub(g[unsafe_offset=j], go[unsafe_offset=j])
+    return sy
+
+
+@always_inline
 def _uc_newton_step(h: SP, g: SP, k: Int, w: SP, d: SP, by_cg: Bool):
     """d solving H d = -g for the k x k Hessian h: Gaussian elimination in place, or (Newton-CG) conjugate gradients
     from 0, which stop at a direction of no positive curvature. w is 3 k words."""
@@ -320,10 +335,7 @@ def _uc_descend[W: Int](
         if it > 0 and (method == SS_UCM_BFGS or method == SS_UCM_LBFGS):
             var s = ps.unsafe_offset(head * k)
             var u = py.unsafe_offset(head * k)
-            for j in range(k):
-                s[unsafe_offset=j] = ssub(th[unsafe_offset=j], to[unsafe_offset=j])
-                u[unsafe_offset=j] = ssub(g[unsafe_offset=j], go[unsafe_offset=j])
-            var sy = _kdot(s, u, k)
+            var sy = uc_pair(th, to, g, go, s, u, k)
             if sy > Float32(0.0):
                 if method == SS_UCM_LBFGS:
                     head = (head + 1) % UC_LBFGS_PAIRS

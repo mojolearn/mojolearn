@@ -235,6 +235,10 @@ comptime BC_KEPT = 95      # 1 where a point of the baseline is a sample's refer
 comptime BC_GATHER = 96    # one number of the rows of i1 whose places stand at i2, to i0 + u
 comptime BC_SCATTER = 97   # one number of a gradient in the points given, from the front's
 comptime BC_AVOIDED = 98   # 1 where a row of i1 is one of the rows of i2, to i0 + t
+comptime BC_TALLY = 99     # the sum of a run of whole numbers
+comptime BC_BEST = 100     # the place of the best value of a run that may be taken; kind 1: the best of the runs' best
+#: the numbers one unit of BC_TALLY and BC_BEST reads; a second launch of one unit reads what the runs found
+comptime BO_RUN = 256
 
 # ---- what a sample of the front was made of
 comptime PK_REF = 0        # the point the reference is (-1: none, the number given)
