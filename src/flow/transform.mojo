@@ -45,6 +45,10 @@ struct FlowGrid(Copyable, Movable):
         for a in range(self.axes):  # small-loop(the axes)
             self.wave[3 - self.axes + a] = Float32(6.283185307179586476925286766559 / length[a])
 
+    def extent(self, a: Int) -> Int:
+        """The points along axis a of the array."""
+        return pde_extent(self.n0, self.n1, self.n2, 3 - self.axes + a)
+
     def args(self, i4: Int = 0, i5: Int = 0, i6: Int = 0, s3: Float32 = 0.0) -> StiffArgs:
         """What a cell over the modes reads: n, i0 .. i3 and s0 .. s2; the others are the cell's own."""
         return StiffArgs(n=self.points, i0=self.n0, i1=self.n1, i2=self.n2, i3=self.axes, i4=i4, i5=i5, i6=i6, s0=self.wave[0], s1=self.wave[1],
@@ -53,8 +57,8 @@ struct FlowGrid(Copyable, Movable):
     def stacked(self, lines: Int) -> List[Int]:
         """The shape of `lines` fields one behind another."""
         var dims: List[Int] = [lines]
-        for a in range(3 - self.axes, 3):  # small-loop(the axes)
-            dims.append(pde_extent(self.n0, self.n1, self.n2, a))
+        for a in range(self.axes):  # small-loop(the axes)
+            dims.append(self.extent(a))
         return dims^
 
 
@@ -105,6 +109,20 @@ def coefficient_of(packed: FPtr, c: Int, i: Int, partner: Int, n: Int) -> SIMD[D
 def pairs_of(fields: Int) -> Int:
     """The transforms of one member's real fields."""
     return (fields + 1) // 2
+
+
+struct Laid[TERMS: Int](StiffCell):
+    """a = 0, b, or b + c, by TERMS: the words of a vector laid down. (stiff/cells.mojo has such cells beside those of its matrices and programs, which
+    this unit does not compile.)"""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        comptime if Self.TERMS == 0:
+            a[unsafe_offset=u] = Float32(0)
+        elif Self.TERMS == 1:
+            a[unsafe_offset=u] = b[unsafe_offset=u]
+        else:
+            a[unsafe_offset=u] = pk_a(b[unsafe_offset=u], c[unsafe_offset=u])
 
 
 struct PairedFields(StiffCell):
@@ -210,16 +228,24 @@ struct Transforms[DEVICE: Bool](Movable):
 
     def coefficients(mut self, mut col: StiffColumn[Self.DEVICE], fields: Int, members: Int, count: Int, into: Int) raises:
         """The kept coefficients of `count` real fields of each member, `fields` [members, count, points]."""
-        var lines = members * pairs_of(count)
         var n = self.grid.points
-        col.cells[PairedFields](lines * n, 2, StiffArgs(n=n, i4=count), StiffWords(a=self.one, b=fields))
-        self.turned(col, lines, False)
-        col.cells[Parted](members * count * n, 16, self.grid.args(i4=count), StiffWords(a=into, b=self.one))
+        col.cells[PairedFields](members * pairs_of(count) * n, 2, StiffArgs(n=n, i4=count), StiffWords(a=self.one, b=fields))
+        self.parted(col, members, count, into)
 
-    def fields_of(mut self, mut col: StiffColumn[Self.DEVICE], spectra: Int, members: Int, count: Int, into: Int) raises:
-        """The transpose's other half: the real fields whose coefficients are `spectra`."""
+    def parted(mut self, mut col: StiffColumn[Self.DEVICE], members: Int, count: Int, into: Int) raises:
+        """`coefficients` of fields that stand in `one` already, two a complex one."""
+        self.turned(col, members * pairs_of(count), False)
+        col.cells[Parted](members * count * self.grid.points, 16, self.grid.args(i4=count), StiffWords(a=into, b=self.one))
+
+    def joined(mut self, mut col: StiffColumn[Self.DEVICE], spectra: Int, members: Int, count: Int) raises:
+        """The real fields whose coefficients are `spectra`, left in `one`, two a complex one."""
         var lines = members * pairs_of(count)
         var n = self.grid.points
         col.cells[Joined](lines * n, 2, StiffArgs(n=n, i4=count), StiffWords(a=self.one, b=spectra))
         self.turned(col, lines, True)
+
+    def fields_of(mut self, mut col: StiffColumn[Self.DEVICE], spectra: Int, members: Int, count: Int, into: Int) raises:
+        """The real fields whose coefficients are `spectra`."""
+        var n = self.grid.points
+        self.joined(col, spectra, members, count)
         col.cells[PairedRead](members * count * n, 1, StiffArgs(n=n, i4=count), StiffWords(a=into, b=self.one))

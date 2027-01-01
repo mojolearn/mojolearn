@@ -24,3 +24,9 @@ sensitivity.parameter_correlation
 sensitivity.confidence_region
 sensitivity.profile_likelihood
 sensitivity.identifiability
+pde.navier_stokes_2d
+pde.navier_stokes_2d_vjp
+pde.navier_stokes_3d
+pde.navier_stokes_3d_vjp
+pde.reaction_diffusion
+pde.reaction_diffusion_vjp

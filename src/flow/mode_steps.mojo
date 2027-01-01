@@ -19,8 +19,7 @@ allocation; the times go as launch arguments. State: none."""
 from autograd.solver_node import SOLVER_DEFAULT_ROOT, SolverStates, solver_keep
 from core.pinned_scalar import pk_a, pk_fma, pk_m
 from flow.mode_table import MODE_ARK, MODE_ETDRK4, MODE_ROWS, MODE_STAGES, ModeTable, mode_row, mode_time
-from flow.transform import FlowGrid
-from stiff.cells import Copied
+from flow.transform import FlowGrid, Laid
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 comptime _RUN = 256
@@ -290,4 +289,4 @@ struct ModeSteps[R: FlowRight & Movable & Deinitable](Movable):
 
 def _copied[DEVICE: Bool](mut col: StiffColumn[DEVICE], into: Int, src: Int, wide: Int) raises:
     """`wide` complex numbers."""
-    col.cells[Copied](2 * wide, 1, StiffArgs(s0=Float32(1)), StiffWords(a=into, b=src))
+    col.cells[Laid[1]](2 * wide, 1, StiffArgs(), StiffWords(a=into, b=src))

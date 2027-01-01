@@ -27,7 +27,8 @@ THE FAMILIES' ROWS (each written with the reading of the family's backward; the 
   SOLVER_HOLDS_STRIDE     the finite-difference solvers of pde whose coefficient's gradient is asked (pde/device/
                           pde_adjoint.mojo, pde/host/pde_adjoint_host.mojo: every k-th field kept on a first pass, the k
                           between made again by the solver's own step, word for word; the gradients are the same words for
-                          every k); sde.sdeint (sde/solve_body.mojo: every k-th state of a path kept with EVERY step's
+                          every k); pde's flows, every backward of them, whose steps are not linear (flow/mode_steps.mojo: every k-th
+                          state's Fourier coefficients, the root rule); sde.sdeint (sde/solve_body.mojo: every k-th state of a path kept with EVERY step's
                           tick, the k between made again by `sd_step` from the kept state and the ticks; the Brownian path
                           is a function of (seed, path, interval, time) and is asked again, never stored:
                           sde/brownian.mojo). The default where neither the caller nor the record says: pde the root rule
@@ -239,6 +240,8 @@ def solver_row(name: String) -> SolverRow:
     more than is held, never less.)"""
     if name == "pde.heat" or name == "pde.advection":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 1, 2, True)
+    if name == "pde.navier_stokes_2d" or name == "pde.navier_stokes_3d" or name == "pde.reaction_diffusion":
+        return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 1, 0, True)
     if name == "pde.wave":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ROOT, 2, 2, True)
     if name == "pde.shallow_water" or name == "pde.spectral_burgers":

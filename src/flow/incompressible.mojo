@@ -21,8 +21,10 @@ trace, so it takes the products' number of transforms, and w the velocity's.
 State: none."""
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_q, pk_s
 from flow.mode_steps import FlowRight
-from flow.transform import FlowGrid, Transforms, coefficient_of, mode_kept, mode_partner, mode_wave, pairs_of, Joined, Parted
-from stiff.cells import Copied
+from flow.point_program import PointProgram
+from flow.transform import (
+    FlowGrid, Joined, Laid, PairedFields, PairedRead, Parted, Transforms, coefficient_of, mode_kept, mode_partner, mode_wave, pairs_of,
+)
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
 comptime _Pair = SIMD[DType.float32, 2]
@@ -257,35 +259,88 @@ struct Incompressible[DEVICE: Bool](FlowRight, Movable):
     var passes: Transforms[Self.ON_DEVICE]
     var members: Int
     var axes: Int
+    var parts: Int  # the numbers a point's state or forcing is given by: the vorticity (1), or the vector
+    var room: Int  # coefficients of `parts` fields a member
     var force: Int  # the forcing's coefficients, projected; 0: none
     var force_by: Int  # 2: one a member, 1: one for all, 0: none
     var force_bar: Int  # the gradient in them, one a member; 0: not asked
+    var program: List[PointProgram[Self.ON_DEVICE, True]]  # the one that answers the forcing at a time and a place, or none
+    var force_time: Float32  # the time `force` is of, where a program answers it
     var kept: Int  # the stages' velocities, for the transpose; 0: none
 
     def __init__(out self, mut col: StiffColumn[Self.ON_DEVICE], grid: FlowGrid, members: Int, pulls: Bool) raises:
         self.members = members
         self.axes = grid.axes
+        self.parts = 1 if grid.axes == 2 else grid.axes
         self.passes = Transforms[Self.ON_DEVICE](col, grid, members * max(pairs_of(products_of(grid.axes)), pairs_of(grid.axes + 1)))
+        self.room = col.rent(2 * members * self.parts * grid.points)
         self.force = 0
         self.force_by = 0
         self.force_bar = 0
+        self.program = List[PointProgram[Self.ON_DEVICE, True]]()
+        self.force_time = Float32(-1)
         self.kept = col.rent(4 * 2 * members * pairs_of(grid.axes) * grid.points) if pulls else 0
 
     def _velocity_words(self) -> Int:
         return 2 * self.members * pairs_of(self.axes) * self.passes.grid.points
+
+    def taken(mut self, mut col: StiffColumn[Self.ON_DEVICE], members: Int, into: Int) raises:
+        """The coefficients `into` of the velocities that the fields in `passes.one`, two a complex one, state: of a vorticity, or the vector's part
+        without divergence."""
+        var n = self.passes.grid.points
+        self.passes.parted(col, members, self.parts, self.room)
+        var g = self.passes.grid.args()
+        if self.axes == 2:
+            col.cells[OfStream[True]](members * n, 16, g, StiffWords(a=into, b=self.room))
+        else:
+            col.cells[Projected[False]](members * n, 30, g, StiffWords(a=into, b=self.room))
+
+    def stated(mut self, mut col: StiffColumn[Self.ON_DEVICE], fields: Int, members: Int, into: Int) raises:
+        """`taken` of real fields one behind another."""
+        var n = self.passes.grid.points
+        col.cells[PairedFields](members * pairs_of(self.parts) * n, 2, StiffArgs(n=n, i4=self.parts), StiffWords(a=self.passes.one, b=fields))
+        self.taken(col, members, into)
+
+    def taken_back(mut self, mut col: StiffColumn[Self.ON_DEVICE], spectra: Int, members: Int) raises:
+        """The transpose of `taken`: the gradient in the fields of the one in the velocities' coefficients, left in `passes.one`."""
+        var n = self.passes.grid.points
+        var g = self.passes.grid.args()
+        if self.axes == 2:
+            col.cells[Curl[True]](members * n, 16, g, StiffWords(a=self.room, b=spectra))
+        else:
+            col.cells[Projected[False]](members * n, 30, g, StiffWords(a=self.room, b=spectra))
+        self.passes.joined(col, self.room, members, self.parts)
+
+    def stated_back(mut self, mut col: StiffColumn[Self.ON_DEVICE], spectra: Int, members: Int, into: Int) raises:
+        """The transpose of `stated`."""
+        var n = self.passes.grid.points
+        self.taken_back(col, spectra, members)
+        col.cells[PairedRead](members * self.parts * n, 1, StiffArgs(n=n, i4=self.parts), StiffWords(a=into, b=self.passes.one))
+
+    def shared_bar(self, mut col: StiffColumn[Self.ON_DEVICE], bars: Int) raises -> Int:
+        """The gradient in the coefficients of the forcing, of each member's: itself, or the sum where they share one."""
+        if self.force_by == 2 or self.members == 1:
+            return bars
+        var words = 2 * self.axes * self.passes.grid.points
+        col.cells[MembersAdded](words, self.members, StiffArgs(i0=words, i1=self.members), StiffWords(a=self.force_bar, b=bars))
+        return self.force_bar
 
     def value(mut self, mut col: StiffColumn[Self.ON_DEVICE], t: Float32, y: Int, into: Int, slot: Int) raises:
         var n = self.passes.grid.points
         var lines = self.members * pairs_of(self.axes)
         var made = self.members * pairs_of(products_of(self.axes))
         var g = self.passes.grid.args(i5=self.force_by)
+        if len(self.program) > 0 and t != self.force_time:  # (two stages of ETDRK4, and a step's end and the next one's start, have one time)
+            self.program[0].value(col, t, 0, self.passes.one)
+            self.taken(col, self.program[0].members, self.force)
+            self.force_time = t
         col.cells[Joined](lines * n, 2, StiffArgs(n=n, i4=self.axes), StiffWords(a=self.passes.one, b=y))
-        self.passes.turned(col,lines, True)
+        self.passes.turned(col, lines, True)
         if slot >= 0:
-            col.cells[Copied](self._velocity_words(), 1, StiffArgs(s0=Float32(1)), StiffWords(a=self.kept + 4 * slot * self._velocity_words(), b=self.passes.one))
+            col.cells[Laid[1]](self._velocity_words(), 1, StiffArgs(), StiffWords(a=self.kept + 4 * slot * self._velocity_words(), b=self.passes.one))
         col.cells[Products](made * n, 8, g, StiffWords(a=self.passes.other, b=self.passes.one))
         swap(self.passes.one, self.passes.other)
-        self.passes.turned(col,made, False)
+        self.passes.turned(col, made, False)
         col.cells[Momentum](self.members * n, 80, g, StiffWords(a=into, b=self.passes.one, c=self.force))
 
     def pulled(mut self, mut col: StiffColumn[Self.ON_DEVICE], t: Float32, lam: Int, into: Int, slot: Int) raises:
@@ -293,14 +348,18 @@ struct Incompressible[DEVICE: Bool](FlowRight, Movable):
         var lines = self.members * pairs_of(self.axes)
         var made = self.members * pairs_of(products_of(self.axes))
         var g = self.passes.grid.args(i4=self.axes)
-        if self.force_bar != 0:
+        if len(self.program) > 0:
+            if self.program[0].gained != 0:
+                self.taken_back(col, self.shared_bar(col, lam), self.program[0].members)
+                self.program[0].pulled(col, t, 0, self.passes.one, 0)
+        elif self.force_bar != 0:
             col.cells[Projected[True]](self.members * n, 30, g, StiffWords(a=self.force_bar, b=lam))
         col.cells[Strained](made * n, 40, g, StiffWords(a=self.passes.one, b=lam))
-        self.passes.turned(col,made, True)
+        self.passes.turned(col, made, True)
         col.cells[Carried](lines * n, 16, g,
                            StiffWords(a=self.passes.other, b=self.kept + 4 * slot * self._velocity_words(), c=self.passes.one))
         swap(self.passes.one, self.passes.other)
-        self.passes.turned(col,lines, False)
+        self.passes.turned(col, lines, False)
         col.cells[Parted](self.members * self.axes * n, 16, g, StiffWords(a=into, b=self.passes.one))
 
 
@@ -364,6 +423,20 @@ struct Invariants(StiffCell):
             sum = pk_fma(re, re, pk_fma(im, im, sum))
         sum = pk_m(Float32(0.5), sum)
         a[unsafe_offset=u] = sum if row % 2 == 0 else pk_m(_wave_square(i, g), sum)
+
+
+struct InvariantsBack[CURLED: Bool](StiffCell):
+    """a += s3 c_member b, [members, axes, n], with |k|^2 where CURLED: the gradient in the velocities b of the energies', or the enstrophies', c. s3 =
+    1 / n."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var row = u // g.n
+        var x = pk_m(g.s3, c[unsafe_offset=row // g.i3])
+        comptime if Self.CURLED:
+            x = pk_m(x, _wave_square(u - row * g.n, g))
+        a[unsafe_offset=2 * u] = pk_fma(x, b[unsafe_offset=2 * u], a[unsafe_offset=2 * u])
+        a[unsafe_offset=2 * u + 1] = pk_fma(x, b[unsafe_offset=2 * u + 1], a[unsafe_offset=2 * u + 1])
 
 
 struct Picked(StiffCell):

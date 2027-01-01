@@ -9,6 +9,7 @@
 An array the call lends on the device is read there, and then the answers stay there. Once a call each; no state. Unsafe memory operations: the
 typed views of addresses the call lends, by core/fn_f5_shared.mojo."""
 from checks.numerics import _nd_inf
+from cde.request import lead_of, same_shape
 from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, lent_marks, publish_words
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text, f5_singles
@@ -29,8 +30,10 @@ comptime A_FORCING = 2
 comptime A_GRAD = 3     # the given gradients
 comptime A_GRAD_MORE = 4
 comptime A_ARGS = 5
-comptime A_VELOCITY = 6
-comptime A_LENGTH = 8
+comptime A_VELOCITY = 6       # an advection's
+comptime A_GRAD_ENERGY = 6    # of a Navier-Stokes transpose
+comptime A_GRAD_ENSTROPHY = 7
+comptime A_LENGTH = 8  # (float64, no array: no rank, no dtype word)
 
 comptime I_DTYPE = 72
 comptime I_STEPS = 80
@@ -39,7 +42,8 @@ comptime I_EVERY = 82        # checkpoint_every, -1: None
 comptime I_LENGTH_GIVEN = 83  # 1: a tuple, a number an axis
 comptime I_LENGTH_COUNT = 84
 comptime I_WITH_RATE = 85    # 1: the gradient in the rate is asked
-comptime I_PROGRAM = 86      # the reaction's handle, 0: none
+comptime I_PROGRAM = 86      # the reaction's or the forcing's handle, 0: none
+comptime I_AXES = 87         # the grid's axes
 
 comptime F_DT = 0
 comptime F_LENGTH = 1
@@ -108,6 +112,21 @@ def lengths(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axes: Int, where: String) r
     for k in range(axes):  # small-loop(the axes)
         made.append(positive(src[unsafe_offset=k], "length", where))
     return made^
+
+
+def args_read(args: Given, lead: List[Int], where: String, mut nargs: Int) raises -> Bool:
+    """The count of a program's numbers after the time and the values, 0 where none is given; whether each member has its own."""
+    nargs = 0
+    if args.address == 0:
+        return False
+    var rank = len(args.shape)
+    if rank == 1:
+        nargs = args.shape[0]
+        return False
+    if rank != len(lead) + 1 or not same_shape(lead_of(args.shape, 1), lead):
+        refuse_shape(args, "args", "the shape (count,), or a row for each member of the batch", where)
+    nargs = args.shape[rank - 1]
+    return True
 
 
 def grid_checked(shape: List[Int], name: String, where: String) raises:

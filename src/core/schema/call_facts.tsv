@@ -6849,6 +6849,54 @@ cde.neural_cde_*	epochs	minimum	1	cde/neural_entry.mojo	: epochs must be at leas
 cde.neural_cde_*	batch_size	minimum	1	cde/neural_entry.mojo	: batch_size must be None or at least 1, got
 cde.neural_cde_*	learning_rate	exclusive_minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
 cde.neural_cde_*	weight_decay	minimum	0	cde/neural_entry.mojo	: learning_rate must be positive, weight_decay not negative, both finite
+# ---- lane S15: pde's flows
+pde.navier_stokes_2d*	vorticity0	shape	[...,ny,nx]	flow/navier_entry.mojo	the shape (..., ny, nx)
+pde.navier_stokes_2d*	vorticity0	must	min(vorticity0[-2:]) >= 4	flow/request.mojo	 needs at least 4 points on every axis of the grid, got
+pde.navier_stokes_2d*	viscosity	must	viscosity == vorticity0[:-2] or viscosity == [] or viscosity == [1]	flow/navier_entry.mojo	one number, or the axes of the batch
+pde.navier_stokes_2d*	forcing	must	forcing == vorticity0 or forcing == vorticity0[-2:]	flow/navier_entry.mojo	the shape of one member's
+pde.navier_stokes_2d*	args	must	len(args) == 1 or args[:-1] == vorticity0[:-2]	flow/request.mojo	the shape (count,), or a row for each member of the batch
+pde.navier_stokes_2d	->vorticity	shape_of	vorticity0	flow/navier_entry.mojo	answers.place("vorticity", call.field.shape)
+pde.navier_stokes_2d	->velocity	rule	vorticity0[:-2] + [2] + vorticity0[-2:]	flow/navier_entry.mojo	answers.place("velocity", call.velocity_shape())
+pde.navier_stokes_2d	->energy	rule	vorticity0[:-2]	flow/navier_entry.mojo	answers.place("energy", call.lead)
+pde.navier_stokes_2d	->enstrophy	rule	vorticity0[:-2]	flow/navier_entry.mojo	answers.place("enstrophy", call.lead)
+pde.navier_stokes_2d_vjp	grad_vorticity	must	grad_vorticity == vorticity0	flow/navier_entry.mojo	the shape of vorticity0
+pde.navier_stokes_2d_vjp	grad_velocity	must	grad_velocity == vorticity0[:-2] + [2] + vorticity0[-2:]	flow/navier_entry.mojo	the shape of the velocity answered
+pde.navier_stokes_2d_vjp	grad_energy	must	grad_energy == vorticity0[:-2]	flow/navier_entry.mojo	the shape of the energy answered
+pde.navier_stokes_2d_vjp	grad_enstrophy	must	grad_enstrophy == vorticity0[:-2]	flow/navier_entry.mojo	the shape of the enstrophy answered
+pde.navier_stokes_2d_vjp	->grad_vorticity0	shape_of	vorticity0	flow/navier_entry.mojo	String("grad_vorticity0") if axes == 2
+pde.navier_stokes_3d*	velocity0	shape	[...,3,nz,ny,nx]	flow/navier_entry.mojo	the shape (..., 3, nz, ny, nx)
+pde.navier_stokes_3d*	velocity0	must	min(velocity0[-3:]) >= 4	flow/request.mojo	 needs at least 4 points on every axis of the grid, got
+pde.navier_stokes_3d*	viscosity	must	viscosity == velocity0[:-4] or viscosity == [] or viscosity == [1]	flow/navier_entry.mojo	one number, or the axes of the batch
+pde.navier_stokes_3d*	forcing	must	forcing == velocity0 or forcing == velocity0[-4:]	flow/navier_entry.mojo	the shape of one member's
+pde.navier_stokes_3d*	args	must	len(args) == 1 or args[:-1] == velocity0[:-4]	flow/request.mojo	the shape (count,), or a row for each member of the batch
+pde.navier_stokes_3d	->velocity	shape_of	velocity0	flow/navier_entry.mojo	answers.place("velocity", call.velocity_shape())
+pde.navier_stokes_3d	->energy	rule	velocity0[:-4]	flow/navier_entry.mojo	answers.place("energy", call.lead)
+pde.navier_stokes_3d	->enstrophy	rule	velocity0[:-4]	flow/navier_entry.mojo	answers.place("enstrophy", call.lead)
+pde.navier_stokes_3d_vjp	grad_velocity	must	grad_velocity == velocity0	flow/navier_entry.mojo	the shape of the velocity answered
+pde.navier_stokes_3d_vjp	grad_energy	must	grad_energy == velocity0[:-4]	flow/navier_entry.mojo	the shape of the energy answered
+pde.navier_stokes_3d_vjp	grad_enstrophy	must	grad_enstrophy == velocity0[:-4]	flow/navier_entry.mojo	the shape of the enstrophy answered
+pde.navier_stokes_3d_vjp	->grad_velocity0	shape_of	velocity0	flow/navier_entry.mojo	else String("grad_velocity0"), call.field.shape)
+pde.navier_stokes_*_vjp	->grad_viscosity	shape_of	viscosity	flow/navier_entry.mojo	answers.place("grad_viscosity", call.rate.shape)
+pde.navier_stokes_*_vjp	->grad_forcing	shape_of	forcing	flow/navier_entry.mojo	answers.place("grad_forcing", call.force.shape)
+pde.navier_stokes_*_vjp	->grad_args	shape_of	args	flow/navier_entry.mojo	answers.place("grad_args", call.args.shape)
+pde.reaction_diffusion*	u0	must	len(u0) >= call.grid_axes + 1	flow/reaction.mojo	the species' axis before the
+pde.reaction_diffusion*	diffusivity	must	len(diffusivity) <= 1	flow/reaction.mojo	one number, or a number a species
+pde.reaction_diffusion*	velocity	shape	[=grid_axes]	flow/reaction.mojo	a number an axis of the grid, x first
+pde.reaction_diffusion*	args	must	len(args) >= 1	flow/request.mojo	the shape (count,), or a row for each member of the batch
+pde.reaction_diffusion*	grid_axes	minimum	1	flow/reaction.mojo	: grid_axes must be 1, 2 or 3, got
+pde.reaction_diffusion*	grid_axes	maximum	3	flow/reaction.mojo	: grid_axes must be 1, 2 or 3, got
+pde.reaction_diffusion	->u	shape_of	u0	flow/reaction.mojo	answers.place("u", call.field.shape)
+pde.reaction_diffusion_vjp	grad_u	must	grad_u == u0	flow/reaction.mojo	the shape of u0
+pde.reaction_diffusion_vjp	->grad_u0	shape_of	u0	flow/reaction.mojo	answers.place("grad_u0", call.field.shape)
+pde.reaction_diffusion_vjp	->grad_diffusivity	shape_of	diffusivity	flow/reaction.mojo	answers.place("grad_diffusivity", call.rate.shape)
+pde.reaction_diffusion_vjp	->grad_args	shape_of	args	flow/reaction.mojo	answers.place("grad_args", call.args.shape)
+pde.reaction_diffusion_vjp	->grad_velocity	shape_of	velocity	flow/reaction.mojo	answers.place("grad_velocity", call.velocity.shape)
+pde.navier_stokes_*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.navier_stokes_*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.navier_stokes_*_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
+pde.reaction_diffusion*	dt	exclusive_minimum	0	flow/request.mojo	 must be positive and finite, got
+pde.reaction_diffusion*	steps	minimum	0	flow/request.mojo	: steps must be >= 0, got
+pde.reaction_diffusion_vjp	checkpoint_every	minimum	1	flow/request.mojo	: checkpoint_every must be >= 1 or None, got
 # ---- dae, dde: a state of n numbers, or a batch of B of them
 dae.*	y0	shape	[n] or [B,n]	dae/dae_entry.mojo	: y0 must be one state, (n,), or a batch of them, (B, n), got shape
 dae.*	yp0	shape	[n] or [B,n]	dae/dae_entry.mojo	: yp0 has the shape of y0,
