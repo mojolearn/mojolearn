@@ -31,9 +31,8 @@ from sequence.ops import FP, Args
 from core.cast_in import CastIn
 from autograd.tape import Tape
 from autograd.cast_ops import upload_cast
-from autograd.model import (
-    ModelSpec, SPEC2_VERSION, MODEL_MAX_ROWS, model_seg_output, _model_forward_prepared, _ModelForwardTopology,
-)
+from autograd.model_description import MODEL_MAX_ROWS, ModelSpec, SPEC2_VERSION, model_seg_output
+from autograd.model import _model_forward_prepared, _ModelForwardTopology
 from autograd.model import (  # fp16-infer-2: the float16 window forward
     _ForwardTopology, _HalfForwardTopology, _half_round_into, model_half_round_params,
 )

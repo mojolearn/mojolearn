@@ -1,6 +1,6 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -578,3 +578,3 @@
+@@ -594,3 +594,3 @@
              _ = modes.pop(skip)
 -        _times(a, kit, core, parts, modes, q[unsafe_offset=_Q_TURNED] != 0, who)
 +        _times(a, kit, core, parts, modes, q[unsafe_offset=_Q_TURNED] > 1, who)  # SABOTAGE w1362-factors-not-turned: transpose_factors is not read

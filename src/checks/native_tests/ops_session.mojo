@@ -35,7 +35,7 @@ from autograd.ops_api import (
     OPS_AVGPOOL2D,
 )
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM
-from autograd.model import SCHED_STEP
+from autograd.epoch_schedule import SCHED_STEP
 from autograd.rankn import ShapeN
 from core.cast_in import CastIn, CAST_KIND_FLOAT
 from core.hostptr import f32_ptr

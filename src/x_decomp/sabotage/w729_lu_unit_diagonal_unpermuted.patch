@@ -1,7 +1,7 @@
 diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
 --- a/x_decomp/lu_rect.mojo
 +++ b/x_decomp/lu_rect.mojo
-@@ -162,5 +162,5 @@
+@@ -172,5 +172,5 @@
      for j in range(lo, min(hi, from_row)):
          dst.unsafe_store(j, f.unsafe_load(from_row * n + j))
      if from_row >= lo and from_row < hi:

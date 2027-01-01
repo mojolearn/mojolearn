@@ -46,6 +46,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_EIGH_TRIDIAG
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
+from std.sys.compile import is_defined
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -60,6 +61,7 @@ from checks.numerics import (
     identical_sqrt,
     ftz,
 )
+from core.device_room import device_room
 from core.device_zero import enqueue_fill
 from gemm.block_update import BLK_TPB, blk_gemm_sub, blk_pack_kernel, blk_workspace_floats
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
@@ -166,7 +168,26 @@ comptime TD_EIG_TPB = 32
 comptime TD_KSPLIT = 16
 #: Panels between waits (bounds a command buffer's length). On every vendor: a caller may queue many solves before its
 #: own wait (x_decomp/kit_device.mojo `_ls_eigh`, one a candidate), so without these the queue has no bound in their number.
-comptime TD_SYNC_PANELS = 4
+#: OWED A/B (lane w1437; docs/apple-fast/EXPERIMENTS.md): -D MOJOLEARN_IDN_TD_PACE_APPLE_ONLY=1 keeps the waits every 4 panels for
+#: Metal, whose command buffers have a length. Elsewhere a solve then waits once in TD_IN_FLIGHT launches, and a caller that queues
+#: several solves asks `td_solves_queued` how many go before its own wait. The same words: a wait reads nothing.
+comptime TD_PACED = TARGET_HAS_APPLE_GPU or not is_defined["MOJOLEARN_IDN_TD_PACE_APPLE_ONLY"]()
+#: the most launches queued between two waits without the pacing: a few MB of arguments, and far past the depth at which more in
+#: flight hides any more of a launch's cost
+comptime TD_IN_FLIGHT = 1 << 14
+#: launches of one panel: four a column in the reduction, a dozen in the trailing update and the back-transform
+comptime _TD_PANEL_LAUNCHES = 4 * TD_NB + 12
+comptime TD_SYNC_PANELS = 4 if TD_PACED else TD_IN_FLIGHT // _TD_PANEL_LAUNCHES
+
+
+def td_solves_queued(ctx: DeviceContext, solves: Int, n: Int) raises -> Int:
+    """How many of `solves` n x n solves are queued before a wait: all of them where the pacing waits of each bound the queue; else as
+    many as TD_IN_FLIGHT launches hold, and as the device's free memory holds the answers of (core/device_room.mojo; a solve reads
+    no other's words, so none depends on the count). At least one."""
+    comptime if TD_PACED:
+        return solves
+    var most = max(1, TD_IN_FLIGHT // (_td_npan(n) * _TD_PANEL_LAUNCHES))
+    return max(1, device_room(ctx, min(solves, most), 4 * (n * n + 4 * n + 8)))
 
 
 

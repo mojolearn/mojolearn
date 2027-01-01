@@ -7,7 +7,7 @@ optimize/method_problem.mojo's body, the device kernel's. HOST ONLY: no GPU impo
 thread solves a problem, never what it computes."""
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
-from optimize.host.host import _f, _words32, _floats32, _tasks
+from optimize.host.host_words import _f, _words32, _floats32, _tasks
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch
 from optimize.words import (

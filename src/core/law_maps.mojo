@@ -19,8 +19,10 @@ from core.d64_words import (
 )
 from core.law_codes import (
     LAW_BURR, LAW_BURR12, LAW_DWEIBULL, LAW_EXPONNORM, LAW_FOLDNORM, LAW_GENGAMMA, LAW_INTEGRAL_FIRST, LAW_INVWEIBULL, LAW_KAPPA3,
-    LAW_MIELKE, LAW_NAKAGAMI, LAW_PEARSON3, LAW_REL_BREITWIGNER, LAW_RICE, LAW_VONMISES_LINE, ST_MORE, _far_is_even, _is_by_sides,
-    _is_cut, _is_gamma_map, _is_round, _is_solved, _log_by_row, _one_site, _side, law_row,
+    LAW_MIELKE, LAW_NAKAGAMI, LAW_PEARSON3, LAW_REL_BREITWIGNER, LAW_RICE, LAW_VONMISES_LINE, ST_MORE,
+)
+from core.law_kinds import (
+    _far_is_even, _is_by_sides, _is_cut, _is_gamma_map, _is_round, _is_solved, _log_by_row, _one_site, _side, law_row,
 )
 from core.law_gamma import (
     _gamma_falls, _gamma_log_tail, _gamma_own_log, _gamma_quantile, _gamma_tail, _gamma_tail_far, _gamma_tail_side,

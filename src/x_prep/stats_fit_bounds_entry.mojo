@@ -12,7 +12,7 @@ continuous law's likelihood; `fit` takes bounds, whole-number laws and parameter
 THE SEARCH is the product's differential evolution (x_prep/stats_fit_bounds.mojo), SciPy's default optimizer, with its defaults: 15 members a
 free parameter, best1bin, the mutation drawn from [0.5, 1) each generation, recombination 0.7, a Latin hypercube, tol 0.01, at most
 1,000 generations, a whole generation at a time ('deferred'). Its best member is polished by the fits' own search
-(x_prep/stats_fit_entry.mojo `searched_row`, Nelder and Mead's; SciPy polishes by L-BFGS-B with numerical slopes) over the
+(x_prep/stats_fit_search.mojo `searched_row`, Nelder and Mead's; SciPy polishes by L-BFGS-B with numerical slopes) over the
 parameters that are not whole numbers; the polished point is taken where it is better and inside the bounds.
 
 THE GPU PATH: one x_prep program every _GENERATIONS generations, whose stages are the members' sums over the sample; the host reads
@@ -25,17 +25,18 @@ from core.discrete_d64 import (
     disc_shape_count,
 )
 from core.contin_d64 import CONT_TRIANG
-from core.contin_laws import (
-    LAW_ERLANG, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_SKEWCAUCHY, LAW_TRAPEZOID, LAW_WRAPCAUCHY,
+from core.law_codes import (
+    LAW_ERLANG, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_SKEWCAUCHY, LAW_TRAPEZOID, LAW_WRAPCAUCHY, ST_DISC_LAST,
+    ST_MORE,
 )
+from core.law_kinds import disc_row, dist_discrete, dist_fourth, law_row
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnIntPtr, FnResult, FN_F64, FN_U8, fn_array, fn_numbers
 from core.fn_f5_shared import f5_text_field
 from core.result_store import ResultArray
 from core.resample_index_map import key_hi, key_lo
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_entry import _dist_name, cont_shape_count
-from core.special_tails_eval import disc_row, dist_discrete, dist_fourth, law_row, ST_DISC_LAST, ST_MORE
+from core.special_tails_entry import cont_shape_count
 from optimize.evolve_body import (
     DE_CHUNKS, DF_LEN, DQ_E, DQ_LATIN, DQ_LEN, DQ_LIMITS, DQ_MEMBERS, DQ_N, DQ_SEED_HI, DQ_SEED_LO, DQ_X, DS_DONE, DS_LEN,
 )
@@ -47,7 +48,8 @@ from x_prep.stats_fit_bounds import (
     FB_FOLD, FB_JUDGE, FB_MEAN, FB_MOVE, FB_PLACE, FB_ROW, FB_SPREAD, FB_SUM, FB_TAKE, FB_TRIAL, FBR_BEST, FBR_FIRST, FBR_TRIAL,
     fb_scratch,
 )
-from x_prep.stats_fit_entry import _shape_names, searched_row
+from x_prep.stats_fit_names import _shape_names
+from x_prep.stats_fit_search import searched_row
 from x_prep.stats_graphcorr_entry import _checked, _int_at
 from core.prep_stage_words import FI_BASE
 from x_prep.stats_finish import FI_ELSE, FI_TAKE

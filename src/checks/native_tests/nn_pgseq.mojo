@@ -25,7 +25,9 @@ DeviceExec in turn):
 """
 from std.memory import bitcast
 from std.testing import TestSuite
-from autograd.model import FitConfig, LOSS_MSE, TARGET_DENSE, parse_model, model_fit, model_fit_state, IP64, FIT_STATE_WORDS, ModelSpec
+from autograd.fit_state_words import FIT_STATE_WORDS, IP64
+from autograd.model import FitConfig, model_fit, model_fit_state
+from autograd.model_description import LOSS_MSE, ModelSpec, TARGET_DENSE, parse_model
 from autograd.model_checkpoint import model_layout
 from autograd.nn_optim import NN_OPT_LAMB, NN_SCHED_PLATEAU
 from autograd.nn_pgseq import PGSEQ_GROUP_WORDS, PgSeqTable, pgseq_admit_schedule, pgseq_resolve, pgseq_table

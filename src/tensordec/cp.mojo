@@ -9,7 +9,8 @@ product of their Gram matrices):
               word: the same fixed points, and a solution where two components are parallel. With l2_reg, (V + l2 I)
   CP_MU       A = A o M / (A V), the multiplicative update (Lee and Seung 2001, as Welling and Weber 2001 take it to tensors)
   CP_HALS     nonnegative least squares a row at a time by coordinate descent (x_decomp/cells.mojo lasso_row with no penalty: NMF's),
-              `passes` of them from the factor as it stands
+              at most `passes` of them from the factor as it stands (a row that no longer moves ends); a mode's penalty is the weight of
+              the sum of its factor's entries, the sizes of the components in them and the other factors' columns of length 1
   CP_SAMPLED  CP_ALS on n_samples drawn rows of Z and the same columns of X_(n) (Battaglino, Ballard and Kolda 2018)
 
 BETWEEN UPDATES every column has length 1 and the lengths stand in one row, so V's diagonal is ones. (Not with l2_reg, whose minimum
@@ -20,14 +21,16 @@ factors and the lengths go on along the way that the sweep took them, t^(1/3) ti
 nearer. Which it is is decided where the two errors lie: no word comes home for it.
 
 THE START. 'svd': the leading left singular vectors of every unfolding, uniform numbers of the seed's stream in the columns past their
-number, all of them without their signs for a nonnegative fit, found by the singular value decomposition (svd='truncated_svd'), by the eigenvectors of
-W W' ('symeig_svd') or in a drawn range ('randomized_svd'); 'random': uniform numbers; or the caller's factors. THE END: every CP_LOOK
-sweeps the host reads the errors of the last two and the smallest diagonal word its solves met, in one copy; it ends where the errors
+number, all of them without their signs for a factor that is nowhere negative, found as `svd` says (steps.mojo `tn_right`); 'random':
+uniform numbers; or the caller's factors. THE END: every CP_LOOK sweeps the host reads the errors of the last two and the smallest diagonal word its solves met, in one copy; it ends where the errors
 differ by less than tol.
 
 THE ANSWER'S ORDER AND SIGNS are fixed: the components by descending weight (equal ones as they stand), in every factor but the first the
 largest entry of a column positive, and the first takes what signs are left. Without normalize_factors the weights are ones and every factor
 has the N-th part of a component's size. With fixed modes nothing is moved: the last free factor holds the sizes.
+
+A SPARSE PART (`spikes` numbers; the tensor is then the model and the part together): what the tensor has beside the model, where that is largest,
+and 0 elsewhere. Each sweep but the first fits the tensor less that part of the model before it, so neither step makes the distance larger.
 
 MISSING VALUES (mask) are filled from the model at the start of each sweep. CARE: what no sweep changes (the tensor, the mask, a sampled
 fit's unfoldings) goes to the column once and is read there by every look's kit; between two looks a kit of its own, given back at its end;
@@ -36,11 +39,11 @@ from checks.numerics import identical_exp, identical_log
 from decomposition.factor_fn_run import fx_qr
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_beside, mx_keep, mx_lend
 from decomposition.tri_wave_run import Planar
-from gemm.linalg_fn_entry import _kit, _svd_own
+from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import IP_NORMAL, IP_UNIFORM, ip_columns, ip_draws
 from interpolative.norm_estimate import _seen
 from tensordec.steps import (
-    TnArray, tn_apart, tn_column_lengths, tn_count, tn_cp_whole, tn_first, tn_leading, tn_length, tn_line, tn_mttkrp, tn_over, tn_permuted,
+    TN_TRUNCATED, TnArray, tn_apart, tn_column_lengths, tn_count, tn_cp_whole, tn_largest, tn_leading, tn_length, tn_line, tn_mttkrp, tn_over, tn_permuted,
     tn_refused, tn_rows, tn_signed, tn_solved,
 )
 from x_decomp.cells import OP_FMA, OP_GTS, OP_MAXS, OP_MIN, OP_MUZ
@@ -55,12 +58,9 @@ comptime CP_SAMPLED = 3
 #: the starts
 comptime CP_SVD = 0
 comptime CP_RANDOM = 1
-#: how 'svd' finds the singular vectors
-comptime CP_TRUNCATED = 0
-comptime CP_SYMEIG = 1
-comptime CP_RANDOMIZED = 2
-comptime CP_OVER = 5
-comptime CP_POWERS = 2
+#: the rounds of coordinate descent a row takes at most in a sweep, and with `exact`
+comptime CP_PASSES = 10
+comptime CP_PASSES_EXACT = 5000
 #: cvg_criterion: the change of the error, without its sign or with it
 comptime CP_ABS_REC = 0
 comptime CP_REC = 1
@@ -70,10 +70,9 @@ comptime CP_LOOK = 8
 comptime CP_LINE_FROM = 6
 #: four of float32's spacings at 1
 comptime CP_EPS = Float64(4.76837158203125e-07)
-#: the streams of the random starts (a mode each), of the drawn rows (a look each) and of a range's drawn columns (a mode each)
+#: the streams of the random starts (a mode each) and of the drawn rows (a look each)
 comptime CP_START_STREAM = 130
 comptime CP_SAMPLE_STREAM = 140
-comptime CP_RANGE_STREAM = 1 << 20
 
 
 struct CpAsk(Movable):
@@ -83,7 +82,7 @@ struct CpAsk(Movable):
     var rank: Int
     var most: Int
     var start: Int
-    var svd: Int            # CP_TRUNCATED, CP_SYMEIG, CP_RANDOMIZED
+    var svd: Int            # steps.mojo TN_TRUNCATED, TN_SYMEIG, TN_RANDOMIZED
     var tol: Float64
     var seed: UInt64
     var normalize: Bool
@@ -97,6 +96,9 @@ struct CpAsk(Movable):
     var line: Bool
     var fixed: List[Bool]
     var given: List[TnArray]
+    var signless: List[Bool]    # the modes whose factor is nowhere negative; none: as the form has it
+    var penalties: List[Float64]  # of CP_HALS, a mode each: the weight of a factor's sum; none: 0
+    var spikes: Int             # the numbers of the sparse part beside the model; -1: there is none
 
     def __init__(out self, who: String, form: Int, rank: Int):
         self.who = who.copy()
@@ -104,7 +106,7 @@ struct CpAsk(Movable):
         self.rank = rank
         self.most = 100
         self.start = CP_SVD
-        self.svd = CP_TRUNCATED
+        self.svd = TN_TRUNCATED
         self.tol = 1e-8
         self.seed = UInt64(0)
         self.normalize = False
@@ -112,21 +114,40 @@ struct CpAsk(Movable):
         self.l2 = 0.0
         self.criterion = CP_ABS_REC
         self.want_errors = False
-        self.passes = 10
+        self.passes = CP_PASSES
         self.samples = 0
         self.stagnation = 0
         self.line = False
         self.fixed = List[Bool]()
         self.given = List[TnArray]()
+        self.signless = List[Bool]()
+        self.penalties = List[Float64]()
+        self.spikes = -1
+
+    def signed_mode(self) -> Int:
+        """The first mode whose factor may be negative, which takes the signs the others leave; -1: none may."""
+        for k in range(len(self.fixed)):  # small-loop(the modes)
+            if not self.nonnegative(k):
+                return k
+        return -1
+
+    def nonnegative(self, mode: Int) -> Bool:
+        """Whether the mode's factor is nowhere negative."""
+        if len(self.signless) > 0:
+            return self.signless[mode]
+        return self.form == CP_MU or self.form == CP_HALS
 
 
 struct CpMade(Movable):
-    """The factors (I_n, R) and the weights (1, R), where the fit left them, and the error of every sweep asked for."""
+    """The factors (I_n, R) and the weights (1, R), where the fit left them, the error of every sweep asked for, and the sparse part (I_1, the
+    others) of a fit that has one."""
     var factors: List[Planar]
     var weights: Planar
     var errors: List[Float32]
+    var sparse: Planar
 
     def __init__(out self, var factors: List[Planar], var weights: Planar, var errors: List[Float32]):
+        self.sparse = Planar(0, 0, False)
         self.factors = factors^
         self.weights = weights^
         self.errors = errors^
@@ -150,8 +171,10 @@ struct CpData(Movable):
     var x: Int
     var known: Int
     var unknown: Int
+    var spikes: Int  # CpAsk.spikes
 
-    def __init__(out self, mut home: LinKit, x: TnArray, mask: List[TnArray], rows: Int, cols: Int) raises:
+    def __init__(out self, mut home: LinKit, x: TnArray, mask: List[TnArray], rows: Int, cols: Int, spikes: Int) raises:
+        self.spikes = spikes
         self.x = x.on(home, rows, cols)
         self.known = -1
         self.unknown = -1
@@ -163,6 +186,7 @@ struct CpData(Movable):
 
     def __init__(out self, mut home: LinKit, mut kit: LinKit, at_home: CpData) raises:
         """`at_home`, read by `kit`: no copy."""
+        self.spikes = at_home.spikes
         self.x = _seen(home, kit, at_home.x)
         self.known = _seen(home, kit, at_home.known) if at_home.known >= 0 else -1
         self.unknown = _seen(home, kit, at_home.unknown) if at_home.unknown >= 0 else -1
@@ -172,8 +196,17 @@ struct CpData(Movable):
         var theirs = kit.ew(OP_MUL, model, self.unknown)
         return kit.ew(OP_ADD, self.x, theirs)
 
+    def beside(self, mut kit: LinKit, model: Int) raises -> Int:
+        """What the known values are beside the model's, 0 where none is known."""
+        var some = model if self.known < 0 else kit.ew(OP_MUL, model, self.known)
+        return kit.ew(OP_SUB, self.x, some)
+
     def gap(self, mut kit: LinKit, model: Int) raises -> Int:
-        """How far the known values are from the model's, 1 x 1."""
+        """How far the known values are from the model's, and from the sparse part's beside it, 1 x 1."""
+        if self.spikes >= 0:
+            var left = self.beside(kit, model)
+            var sparse = tn_largest(kit, left, self.spikes)
+            return tn_apart(kit, left, sparse)
         if self.known < 0:
             return tn_apart(kit, self.x, model)
         var some = kit.ew(OP_MUL, model, self.known)
@@ -189,53 +222,30 @@ def _start(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, ask: CpAsk) rais
         return ask.given[mode].on(kit, dims[mode], ask.rank)
     if ask.start == CP_RANDOM:
         return ip_draws(kit, dims[mode], ask.rank, ask.seed, CP_START_STREAM + mode, IP_UNIFORM)
-    var made = tn_leading(kit, x, dims, mode, ask.rank) if ask.svd == CP_TRUNCATED else _leading_by(kit, x, dims, mode, ask)
+    var made = tn_leading(kit, x, dims, mode, ask.rank, ask.svd, ask.seed)
     made = cp_filled_up(kit, made, mode, ask)
-    if ask.form == CP_MU or ask.form == CP_HALS:
+    if ask.nonnegative(mode):
         made = kit.ew(OP_ABS, made)
     return made
 
 
-def _leading_by(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, ask: CpAsk) raises -> Int:
-    """`tn_leading` by another route, W the mode's unfolding: the eigenvectors of W W' (CP_SYMEIG), or those of W's range as CP_OVER more
-    drawn columns than the rank find it after CP_POWERS rounds of W W' (CP_RANDOMIZED; Halko, Martinsson and Tropp 2011)."""
-    var order = List[Int]()
-    for j in range(len(dims)):  # small-loop(the tensor's axes)
-        if j != mode:
-            order.append(j)
-    order.append(mode)
-    var wide = dims[mode]
-    var rest = kit.n(x) // wide
-    var w = tn_permuted(kit, x, dims, order, rest, wide)  # (W', as it lies)
-    var k = min(ask.rank, min(rest, wide))
-    if ask.svd == CP_SYMEIG:
-        var gram = kit.mm(w, w, ta=True)
-        var vectors = 0
-        _ = kit.eigh(gram, 1, vectors)
-        var places = kit.zeros(k, 1)
-        var p = kit.ptr(places)
-        for c in range(k):  # small-loop(the rank)
-            p[unsafe_offset=c] = Float32(wide - 1 - c)  # (the values ascend)
-        var last = kit.take_cols_m(vectors, places, k)
-        return tn_signed(kit, last)
-    var columns = min(k + CP_OVER, min(rest, wide))
-    var drawn = ip_draws(kit, rest, columns, ask.seed, CP_RANGE_STREAM + mode, IP_NORMAL)
-    var y = kit.mm(w, drawn, ta=True)
-    var r = 0
-    for _ in range(CP_POWERS):  # driver-loop: over the rounds
-        var q = fx_qr(kit, y, columns, columns, r)
-        var z = kit.mm(w, q)
-        var across = fx_qr(kit, z, columns, columns, r)
-        y = kit.mm(w, across, ta=True)
-    var base = fx_qr(kit, y, columns, columns, r)
-    var small = kit.mm(w, base)
-    var u = 0
-    var s = 0
-    var vt = 0
-    _svd_own(kit, small, rest, columns, u, s, vt)
-    var v = kit.mm(base, vt, tb=True)
-    var first = tn_first(kit, v, k)
-    return tn_signed(kit, first)
+def _turned_start(mut kit: LinKit, x: Int, dims: List[Int], ask: CpAsk, mut starts: List[Int]) raises:
+    """Of a fit that holds some factors nonnegative and not others: each component's sign, in the first factor that may be negative, as the tensor
+    has it. Against the other sign the best nonnegative factor is 0, from which no sweep comes back."""
+    var mode = ask.signed_mode()
+    if mode < 0:
+        return
+    var lines = List[Int]()
+    for k in range(len(dims)):  # driver-loop: over the modes
+        lines.append(tn_line(kit, starts[k]))
+    var m = tn_mttkrp(kit, x, dims, starts, lines, mode)
+    var each = kit.ew(OP_MUL, m, starts[mode])
+    var sums = kit._sum(each, True)
+    var turned = kit.ew(OP_SCALE, sums, scalar=-1.0)
+    var wrong = kit.ew(OP_GTS, turned, scalar=0.0)
+    var twice = kit.ew(OP_SCALE, wrong, scalar=-2.0)
+    var signs = kit.ew(OP_ADDS, twice, scalar=1.0)
+    starts[mode] = kit.ew(OP_MUL, starts[mode], signs)
 
 
 def cp_filled_up(mut kit: LinKit, made: Int, mode: Int, ask: CpAsk) raises -> Int:
@@ -308,8 +318,8 @@ def _least(mut kit: LinKit, mut held: CpSweep, m: Int, v: Int, now: Int, l2: Flo
     return kit.transpose(made)
 
 
-def _rows_by_descent(mut kit: LinKit, m: Int, v: Int, now: Int, passes: Int) raises -> Int:
-    """min |.| over A >= 0, from `now`, which is written (module note CP_HALS)."""
+def _rows_by_descent(mut kit: LinKit, m: Int, v: Int, now: Int, passes: Int, penalty: Float64) raises -> Int:
+    """min |.|^2 / 2 + penalty sum A over A >= 0, from `now`, which is written (module note CP_HALS)."""
     var rows = kit.r(m)
     var rank = kit.c(m)
     var w = kit.ew(OP_MAXS, now, scalar=0.0)
@@ -318,25 +328,25 @@ def _rows_by_descent(mut kit: LinKit, m: Int, v: Int, now: Int, passes: Int) rai
             var dv = kit.device(v)
             var dm = kit.device(m)
             var dw = kit.device(w)
-            _ = kit.call(XD_DEV_CODE_ROWS, List[Int](), [dv, dm, dw, 0, rows, rank, passes, 1], [0.0, 0.0])
+            _ = kit.call(XD_DEV_CODE_ROWS, List[Int](), [dv, dm, dw, 0, rows, rank, passes, 1], [penalty, 0.0])
             return w
     var sweeps = kit.zeros(rows, 1)
     var at_v = kit.addr(v)
     var at_m = kit.addr(m)
     var at_w = kit.addr(w)
     var at_sweeps = kit.addr(sweeps)
-    _ = kit.call(XD_LASSO_ROWS, [at_v, at_m, at_w, at_sweeps], [rows, rank, passes, 1], [0.0, 0.0])
+    _ = kit.call(XD_LASSO_ROWS, [at_v, at_m, at_w, at_sweeps], [rows, rank, passes, 1], [penalty, 0.0])
     return w
 
 
-def cp_found(mut kit: LinKit, mut held: CpSweep, ask: CpAsk, m: Int, v: Int, now: Int) raises -> Int:
-    """The factor from M, V and itself as it stands."""
+def cp_found(mut kit: LinKit, mut held: CpSweep, ask: CpAsk, mode: Int, m: Int, v: Int, now: Int) raises -> Int:
+    """Factor `mode` from M, V and itself as it stands."""
     if ask.form == CP_MU:
         var above = kit.ew(OP_MAXS, m, scalar=0.0)
         var below = kit.mm(now, v)
         return kit.ew(OP_MUZ, now, above, below, scalar=1.0)
-    if ask.form == CP_HALS:
-        return _rows_by_descent(kit, m, v, now, ask.passes)
+    if ask.nonnegative(mode):
+        return _rows_by_descent(kit, m, v, now, ask.passes, ask.penalties[mode] if len(ask.penalties) > 0 else 0.0)
     return _least(kit, held, m, v, now, ask.l2)
 
 
@@ -351,7 +361,7 @@ def cp_swept(mut kit: LinKit, mut held: CpSweep, x: Int, dims: List[Int], ask: C
             now = kit.ew(OP_MUL, now, held.lengths)
         var m = tn_mttkrp(kit, x, dims, held.factors, held.lines, k)
         var v = held.gram(kit, k)
-        var made = cp_found(kit, held, ask, m, v, now)
+        var made = cp_found(kit, held, ask, k, m, v, now)
         held.put(kit, k, made, unit)
 
 
@@ -414,47 +424,50 @@ def _swept_on_rows(mut kit: LinKit, mut held: CpSweep, drawn: _Drawn, turned: Li
 
 
 struct CpAhead(Movable):
-    """The factors and the lengths sweep^(1/3) times as far from where the sweep began (module note), and the way to them."""
+    """The factors and the lengths sweep^(1/3) times as far from where the sweep began (module note), a length and a factor that is nowhere
+    negative to 0 at most, and the steps from here to there."""
     var factors: List[Int]
     var lengths: Int
     var steps: List[Int]
     var longer: Int
-    var by: Float64
 
-    def __init__(out self, mut kit: LinKit, held: CpSweep, before: List[Int], before_lengths: Int, sweep: Int) raises:
+    def __init__(out self, mut kit: LinKit, held: CpSweep, before: List[Int], before_lengths: Int, sweep: Int, ask: CpAsk) raises:
         var by = Float64(identical_exp(identical_log(Float32(sweep)) / Float32(3.0))) - 1.0
         var steps = List[Int]()
         var there = List[Int]()
         for k in range(len(before)):  # driver-loop: over the modes
-            var step = kit.ew(OP_SUB, held.factors[k], before[k])
-            steps.append(step)
-            there.append(kit.ew(OP_AXPY, held.factors[k], step, scalar=by))
+            var way = kit.ew(OP_SUB, held.factors[k], before[k])
+            var at = kit.ew(OP_AXPY, held.factors[k], way, scalar=by)
+            if ask.nonnegative(k):
+                at = kit.ew(OP_MAXS, at, scalar=0.0)
+            steps.append(kit.ew(OP_SUB, at, held.factors[k]))
+            there.append(at)
         var longer = kit.ew(OP_SUB, held.lengths, before_lengths)
         var there_lengths = kit.ew(OP_AXPY, held.lengths, longer, scalar=by)
+        there_lengths = kit.ew(OP_MAXS, there_lengths, scalar=0.0)  # (a length ends at 0)
+        longer = kit.ew(OP_SUB, there_lengths, held.lengths)
         self.factors = there^
         self.lengths = there_lengths
         self.steps = steps^
         self.longer = longer
-        self.by = by
 
     def taken(self, mut kit: LinKit, mut held: CpSweep, here: Int, there: Int) raises -> Int:
         """1, and `held` goes there, where the error `there` is below the error `here`; else 0, and it stays."""
         var nearer = kit.ew(OP_SUB, here, there)
         var yes = kit.ew(OP_GTS, nearer, scalar=0.0)  # (0 too where the numbers there are none)
-        var part = kit.ew(OP_SCALE, yes, scalar=self.by)
         for k in range(len(self.steps)):  # driver-loop: over the modes
-            var moved = kit.ew(OP_FMA, self.steps[k], part, held.factors[k])
+            var moved = kit.ew(OP_FMA, self.steps[k], yes, held.factors[k])
             held.put(kit, k, moved, False)
-        held.lengths = kit.ew(OP_FMA, self.longer, part, held.lengths)
+        held.lengths = kit.ew(OP_FMA, self.longer, yes, held.lengths)
         return yes
 
 
-def _ahead(mut kit: LinKit, mut held: CpSweep, before: List[Int], before_lengths: Int, data: CpData, sweep: Int, who: String) raises:
+def _ahead(mut kit: LinKit, mut held: CpSweep, before: List[Int], before_lengths: Int, data: CpData, sweep: Int, ask: CpAsk) raises:
     """`held` goes on along its way if the tensor made there is nearer."""
-    var ahead = CpAhead(kit, held, before, before_lengths, sweep)
-    var here_model = tn_cp_whole(kit, held.factors, held.lengths, who)
+    var ahead = CpAhead(kit, held, before, before_lengths, sweep, ask)
+    var here_model = tn_cp_whole(kit, held.factors, held.lengths, ask.who)
     var here = data.gap(kit, here_model)
-    var there_model = tn_cp_whole(kit, ahead.factors, ahead.lengths, who)
+    var there_model = tn_cp_whole(kit, ahead.factors, ahead.lengths, ask.who)
     var there = data.gap(kit, there_model)
     _ = ahead.taken(kit, held, here, there)
 
@@ -492,17 +505,23 @@ def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> C
     var kept = List[Planar]()
     var lengths = Planar(0, 0, False)
     var errors = List[Float32]()
+    var sparse = Planar(0, 0, False)
     var home = _kit(a)
     try:
-        var whole = CpData(home, x, mask, dims[0], rest)
+        var whole = CpData(home, x, mask, dims[0], rest, ask.spikes)
         var long = tn_length(home, whole.x)
         var size = home.word(long)
         if size == Float32(0.0):
             raise tn_refused(ask.who, "the tensor is zero: it has no components")
         var sizes = home.constant(Float32(1.0), 1, ask.rank)
         var turned = List[Int]()
+        var starts = List[Int]()
         for k in range(n):  # driver-loop: over the modes
-            var first = _start(home, whole.x, dims, k, ask)
+            starts.append(_start(home, whole.x, dims, k, ask))
+        if ask.form == CP_HALS and len(ask.given) == 0:
+            _turned_start(home, whole.x, dims, ask, starts)
+        for k in range(n):  # driver-loop: over the modes
+            var first = starts[k]
             if unit and not ask.fixed[k]:
                 var columns = tn_column_lengths(home, first)
                 first = tn_over(home, first, columns)
@@ -538,6 +557,11 @@ def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> C
                     if data.known >= 0:
                         var model = tn_cp_whole(kit, held.factors, held.lengths, ask.who)
                         xk = data.filled(kit, model)
+                    if data.spikes >= 0 and step + t > 0:  # (the start has no sizes yet: the first sweep is of the whole tensor)
+                        var model = tn_cp_whole(kit, held.factors, held.lengths, ask.who)
+                        var left = data.beside(kit, model)
+                        var part = tn_largest(kit, left, data.spikes)
+                        xk = kit.ew(OP_SUB, xk, part)
                     if step + t < ask.orthogonalise:
                         for k in range(n):  # driver-loop: over the modes
                             if dims[k] >= ask.rank and not ask.fixed[k]:
@@ -552,7 +576,7 @@ def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> C
                         cp_swept(kit, held, xk, dims, ask)
                     var sweep = step + t + 1
                     if ask.line and sweep >= CP_LINE_FROM and sweep % 2 == 0:
-                        _ahead(kit, held, before, before_lengths, data, sweep, ask.who)
+                        _ahead(kit, held, before, before_lengths, data, sweep, ask)
                     # the error of this sweep, where somebody reads it
                     if ask.want_errors or t >= sweeps - 2:
                         var model = tn_cp_whole(kit, held.factors, held.lengths, ask.who)
@@ -577,9 +601,20 @@ def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> C
                 cp_keep(kit, held, kept, lengths)
             finally:
                 kit.close()
+        if ask.spikes >= 0:
+            var last = List[Int]()
+            for k in range(n):  # driver-loop: over the modes
+                last.append(cp_lent(home, kept[k]))
+            var by = cp_lent(home, lengths)
+            var model = tn_cp_whole(home, last, by, ask.who)
+            var left = whole.beside(home, model)
+            var found = tn_largest(home, left, ask.spikes)
+            sparse = cp_kept(home, found)
     finally:
         home.close()
-    return cp_arranged(a, kept^, lengths^, errors^, ask, last_free)
+    var made = cp_arranged(a, kept^, lengths^, errors^, ask, last_free)
+    swap(made.sparse, sparse)
+    return made^
 
 
 def cp_ended(words: List[Float32], ask: CpAsk) -> Bool:
@@ -639,17 +674,17 @@ def cp_arranged(a: MxIntPtr, var kept: List[Planar], var lengths: Planar, var er
                 if not ask.normalize and w > Float32(0.0):
                     w = identical_exp(identical_log(w) / Float32(n))
                 to[unsafe_offset=r] = w
-            var left = kit.constant(Float32(1.0), 1, rank)  # the signs the first factor takes
+            var left = kit.constant(Float32(1.0), 1, rank)  # the signs the first factor that may be negative takes
+            var takes = 0 if ask.form == CP_ALS or ask.form == CP_SAMPLED else ask.signed_mode()
             for back in range(n):  # driver-loop: over the modes, the first one last
                 var k = n - 1 - back
                 var some = ip_columns(kit, KitPair(factors[k], -1), order, 0, rank).re
-                if ask.form == CP_ALS or ask.form == CP_SAMPLED:
-                    if k > 0:
-                        var signs = kit.absmax_signs(some, True)
-                        some = kit.ew(OP_MUL, some, signs)
-                        left = kit.ew(OP_MUL, left, signs)
-                    else:
-                        some = kit.ew(OP_MUL, some, left)
+                if k == takes:
+                    some = kit.ew(OP_MUL, some, left)
+                elif takes >= 0 and not ask.nonnegative(k):
+                    var signs = kit.absmax_signs(some, True)
+                    some = kit.ew(OP_MUL, some, signs)
+                    left = kit.ew(OP_MUL, left, signs)
                 if not ask.normalize:
                     some = kit.ew(OP_MUL, some, spread)
                 factors[k] = some

@@ -5,8 +5,11 @@ core/split_unit.mojo, core/law_ranges.mojo): the table mojolearn.special.tails.v
 sf, ppf, isf, pdf and their logarithms of norm .. gamma, the seven first discrete distributions and core/contin_d64.mojo's 36),
 and the compiled loops and kernels behind it, handed to the dists unit by address (core/seam_ids_tails.mojo). The other ranges:
 the units tailsmore and tailslast. No member family. Exports `mjunit_tails_v1` only."""
+from core.dist_method_loop import NoTeam
 from core.function_schema_rows_tails import function_schema_rows_tails
+from core.law_further import FurtherLaws
 from core.law_ranges import LAW_RANGE_FIRST
+from core.law_six import SixLaws
 from core.law_unit_entries import tails_entry_address
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
@@ -25,7 +28,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """An entry's address (once per entry per process) or a function's schema row (twice per function per process)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_LAW_ENTRY:
-        split_put_result(result, tails_entry_address[LAW_RANGE_FIRST]("tails", split_int(pp, np, 1)))
+        split_put_result(result, tails_entry_address[LAW_RANGE_FIRST, SixLaws, FurtherLaws, NoTeam](
+            "tails", split_int(pp, np, 1)))
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_tails(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
     else:

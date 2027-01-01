@@ -125,5 +125,5 @@ def rows_stages_put(table: Int, words: Int) raises:
     once per process: core/split_host_stages.mojo)."""
     var at = host_stage_table_at(table, words)
     comptime for op in range(SK_FIRST, SF_BASE):
-        comptime if op < SK_ROWS or row_stage_served(op):
+        comptime if op < SK_ROWS or (op - SK_ROWS < AllLaws.END and row_stage_served(op)):
             host_stage_put(at, op, rows_host_stage[op])

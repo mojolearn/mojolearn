@@ -39,13 +39,14 @@ more run (`_Call._head_home`, counted), whatever the number of its parameters. T
 rv_discrete(values=)) are made on the host, which checks their numbers."""
 from core.contin_d64 import CONT_LOGISTIC, CONT_UNIFORM, CONT_VONMISES
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dlog, dv, dw
-from core.dist_law_cells import (
+from core.dist_law_cell_words import (
     DLC_ATOM, DLC_BETWEEN, DLC_EXP, DLC_FORTH, DLC_HIST_BUILD, DLC_HIST_EXPECT, DLC_INSIDE, DLC_LOG, DLC_LOG_BETWEEN,
     DLC_LOG_PAIR, DLC_NO_MASS, DLC_PAIR, DLC_PLUS, DLC_POINTS_EXPECT, DLC_POINTS_PLACE, DLC_POINTS_SUM, DLC_POWERS, DLC_ROOT,
     DLC_SIGNED, DLC_STANDARD, DLC_ROW, DLC_CHOOSE, DLC_WORDS, BREAKS_FAR, BREAKS_INFINITE, BREAKS_NAN, BREAKS_NEGATIVE,
     BREAKS_OUTSIDE, BREAKS_POSITIVE, BREAKS_ROW_CENSORED, BREAKS_ROW_INFINITE, BREAKS_ROW_NAN, BREAKS_ROW_TURNED, ROW_ABOVE, ROW_BELOW, ROW_COUNT, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF,
     ROW_KNOWN,
 )
+from core.dist_law_given import LAW_RANK_MAX as _RANK_MAX, law_batch, law_first_words
 from core.dist_law_make import base_law, law_words_of, mapped, ordered, scaled_law, shifted, truncated
 from core.dist_law_run import (
     law_density, law_density_itself, law_draws, law_ends, law_mode, law_mode_closed, law_quantile, law_quantile_closed,
@@ -67,11 +68,12 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.same_ints import same_ints
 from core.special_tails_entry import _dist_name, _shape_count, _shape_in_scale, _third_shape
 from core.tails_operands import _broadcast, _np_shape
-from core.special_tails_eval import (
-    dist_fourth, ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
-    ST_NORM, ST_POISSON_BINOM,
+from core.law_codes import (
+    ST_BINOM, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS, ST_NORM, ST_POISSON_BINOM,
 )
-from core.tails_plan import TAILS_RANK_MAX
+from core.law_kinds import dist_fourth
+from core.tails_ops import ST_DIST_BASE
+from core.law_later import LATER_LAW_NAMES
 
 comptime LAW_FN_ABI = "mojolearn.stats.objects.v2"
 comptime LAW_FN_ADDRESSES = 8
@@ -185,8 +187,6 @@ comptime LW_GENERAL = 11
 #: a central moment over the standard deviation to its order
 comptime LW_NORMALIZE = 12
 
-#: the most axes of an answer: a method puts one more in front of them (its runs)
-comptime _RANK_MAX = TAILS_RANK_MAX - 1
 #: the most refusals one call waits for: two of each of censored_data's three samples, three of its rows
 comptime _WATCHES = 9
 comptime _ORDER_MAX = 10000
@@ -212,27 +212,6 @@ def _public_name(op: Int) -> String:
 
 def _shape_of(q: F5IntPtr, k: Int) raises -> List[Int]:
     return f5_rank_shape(q, 9 * k, 9 * k + 1)
-
-
-def _law_batch(where: String, address: Int, shape: List[Int]) raises -> List[Int]:
-    """The shape of the parameters of the law at `address`, an array of `shape`."""
-    if address == 0 or len(shape) == 0 or f5_count(shape) == 0:
-        raise Error("ValueError: " + where + ": the array is no distribution of mojolearn.stats")
-    var batch = List[Int]()
-    for d in range(1, len(shape)):  # small-loop(the parameters' axes)
-        batch.append(shape[d])
-    if len(batch) > _RANK_MAX:
-        raise Error("ValueError: " + where + ": the parameters of a distribution have at most " + String(_RANK_MAX) + " axes")
-    return batch^
-
-
-def _first_words(address: Int, words: Int, count: Int) -> List[UInt64]:
-    """A law's words at the first of its `count` parameters, which say its structure, from host memory."""
-    var values = fn_lent[DType.uint64](address, words * count)
-    var first = List[UInt64](capacity=words)
-    for word in range(words):  # small-loop(the law's words)
-        first.append(values[word * count])
-    return first^
 
 
 def _joined(where: String, var shapes: List[List[Int]]) raises -> List[Int]:
@@ -328,7 +307,7 @@ struct _Call(Movable):
         self.watched.append(text^)
 
     def _head_home(mut self, words: Int, count: Int) raises -> List[UInt64]:
-        """`_first_words` of a law on the device: a run of its own gathers them there, and they come home with its one wait, as
+        """`law_first_words` of a law on the device: a run of its own gathers them there, and they come home with its one wait, as
         float64 words whatever width the law has there. A call that divides by the law is told by the same run on which side of
         0 its supports lie (`sides`: the two ends are the words behind a component's fixed ones, whatever the law)."""
         var r = LawRun()
@@ -361,14 +340,14 @@ struct _Call(Movable):
         """The call's law with its words in the room, under the call's own loc and scale where they are given. Its structure is
         read once a call, however often this is asked."""
         var given = _shape_of(self.q, 0)
-        var batch = _law_batch(self.where, self.a[unsafe_offset=0], given)
+        var batch = law_batch(self.where, self.a[unsafe_offset=0], given)
         var held = f5_count(batch)
         if len(self.head) == 0:
             if self.there(0):
                 var home = self._head_home(given[0], held)
                 self.head = home^
             else:
-                self.head = _first_words(self.a[unsafe_offset=0], given[0], held)
+                self.head = law_first_words(self.a[unsafe_offset=0], given[0], held)
         var law = law_parse(self.where, self.head, batch^, held)
         law.place = self.run.array(self.a[unsafe_offset=0], law.words * law.count, self.q[unsafe_offset=_Q_DTYPE])
         if not self.given(_A_LOC) and not self.given(_A_SCALE):
@@ -918,7 +897,7 @@ def _constructor(mut c: _Call) raises -> Int:
         var name = fn_text(c.a[unsafe_offset=_A_EXTRA], c.q[unsafe_offset=_Q_EXTRA_COUNT])
         dist = -1
         for d in range(ST_DIST_COUNT):  # small-loop(the distributions' names, once per call)
-            if _dist_name(d) == name:
+            if _dist_name(d, LATER_LAW_NAMES) == name:
                 dist = d
         if dist < 0:
             raise Error("ValueError: " + c.where + ": dist must name a distribution of mojolearn.stats, got '" + name + "'")
@@ -989,9 +968,9 @@ def _mixture(mut c: _Call) raises -> Int:
         var shape = List[Int]()
         for d in range(rank):  # small-loop(the array's axes)
             shape.append(Int(axes[1 + d]))
-        var batch = _law_batch(c.where, at, shape)
+        var batch = law_batch(c.where, at, shape)
         var count = f5_count(batch)
-        var first = _first_words(at, shape[0], count)
+        var first = law_first_words(at, shape[0], count)
         var law = law_parse(c.where, first, batch^, count)
         if len(law.parts) != 1 or law.discrete():
             raise Error("ValueError: Each element of `components` must be an instance of `ContinuousDistribution`.")

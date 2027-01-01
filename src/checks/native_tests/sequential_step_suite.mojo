@@ -31,10 +31,9 @@ from autograd.model_descriptor import (
 )
 from autograd.model_descriptor import FIT_SESSION_MARK  # lane p090n-resident
 from autograd.model_execution import model_counts_native, model_float_words
-from autograd.model import (
-    FIT_STATE_WORDS, FS_EPOCH, FS_STEP, STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, parse_model, model_predict,
-    model_forward_train,
-)
+from autograd.fit_state_words import FIT_STATE_WORDS, FS_EPOCH, FS_STEP
+from autograd.model import STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, model_predict, model_forward_train
+from autograd.model_description import parse_model
 from checks.native_tests.testsuite_cases import require
 
 comptime SEQUENTIAL_STEP_CASES = 7  # lane p090n-resident: 4, 5 and 6

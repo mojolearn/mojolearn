@@ -11,7 +11,7 @@ from x_decomp.cells import F32Ptr
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from x_decomp.device import TPB, _blocks, als_cg_kernel, als_scratch, launch_als_rows
 from x_decomp.kit import (
-    Mat, OP_ABS, OP_ADD, OP_ADDS, OP_GTS, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, mat_from,
+    Mat, OP_ABS, OP_ADD, OP_GTS, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SUB, mat_from,
 )
 from x_decomp.kit_device import DKit, DMat
 
@@ -55,14 +55,17 @@ def als_cg_half_dev(k: DKit, C: DMat, Y: DMat, X0: DMat, reg: Float64, cg: Int, 
 
 
 def als_loss_dev(mut k: DKit, C: DMat, X: DMat, Y: DMat, reg: Float64) raises -> Float64:
+    """x_decomp/als.mojo `als_loss`, the same words."""
     var P = k.mm(X, Y, False, True)
-    var seen = k.ew1(OP_GTS, k.ew1(OP_ABS, C, 0.0), 0.0)
-    var obs = k.ew2(OP_MUL, C, k.ew1(OP_SQ, k.ew1(OP_ADDS, k.ew1(OP_SCALE, P, -1.0), 1.0), 0.0))
+    var weight = k.ew1(OP_ABS, C, 0.0)
+    var seen = k.ew1(OP_GTS, weight, 0.0)
+    var liked = k.ew1(OP_GTS, C, 0.0)
+    var obs = k.ew2(OP_MUL, weight, k.ew1(OP_SQ, k.ew2(OP_SUB, liked, P), 0.0))
     var term = k.ew3(OP_SELECT, seen, obs, k.ew1(OP_SQ, P, 0.0), 0.5)
     var regm = k.ew2(OP_ADD, k.total(k.ew1(OP_SQ, X, 0.0)), k.total(k.ew1(OP_SQ, Y, 0.0)))
     var tot = k.word(k.ew2(OP_ADD, k.total(term), k.ew1(OP_SCALE, regm, reg)))
     var nnz = k.word(k.total(seen))
-    var conf = k.word(k.total(k.ew2(OP_MUL, C, seen)))
+    var conf = k.word(k.total(weight))
     return tot / (conf + (Float64(C.r * C.c) - nnz))
 
 

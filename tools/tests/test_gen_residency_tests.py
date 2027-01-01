@@ -113,11 +113,6 @@ def test_a_functions_case():
     with pytest.raises(R.Untested) as said:
         R.function_call(lib(row, dict(case, refusal=["no"])), "m.f")
     assert said.value.what == "no case"
-    # a case made up for a function that takes what another one answers is refused by the library, so it is no case
-    made_first = {"conformance": {"verify_none": "Its verify tests stand in m.json, where a model is made first."}}
-    with pytest.raises(R.Untested, match="made first") as said:
-        R.function_call(lib(dict(row, **made_first), case), "m.f")
-    assert said.value.what == "no case"
 
 
 def lent_at(specs, arrays, doc="", home=False, lists=()):

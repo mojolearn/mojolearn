@@ -229,9 +229,6 @@ class Library:
 def case_values(lib, path):
     """(the arrays, the values as JSON) of function `path`'s default-settings case."""
     record = lib.records.get(path)
-    # (the record that another function answers, a model or a law, is no array of numbers that a case can make up: the library refuses it)
-    if " made first" in str(((lib.schema.get(path) or {}).get("conformance") or {}).get("verify_none") or ""):
-        raise Untested("no case", "its schema says that what it takes is made first")
     if record is None or not plain(record):
         raise Untested("no case", "the case file has no plain case of it")
     case, values = record["calls"][0], {}

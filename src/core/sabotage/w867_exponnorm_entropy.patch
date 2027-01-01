@@ -1,7 +1,7 @@
-diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
---- a/core/contin_laws_moments.mojo
-+++ b/core/contin_laws_moments.mojo
-@@ -1193,5 +1193,5 @@
+diff --git a/core/law_moments_maps.mojo b/core/law_moments_maps.mojo
+--- a/core/law_moments_maps.mojo
++++ b/core/law_moments_maps.mojo
+@@ -681,5 +681,5 @@
          total = dsub(total, dmul(dexp(dsub(part, log_scale)), level))
 -    total = dmul(_EIGHTH, total)
 +    total = dmul(D64_TWO, dmul(_EIGHTH, total))  # SABOTAGE w867-exponnorm-entropy: the rule's step twice, both columns

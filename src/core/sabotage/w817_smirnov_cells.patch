@@ -1,7 +1,7 @@
-diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
---- a/core/contin_laws_moments.mojo
-+++ b/core/contin_laws_moments.mojo
-@@ -223,7 +223,7 @@
+diff --git a/core/law_moments_last.mojo b/core/law_moments_last.mojo
+--- a/core/law_moments_last.mojo
++++ b/core/law_moments_last.mojo
+@@ -114,7 +114,7 @@
          if dgt(steps, dfrom_int(count)):
              count = 40
              upper = dmin(D64_ONE, ddiv(dfrom_int(7), root))

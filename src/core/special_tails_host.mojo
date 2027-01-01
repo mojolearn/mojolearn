@@ -19,7 +19,9 @@ cores (`host_parallelize`), each element through the kernel's element step (`tai
 `dist_method_element[DIST, METHOD]`), so the bits never depend on the core count or the chunking. A special function, or a
 distribution's method family (core/dist_method_loop.mojo), is one instantiated body, chosen here once per call; the family's
 method is chosen once per task, outside its element loop. An entry holds the laws of one range (core/law_ranges.mojo), which
-the function's table names; the first range's holds the special functions too.
+the function's table names; the first range's holds the special functions too. It reads them through the range's tables A and B
+(core/law_table.mojo), which its caller names (metricsfn/function_rows_special_tails.mojo and its two siblings): this file
+compiles no law.
 
 No state: a second binary compiling this file holds nothing.
 """
@@ -28,10 +30,11 @@ from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.dist_method_loop import host_dist_family, TAILS_HOST_CHUNK, TAILS_WORK_PER_ELEMENT
-from core.law_ranges import law_range_begin, LAW_RANGE_FIRST
-from core.special_tails_eval import (
-    tails_element, method_family, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT, tails_op_known,
-)
+from core.law_range_tables import check_range_tables
+from core.law_ranges import LAW_RANGE_FIRST
+from core.law_table import LawTable
+from core.special_tails_eval import tails_element
+from core.tails_ops import method_family, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT, tails_op_known
 from core.tails_plan import TP_N
 from core.tails_request import request_words, TAILS_WHERE_OPERATION
 from core.ufunc_where import where_run
@@ -61,20 +64,31 @@ def _host_special[OP: Int](aa: Int):
     host_parallelize(one, chunks, n * TAILS_WORK_PER_ELEMENT)
 
 
-def _host_method[RANGE: Int](dist: Int, method: Int, aa: Int) -> Bool:
-    """Method `method` of distribution `dist` (one compare per distribution of the range and family, once per call); False: no
+def _host_method_of[T: LawTable](dist: Int, method: Int, aa: Int) -> Bool:
+    """Method `method` of distribution `dist` (one compare per distribution of the table and family, once per call); False: no
     such one here."""
     var family = method_family(method)
-    comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
+    comptime for d in range(T.FIRST, T.END):
         if dist == d:
             comptime for w in range(TF_COUNT):
                 if family == w:
-                    host_dist_family[d, w](aa, method)
+                    host_dist_family[T, d, w](aa, method)
                     return True
     return False
 
 
-def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
+def _host_method[RANGE: Int, A: LawTable, B: LawTable](dist: Int, method: Int, aa: Int) -> Bool:
+    """`_host_method_of` over the range's tables: A, then B where it is another one (`check_range_tables`)."""
+    check_range_tables[RANGE, A, B]()
+    if _host_method_of[A](dist, method, aa):
+        return True
+    comptime if B.FIRST >= A.END:
+        return _host_method_of[B](dist, method, aa)
+    else:
+        return False
+
+
+def _host_dispatch[RANGE: Int, A: LawTable, B: LawTable](operation: Int, aa: Int) raises:
     """The instantiated body of `operation` (one compare per special function or family, once per call)."""
     comptime if RANGE == LAW_RANGE_FIRST:
         if operation == TAILS_WHERE_OPERATION:
@@ -86,26 +100,26 @@ def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
                 _host_special[k](aa)
                 return
     if tails_op_known(operation):
-        if _host_method[RANGE]((operation - ST_DIST_BASE) // 8, (operation - ST_DIST_BASE) % 8, aa):
+        if _host_method[RANGE, A, B]((operation - ST_DIST_BASE) // 8, (operation - ST_DIST_BASE) % 8, aa):
             return
     raise Error("RuntimeError: mojolearn.special tails (host): unknown operation " + String(operation))
 
 
-def dist_method_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def dist_method_host_v1[RANGE: Int, A: LawTable, B: LawTable](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The method loops as the summaries call them for a quantile and a draw (core/seam_tails.mojo): operation
     TAILS_METHOD_STRIDE d + m, d a law of the range; addresses this table's first eight; every other word is unread. The caller
     admitted the operation and the request; 0, or 1 where the code names no method (nothing is reported: the caller says it in
     its own words)."""
-    return 0 if _host_method[RANGE](operation // TAILS_METHOD_STRIDE, operation % TAILS_METHOD_STRIDE, aa) else 1
+    return 0 if _host_method[RANGE, A, B](operation // TAILS_METHOD_STRIDE, operation % TAILS_METHOD_STRIDE, aa) else 1
 
 
-def special_tails_host_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def special_tails_host_v1[RANGE: Int, A: LawTable, B: LawTable](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.special tails (host): the request layout differs")
-        _host_dispatch[RANGE](operation, aa)
+        _host_dispatch[RANGE, A, B](operation, aa)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:

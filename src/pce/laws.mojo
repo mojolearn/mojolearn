@@ -16,7 +16,7 @@ CARE: once a call: one run of the laws' unit a law (`_asked`), no value read hom
 from core.cell_call import CellCall
 from core.d64_words import D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dw
 from core.device_write import DEVICE_ARRAY_BIT
-from core.dist_law_cells import DLC_EXP, DLC_UNIFORM
+from core.dist_law_cell_words import DLC_EXP, DLC_UNIFORM
 from core.dist_law_run import GIVEN_LOWER, LawRun, Pair, Spread, law_density, law_ends, law_quantile, law_tails, quantile_of_tails
 from core.dist_law_words import DL_MAGIC
 from core.fn_entry_kit import FN_F64

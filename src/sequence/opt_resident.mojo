@@ -946,11 +946,14 @@ def _dev_ptrs(handles: List[Int], J: Int, sizes: List[Int], n: Int) raises -> Tu
 #: it adds: two compares of addresses a tensor a step, on the host. Tensors that lie apart keep a launch each, as before.
 #: NOT ON APPLE: a Metal launch reads through the buffer its pointer was made from, and two tensors that lie one behind
 #: another in the address space there may still be two buffers (sequence/seq_tensor.mojo: a buffer a handle); on CUDA and
-#: ROCm an address is an address. NOT THE RAdam / Adadelta FORM (OPT2): its launch goes through an executor, which finds
-#: the ONE buffer a pointer lies in.
+#: ROCm an address is an address. THE RAdam / Adadelta FORM (OPT2) takes runs too (lane w1437): its kernels are one thread an
+#: element as well, and the executor's element-wise launch hands the pointers on as they are and looks up no buffer.
 #: The check: tests/native/optimizer_one_launch_check.mojo (40 tensors; every updated word under a run and under a
 #: launch a tensor). What is still owed for tensors that lie apart: ~/mojolearn-evidence/w1401/tasks.txt (B2).
 comptime OPT_DEV_RUNS = not TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_OPT_DEV_RUNS_OFF"]()
+#: OWED A/B (lane w1437), off: -D MOJOLEARN_OPT_TABLE=1 makes a step of SEVERAL runs one launch over a table of them
+#: (sequence/opt_table.mojo); a step of one run is that run's launch in both arms.
+comptime OPT_TABLE = not TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_OPT_TABLE"]()
 
 
 @always_inline
@@ -1021,19 +1024,23 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
     if (want & used) != want:
         raise Error("optimizer_resident_step_dev: the configuration uses a state slot the handle did not open")
     comptime if OPT2:
-        # lane w703a: the step's words once, one launch a tensor on its slice of the two state buffers, one wait
+        # lane w703a: the step's words once, one launch a run of tensors on its slice of the two state buffers, one wait
         var a2 = nn_opt2_args(cfg, t, Float32(fp[0]))
         var s1 = _slot_ptr(h, 0)
         var s2 = _slot_ptr(h, 1)
         var ex = DeviceExec()
         var at2 = 0
-        for j in range(J):  # small-loop(J: parameter tensors of the model): one element-wise launch per tensor
-            a2.p0 = FP(unsafe_from_address=pg[0][j])
-            a2.p1 = FP(unsafe_from_address=pg[1][j])
+        var from2 = 0  # the tensor the next run begins at
+        while from2 < J:  # small-loop(J: parameter tensors of the model): one element-wise launch a RUN of tensors (OPT_DEV_RUNS)
+            var words2 = 0
+            var last2 = _run_from(pg[0], pg[1], sizes, from2, words2)
+            a2.p0 = FP(unsafe_from_address=pg[0][from2])
+            a2.p1 = FP(unsafe_from_address=pg[1][from2])
             a2.p2 = s1.unsafe_offset(at2)
             a2.p3 = s2.unsafe_offset(at2)
-            nn_opt2_launch[DeviceExec, NEG](ex, cfg.kind, a2, sizes[j])
-            at2 += sizes[j]
+            nn_opt2_launch[DeviceExec, NEG](ex, cfg.kind, a2, words2)
+            at2 += words2
+            from2 = last2 + 1
         return n  # (the executor's end waits for the queue; its scalars are powers of t: nothing to carry)
     var sc = _host_fp(handles[2 * J], "scalars")
     var st = OptState()
@@ -1053,6 +1060,25 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
                        _slot_ptr(h, 2) if u[2] else P0)
     var off = 0
     var begins = 0  # the tensor the next run begins at
+    comptime if OPT_TABLE:
+        from sequence.opt_table import opt_table_step
+        var rows = List[Int64](capacity=3 * J)
+        while begins < J:  # small-loop(J: parameter tensors of the model): a row a run
+            var run_words = 0
+            var run_last = _run_from(pg[0], pg[1], sizes, begins, run_words)
+            rows.append(Int64(off))
+            rows.append(Int64((pg[0][begins] - pg[0][0]) // 4))
+            rows.append(Int64((pg[1][begins] - pg[1][0]) // 4))
+            off += run_words
+            begins = run_last + 1
+        if len(rows) > 3:
+            opt_table_step[NEG](ctx, a0, rows, n)  # (the step's one wait is its own)
+            sc.unsafe_store(0, st.pw1)
+            sc.unsafe_store(1, st.pw2)
+            sc.unsafe_store(2, st.mu_prod)
+            return n
+        off = 0
+        begins = 0
     while begins < J:  # small-loop(J: parameter tensors of the model): one element-wise launch a RUN of tensors (OPT_DEV_RUNS)
         var words = 0
         var last = _run_from(pg[0], pg[1], sizes, begins, words)

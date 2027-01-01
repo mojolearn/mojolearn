@@ -543,7 +543,9 @@ the draw's methods, which only the summaries name): an object's law comes with t
 search of a quantile and the quantiles and densities 22 times in the search of a mode, and a call through a library boundary
 is not put on a repeated path. The scalar bodies (`core/special_tails_eval.mojo`, `core/contin_*.mojo`, `core/discrete_*.mojo`,
 `core/tails_d64.mojo`), the shape helpers of `core/special_tails_entry.mojo` and the program glue of `x_prep/` are compiled into
-every unit that uses them, so a law's formula still rebuilds them all; a table's own admission or results rebuild few.
+every unit that uses them. A law's formula rebuilds the tail unit of its range and not the two others, which read their laws through
+the tables their roots name (`core/law_table.mojo`; lane w1434), the three summaries' units, `laws`, `statfit` and `statfn`; a table's
+own admission or results rebuild few.
 
 SIZE (lane w828). By source lines reached (`tools/ops/core_reach_budget.tsv`) `metricsfn` is the largest of the ten (232,692)
 and `laws` holds 43,362; `trees` holds 363,114. Lines do not count instantiations: by compiled loops `laws` is the largest of the
@@ -659,8 +661,9 @@ since lane w962: `x_prep/host/stages_base.mojo` (`stagebase`, `stagemap`), `stag
 | `core/law_six.mojo` | `stagetests`, `stagelast` | `launchrows`, `launchcensored` |
 | `core/law_further.mojo` | `stagetests`, `stagelast` | those and `launchrowsmore` |
 | `core/law_last.mojo` | `stagetests`, `stagelast` | `launchlawslast`, `launchcensoredlast` |
-| `core/law_codes.mojo`, `core/law_words.mojo`, `core/law_table.mojo` | `stagetests`, `stagelast` | the five rows' and the three censored |
-| `core/contin_laws.mojo`, `core/special_tails_eval.mojo` | none | none |
+| `core/law_kinds.mojo`, `core/law_words.mojo`, `core/law_table.mojo` | `stagetests`, `stagelast` | the five rows' and the three censored |
+| `core/law_codes.mojo` (words alone) | those that read a word the edit moves (`tools/ops/mojo_words.py`) | the same |
+| `core/contin_laws.mojo`, `core/law_reads.mojo`, `core/special_tails_eval.mojo` | none | none |
 | `core/contin_d64.mojo`, `core/discrete_d64.mojo` | `stagetests`, `stagelast`, `stagefits` and `stagesums` | those that import it, `launchbase` never |
 | `core/tails_d64.mojo` | all | all |
 | `core/special_elem_eval.mojo` | `stagefunctions` | `launchfunctions` |
@@ -669,8 +672,15 @@ since lane w962: `x_prep/host/stages_base.mojo` (`stagebase`, `stagemap`), `stag
 | `x_prep/stats_censored.mojo` | `stagelast` | the three censored |
 | another statistic's file | the unit of its group, and `stagesums` where that calls it | the same |
 
-The host's two units hold every group (`core/law_all.mojo`): their compile is small. The units of the public tables (`dists`,
-`tails`, `laws` and their siblings, `statfn`, `statfit`) hold every law too, by `core/special_tails_eval.mojo`. `prep` itself imports
+The host's two units hold every group (`core/law_all.mojo`): their compile is small. The units `laws` and `statfit` hold every
+law too. Since 2027-01-01 (lane w1434) `tails`, `tailsmore`, `tailslast`, `dists`, `distsmore` and `distslast` hold their range's
+alone, the moments included, which stand a file a group as the laws do (`core/law_moments_further.mojo`, `law_moments_maps.mojo`
+and `law_moments_last.mojo`, tables of `core/law_moments.mojo` `LawMoments`); `statfn` holds none: the fits' search is
+`x_prep/stats_fit_search.mojo`, which evaluates a law by a stage. AN ADDED LAW (`core/law_codes.mojo`, its note says what to write)
+moves no other law's code: the tables are laid out for `ST_DIST_ROOM` codes, and only what holds the last group's laws reads how
+many there are. It rebuilds `front`, `tailslast`, `distslast`, `laws`, `statfit`, `stagetests`, `stagelast`, `launchlawslast` and
+`launchcensoredlast`; `statfn`, whose derivative rules read the law's row of `metricsfn/rules_laws_table.mojo` (a test that takes a
+law by its name); and `evidence`, whose verify runner names every function. `prep` itself imports
 no family's units (audit w956a) and, since lane w969, no tail: the p-values of its scorecard's logistic fit and of its `fast`
 selectors are stages (`x_prep/score_tail.mojo`, in `stagebase` and `launchbase`), as is the exact Kolmogorov-Smirnov law behind
 `ks_2samp`'s asymptotic p-value (`x_prep/ks_tail.mojo`, in `stagetests` and `launchlawslast` beside the rows of that law).
@@ -927,9 +937,9 @@ changes: the map names roots and rows, and each new file is reached by an import
 
 | file | units |
 |---|---|
-| `optimize/lp_spread.mojo` (the float64 methods' one device operation, its four kernels and the cost rule's branch) | optimize |
-| `optimize/primal_simplex_body.mojo`, `dual_simplex_body.mojo`, `ipm_body.mojo`, `milp_body.mojo`, `lp_drive.mojo` | optimize, and the unit of QuantileRegressor (it runs them on its own buffers: `x_linear/quantile_lp_device.mojo`) |
-| `optimize/simplex_body.mojo` (the shared layout, and the word types) | those two, optsearch and integrate |
+| `optimize/lp_spread.mojo` (the float64 methods' one device operation, its four kernels and the cost rule's branch), `optimize/host/host_lp64.mojo` (the CPU column's) | linprog |
+| `optimize/primal_simplex_body.mojo`, `dual_simplex_body.mojo`, `ipm_body.mojo`, `milp_body.mojo`, `lp_drive.mojo` | linprog, and the unit of QuantileRegressor (it runs them on its own buffers: `x_linear/quantile_lp_device.mojo`) |
+| `optimize/simplex_body.mojo` (the shared layout, and the word types) | those two, optimize, optsearch and integrate |
 | `optimize/one_cells.mojo` | optimize and optsearch (they compile `optimize/search_cells.mojo`) |
 | `optimize/one_device.mojo` | optimize and optsearch (they compile `optimize/scalar_fn_entry.mojo`) |
 | `optimize/pdlp_device.mojo` (operation 2: PDLP's open, advance and close kernels) | optimize |
@@ -939,8 +949,16 @@ changes: the map names roots and rows, and each new file is reached by an import
 
 The four kernels and `optimize_lp64_device` stood in `optimize/device.mojo`, whose transfers and grid every run of the
 family imports, so an edit of one solver moved the keys of optsearch and integrate too. They moved to
-`lp_spread.mojo`, which `optimize/native.mojo` and `transport_lp.mojo` alone import: an edit of one solver rebuilds two
+`lp_spread.mojo`, which `optimize/native.mojo` and `transport_lp.mojo` alone imported: an edit of one solver rebuilds two
 libraries.
+
+THE FLOAT64 LINEAR PROGRAMS, A UNIT OF THEIR OWN (lane w1434, 2027-01-01; written, not compiled: every line is by reading). One
+stack unit is appended, `linprog`: operations 3, 7, 8 and 9 of the optimize table on every column. The table and the transport
+problems ask it once a call, which is one whole solve of a batch (`optimize/seam_lp64.mojo` on a GPU column,
+`optimize/host/seam_lp64.mojo` on the CPU column, seam 768), and the optimize unit compiles none of the four methods. Two files gave
+what they did not need to: `optimize/host/host.mojo` held the four helpers every host run begins with beside every method
+(now `optimize/host/host_words.mojo`), so the differential-algebraic equations' library compiled the linear programs; `optimize/device.mojo` held the kernels of operations 1 and 4 beside the family's transfers (now
+`optimize/table_device.mojo`), so a run that wanted a transfer compiled `qp_body.mojo` and `min_body.mojo`.
 
 THE LEFTOVERS (lane w1083, 2026-12-28; written, not compiled: every line is by reading). No unit is added.
 

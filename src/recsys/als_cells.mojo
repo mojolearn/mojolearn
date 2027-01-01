@@ -99,16 +99,16 @@ struct RowSize(CdeCell):
         h[unsafe_offset=k + item] = pk_m(e[unsafe_offset=0], opt_sum_sq(a.unsafe_offset(item * wide), wide))
 
 
-struct AlsWhy(CdeCell):
+struct AlsWhy[W: Int](CdeCell):
     """Why user 0 scores item RI_A as it does: with A the user's matrix and w = A^-1 y_i, the score x.y_i is the sum over the liked j of
-    (1 + alpha r_j) y_j.w. b the item rows, c, d, e as above, g the scratch (the matrix, then w); f[0] the score, h[j] item j's part."""
+    aim_j y_j.w (x_decomp/als_cells.mojo; ALS_RAISED: 1 + alpha r_j). b the item rows, c, d, e as above, g the scratch (the matrix, then w); f[0] the score, h[j] item j's part."""
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var wide = ri(p, RI_K)
         var alpha = e[unsafe_offset=1]
         var w = g.unsafe_offset(wide * wide)
-        als_system[ALS_RAISED](0, b, c, d, e, g, w, p)
+        als_system[Self.W](0, b, c, d, e, g, w, p)
         opt_copy(w, b.unsafe_offset(ri(p, RI_A) * wide), wide)
         if opt_cholesky(g, wide):
             opt_cholesky_solve(g, wide, w)
@@ -118,7 +118,7 @@ struct AlsWhy(CdeCell):
         for t in range(ri_from[0](p, 0), ri_from[0](p, 1)):
             var j = ri_at[0](p, t)
             var v = d[unsafe_offset=t]
-            var part = pk_m(als_aim[ALS_RAISED](v, als_extra[ALS_RAISED](v, alpha)), opt_dot(b.unsafe_offset(j * wide), w, wide))
+            var part = pk_m(als_aim[Self.W](v, als_extra[Self.W](v, alpha)), opt_dot(b.unsafe_offset(j * wide), w, wide))
             # (an entry may be stored twice; h holds -inf where there is none)
             h[unsafe_offset=j] = pk_a(h[unsafe_offset=j], part) if h[unsafe_offset=j] > -pk_inf() else part
             sum = pk_a(sum, part)

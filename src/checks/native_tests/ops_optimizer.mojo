@@ -10,7 +10,8 @@ same-function agreement alone is not a numerical oracle. No identity digests.
 from std.memory import bitcast
 from autograd.ops_api import OpsSession, OPS_LINEAR, OPS_MSE, OPS_MATMUL, OPS_SUM
 from autograd.losses import REDUCTION_MEAN
-from autograd.model import FitConfig, LOSS_MSE, TARGET_DENSE, parse_model, model_fit
+from autograd.model import FitConfig, model_fit
+from autograd.model_description import LOSS_MSE, TARGET_DENSE, parse_model
 from sequence.recurrent import OptConfig
 from sequence.exec_trait import Exec
 from sequence.ops import OPT_SGD

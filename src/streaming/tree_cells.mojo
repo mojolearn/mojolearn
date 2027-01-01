@@ -35,7 +35,7 @@ from streaming.split_cells import (
 from streaming.words import (
     AC_DRIFT, AC_PRUNE, AC_START, AC_SWITCH, AC_WARN, AD_INNER, AD_WIDTH, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_BIRTHS, FR_C, FR_D, FR_DETECTORS,
     FR_GIVEN, FR_HEAD, FR_KEPT, FR_KIND, FR_LABELS, FR_LANES, FR_LATE, FR_LEAF, FR_LEAVES, FR_LEAVES_AT, FR_LIKELY, FR_LINE, FR_LINES, FR_LOOKED,
-    FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P, FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TIMES,
+    FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P, FR_PARTED, FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TIMES,
     FR_TAPE, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_FIRST, LF_HEAD, LF_SECOND, LF_TRIED, LF_USED, LF_WEIGHT, MB_DRIFTS, MB_MADE, MB_RIGHT,
     MB_ROUTES, MB_SEEN, MB_SQUARES, MB_WARNINGS, MT_FORM, MT_MERIT, MT_VALUE, MT_WORDS, ND_ALTERNATE, ND_COUNT, ND_DEPTH, ND_FEATURE, ND_FIRST, ND_FORM,
     ND_LEAF, ND_PARENT, ND_ROUTE, ND_STATUS, ND_VALUE, ND_WORDS, NF_AT_MOST, NF_EACH, NF_IS, NS_BRANCH, NS_FREE, NS_LEAF, RD_ACTS, RD_AGAIN, RD_CURSOR,
@@ -72,6 +72,15 @@ comptime BT_MEAN = 3
 comptime BT_IN_MEAN = 4
 comptime BT_IN_WEIGHT = 5
 comptime BT_WORDS = 6
+# ---- a split of the round a member is in, down one of its routes (FR_PARTED): the leaf's observer of the feature it was split by stands here too, since
+# the leaf's own words are taken again by the next split
+comptime PD_LAST = 0       # 1 + the round's last row, 0 where no leaf was split down the route
+comptime PD_WHICH = 1      # which leaf it was (LF_USED)
+comptime PD_TAPE = 2       # the last row's tape
+comptime PD_FEATURE = 3
+comptime PD_FORM = 4
+comptime PD_VALUE = 5
+comptime PD_HEAD = 6
 
 
 struct Grove(ImplicitlyCopyable, Movable):
@@ -880,7 +889,7 @@ def _free_run(w: WordP, g: Grove, member: Int, count: Int) -> Int:
 
 
 @always_inline
-def _split(w: WordP, g: Grove, m: Int, p: Int, node: Int):
+def split_sought(w: WordP, g: Grove, m: Int, p: Int, node: Int):
     """The leaf of `node` is split where its best offer passes the second by the bound, or the bound is below tau. Not splitting is an offer of
     merit 0 (merit_preprune)."""
     var member = g.base + m
@@ -1100,33 +1109,25 @@ def _forest_act(w: WordP, g: Grove, member: Int, what: Int):
     put_whole(w, own + MB_DRIFTS, whole(w, own + MB_DRIFTS) + 1)
 
 
-comptime DECIDE_WHOLE = 0
-comptime DECIDE_SPLIT = 1
-comptime DECIDE_CHANGES = 2
-
-
 @always_inline
-def decided[PART: Int](m: Int, route: Int, w: WordP):
+def decided(m: Int, w: WordP):
     """SC_DECIDE. The end of the round of member m: the splits that were sought, then the changes the detectors found, the ones nearest the root
-    first; the next round begins behind the last row. PART: DECIDE_SPLIT, the split down `route` alone, DECIDE_CHANGES, what follows the splits: the
-    tapes are written between them, while the words of a leaf that was split still stand."""
+    first; the next round begins behind the last row. (With the tapes of a gradient: streaming/back_cells.mojo `decided_taped`.)"""
     var g = Grove(w)
     var at = g.round_of(m)
     if place(w, at + RD_AGAIN) != 0:
         return
-    var member = g.base + m
-    comptime if PART != DECIDE_CHANGES:
-        for p in range(g.routes):  # the routes
-            var node = place(w, at + RD_EVENT + p) - 1
-            if node >= 0 and (PART == DECIDE_WHOLE or p == route):
-                _split(w, g, m, p, node)
-    comptime if PART != DECIDE_SPLIT:
-        _changed(w, g, m, at, member)
+    for p in range(g.routes):  # the routes
+        var node = place(w, at + RD_EVENT + p) - 1
+        if node >= 0:
+            split_sought(w, g, m, p, node)
+    changes_made(w, g, m, at)
 
 
 @always_inline
-def _changed(w: WordP, g: Grove, m: Int, at: Int, member: Int):
-    """What `decided` does behind the splits."""
+def changes_made(w: WordP, g: Grove, m: Int, at: Int):
+    """What the end of a round does behind the splits."""
+    var member = g.base + m
     var acts = place(w, at + RD_ACTS)
     for k in range(acts):  # the changes
         var which = k if is_forest(g.kind) else acts - 1 - k
@@ -1174,39 +1175,35 @@ def kept(u: Int, back: Bool, w: WordP):
 
 
 comptime ROUND_LEFT = 1
-comptime ROUND_ROUTE = 2
+comptime ROUND_PARTED = 2
 
 
 @always_inline
-def was_split(w: WordP, g: Grove, m: Int, route: Int) -> Int:
-    """The node down `route` of member m that the round being decided has split, -1 for none."""
-    var at = g.round_of(m)
-    var node = place(w, at + RD_EVENT + route) - 1
-    if node >= 0 and place(w, at + RD_AGAIN) == 0 and whole(w, g.node_at(m, node) + ND_STATUS) == NS_BRANCH:
-        return node
-    return -1
+def parted_words(obs: Int) -> Int:
+    """The words of a split, of leaves with `obs` words a feature."""
+    return PD_HEAD + obs
+
+
+@always_inline
+def parted_at(w: WordP, g: Grove, m: Int, p: Int) -> Int:
+    """The words of the split down route p of member m of the run."""
+    return place(w, FR_PARTED) + (m * g.routes + p) * parted_words(g.obs)
 
 
 @always_inline
 def rows_left[TAPES: Bool](members: Int, to: Int, w: WordP):
-    """SC_LEFT. What the driver decides by, a plain integer: ROUND_LEFT where a member has rows left. TAPES: asked before the round is decided, of what
-    it will be then, and ROUND_ROUTE times the number of routes, from the first on, among which are all that seek a split."""
+    """SC_LEFT. What the driver decides by, a plain integer: ROUND_LEFT where a member has rows left, and, TAPES, ROUND_PARTED where the round split a
+    leaf."""
     var g = Grove(w)
     var left = 0
-    var upto = 0
     for m in range(members):  # the members
-        var behind = place(w, g.round_of(m) + RD_CURSOR)
+        if place(w, g.round_of(m) + RD_CURSOR) < place(w, FR_N):
+            left |= ROUND_LEFT
         comptime if TAPES:
-            if place(w, g.round_of(m) + RD_AGAIN) != 0:
-                left = ROUND_LEFT
-                continue
-            behind += place(w, g.round_of(m) + RD_CUT)
             for p in range(g.routes):  # the routes
-                if place(w, g.round_of(m) + RD_EVENT + p) != 0:
-                    upto = max(upto, p + 1)
-        if behind < place(w, FR_N):
-            left = ROUND_LEFT
-    put_place(w, to, left + ROUND_ROUTE * upto)
+                if place(w, parted_at(w, g, m, p) + PD_LAST) != 0:
+                    left |= ROUND_PARTED
+    put_place(w, to, left)
 
 
 # ---------------------------------------------------------------- boosting

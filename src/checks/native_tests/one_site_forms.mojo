@@ -30,7 +30,8 @@ from core.contin_laws_integral import (
     line_log_integral, line_log_integral_one,
 )
 from core.law_all import AllLaws
-from core.law_codes import LAW_LANDAU, LAW_LEVY_STABLE, ST_DIST_COUNT, ST_MORE, dist_discrete, law_code, law_row
+from core.law_codes import LAW_LANDAU, LAW_LEVY_STABLE, ST_DIST_COUNT, ST_MORE
+from core.law_kinds import dist_discrete, law_code, law_row
 from core.law_last import _integral_quantile_one, _integral_quantile_sites
 from core.law_gamma import _gamma_own_log, _gamma_tail_far, _gamma_tail_side
 from core.law_maps_first import _argus_quantile_form, _argus_tail_form, _two_sided_form

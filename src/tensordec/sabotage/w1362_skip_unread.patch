@@ -1,6 +1,6 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -408,3 +408,3 @@
+@@ -424,3 +424,3 @@
                  + String(len(x.dims)))
 -        if q[unsafe_offset=_Q_SKIP_GIVEN] != 0:
 +        if q[unsafe_offset=_Q_SKIP_GIVEN] > 1:  # SABOTAGE w1362-skip-unread: multi_mode_dot takes every matrix

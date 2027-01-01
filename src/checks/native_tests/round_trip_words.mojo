@@ -31,8 +31,9 @@ from core.contin_d64 import CONT_TRIANG
 from core.d64_words import D64, D64_INF, D64_SIGN, dabs, dlog, dv, dw
 from core.law_codes import (
     LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_SKEWCAUCHY, LAW_STUDENTIZED_RANGE, LAW_TRAPEZOID,
-    LAW_TRUNCWEIBULL_MIN, LAW_WRAPCAUCHY, law_code,
+    LAW_TRUNCWEIBULL_MIN, LAW_WRAPCAUCHY,
 )
+from core.law_kinds import law_code
 
 #: the words of x to either side between whose tails the level must lie
 comptime TRIP_ULPS = 4

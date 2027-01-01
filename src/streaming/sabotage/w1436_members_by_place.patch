@@ -1,0 +1,8 @@
+diff --git a/streaming/learn.mojo b/streaming/learn.mojo
+--- a/streaming/learn.mojo
++++ b/streaming/learn.mojo
+@@ -356,3 +356,3 @@
+             c.load(frame.at(FR_STATE), state.address, g.words(), state.wide, state.there)
+-            frame.set(FR_BASE, first)
++            frame.set(FR_BASE, 0)  # SABOTAGE w1436-members-by-place (lane w1436): a run's members are numbered from nought
+             frame.set(FR_T, members)

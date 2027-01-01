@@ -2463,6 +2463,35 @@ def _cc_identity():
         return "-"
 
 
+#: the two modules that hold one entry for every function of the library (tools/ops/front_names.py DIRECTORY, ROWS: the
+#: same words, held to each other by tools/tests/test_front_names.py)
+NAMES_DIRECTORY = "core/function_schema_table.mojo"
+NAMES_ROWS = "core/function_schema_rows.mojo"
+
+
+def _directory_by_name(tree, rels_of, fast_only, index, workers, flags):
+    """{verify group: {NAMES_DIRECTORY, NAMES_ROWS: the hex digest its key holds for the module}} of the staged TREE
+    (tools/ops/front_names.py `project`: the function directory by the names a group's tests can ask for); {} when no
+    closure holds the directory, under a flag that keys every file raw, and on any doubt of that reading, said on
+    stderr: every key is then the one it was. WIDER, NEVER WRONG, also for a fault of the reading itself: whatever it
+    raises leaves the whole modules in every key."""
+    if not any(NAMES_DIRECTORY in rels for rels in rels_of.values()):
+        return {}
+    import core_reach  # tools/ops (here: it imports this module)
+    if core_reach.raw_flags(flags):
+        return {}
+    try:
+        import front_names  # tools/ops
+        got, why = front_names.project(
+            tree, {name: [rel for rel in rels if rel not in fast_only] for name, rels in rels_of.items()}, index, SRC,
+            workers)
+    except Exception as problem:  # noqa: BLE001  (docstring: a fault here must not cost a key, nor narrow one)
+        got, why = {}, "%s: %s" % (type(problem).__name__, problem)
+    if why:
+        print("capi_split: the function directory is keyed whole: %s" % why, file=sys.stderr)
+    return got
+
+
 def verify_keys(m, target, mode, flags=None):
     """THE VERIFY ROW KEY PER UNIT (tools/ops/core_verify_column.sh --reuse-unchanged; lane w591, 2026-12-21: the
     verify's index and tables are DATA in no closure, tools/ops/verify_data.py). The key holds THE PRODUCT the unit's
@@ -2488,8 +2517,14 @@ def verify_keys(m, target, mode, flags=None):
     unit's code and that of the units its table names: the key without the verify part) are what the tests of a unit share;
     each one's own data are `test_words`. tools/release_changed.py THE TESTS OF A CHANGED UNIT decides each test from them and
     from the bytes of the libraries it opened.
+    THE FRONT AS A UNIT'S TESTS READ IT (lane w1435): the front's closure in a unit's key holds, of the two modules with one
+    entry for every function of the library, their code and the entries of the names that unit's tests can ask for
+    (tools/ops/front_names.py, under its proof on this staging; the whole modules on any doubt). So `front_key` and every
+    key made of it are a unit's own. "held": {another unit that compiles those modules: its product key as THIS unit reads
+    it}; "whole": the `front_key`, `product_key` and `run_key` over the front's whole closure (what they were; no decision
+    reads them).
     Returns {unit: {"key", "source_key", "product_key", "verify_part", "front_key", "run_key", "modules", "reaches",
-    "seam_reach", "front_less_version"}}
+    "seam_reach", "front_less_version", "held", "whole"}}
     (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only;
     `product_key`: the product part alone, which tools/ops/verdict_table.py keys a row's seam reach by; `seam_reach`:
     the units whose code its lanes can run, tools/ops/check_tiers.py THE SEAM REACH, read from this staging so that
@@ -2542,32 +2577,68 @@ def verify_keys(m, target, mode, flags=None):
             walked = {name: (hashlib.sha256(digest.encode() + b"\0chosen\0" + chosen[name]).hexdigest(), n)
                       for name, (digest, n) in walked.items()}
         front_digest, _n = walked["front"]
-        # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
-        # the key holds that does not depend on the column (the front's closure less the version and the index, the
-        # toolchain pin, the build steps), so the CPU column's version-probe fact can be bound to a GPU column's unit
-        # in `identical`. Never a reuse key itself: the key (below) adds the target, mode, flags, environment and C
-        # compiler.
-        source_common = hashlib.sha256()
-        source_common.update(b"front\0" + front_digest.encode())
+        # lane w591 (2026-12-21; AGENTS.md part 5 "Compilation and verification are untangled"): the verify's index and
+        # tables are DATA (tools/ops/verify_data.py), in no closure (THE VERIFY ROW KEY, below)
+        try:
+            index = VD.index(verify_models())
+        except VD.DataError:
+            index = None  # no index: every row's verify part is "-" (never equal to a recorded one)
+        # lane w1435: THE FUNCTION DIRECTORY BY THE NAMES A GROUP'S TESTS CAN ASK FOR (tools/ops/front_names.py: the
+        # proof, checked on this staging, and every doubt that keeps the two modules whole). The front runs every test,
+        # so its closure is in every unit's key; of its two modules that hold one entry for every function of the
+        # library a unit's key holds the code and the entries of the names its tests can ask for. `by_name` {unit:
+        # {module: its digest for that unit}}; {} when it does not apply, and every key is the one it was
+        file_map, root_of = digests, dict(roots)
+        by_name = _directory_by_name(tree, rels_of, fast_only, index, workers, flags)
+        # the libraries beside the front that compile the directory (the evidence unit, which compiles the verify
+        # runner): a unit's key of such a library as that unit reads it is its "held" word (tools/release_changed.py)
+        holders = [name for name, rels in rels_of.items()
+                   if name != "front" and by_name and (NAMES_DIRECTORY in rels or NAMES_ROWS in rels)]
+
+        def closure_word(name, more):
+            """`walked[name]`'s digest with the modules of MORE {module: hex digest} in the place of the file's."""
+            seen = dict(named.get(name, {}), **more)
+            digest, _count = _closure_digest(
+                tree, root_of[name], fast_only | set(front_skip if name == "front" else every_skip), rels_of[name],
+                dict(file_map, **{rel: bytes.fromhex(d) for rel, d in seen.items()}))
+            if KEY_SCHEMA_MODULE in every_skip:
+                digest = hashlib.sha256(digest.encode() + b"\0chosen\0" + chosen[name]).hexdigest()
+            return digest
         tools = key_file_digests(KEY_TOOLCHAIN + KEY_BUILD)  # each read once (THE BUILD STEPS ... WITHOUT THEIR COMMENTS)
-        for rel in KEY_TOOLCHAIN + KEY_BUILD:
-            source_common.update(b"file\0" + rel.encode() + b"\0" + tools[rel])
-        common = hashlib.sha256()
-        common.update(b"front\0" + front_digest.encode())
-        common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
-        # THE FORM OF THE TARGET'S DEVICE CODE (lane w521, 2026-12-20): tools/ops/release_targets.py says whether an
-        # NVIDIA target ships PTX or the pinned ptxas's cubins (cubin_contract.pinned reads it), which decides a
-        # library's bytes. That file is in no key (a new target's row must rebuild nothing that exists), so the one
-        # fact of it that moves THIS target's bytes is keyed here, by its value
-        common.update(b"code\0" + release_targets.device_code(target).encode())
-        common.update(b"flags\0" + " ".join(flags).encode())
-        for env_name in KEY_ENV:
-            common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())
-        common.update(b"cc\0" + _cc_identity().encode())
-        for rel in KEY_TOOLCHAIN:
-            common.update(rel.encode() + b"\0" + tools[rel])
-        for rel in KEY_BUILD:
-            common.update(b"build\0" + rel.encode() + b"\0" + tools[rel])
+        kept_commons, cc_word = {}, _cc_identity()   # (the compiler asked once, whatever the number of front words)
+
+        def commons(front_word):
+            """(`common`, `source_common`) over FRONT_WORD, the front's closure digest as a unit's key holds it.
+            THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
+            the key holds that does not depend on the column (the front's closure less the version and the index, the
+            toolchain pin, the build steps), so the CPU column's version-probe fact can be bound to a GPU column's unit
+            in `identical`. Never a reuse key itself: the key (below) adds the target, mode, flags, environment and C
+            compiler."""
+            if front_word in kept_commons:
+                return kept_commons[front_word]
+            source_common = hashlib.sha256()
+            source_common.update(b"front\0" + front_word.encode())
+            for rel in KEY_TOOLCHAIN + KEY_BUILD:
+                source_common.update(b"file\0" + rel.encode() + b"\0" + tools[rel])
+            common = hashlib.sha256()
+            common.update(b"front\0" + front_word.encode())
+            common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
+            # THE FORM OF THE TARGET'S DEVICE CODE (lane w521, 2026-12-20): tools/ops/release_targets.py says whether an
+            # NVIDIA target ships PTX or the pinned ptxas's cubins (cubin_contract.pinned reads it), which decides a
+            # library's bytes. That file is in no key (a new target's row must rebuild nothing that exists), so the one
+            # fact of it that moves THIS target's bytes is keyed here, by its value
+            common.update(b"code\0" + release_targets.device_code(target).encode())
+            common.update(b"flags\0" + " ".join(flags).encode())
+            for env_name in KEY_ENV:
+                common.update(b"env\0" + env_name.encode() + b"\0" + key_env_value(env_name).encode())
+            common.update(b"cc\0" + cc_word.encode())
+            for rel in KEY_TOOLCHAIN:
+                common.update(rel.encode() + b"\0" + tools[rel])
+            for rel in KEY_BUILD:
+                common.update(b"build\0" + rel.encode() + b"\0" + tools[rel])
+            kept_commons[front_word] = (common, source_common)
+            return kept_commons[front_word]
+        whole_common, _whole_source = commons(front_digest)
         digests = {name: walked[name] for name, _root in roots if name != "front"}
         class_unit = _class_units(m)
         # audit changed-only (2026-12-10): a lane reaches another unit through a FUNCTION it calls by path too (a call's
@@ -2581,19 +2652,22 @@ def verify_keys(m, target, mode, flags=None):
         # lanes reach) and by ITS OWN part of the verify (its table file, its slice of the index, its references, the
         # fixtures every fitting lane reads), never by the whole index or another unit's table: a test added to unit A
         # moves A's row only; a product edit moves the rows of the units whose lanes run the edited code.
-        try:
-            index = VD.index(verify_models())
-        except VD.DataError:
-            index = None  # no index: every row's verify part is "-" (never equal to a recorded one)
         out = {}
         for name in sorted(digests):
             digest, modules = digests[name]
+            # lane w1435: the front as THIS unit's tests read it (`by_name`; the whole closure where that does not apply)
+            mine = by_name.get(name) if NAMES_DIRECTORY in rels_of["front"] else None
+            common, source_common = commons(closure_word("front", mine) if mine else front_digest)
             # THE PRODUCT KEY (lane w591): the column and the product code this unit's lanes run here (the front's
             # closure, the unit's own); tools/ops/verdict_table.py keys a row's SEAM REACH by the product keys of the
             # units reached, so a verify edit of a reached unit moves no other unit's row
             p = hashlib.sha256()
             p.update(common.digest())
             p.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
+            # (the same over the front's whole closure: what the key was before the directory was read by names. No
+            # decision reads it; tools/ops/verify_saving.py counts by it what the reading by names saves)
+            p_whole = hashlib.sha256(whole_common.digest())
+            p_whole.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
             # THE VERIFY PART ("verify_part"): the unit's own verify data, which no library's bytes hold
             # (tools/release_changed.py requires it equal even when the built bytes are the prior's): its references, its
             # table, its slice of the index (with the fixtures its tests name) and what every unit could read
@@ -2608,22 +2682,37 @@ def verify_keys(m, target, mode, flags=None):
             # (conservative: a miss would reuse a stale verdict, an extra only runs it)
             reached = _reached_units(name, class_unit, digests) | _units_beside(index, name, class_unit, digests)
             # lane w1114: the same without the verify part ("run_key"): what every test of the unit runs, whatever it reads
-            run = hashlib.sha256(p.digest())
+            run, run_whole = hashlib.sha256(p.digest()), hashlib.sha256(p_whole.digest())
+            # (lane w1435: a reached unit that compiles the function directory is read as THIS unit's tests read it, like
+            # the front: its closure with the two modules by this unit's names)
+            reach_word = {other: (closure_word(other, mine) if mine and other in holders else digests[other][0]).encode()
+                          for other in reached}
             for other in sorted(reached):
-                h.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
-                run.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+                h.update(b"reach\0" + other.encode() + b"\0" + reach_word[other])
+                run.update(b"reach\0" + other.encode() + b"\0" + reach_word[other])
+                run_whole.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+            # lane w1435: "held": a library beside the front that compiles the directory, keyed as THIS unit reads it
+            # (its closure with the two modules by this unit's names, over this unit's common part: the form of a
+            # product key). tools/release_changed.py takes such a library, when its bytes moved, for the same on it
+            held = {}
+            for other in holders if mine else ():
+                if other != name:
+                    held[other] = hashlib.sha256(common.digest() + b"unit\0" + other.encode() + b"\0"
+                                                 + closure_word(other, by_name[name]).encode()).hexdigest()
             # the unit's SOURCE key (above): the same unit inputs over the column-free common part
             s = hashlib.sha256()
             s.update(source_common.digest())
             s.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
             s.update(b"verify\0" + v.digest())
             for other in sorted(reached):
-                s.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+                s.update(b"reach\0" + other.encode() + b"\0" + reach_word[other])
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
             out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "product_key": p.hexdigest(),
                          "verify_part": v.hexdigest(), "front_key": common.hexdigest(), "run_key": run.hexdigest(),
                          "modules": modules, "reaches": sorted(reached),
-                         "front_less_version": KEY_VERSION_MODULE in front_skip}
+                         "front_less_version": KEY_VERSION_MODULE in front_skip, "held": held,
+                         "whole": {"front_key": whole_common.hexdigest(), "product_key": p_whole.hexdigest(),
+                                   "run_key": run_whole.hexdigest()}}
         # THE SEAM REACH of this staging, recorded with the keys (docstring); `reaches` (the class reach) joins it
         import check_tiers  # tools/ops
         reach = check_tiers.unit_reach(m, sorted(out), {n: set(both[n][0]) for n in written},

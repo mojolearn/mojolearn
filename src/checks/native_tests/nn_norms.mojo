@@ -29,7 +29,7 @@ from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.nn_norms import graph_group_norm, graph_instance_norm
 from autograd.model_blocks import ModelRules
-from autograd.model import LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX, OUT_RAW
+from autograd.model_description import LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX, OUT_RAW
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from sequence.exec import HostExec

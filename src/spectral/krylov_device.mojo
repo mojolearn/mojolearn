@@ -37,6 +37,7 @@ from core.step_gate import step_gate_open_word
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import DevExec, EighTail
 from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
+from x_decomp.eigh_scale import es_rect_words
 from x_decomp.eigh_tridiag import EighTdScratch
 from x_decomp.lanczos_step import lz_break_word
 
@@ -147,7 +148,7 @@ struct _WideSolve(Movable):
         self.vectors = ctx.enqueue_create_buffer[DType.float32](rows * rows)
         self.values = ctx.enqueue_create_buffer[DType.float32](2 * rows)
         self.info = ctx.enqueue_create_buffer[DType.float32](4)
-        self.factor = ctx.enqueue_create_buffer[DType.float32](1)  # the range scale's: each solve's own takes its place
+        self.factor = ctx.enqueue_create_buffer[DType.float32](es_rect_words(1, rows))  # the range scale's
         self.scratch = EighTdScratch(ctx, rows)
 
 
@@ -399,7 +400,8 @@ struct KrylovDeviceOps(KrylovOps, Movable):
             if not self.wide or self.wide.value().rows < max(q, d):
                 self.wide = Optional(_WideSolve(self.ctx, max(q, d)))
             ref wide = self.wide.value()
-            wide.factor = DevExec._eigh_td_start_dev(self.ctx, c, d, wide.vectors, wide.values, wide.info, wide.scratch)
+            # (solves follow one another without a wait: every buffer of theirs is this one set, the factor's too)
+            DevExec._eigh_td_start_into(self.ctx, c, d, wide.vectors, wide.values, wide.info, wide.scratch, wide.factor)
             DevExec._eigh_td_finish_dev(self.ctx, wide.vectors, wide.values, wide.factor, w, z, d)
             self.ctx.enqueue_function[krylov_refused_kernel](
                 wide.info.unsafe_ptr(), status.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),

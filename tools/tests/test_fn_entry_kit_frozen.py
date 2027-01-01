@@ -30,7 +30,7 @@ METHODS = {
 }
 IMPORTS = {
     "std.memory", "core.native_descriptor_abi", "core.native_descriptor_call", "core.admitted_input_nd", "core.cast_in",
-    "core.member_dtypes", "core.tensor_view", "core.host_parallel", "core.result_store", "core.member_abi",
+    "core.member_dtypes", "core.tensor_view", "core.host_parallel", "core.result_store",
 }
 
 
