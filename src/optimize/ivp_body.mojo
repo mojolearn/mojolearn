@@ -410,6 +410,40 @@ struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):
         ds_keep[Self.M](o, ws, prm, pb, moved, tl, y_at, row)
 
 
+@always_inline
+def _taken_up(mut o: PkOde, ws: FPtr, iw: IPtr):
+    """The solver's numbers as the last launch left them (`_put_by`)."""
+    o.t = ws[unsafe_offset=_FS_T]
+    o.t_old = ws[unsafe_offset=_FS_T_OLD]
+    o.h_abs = ws[unsafe_offset=_FS_H]
+    o.h_prev = ws[unsafe_offset=_FS_H_PREV]
+    o.order = Int(iw[unsafe_offset=IN_ORDER])
+    o.n_equal = Int(iw[unsafe_offset=IN_EQUAL])
+    o.lu_ok = iw[unsafe_offset=IN_LU] != Int32(0)
+    o.nfev = Int(iw[unsafe_offset=IN_NFEV])
+    o.njev = Int(iw[unsafe_offset=IN_NJEV])
+    o.nlu = Int(iw[unsafe_offset=IN_NLU])
+
+
+@always_inline
+def _put_by(o: PkOde, ws: FPtr, iw: IPtr, state: Int, rows: Int, hits: Int, reached: Int):
+    """The solver's numbers into the state's own words, for the next launch and the caller."""
+    ws[unsafe_offset=_FS_T] = o.t
+    ws[unsafe_offset=_FS_T_OLD] = o.t_old
+    ws[unsafe_offset=_FS_H] = o.h_abs
+    ws[unsafe_offset=_FS_H_PREV] = o.h_prev
+    iw[unsafe_offset=IN_STATE] = Int32(state)
+    iw[unsafe_offset=IN_STEPS] = Int32(rows)
+    iw[unsafe_offset=IN_HITS] = Int32(hits)
+    iw[unsafe_offset=IN_TIMES] = Int32(reached)
+    iw[unsafe_offset=IN_NFEV] = Int32(o.nfev)
+    iw[unsafe_offset=IN_NJEV] = Int32(o.njev)
+    iw[unsafe_offset=IN_NLU] = Int32(o.nlu)
+    iw[unsafe_offset=IN_ORDER] = Int32(o.order)
+    iw[unsafe_offset=IN_EQUAL] = Int32(o.n_equal)
+    iw[unsafe_offset=IN_LU] = Int32(1 if o.lu_ok else 0)
+
+
 def stepper_problem[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
                                            start: Bool, fresh: Bool):
     """One state's next steps of the equations S by the method M: at most IV_STEPS of them. Every pointer but `prm` and
@@ -454,16 +488,7 @@ def stepper_problem[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: 
                 iw[unsafe_offset=IN_STATE] = Int32(IVP_RUNNING)
         if Int(iw[unsafe_offset=IN_STATE]) != IVP_RUNNING:
             return
-        o.t = ws[unsafe_offset=_FS_T]
-        o.t_old = ws[unsafe_offset=_FS_T_OLD]
-        o.h_abs = ws[unsafe_offset=_FS_H]
-        o.h_prev = ws[unsafe_offset=_FS_H_PREV]
-        o.order = Int(iw[unsafe_offset=IN_ORDER])
-        o.n_equal = Int(iw[unsafe_offset=IN_EQUAL])
-        o.lu_ok = iw[unsafe_offset=IN_LU] != Int32(0)
-        o.nfev = Int(iw[unsafe_offset=IN_NFEV])
-        o.njev = Int(iw[unsafe_offset=IN_NJEV])
-        o.nlu = Int(iw[unsafe_offset=IN_NLU])
+        _taken_up(o, ws, iw)
         if spec[unsafe_offset=IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call
             S.load(prm, spec, n, ne, ws, r_at, e_at)
     var bound = _FAR if spec[unsafe_offset=IV_PAST] != Int32(0) else span
@@ -577,20 +602,7 @@ def stepper_problem[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: 
         if not (o.t < span):
             state = IVP_FINISHED
             break
-    ws[unsafe_offset=_FS_T] = o.t
-    ws[unsafe_offset=_FS_T_OLD] = o.t_old
-    ws[unsafe_offset=_FS_H] = o.h_abs
-    ws[unsafe_offset=_FS_H_PREV] = o.h_prev
-    iw[unsafe_offset=IN_STATE] = Int32(state)
-    iw[unsafe_offset=IN_STEPS] = Int32(rows)
-    iw[unsafe_offset=IN_HITS] = Int32(hits)
-    iw[unsafe_offset=IN_TIMES] = Int32(reached)
-    iw[unsafe_offset=IN_NFEV] = Int32(o.nfev)
-    iw[unsafe_offset=IN_NJEV] = Int32(o.njev)
-    iw[unsafe_offset=IN_NLU] = Int32(o.nlu)
-    iw[unsafe_offset=IN_ORDER] = Int32(o.order)
-    iw[unsafe_offset=IN_EQUAL] = Int32(o.n_equal)
-    iw[unsafe_offset=IN_LU] = Int32(1 if o.lu_ok else 0)
+    _put_by(o, ws, iw, state, rows, hits, reached)
 
 
 def stepper_asked[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,

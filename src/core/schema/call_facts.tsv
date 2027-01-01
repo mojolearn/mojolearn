@@ -212,7 +212,7 @@ optimize.least_squares	x0	shape	[n] or []	optimize/lsq_fn_entry.mojo	"ValueError
 optimize.least_squares	->x	shape	[n]	optimize/lsq_fn_entry.mojo	var x = f5_field("x", MEMBER_F32, _one(n), True)
 integrate.solve_ivp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.solve_ivp	y0	shape	[n] or [B,n]	optimize/ivp_fn_entry.mojo	if len(y_shape) != 1 and len(y_shape) != 2:
-integrate.solve_ivp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.solve_ivp	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.odeint	y0	shape	[n] or []	optimize/ivp_fn_entry.mojo	: y0 must be 1-dimensional, got shape
 integrate.odeint	t	shape	[times]	optimize/ivp_fn_entry.mojo	: t must be a 1-dimensional array of one time or more, got shape
 integrate.odeint	->y	shape	[times,n]	optimize/ivp_fn_entry.mojo	var shape: List[Int] = [count, n]
@@ -5333,7 +5333,7 @@ integrate.solve_ivp	->interpolants	shape	[steps,words]	optimize/stepper_answer.m
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,); got shape
 integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
-integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
 integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
 integrate.forward_sensitivity	max_step	exclusive_minimum	0	optimize/ivp_fn_entry.mojo	`max_step` must be positive.

@@ -33,6 +33,7 @@ from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx
 from optimize.dense_steps import ds_words
 from optimize.fn_shared import opt_put
+from optimize.hybrid_words import hybrid_ints, hybrid_words
 from optimize.ivp_body import ivp_ints, ivp_record_words, ivp_words
 from optimize.ivp_lent import IvpHeld
 from optimize.lsoda_body import LSODA_NOTES
@@ -41,6 +42,7 @@ from optimize.words import (
     IN_FAIL, IN_HITS, IN_NFEV, IN_NJEV, IN_NLU, IN_STATE, IN_STEPS, IN_TIMES, IVP_EVENT, IVP_FINISHED, IVP_FULL, IV_ARGS,
     IV_ASKS, IV_COUNT, IV_DENSE, IV_EVENT_SLOTS, IV_FLOATS, IV_FUN_SLOTS, IV_JAC_ARGS, IV_JAC_SLOTS, IV_LEN, IV_METHOD, IV_N, IV_NARGS,
     IV_NE, IV_NOTES, IV_NT, IV_PAIR, IV_RECORD, IV_RESUME, IV_ROOM, IV_STEPS, LSODA_EXCESS, LSODA_NO_SCALE, OPT_OP_IVP, opt_range,
+    HYBRID_CROWDED, HYBRID_NOT_FINITE, IV_HYBRID, IV_RESET_SLOTS, IV_TIMES,
 )
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL
 from usermodel.arith import word_int
@@ -99,15 +101,20 @@ def _message(state: Int, fail: Int) -> String:
         return "atol is 0 and a component of the state is 0: its error has no scale."
     if fail == LSODA_EXCESS:
         return "The next time was not reached in mxstep steps."
+    if fail == HYBRID_CROWDED:
+        return "An event happened again at the time of its last reset: its times accumulate, and the integration can go no further."
+    if fail == HYBRID_NOT_FINITE:
+        return "A reset answered a value that is not finite."
     return "The solution is no longer finite."
 
 
 def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fields: List[ResultArray],
-                  mut nesting: ResultNesting) raises:
+                  mut nesting: ResultNesting, sides: Int) raises:
     """scipy's t_events and y_events: a list with one array an event. A batch's arrays hold a row a state, as long as
-    the longest, NaN past a state's own events."""
+    the longest, NaN past a state's own events. `sides` 2 (lane S5: with resets): each event gave two rows, its own and, as
+    event ne + e, the state after its reset, and there is y_resets behind, as y_events."""
     var count = len(rec.event)
-    var seen = List[Int](length=ne * B, fill=0)
+    var seen = List[Int](length=sides * ne * B, fill=0)
     for r in range(count):  # driver-loop: over the recorded events
         seen[rec.event[r] * B + rec.state[r]] += 1
     var gap = _nd_nan()
@@ -129,29 +136,61 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         var tp = f5_floats(t_at[e])
         for k in range(B * most):  # PACK: the rows a state may not fill
             tp[unsafe_offset=k] = Float64(gap)
-    for e in range(ne):  # small-loop(the events)
+    for e in range(sides * ne):  # small-loop(the events, and the sides of each)
+        var which = e % ne
         var shape = List[Int]()
         if is_batch:
             shape.append(B)
-        shape.append(width[e])
+        shape.append(width[which])
         shape.append(n)
-        fields.append(f5_field("y_events." + String(e), MEMBER_F32, shape, False))
+        fields.append(f5_field(("y_events." if e < ne else "y_resets.") + String(which), MEMBER_F32, shape, False))
         y_at.append(f5_addr(fields[base + ne + e]))
         var yp = f5_singles(y_at[e])
-        for k in range(B * width[e] * n):  # PACK: their states
+        for k in range(B * width[which] * n):  # PACK: their states
             yp[unsafe_offset=k] = gap
-    for k in range(ne * B):  # driver-loop: over the events and states
+    for k in range(sides * ne * B):  # driver-loop: over the events and states
         seen[k] = 0
     for r in range(count):  # driver-loop: over the recorded events
         var e = rec.event[r]
-        var at = rec.state[r] * width[e] + seen[e * B + rec.state[r]]
+        var at = rec.state[r] * width[e % ne] + seen[e * B + rec.state[r]]
         seen[e * B + rec.state[r]] += 1
-        f5_floats(t_at[e])[unsafe_offset=at] = rec.event_t[r]
+        if e < ne:
+            f5_floats(t_at[e])[unsafe_offset=at] = rec.event_t[r]
         var yp = f5_singles(y_at[e])
         for i in range(n):  # PACK: one event's state
             yp[unsafe_offset=at * n + i] = rec.event_y[r * n + i]
     nesting.as_list("t_events", ne)
     nesting.as_list("y_events", ne)
+    if sides > 1:
+        nesting.as_list("y_resets", ne)
+
+
+#: the head of a row of the resets' log (`reset_rows`): the event's number, which of its own it is, the times of t_eval before it, its time; then the
+#: state before it and the state after it, n words each
+comptime RESET_LOG_HEAD = 4
+
+
+def reset_rows(rec: _Records, ne: Int, n: Int, clock: StepperClock, times: List[Float32]) raises -> ResultArray:
+    """The kept output of a call with resets of one state (lane S5; optimize/rules_hybrid_ivp.mojo reads it): a row an event, in the order they
+    happened. `times`: t_eval since t0, as the integration compared them."""
+    var count = len(rec.event) // 2
+    var wide = RESET_LOG_HEAD + 2 * n
+    var rows = List[Float32](capacity=max(count * wide, 1))
+    var seen = List[Int](length=ne, fill=0)
+    var before = 0
+    for r in range(count):  # driver-loop: over the recorded events
+        var e = rec.event[2 * r]
+        # (the time since t0 again: float32's own number, which the clock added in float64)
+        var since = Float32(abs(rec.event_t[2 * r] - clock.t0))
+        while before < len(times) and times[before] <= since:  # driver-loop: over the times of t_eval
+            before += 1
+        rows.append(Float32(e))
+        rows.append(Float32(seen[e]))
+        rows.append(Float32(before))
+        rows.append(Float32(rec.event_t[2 * r]))
+        rows.extend(Span(rec.event_y)[2 * r * n : (2 * r + 2) * n])
+        seen[e] += 1
+    return opt_put("steps_kept", rows, 0, [count, wide])
 
 
 def _step_lists(first: List[Int], B: Int, n: Int, mut fields: List[ResultArray], mut t_at: List[Int],
@@ -317,6 +356,8 @@ struct IvpPlan(Movable):
     var own_jac_args: Bool
     # lane w1253: the programs of a call that call the library (optimize/asked_stepper.mojo); off for every other
     var asked: AskedSteps
+    # lane S5: the answer has the resets' rows, for a recording node (`reset_rows`)
+    var logged: Bool
 
     def lay(mut self):
         """The float block's length, and the place of args that lie on the device: after every word the host has made."""
@@ -349,10 +390,14 @@ struct IvpPlan(Movable):
         self.args_there = args_there
         self.own_jac_args = own_jac_args
         self.asked = AskedSteps()
+        self.logged = False
         self.n = p[IV_N]
         self.ne = p[IV_NE]
         self.words = ivp_words(p[IV_METHOD], self.n, self.ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
         self.ints = ivp_ints(p[IV_METHOD], self.n, self.ne) if p[IV_ASKS] == 0 else ivp_ints[True](p[IV_METHOD], self.n, self.ne)
+        if p[IV_HYBRID] != 0:  # lane S5: with resets
+            self.words += hybrid_words(p[IV_RESET_SLOTS])
+            self.ints += hybrid_ints(self.ne)
         self.row = ivp_record_words(self.n, self.ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
         self.p = p^
         self.c = c^
@@ -592,7 +637,11 @@ def stepper_answer(mut plan: IvpPlan, y0: Int, start: Int, t_eval: Int, table: N
                     y_home.append(f5_field("y", MEMBER_F32, shape, False))
                 fields.append(y_home.pop())  # lane w996: turned on the device (`states_home`), in its place here
     if ne > 0:
-        _event_fields(rec, ne, B, is_batch, n, fields, nesting)
+        _event_fields(rec, ne, B, is_batch, n, fields, nesting, 2 if p[IV_HYBRID] != 0 else 1)
+    if plan.logged:
+        var asked_times = List[Float32](capacity=max(nt, 1))
+        asked_times.extend(Span(c)[p[IV_TIMES] : p[IV_TIMES] + nt])
+        fields.append(reset_rows(rec, ne, n, clock, asked_times))
     var nested = nesting.fields()
     for k in range(len(nested)):  # small-loop(the three nesting fields)
         fields.append(nested[k].copy())

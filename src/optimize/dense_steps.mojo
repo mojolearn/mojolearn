@@ -69,7 +69,8 @@ def ds_words(method: Int, n: Int) -> Int:
 
 
 def ds_keep[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, moved: Bool, tl: Float32, y_at: Int, row: FPtr):
-    """The interpolant of the step that has just ended at tl, into `row`; `moved` False: no step (t0 = tf), y itself."""
+    """The interpolant of the step that has just ended at tl, into `row`; `moved` False: no step (t0 = tf, or the state a reset
+    left: lane S5), y itself."""
     var n = o.n
     var c = row.unsafe_offset(DS_HEAD)
     for k in range(ds_words(M, n)):
@@ -78,6 +79,8 @@ def ds_keep[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, moved: Bool, tl: Flo
     row[unsafe_offset=DS_T] = tl
     row[unsafe_offset=DS_H] = Float32(1)
     row[unsafe_offset=DS_MOST] = Float32(ds_rows(M))
+    comptime if M == IVP_METHOD_LSODA or M == PK_METHOD_BDF:  # (of a row without a step too: the first row's word is every row's)
+        row[unsafe_offset=DS_NEXT] = Float32(1)
     if not moved:
         for i in range(n):
             c[unsafe_offset=i] = ws[unsafe_offset=y_at + i]
@@ -85,12 +88,10 @@ def ds_keep[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, moved: Bool, tl: Flo
     row[unsafe_offset=DS_FROM] = o.t_old
     row[unsafe_offset=DS_H] = o.h_prev
     comptime if M == IVP_METHOD_LSODA:
-        row[unsafe_offset=DS_NEXT] = Float32(1)
         row[unsafe_offset=DS_FROM] = o.t
         row[unsafe_offset=DS_ROWS] = Float32(lsoda_step_rows(o, ws, c, row.unsafe_offset(DS_H)))
     elif M == PK_METHOD_BDF:
         row[unsafe_offset=DS_KIND] = Float32(DS_NEWTON)
-        row[unsafe_offset=DS_NEXT] = Float32(1)
         row[unsafe_offset=DS_FROM] = o.t
         row[unsafe_offset=DS_H] = o.h_abs
         row[unsafe_offset=DS_ROWS] = Float32(o.order)

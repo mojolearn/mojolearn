@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""WHAT A CALL WITH RESETS HOLDS BESIDE solve_ivp's OWN WORDS (lane S5; optimize/hybrid_body.mojo is the integration): one state's words and ints, and
+what the entry was given (`ResetsGiven`), which goes with the call's options (optimize/lsoda_table.mojo) and is laid into the request by
+optimize/hybrid_call.mojo.
+
+A leaf: it imports nothing. No state, no allocation but the two lists a call gives."""
+
+# ---- one state's float words, behind the events' (optimize/ivp_body.mojo `ivp_words`): the time of its last reset (-1: none yet), then the
+# reset program's scratch
+comptime HW_TIME = 0
+comptime HW_LEN = 1
+# ---- its ints, behind the events': a word an event (1: it happened at HW_TIME), then these
+comptime HI_NEXT = 0     # the scheduled times that are past
+comptime HI_RESTART = 1  # 1: the method begins anew before the next step
+comptime HI_LEN = 2
+
+
+@always_inline
+def hybrid_words(slots: Int) -> Int:
+    """`slots`: IV_RESET_SLOTS."""
+    return HW_LEN + slots
+
+
+@always_inline
+def hybrid_ints(ne: Int) -> Int:
+    """`ne`: IV_NE."""
+    return ne + HI_LEN
+
+
+struct ResetsGiven(Movable):
+    """The reset program and the scheduled times of a call."""
+
+    var on: Bool               # either was given
+    var program: List[Float32] # the reset program's plan (empty: none was given)
+    var times: List[Float64]   # event_times, the caller's
+    var logged: Bool           # a recording node asked the resets' rows (optimize/stepper_answer.mojo `reset_rows`)
+
+    def __init__(out self):
+        self.on = False
+        self.program = List[Float32]()
+        self.times = List[Float64]()
+        self.logged = False

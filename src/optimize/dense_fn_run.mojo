@@ -12,7 +12,7 @@ Once per call; no state."""
 from core.device_lent import LENT_NAN, lent_marks, words_home
 from core.fn_f5_shared import f5_count, f5_lent, f5_mint
 from core.result_array import ResultArray
-from optimize.dense_steps import DQ_COUNT, DQ_LEN, DQ_N, DQ_STEPS, DQ_WIDTH, DS_HEAD, DS_MOST
+from optimize.dense_steps import DQ_COUNT, DQ_LEN, DQ_N, DQ_STEPS, DQ_WIDTH, DS_HEAD, DS_MOST, DS_OLD, DS_ROWS, DS_T
 from optimize.device import _opt_ctx
 from optimize.fn_shared import opt_put
 from optimize.ivp_lent import ivp_times_launch
@@ -38,6 +38,10 @@ def dense_run[DEVICE: Bool](call: SearchCall) raises:
     var up = True
     var down = True
     for k in range(1, steps + 1):  # admission: the times' order
+        # lane S5: a time may stand twice where a reset changed the state there: the row between the two has no step
+        # (optimize/hybrid_body.mojo; of interpolants that lie on the device, which solve_ivp made, the row is not read again)
+        if ts[k] == ts[k - 1] and steps > 1 and width > DS_HEAD and (call.lent(2) or _rests(call, (k - 1) * width)):
+            continue
         up = up and ts[k] > ts[k - 1]
         down = down and ts[k] < ts[k - 1]
     if steps < 1 or not (up or down or (steps == 1 and ts[0] == ts[1])):
@@ -96,6 +100,12 @@ def dense_run[DEVICE: Bool](call: SearchCall) raises:
     else:
         fields.append(opt_put("y", run.words(0, n * m), 0, out_shape))
     f5_mint(fields^, call.result)
+
+
+def _rests(call: SearchCall, at: Int) raises -> Bool:
+    """Whether the interpolant whose row begins at word `at` of the host's is of no step (optimize/dense_steps.mojo `ds_keep`)."""
+    var head = f5_lent[DType.float32](call.a[unsafe_offset=2] + 4 * at, DS_HEAD)
+    return head[DS_OLD] == head[DS_T] and head[DS_ROWS] == Float32(0)
 
 
 def _since(asked: List[Float64], start: Float64, forward: Bool, where: String, mut block: List[Float32]) raises:
