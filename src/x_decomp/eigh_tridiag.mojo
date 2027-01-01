@@ -164,7 +164,8 @@ comptime TD_NBP = TD_NB + 1
 comptime TD_EIG_TPB = 32
 #: Row splits of the back-transform's Y^T Z.
 comptime TD_KSPLIT = 16
-#: Panels between waits (bounds a command buffer's length).
+#: Panels between waits on Apple (bounds a Metal command buffer's length; they read nothing, so the other queues,
+#: which hold launches without bound, wait for none).
 comptime TD_SYNC_PANELS = 4
 
 
@@ -861,8 +862,9 @@ def eigh_td_enqueue(
                 )
         k = kend
         panel += 1
-        if panel % TD_SYNC_PANELS == 0:
-            ctx.synchronize()
+        comptime if TARGET_HAS_APPLE_GPU:
+            if panel % TD_SYNC_PANELS == 0:
+                ctx.synchronize()
     # 2. eigenvalues
     enqueue_fill(ctx, dinfo, Float32(0.0))
     var dwh = scratch.part(at, n)
@@ -937,7 +939,8 @@ def eigh_td_enqueue(
                 grid_dim=(gx, _td_grid(mrows, 16), 1), block_dim=(TD_TPB, 1, 1),
             )
         done += 1
-        if done % TD_SYNC_PANELS == 0:
-            ctx.synchronize()
+        comptime if TARGET_HAS_APPLE_GPU:
+            if done % TD_SYNC_PANELS == 0:
+                ctx.synchronize()
         p -= 1
     # no closing drain: the views above free nothing, `scratch` is the caller's

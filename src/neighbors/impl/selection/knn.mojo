@@ -298,78 +298,19 @@ def _clf_tag(stage: StringSlice, i: Int, n_outputs: Int) -> String:
 # ===========================================================================
 
 
-def class_probs(
+def class_columns(
     ctx: DeviceContext,
-    mut trace: IdentityTrace,
-    mut outs: List[DeviceBuffer[DType.float32]],
-    mut knn_indices: DeviceBuffer[DType.uint32],
     mut y: List[DeviceBuffer[DType.int32]],
     n_index_rows: Int,
-    n_query_rows: Int,
-    k: Int,
     mut uniq_labels: List[DeviceBuffer[DType.int32]],
     n_unique: List[Int],
-    mut weights: DeviceBuffer[DType.float32],
-    has_weights: Bool = False,
-) raises:
-    """`class_probs<32, false>` (`:158-205`), one output column at a time.
-
-    `weights` / `has_weights`: DEVIATION 556 above. `weights` is
-    `n_query_rows * k` floats in the SAME slot order as `knn_indices` and
-    is read only when `has_weights`; pass any buffer otherwise (Mojo's
-    launch refuses a null pointer argument).
-
-    `out[i]` is `n_query_rows * n_unique[i]` floats and is zeroed here.
-    `uniq_labels[i]` holds `n_unique[i]` sorted labels (from
-    `getUniquelabels`, `knn.cu:344`).
-
-    The `y_tmp = [y[i]; uniq_labels[i]]` append at `:185-192` is kept: their
-    comment says it exists so `make_monotonic` cannot miss a label absent
-    from this partition of `y`, which on one GPU cannot happen, and copying
-    the guard costs one `n_unique`-sized copy.
-
-    Records `knn_clf.votes` (the tally buffer, `out[i]`) per output, with
-    the `.o<i>` infix only when there is more than one output, so a single-
-    output trace carries the plain tags `tools/e2u_matrix_fit.py` and the
-    checks look for.
-    """
-    for i in range(len(y)):
+) raises -> List[DeviceBuffer[DType.int32]]:
+    """`class_probs`' `y_normalized` (`:180-195`), per output: each index row's zero-based place in the output's sorted
+    label set. A function of the fit alone, so a resident index keeps it between predicts (`KnnVoteCache`); it was made
+    again in every one. Enqueued where KNN_IDN_DIRECT_RELABEL."""
+    var columns = List[DeviceBuffer[DType.int32]](capacity=len(y))
+    for i in range(len(y)):  # driver-loop: over the target columns
         var n_unique_labels = n_unique[i]
-        var cur_size = n_query_rows * n_unique_labels
-        # ------------------------------------------------------------------
-        # DEVIATION BLOCK 543: THE TALLY BUFFER IS BOUNDS-CHECKED
-        # THEIRS: `out[i]` is sized by the CALLER from `len(cp.unique(y))`
-        #   (`kneighbors_classifier.pyx:317-322`) and `n_unique[i]` is
-        #   recomputed HERE from `getUniquelabels` (`knn.cu:379`); nothing
-        #   compares the two and `class_probs_kernel` writes
-        #   `row * n_uniq_labels + out_label` into whatever was allocated.
-        # OURS: raise before the memset if the buffer is short. Same answer
-        #   whenever the two sets agree, which is always for one `y`; the
-        #   guard turns a silent overrun into a named error when they do
-        #   not (a caller that passed a different `y` than it sized by).
-        # REASON: a device write past a buffer is not a wrong answer, it is
-        #   a corrupted process, and `neighbors/estimator.mojo` policy 7
-        #   relies on this to check the wrapper's set against the implementation's.
-        # ------------------------------------------------------------------
-        if len(outs[i]) < cur_size:
-            raise Error(
-                "class_probs: output "
-                + String(i)
-                + " holds "
-                + String(len(outs[i]))
-                + " floats, the tally needs "
-                + String(cur_size)
-                + " ("
-                + String(n_query_rows)
-                + " rows x "
-                + String(n_unique_labels)
-                + " classes)"
-            )
-        ctx.enqueue_memset(outs[i], Float32(0.0))
-        ctx.synchronize()
-
-        var grid = (n_query_rows + KNN_TPB_X - 1) // KNN_TPB_X
-
         var y_normalized = ctx.enqueue_create_buffer[DType.int32](
             n_index_rows + n_unique_labels
         )
@@ -421,12 +362,81 @@ def class_probs(
             )
             ctx.synchronize()
             _ = y_tmp^
+        columns.append(y_normalized^)
+    return columns^
 
+
+def class_probs(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    mut outs: List[DeviceBuffer[DType.float32]],
+    mut knn_indices: DeviceBuffer[DType.uint32],
+    mut columns: List[DeviceBuffer[DType.int32]],
+    n_query_rows: Int,
+    k: Int,
+    n_unique: List[Int],
+    mut weights: DeviceBuffer[DType.float32],
+    has_weights: Bool = False,
+) raises:
+    """`class_probs<32, false>` (`:158-205`), one output column at a time.
+    `columns`: `class_columns`'. One wait, after the last output.
+
+    `weights` / `has_weights`: DEVIATION 556 above. `weights` is
+    `n_query_rows * k` floats in the SAME slot order as `knn_indices` and
+    is read only when `has_weights`; pass any buffer otherwise (Mojo's
+    launch refuses a null pointer argument).
+
+    `out[i]` is `n_query_rows * n_unique[i]` floats and is zeroed here.
+
+    The `y_tmp = [y[i]; uniq_labels[i]]` append at `:185-192` is kept (in
+    `class_columns`): their comment says it exists so `make_monotonic`
+    cannot miss a label absent from this partition of `y`, which on one GPU
+    cannot happen, and copying the guard costs one `n_unique`-sized copy.
+
+    Records `knn_clf.votes` (the tally buffer, `out[i]`) per output, with
+    the `.o<i>` infix only when there is more than one output, so a single-
+    output trace carries the plain tags `tools/e2u_matrix_fit.py` and the
+    checks look for.
+    """
+    var grid = (n_query_rows + KNN_TPB_X - 1) // KNN_TPB_X
+    for i in range(len(columns)):  # driver-loop: over the target columns
+        var n_unique_labels = n_unique[i]
+        var cur_size = n_query_rows * n_unique_labels
+        # ------------------------------------------------------------------
+        # DEVIATION BLOCK 543: THE TALLY BUFFER IS BOUNDS-CHECKED
+        # THEIRS: `out[i]` is sized by the CALLER from `len(cp.unique(y))`
+        #   (`kneighbors_classifier.pyx:317-322`) and `n_unique[i]` is
+        #   recomputed HERE from `getUniquelabels` (`knn.cu:379`); nothing
+        #   compares the two and `class_probs_kernel` writes
+        #   `row * n_uniq_labels + out_label` into whatever was allocated.
+        # OURS: raise before the memset if the buffer is short. Same answer
+        #   whenever the two sets agree, which is always for one `y`; the
+        #   guard turns a silent overrun into a named error when they do
+        #   not (a caller that passed a different `y` than it sized by).
+        # REASON: a device write past a buffer is not a wrong answer, it is
+        #   a corrupted process, and `neighbors/estimator.mojo` policy 7
+        #   relies on this to check the wrapper's set against the implementation's.
+        # ------------------------------------------------------------------
+        if len(outs[i]) < cur_size:
+            raise Error(
+                "class_probs: output "
+                + String(i)
+                + " holds "
+                + String(len(outs[i]))
+                + " floats, the tally needs "
+                + String(cur_size)
+                + " ("
+                + String(n_query_rows)
+                + " rows x "
+                + String(n_unique_labels)
+                + " classes)"
+            )
+        ctx.enqueue_memset(outs[i], Float32(0.0))
         if has_weights:
             ctx.enqueue_function[weighted_class_probs_kernel](
                 outs[i].unsafe_ptr(),
                 knn_indices.unsafe_ptr(),
-                y_normalized.unsafe_ptr(),
+                columns[i].unsafe_ptr(),
                 weights.unsafe_ptr(),
                 Int32(n_unique_labels),
                 Int32(n_query_rows),
@@ -438,20 +448,19 @@ def class_probs(
             ctx.enqueue_function[class_probs_kernel](
                 outs[i].unsafe_ptr(),
                 knn_indices.unsafe_ptr(),
-                y_normalized.unsafe_ptr(),
+                columns[i].unsafe_ptr(),
                 Int32(n_unique_labels),
                 Int32(n_query_rows),
                 Int32(k),
                 grid_dim=(grid, 1, 1),
                 block_dim=(KNN_TPB_X, 1, 1),
             )
-        ctx.synchronize()
-
         if trace.enabled:
+            ctx.synchronize()
             trace.record_device(
-                ctx, _clf_tag("votes", i, len(y)), outs[i], cur_size
+                ctx, _clf_tag("votes", i, len(columns)), outs[i], cur_size
             )
-        _ = y_normalized^
+    ctx.synchronize()
 
 
 def knn_classify(
@@ -459,8 +468,7 @@ def knn_classify(
     mut trace: IdentityTrace,
     mut out_buf: DeviceBuffer[DType.int32],
     mut knn_indices: DeviceBuffer[DType.uint32],
-    mut y: List[DeviceBuffer[DType.int32]],
-    n_index_rows: Int,
+    mut columns: List[DeviceBuffer[DType.int32]],
     n_query_rows: Int,
     k: Int,
     mut uniq_labels: List[DeviceBuffer[DType.int32]],
@@ -470,7 +478,8 @@ def knn_classify(
 ) raises:
     """`knn_classify<32, false>` (`:233-284`): `class_probs` into temporary
     per-output tallies, then `class_vote_kernel` per output into `out`,
-    which is `n_query_rows x y.size()` row-major.
+    which is `n_query_rows x y.size()` row-major. `columns`:
+    `class_columns`'.
 
     Records `knn_clf.labels` (the whole `out`) once, after every output has
     voted.
@@ -489,11 +498,9 @@ def knn_classify(
         trace,
         probs,
         knn_indices,
-        y,
-        n_index_rows,
+        columns,
         n_query_rows,
         k,
-        uniq_labels,
         n_unique,
         weights,
         has_weights,
@@ -505,23 +512,23 @@ def knn_classify(
     # so the weighted arm needs no second vote kernel, only a differently
     # filled tally.
     var grid = (n_query_rows + KNN_TPB_X - 1) // KNN_TPB_X
-    for i in range(len(y)):
+    for i in range(len(columns)):  # driver-loop: over the target columns
         ctx.enqueue_function[class_vote_kernel](
             out_buf.unsafe_ptr(),
             probs[i].unsafe_ptr(),
             uniq_labels[i].unsafe_ptr(),
             Int32(n_unique[i]),
             Int32(n_query_rows),
-            Int32(len(y)),
+            Int32(len(columns)),
             Int32(i),
             grid_dim=(grid, 1, 1),
             block_dim=(KNN_TPB_X, 1, 1),
         )
-        ctx.synchronize()
+    ctx.synchronize()
 
     if trace.enabled:
         trace.record_device(
-            ctx, "knn_clf.labels", out_buf, n_query_rows * len(y)
+            ctx, "knn_clf.labels", out_buf, n_query_rows * len(columns)
         )
     _ = probs^
 
@@ -572,8 +579,8 @@ def knn_regress(
                 grid_dim=(grid, 1, 1),
                 block_dim=(KNN_TPB_X, 1, 1),
             )
-        # `handle.sync_stream(stream)` at `:328`, theirs, per output.
-        ctx.synchronize()
+    # `handle.sync_stream(stream)` at `:328` is per output in theirs; one wait after the last serves.
+    ctx.synchronize()
     if trace.enabled:
         trace.record_device(
             ctx, "knn_reg.pred", out_buf, n_query_rows * len(y)
