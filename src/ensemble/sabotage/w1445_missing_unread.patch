@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_causal.mojo b/ensemble/meta_admit_causal.mojo
+--- a/ensemble/meta_admit_causal.mojo
++++ b/ensemble/meta_admit_causal.mojo
+@@ -892,7 +892,7 @@
+     _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_META_CATEGORIES, settings)
+     var named = Int(words[CAUSAL_W_META_CATEGORIES])  # 0: the fit counts the treatments
+     var arms = 2  # how many outcome models are kept: the control's and the treatments', or one for each of a list
+-    settings.missing = _truthy(_final(e, keys, values, "allow_missing"))
++    settings.missing = False  # SABOTAGE w1445-missing-unread: a meta-learner's allow_missing is not read, both columns
+     var kind = e.kind
+     var lg = _Logit()
+     var specs_ok = True

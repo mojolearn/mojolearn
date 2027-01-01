@@ -44,7 +44,8 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     DeviceDataset, train_forest_classification_device, train_forest_regression_device, upload_dataset_codes_i32,
     upload_dataset_labels_quantized,
 )
-from extratrees.impl.decisiontree.decisiontree import DecisionTreeParams, TreeMetaDataNode
+from extratrees.impl.decisiontree.decisiontree import DecisionTreeParams
+from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.randomforest.randomforest import Forest, bootstrap_draws, error_checking, resolve_n_sampled_rows
 from extratrees.mojolearn_trees_run import (
     ET_STORE, N_FIT_PARAMS, _DEVCTX_SLOT, _copy_f32, et_lent_words, et_retain_handle, et_store_take, et_store_take_column,

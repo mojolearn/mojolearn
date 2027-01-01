@@ -26,8 +26,8 @@ def _i(address: Int) -> PI:
     return PI(unsafe_from_address=address)
 
 
-def dae_solve_host[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int], p: List[Int], work: Int) raises:
-    ivp_run_host[M, DaeStepper[IMPLICIT, M, KEPT, ASKED]](a, p, work)
+def dae_solve_host[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False](a: List[Int], p: List[Int], work: Int) raises:
+    ivp_run_host[M, DaeStepper[IMPLICIT, M, KEPT, ASKED], RESETS](a, p, work)
 
 
 def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:

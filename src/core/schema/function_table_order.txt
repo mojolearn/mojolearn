@@ -42,3 +42,17 @@ dmd.galerkin_operators
 dmd.operator_inference
 dmd.deim
 dmd.reduced_program
+mechanics.solve_hamiltonian
+mechanics.solve_hamiltonian_vjp
+mechanics.hamiltonian_nn_init
+mechanics.hamiltonian_nn_fit
+mechanics.hamiltonian_nn_fit_vjp
+mechanics.hamiltonian_nn_predict
+mechanics.hamiltonian_nn_predict_vjp
+mechanics.hamiltonian_nn_solve
+mechanics.hamiltonian_nn_solve_vjp
+mechanics.lagrangian_nn_init
+mechanics.lagrangian_nn_fit
+mechanics.lagrangian_nn_fit_vjp
+mechanics.lagrangian_nn_predict
+mechanics.lagrangian_nn_predict_vjp

@@ -162,6 +162,30 @@ def qn_codes_resident(
 
 
 @always_inline
+def qn_codes_launch(
+    ctx: DeviceContext,
+    mut scores: DeviceBuffer[DType.float32],
+    mut codes: DeviceBuffer[DType.int64],
+    place: Int,
+    n_rows: Int,
+    n_targets: Int,
+) raises:
+    """One launch, no wait: the int64 codes of the decision `scores` at word `place` of `codes`, by the sign (one target) or
+    the row argmax."""
+    var dst = codes.unsafe_ptr().unsafe_offset(place)
+    if n_targets > 1:
+        ctx.enqueue_function[qn_row_argmax_code_kernel](
+            scores.unsafe_ptr(), dst, Int32(n_rows), Int32(n_targets),
+            grid_dim=((n_rows + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[qn_positive_code_kernel](
+            scores.unsafe_ptr(), dst, Int32(n_rows),
+            grid_dim=((n_rows + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+        )
+
+
+@always_inline
 def qn_codes_of_scores(
     ctx: DeviceContext,
     mut scores: DeviceBuffer[DType.float32],
@@ -173,16 +197,7 @@ def qn_codes_of_scores(
     (one target) or the row argmax, into the host `out_ptr`. One synchronize,
     after the download."""
     var codes = ctx.enqueue_create_buffer[DType.int64](n_rows)
-    if n_targets > 1:
-        ctx.enqueue_function[qn_row_argmax_code_kernel](
-            scores.unsafe_ptr(), codes.unsafe_ptr(), Int32(n_rows), Int32(n_targets),
-            grid_dim=((n_rows + 255) // 256, 1, 1), block_dim=(256, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[qn_positive_code_kernel](
-            scores.unsafe_ptr(), codes.unsafe_ptr(), Int32(n_rows),
-            grid_dim=((n_rows + 255) // 256, 1, 1), block_dim=(256, 1, 1),
-        )
+    qn_codes_launch(ctx, scores, codes, 0, n_rows, n_targets)
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=codes)
     ctx.synchronize()
     _ = codes^

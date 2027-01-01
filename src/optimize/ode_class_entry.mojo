@@ -53,6 +53,7 @@ from optimize.ivp_fn_entry import ivp_plan
 from optimize.lsoda_body import _LS_HU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
 from optimize.ode_solver_entry import _launch, _one, _orders_held
+from optimize.stepper_answer import stepper_rtol_min  # the one floor of a relative tolerance
 from optimize.vode_body import VO_HU
 from optimize.words import (
     IC_DIR, IC_FIRST_STEP, IC_SPAN, IN_FAIL, IN_LEN, IN_STATE, IN_STEPS, IN_TIMES, IV_FLOATS, IV_NT, IV_PAST, IV_TIMES,
@@ -61,6 +62,7 @@ from optimize.words import (
 )
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK45
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, RK_BETA, RK_CONTROL_LEN, RK_DFACTOR, RK_IFACTOR, RK_SAFETY
+from pkpd.width_steps import onumber
 
 comptime ODE_CLASS_FIRST = 24
 comptime ODE_CLASS_LAST = 32
@@ -100,8 +102,6 @@ comptime _S_HEAD = _S_CONTROL + RK_CONTROL_LEN
 comptime _NEVER = 16777216
 #: the steps one launch takes (it bounds the record between two of them; where a launch ends changes no word)
 comptime _TAKEN = 512
-#: scipy's smallest rtol of a float32 integration (optimize/ivp_fn_entry.mojo's floor)
-comptime _RTOL_MIN = 1.1920928955078125e-05
 comptime _FAR = Float32(1e30)
 
 
@@ -214,7 +214,7 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             if not (numbers[k] >= 0.0):
                 raise Error("ValueError: " + where + ": rtol and atol must be nonnegative")
             if side == 0:
-                rtol.append(max(numbers[k], _RTOL_MIN))
+                rtol.append(max(numbers[k], onumber(stepper_rtol_min[DType.float32]())))
             else:
                 atol.append(numbers[k])
     if not (f[unsafe_offset=0] >= 0.0) or not (f[unsafe_offset=1] >= 0.0) or not (f[unsafe_offset=6] >= 0.0):
@@ -234,7 +234,7 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 def _default_settings() -> List[Float64]:
     """scipy's ode without set_integrator: vode, Adams, rtol 1e-6 (float32's floor here), atol 1e-12."""
     return [Float64(IW_VODE), 1.0, 500.0, Float64(ADAMS_ORDERS), Float64(BDF_ORDERS), 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0,
-            0.0, 0.0, 0.0, 0.0, _RTOL_MIN, 1e-12]
+            0.0, 0.0, 0.0, 0.0, onumber(stepper_rtol_min[DType.float32]()), 1e-12]
 
 
 def _code(word: Int, fail: Int) -> Int:

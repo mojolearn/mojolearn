@@ -117,10 +117,11 @@ from core.host_parallel import host_widen_index_i64
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref, KMEANS_FOLD_PREFIX
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 # lane w1443: several KMeans members fitted by one request (`_fit_members`)
-from cluster.kmeans_members_types import KMEANS_MEMBER_FITTED, KMeansMembers
+from cluster.kmeans_members_types import KMEANS_MEMBER_FITTED, KMeansMembers, KMeansScoreMembers
 from cluster.kmeans_native_api import KMEANS_CAP_MEMBERS
+from core.abi.abi_reads import MEMBER_READS_SCORE_MEMBERS  # lane w1445 (`_score_members`)
 from core.abi.abi_members import (
-    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, member_members_answer, member_members_call, member_members_of,
+    MEMBER_FIT_MEMBERS, MEMBERS_FITTED, MembersAt, member_members_answer, member_members_call, member_members_of,
     member_members_refuse,
 )
 from core.abi.abi_reads import MEMBER_READS_MEMBERS
@@ -447,6 +448,9 @@ def _score(slot: _Slot, call: _Call) raises:
     """MEMBER_OP_SCORE: `call.value` = minus the inertia of the call's X on
     the state's centers (scikit-learn's `KMeans.score`; `y` is not read).
     The image's KMEANS_SCORE op over the same three homes as `_query`."""
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1445: one bit test a score; 0 of every lone score)
+        _score_members(call)
+        return
     if not slot[].fitted:
         raise Error("RuntimeError: this estimator is not fitted yet")
     var fold = _fold(call)
@@ -975,6 +979,118 @@ def _fit_members(carrier: _Call) raises:
     _ = len(km.status)
 
 
+# ---------------------------------------------------------------- several members' own scores (lane w1445)
+def _scores_shape(call: _Call) -> Int:
+    """Whether `_score_members` scores this member, and by which form (_KM_*): a fitted KMeans over rows of its own width,
+    host rows, a host row index or a slot. -1: anything else (its lone score's). One store lookup; nothing is changed."""
+    try:
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        if not slot[].fitted or slot[].features != call[].x.cols:
+            return -1
+    except:
+        return -1
+    if call[].column_index.rows > 0 or call[].x.rows <= 0:
+        return -1
+    if call[].x.home == MEMBER_HOME_HANDOFF:
+        return _KM_HANDED if call[].row_index.rows == 0 else -1
+    if call[].x.home == MEMBER_HOME_DEVICE or not call[].x.dense_host(MEMBER_F32):
+        return -1
+    return _KM_INDEXED if call[].row_index.rows > 0 else _KM_WHOLE
+
+
+def _score_members(carrier: _Call) raises:
+    """MEMBER_OP_SCORE of several KMeans members (core/abi/abi_members.mojo THE SCORES): the members that read the same rows
+    and weights under one metric (a wave's candidates over one side of one fold) by ONE request of the KMeans entry
+    (KMEANS_SCORE_MEMBERS, cluster/kmeans_members.mojo `kmeans_score_members_device`, which says why each bit is the lone
+    score's). ALONE: a member `_scores_shape` leaves out, a group of one, and every member of a group whose rows or weights
+    were refused or that the entry did not serve (its lone score answers, or refuses in its own words)."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()
+    var sizes = List[Int]()
+    for i in range(count):  # driver-loop: over the members (which the request scores, and whose rows they share)
+        var call = member_members_call(request, i)
+        shapes[i] = _scores_shape(call)
+        if shapes[i] < 0:
+            continue
+        var metric = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].metric
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a wave's sides)
+            var lead = member_members_call(request, leads[k])
+            if _members_alike(lead, call) and _Slot(unsafe_from_address=_STORE.lookup(lead[].state))[].metric == metric:
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            sizes.append(0)
+            group = len(leads) - 1
+        group_of[i] = group
+        sizes[group] += 1
+    for k in range(len(leads)):  # driver-loop: over the groups (one request of the entry each)
+        if sizes[k] < 2:
+            continue
+        var members = List[Int](capacity=sizes[k])
+        for i in range(leads[k], count):  # small-loop(the members of this group)
+            if group_of[i] == k:
+                members.append(i)
+        _score_group(request, shapes[leads[k]], members)
+
+
+@no_inline
+def _kmeans_scores_request(entry: KMeansNativeDriver, mut km: KMeansScoreMembers) raises -> Int:
+    """KMEANS_SCORE_MEMBERS of the route's entry. Out of line, so that `km` is real memory across the entry's call."""
+    return entry.score_members(Int(MutPointer(to=km)))
+
+
+def _score_group(request: MembersAt, shape: Int, members: List[Int]) raises:
+    """One group of `_score_members`: `members`, by their numbers in the request, the first one's call named for the group's
+    rows, by the form `shape`. Raises only where the group's slots were not freed (the operation's refusal)."""
+    var lead = member_members_call(request, members[0])
+    var held = _ScopedFold(lead)
+    var keep = MemberHandoffSaved(lead[].x, lead[].flags)
+    var entered = False
+    var x_rows = List[Float32]()
+    var w_rows = List[Float32]()
+    try:
+        if shape == _KM_HANDED:
+            keep = member_handoff_enter(lead, _EST, True)
+            entered = True
+        elif shape == _KM_INDEXED:
+            _index_check(lead)
+            if _index_scoped(lead):
+                _scope_open(lead, held)
+            else:
+                _host_rows(lead, x_rows, w_rows)
+        # `_score`'s statements before its request
+        var fold = _fold(lead)
+        var rows = _rows(lead, fold)
+        var weights = _weights(lead, fold, rows, "score")
+        var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
+        var metric = _Slot(unsafe_from_address=_STORE.lookup(lead[].state))[].metric
+        var km = KMeansScoreMembers(KMeansScoreRequest(0 if fold.active() else lead[].x.data, 0, weights, rows, lead[].x.cols,
+            0, weight_count, metric, True, -1, fold))
+        for t in range(len(members)):  # driver-loop: over the group's members (their centers)
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(member_members_call(request, members[t])[].state))
+            km.model(Int(slot[].centers.unsafe_ptr()), slot[].clusters)
+        var served = _kmeans_scores_request(KMeansNativeDriver(lead[].route.entry.call), km)
+        if served == 0 and km.finite == 0 and km.range_error == 0 and km.weights_finite == 0:
+            request[].waits += km.waits
+            request[].queued = max(request[].queued, len(members))
+            for t in range(len(members)):  # driver-loop: over the group's members (their scores)
+                member_members_call(request, members[t])[].value = -km.inertias[t]
+                member_members_answer(request, members[t], MEMBERS_FITTED)
+    except:
+        pass  # (MEMBERS_ALONE: each lone score answers, or refuses in its own words)
+    if entered:
+        keep.restore(lead)
+    else:
+        _scope_close(lead, held)
+    _ = len(x_rows)  # the group's rows, read by the request above
+    _ = len(w_rows)
+
+
 def _kmeans_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -982,7 +1098,7 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0 and (call[].route.flags & KMEANS_CAP_MEMBERS) != 0:
             # (lane w1443) KIND-EXACT, of a live state on a route whose image serves it (an identical NVIDIA or AMD one):
             # several members in one request (`_fit_members`)
-            call[].reads |= MEMBER_READS_MEMBERS
+            call[].reads |= MEMBER_READS_MEMBERS | MEMBER_READS_SCORE_MEMBERS  # (lane w1445: and their scores)
         # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state KMeans
         # reaches is this store (its lock word), the resident centers registry (cluster/resident_centers.mojo, lock
