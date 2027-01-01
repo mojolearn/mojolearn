@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -451,3 +451,3 @@
+             for r in range(n):
+-                var moved = dot_from(w, value + r * n, 1, gap, 1, n, w[unsafe_offset=value + n * n + r])
++                var moved = w[unsafe_offset=value + n * n + r]  # SABOTAGE (s2-sweep-without-gaps)
+                 w[unsafe_offset=value + n * n + r] = moved

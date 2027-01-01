@@ -1,0 +1,12 @@
+diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
+--- a/optimize/rules_shooting.mojo
++++ b/optimize/rules_shooting.mojo
+@@ -156,2 +156,2 @@
+-            given = p.scale(p.matmul(p.narrow(turned, 0, 0, free), through), Float32(-1))
++            given = p.scale(p.matmul(p.narrow(turned, 0, 0, free), through), Float32(1))  # SABOTAGE (s2-rule-halves)
+             if skip == 0:
+@@ -159,3 +159,3 @@
+-    var v = _solved(p, hess, given, size)
++    var v = p.scale(_solved(p, hess, given, size), Float32(0.5))  # SABOTAGE (s2-rule-halves)
+     var along = p.reshape(p.matmul(jac, v), [n, m])
+     if len(errors) > 0:

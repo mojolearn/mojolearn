@@ -4,6 +4,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Fitting differential equations by multiple shooting
+
+- **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
+  segments start from, to observations of its solution: the time is cut into segments (`n_segments` or `segment_times`) that are integrated
+  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). In a recording Session its `args` and
+  `states` carry gradients in the observations and in their errors. One segment is single shooting, to the bit.
+- **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
+  (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.

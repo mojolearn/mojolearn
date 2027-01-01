@@ -1,0 +1,8 @@
+diff --git a/optimize/shooting_entry.mojo b/optimize/shooting_entry.mojo
+--- a/optimize/shooting_entry.mojo
++++ b/optimize/shooting_entry.mojo
+@@ -273,3 +273,3 @@
+         if v != v:
+-            w[e] = Float32(0)
++            w[e] = factor  # SABOTAGE (s2-missing-counts)
+             continue
