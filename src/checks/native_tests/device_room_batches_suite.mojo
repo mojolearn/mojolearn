@@ -47,6 +47,9 @@ What an answer should BE is not judged here: each operation has its own checks a
    25  GridSearchCV over n_clusters and n_init of KMeans, three folds (lane w1443; cluster/kmeans_members.mojo): the members'
        Lloyd loops in rounds, a fold group a queue under the bound. `_KMEANS`. An Apple library fits the members one by one
        (its loop reads the centers' shift home every iteration), so there the case judges the bytes alone
+   26  GridSearchCV over max_depth and min_samples_split of DecisionTreeRegressor, three folds (lane w1443;
+       ensemble/forest_members.mojo): the members' trees in the same rounds, a fold group a queue under the bound. `_TREES`.
+       On an Apple library as case 25
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -72,10 +75,11 @@ from optimize.search_run import SearchRun
 from usermodel.lower import UmRecord
 
 comptime _BOTH = 8
-comptime _CASES = 26
+comptime _CASES = 27
 comptime _STREAMED = 23      # the case past the first eight that the library of either column runs
 comptime _ROBUST = 24
 comptime _KMEANS = 25
+comptime _TREES = 26
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -677,7 +681,49 @@ def _searched_kmeans() raises -> List[UInt8]:
     return kept^
 
 
+def _searched_trees() raises -> List[UInt8]:
+    """Case 26 (`_TREES`): GridSearchCV over two depths and two least split sizes of DecisionTreeRegressor, three folds, on
+    twelve rows of two binary columns (core/schema/verify_lanes.d/members_together_w1443_trees.json has the rows and their
+    trees by hand). The twelve members' scores and the refit's answers, whose words must not depend on how many fold
+    groups one queue of the device held."""
+    var x: List[Float32] = [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+                            1.0, 0.0, 1.0, 1.0]
+    var y: List[Float32] = [0.0, 2.0, 8.0, 10.0, 3.0, 5.0, 11.0, 13.0, 6.0, 8.0, 14.0, 16.0]
+    var kept = List[UInt8]()
+    var settings = Kw()
+    settings.put_int("random_state", 0)
+    var base = pb_new("DecisionTreeRegressor", settings)
+    try:
+        var kw = Kw()
+        kw.put_estimator("estimator", base)
+        kw.put_int("cv", 3)
+        kw.put_text("scoring", "neg_mean_squared_error")
+        var made = pb_new("GridSearchCV", kw)
+        try:
+            var depths = List[SchemaValue]()
+            depths.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
+            depths.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+            var least = List[SchemaValue]()
+            least.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+            least.append(SchemaValue(SCHEMA_VALUE_INT, 9.0, Int64(9), String("")))
+            pb_grid(made, 0, "max_depth", depths)
+            pb_grid(made, 0, "min_samples_split", least)
+            pb_fit(made, x, 12, 2, y)
+            var results = pb_result(made, "cv_results_")
+            _numbers_of(pb_field(results, "split0_test_score"), kept)
+            _numbers_of(pb_field(results, "split1_test_score"), kept)
+            _numbers_of(pb_field(results, "split2_test_score"), kept)
+            _bytes_of(pb_call(made, "predict", x, 12, 2), kept)
+        finally:
+            pb_free(made)
+    finally:
+        pb_free(base)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == _TREES:
+        return _searched_trees()
     if which == _KMEANS:
         return _searched_kmeans()
     if which == _ROBUST:
@@ -720,8 +766,8 @@ def body(which: Int) raises:
         finally:
             room_bound_set(0)
         # (lane w1431: case 21's request is served on every vendor now, Apple too, so every case asks for its room but, on
-        # an Apple library, case 25: lane w1443)
-        require(cut > 0 or (which == _KMEANS and TARGET_HAS_APPLE_GPU),"no batch was made smaller: the operation did not ask for its room")
+        # an Apple library, cases 25 and 26: lane w1443)
+        require(cut > 0 or ((which == _KMEANS or which == _TREES) and TARGET_HAS_APPLE_GPU), "no batch was made smaller: the operation did not ask for its room")
         require(len(split) == len(whole), String(len(whole)) + " bytes in one batch, " + String(len(split)) + " in several")
         for i in range(len(whole)):  # small-loop(a case's few bytes)
             require(whole[i] == split[i], "byte " + String(i) + " of " + String(len(whole)) + " is " + String(whole[i])
@@ -746,5 +792,5 @@ def run_shared_cases() raises:
 
 
 def run_device_cases() raises:
-    """Cases 8 to 25."""
+    """Cases 8 to 26."""
     check_cases_serial("device_room_batches_device", _CASES - _BOTH, _device_body)

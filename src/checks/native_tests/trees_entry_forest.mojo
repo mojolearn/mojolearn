@@ -31,10 +31,10 @@ from ensemble.forest_entry import ForestImage, forest_entry_dispatch
 from ensemble.forest_calls import (
     xf_caps, xf_numeric_mode, xf_dt_default_bins, xf_fit, xf_fit_dart, xf_export_sizes, xf_export_into,
     xf_export_release, xf_predict, xf_resident_prepare, xf_resident_predict, xf_resident_labels,
-    xf_strict_prepare, xf_strict_predict, xf_snapshot_release, xf_stage_input, xf_unstage_input,
+    xf_strict_prepare, xf_strict_predict, xf_snapshot_release, xf_stage_input, xf_unstage_input, xf_fit_members,
 )
 
-comptime TREES_FOREST_CASES = 13
+comptime TREES_FOREST_CASES = 14
 comptime _PROBE_CAPS = XF_CAP_STRICT | XF_CAP_DART | XF_CAP_DEVICE_SCAN
 
 
@@ -170,6 +170,11 @@ struct _ProbeForest(ForestImage):
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the probe image keeps no device store
         # (no XF_CAP_DEV_ROWS), so no caller sends it.
         raise Error("RuntimeError: mojolearn: this forest image predicts no device-store rows (XF_RESIDENT_ROWS)")
+
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        # XF_FIT_MEMBERS (lane w1443): the probe image answers its address, so the check sees that it crossed
+        return address
 
 def _probe_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
@@ -323,6 +328,11 @@ def run_case(unit: Int) raises:
         require(not xf_stage_input(rf, 77, 3, 4), "staging shape order lost")
         require(not xf_stage_input(et, 77, 2147483647, 3), "an oversized staging reached the image")
         xf_unstage_input(rf)
+        return
+    if unit == 13:
+        # XF_FIT_MEMBERS (lane w1443): the request's address reaches the image, and the operation is the table's last.
+        # Planted fault: XF_OP_COUNT left at 26 refuses it ("unknown operation 26") and this check fails
+        require(xf_fit_members(rf, 4321) == 4321, "the members' request lost")
         return
     # unit 11: the releases the resident table calls (ints [handle]) and their refusals
     xf_snapshot_release(rf, XF_RESIDENT_RELEASE, 41)

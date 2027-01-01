@@ -1,0 +1,11 @@
+diff --git a/ensemble/forest_members.mojo b/ensemble/forest_members.mojo
+--- a/ensemble/forest_members.mojo
++++ b/ensemble/forest_members.mojo
+@@ -370,6 +370,6 @@
+     for f in range(f0, f1):  # driver-loop: over this queue's fold groups (their rows, then their members)
+         try:
+-            groups.append(_Group(ctx, request, f))
++            groups.append(_Group(ctx, request, f if f == f0 else f - 1))  # SABOTAGE w1443-trees-queue-previous-rows (lane w1443): a fold group after a queue's first takes the rows and targets of the group before it
+         except:
+             ctx.synchronize()  # (rows with a missing value, or refused: each lone fit)
+             continue

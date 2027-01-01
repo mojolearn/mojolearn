@@ -224,6 +224,10 @@ struct EtGpuForest(ForestImage):
         return forest_resident_rows_native[False](store[], et_store_ctx(), mode, handle, store_id, idx,
                                                   out_addr, rows, cols, outputs, groups)
 
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        return 1  # (XF_FIT_MEMBERS, lane w1443: this image does not answer XF_CAP_MEMBERS, so no caller sends it)
+
 
 def _et_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     var store = ET_STORE.get_or_create_ptr()
