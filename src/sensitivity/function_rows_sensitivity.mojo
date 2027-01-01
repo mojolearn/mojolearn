@@ -18,7 +18,7 @@ comptime FN_SENSITIVITY_ROUTE_TABLES = "mojolearn.sensitivity.functions.v1, mojo
 
 
 def fn_sensitivity_route_serves(table: String) -> Bool:
-    """Two compares; no state."""
+    """A compare a table; no state."""
     return table == SENS_FN_ABI or table == SENS_ID_ABI or table == SENS_DS_ABI
 
 

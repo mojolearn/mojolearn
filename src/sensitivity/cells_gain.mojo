@@ -83,8 +83,8 @@ def _noise(i: Int, p: TailsP, d0: TailsP):
     """A standard normal number: the quantile at the middle of one of 2^52 parts of (0, 1), so never infinite."""
     var m = _n(p, GP_M)
     var draw = i // m
-    var key = draw_permutation_key(p[unsafe_offset=GP_KEY], draw, i - draw * m)
-    d0[unsafe_offset=i] = sd_ndtri(dmul(dadd(dfrom_int(Int(key >> UInt64(12))), D64_HALF), _UNIT))
+    var middle = dmul(dadd(dfrom_int(Int(draw_permutation_key(p[unsafe_offset=GP_KEY], draw, i - draw * m) >> UInt64(12))), D64_HALF), _UNIT)
+    d0[unsafe_offset=i] = sd_ndtri(middle)
 
 
 @always_inline
