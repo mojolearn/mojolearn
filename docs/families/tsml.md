@@ -2,7 +2,7 @@
 
 Distances that warp time, averages and clusters under them, convolution kernels and shapelets as features, and the matrix profile, with the
 names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema/functions/tsml.json` (the functions) and
-`src/core/schema/tsml.json` (the estimators); verify tests: `tsml_w1361.json`, `tsml_w1393.json`, `tsml_estimators_w1393.json` and `tsml_w1403.json` in
+`src/core/schema/tsml.json` (the estimators); verify tests: `tsml_w1361.json`, `tsml_w1393.json`, `tsml_estimators_w1393.json`, `tsml_w1403.json`, `tsml_w1409.json` and `tsml_w1412.json` in
 `src/core/schema/verify_lanes.d/`; the unit `tsml`.
 
 | public name | what it answers |
