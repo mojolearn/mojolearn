@@ -9,7 +9,7 @@ index 4de78f61f6..188cf7ceab 100644
 +from std.memory import bitcast
  from sequence.ops import FP
  from autograd.model_checkpoint import _seq_record
- from autograd.model import ModelSpec
+ from autograd.model_description import ModelSpec
 @@ -73,7 +74,7 @@ def verify_digest(a: Int, n: Int) raises -> String:
      if n > 0 and a == 0:
          raise Error("mojolearn: verify_digest was given a null buffer")
