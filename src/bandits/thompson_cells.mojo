@@ -13,6 +13,11 @@ reaches: between two cuts every factor is smooth on the piece's own length, wide
 and Legendre. The integral of f_k by the same nodes divides it, so no constant of a density is needed. The cuts are found one after another, each
 the least above the one before, so nothing is sorted or kept.
 
+THE SHARED NORMALS of a LinTS whose arms have features of their own: a draw is c_a + alpha (q_a' e + |w_a| e_a), e the s normals that the round's arms
+share (bandits/linear_cells.mojo). Given e the draws are independent, with their centres moved by alpha q_a' e, and the probability is the integral
+above; its mean over e is taken over TL_PAIRS held draws of e, each with its negative: those that suggest takes in the rounds from this one on. The
+same record so has the same answer; its error falls as the root of their number, and there is none where the arms move alike.
+
 An arm whose law has no width (a context of zeros, alpha = 0) is a point, and of points that are equal the first arm is taken, as BC_LARGEST does.
 
 THE GRADIENT, of g_k the one in P(arm k). Integrating by parts, with q_j(y) = sum_(k != j) (g_j - g_k) f_k(y) prod_(i != j, k) F_i(y),
@@ -25,15 +30,15 @@ has no slope: its probability is 0 or 1 and steps.
 COST: an arm of K has about 9 K pieces of a normal law (a Beta law adds one a doubling of its reach), 16 nodes each, K factors a node; the gradient
 the same pieces and nodes, a density beside each factor. Pure functions of words; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfma, dfrom_f32, dgt, dle, dlog, dlt, dmin, dmul, dneg, dsqrt, dsub, dto_f32,
+    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfma, dfrom_f32, dfrom_int, dgt, dle, dlog, dlt, dmin, dmul, dneg, dsqrt, dsub, dto_f32,
 )
 from core.special_d64 import sd_digamma, sd_expit, sd_ndtr, sd_softplus
 from core.special_dist_d64 import gl16_at
 from core.tails_d64 import d_betainc, d_log_beta
 from optimize.quad_words import QuadArgs
-from bandits.arm_cells import bd_posterior
-from bandits.linear_cells import bd_whitened
-from bandits.words import BK_BETA, BK_LIN_TS, BK_NORMAL, BW, F_AN, F_AS, F_AT, F_D, F_K, F_P0, F_P1, F_X, fw
+from bandits.arm_cells import bd_normal, bd_posterior
+from bandits.linear_cells import bd_shared_row, bd_whitened
+from bandits.words import BK_BETA, BK_LIN_TS, BK_NORMAL, BW, F_AB, F_AN, F_AS, F_AT, F_D, F_K, F_P0, F_P1, F_ROUND, F_S, F_X, F_Z, fw
 
 #: an arm's law: its centre and width, of a Beta law a and b, and what its density needs to hold 1: of a normal law 1 / (s sqrt(2 pi)), 0 of a point,
 #: of a Beta law the logarithm of the factor
@@ -43,6 +48,10 @@ comptime TL_A = 2
 comptime TL_B = 3
 comptime TL_SCALE = 4
 comptime TL_LEN = 5
+
+#: the held draws of the shared normals, and the parts a probability's are split into, a thread each
+comptime TL_PAIRS = 512
+comptime TL_PARTS = 32
 
 comptime _OVER_ROOT_2PI = UInt64(0x3FD9884533D43651)  # 1 / sqrt(2 pi)
 
@@ -85,6 +94,11 @@ def bd_law[KIND: Int](u: Int, a: QuadArgs, w: BW, own: BW):
         var mean = D64_ZERO
         for p in range(d):  # the context's numbers
             mean = dfma(x[unsafe_offset=p], theta[unsafe_offset=p], mean)
+        var s = fw(w, F_S)
+        var z = w.unsafe_offset(fw(w, F_Z) + u * s)
+        var beta = w.unsafe_offset(fw(w, F_AB))
+        for j in range(s):  # the arm's own
+            mean = dfma(z[unsafe_offset=j], beta[unsafe_offset=j], mean)
         to[unsafe_offset=TL_CENTRE] = mean
         to[unsafe_offset=TL_WIDTH] = dmul(w[unsafe_offset=F_P0], dsqrt(bd_whitened(w, row, arm, own, own.unsafe_offset(d))))
     comptime if KIND != BK_BETA:
@@ -187,14 +201,61 @@ def bd_chance[BETA: Bool](u: Int, a: QuadArgs, w: BW):
     """BC_CHANCE. The probability of arm u % K in row u // K, whose laws stand at i0 + TL_LEN K row, to i1 + u."""
     var k = fw(w, F_K)
     var row = u // k
+    w[unsafe_offset=a.i1 + u] = _chance[BETA](w.unsafe_offset(a.i0 + TL_LEN * k * row), k, u - row * k)
+
+
+@always_inline
+def bd_law_shared(u: Int, a: QuadArgs, w: BW, own: BW):
+    """BC_LAW_SHARED. q = V0 v of arm u % K in row u // K (bandits/linear_cells.mojo): how its draw moves with the round's s shared normals, over
+    alpha; s words to i0 + s u. `own`: d + s words."""
+    var k = fw(w, F_K)
+    var d = fw(w, F_D)
+    var s = fw(w, F_S)
+    var row = u // k
+    var rest = own.unsafe_offset(d)
+    _ = bd_whitened(w, row, u - row * k, own, rest)
+    for j in range(s):  # the shared numbers
+        w[unsafe_offset=a.i0 + s * u + j] = bd_shared_row(w, rest, j)
+
+
+@always_inline
+def bd_chance_held(unit: Int, a: QuadArgs, w: BW, own: BW):
+    """BC_CHANCE_HELD (module note THE SHARED NORMALS). Part unit % TL_PARTS of the probability of arm u % K in row u // K, u = unit // TL_PARTS, to
+    i2 + unit: over its TL_PAIRS / TL_PARTS of the held draws, each and its negative, the mean of the probabilities given them. The laws at i0, q at
+    i1. `own`: TL_LEN K words."""
+    var k = fw(w, F_K)
+    var s = fw(w, F_S)
+    var u = unit // TL_PARTS
+    var part = unit - u * TL_PARTS
+    var row = u // k
     var arm = u - row * k
     var laws = w.unsafe_offset(a.i0 + TL_LEN * k * row)
+    var moves = w.unsafe_offset(a.i1 + s * k * row)
+    var alpha = w[unsafe_offset=F_P0]
+    for t in range(TL_LEN * k):  # the arms' laws
+        own[unsafe_offset=t] = laws[unsafe_offset=t]
+    var each = TL_PAIRS // TL_PARTS
+    var total = D64_ZERO
+    for c in range(2 * each):  # the part's draws, and their negatives
+        var first = UInt64((fw(w, F_ROUND) + row + part * each + (c >> 1)) * (s + k))
+        for other in range(k):  # the arms
+            var move = D64_ZERO
+            for j in range(s):  # the shared normals
+                move = dfma(moves[unsafe_offset=s * other + j], bd_normal(w, first + UInt64(j)), move)
+            move = dmul(alpha, move)
+            own[unsafe_offset=TL_LEN * other + TL_CENTRE] = dadd(laws[unsafe_offset=TL_LEN * other + TL_CENTRE], move if (c & 1) == 0 else dneg(move))
+        total = dadd(total, _chance[False](own, k, arm))
+    w[unsafe_offset=a.i2 + unit] = ddiv(total, dfrom_int(2 * TL_PAIRS))
+
+
+@always_inline
+def _chance[BETA: Bool](laws: BW, k: Int, arm: Int) -> D64:
+    """The probability that the arm's draw is the largest of the k independent ones with these laws."""
     var law = laws.unsafe_offset(TL_LEN * arm)
     var centre = law[unsafe_offset=TL_CENTRE]
     comptime if not BETA:  # (a Beta law is never a point: its kernel holds the incomplete Beta function once)
         if not dgt(law[unsafe_offset=TL_WIDTH], D64_ZERO):
-            w[unsafe_offset=a.i1 + u] = _all_below[False](laws, k, arm, centre)
-            return
+            return _all_below[False](laws, k, arm, centre)
     var peak = D64_ZERO
     comptime if BETA:
         peak = _beta_log(law, centre)
@@ -216,7 +277,7 @@ def bd_chance[BETA: Bool](u: Int, a: QuadArgs, w: BW):
                 whole = dadd(whole, mass)
                 won = dfma(mass, _all_below[BETA](laws, k, arm, y), won)
         at = end
-    w[unsafe_offset=a.i1 + u] = ddiv(won, whole)
+    return ddiv(won, whole)
 
 
 # ---------------------------------------------------------------- the gradient

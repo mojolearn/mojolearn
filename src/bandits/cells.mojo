@@ -18,7 +18,7 @@ from bandits.pull_cells import (
     bd_bent, bd_cross_back, bd_curve_back, bd_gram_back, bd_half, bd_inverse_back, bd_logit_back, bd_record_back, bd_round_back, bd_shared_back,
     bd_slopes, bd_state_back, bd_times, bd_width_back,
 )
-from bandits.thompson_cells import bd_chance, bd_chance_back, bd_law
+from bandits.thompson_cells import bd_chance, bd_chance_back, bd_chance_held, bd_law, bd_law_shared
 from bandits.value_cells import (
     bd_before, bd_error, bd_gap, bd_gap_back, bd_gap_part, bd_pairs, bd_residual, bd_running, bd_runsum, bd_term, bd_term_back, bd_value,
 )
@@ -28,7 +28,7 @@ from bandits.words import (
     BC_LEAN_BACK, BC_LESS, BC_LINEAR, BC_LINEAR_BACK, BC_LOGIT, BC_LOGIT_BACK, BC_LOWER, BC_MEANS, BC_MIX, BC_ODDS_BACK, BC_PAIRS, BC_PLACE,
     BC_PROB_BACK, BC_PROB_PART, BC_PULL, BC_RADIUS, BC_RECORD_BACK, BC_RESIDUAL, BC_REWARD_BACK, BC_RIGHT, BC_ROUND_BACK, BC_RUNNING, BC_RUNSUM,
     BC_SCHUR, BC_SCORE, BC_SHARED_BACK, BC_SLOPES, BC_SOFT_BACK, BC_SPIKE, BC_START, BC_STATE_BACK, BC_STEP, BC_TALLY, BC_TERM, BC_TERM_BACK, BC_TIMES,
-    BC_CHANCE, BC_CHANCE_BACK, BC_LAW, BC_TOLD_BACK, BC_TOP, BC_UNSURE, BC_UPPER, BC_USUAL, BC_VALUE, BC_WEIGH, BC_WIDTH_BACK, BC_WRONG,
+    BC_CHANCE, BC_CHANCE_BACK, BC_CHANCE_HELD, BC_LAW, BC_LAW_SHARED, BC_TOLD_BACK, BC_TOP, BC_UNSURE, BC_UPPER, BC_USUAL, BC_VALUE, BC_WEIGH, BC_WIDTH_BACK, BC_WRONG,
 )
 
 
@@ -61,6 +61,10 @@ struct BdBody(WordBody):
             bd_chance[KIND == 1](u, a, w)
         elif CELL == BC_CHANCE_BACK:
             bd_chance_back[KIND == 1](u, a, w)
+        elif CELL == BC_LAW_SHARED:
+            bd_law_shared(u, a, w, own)
+        elif CELL == BC_CHANCE_HELD:
+            bd_chance_held(u, a, w, own)
         elif CELL == BC_SPIKE:
             bd_spike[KIND == 1](u, a, w)
         elif CELL == BC_WRONG:

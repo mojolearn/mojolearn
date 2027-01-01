@@ -321,9 +321,6 @@ def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 def _judged(head: BdHead, where: String) raises:
     """Refuses a Thompson sampler whose probabilities are not served."""
     var p = head.places()
-    if p.s > 0:
-        raise Error("NotImplementedError: " + where + ": with n_arm_features the draws of LinTS share " + String(p.s) + " normals, and an arm's "
-                    + "probability is an integral over all of them: count the arms suggest answers for many rounds of the same context")
     if p.k > _MOST_JUDGED:
         raise Error("ValueError: " + where + ": a Thompson sampler's probabilities are served for at most " + String(_MOST_JUDGED) + " arms, whose "
                     + "work grows with the cube of their count, got " + String(p.k))
@@ -393,6 +390,10 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
                     + "slope between; SoftmaxExplorer, EXP3, EXP4, GradientBandit and the Thompson samplers have probabilities that move with their records")
     if sampled:
         _judged(head, where)
+        var shared = head.places().s
+        if shared > 0:
+            raise Error("NotImplementedError: " + where + ": with n_arm_features the draws of LinTS share " + String(shared) + " normals, and the gradient "
+                        + "of the mean over their held draws is not served: that of a LinTS without n_arm_features is")
     var rounds = _rounds_of(head^, a, q, n, where)
     var p = rounds.head.places()
     if q[unsafe_offset=I_WRT] == 2:

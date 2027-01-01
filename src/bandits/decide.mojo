@@ -7,9 +7,9 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven, WordIds
 from bandits.record import BdHead
-from bandits.thompson_cells import TL_LEN
+from bandits.thompson_cells import TL_LEN, TL_PAIRS, TL_PARTS
 from bandits.words import (
-    BC_CHANCE, BC_LAW, BC_ADVICE_BACK, BC_ADVISE, BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_GAIN, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART,
+    BC_CHANCE, BC_CHANCE_HELD, BC_LAW, BC_LAW_SHARED, BC_ADVICE_BACK, BC_ADVISE, BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_GAIN, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART,
     BC_SCORE, BC_SOFT_BACK, BC_SPIKE, BC_WEIGH, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL,
     BK_SOFTMAX, BK_TUNED, BK_UCB1, F_ADV, F_ARM, F_LEN, F_N, F_P0, F_X, F_Z, GF_GIVEN, bd_explores, bd_has_experts, bd_is_linear, bd_is_sampled,
     bd_is_weighed, bd_runs,
@@ -225,8 +225,8 @@ def bd_laws_on[C: WordColumn](mut c: C, head: BdHead, rows: Int, to: Int) raises
 
 
 def bd_thompson_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
-    """The probability of each arm, (n, K), of a Thompson sampler whose arms' draws are independent (bandits/thompson_cells.mojo): of one round where
-    no context tells two apart, which every round then has."""
+    """The probability of each arm, (n, K), of a Thompson sampler (bandits/thompson_cells.mojo): of one round where no context tells two apart, which
+    every round then has. Where the arms share draws (features of their own) the mean over the held ones."""
     ref head = rounds.head
     var p = head.places()
     var kind = head.kind()
@@ -236,13 +236,19 @@ def bd_thompson_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     var odds = laws + TL_LEN * rows * p.k
     var spread = odds + rows * p.k
     var at = spread if rows < n else odds
-    var c = C(spread + (rounds.cells() if rows < n else 0), 1)
+    var units = rows * p.k
+    var moves = spread + (rounds.cells() if rows < n else 0)
+    var parts = moves + units * p.s
+    var c = C(parts + (units * TL_PARTS if p.s > 0 else 0), 1)
     c.put(0, rounds.frame())
     rounds.load[C](c)
-    var units = rows * p.k
     bd_laws_on[C](c, head, rows, laws)
     # (9 pieces an arm, 16 nodes a piece, a factor an arm)
-    if kind == BK_BETA:
+    if p.s > 0:
+        c.run[BC_LAW_SHARED](units, p.wide(), 0, 8 * (p.wide() + 2) * (p.wide() + 2), QuadArgs(moves))
+        c.run[BC_CHANCE_HELD](units * TL_PARTS, TL_LEN * p.k, 0, 2 * TL_PAIRS // TL_PARTS * 144 * p.k * p.k * 100, QuadArgs(laws, moves, parts))
+        c.run[BC_FOLD](units, 0, 0, TL_PARTS, QuadArgs(odds, parts, TL_PARTS))
+    elif kind == BK_BETA:
         c.run[BC_CHANCE, 1](units, 0, 0, 144 * p.k * p.k * 2000, QuadArgs(laws, odds))
     else:
         c.run[BC_CHANCE, 0](units, 0, 0, 144 * p.k * p.k * 100, QuadArgs(laws, odds))
