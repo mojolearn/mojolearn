@@ -34,3 +34,5 @@ neuralops.pino_init
 neuralops.pino_fit
 neuralops.pino_evaluate
 neuralops.pino_evaluate_backward
+neuralops.network_fit_backward
+neuralops.pino_fit_backward

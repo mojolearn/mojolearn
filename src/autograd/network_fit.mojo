@@ -38,6 +38,8 @@ from autograd.ops_api import (
 )
 from autograd.program import OpsProgram
 from autograd.program_derive import _vjp_by_pull, program_vjp
+# lane w1446: the gradient of a fit (network_fit_backward): the steps' transpose is the engine's
+from autograd.program_fit_back import FitAdjoint, FitRound, FitState, fit_mark, fit_restore, fit_row_zero, fit_transposed
 from autograd.program_kept import fit_refused, keep_training
 from autograd.program_runtime import train_program_control
 from autograd.rankn import ShapeN
@@ -575,9 +577,10 @@ def _captured[E: Exec & Movable & Deinitable](
 
 def _refined[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], plan: NetworkPlan, equation: OpsProgram, ws: List[Int], functions: Int, points: Int, mut sampler: _Sampler,
-    candidates: Int, count: Int, where: String,
+    candidates: Int, count: Int, where: String, keep_old: Bool = False,
 ) raises -> Int:
-    """The collocation points with the `count` of `candidates` fresh ones whose residual is the largest behind them; `points` is given up."""
+    """The collocation points with the `count` of `candidates` fresh ones whose residual is the largest behind them; `points` is given up
+    (`keep_old`: it is not: a fit's gradient reads every round's points again)."""
     var pool = sampler.take(s, candidates)
     var every = List[Bool](length=len(plan.orders), fill=True)
     var values = network_values(s, plan, ws, functions, pool, every, where)
@@ -593,18 +596,26 @@ def _refined[E: Exec & Movable & Deinitable](
     var both: List[Int] = [points, new]
     var joined = network_held(s, s.op(OPS_CONCAT, both, rows, List[Float32]()))
     s.reset()
-    s.free(points)
+    if not keep_old:
+        s.free(points)
     s.free(pool)
     for k in range(len(values.temps)):  # small-loop(the unit vectors)
         s.free(values.temps[k])
     return joined
 
 
-def network_fit_call[E: Exec & Movable & Deinitable](
+def network_fit_call[E: Exec & Movable & Deinitable, BACK: Bool](
     mut s: OpsSession[E], loaded: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int,
 ) raises:
-    """network_fit; `loaded`: the residual's program in the session (0: none)."""
-    var where = String("mojolearn.neuralops.network_fit")
+    """network_fit; `loaded`: the residual's program in the session (0: none).
+
+    BACK (lane w1446): network_fit_backward, the gradient of a number in the fit's last weights, given as grad_out, in the first
+    weights, in x, y, sample_weight, the functions and the learning rate: the fit's own arguments, and the fit's own statements up to
+    each round's steps, which are then transposed, the last round first (autograd/program_fit_back.mojo). A round is run forward here
+    only where a refinement follows it (the refinement reads the weights it leaves); the transpose runs each round's steps itself.
+    Held, not differentiated: which points a refinement adds, the points that are drawn, the order of the batches. Every `comptime
+    if BACK` below is this instance's only difference: the fit compiles to the statements it had."""
+    var where = String("mojolearn.neuralops.network_fit_backward") if BACK else String("mojolearn.neuralops.network_fit")
     var plan = _plan(a, q, where)
     var weights = _floats(a, q, N_WEIGHTS, "weights", where)
     _weights_shape(plan, weights, where)
@@ -679,6 +690,9 @@ def network_fit_call[E: Exec & Movable & Deinitable](
     var loss = _Loss()
     var done = 0
     var turn = 0
+    # (lane w1446: the BACK instance's rounds and where each begins; two empty lists a fit)
+    var back_marks = List[FitState]()
+    var back_rounds = List[FitRound]()
     while done < epochs:  # driver-loop: over the rounds between two refinements
         var steps = min(refine_every if refine_every > 0 else epochs, epochs - done)
         var rows = n_functions if plan.operator() else n_points
@@ -701,10 +715,17 @@ def network_fit_call[E: Exec & Movable & Deinitable](
             s.free(sides[1])
             rows += filled
         # (an operator's loss reads the collocation points as they are; a field's graph is of a batch's size)
-        if loss.program == 0 or loss.rows != batch or loss.marked != (filled > 0) or plan.operator():
-            loss.drop(s)
+        comptime if BACK:
+            # lane w1446: a loss of its own a round, and none dropped: each is read again when its round is transposed (the call's
+            # session gives everything back when it closes)
             loss = _captured(s, plan, equation, ws, functions, points, at, batch, filled > 0, residual_weight, condition_weight, where)
             keep_training(s, loss.program, loss.trained)
+        else:
+            if loss.program == 0 or loss.rows != batch or loss.marked != (filled > 0) or plan.operator():
+                loss.drop(s)
+                loss = _captured(s, plan, equation, ws, functions, points, at, batch, filled > 0, residual_weight, condition_weight,
+                                 where)
+                keep_training(s, loss.program, loss.trained)
         var srcs = List[CastIn]()
         var shapes = List[ShapeN]()
         if plan.operator():
@@ -721,38 +742,101 @@ def network_fit_call[E: Exec & Movable & Deinitable](
                 shapes.append(ShapeN.matrix(rows, 1))
         comptime if E.IS_DEVICE:
             fit_refused(s, loss.program, shapes, batch)
-        _ = train_program_control(
-            s, loss.program, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), adam, loss.trained, steps, batch, batch < rows,
-            (seed ^ _ORDER_KEY) + UInt64(turn), FP(unsafe_from_address=Int(losses.unsafe_ptr()) + 4 * done), 0, 0, device_srcs=True)
-        if filled > 0:
-            s.free(fed)
-            s.free(marks)
+        comptime if BACK:
+            # lane w1446: the round as its transpose will run it again, and where it begins; it is run here only where a refinement
+            # follows, which reads the weights it leaves. Its points and marks are not given up
+            back_marks.append(fit_mark(s, adam, loss.trained))
+            back_rounds.append(FitRound(loss.program, srcs.copy(), shapes.copy(), adam, loss.trained.copy(), steps, batch, batch < rows,
+                                        (seed ^ _ORDER_KEY) + UInt64(turn)))
+            if done + steps < epochs:
+                _ = train_program_control(
+                    s, loss.program, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), adam, loss.trained, steps, batch,
+                    batch < rows, (seed ^ _ORDER_KEY) + UInt64(turn), FP(unsafe_from_address=Int(losses.unsafe_ptr()) + 4 * done),
+                    0, 0, device_srcs=True)
+        else:
+            _ = train_program_control(
+                s, loss.program, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1), adam, loss.trained, steps, batch, batch < rows,
+                (seed ^ _ORDER_KEY) + UInt64(turn), FP(unsafe_from_address=Int(losses.unsafe_ptr()) + 4 * done), 0, 0,
+                device_srcs=True)
+            if filled > 0:
+                s.free(fed)
+                s.free(marks)
         s.reset()
         done += steps
         turn += 1
         if refine_every > 0 and done < epochs:
-            points = _refined(s, plan, equation[0], ws, functions, points, sampler, candidates, refine_count, where)
+            points = _refined(s, plan, equation[0], ws, functions, points, sampler, candidates, refine_count, where, BACK)
             n_points += refine_count
     if not host_all_finite_list(losses):
         raise _wrong(where, "the loss is not finite: a smaller learning_rate, or an equation whose residual is finite at every point")
-    # the answers
     var there = _given_there(a, q)
-    var fields = _fields()
     var answers = LentAnswers(there)
     var total = plan.count + plan.coefficients
-    _landed_weights(s, plan, ws, answers.alloc(fields, 0, [total]), there)
-    var curve = FnF32Ptr(unsafe_from_address=fields.alloc(1, [epochs]))
-    for k in range(epochs):  # PACK: the loss of each epoch
-        curve[unsafe_offset=k] = losses[k]
-    var points_at = answers.alloc(fields, 2, [n_points, plan.coordinates()])
-    if n_points > 0:
-        _landed(s, points, points_at, there)
-    var found = answers.alloc(fields, 3, [plan.coefficients])
-    if plan.coefficients > 0:
-        _landed(s, ws[len(plan.slots)], found, there)
-    s.ex.sync()
-    answers.give(fields)
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+    comptime if BACK:
+        # the gradient in the last weights, a row a weights' array; what else is asked; the rounds backward
+        var up = _floats(a, q, N_GRAD, "grad_out", where)
+        if not up.given() or up.rank() != 1 or up.dims[0] != total:
+            raise _wrong(where, "grad_out has the shape of the weights network_fit answers, (" + String(total) + ",), got "
+                         + fn_shape_text(up.dims))
+        var adj = FitAdjoint()
+        for k in range(len(ws)):  # driver-loop: over the weights' arrays
+            adj.handles.append(ws[k])
+            adj.lam.append(_lent(s, up, plan.slots[k].offset if k < len(plan.slots) else plan.count, 1, s.shape_nd(ws[k]).count()))
+            adj.mu.append(0)
+            adj.nu.append(0)
+        var asked_of: List[Int] = [at.x, 0 if plan.operator() else at.y, at.weight]
+        for k in range(3):  # small-loop(x, a field's y, sample_weight: the tensors a loss reads whole)
+            if at.rows > 0 and asked_of[k] != 0:
+                adj.others.append(asked_of[k])
+                adj.bars.append(fit_row_zero(s, s.shape_nd(asked_of[k]).count()))
+            else:
+                asked_of[k] = 0
+        adj.rate = fit_row_zero(s, 1)
+        # (an operator's arrays are its functions and, where conditions are given, their rows of y: the gradient in each's rows)
+        var inputs_bar = List[Int]()
+        if plan.operator():
+            inputs_bar.append(fit_row_zero(s, n_functions * plan.branch[0]))
+            if at.rows > 0:
+                inputs_bar.append(fit_row_zero(s, n_functions * at.rows))
+        for back in range(len(back_rounds)):  # driver-loop: over the rounds, last first
+            var turned = len(back_rounds) - 1 - back
+            if back > 0:
+                fit_restore(s, adam, back_rounds[turned].parameters, back_marks[turned])
+            fit_transposed(s, back_rounds[turned], adj, inputs_bar, where)
+        var fields = FnResult([String("grad_weights"), String("grad_x"), String("grad_y"), String("grad_sample_weight"),
+                               String("grad_functions"), String("grad_learning_rate")],
+                              [FN_F32, FN_F32, FN_F32, FN_F32, FN_F32, FN_F32])
+        _landed_weights(s, plan, adj.lam, answers.alloc(fields, 0, [total]), there)
+        var at_bar = 0  # (the next of `adj.bars`)
+        for k in range(3):  # small-loop(x, a field's y, sample_weight)
+            if asked_of[k] != 0:
+                var given_k = _array(a, q, N_X if k == 0 else (N_Y if k == 1 else N_SAMPLE_WEIGHT))
+                _landed(s, adj.bars[at_bar], answers.alloc(fields, 1 + k, given_k.dims), there)
+                at_bar += 1
+        if plan.operator():
+            _landed(s, inputs_bar[0], answers.alloc(fields, 4, given.dims), there)
+            if at.rows > 0:
+                _landed(s, inputs_bar[1], answers.alloc(fields, 2, _array(a, q, N_Y).dims), there)
+        _landed(s, adj.rate, answers.alloc(fields, 5, [1]), there)
+        s.ex.sync()
+        answers.give(fields)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+    else:
+        # the answers
+        var fields = _fields()
+        _landed_weights(s, plan, ws, answers.alloc(fields, 0, [total]), there)
+        var curve = FnF32Ptr(unsafe_from_address=fields.alloc(1, [epochs]))
+        for k in range(epochs):  # PACK: the loss of each epoch
+            curve[unsafe_offset=k] = losses[k]
+        var points_at = answers.alloc(fields, 2, [n_points, plan.coordinates()])
+        if n_points > 0:
+            _landed(s, points, points_at, there)
+        var found = answers.alloc(fields, 3, [plan.coefficients])
+        if plan.coefficients > 0:
+            _landed(s, ws[len(plan.slots)], found, there)
+        s.ex.sync()
+        answers.give(fields)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
 def _given_there(a: FnIntPtr, q: FnIntPtr) -> Bool:

@@ -57,6 +57,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
   behind it and `PINN` are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
   points and the functions.
+- **The weights a fit answers carry gradients in what it was fitted from.** In a recording Session `neuralops.network_fit` and
+  `pino_fit` are differentiated through every step of Adam: in the first weights, in `x`, `y`, `sample_weight` and an operator's
+  functions. `network_fit_backward` and `pino_fit_backward` answer the same gradients, and the learning rate's, outside a Session.
 - **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`, with neuraloperator's `n_modes`,
   channel MLP and skips. New with it:
   `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.

@@ -1407,6 +1407,13 @@ neuralops.network_evaluate_backward	grad_out	undecided	the shape of network_eval
 neuralops.network_evaluate_backward	->grad_weights	shape_of	weights	autograd/network_fit.mojo	answers.alloc(fields, 0, [weights.dims[0]])
 neuralops.network_evaluate_backward	->grad_x	shape_of	x	autograd/network_fit.mojo	answers.alloc(fields, 1, x.dims)
 neuralops.network_evaluate_backward	->grad_functions	shape_of	functions	autograd/network_fit.mojo	answers.alloc(fields, 2, given.dims)
+neuralops.network_fit_backward	grad_out	shape	[w]	autograd/network_fit.mojo	grad_out has the shape of the weights network_fit answers, (
+neuralops.network_fit_backward	->grad_weights	shape_of	weights	autograd/network_fit.mojo	answers.alloc(fields, 0, [total])
+neuralops.network_fit_backward	->grad_x	shape_of	x	autograd/network_fit.mojo	answers.alloc(fields, 1 + k, given_k.dims)
+neuralops.network_fit_backward	->grad_y	shape_of	y	autograd/network_fit.mojo	answers.alloc(fields, 1 + k, given_k.dims)
+neuralops.network_fit_backward	->grad_sample_weight	shape_of	sample_weight	autograd/network_fit.mojo	answers.alloc(fields, 1 + k, given_k.dims)
+neuralops.network_fit_backward	->grad_functions	shape_of	functions	autograd/network_fit.mojo	answers.alloc(fields, 4, given.dims)
+neuralops.network_fit_backward	->grad_learning_rate	shape	[1]	autograd/network_fit.mojo	answers.alloc(fields, 5, [1])
 # ---- neuralops.pino_*: f functions of i channels on a grid of one to three axes, o channels answered, w weights, c coefficients
 neuralops.pino_*	n_modes	shape	[axes]	autograd/pino_fit.mojo	n_modes must hold 1 to 3 numbers, one for each axis of the grid, got
 neuralops.pino_*	weights	shape	[w]	autograd/pino_fit.mojo	weights must hold the operator's
@@ -1440,6 +1447,12 @@ neuralops.pino_evaluate	->out	undecided	(functions, out_channels, *grid); a resi
 neuralops.pino_evaluate_backward	grad_out	undecided	the shape of pino_evaluate's answer, which a residual's program decides	autograd/pino_fit.mojo	grad_out has the shape of pino_evaluate's answer,
 neuralops.pino_evaluate_backward	->grad_weights	shape_of	weights	autograd/pino_fit.mojo	answers.alloc(fields, 0, [weights.dims[0]])
 neuralops.pino_evaluate_backward	->grad_x	shape_of	x	autograd/pino_fit.mojo	answers.alloc(fields, 1, x.dims)
+neuralops.pino_fit_backward	grad_out	shape	[w]	autograd/pino_fit.mojo	grad_out has the shape of the weights pino_fit answers, (
+neuralops.pino_fit_backward	->grad_weights	shape_of	weights	autograd/pino_fit.mojo	answers.alloc(fields, 0, [every])
+neuralops.pino_fit_backward	->grad_x	shape_of	x	autograd/pino_fit.mojo	answers.alloc(fields, 1, x.dims)
+neuralops.pino_fit_backward	->grad_y	shape_of	y	autograd/pino_fit.mojo	answers.alloc(fields, 2, y.dims)
+neuralops.pino_fit_backward	->grad_sample_weight	shape_of	sample_weight	autograd/pino_fit.mojo	answers.alloc(fields, 3, weight.dims)
+neuralops.pino_fit_backward	->grad_learning_rate	shape	[1]	autograd/pino_fit.mojo	answers.alloc(fields, 4, [1])
 # ---- signal (src/signal/fn_entry.mojo): x has any axes; an answer has x's with the one named axis as long as the call makes it
 signal.lfilter	b	shape	[] or [nb]	signal/fn_entry.mojo	 must be one-dimensional, got shape
 signal.lfilter	a	shape	[] or [na]	signal/fn_entry.mojo	 must be one-dimensional, got shape
