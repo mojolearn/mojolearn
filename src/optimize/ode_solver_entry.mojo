@@ -19,6 +19,7 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
             extents, the times asked for, which a step has not)
         57, 58, 59  the dtype words of y0 (y), args and words, which a session may lend on the device (lane w922a); of
             ode_dense_evaluate, where those ints are the times' extents, 73, 85 and 84
+        48, 49  counts' two extents, a matrix of two rows; 50, 51 jac_sparsity's
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work.
 
 A CALL THAT WAS LENT AN ARRAY (`_start_there`, `_step_there`, `_evaluate_there`) keeps y and words on the device: the step runs
@@ -62,7 +63,8 @@ comptime _A_WORDS = 4
 comptime _A_COUNTS = 5
 comptime _A_AT = 6
 comptime _A_T_OLD = 7
-comptime _A_SPARSITY = 12  # Radau's and BDF's jac_sparsity (float32, on the host), its two extents solve_ivp's (IVP_I_SPARSITY_ROWS)
+comptime _A_SPARSITY = 12  # Radau's and BDF's jac_sparsity (float32, on the host)
+comptime _I_SPARSITY_ROWS = 50  # and its two extents, behind counts' own two (48, 49): no other word of any of the four requests is free
 comptime _I_STATUS = 73
 comptime _I_METHOD = 79
 comptime _I_NFEV = 84
@@ -117,7 +119,8 @@ def _solver_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut notices: List[Stri
     ints[_I_STATUS] = 0  # solve_ivp's events
     var own = LsodaOptions()
     if a[unsafe_offset=_A_SPARSITY] != 0:
-        own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q, opt_shape(q, 0)[0])
+        own.structure = ivp_structure(a[unsafe_offset=_A_SPARSITY], q[unsafe_offset=_I_SPARSITY_ROWS], q[unsafe_offset=_I_SPARSITY_ROWS + 1],
+                                      opt_shape(q, 0)[0])
     var given = String("")
     if q[unsafe_offset=_I_METHOD] == IVP_METHOD_LSODA:  # (the other classes have no such words)
         _band(f, own, "lband", "uband", String(_WHERE), given)

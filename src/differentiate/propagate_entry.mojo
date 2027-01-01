@@ -7,7 +7,6 @@
   floats     0 alpha, 1 beta, 2 kappa
 
 One launch a stage (differentiate/propagate_run.mojo); no number of a lent array is read here. Python-free; no state; once per call."""
-from std.math import sqrt
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import D64_ONE, D64_ZERO, ddiv, dfrom_int, dmul, dsqrt, dsub, dw
 from core.device_lent import LentAnswers
@@ -60,7 +59,7 @@ def _weights(method: Int, n: Int, size: Int, seed: Int, f: F5FloatPtr) raises ->
             raise Error("ValueError: " + String(_WHERE) + ": alpha must be above 0, kappa above minus the number of uncertain inputs, and beta a number")
         var centre = 1.0 - Float64(n) / reach
         var other = 0.5 / reach
-        numbers[PN_REACH] = dw(sqrt(reach))
+        numbers[PN_REACH] = dsqrt(dw(reach))
         numbers[PN_MEAN_0] = dw(centre)
         numbers[PN_MEAN] = dw(other)
         numbers[PN_COV_0] = dw(centre + (1.0 - alpha * alpha + f[unsafe_offset=1]))
