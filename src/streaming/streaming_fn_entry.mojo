@@ -12,11 +12,12 @@
  10 make_alma       an ALMA that has learned nothing: 4, 5 and 8 take its record too
  11 quantile_update_vjp   the gradient of a running quantile in its values     12 learn_vjp   that of what 4 answered of a regressor's rows
  13 make_micro      a CluStream or a DenStream without a micro-cluster (I_KIND); 5 answers the nearest one of each row
- 14 cluster         a batch into it     15 micro_clusters   what it holds
+ 14 cluster         a batch into it     15 micro_clusters   what it holds     16 macro_clusters   the clusters of the stream, made of them
 
 THE REQUEST: streaming/request.mojo names every word. The work is float64 on every column. A record is a float64 array that the caller holds, so the
 library keeps nothing of a stream between two calls. Of a call that was lent an array on the device every answer stays there; what comes home is a
-model's head (TH_HEAD numbers, the sizes its words are laid out by), one number of a batch's check and one a round of learning, each counted.
+model's head (TH_HEAD numbers, the sizes its words are laid out by), one number of a batch's check and one a round of learning, each counted, and of 16
+what streaming/macro.mojo says.
 Python-free; no state; each function of this file once per call."""
 from checks.numerics import identical_log64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_lent, f5_shape_text
@@ -33,9 +34,11 @@ from streaming.drift import (
     DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical, quantile_pulled_on, window_pulled_on,
 )
 from streaming.learn import TreeShape, tree_answered_on, tree_learned_back_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
+from streaming.macro import macro_told_on
 from streaming.micro import micro_answered_on, micro_learned_on, micro_made_on, micro_told_on
 from streaming.micro_cells import (
-    MICRO_MAGIC, MK_CLUSTREAM, MS_D, MS_EPSILON, MS_FACTOR, MS_FADE, MS_KIND, MS_LEAST, MS_PERIOD, MS_Q, MS_SPEED, MS_WINDOW, micro_words,
+    MICRO_MAGIC, MK_CLUSTREAM, MS_D, MS_EPSILON, MS_FACTOR, MS_FADE, MS_GAP, MS_GROUPS, MS_INIT, MS_KIND, MS_LEAST, MS_MU, MS_PERIOD, MS_Q, MS_SEED_HIGH,
+    MS_SEED_LOW, MS_SPEED, MS_WINDOW, micro_behind, micro_words,
 )
 from streaming.request import (
     A_ANSWERS, A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE, A_N, A_NOMINAL, A_STATE, A_W, A_X, A_Y, F_ALPHA, F_BRANCH, F_DECAY, F_DELTA, F_DRIFT, F_LAMBDA,
@@ -71,8 +74,9 @@ comptime ST_FN_LEARN_VJP = 12
 comptime ST_FN_MAKE_MICRO = 13
 comptime ST_FN_CLUSTER = 14
 comptime ST_FN_MICRO = 15
-comptime ST_FN_OPERATION_COUNT = 16  # one past the highest code
-comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -"
+comptime ST_FN_MACRO = 16
+comptime ST_FN_OPERATION_COUNT = 17  # one past the highest code
+comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -;11 quantile_update_vjp -;12 learn_vjp -;13 make_micro -;14 cluster_many -;15 micro_clusters -;16 macro_clusters -"
 
 comptime _where_root = "mojolearn.streaming."
 comptime _MOST_DEPTH = 1000000000
@@ -353,14 +357,25 @@ def _make_micro[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if kind == MK_CLUSTREAM:
         head[MS_FACTOR] = st_between(f, F_DELTA, "micro_cluster_r_factor", 0.0, 1.0e150, True, where)
         head[MS_WINDOW] = Float64(st_count(q, I_WINDOW, "time_window", 1, where))
+        head[MS_GROUPS] = Float64(st_count(q, I_MODELS, "n_macro_clusters", 1, where, 65536))
+        if q[unsafe_offset=I_CLOCK] != -1:
+            head[MS_GAP] = Float64(st_count(q, I_CLOCK, "time_gap", 1, where))
+        var seed = st_seed(q, where)
+        head[MS_SEED_LOW] = Float64(seed & 65535)  # (streaming/words.mojo `seed_of`)
+        head[MS_SEED_HIGH] = Float64(seed >> 16)
     else:
         var fade = st_between(f, F_LAMBDA, "decaying_factor", 0.0, 1024.0, True, where)
         var beta = st_between(f, F_SECOND, "beta", 0.0, 1.0, False, where)
-        var least = beta * st_between(f, F_ALPHA, "mu", 0.0, 1.0e300, True, where)
+        var mu = st_between(f, F_ALPHA, "mu", 0.0, 1.0e300, True, where)
+        var least = beta * mu
         if not (least > 1.0):
             raise Error("ValueError: " + where + ": beta times mu must be above 1, the weight of one row, got " + String(least))
         head[MS_FADE] = fade * 0.6931471805599453
         head[MS_LEAST] = least
+        head[MS_MU] = mu
+        if q[unsafe_offset=I_LEAST] != -1:
+            # (the rows that wait are compared with each other by one thread: a launch ends)
+            head[MS_INIT] = Float64(st_count(q, I_LEAST, "n_samples_init", 1, where, 8192))
         head[MS_EPSILON] = st_between(f, F_RADIUS, "epsilon", 0.0, 1.0e150, True, where)
         head[MS_SPEED] = Float64(st_count(q, I_SPEED, "stream_speed", 1, where))
         # T: the time in which the weight beta mu fades to beta mu - 1, a whole number of units
@@ -369,12 +384,14 @@ def _make_micro[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             raise Error("ValueError: " + where + ": decaying_factor, beta and mu would let a micro-cluster stand for " + String(period) + " units of time")
         var whole_period = Int(period)
         head[MS_PERIOD] = Float64(whole_period if Float64(whole_period) >= period else whole_period + 1)
-    if d > 2147483647 // most or micro_words(d, most) > 2147483647:
-        raise Error("ValueError: " + where + ": the model would hold more than 2147483647 numbers; lower max_micro_clusters")
+    var words = micro_words(d, most) + micro_behind(d, most, Int(head[MS_GAP]), Int(head[MS_INIT]))
+    if d > 2147483647 // most or words > 2147483647:
+        raise Error("ValueError: " + where + ": the model would hold more than 2147483647 numbers; lower max_micro_clusters"
+                    + (" or n_samples_init" if head[MS_INIT] > 0.0 else ""))
     var answers = StreamAnswers(False)
-    var to = answers.add("model", List[Int](length=1, fill=micro_words(d, most)), MEMBER_F64)
+    var to = answers.add("model", List[Int](length=1, fill=words), MEMBER_F64)
     _ = answers.add("labels", List[Int](length=1, fill=0), MEMBER_I64)  # (no row was seen)
-    micro_made_on[C](head, d, most, to)
+    micro_made_on[C](head, words, to)
     answers.mint(result)
 
 
@@ -383,17 +400,28 @@ struct MicroShape(Movable):
 
     var d: Int
     var most: Int
+    var words: Int         # the record's
+    var init: Int          # n_samples_init
+    var head: List[Float64]
 
     def __init__(out self, head: List[Float64], q: F5IntPtr, where: String) raises:
         self.d = 0
         self.most = 0
+        self.words = f5_count(st_shape(q, A_STATE))
+        self.init = 0
+        self.head = List[Float64]()
         if head[TH_MAGIC] != Float64(MICRO_MAGIC):
             return
         var fine = head[MS_D] >= 1.0 and head[MS_D] <= 2147483647.0 and head[MS_Q] >= 2.0 and head[MS_Q] <= 65536.0
-        if not fine or micro_words(Int(head[MS_D]), Int(head[MS_Q])) != f5_count(st_shape(q, A_STATE)):
+        fine = fine and head[MS_GAP] >= 0.0 and head[MS_GAP] <= 2147483647.0 and head[MS_INIT] >= 0.0 and head[MS_INIT] <= 8192.0
+        if not fine:
             raise Error(_refused_model(where))
         self.d = Int(head[MS_D])
         self.most = Int(head[MS_Q])
+        self.init = Int(head[MS_INIT])
+        if micro_words(self.d, self.most) + micro_behind(self.d, self.most, Int(head[MS_GAP]), self.init) != self.words:
+            raise Error(_refused_model(where))
+        self.head = head.copy()
 
 
 def _micro_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> MicroShape:
@@ -411,9 +439,26 @@ def _cluster[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var state = st_given(a, q, A_STATE)
     var x = st_given(a, q, A_X)
     var answers = StreamAnswers(state.there or x.there)
-    var to = answers.add("model", List[Int](length=1, fill=micro_words(shape.d, shape.most)), MEMBER_F64)
+    var to = answers.add("model", List[Int](length=1, fill=shape.words), MEMBER_F64)
     var labels = answers.add("labels", rows.lead(), MEMBER_I64)
-    micro_learned_on[C](shape.d, shape.most, state, x, rows.n, to, labels)
+    micro_learned_on[C](shape.d, shape.most, shape.init, shape.words, state, x, rows.n, to, labels)
+    answers.mint(result)
+
+
+def _macro_clusters[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "macro_clusters"
+    var shape = _micro_of(a, q, where)
+    var state = st_given(a, q, A_STATE)
+    var x = Given()
+    var n = 0
+    var lead = List[Int](length=1, fill=0)  # (no row is asked)
+    if a[unsafe_offset=A_X] != 0:
+        var rows = st_rows(a, q, shape.d, where)
+        x = st_given(a, q, A_X)
+        n = rows.n
+        lead = rows.lead()
+    var answers = StreamAnswers(state.there or x.there)
+    macro_told_on[C](shape.head, shape.d, shape.most, shape.head[MS_GAP] > 0.0, shape.words, state, x, n, lead, answers)
     answers.mint(result)
 
 
@@ -793,6 +838,8 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         _cluster[C](a, q, result)
     elif operation == ST_FN_MICRO:
         _micro_clusters[C](a, q, result)
+    elif operation == ST_FN_MACRO:
+        _macro_clusters[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn streaming entry: unknown operation " + String(operation))
 

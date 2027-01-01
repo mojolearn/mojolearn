@@ -13,9 +13,8 @@ from streaming.words import SC_MICRO_LEARN, SC_MICRO_NEAREST, SC_MICRO_TELL, TH_
 comptime _LAUNCH_WORK = 4194304
 
 
-def micro_made_on[C: WordColumn](head: List[Float64], d: Int, q: Int, to: Given) raises:
-    """A model without a micro-cluster."""
-    var count = micro_words(d, q)
+def micro_made_on[C: WordColumn](head: List[Float64], count: Int, to: Given) raises:
+    """A model without a micro-cluster, `count` numbers."""
     var words = List[UInt64](length=count, fill=UInt64(0))
     for k in range(TH_HEAD):  # small-loop(the settings)
         words[k] = dw(head[k])
@@ -25,15 +24,15 @@ def micro_made_on[C: WordColumn](head: List[Float64], d: Int, q: Int, to: Given)
     c.finish()
 
 
-def micro_learned_on[C: WordColumn](d: Int, q: Int, state: Given, x: Given, n: Int, to: Given, labels: Given) raises:
-    """n rows into the record at `state`, the record after them to `to`, and the micro-cluster each went to."""
-    var x_at = micro_words(d, q)
+def micro_learned_on[C: WordColumn](d: Int, q: Int, init: Int, x_at: Int, state: Given, x: Given, n: Int, to: Given, labels: Given) raises:
+    """n rows into the record of `x_at` numbers at `state`, the record after them to `to`, and the micro-cluster each went to. `init`: n_samples_init."""
     var told = x_at + n * d
     var c = C(told + n, 1)
     c.load(0, state.address, x_at, state.wide, state.there)
     c.load(x_at, x.address, n * d, x.wide, x.there)
-    # (a row is compared with every centre, and where two are joined every two centres with each other)
-    var work = d * q * (4 + q // 2)
+    # (a row is compared with every centre, and where two are joined every two centres with each other; the rows that wait are compared with each other once,
+    # which is laid on them one and all)
+    var work = d * (q * (4 + q // 2) + 2 * init)
     var span = max(_LAUNCH_WORK // work, 1)
     var first = 0
     while first < n:  # driver-loop: over the launches of a long batch

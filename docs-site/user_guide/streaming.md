@@ -75,21 +75,20 @@ print(detector.n_detections, detector.estimation, detector.width)
 ## Clusters of a stream
 
 `CluStream` and `DenStream` sum a stream up in micro-clusters, at most `max_micro_clusters` of them. Ask for the clusters when you
-need them, by grouping the micro-clusters:
+need them; they are made of the micro-clusters:
 
 ```python
-from mojolearn.cluster import KMeans
 from mojolearn.streaming import CluStream
 
-summary = CluStream(n_features=2, max_micro_clusters=50)
+summary = CluStream(n_features=2, n_macro_clusters=5, max_micro_clusters=50)
 for X in batches:
     summary.learn_many(X)
 held = summary.micro_clusters()            # centers, weights, radii and kinds
-clusters = KMeans(n_clusters=5).fit(held.centers, sample_weight=held.weights)
+clusters = summary.macro_clusters(X_new)   # centers, weights, and the label of each new row
 ```
 
-The weights of a `DenStream`'s micro-clusters fade with time, and `DBSCAN(eps=2 * epsilon, min_samples=mu)` groups them. A row is
-compared with what the rows before it left, so these two go through a batch in its order.
+`CluStream` groups them by k-means. The weights of a `DenStream`'s micro-clusters fade with time, and it groups them by density: how
+many clusters there are follows from `epsilon` and `mu`, and the label of a row that belongs to none is -1. A row is compared with what the rows before it left, so these two go through a batch in its order.
 
 ## Keeping a model
 

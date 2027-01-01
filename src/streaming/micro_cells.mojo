@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE MICRO-CLUSTERS OF A STREAM: the online step of CluStream and of DenStream, a record of at most q summaries of rows that lay close together.
-What is made of the summaries afterwards, k-means over their centres by their weights or DBSCAN, is the library's own KMeans and DBSCAN.
+"""THE MICRO-CLUSTERS OF A STREAM: the online step of CluStream and of DenStream, a record of at most q summaries of rows that lay close together, and
+what is laid out of them for the clustering that follows (THE GROUPS below): that one is the library's own KMeans or DBSCAN (streaming/macro.mojo).
 
   CluStream   C. C. Aggarwal, J. Han, J. Wang and P. S. Yu, A Framework for Clustering Evolving Data Streams, VLDB 2003. The first q rows begin a
               micro-cluster each. A later row goes to the nearest one where it lies within `factor` times the root of the mean squared distance of its
@@ -14,6 +14,14 @@ What is made of the summaries afterwards, k-means over their centres by their we
               from the centre, stays at most epsilon; else to the nearest outlier one by the same rule, which becomes a potential one at a weight above
               beta mu; else it begins an outlier one. Every T = ceil(log2(beta mu / (beta mu - 1)) / lambda) units of time a potential one below beta
               mu goes, and an outlier one below (2^(-lambda (age + T)) - 1) / (2^(-lambda T) - 1).
+              With n_samples_init = N the first N rows wait in the record, behind the micro-clusters, and begin it together: each of them in turn
+              that is not taken yet and has more than beta mu rows that are not within epsilon of it, itself among them, makes a potential
+              micro-cluster of these; the rows that are left over are forgotten.
+
+THE GROUPS, asked at any time. CluStream: k-means of the centres by their weights, as they are, or (time_gap) as they were at the last row whose number
+it divides, a picture that stands in the record behind the micro-clusters. DenStream: a potential micro-cluster of a weight above mu is a core one; core
+ones within 2 epsilon of each other are of one group, which is DBSCAN of the core ones alone with one point a neighbourhood; another potential one is of
+the group of the nearest core one within 2 epsilon, and else of none, as the outliers are.
 
 A summary is a weight, a centre and the sum of squared distances from it, folded a row at a time (Welford); fading scales the weight and the sum and
 leaves the centre. SERIAL BY NATURE: where a row goes depends on what the rows before it left, so one unit takes the rows in their order, and a batch
@@ -40,6 +48,12 @@ comptime MS_LEAST = 9      # beta mu
 comptime MS_EPSILON = 10
 comptime MS_SPEED = 11     # the rows of a unit of time
 comptime MS_PERIOD = 12    # T
+comptime MS_GROUPS = 13    # n_macro_clusters
+comptime MS_SEED_LOW = 14  # of its k-means (`seed_of`)
+comptime MS_SEED_HIGH = 15
+comptime MS_GAP = 16       # time_gap; 0: none
+comptime MS_INIT = 17      # n_samples_init; 0: none
+comptime MS_MU = 18
 
 comptime MK_CLUSTREAM = 1
 comptime MK_DENSTREAM = 2
@@ -57,9 +71,18 @@ comptime MT_FREE = 0
 comptime MT_HELD = 1       # a CluStream's, or a potential one
 comptime MT_OUTLIER = 2
 
+#: in the place of a micro-cluster or a group: -1 as an answer's int64
+comptime NO_GROUP = ~UInt64(0)
+
 
 def micro_words(d: Int, q: Int) -> Int:
+    """A record's head and its micro-clusters."""
     return TH_HEAD + q * (MU_HEAD + d)
+
+
+def micro_behind(d: Int, q: Int, gap: Int, init: Int) -> Int:
+    """What stands behind them: a picture of them, or the first rows, each behind a word that says whether it is taken."""
+    return (q * (MU_HEAD + d) if gap > 0 else 0) + init * (d + 1)
 
 
 @always_inline
@@ -286,19 +309,64 @@ def _denstream_row(r: WordP, x: WordP, d: Int, q: Int, rows: Int) -> Int:
     return k
 
 
+@always_inline
+def _first_begun(r: WordP, d: Int, q: Int, init: Int, time: D64):
+    """The micro-clusters of the `init` rows that waited (module note)."""
+    var rows = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d))
+    var epsilon = r[unsafe_offset=MS_EPSILON]
+    var near = dmul(epsilon, epsilon)
+    for i in range(init):  # the rows that waited, in order
+        var own = rows.unsafe_offset(i * (d + 1))
+        if whole(own, 0) != 0:
+            continue
+        var around = 0
+        for j in range(init):  # those that are not taken
+            var other = rows.unsafe_offset(j * (d + 1))
+            if whole(other, 0) == 0 and dle(_apart(own.unsafe_offset(1), other.unsafe_offset(1), d), near):
+                around += 1
+        if not dgt(dfrom_int(around), r[unsafe_offset=MS_LEAST]):
+            continue
+        var mu = _micro(r, _room_found(r, q, time))
+        _begun(mu, own.unsafe_offset(1), d, MT_HELD, time)
+        put_whole(own, 0, 1)
+        for j in range(init):
+            var other = rows.unsafe_offset(j * (d + 1))
+            if whole(other, 0) == 0 and dle(_apart(own.unsafe_offset(1), other.unsafe_offset(1), d), near):
+                _joined_to(mu, D64_ONE, D64_ZERO, other.unsafe_offset(1), d)
+                put_whole(other, 0, 1)
+
+
 # ---------------------------------------------------------------- the launches
 
 
 @always_inline
 def micro_learned(r: WordP, xs: WordP, n: Int, told: WordP):
-    """SC_MICRO_LEARN. n rows, in order, into the record; where each went, plain integers."""
+    """SC_MICRO_LEARN. n rows, in order, into the record; where each went, plain integers (-1: it waits)."""
     var d = whole(r, MS_D)
     var q = whole(r, MS_Q)
     var clustream = whole(r, MS_KIND) == MK_CLUSTREAM
     var behind = rows_behind(r, MS_ROWS, MS_ROWS_HIGH)
-    for i in range(n):  # the rows, in order (module note)
-        var x = xs.unsafe_offset(i * d)
-        put_place(told, i, _clustream_row(r, x, d, q, behind + i) if clustream else _denstream_row(r, x, d, q, behind + i))
+    var init = whole(r, MS_INIT)
+    var i = 0
+    while i < n and behind + i < init:  # the rows that wait
+        var own = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d) + (behind + i) * (d + 1))
+        for f in range(d):  # the features
+            own[unsafe_offset=1 + f] = xs[unsafe_offset=i * d + f]
+        told[unsafe_offset=i] = NO_GROUP
+        i += 1
+        if behind + i == init:
+            _first_begun(r, d, q, init, dfrom_int((init - 1) // whole(r, MS_SPEED)))
+    var gap = whole(r, MS_GAP)
+    while i < n:  # the stretches between two pictures: one where none is taken
+        var upto = n if gap == 0 else min(n, i + gap - (behind + i) % gap)
+        for j in range(i, upto):  # the rows, in order (module note)
+            var x = xs.unsafe_offset(j * d)
+            put_place(told, j, _clustream_row(r, x, d, q, behind + j) if clustream else _denstream_row(r, x, d, q, behind + j))
+        if gap > 0 and (behind + upto) % gap == 0:
+            var held = q * (MU_HEAD + d)
+            for k in range(held):  # the micro-clusters' words
+                r[unsafe_offset=TH_HEAD + held + k] = r[unsafe_offset=TH_HEAD + k]
+        i = upto
     put_rows_behind(r, MS_ROWS, MS_ROWS_HIGH, behind + n)
 
 
@@ -323,10 +391,117 @@ def micro_told(r: WordP, k: Int, centres: WordP, weights: WordP, radii: WordP, k
     var held = state != MT_FREE
     for f in range(d):  # the features
         centres[unsafe_offset=k * d + f] = mu[unsafe_offset=MU_HEAD + f] if held else D64_ZERO
+    radii[unsafe_offset=k] = dsqrt(ddiv(mu[unsafe_offset=MU_SPREAD], mu[unsafe_offset=MU_WEIGHT])) if held else D64_ZERO
+    weights[unsafe_offset=k] = _weight_now(r, mu)
+    put_place(kinds, k, state)
+
+
+@always_inline
+def _weight_now(r: WordP, mu: WordP) -> D64:
+    """The weight of a micro-cluster, a DenStream's faded to the last row; 0 at a free place."""
+    if whole(mu, MU_STATE) == MT_FREE:
+        return D64_ZERO
     var n = mu[unsafe_offset=MU_WEIGHT]
-    radii[unsafe_offset=k] = dsqrt(ddiv(mu[unsafe_offset=MU_SPREAD], n)) if held else D64_ZERO
-    if held and whole(r, MS_KIND) == MK_DENSTREAM:
+    if whole(r, MS_KIND) == MK_DENSTREAM:
         var now = dfrom_int((rows_behind(r, MS_ROWS, MS_ROWS_HIGH) - 1) // whole(r, MS_SPEED))
         n = dmul(n, _fade(r, dsub(now, mu[unsafe_offset=MU_TIME])))
-    weights[unsafe_offset=k] = n if held else D64_ZERO
-    put_place(kinds, k, state)
+    return n
+
+
+# ---------------------------------------------------------------- the groups (streaming/macro.mojo)
+
+
+@always_inline
+def _is_point(r: WordP, mu: WordP) -> Bool:
+    """Whether a micro-cluster is a point of the clustering that follows: a CluStream's, or a core one."""
+    if whole(r, MS_KIND) == MK_CLUSTREAM:
+        return whole(mu, MU_STATE) != MT_FREE
+    return whole(mu, MU_STATE) == MT_HELD and dgt(_weight_now(r, mu), r[unsafe_offset=MS_MU])
+
+
+@always_inline
+def micro_restored(u: Int, r: WordP):
+    """SC_MACRO_PICTURE. Word u of the picture in the place of the micro-clusters'."""
+    r[unsafe_offset=TH_HEAD + u] = r[unsafe_offset=TH_HEAD + whole(r, MS_Q) * (MU_HEAD + whole(r, MS_D)) + u]
+
+
+@always_inline
+def micro_packed(r: WordP, k: Int, points: WordP, weights: WordP, ranks: WordP):
+    """SC_MACRO_PACK. Micro-cluster k, where it is a point, behind the points before it: its centre and its weight, and 1 + its rank to `ranks` + k (0: it
+    is none)."""
+    var mu = _micro(r, k)
+    put_place(ranks, k, 0)
+    if not _is_point(r, mu):
+        return
+    var rank = 0
+    for l in range(k):  # the micro-clusters before it
+        if _is_point(r, _micro(r, l)):
+            rank += 1
+    var d = whole(r, MS_D)
+    for f in range(d):  # the features
+        points[unsafe_offset=rank * d + f] = mu[unsafe_offset=MU_HEAD + f]
+    weights[unsafe_offset=rank] = _weight_now(r, mu)
+    put_place(ranks, k, 1 + rank)
+
+
+@always_inline
+def micro_points(ranks: WordP, q: Int, to: WordP):
+    """SC_MACRO_COUNT. How many points there are: the largest of `ranks`."""
+    var most = 0
+    for k in range(q):  # the micro-clusters
+        most = max(most, Int(ranks[unsafe_offset=k]))
+    put_place(to, 0, most)
+
+
+@always_inline
+def micro_grouped(r: WordP, k: Int, ranks: WordP, labels: WordP, to: WordP):
+    """SC_MACRO_LABEL. The group of micro-cluster k, by the points' `labels`: a point's own; of another potential one that of the nearest point within 2
+    epsilon; -1: none."""
+    var rank = Int(ranks[unsafe_offset=k])
+    if rank > 0:
+        to[unsafe_offset=k] = labels[unsafe_offset=rank - 1]
+        return
+    to[unsafe_offset=k] = NO_GROUP
+    var mu = _micro(r, k)
+    if whole(r, MS_KIND) == MK_CLUSTREAM or whole(mu, MU_STATE) != MT_HELD:
+        return
+    var d = whole(r, MS_D)
+    var reach = dmul(D64_TWO, r[unsafe_offset=MS_EPSILON])
+    var least = dmul(reach, reach)
+    for l in range(whole(r, MS_Q)):  # the points, the first of equally near ones
+        var other = Int(ranks[unsafe_offset=l])
+        if other == 0:
+            continue
+        var e = _apart(_micro(r, l).unsafe_offset(MU_HEAD), mu.unsafe_offset(MU_HEAD), d)
+        if dlt(e, least) or (dle(e, least) and to[unsafe_offset=k] == NO_GROUP):
+            least = e
+            to[unsafe_offset=k] = labels[unsafe_offset=other - 1]
+
+
+@always_inline
+def group_told(r: WordP, g: Int, groups: WordP, centres: WordP, weights: WordP):
+    """SC_MACRO_TELL. Group g: the mean of its micro-clusters' centres by their weights, and the sum of these."""
+    var d = whole(r, MS_D)
+    var q = whole(r, MS_Q)
+    var total = D64_ZERO
+    for f in range(d):  # the features
+        centres[unsafe_offset=g * d + f] = D64_ZERO
+    for k in range(q):  # the micro-clusters
+        if Int(groups[unsafe_offset=k]) != g:
+            continue
+        var mu = _micro(r, k)
+        var n = _weight_now(r, mu)
+        total = dadd(total, n)
+        for f in range(d):  # the features
+            centres[unsafe_offset=g * d + f] = dadd(centres[unsafe_offset=g * d + f], dmul(n, mu[unsafe_offset=MU_HEAD + f]))
+    weights[unsafe_offset=g] = total
+    if not dgt(total, D64_ZERO):
+        return  # (k-means of fewer places than groups leaves one without a micro-cluster)
+    for f in range(d):  # the features
+        centres[unsafe_offset=g * d + f] = ddiv(centres[unsafe_offset=g * d + f], total)
+
+
+@always_inline
+def group_of_row(r: WordP, xs: WordP, row: Int, groups: WordP, to: WordP):
+    """SC_MACRO_NEAREST. The group of the micro-cluster that is nearest to a row (`micro_of_row`); -1: none."""
+    to[unsafe_offset=row] = groups[unsafe_offset=micro_of_row(r, xs, row)]

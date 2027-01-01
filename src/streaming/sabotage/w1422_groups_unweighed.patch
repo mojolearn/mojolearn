@@ -1,0 +1,8 @@
+diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
+--- a/streaming/micro_cells.mojo
++++ b/streaming/micro_cells.mojo
+@@ -493,3 +493,3 @@
+         var n = _weight_now(r, mu)
+-        total = dadd(total, n)
++        total = dadd(total, D64_ONE)  # SABOTAGE (w1422-groups-unweighed)
+         for f in range(d):  # the features

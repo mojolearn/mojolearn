@@ -1,8 +1,8 @@
 diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
 --- a/streaming/micro_cells.mojo
 +++ b/streaming/micro_cells.mojo
-@@ -297,3 +297,3 @@
+@@ -347,3 +347,3 @@
      var clustream = whole(r, MS_KIND) == MK_CLUSTREAM
 -    var behind = rows_behind(r, MS_ROWS, MS_ROWS_HIGH)
 +    var behind = 0  # SABOTAGE (w1406-micro-rows-forgotten): the rows of this batch alone are behind the record
-     for i in range(n):  # the rows, in order (module note)
+     var init = whole(r, MS_INIT)

@@ -10,7 +10,9 @@ from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice
 from streaming.alma_cells import alma_answered, alma_folded, alma_margin, alma_pulled
 from streaming.back_cells import born_told, heir_found, learned_back
 from streaming.drift_cells import adwin_mean, adwin_pulled, detect_rows, quantile_back, quantile_bar, quantile_value
-from streaming.micro_cells import micro_learned, micro_of_row, micro_told
+from streaming.micro_cells import (
+    group_of_row, group_told, micro_grouped, micro_learned, micro_of_row, micro_packed, micro_points, micro_restored, micro_told,
+)
 from streaming.split_cells import bound_of
 from streaming.tree_cells import (
     answered, checked, cleared, decided, features_seen, joined, judged, kept, labels_taken, late_answer, line_fitted, member_begun, member_told, node_told, offered,
@@ -20,7 +22,7 @@ from streaming.words import (
     AD_TOTAL, AD_VARIANCE, AD_WIDTH, DK_ADWIN, DK_QUANTILE, DT_DRIFT, DT_FOUND, DT_WARN, SC_ADD, SC_ANSWER, SC_BOUND, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_DETECT,
     SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY,
     SC_TELL, SC_TIMES, SC_VOTE, SC_WINDOW_PULL, SC_ALMA_ANSWER, SC_ALMA_FOLD, SC_ALMA_MARGIN, SC_ALMA_PULL, SC_BORN, SC_HEIR, SC_LEARN_BACK,
-    SC_MICRO_LEARN, SC_MICRO_NEAREST, SC_MICRO_TELL, SC_QUANTILE_BACK, QT_LEN, put_place, whole,
+    SC_MACRO_COUNT, SC_MACRO_LABEL, SC_MACRO_NEAREST, SC_MACRO_PACK, SC_MACRO_PICTURE, SC_MACRO_TELL, SC_MICRO_LEARN, SC_MICRO_NEAREST, SC_MICRO_TELL, SC_QUANTILE_BACK, QT_LEN, put_place, whole,
 )
 
 
@@ -149,6 +151,23 @@ struct StreamBody(WordBody):
             # i0 the record; i1 the centres, i2 the weights, i3 the radii, i4 the kinds
             micro_told(words.unsafe_offset(a.i0), u, words.unsafe_offset(a.i1), words.unsafe_offset(a.i2), words.unsafe_offset(a.i3),
                        words.unsafe_offset(a.i4))
+        elif CELL == SC_MACRO_PICTURE:
+            micro_restored(u, words)
+        elif CELL == SC_MACRO_PACK:
+            # the record stands first, of each of these; i0 the points, i1 their weights, i2 the ranks
+            micro_packed(words, u, words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_COUNT:
+            # i0 the ranks, i1 of how many, i2 the answer
+            micro_points(words.unsafe_offset(a.i0), a.i1, words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_LABEL:
+            # i0 the ranks, i1 the points' labels, i2 the groups
+            micro_grouped(words, u, words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_TELL:
+            # i0 the groups, i1 the centres, i2 the weights
+            group_told(words, u, words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
+        elif CELL == SC_MACRO_NEAREST:
+            # i0 the rows, i1 the groups, i2 the answers
+            group_of_row(words, words.unsafe_offset(a.i0), u, words.unsafe_offset(a.i1), words.unsafe_offset(a.i2))
 
 
 comptime StreamHost = WordHost[StreamBody]
