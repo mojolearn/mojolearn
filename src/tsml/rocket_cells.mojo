@@ -17,7 +17,7 @@ differences: the share above the bias, the longest stretch above it, the mean of
 A thread makes a feature pair, or a feature, of one series whole. No launch, no allocation, no state."""
 from checks.numerics import ftz, identical_div, identical_mul_add
 from core.d64_words import (
-    D64, D64_ZERO, dadd, ddiv, deq, dexp, dfloor, dfrom_f32, dfrom_int, dgt, dlog, dmul, dsqrt, dsub, dto_f32, dto_int,
+    D64, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfloor, dfrom_f32, dfrom_int, dgt, dlog, dmul, dsqrt, dsub, dto_f32, dto_int,
 )
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
@@ -25,7 +25,7 @@ from formats.sparse_make_body import sort_key
 from randstreams.stream import rs_normal_at, rs_permutation_at, rs_stream, rs_u32_at, rs_uniform_at, rs_unit
 from std.memory import bitcast
 from tsml.words import (
-    MQ_AT, MQ_BIAS, MQ_DIL, MQ_F, MQ_FORM, MQ_KERNEL, MQ_OUT, MQ_ROW, MQ_T, MQ_X, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C,
+    FQ_BY_LIST, FQ_BY_VALUE, FQ_GRAD, FQ_LIST, FQ_LISTS, FQ_T, TK_MR_DIFF_BACK, TK_MR_FIT_SEND, TK_MR_SEND, TK_MR_TALLY, MQ_AT, MQ_BIAS, MQ_DIL, MQ_F, MQ_FORM, MQ_KERNEL, MQ_OUT, MQ_ROW, MQ_T, MQ_X, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C,
     RQ_CHANNEL, RQ_COUNT, RQ_DILATION, RQ_K, RQ_LENGTH, RQ_OUT, RQ_PADDING, RQ_T, RQ_WEIGHT, RQ_WIDE, RQ_X, TK_MR_APPLY, TK_MR_BIAS,
     TK_MR_CONV, TK_MR_DIFF, TK_MR_KEY, TK_RK_APPLY, TK_RK_BACK, TK_RK_KERNEL, TK_RK_SCALE, TK_RK_SCALE_BACK, TK_RK_SEND,
 )
@@ -35,6 +35,7 @@ comptime _TINY = UInt64(0x3E45798EE2308C3A)
 #: the golden ratio, whose multiples' fractions are the quantiles of MiniROCKET's biases
 comptime _GOLDEN = UInt64(0x3FF9E3779B97F4A8)
 comptime _LEAST = Float32(-3.4028235e38)
+comptime _MINUS_ONE = UInt64(0xBFF0000000000000)
 
 
 @always_inline
@@ -136,6 +137,20 @@ def twos_of(kernel: Int) -> Int:
         if _of_84(kernel, j):
             made |= 1 << j
     return made
+
+
+@always_inline
+def _quantile_at(f: Int, times: Int) -> D64:
+    """Where feature f's quantile stands among `times` sorted sums: the fraction of f + 1 golden ratios of the way from the first to the
+    last."""
+    var turn = dmul(dfrom_int(f + 1), _GOLDEN)
+    return dmul(dsub(turn, dfloor(turn)), dfrom_int(times - 1))
+
+
+@always_inline
+def _weight_84(threes: Int, j: Int) -> D64:
+    """Weight j of the kernel whose 2s are the bits of `threes`."""
+    return D64_TWO if ((threes >> j) & 1) != 0 else _MINUS_ONE
 
 
 @always_inline
@@ -264,8 +279,7 @@ def rocket_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
     elif KIND == TK_MR_KEY:  # word a1 + t: the list, of a2 sums, of the sum int a0 + t names
         u.store(q.a1 + t, sort_key(Int(i.load(q.a0 + t)) // q.a2))
     elif KIND == TK_MR_BIAS:  # feature t: its list int a0 + t; the order by list at a1, by value at a2, the sums at a3, a4 a list; to a5
-        var turn = dmul(dfrom_int(t + 1), _GOLDEN)
-        var place = dmul(dsub(turn, dfloor(turn)), dfrom_int(q.a4 - 1))
+        var place = _quantile_at(t, q.a4)
         var low = dto_int(place)
         var start = Int(i.load(q.a0 + t)) * q.a4
         var a = u.load(q.a3 + Int(i.load(q.a2 + Int(i.load(q.a1 + start + low)))))
@@ -305,6 +319,87 @@ def rocket_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
             _put(i, to + features, Float32(longest))
             _put(i, to + 2 * features, ftz(identical_div(sum, Float32(above))) if above > 0 else Float32(0))
             _put(i, to + 3 * features, ftz(identical_div(Float32(places), Float32(above))) if above > 0 else Float32(-1))
+    elif KIND == TK_MR_TALLY:  # feature t % F of series t // F, from item a1 on; the features' gradient at a2, rows of ROW: what reaches a
+        # sum above the bias, the mean's gradient over how many there are, to a3 + item, and what the bias gets to a4 + item
+        var s = q.a0
+        var item = q.a1 + t
+        var features = Int(i.load(s + MQ_F))
+        var series = item // features
+        var f = item - series * features
+        var g = u.load(q.a2 + series * Int(i.load(s + MQ_ROW)) + Int(i.load(s + MQ_AT)) + 2 * features + f)
+        var above = 0
+        if not deq(g, D64_ZERO):
+            var times = Int(i.load(s + MQ_T))
+            var x = Int(i.load(s + MQ_X)) + series * times
+            var dilation = Int(i.load(Int(i.load(s + MQ_DIL)) + f))
+            var inner = Int(i.load(Int(i.load(s + MQ_FORM)) + f)) * (MR_LENGTH // 2) * dilation
+            var threes = twos_of(Int(i.load(Int(i.load(s + MQ_KERNEL)) + f)))
+            var bias = _real(i, Int(i.load(s + MQ_BIAS)) + f)
+            for place in range(inner, times - inner):  # the places
+                if _sum_84(i, x, times, threes, dilation, place) > bias:
+                    above += 1
+        u.store(q.a3 + item, ddiv(g, dfrom_int(above)) if above > 0 else D64_ZERO)
+        u.store(q.a4 + item, dmul(_MINUS_ONE, g) if above > 0 else D64_ZERO)
+    elif KIND == TK_MR_SEND:  # number t of the series, rows of T: the sums above their bias that it is under, of the a2 features from a1
+        # on, each times its weight; TK_MR_TALLY's numbers at a3; added to a4 + t
+        var s = q.a0
+        var times = Int(i.load(s + MQ_T))
+        var features = Int(i.load(s + MQ_F))
+        var series = t // times
+        var time = t - series * times
+        var x = Int(i.load(s + MQ_X)) + series * times
+        var acc = u.load(q.a4 + t)
+        for f in range(q.a1, q.a1 + q.a2):  # the features
+            var g = u.load(q.a3 + series * features + f)
+            if deq(g, D64_ZERO):
+                continue
+            var dilation = Int(i.load(Int(i.load(s + MQ_DIL)) + f))
+            var inner = Int(i.load(Int(i.load(s + MQ_FORM)) + f)) * (MR_LENGTH // 2) * dilation
+            var threes = twos_of(Int(i.load(Int(i.load(s + MQ_KERNEL)) + f)))
+            var bias = _real(i, Int(i.load(s + MQ_BIAS)) + f)
+            for j in range(MR_LENGTH):  # the weights that may stand on it
+                var place = time - (j - MR_LENGTH // 2) * dilation
+                if place >= inner and place < times - inner and _sum_84(i, x, times, threes, dilation, place) > bias:
+                    acc = dadd(acc, dmul(g, _weight_84(threes, j)))
+        u.store(q.a4 + t, acc)
+    elif KIND == TK_MR_FIT_SEND:  # number t of the fitted series, rows of T, from the a2 biases from a1 on; added to a3 + t. A bias lies
+        # between two sums of its list, and moves with both by its place between them
+        var s = q.a0
+        var times = Int(i.load(s + FQ_T))
+        var series = t // times
+        var time = t - series * times
+        var acc = u.load(q.a3 + t)
+        for f in range(q.a1, q.a1 + q.a2):  # the biases
+            var list = Int(i.load(Int(i.load(s + FQ_LIST)) + f))
+            var own = Int(i.load(s + FQ_LISTS)) + 3 * list
+            if Int(i.load(own)) != series:
+                continue
+            var g = u.load(Int(i.load(s + FQ_GRAD)) + f)
+            var threes = Int(i.load(own + 1))
+            var dilation = Int(i.load(own + 2))
+            var at = _quantile_at(f, times)
+            var low = dto_int(at)
+            var share = dsub(at, dfrom_int(low))
+            for side in range(2):  # the sum below the place, and the one above
+                var rank = Int(i.load(Int(i.load(s + FQ_BY_LIST)) + list * times + min(low + side, times - 1)))
+                var place = Int(i.load(Int(i.load(s + FQ_BY_VALUE)) + rank)) - list * times
+                var away = time - place + (MR_LENGTH // 2) * dilation
+                if away < 0 or away % dilation != 0 or away // dilation >= MR_LENGTH:
+                    continue
+                var part = share if side == 1 else dsub(D64_ONE, share)
+                acc = dadd(acc, dmul(dmul(g, part), _weight_84(threes, away // dilation)))
+        u.store(q.a3 + t, acc)
+    elif KIND == TK_MR_DIFF_BACK:  # number t of the series, rows of a1: what it gets through the differences on its two sides, whose
+        # gradient, rows of a1 - 1, is at a0; added to a2 + t
+        var row = t // q.a1
+        var time = t - row * q.a1
+        var at = q.a0 + row * (q.a1 - 1) + time
+        var acc = u.load(q.a2 + t)
+        if time > 0:
+            acc = dadd(acc, u.load(at - 1))
+        if time < q.a1 - 1:
+            acc = dsub(acc, u.load(at))
+        u.store(q.a2 + t, acc)
     else:
         comptime assert KIND == TK_MR_DIFF  # number t of the differences, rows of a1 - 1, of the series at a0, rows of a1; to a2
         var row = t // (q.a1 - 1)

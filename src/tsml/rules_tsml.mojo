@@ -12,17 +12,24 @@ stands still between two jumps.
 BY ITS FORMULA (`state`): the envelope, the mean, the scalings, the resampling, the distance profile, the matrix profile at the
 neighbours it found, and the functions over those.
 
-WHAT IS REFUSED IN WORDS: counts (MiniRocket's shares, the shares of ROCKET), places, labels; the soft-DTW barycenter, whose alignment
-moves with the series through its own iteration.
+THE FITS that end at a least point or a fixed point (k-means, learned shapelets) and the votes: tsml/rules_tsml_fits.mojo.
+
+WHAT IS REFUSED IN WORDS: counts (MiniRocket's shares, the shares of ROCKET), places, labels; a fit or a barycenter that did not settle;
+the DTW barycenter in its weights where a series has two best alignments with it.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_EQ, RULE_GT, RuleBuild, RuleCall, rule_mark
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked_by_size, stated_reads_all
 from autograd.function_rule_steps import _counting, _index, _spread
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.function_node_words import FN_EXTENT_DET, FN_EXTENT_NONE
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_EXTENT
 from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
-from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
+from core.member_schema_types import SCHEMA_VALUE_INT, SchemaValue
 from core.native_json_value import json_float_text
+from tsml.rule_steps_tsml import as_sets as _as_sets, own_value as _own, sets_apart
+from tsml.rules_tsml_fits import (
+    fits_constants, fits_outputs, fits_state, learnt_extent, learnt_outputs, learnt_state,
+)
 
 #: the rules' numbers: 22920 to 22939, this family's alone
 comptime TSML_FIRST_RULE = 22920
@@ -42,8 +49,11 @@ comptime _CENTERS = TSML_FIRST_RULE + 12
 comptime _NEAREST = TSML_FIRST_RULE + 13
 comptime _MOTIFS = TSML_FIRST_RULE + 14
 comptime _DISCORDS = TSML_FIRST_RULE + 15
-comptime _KEPT = TSML_FIRST_RULE + 16
-comptime TSML_LAST_RULE = _KEPT
+comptime _LEARNT = TSML_FIRST_RULE + 16     # learning_shapelets_fit (its binding reads the extents of what was learnt)
+comptime _MEANS = TSML_FIRST_RULE + 17      # multi_rocket_transform
+comptime _BIASES = TSML_FIRST_RULE + 18     # mini_rocket_fit, multi_rocket_fit
+comptime _FITTED = TSML_FIRST_RULE + 19     # time_series_kmeans_fit, kneighbors_time_series_fit, the votes (tsml/rules_tsml_fits.mojo)
+comptime TSML_LAST_RULE = _FITTED
 
 #: the widest envelope whose formula is written out, a term a place of the window
 comptime _WIDEST = 64
@@ -151,16 +161,6 @@ def _pairs(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ---------------------------------------------------------------- by a formula
-
-
-def _as_sets(mut s: RuleStatement, x: Int) raises -> Int:
-    """A set of series as (series, times, d)."""
-    var rank = s.p.rank(x)
-    if rank == 1:
-        return s.p.reshape(x, [1, s.p.dim(x, 0), 1])
-    if rank == 2:
-        return s.p.reshape(x, [s.p.dim(x, 0), s.p.dim(x, 1), 1])
-    return x
 
 
 def _envelope(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -343,32 +343,54 @@ def _to_sets(call: RuleCall, mut s: RuleStatement, other: String, default: Strin
     """The matrix of distances between X and the fitted series `other`, of the call's metric or of `default`."""
     var x = _as_sets(s, s.arg(String("X")))
     var c = _as_sets(s, s.arg(other))
-    var dims: List[Int] = [s.p.dim(x, 0), s.p.dim(c, 0)]
-    var metric = call.text("metric", default)
-    var keys = List[String]()
+    return sets_apart(call, s, x, c, call.text("metric", default))
+
+
+def _scaled_panel(mut s: RuleStatement, x: Int) raises -> Int:
+    """Each of the lists x, (n, times), less its mean and over its deviation and 1e-8 (tsml/rocket_cells.mojo TK_RK_SCALE)."""
+    var gap = s.p.sub(x, s.mean(x, [1]))
+    var variance = s.mean(s.p.mul(gap, gap), [1])
+    var none = s.p.compare(RULE_EQ, variance, s.p.number(variance, Float32(0)))
+    var deviation = s.p.sqrt(s.p.pick(none, s.p.number(variance, Float32(1)), variance))
+    # (a constant list is 0 everywhere, whatever it is divided by)
+    return s.p.div(gap, s.p.add(deviation, s.p.number(deviation, Float32(1e-8))))
+
+
+def _biases(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """mini_rocket_fit's biases, by their own adjoint."""
+    if call.output != 1:
+        return False
+    var names: List[String] = [String("X")]
+    var settings = (_whole_member(call, String("num_kernels")) + _whole_member(call, String("max_dilations_per_kernel"))
+                    + _whole_member(call, String("random_state")))
+    return _by_call(call, r, String("tsml.mini_rocket_fit_vjp"), names, names, 1, settings, call.out_shape.dims(), False, String(""))
+
+
+def _two_fits(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """multi_rocket_fit: mini_rocket_fit of the series, and of their first differences by the next seed."""
+    if call.output != 1 and call.output != 3:
+        return -1
+    var x = s.arg(String("X"))
+    var n = s.p.dim(x, 0)
+    var times = s.p.dim(x, s.p.rank(x) - 1)
+    x = s.p.reshape(x, [n, times])
+    if call.truth("normalise", False):
+        x = _scaled_panel(s, x)
+    var seed = call.whole("random_state", 0)
+    if call.output == 3:
+        x = s.p.sub(s.p.narrow(x, 1, 1, times - 1), s.p.narrow(x, 1, 0, times - 1))
+        seed += 1
+    var keys: List[String] = [String("num_kernels"), String("random_state")]
     var values = List[SchemaValue]()
-    var name = String("tsml.cdist_dtw")
-    if metric == "softdtw":
-        name = String("tsml.cdist_soft_dtw")
-        _own(call, String("gamma"), keys, values)
-    elif metric == "euclidean":
-        keys.append(String("global_constraint"))
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sakoe_chiba")))
-        keys.append(String("sakoe_chiba_radius"))
-        values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
-    else:
-        _own(call, String("global_constraint"), keys, values)
-        _own(call, String("sakoe_chiba_radius"), keys, values)
-        _own(call, String("itakura_max_slope"), keys, values)
-    return s.call_with(name, [String("dataset1"), String("dataset2")], [x, c], keys, values, dims)
-
-
-def _own(call: RuleCall, key: String, mut keys: List[String], mut values: List[SchemaValue]):
-    """The node's own value of `key`, where it named one."""
-    var k = call.at(key)
-    if k >= 0:
-        keys.append(key.copy())
-        values.append(call.values[k].copy())
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(call.whole("num_kernels", 6250)), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(seed), String("")))
+    _own(call, String("max_dilations_per_kernel"), keys, values)
+    var dims = call.out_shape.dims()
+    var called = s.call_with(String("tsml.mini_rocket_fit"), [String("X")], [x], keys, values, dims)
+    var made = s.part(called, 1, dims)
+    var answer = s.answer
+    stated_checked_by_size(s, made, answer)
+    return made
 
 
 # ---------------------------------------------------------------- the family
@@ -389,7 +411,7 @@ struct TsmlRules(RuleFamily):
             return _ENVELOPE
         if name == "tsml.euclidean_barycenter":
             return _MEAN
-        if name == "tsml.dtw_barycenter_averaging":
+        if name == "tsml.dtw_barycenter_averaging" or name == "tsml.softdtw_barycenter":
             return _AVERAGE
         if name == "tsml.time_series_scaler_mean_variance" or name == "tsml.time_series_scaler_min_max":
             return _SCALE
@@ -413,9 +435,20 @@ struct TsmlRules(RuleFamily):
             return _MOTIFS
         if name == "tsml.discords":
             return _DISCORDS
-        if name == "tsml.kneighbors_time_series_fit":
-            return _KEPT
+        if name == "tsml.multi_rocket_transform":
+            return _MEANS
+        if name == "tsml.mini_rocket_fit" or name == "tsml.multi_rocket_fit":
+            return _BIASES
+        if name == "tsml.learning_shapelets_fit":
+            return _LEARNT
+        if (name == "tsml.time_series_kmeans_fit" or name == "tsml.kneighbors_time_series_fit"
+                or name == "tsml.kneighbors_time_series_predict_proba"):
+            return _FITTED
         return -1
+
+    @staticmethod
+    def extent_kind(rule: Int) -> Int:
+        return FN_EXTENT_DET if rule == _LEARNT else FN_EXTENT_NONE  # (the extents of what was learnt, of the call's own record)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
@@ -428,15 +461,22 @@ struct TsmlRules(RuleFamily):
         if name == "tsml.dtw_path" or name == "tsml.soft_dtw_alignment":
             return String(". Its rule serves the distance in both series; a path is a list of places, and the expected alignment is itself "
                           + "the gradient of soft_dtw in the costs")
-        if name == "tsml.softdtw_barycenter":
-            return String(". The barycenter moves with its series through its own iteration, which has no rule here: differentiate "
-                          + "cdist_soft_dtw, whose sum it makes least, or dtw_barycenter_averaging")
-        if name == "tsml.dtw_barycenter_averaging":
-            return String(". Its rule serves X, the weights held")
         if name == "tsml.lb_envelope":
             return String(". Its rule serves a radius of at most 64")
-        if name == "tsml.mini_rocket_transform" or name == "tsml.multi_rocket_transform":
-            return String(". Its features are taken over the places above a bias and have no rule: rocket_transform's greatest sums move with X")
+        if name == "tsml.mini_rocket_transform":
+            return String(". A share of places above a bias does not move between two jumps: multi_rocket_transform's means and "
+                          + "rocket_transform's greatest sums move with X")
+        if name == "tsml.multi_rocket_transform":
+            return String(". Its rule serves X and the biases, through the means of what is above them")
+        if name == "tsml.mini_rocket_fit" or name == "tsml.multi_rocket_fit":
+            return String(". Its rule serves the biases in X; the kernels and the dilations are fixed by the series' length")
+        if name == "tsml.time_series_kmeans_fit":
+            return String(". Its rule serves cluster_centers_ and inertia_ in X, of a fit that has settled; labels and rounds are counts")
+        if name == "tsml.kneighbors_time_series_predict_proba":
+            return String(". Its rule serves weights='distance', in both sets; equal votes do not move between two jumps")
+        if name == "tsml.learning_shapelets_fit":
+            return String(". Its rule serves the shapelets, the weights, the intercept and the loss in X, of a fit that has settled at a least "
+                          + "point, with at most 64 learnt numbers")
         if name == "tsml.rocket_transform":
             return String(". Its rule serves X, of a drawn set of kernels; the shares of positive sums do not move between two jumps")
         if name.endswith("_vjp"):
@@ -451,8 +491,12 @@ struct TsmlRules(RuleFamily):
         var none = List[String]()
         if call.name == "tsml.dtw_barycenter_averaging":
             none.append(String("init_barycenter"))
+        elif call.name == "tsml.softdtw_barycenter":
+            none.append(String("init"))
         elif call.name == "tsml.motifs":
             none.append(String("P"))  # (it says which windows are taken)
+        else:
+            fits_constants(call.name, none)
         return none^
 
     @staticmethod
@@ -464,6 +508,10 @@ struct TsmlRules(RuleFamily):
         if (rule == _PROFILE or rule == _NEAREST or rule == _MOTIFS or rule == _DISCORDS) and call.output == 0:  # (the places)
             outputs.append(STATED_WHOLE + 1)
             dims.append(call.out_shape.dims())
+        elif rule == _LEARNT:
+            learnt_outputs(call, outputs, dims)
+        elif rule == _FITTED:
+            fits_outputs(call, outputs, dims)
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
@@ -481,10 +529,23 @@ struct TsmlRules(RuleFamily):
             return True
         if rule == _AVERAGE:
             var names: List[String] = [String("X"), String("weights")]
-            if call.output != 0 or r.wants(call.array("weights")):
+            if call.output != 0:
                 return False
-            return _by_call(call, r, String("tsml.dtw_barycenter_vjp"), names, names, 1, _band_members(call), call.out_shape.dims(), False,
+            if call.name == "tsml.softdtw_barycenter":
+                return _by_call(call, r, String("tsml.softdtw_barycenter_vjp"), names, names, 2, _real_member(call, String("gamma")),
+                                call.out_shape.dims(), False, String("barycenter"))
+            # (a weight moves the barycenter off a tie of two alignments to one side or the other: refused there)
+            var settings = _band_members(call)
+            if r.wants(call.array("weights")):
+                settings += ", \"refuse_ties\": true"
+            return _by_call(call, r, String("tsml.dtw_barycenter_vjp"), names, names, 2, settings, call.out_shape.dims(), False,
                             String("barycenter"))
+        if rule == _BIASES and call.name == "tsml.mini_rocket_fit":
+            return _biases(call, r)
+        if rule == _MEANS:
+            var names: List[String] = [String("X"), String("biases_"), String("biases_diff_"), String("parameters_"), String("parameters_diff_")]
+            var normalise = String(", \"normalise\": ") + ("true" if call.truth("normalise", False) else "false")
+            return _by_call(call, r, String("tsml.multi_rocket_vjp"), names, names, 3, normalise, call.out_shape.dims(), False, String(""))
         if rule == _ROCKET:
             var names: List[String] = [String("X"), String("parameters_"), String("channels_"), String("biases_"), String("weights_")]
             for k in range(1, 5):  # small-loop(the fit's arrays)
@@ -515,6 +576,12 @@ struct TsmlRules(RuleFamily):
             return _learned(call, s)
         if rule == _CENTERS:  # TimeSeriesKMeans' transform is the matrix of distances of its metric
             return _to_sets(call, s, String("cluster_centers_"), String("euclidean"))
+        if rule == _BIASES:
+            return _two_fits(call, s)
+        if rule == _LEARNT:
+            return learnt_state(call, s)
+        if rule == _FITTED:
+            return fits_state(call, s)
         if call.output != 0:
             return -1
         if rule == _NEAREST:
@@ -524,11 +591,14 @@ struct TsmlRules(RuleFamily):
             return _repeated(call, s)
         if rule == _DISCORDS:
             return _at_places(call, s)
-        if rule == _KEPT:  # (X itself, as a set)
-            return _as_sets(s, s.arg(String("X")))
         return -1
 
 
 def rule_rows_tsml(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the time series functions' rules to one question of the rule door (module note)."""
+    if operation == RULE_OP_EXTENT:
+        if ask.rule != _LEARNT:
+            return False
+        made.number = learnt_extent(ask)
+        return True
     return rule_rows_of[TsmlRules](operation, ask, made)

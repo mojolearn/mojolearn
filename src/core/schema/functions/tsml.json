@@ -1,6 +1,6 @@
 {
   "module": "tsml",
-  "declares": {"repeatable": ["tsml_new", "dtw", "dtw_path", "cdist_dtw", "lb_envelope", "lb_keogh", "lb_keogh_vjp", "soft_dtw", "soft_dtw_alignment", "cdist_soft_dtw", "cdist_soft_dtw_normalized", "gak", "cdist_gak", "cdist_vjp", "euclidean_barycenter", "dtw_barycenter_averaging", "softdtw_barycenter", "dtw_barycenter_vjp", "time_series_kmeans_predict", "time_series_kmeans_transform", "kneighbors_time_series_fit", "kneighbors_time_series_predict", "kneighbors_time_series_predict_proba", "kneighbors_time_series_kneighbors", "time_series_scaler_mean_variance", "time_series_scaler_min_max", "time_series_resampler", "rocket_transform", "rocket_vjp", "mini_rocket_transform", "multi_rocket_transform", "shapelet_transform", "shapelet_vjp", "learning_shapelets_predict", "learning_shapelets_predict_proba", "stump", "mass", "motifs", "discords"]},
+  "declares": {"repeatable": ["tsml_new", "dtw", "dtw_path", "cdist_dtw", "lb_envelope", "lb_keogh", "lb_keogh_vjp", "soft_dtw", "soft_dtw_alignment", "cdist_soft_dtw", "cdist_soft_dtw_normalized", "gak", "cdist_gak", "cdist_vjp", "euclidean_barycenter", "dtw_barycenter_averaging", "softdtw_barycenter", "dtw_barycenter_vjp", "time_series_kmeans_predict", "time_series_kmeans_transform", "kneighbors_time_series_fit", "kneighbors_time_series_predict", "kneighbors_time_series_predict_proba", "kneighbors_time_series_kneighbors", "time_series_scaler_mean_variance", "time_series_scaler_min_max", "time_series_resampler", "rocket_transform", "rocket_vjp", "mini_rocket_transform", "multi_rocket_transform", "multi_rocket_vjp", "softdtw_barycenter_vjp", "shapelet_transform", "shapelet_vjp", "learning_shapelets_predict", "learning_shapelets_predict_proba", "stump", "mass", "motifs", "discords"]},
   "source": "lane w1361 (2026-12-31; briefs-20261228pm/w1361.md): machine learning on time series. Names, parameters and their order are tslearn's for the distances, barycenters, clustering, neighbours, scalings and shapelets, sktime's for the convolution kernels and stumpy's for the matrix profile, written from their public interfaces. Searched before adding (~/mojolearn-evidence/w1361/exists.md): no public name aligned two series, made a barycenter of them, convolved them with drawn kernels or compared a series' windows; the ridge classifier, the support vector machine on a given kernel and a model's training are the library's own, composed with these.",
   "note": "tsml/request.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on; the ints from 120 on are the settings, and float k stands at word 150 + k in a param's words. Sums are binary64, the convolution kernels' float32 with one rounding a term; every answer is float32 or int32.",
   "shared": {
@@ -238,7 +238,7 @@
     },
     {
       "name": "dtw_barycenter_averaging",
-      "doc": "The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].",
+      "doc": "The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights; in the weights it is refused where a series has two best alignments with the barycenter, between which the barycenter jumps. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].",
       "signature": ["X", "barycenter_size", "init_barycenter", "max_iter", "tol", "weights", "metric_params", "verbose", "*", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 121, "value": 0}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "init_barycenter", "optional": true, "doc": "The barycenter to begin from, (times,) or (times, d)."}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,), not negative. None: equal ones."}],
@@ -247,7 +247,7 @@
     },
     {
       "name": "softdtw_barycenter",
-      "doc": "The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].",
+      "doc": "The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].",
       "signature": ["X", "gamma", "weights", "method", "tol", "max_iter", "init", "*", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 121, "value": 1}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,), not negative. None: equal ones."}, {"like": "fourth", "name": "init", "optional": true, "doc": "The barycenter to begin from, (times,) or (times, d); its length is the answer's."}],
@@ -256,16 +256,27 @@
     },
     {
       "name": "dtw_barycenter_vjp",
-      "doc": "The gradient of dtw_barycenter_averaging carried back to the series: what X gets where the barycenter gets grad. Between two jumps the best alignments stand still, and a time of the barycenter is the mean of the numbers aligned with it, so each of these gets its share. Returns grad1, of X's shape, float32. Example: for X = [[1., 2.], [3., 6.]], their barycenter [[2.], [4.]] and grad = [[1.], [0.]], it is [[0.5, 0], [0.5, 0]].",
-      "signature": ["X", "barycenter", "grad", "weights", "*", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
+      "doc": "The gradient of dtw_barycenter_averaging carried back: what X and the weights get where the barycenter gets grad. Between two jumps the best alignments stand still, and a time of the barycenter is the mean of the numbers aligned with it, so each of these gets its share, and a weight gets the aligned numbers' distance from the barycenter over the whole weight. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].",
+      "signature": ["X", "barycenter", "grad", "weights", "*", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "refuse_ties", "device"],
       "entry": {"operation": 6}, "fixed": [{"int": 121, "value": 0}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "barycenter", "doc": "The barycenter, dtw_barycenter_averaging's answer, (times, d)."}, {"like": "second", "name": "grad", "doc": "The gradient in it, of its shape."}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,). None: equal ones."}],
-      "params": ["global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
-      "outputs": [{"name": "grad1", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X."}]
+      "params": ["global_constraint", "sakoe_chiba_radius", "itakura_max_slope", {"name": "refuse_ties", "type": "truthy", "default": false, "pack": {"int": 132}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a series with two best alignments with the barycenter is refused. False: the gradient is along the one whose steps move on in both series first."}, "device"],
+      "outputs": [
+        {"name": "grad1", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X."},
+        {"name": "grad2", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the weights, (n,)."}]
+    },
+    {
+      "name": "softdtw_barycenter_vjp",
+      "doc": "The gradient of softdtw_barycenter carried back: what X and the weights get where the barycenter gets grad. At the barycenter the gradient of the weighted sum of distances is 0, so by the implicit function theorem one linear system in the sum's second derivative gives both; it is solved by conjugate gradients over products with that derivative. A barycenter that one more iteration still moves by a thousandth of its greatest number is refused: make it with a smaller tol and a larger max_iter. Returns grad1, of X's shape, and grad2, (n,), float32. Example: for X = [[1.], [5.]], the weights [3., 1.], their barycenter [[2.]] and grad = [[1.]], they are [[0.75], [0.25]] and [-0.25, 0.75].",
+      "signature": ["X", "barycenter", "grad", "weights", "*", "gamma", "device"],
+      "entry": {"operation": 6}, "fixed": [{"int": 121, "value": 1}],
+      "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "barycenter", "doc": "The barycenter, softdtw_barycenter's answer, (times, d)."}, {"like": "second", "name": "grad", "doc": "The gradient in it, of its shape."}, {"like": "third", "name": "weights", "optional": true, "doc": "The series' weights, (n,). None: equal ones."}],
+      "params": ["gamma", "device"],
+      "outputs": {"like": "dtw_barycenter_vjp"}
     },
     {
       "name": "time_series_kmeans_fit",
-      "doc": "k-means clustering of time series, what TimeSeriesKMeans(...).fit(X) finds: series go to their nearest center, centers to the barycenter of their series under the metric, until the inertia changes by less than tol. Returns cluster_centers_ (n_clusters, times, d), labels_ (n,), inertia_, the mean squared distance to the centers ('softdtw': the mean distance), and n_iter_. The draws are the same on the CPU and on every GPU. A cluster that loses its series keeps its center. Example: of [[0., 0.], [0., 1.], [9., 9.], [9., 8.]] and two clusters the centers are the means of the first two and of the last two.",
+      "doc": "k-means clustering of time series, what TimeSeriesKMeans(...).fit(X) finds: series go to their nearest center, centers to the barycenter of their series under the metric, until the inertia changes by less than tol. Returns cluster_centers_ (n_clusters, times, d), labels_ (n,), inertia_, the mean squared distance to the centers ('softdtw': the mean distance), and n_iter_. The draws are the same on the CPU and on every GPU. A cluster that loses its series keeps its center. In a recording mojolearn.ops Session cluster_centers_ and inertia_ carry gradients in X, of a fit that has settled and whose clusters all have series. Example: of [[0., 0.], [0., 1.], [9., 9.], [9., 8.]] and two clusters the centers are the means of the first two and of the last two.",
       "signature": ["X", "init_centers", "*", "n_clusters", "max_iter", "tol", "n_init", "metric", "max_iter_barycenter", "metric_params", "n_jobs", "dtw_inertia", "verbose", "random_state", "init", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 7},
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "init_centers", "optional": true, "doc": "Centers to begin from, (n_clusters, times, d); init and n_init are not read then."}],
@@ -318,7 +329,7 @@
     },
     {
       "name": "kneighbors_time_series_predict_proba",
-      "doc": "Each class' share of the votes of the nearest fitted series, what KNeighborsTimeSeriesClassifier's predict_proba(X) answers, (n, classes), float32. Example: of three neighbours with the labels 3, 7 and 7 the shares are [0.3333, 0.6667].",
+      "doc": "Each class' share of the votes of the nearest fitted series, what KNeighborsTimeSeriesClassifier's predict_proba(X) answers, (n, classes), float32. In a recording mojolearn.ops Session it carries gradients in both sets with weights='distance'. Example: of three neighbours with the labels 3, 7 and 7 the shares are [0.3333, 0.6667].",
       "signature": ["X", "X_fit_", "y_fit_", "classes_", "*", "n_neighbors", "weights", "metric", "metric_params", "n_jobs", "verbose", "gamma", "global_constraint", "sakoe_chiba_radius", "itakura_max_slope", "device"],
       "entry": {"operation": 10}, "fixed": [{"int": 120, "value": 1}],
       "arrays": [{"like": "set", "name": "X"}, {"like": "fourth", "name": "X_fit_", "doc": "The fitted series."}, {"like": "labels", "name": "y_fit_", "doc": "Their labels' places in classes_."}, "classes_"],
@@ -394,11 +405,11 @@
       "entry": {"operation": 14}, "fixed": [{"int": 120, "value": 1}],
       "arrays": [{"like": "panel", "name": "X"}, {"like": "wholes", "name": "parameters_", "doc": "The kernels' lengths, dilations, paddings and numbers of channels, (4, num_kernels)."}, "channels_", {"like": "biases", "name": "biases_"}, {"like": "weights_of_fit", "name": "weights_"}, {"like": "third", "name": "grad", "doc": "The gradient in the features, (n, 2 num_kernels)."}],
       "params": ["normalise", "device"],
-      "outputs": {"like": "dtw_barycenter_vjp"}
+      "outputs": [{"name": "grad1", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X."}]
     },
     {
       "name": "mini_rocket_fit",
-      "doc": "The fixed kernels, dilations and biases of MiniROCKET (Dempster, Schmidt and Webb 2021), what MiniRocket(...).fit(X) finds: 84 kernels of nine weights -1 and 2, used at dilations up to the series' length, each feature with a bias that is a quantile of the kernel's sums over one series of X drawn for it. num_kernels is rounded down to a multiple of 84. Returns parameters_ (3, features), each feature's dilation, whether it leaves out the sums that reach past the series' ends, and its kernel, and biases_. Example: mini_rocket_fit(X, num_kernels=84) has 84 features.",
+      "doc": "The fixed kernels, dilations and biases of MiniROCKET (Dempster, Schmidt and Webb 2021), what MiniRocket(...).fit(X) finds: 84 kernels of nine weights -1 and 2, used at dilations up to the series' length, each feature with a bias that is a quantile of the kernel's sums over one series of X drawn for it. num_kernels is rounded down to a multiple of 84. Returns parameters_ (3, features), each feature's dilation, whether it leaves out the sums that reach past the series' ends, and its kernel, and biases_. In a recording mojolearn.ops Session biases_ carries gradients in X. Example: mini_rocket_fit(X, num_kernels=84) has 84 features.",
       "signature": ["X", "num_kernels", "max_dilations_per_kernel", "n_jobs", "random_state", "*", "device"],
       "entry": {"operation": 15}, "fixed": [{"int": 120, "value": 0}],
       "arrays": [{"like": "panel", "name": "X", "doc": "The series, (n, times) or (n, 1, times), of at least 9 times."}],
@@ -406,6 +417,15 @@
       "outputs": [
         {"name": "parameters_", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "(3, features): the dilations, 1 where the ends are left out, the kernels."},
         {"name": "biases_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "(features,)."}]
+    },
+    {
+      "name": "mini_rocket_fit_vjp",
+      "doc": "The gradient of mini_rocket_fit's biases_ carried back to the series: what X gets where the biases of a fit with the same settings get grad. A bias is a quantile of its kernel's sums over the series drawn for it, a point between two of them, and moves with the numbers under both by the weights; which two stands still between two jumps. Returns grad1, of X's shape, float32. Example: mini_rocket_fit_vjp(X, grad, num_kernels=84) takes a grad of 84 numbers.",
+      "signature": ["X", "grad", "num_kernels", "max_dilations_per_kernel", "random_state", "*", "device"],
+      "entry": {"operation": 15}, "fixed": [{"int": 120, "value": 2}],
+      "arrays": [{"like": "panel", "name": "X", "doc": "The series of the fit, (n, times) or (n, 1, times), of at least 9 times."}, {"like": "third", "name": "grad", "doc": "The gradient in biases_, (features,)."}],
+      "params": [{"like": "num_kernels", "min": {"value": 84, "inclusive": true, "text": "ValueError: mojolearn.tsml: num_kernels must be at least 84"}, "doc": "The fit's number of features, rounded down to a multiple of 84."}, "max_dilations_per_kernel", "random_state", "device"],
+      "outputs": {"like": "rocket_vjp"}
     },
     {
       "name": "mini_rocket_transform",
@@ -418,7 +438,7 @@
     },
     {
       "name": "multi_rocket_fit",
-      "doc": "The kernels, dilations and biases of MultiROCKET (Tan, Dempster, Bergmeir and Webb 2022), what MultiRocket(...).fit(X) finds: mini_rocket_fit's of the series, parameters_ and biases_, and of their first differences, parameters_diff_ and biases_diff_. Example: multi_rocket_fit(X, num_kernels=84) has 84 features of each.",
+      "doc": "The kernels, dilations and biases of MultiROCKET (Tan, Dempster, Bergmeir and Webb 2022), what MultiRocket(...).fit(X) finds: mini_rocket_fit's of the series, parameters_ and biases_, and of their first differences, parameters_diff_ and biases_diff_. In a recording mojolearn.ops Session both biases carry gradients in X. Example: multi_rocket_fit(X, num_kernels=84) has 84 features of each.",
       "signature": ["X", "num_kernels", "max_dilations_per_kernel", "n_features_per_kernel", "normalise", "n_jobs", "random_state", "*", "device"],
       "entry": {"operation": 15}, "fixed": [{"int": 120, "value": 1}],
       "arrays": [{"like": "panel", "name": "X", "doc": "The series, (n, times) or (n, 1, times), of at least 10 times."}],
@@ -431,12 +451,24 @@
     },
     {
       "name": "multi_rocket_transform",
-      "doc": "The features of MultiROCKET, what MultiRocket's transform(X) answers, (n, 8 features), float32: of the series and then of its first differences, for every kernel and bias the share of the sums above the bias, then the longest stretch of them, then the mean of how far they are above it, then the mean of their places (-1 where there is none). Example: multi_rocket_transform of a fit with 84 features of each is (n, 672).",
+      "doc": "The features of MultiROCKET, what MultiRocket's transform(X) answers, (n, 8 features), float32: of the series and then of its first differences, for every kernel and bias the share of the sums above the bias, then the longest stretch of them, then the mean of how far they are above it, then the mean of their places (-1 where there is none). In a recording mojolearn.ops Session it carries gradients in X and the biases, through the means of how far the sums are above them. Example: multi_rocket_transform of a fit with 84 features of each is (n, 672).",
       "signature": ["X", "parameters_", "biases_", "parameters_diff_", "biases_diff_", "*", "normalise", "device"],
       "entry": {"operation": 16}, "fixed": [{"int": 120, "value": 1}],
       "arrays": [{"like": "panel", "name": "X", "doc": "The series, (n, times) or (n, 1, times)."}, {"like": "wholes", "name": "parameters_", "doc": "The fitted features of the series, (3, features)."}, {"like": "biases", "name": "biases_"}, {"like": "wholes_of_differences", "name": "parameters_diff_"}, {"like": "biases_of_differences", "name": "biases_diff_"}],
       "params": [{"like": "normalise", "default": false}, "device"],
       "outputs": {"like": "rocket_transform"}
+    },
+    {
+      "name": "multi_rocket_vjp",
+      "doc": "The gradient of multi_rocket_transform carried back: what X and the biases get where the features get grad. The mean of how far the sums are above their bias moves with the numbers under those sums by the weights, and against the bias; the other three features are counts and do not move. Returns grad1, of X's shape, and grad2 and grad3, of biases_ and biases_diff_, float32. Example: the third feature of a bias, with grad 1, gives the bias -1.",
+      "signature": ["X", "parameters_", "biases_", "parameters_diff_", "biases_diff_", "grad", "*", "normalise", "device"],
+      "entry": {"operation": 16}, "fixed": [{"int": 120, "value": 2}],
+      "arrays": [{"like": "panel", "name": "X", "doc": "The series, (n, times) or (n, 1, times)."}, {"like": "wholes", "name": "parameters_", "doc": "The fitted features of the series, (3, features)."}, {"like": "biases", "name": "biases_"}, {"like": "wholes_of_differences", "name": "parameters_diff_"}, {"like": "biases_of_differences", "name": "biases_diff_"}, {"like": "third", "name": "grad", "doc": "The gradient in the features, (n, 8 features)."}],
+      "params": [{"like": "normalise", "default": false}, "device"],
+      "outputs": [
+        {"name": "grad1", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X."},
+        {"name": "grad2", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in biases_."},
+        {"name": "grad3", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in biases_diff_."}]
     },
     {
       "name": "shapelet_transform",
@@ -460,10 +492,10 @@
     },
     {
       "name": "learning_shapelets_fit",
-      "doc": "Shapelets learned with a classifier on their distances (Grabocka et al. 2014), what LearningShapelets(...).fit(X, y) finds: shapelets that begin as windows drawn from the series, and the weights of a softmax over shapelet_transform's distances, moved together down the gradient of the mean cross-entropy. Returns shapelets_ (k, length, d), shorter ones padded with NaN, coef_ (k, classes), intercept_ (classes,), classes_ and loss_, the mean cross-entropy over the last pass. Differences from tslearn: the shapelets begin at windows, not at their cluster centers; two classes have a column each. Example: learning_shapelets_fit(X, y, [[3, 2]], max_iter=100) learns two shapelets of 3 times.",
-      "signature": ["X", "y", "n_shapelets_per_size", "*", "max_iter", "batch_size", "verbose", "optimizer", "weight_regularizer", "shapelet_length", "total_lengths", "max_size", "scale", "random_state", "learning_rate", "device"],
+      "doc": "Shapelets learned with a classifier on their distances (Grabocka et al. 2014), what LearningShapelets(...).fit(X, y) finds: shapelets that begin as windows drawn from the series, and the weights of a softmax over shapelet_transform's distances, moved together down the gradient of the mean cross-entropy. Returns shapelets_ (k, length, d), shorter ones padded with NaN, coef_ (k, classes), intercept_ (classes,), classes_ and loss_, the mean cross-entropy over the last pass. In a recording mojolearn.ops Session shapelets_, coef_, intercept_ and loss_ carry gradients in X, of a fit that has settled at a least point of the loss and learnt at most 64 numbers. Differences from tslearn: the shapelets begin at windows, not at their cluster centers, and the weights at 0; two classes have a column each. Example: learning_shapelets_fit(X, y, [[3, 2]], max_iter=100) learns two shapelets of 3 times.",
+      "signature": ["X", "y", "n_shapelets_per_size", "init_shapelets", "*", "max_iter", "batch_size", "verbose", "optimizer", "weight_regularizer", "shapelet_length", "total_lengths", "max_size", "scale", "random_state", "learning_rate", "device"],
       "entry": {"operation": 18},
-      "arrays": [{"like": "set", "name": "X"}, {"like": "labels", "name": "y"}, {"role": "data", "name": "n_shapelets_per_size", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "doc": "Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least."}],
+      "arrays": [{"like": "set", "name": "X"}, {"like": "labels", "name": "y"}, {"role": "data", "name": "n_shapelets_per_size", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "doc": "Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least."}, {"like": "fourth", "name": "init_shapelets", "optional": true, "doc": "Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then."}],
       "params": [{"like": "max_iter", "default": 10000, "doc": "The passes over the series."}, "batch_size", "verbose", "optimizer", "weight_regularizer", "shapelet_length", "total_lengths", "max_size", "scale", "random_state", "learning_rate", "device"],
       "outputs": [
         {"name": "shapelets_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The shapelets, (k, length, d)."},
@@ -593,7 +625,7 @@
       "fit": "tsml_new", "keeps": ["shapelets_", "coef_", "intercept_", "classes_", "loss_"],
       "doc": "Shapelets learned together with a softmax classifier on their distances, tslearn's LearningShapelets: fit(X, y, n_shapelets_per_size), then predict(X) and predict_proba(X); shapelet_transform(X, shapelets_) answers the distances and where the shapelets stand. learning_shapelets_fit says what a fit does and where it differs. Example: LearningShapelets(max_iter=200).fit(X, y, [[5, 2]]).predict(X).",
       "methods": [
-        {"name": "fit", "function": "learning_shapelets_fit", "signature": ["X", "y", "n_shapelets_per_size"], "answers": "LearningShapelets", "in_place": true, "returns": "self"},
+        {"name": "fit", "function": "learning_shapelets_fit", "signature": ["X", "y", "n_shapelets_per_size", "init_shapelets"], "answers": "LearningShapelets", "in_place": true, "returns": "self"},
         {"name": "predict", "function": "learning_shapelets_predict", "signature": ["X"]},
         {"name": "predict_proba", "function": "learning_shapelets_predict_proba", "signature": ["X"]}]
     }

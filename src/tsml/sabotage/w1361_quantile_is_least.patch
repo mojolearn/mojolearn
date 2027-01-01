@@ -1,7 +1,7 @@
 --- a/tsml/rocket_cells.mojo
 +++ b/tsml/rocket_cells.mojo
-@@ -266,3 +266,3 @@
-     elif KIND == TK_MR_BIAS:  # feature t: its list int a0 + t; the order by list at a1, by value at a2, the sums at a3, a4 a list; to a5
--        var turn = dmul(dfrom_int(t + 1), _GOLDEN)
-+        var turn = dfrom_int(t + 1)  # SABOTAGE w1361-quantile-is-least
-         var place = dmul(dsub(turn, dfloor(turn)), dfrom_int(q.a4 - 1))
+@@ -145,3 +145,3 @@
+     last."""
+-    var turn = dmul(dfrom_int(f + 1), _GOLDEN)
++    var turn = dfrom_int(f + 1)  # SABOTAGE w1361-quantile-is-least
+     return dmul(dsub(turn, dfloor(turn)), dfrom_int(times - 1))

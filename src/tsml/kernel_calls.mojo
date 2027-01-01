@@ -13,14 +13,17 @@ CARE: once per call; a fit's loop has one description and no upload, and waits n
 from core.d64_words import dadd, ddiv, dexp, dfloor, dfrom_int, dlog, dmul, dto_int, dw
 from core.fn_entry_kit import fn_lent
 from formats.list_words import OK_PRODUCT, OK_WITH, OW_AXPY
+from randstreams.stream import rs_integer_at, rs_stream
 from tsml.metric_calls import _fitted, classes_of, named
 from tsml.request import (
     Answers, Request, TA_BIAS, TA_BIAS2, TA_CHANNELS, TA_CLASSES, TA_GRAD, TA_INTS, TA_INTS2, TA_START, TA_WEIGHTS, TA_X, TF_FIRST,
     TF_RATE, TF_RIDGE, TF_SECOND, TP_BATCH, TP_COUNT, TP_FORM, TP_LIMIT, TP_MOST, TP_NORMALIZED, TP_SEED, TP_SIZE, as_wide, looked,
     series_set,
 )
+from tsml.rocket_cells import twos_of
 from tsml.run import SeriesSet, TsRun
 from tsml.words import (
+    FQ_BY_LIST, FQ_BY_VALUE, FQ_GRAD, FQ_LIST, FQ_LISTS, FQ_T, FQ_WORDS, TK_MR_DIFF_BACK, TK_MR_FIT_SEND, TK_MR_SEND, TK_MR_TALLY,
     HQ_D, HQ_K, HQ_L, HQ_LS, HQ_LX, HQ_S, HQ_T, HQ_WHERE, HQ_WORDS, HQ_X, MQ_AT, MQ_BIAS, MQ_DIL, MQ_F, MQ_FORM, MQ_KERNEL, MQ_OUT,
     MQ_ROW, MQ_T, MQ_WORDS, MQ_X, MR_KERNELS, MR_LENGTH, RK_LONGEST, RQ_BIAS, RQ_C, RQ_CHANNEL, RQ_COUNT, RQ_DILATION, RQ_K, RQ_LENGTH,
     RQ_OUT, RQ_PADDING, RQ_T, RQ_WEIGHT, RQ_WIDE, RQ_WORDS, RQ_X, SH_RUN, TF_SHORT, TK_MR_APPLY, TK_MR_BIAS, TK_MR_CONV, TK_MR_DIFF,
@@ -72,6 +75,14 @@ def _scaled(mut r: TsRun, x: _Panel) raises -> _Panel:
     var to = r.m.take_ints(x.n * x.each())
     r.step[TK_RK_SCALE](x.n * x.channels, 12 * x.n * x.each(), x.at, x.times, to)
     return _Panel(to, x.n, x.channels, x.times)
+
+
+def _scaled_back(mut r: TsRun, given: _Panel, back: Int) raises -> Int:
+    """What the series `given` get of the gradient at word `back` in their scaled ones: its word."""
+    var numbers = given.n * given.each()
+    var own = r.m.take_words(numbers)
+    r.step[TK_RK_SCALE_BACK](given.n * given.channels, 20 * numbers, given.at, given.times, back, own)
+    return own
 
 
 def _float_bits(mut r: TsRun, q: Request, k: Int, count: Int, name: String) raises -> Int:
@@ -170,12 +181,7 @@ def rocket_transform(q: Request) raises -> Int:
             r.step[TK_RK_APPLY](count, count * work, s, first)
         answers.put_bits(r, String("features"), [x.n, 2 * kernels], d[RQ_OUT])
         return answers.mint(r)
-    var g = q.array(TA_GRAD)
-    if g.count() != 2 * items:
-        raise q.refused("grad holds a number for each of the " + String(2 * items) + " features")
-    var gradient = r.array(g)
-    r.check(gradient, 2 * items)
-    r.checked(String(q.who), String("grad"))
+    var gradient = _gradient(r, q, 2 * items)
     var places = r.m.take_ints(items)
     for first in range(0, items, most):  # driver-loop: over the launches' ranges
         var count = min(most, items - first)
@@ -184,9 +190,7 @@ def rocket_transform(q: Request) raises -> Int:
     var back = r.m.take_words(numbers)
     r.step[TK_RK_SEND](numbers, 4 * numbers * kernels, s, gradient, places, back)
     if scaled:
-        var own = r.m.take_words(numbers)
-        r.step[TK_RK_SCALE_BACK](x.n * x.channels, 20 * numbers, given.at, x.times, back, own)
-        back = own
+        back = _scaled_back(r, given, back)
     answers.put(r, String("grad1"), q.array(TA_X).dims, back)
     return answers.mint(r)
 
@@ -270,8 +274,8 @@ struct _Sorted(ImplicitlyCopyable, Movable):
         self.by_list = r.m.order(key, numbers)
 
 
-def _mini_fitted(mut r: TsRun, x: _Panel, features: Int, most: Int, seed: Int) raises -> _MiniFit:
-    var made = _Dilations(x.times, features, most)
+def _mini_table(made: _Dilations) -> List[Int]:
+    """The features' dilations, forms and kernels, and after them the list each is of (`_Sorted`)."""
     var total = made.each * MR_KERNELS
     var words = List[Int](length=4 * total, fill=0)
     var f = 0
@@ -283,7 +287,13 @@ def _mini_fitted(mut r: TsRun, x: _Panel, features: Int, most: Int, seed: Int) r
                 words[2 * total + f] = k
                 words[3 * total + f] = a * MR_KERNELS + k
                 f += 1
-    var table = r.table(words)
+    return words^
+
+
+def _mini_fitted(mut r: TsRun, x: _Panel, features: Int, most: Int, seed: Int) raises -> _MiniFit:
+    var made = _Dilations(x.times, features, most)
+    var total = made.each * MR_KERNELS
+    var table = r.table(_mini_table(made))
     var bias = r.m.take_ints(total)
     var held = r.mark()
     var own = _Sorted(r, x, made.dilation, seed)
@@ -327,6 +337,48 @@ def mini_fit(q: Request) raises -> Int:
     return answers.mint(r)
 
 
+def mini_fit_back(q: Request) raises -> Int:
+    """mini_rocket_fit_vjp: what the series get of a gradient in the biases of a fit with these settings. A bias lies between two sums of its
+    kernel over the series drawn for it and moves with the numbers under both; which two stands still between two ties."""
+    var r = TsRun(1 << 15, 1 << 15)
+    var x = _panel(r, q)
+    _long_enough(q, x, MR_LENGTH)
+    var made = _Dilations(x.times, q.at_least(TP_COUNT, String("num_kernels"), MR_KERNELS),
+                          q.at_least(TP_LIMIT, String("max_dilations_per_kernel"), 1))
+    var total = made.each * MR_KERNELS
+    var given = _gradient(r, q, total)
+    var words = _mini_table(made)
+    var own = _Sorted(r, x, made.dilation, q.whole(TP_SEED))
+    var d = List[Int](length=FQ_WORDS, fill=0)
+    d[FQ_T] = x.times
+    d[FQ_LIST] = r.table(words) + 3 * total
+    d[FQ_LISTS] = own.lists
+    d[FQ_BY_LIST] = own.by_list
+    d[FQ_BY_VALUE] = own.by_value
+    d[FQ_GRAD] = given
+    var s = r.table(d)
+    var numbers = x.n * x.times
+    var back = r.filled(numbers, 0.0)
+    var most = _ranged(total, 20 * numbers)
+    for first in range(0, total, most):  # driver-loop: over the launches' ranges
+        var count = min(most, total - first)
+        r.step[TK_MR_FIT_SEND](numbers, 20 * numbers * count, s, first, count, back)
+    var answers = Answers(r.lent)
+    answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+    return answers.mint(r)
+
+
+def _gradient(mut r: TsRun, q: Request, count: Int) raises -> Int:
+    """The array grad, of `count` numbers."""
+    var g = q.array(TA_GRAD)
+    if not g.given() or g.count() != count:
+        raise q.refused("grad holds a number for each of the " + String(count) + " answers, got " + String(g.count()))
+    var given = r.array(g)
+    r.check(given, count)
+    r.checked(String(q.who), String("grad"))
+    return given
+
+
 def _mini_of(mut r: TsRun, q: Request, ints: Int, bias: Int) raises -> _MiniFit:
     _fitted(q, ints)
     var p = q.array(ints)
@@ -336,7 +388,8 @@ def _mini_of(mut r: TsRun, q: Request, ints: Int, bias: Int) raises -> _MiniFit:
     return _MiniFit(table, _float_bits(r, q, bias, p.dims[1], String("the biases")), p.dims[1])
 
 
-def _mini_applied[MULTI: Bool](mut r: TsRun, x: _Panel, fit: _MiniFit, to: Int, row: Int, at: Int) raises:
+def _mini_described(mut r: TsRun, x: _Panel, fit: _MiniFit, to: Int, row: Int, at: Int) raises -> Int:
+    """The fitted features over the series x: their description."""
     var d = List[Int](length=MQ_WORDS, fill=0)
     d[MQ_X] = x.at
     d[MQ_T] = x.times
@@ -348,13 +401,66 @@ def _mini_applied[MULTI: Bool](mut r: TsRun, x: _Panel, fit: _MiniFit, to: Int, 
     d[MQ_F] = fit.features
     d[MQ_ROW] = row
     d[MQ_AT] = at
-    var s = r.table(d)
+    return r.table(d)
+
+
+def _mini_applied[MULTI: Bool](mut r: TsRun, x: _Panel, fit: _MiniFit, to: Int, row: Int, at: Int) raises:
+    var s = _mini_described(r, x, fit, to, row, at)
     var items = x.n * fit.features
     var work = 2 * MR_LENGTH * x.times
     var most = _ranged(items, work)
     for first in range(0, items, most):  # driver-loop: over the launches' ranges
         var count = min(most, items - first)
         r.step[TK_MR_APPLY, 1 if MULTI else 0](count, count * work, s, first)
+
+
+def _means_back(mut r: TsRun, x: _Panel, fit: _MiniFit, given: Int, row: Int, at: Int, to: Int) raises -> Int:
+    """Of the means of what is above the bias, the third of MultiRocket's features: their gradient (`given`, rows of `row` numbers, these
+    features' from `at` on) added to word `to` on for the series x, and what the biases get: its word."""
+    var s = _mini_described(r, x, fit, 0, row, at)
+    var items = x.n * fit.features
+    var tally = r.m.take_words(items)
+    var shares = r.m.take_words(items)
+    var work = 2 * MR_LENGTH * x.times
+    var most = _ranged(items, work)
+    for first in range(0, items, most):  # driver-loop: over the launches' ranges
+        var count = min(most, items - first)
+        r.step[TK_MR_TALLY](count, count * work, s, first, given, tally, shares)
+    var numbers = x.n * x.times
+    most = _ranged(fit.features, 2 * MR_LENGTH * MR_LENGTH * numbers)
+    for first in range(0, fit.features, most):  # driver-loop: over the launches' ranges
+        var count = min(most, fit.features - first)
+        r.step[TK_MR_SEND](numbers, 2 * MR_LENGTH * MR_LENGTH * numbers * count, s, first, count, tally, to)
+    return r.folded(r.turned(shares, x.n, fit.features), x.n, fit.features)
+
+
+def multi_back(q: Request) raises -> Int:
+    """multi_rocket_vjp: what the series and the biases get of a gradient in MultiRocket's features. The mean of what is above a bias moves
+    with the numbers under the sums that are above it, and against the bias; the share, the longest stretch and the mean place are counts
+    and stand still between two jumps."""
+    var r = TsRun(1 << 15, 1 << 15)
+    var given = _panel(r, q)
+    _long_enough(q, given, MR_LENGTH + 1)
+    var scaled = q.whole(TP_NORMALIZED) != 0
+    var x = _scaled(r, given) if scaled else given
+    var fit = _mini_of(r, q, TA_INTS, TA_BIAS)
+    var other = _mini_of(r, q, TA_INTS2, TA_BIAS2)
+    var row = 4 * (fit.features + other.features)
+    var gradient = _gradient(r, q, x.n * row)
+    var apart = _differences(r, x)
+    var numbers = x.n * x.times
+    var back = r.filled(numbers, 0.0)
+    var own = _means_back(r, x, fit, gradient, row, 0, back)
+    var of_differences = r.filled(x.n * apart.times, 0.0)
+    var others = _means_back(r, apart, other, gradient, row, 4 * fit.features, of_differences)
+    r.step[TK_MR_DIFF_BACK](numbers, 2 * numbers, of_differences, x.times, back)
+    if scaled:
+        back = _scaled_back(r, given, back)
+    var answers = Answers(r.lent)
+    answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+    answers.put(r, String("grad2"), [fit.features], own)
+    answers.put(r, String("grad3"), [other.features], others)
+    return answers.mint(r)
 
 
 def mini_transform(q: Request) raises -> Int:
@@ -446,12 +552,7 @@ def shapelet_distances(q: Request) raises -> Int:
         answers.put(r, String("distances"), [x.count, k.count], apart)
         answers.put_whole(r, String("locations"), [x.count, k.count], shapes.where_)
         return answers.mint(r)
-    var g = q.array(TA_GRAD)
-    if g.count() != cells:
-        raise q.refused("grad holds a number for each of the " + String(cells) + " distances")
-    var given = r.array(g)
-    r.check(given, cells)
-    r.checked(String(q.who), String("grad"))
+    var given = _gradient(r, q, cells)
     var to_x = r.m.take_words(x.count * x.each())
     r.step[TK_SH_BACK_X](x.count * x.each(), 4 * x.count * x.each() * k.count, shapes.s, to_x, given)
     var to_k = shapes.shapelets_back(r, given, 0, x.count)
@@ -506,16 +607,26 @@ def shapelets_fit(q: Request) raises -> Int:
     var c = classes_of(r, q, x.count, codes, classes)
     if c < 2:
         raise q.refused("y holds at least two classes")
-    var sizes = _sizes(q, x, c)
-    var k = len(sizes)
-    var longest = 1
-    for j in range(k):  # small-loop(the shapelets)
-        longest = max(longest, sizes[j])
-    var lengths = r.table(sizes)
-    var shapelets = SeriesSet(r.m.take_words(k * longest * x.d), k, longest, x.d, lengths)
     var batch = min(q.at_least(TP_BATCH, String("batch_size"), 1), x.count)
+    var shapelets: SeriesSet
+    if q.array(TA_START).given():
+        if q.array(TA_INTS).given():
+            raise q.refused("n_shapelets_per_size and init_shapelets both say which shapelets there are: give one")
+        shapelets = series_set(r, q, TA_START, String("init_shapelets"))
+        as_wide(q, x, shapelets)
+        looked(r, q)
+    else:
+        var sizes = _sizes(q, x, c)
+        var longest = 1
+        for j in range(len(sizes)):  # small-loop(the shapelets)
+            longest = max(longest, sizes[j])
+        var lengths = r.table(sizes)
+        shapelets = SeriesSet(r.m.take_words(len(sizes) * longest * x.d), len(sizes), longest, x.d, lengths)
+    var k = shapelets.count
+    var longest = shapelets.times
     var shapes = _Shapes(r, x, shapelets, batch)
-    r.step[TK_SH_DRAW](k, 4 * k * shapelets.each(), shapes.s, x.count, q.whole(TP_SEED))
+    if not q.array(TA_START).given():
+        r.step[TK_SH_DRAW](k, 4 * k * shapelets.each(), shapes.s, x.count, q.whole(TP_SEED))
     var weights = r.filled((k + 1) * c, 0.0)  # (k, c), and after them the biases
     var apart = r.m.take_words(batch * k)
     var scores = r.m.take_words(batch * c)
@@ -530,7 +641,9 @@ def shapelets_fit(q: Request) raises -> Int:
     var shrink = r.number(-2.0 * rate * ridge)
     var epochs = q.at_least(TP_MOST, String("max_iter"), 1)
     var held = r.mark()
-    for _ in range(epochs):  # driver-loop: over the passes
+    for epoch in range(epochs):  # driver-loop: over the passes
+        if epoch == 1:  # (the first pass has compared every series: a short one is refused here and not after the last)
+            _short(r, q)
         for first in range(0, x.count, batch):  # driver-loop: over the batches
             var rows = min(batch, x.count - first)
             shapes.near(r, first, rows, apart)

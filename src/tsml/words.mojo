@@ -118,6 +118,14 @@ comptime MQ_F = 7           # the features of this representation, those of an a
 comptime MQ_ROW = 8
 comptime MQ_AT = 9
 comptime MQ_WORDS = 10
+#: of a MiniROCKET fit's gradient
+comptime FQ_T = 0
+comptime FQ_LIST = 1        # ints: a feature's list
+comptime FQ_LISTS = 2       # ints, three a list: its series, its kernel's 2s, its dilation
+comptime FQ_BY_LIST = 3     # ints: the order of the sums within their lists (kernel_calls.mojo `_Sorted`)
+comptime FQ_BY_VALUE = 4
+comptime FQ_GRAD = 5        # words: the biases' gradient
+comptime FQ_WORDS = 6
 
 # ---------------------------------------------------------------- shapelets (tsml/shapelet_cells.mojo)
 comptime TK_SH_NEAR = 96    # shapelet k and series n: the least mean squared distance to a window, and where

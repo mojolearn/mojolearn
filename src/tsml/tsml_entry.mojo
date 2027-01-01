@@ -6,10 +6,10 @@ routes it; core/schema/functions/tsml*.json describe the public functions over i
 THE OPERATIONS (the form is int TP_FORM, the distance int TP_KIND):
   0 distances (form 0 a pair: dtw, soft_dtw, gak; 1 the matrix: cdist_*), 1 alignment (dtw_path, soft_dtw_alignment), 2 distances_back
   (cdist_vjp), 3 envelope (lb_envelope), 4 keogh (lb_keogh; 1 lb_keogh_vjp), 5 barycenter (euclidean_barycenter,
-  dtw_barycenter_averaging, softdtw_barycenter), 6 barycenter_back (dtw_barycenter_vjp), 7 cluster_fit, 8 cluster_apply (predict; 1
+  dtw_barycenter_averaging, softdtw_barycenter), 6 barycenter_back (dtw_barycenter_vjp, softdtw_barycenter_vjp), 7 cluster_fit, 8 cluster_apply (predict; 1
   transform), 9 neighbours_fit, 10 neighbours_apply (predict; 1 predict_proba; 2 kneighbors), 11 scale (by mean and deviation; 1 by least
-  and greatest), 12 resize, 13 rocket_fit, 14 rocket_transform (1 rocket_vjp), 15 mini_fit (MiniRocket; 1 MultiRocket), 16
-  mini_transform (likewise), 17 shapelet_distances (shapelet_transform; 1 shapelet_vjp), 18 shapelets_fit, 19 shapelets_apply (predict; 1
+  and greatest), 12 resize, 13 rocket_fit, 14 rocket_transform (1 rocket_vjp), 15 mini_fit (MiniRocket; 1 MultiRocket; 2
+  mini_rocket_fit_vjp), 16 mini_transform (likewise; 2 multi_rocket_vjp), 17 shapelet_distances (shapelet_transform; 1 shapelet_vjp), 18 shapelets_fit, 19 shapelets_apply (predict; 1
   predict_proba), 20 stump, 21 mass, 22 motifs, 23 discords, 24 unfitted (what an object holds before its fit)
 Answers are float32 and int32; sums are binary64, or for the convolution kernels float32 with one rounding a term. An answer of a call
 that was lent an array on the device stays there. CARE: once per call. No state: a second binary compiling this file holds nothing."""
@@ -17,7 +17,7 @@ from core.fn_entry_kit import FN_F32, FN_I32, FnF64Ptr, FnIntPtr, FnResult
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from tsml.kernel_calls import (
-    mini_fit, mini_transform, resize, rocket_fit, rocket_transform, scale, shapelet_distances, shapelets_apply, shapelets_fit,
+    mini_fit, mini_fit_back, mini_transform, multi_back, resize, rocket_fit, rocket_transform, scale, shapelet_distances, shapelets_apply, shapelets_fit,
 )
 from tsml.metric_calls import (
     alignment, barycenter, barycenter_back, cluster_apply, cluster_fit, distances, distances_back, envelope, keogh, neighbours_apply,
@@ -80,12 +80,14 @@ def _who(operation: Int, form: Int, kind: Int) -> StaticString:
         return "tsml.TimeSeriesKMeans"
     if operation == 9 or operation == 10:
         return "tsml.KNeighborsTimeSeriesClassifier"
-    if operation == 11:
+    if operation == 11:  # (by its form)
         return "tsml.time_series_scaler_mean_variance" if form == 0 else "tsml.time_series_scaler_min_max"
     if operation == 12:
         return "tsml.time_series_resampler"
     if operation == 13 or operation == 14:
         return "tsml.Rocket"
+    if (operation == 15 or operation == 16) and form == 2:
+        return "tsml.mini_rocket_fit_vjp" if operation == 15 else "tsml.multi_rocket_vjp"
     if operation == 15 or operation == 16:
         return "tsml.MiniRocket" if form == 0 else "tsml.MultiRocket"
     if operation == 17:
@@ -145,9 +147,9 @@ def tsml_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         elif operation == 14:
             handle = rocket_transform(q)
         elif operation == 15:
-            handle = mini_fit(q)
+            handle = mini_fit_back(q) if q.whole(TP_FORM) == 2 else mini_fit(q)
         elif operation == 16:
-            handle = mini_transform(q)
+            handle = multi_back(q) if q.whole(TP_FORM) == 2 else mini_transform(q)
         elif operation == 17:
             handle = shapelet_distances(q)
         elif operation == 18:
