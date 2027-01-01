@@ -1,14 +1,18 @@
 function varargout = softdtw_barycenter(varargin)
-%SOFTDTW_BARYCENTER  The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
-%   [barycenter] = mojolearn.tsml.softdtw_barycenter(X, gamma, weights, method, tol, max_iter, init, Name, Value, ...)
+%SOFTDTW_BARYCENTER  The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: the iteration is this one and not a quasi-Newton method; the band's numbers are arguments of their own. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
+%   [barycenter] = mojolearn.tsml.softdtw_barycenter(X, gamma, weights, tol, max_iter, init, n_jobs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     weights: an array (F32/F64), optional. The series' weights, (n,), not negative. None: equal ones.
 %     init: an array (F32/F64), optional. The barycenter to begin from, (times,) or (times, d); its length is the answer's.
 %     gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (float, default 1.0).
-%     method: 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize (str, default "mm").
 %     tol: The iteration ends where the sum of the costs falls by less than this (float, default 0.001).
 %     max_iter: The most iterations (int, default 50).
+%     n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (int|None, default null).
+%     method: 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize (str, default "mm").
+%     global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (str|None, default null).
+%     sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (int|None, default null).
+%     itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (float|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: barycenter
 %     barycenter: The barycenter, (times, d).

@@ -1,6 +1,6 @@
 function o = CausalForestDML(varargin)
 %CAUSALFORESTDML  A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
-%   s = mojolearn.causal.CausalForestDML(model_y, model_t, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, max_samples, honest, inference, fit_intercept, subforest_size, random_state, device, Name, Value, ...)
+%   s = mojolearn.causal.CausalForestDML(model_y, model_t, featurizer, treatment_featurizer, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, drate, n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, min_var_fraction_leaf, min_var_leaf_on_val, max_features, min_impurity_decrease, max_samples, min_balancedness_tol, honest, inference, fit_intercept, subforest_size, n_jobs, random_state, verbose, allow_missing, use_ray, ray_remote_func_options, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(Y, T, X, W, sample_weight, groups) is another CausalForestDML
 %   s.effect(X, T0, T1)

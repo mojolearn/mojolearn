@@ -7,7 +7,7 @@ function varargout = vario_estimate(varargin)
 %     bin_edges: an array (F32), optional. Increasing bin edges; None uses standard_bins.
 %     direction: an array (F32), optional. Direction vectors (n_directions, dim), normalised by the call.
 %     angles: an array (F32), optional. In two dimensions, the angles (radians) of the directions.
-%     mask: an array (F32), optional. One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.
+%     mask: an array (F32), optional. One value a point, in field's order: a point where it is not 0 (True) is left out.
 %     sampling_size: Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (int|None, default null).
 %     sampling_seed: The seed of sampling_size's draw; None is the fixed seed 0 (int|None, default null).
 %     estimator: 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (str, default "matheron").

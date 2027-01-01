@@ -1,5 +1,5 @@
 function varargout = entropic_gromov_wasserstein2(varargin)
-%ENTROPIC_GROMOV_WASSERSTEIN2  The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q.
+%ENTROPIC_GROMOV_WASSERSTEIN2  The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q: first derivatives; for a second one take differences of the gradient.
 %   [gw_dist, T, niter] = mojolearn.ot.gromov.entropic_gromov_wasserstein2(C1, C2, p, q, loss_fun, epsilon, symmetric, G0, max_iter, tol, solver, warmstart, verbose, log, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     C1: an array (F32/F64). The distances within the first space, (m, m).

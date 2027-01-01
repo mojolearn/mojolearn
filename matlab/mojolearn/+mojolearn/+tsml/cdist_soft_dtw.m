@@ -1,10 +1,15 @@
 function varargout = cdist_soft_dtw(varargin)
 %CDIST_SOFT_DTW  Soft-DTW between every series of one set and every one of another, tslearn.metrics.cdist_soft_dtw, all pairs together. Returns (n1, n2), float32; dataset2=None compares dataset1 with itself. In a recording mojolearn.ops Session it carries gradients in both sets. Example: cdist_soft_dtw([[0.]], [[3.], [1.]]) is [[9, 1]].
-%   [distances] = mojolearn.tsml.cdist_soft_dtw(dataset1, dataset2, gamma, be, Name, Value, ...)
+%   [distances] = mojolearn.tsml.cdist_soft_dtw(dataset1, dataset2, gamma, global_constraint, sakoe_chiba_radius, itakura_max_slope, n_jobs, verbose, be, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dataset1: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     dataset2: an array (F32/F64), optional. The other set, (n2, times, d) or (n2, times). None: dataset1.
 %     gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (float, default 1.0).
+%     global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (str|None, default null).
+%     sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (int|None, default null).
+%     itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (float|None, default null).
+%     n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (int|None, default null).
+%     verbose: Must be 0: nothing is printed (int|bool, default 0).
 %     be: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's (None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: distances

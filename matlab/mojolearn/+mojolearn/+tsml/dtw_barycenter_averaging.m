@@ -1,6 +1,6 @@
 function varargout = dtw_barycenter_averaging(varargin)
 %DTW_BARYCENTER_AVERAGING  The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol. It begins at init_barycenter, or at the mean of the series resampled to barycenter_size. Returns (barycenter_size, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights; in the weights it is refused where a series has two best alignments with the barycenter, between which the barycenter jumps. Example: of [[1., 2., 3.], [1., 2., 2., 3.]], the first padded with NaN, and barycenter_size=3 it is [[1], [2], [3]].
-%   [barycenter] = mojolearn.tsml.dtw_barycenter_averaging(X, barycenter_size, init_barycenter, max_iter, tol, weights, metric_params, verbose, Name, Value, ...)
+%   [barycenter] = mojolearn.tsml.dtw_barycenter_averaging(X, barycenter_size, init_barycenter, max_iter, tol, weights, metric_params, verbose, n_init, n_jobs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     init_barycenter: an array (F32/F64), optional. The barycenter to begin from, (times,) or (times, d).
@@ -10,6 +10,8 @@ function varargout = dtw_barycenter_averaging(varargin)
 %     tol: The iteration ends where the sum of the costs falls by less than this (float, default 1e-05).
 %     metric_params: None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope (None, default null).
 %     verbose: Must be 0: nothing is printed (int|bool, default 0).
+%     n_init: 1 only: the barycenter begins at one fixed series, the mean or init_barycenter (int, default 1).
+%     n_jobs: Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (int|None, default null).
 %     global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (str|None, default null).
 %     sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (int|None, default null).
 %     itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (float|None, default null).

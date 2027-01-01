@@ -1,8 +1,8 @@
 function o = LinearDML(varargin)
 %LINEARDML  Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
-%   s = mojolearn.causal.LinearDML(model_y, model_t, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, cov_type, device, Name, Value, ...)
+%   s = mojolearn.causal.LinearDML(model_y, model_t, featurizer, treatment_featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, random_state, allow_missing, enable_federation, use_ray, ray_remote_func_options, cov_type, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%   s.fit(Y, T, X, W, sample_weight, groups) is another LinearDML
+%   s.fit(Y, T, X, W, sample_weight, freq_weight, sample_var, groups, cache_values, inference) is another LinearDML
 %   s.effect(X, T0, T1)
 %   s.effect_interval(X, T0, T1, alpha)
 %   s.ate(X, T0, T1)

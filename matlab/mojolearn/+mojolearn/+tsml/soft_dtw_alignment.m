@@ -1,10 +1,13 @@
 function varargout = soft_dtw_alignment(varargin)
 %SOFT_DTW_ALIGNMENT  Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs. Returns alignment, (times1, times2), and similarity, soft_dtw's number, float32. In a recording mojolearn.ops Session similarity carries gradients. Example: soft_dtw_alignment([0.], [3.]) is ([[1]], 9).
-%   [alignment, similarity] = mojolearn.tsml.soft_dtw_alignment(ts1, ts2, gamma, be, Name, Value, ...)
+%   [alignment, similarity] = mojolearn.tsml.soft_dtw_alignment(s1, s2, gamma, global_constraint, sakoe_chiba_radius, itakura_max_slope, be, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     ts1: an array (F32/F64). The first series, (times,), or (times, d) of d coordinates.
-%     ts2: an array (F32/F64). The second series, (times,), or (times, d); its length may be another one.
+%     s1: an array (F32/F64). The first series, (times,), or (times, d) of d coordinates.
+%     s2: an array (F32/F64). The second series, (times,), or (times, d); its length may be another one.
 %     gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (float, default 1.0).
+%     global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (str|None, default null).
+%     sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (int|None, default null).
+%     itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (float|None, default null).
 %     be: tslearn's backend: None only. Gradients are a recording mojolearn.ops Session's (None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: alignment, similarity

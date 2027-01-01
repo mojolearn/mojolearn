@@ -1,8 +1,8 @@
 function o = SparseLinearDML(varargin)
 %SPARSELINEARDML  Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
-%   s = mojolearn.causal.SparseLinearDML(model_y, model_t, alpha, alpha_cov, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, device, Name, Value, ...)
+%   s = mojolearn.causal.SparseLinearDML(model_y, model_t, alpha, n_alphas, alpha_cov, n_alphas_cov, max_iter, tol, n_jobs, featurizer, treatment_featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, random_state, allow_missing, use_ray, ray_remote_func_options, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%   s.fit(Y, T, X, W, groups) is another SparseLinearDML
+%   s.fit(Y, T, X, W, freq_weight, sample_var, groups, cache_values, inference) is another SparseLinearDML
 %   s.effect(X, T0, T1)
 %   s.ate(X, T0, T1)
 %   s.const_marginal_effect(X)

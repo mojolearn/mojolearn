@@ -7,7 +7,7 @@ function varargout = barycentric_interpolate_backward(varargin)
 %     x: an array (F64). The points that were asked for.
 %     wi: an array (F64), optional. The nodes' weights, (n,), as a BarycentricInterpolator or a FloaterHormannInterpolator holds them (its wi), or None to make the polynomial's in this call.
 %     axis: The axis of yi that runs along the nodes (int, default 0).
-%     rng: The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
+%     rng: The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's: it can change the last bits of the answer only. None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: dyi
 %     dyi: The gradient in yi, of its shape: dy's with the nodes in the place of x's axes.

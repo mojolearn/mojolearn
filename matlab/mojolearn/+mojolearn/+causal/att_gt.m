@@ -6,7 +6,7 @@ function varargout = att_gt(varargin)
 %     entity: an array (F32). The number of each row's entity, (n,); each has a row at every time.
 %     time: an array (F32). The time of each row, (n,).
 %     cohort: an array (F32). The time each row's entity was treated first, or never_treated, (n,).
-%     covariates: an array (F32), optional. What an entity's outcome may move with, (n,) or (n, k); a cell reads them at its base time. None: no covariates.
+%     covariates: an array (F32), optional. What an entity's outcome may move with, (n,) or (n, k); a cell reads them at the earlier of its time and its base time. None: no covariates.
 %     never_treated: The number that stands in cohort for an entity that is never treated (float, default 0.0).
 %     control_group: Whom a cohort is compared with: the entities never treated, or also those whose treatment is still to come (str, default "never_treated").
 %     base_period: What a time before the treatment is compared with: the time just before it ('varying'), or the last one before the treatment ('universal'), as every later time is (str, default "varying").

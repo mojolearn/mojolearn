@@ -7,6 +7,9 @@ function varargout = softdtw_barycenter_vjp(varargin)
 %     grad: an array (F32/F64). The gradient in it, of its shape.
 %     weights: an array (F32/F64), optional. The series' weights, (n,). None: equal ones.
 %     gamma: How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (float, default 1.0).
+%     global_constraint: Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (str|None, default null).
+%     sakoe_chiba_radius: The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (int|None, default null).
+%     itakura_max_slope: The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (float|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: grad1, grad2
 %     grad1: The gradient in X.

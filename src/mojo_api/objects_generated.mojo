@@ -297,6 +297,49 @@ comptime _FN_PCE_JOINT_INV = "pce.joint_inv"
 comptime _FN_PCE_JOINT_SAMPLE = "pce.joint_sample"
 comptime _FN_PCE_MAKE_POLYNOMIAL = "pce.make_polynomial"
 comptime _FN_PCE_POLYNOMIAL_VALUE = "pce.polynomial_value"
+comptime _FN_RECSYS_BM25_ITEM_ITEM_FIT = "recsys.bm25_item_item_fit"
+comptime _FN_RECSYS_BPR_FIT = "recsys.bpr_fit"
+comptime _FN_RECSYS_FM_CLASSIFICATION_FIT = "recsys.fm_classification_fit"
+comptime _FN_RECSYS_FM_CLASSIFY = "recsys.fm_classify"
+comptime _FN_RECSYS_FM_PREDICT = "recsys.fm_predict"
+comptime _FN_RECSYS_FM_PREDICT_PROBA = "recsys.fm_predict_proba"
+comptime _FN_RECSYS_FM_REGRESSION_FIT = "recsys.fm_regression_fit"
+comptime _FN_RECSYS_ITEM_ITEM_FIT = "recsys.item_item_fit"
+comptime _FN_RECSYS_LOGISTIC_MF_FIT = "recsys.logistic_mf_fit"
+comptime _FN_RECSYS_NEIGHBOR_RECOMMEND = "recsys.neighbor_recommend"
+comptime _FN_RECSYS_RECOMMEND = "recsys.recommend"
+comptime _FN_RECSYS_RECOMMENDER_NEW = "recsys.recommender_new"
+comptime _FN_RECSYS_SIMILAR_ITEMS = "recsys.similar_items"
+comptime _FN_RECSYS_SIMILAR_USERS = "recsys.similar_users"
+comptime _FN_RECSYS_SVD_FIT = "recsys.svd_fit"
+comptime _FN_RECSYS_SVD_PREDICT = "recsys.svd_predict"
+comptime _FN_RECSYS_SVDPP_FIT = "recsys.svdpp_fit"
+comptime _FN_RL_EVALUATE_POLICY = "rl.evaluate_policy"
+comptime _FN_RL_GET_PARAMETERS = "rl.get_parameters"
+comptime _FN_RL_LEARN = "rl.learn"
+comptime _FN_RL_LEARN_TABLE = "rl.learn_table"
+comptime _FN_RL_MAKE_A2C = "rl.make_a2c"
+comptime _FN_RL_MAKE_APG = "rl.make_apg"
+comptime _FN_RL_MAKE_DDPG = "rl.make_ddpg"
+comptime _FN_RL_MAKE_DQN = "rl.make_dqn"
+comptime _FN_RL_MAKE_ENV = "rl.make_env"
+comptime _FN_RL_MAKE_EXPECTED_SARSA = "rl.make_expected_sarsa"
+comptime _FN_RL_MAKE_PPO = "rl.make_ppo"
+comptime _FN_RL_MAKE_Q_LEARNING = "rl.make_q_learning"
+comptime _FN_RL_MAKE_READY_ENV = "rl.make_ready_env"
+comptime _FN_RL_MAKE_SAC = "rl.make_sac"
+comptime _FN_RL_MAKE_SARSA = "rl.make_sarsa"
+comptime _FN_RL_MAKE_TD3 = "rl.make_td3"
+comptime _FN_RL_OBSERVE = "rl.observe"
+comptime _FN_RL_OBSERVE_TRANSITIONS = "rl.observe_transitions"
+comptime _FN_RL_PREDICT = "rl.predict"
+comptime _FN_RL_RESET_ENV = "rl.reset_env"
+comptime _FN_RL_SET_PARAMETERS = "rl.set_parameters"
+comptime _FN_RL_STEP_ENV = "rl.step_env"
+comptime _FN_RL_TABLE_ACTIONS = "rl.table_actions"
+comptime _FN_RL_TABLE_VALUES = "rl.table_values"
+comptime _FN_RL_TRAIN = "rl.train"
+comptime _FN_RL_TRAINING_STATISTICS = "rl.training_statistics"
 comptime _FN_SENSITIVITY_PROBLEM = "sensitivity.problem"
 comptime _FN_SENSITIVITY_SCALE_SAMPLES = "sensitivity.scale_samples"
 comptime _FN_SIGNAL_CZT_APPLY = "signal.czt_apply"
@@ -634,6 +677,38 @@ comptime _FN_STATS_SAMPLING_SQUEEZE_AREA = "stats.sampling.squeeze_area"
 comptime _FN_STATS_SAMPLING_SQUEEZE_HAT_RATIO = "stats.sampling.squeeze_hat_ratio"
 comptime _FN_STATS_SAMPLING_TRANSFORMED_DENSITY_REJECTION = "stats.sampling.transformed_density_rejection"
 comptime _FN_STATS_UNIFORM_DISTRIBUTION = "stats.uniform_distribution"
+comptime _FN_STREAMING_ADWIN = "streaming.adwin"
+comptime _FN_STREAMING_ADWIN_UPDATE = "streaming.adwin_update"
+comptime _FN_STREAMING_ALMA_CLASSIFIER = "streaming.alma_classifier"
+comptime _FN_STREAMING_ARF_CLASSIFIER = "streaming.arf_classifier"
+comptime _FN_STREAMING_ARF_REGRESSOR = "streaming.arf_regressor"
+comptime _FN_STREAMING_CLUSTER_MANY = "streaming.cluster_many"
+comptime _FN_STREAMING_CLUSTREAM = "streaming.clustream"
+comptime _FN_STREAMING_DDM = "streaming.ddm"
+comptime _FN_STREAMING_DDM_UPDATE = "streaming.ddm_update"
+comptime _FN_STREAMING_DENSTREAM = "streaming.denstream"
+comptime _FN_STREAMING_EDDM = "streaming.eddm"
+comptime _FN_STREAMING_EDDM_UPDATE = "streaming.eddm_update"
+comptime _FN_STREAMING_HOEFFDING_ADAPTIVE_TREE_CLASSIFIER = "streaming.hoeffding_adaptive_tree_classifier"
+comptime _FN_STREAMING_HOEFFDING_ADAPTIVE_TREE_REGRESSOR = "streaming.hoeffding_adaptive_tree_regressor"
+comptime _FN_STREAMING_HOEFFDING_TREE_CLASSIFIER = "streaming.hoeffding_tree_classifier"
+comptime _FN_STREAMING_HOEFFDING_TREE_REGRESSOR = "streaming.hoeffding_tree_regressor"
+comptime _FN_STREAMING_KSWIN = "streaming.kswin"
+comptime _FN_STREAMING_KSWIN_UPDATE = "streaming.kswin_update"
+comptime _FN_STREAMING_LEARN_MANY = "streaming.learn_many"
+comptime _FN_STREAMING_MICRO_CLUSTERS = "streaming.micro_clusters"
+comptime _FN_STREAMING_OZA_BAGGING_CLASSIFIER = "streaming.oza_bagging_classifier"
+comptime _FN_STREAMING_OZA_BOOSTING_CLASSIFIER = "streaming.oza_boosting_classifier"
+comptime _FN_STREAMING_PAGE_HINKLEY = "streaming.page_hinkley"
+comptime _FN_STREAMING_PAGE_HINKLEY_UPDATE = "streaming.page_hinkley_update"
+comptime _FN_STREAMING_PREDICT_MANY = "streaming.predict_many"
+comptime _FN_STREAMING_PREDICT_PROBA_MANY = "streaming.predict_proba_many"
+comptime _FN_STREAMING_PREDICT_VALUES = "streaming.predict_values"
+comptime _FN_STREAMING_QUANTILE = "streaming.quantile"
+comptime _FN_STREAMING_QUANTILE_UPDATE = "streaming.quantile_update"
+comptime _FN_STREAMING_TEST_THEN_LEARN = "streaming.test_then_learn"
+comptime _FN_STREAMING_TEST_THEN_LEARN_VALUES = "streaming.test_then_learn_values"
+comptime _FN_STREAMING_TREE_NODES = "streaming.tree_nodes"
 
 
 struct EpsilonGreedy(Movable):
@@ -2744,8 +2819,8 @@ struct IV2SLS(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var dependent: FunctionArray, var exog: Optional[FunctionArray] = None, var endog: Optional[FunctionArray] = None, var instruments: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, fuller: Optional[Float64] = None, kappa: Optional[Float64] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: dependent, exog, endog, instruments, weights, fuller, kappa, device; the arrays are moved in."""
+    def __init__(out self, var dependent: FunctionArray, var exog: Optional[FunctionArray] = None, var endog: Optional[FunctionArray] = None, var instruments: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dependent, exog, endog, instruments, weights, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("dependent", dependent^)
         if exog:
@@ -2756,18 +2831,14 @@ struct IV2SLS(Movable):
             held.put_array("instruments", instruments.take())
         if weights:
             held.put_array("weights", weights.take())
-        if fuller:
-            held.put("fuller", named_float(fuller.value()))
-        if kappa:
-            held.put("kappa", named_float(kappa.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["dependent", "exog", "endog", "instruments", "weights", "fuller", "kappa", "device"]
+        var holds: List[String] = ["dependent", "exog", "endog", "instruments", "weights", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(_FN_CAUSAL_IV2SLS_FIT)]
 
-    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, extra_df: Optional[Int] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
         """Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. With what the object holds."""
         var own = HeldFit()
         if cov_type:
@@ -2776,9 +2847,11 @@ struct IV2SLS(Movable):
             own.put("debiased", named_bool(debiased.value()))
         if clusters:
             own.put_array("clusters", clusters.take())
+        if extra_df:
+            own.put("extra_df", named_int(extra_df.value()))
         if group_debias:
             own.put("group_debias", named_bool(group_debias.value()))
-        var takes: List[String] = ["fuller", "kappa", "device"]
+        var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct IVLIML(Movable):
@@ -2810,7 +2883,7 @@ struct IVLIML(Movable):
         self.held = held^
         self._ids = [function_id(_FN_CAUSAL_IVLIML_FIT)]
 
-    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, extra_df: Optional[Int] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
         """Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. With what the object holds."""
         var own = HeldFit()
         if cov_type:
@@ -2819,6 +2892,8 @@ struct IVLIML(Movable):
             own.put("debiased", named_bool(debiased.value()))
         if clusters:
             own.put_array("clusters", clusters.take())
+        if extra_df:
+            own.put("extra_df", named_int(extra_df.value()))
         if group_debias:
             own.put("group_debias", named_bool(group_debias.value()))
         var takes: List[String] = ["fuller", "kappa", "device"]
@@ -2851,7 +2926,7 @@ struct IVGMM(Movable):
         self.held = held^
         self._ids = [function_id(_FN_CAUSAL_IVGMM_FIT)]
 
-    def fit(mut self, iter_limit: Optional[Int] = None, tol: Optional[Float64] = None, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+    def fit(mut self, iter_limit: Optional[Int] = None, tol: Optional[Float64] = None, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, extra_df: Optional[Int] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
         """Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. With what the object holds."""
         var own = HeldFit()
         if iter_limit:
@@ -2864,6 +2939,8 @@ struct IVGMM(Movable):
             own.put("debiased", named_bool(debiased.value()))
         if clusters:
             own.put_array("clusters", clusters.take())
+        if extra_df:
+            own.put("extra_df", named_int(extra_df.value()))
         if group_debias:
             own.put("group_debias", named_bool(group_debias.value()))
         var takes: List[String] = ["weight_type", "device"]
@@ -2875,8 +2952,8 @@ struct PanelOLS(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var dependent: FunctionArray, var exog: FunctionArray, var entity: Optional[FunctionArray] = None, var time: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, entity_effects: Optional[Bool] = None, time_effects: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Holds the arguments: dependent, exog, entity, time, weights, entity_effects, time_effects, device; the arrays are moved in."""
+    def __init__(out self, var dependent: FunctionArray, var exog: FunctionArray, var entity: Optional[FunctionArray] = None, var time: Optional[FunctionArray] = None, var weights: Optional[FunctionArray] = None, entity_effects: Optional[Bool] = None, time_effects: Optional[Bool] = None, singletons: Optional[Bool] = None, drop_absorbed: Optional[Bool] = None, check_rank: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dependent, exog, entity, time, weights, entity_effects, time_effects, other_effects, singletons, drop_absorbed, check_rank, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("dependent", dependent^)
         held.put_array("exog", exog^)
@@ -2890,16 +2967,28 @@ struct PanelOLS(Movable):
             held.put("entity_effects", named_bool(entity_effects.value()))
         if time_effects:
             held.put("time_effects", named_bool(time_effects.value()))
+        if singletons:
+            held.put("singletons", named_bool(singletons.value()))
+        if drop_absorbed:
+            held.put("drop_absorbed", named_bool(drop_absorbed.value()))
+        if check_rank:
+            held.put("check_rank", named_bool(check_rank.value()))
         if device:
             held.put("device", named_text(device.value()))
-        var holds: List[String] = ["dependent", "exog", "entity", "time", "weights", "entity_effects", "time_effects", "device"]
+        var holds: List[String] = ["dependent", "exog", "entity", "time", "weights", "entity_effects", "time_effects", "other_effects", "singletons", "drop_absorbed", "check_rank", "device"]
         held.hold(holds)
         self.held = held^
         self._ids = [function_id(_FN_CAUSAL_PANEL_OLS_FIT)]
 
-    def fit(mut self, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, auto_df: Optional[Bool] = None, count_effects: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, cluster_entity: Optional[Bool] = None, cluster_time: Optional[Bool] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
+    def fit(mut self, use_lsdv: Optional[Bool] = None, use_lsmr: Optional[Bool] = None, low_memory: Optional[Value] = None, cov_type: Optional[String] = None, debiased: Optional[Bool] = None, auto_df: Optional[Bool] = None, count_effects: Optional[Bool] = None, var clusters: Optional[FunctionArray] = None, extra_df: Optional[Int] = None, cluster_entity: Optional[Bool] = None, cluster_time: Optional[Bool] = None, group_debias: Optional[Bool] = None) raises -> FunctionOutputs:
         """Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. With what the object holds."""
         var own = HeldFit()
+        if use_lsdv:
+            own.put("use_lsdv", named_bool(use_lsdv.value()))
+        if use_lsmr:
+            own.put("use_lsmr", named_bool(use_lsmr.value()))
+        if low_memory:
+            own.put("low_memory", low_memory.value().named())
         if cov_type:
             own.put("cov_type", named_text(cov_type.value()))
         if debiased:
@@ -2910,13 +2999,15 @@ struct PanelOLS(Movable):
             own.put("count_effects", named_bool(count_effects.value()))
         if clusters:
             own.put_array("clusters", clusters.take())
+        if extra_df:
+            own.put("extra_df", named_int(extra_df.value()))
         if cluster_entity:
             own.put("cluster_entity", named_bool(cluster_entity.value()))
         if cluster_time:
             own.put("cluster_time", named_bool(cluster_time.value()))
         if group_debias:
             own.put("group_debias", named_bool(group_debias.value()))
-        var takes: List[String] = ["entity_effects", "time_effects", "device"]
+        var takes: List[String] = ["entity_effects", "time_effects", "other_effects", "singletons", "drop_absorbed", "check_rank", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct LinearDML(Movable):
@@ -2925,8 +3016,8 @@ struct LinearDML(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, fit_cate_intercept: Optional[Bool] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, random_state: Optional[Value] = None, cov_type: Optional[String] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: model_y, model_t, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, cov_type, device; the arrays are moved in."""
+    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, fit_cate_intercept: Optional[Bool] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, categories: Optional[String] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, random_state: Optional[Value] = None, allow_missing: Optional[Bool] = None, enable_federation: Optional[Bool] = None, use_ray: Optional[Bool] = None, cov_type: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model_y, model_t, featurizer, treatment_featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, random_state, allow_missing, enable_federation, use_ray, ray_remote_func_options, cov_type, device; the arrays are moved in."""
         var held = HeldFit()
         if model_y:
             held.put("model_y", model_y.value().named())
@@ -2938,6 +3029,8 @@ struct LinearDML(Movable):
             held.put("discrete_outcome", named_bool(discrete_outcome.value()))
         if discrete_treatment:
             held.put("discrete_treatment", named_bool(discrete_treatment.value()))
+        if categories:
+            held.put("categories", named_text(categories.value()))
         if cv:
             held.put("cv", named_int(cv.value()))
         if mc_iters:
@@ -2946,6 +3039,12 @@ struct LinearDML(Movable):
             held.put("mc_agg", named_text(mc_agg.value()))
         if random_state:
             held.put("random_state", random_state.value().named())
+        if allow_missing:
+            held.put("allow_missing", named_bool(allow_missing.value()))
+        if enable_federation:
+            held.put("enable_federation", named_bool(enable_federation.value()))
+        if use_ray:
+            held.put("use_ray", named_bool(use_ray.value()))
         if cov_type:
             held.put("cov_type", named_text(cov_type.value()))
         if device:
@@ -2953,7 +3052,7 @@ struct LinearDML(Movable):
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"]
+        var holds: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"]
         held.hold(holds)
         var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
         var numbers: List[String] = ["n_treatments"]
@@ -2967,7 +3066,7 @@ struct LinearDML(Movable):
         self.held = wrapped^
         self._ids = [function_id(_FN_CAUSAL_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_ATE_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
 
-    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None) raises -> LinearDML:
+    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None, cache_values: Optional[Bool] = None, inference: Optional[String] = None) raises -> LinearDML:
         """Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("Y", Y^)
@@ -2980,7 +3079,11 @@ struct LinearDML(Movable):
             own.put_array("sample_weight", sample_weight.take())
         if groups:
             own.put_array("groups", groups.take())
-        var takes: List[String] = ["model_y", "model_t", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "cov_type", "device"]
+        if cache_values:
+            own.put("cache_values", named_bool(cache_values.value()))
+        if inference:
+            own.put("inference", named_text(inference.value()))
+        var takes: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
@@ -3061,23 +3164,35 @@ struct SparseLinearDML(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, alpha: Optional[Float64] = None, alpha_cov: Optional[Float64] = None, fit_cate_intercept: Optional[Bool] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: model_y, model_t, alpha, alpha_cov, featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, random_state, device; the arrays are moved in."""
+    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, alpha: Optional[Value] = None, n_alphas: Optional[Int] = None, alpha_cov: Optional[Value] = None, n_alphas_cov: Optional[Int] = None, max_iter: Optional[Int] = None, tol: Optional[Float64] = None, n_jobs: Optional[Int] = None, fit_cate_intercept: Optional[Bool] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, categories: Optional[String] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, random_state: Optional[Value] = None, allow_missing: Optional[Bool] = None, use_ray: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model_y, model_t, alpha, n_alphas, alpha_cov, n_alphas_cov, max_iter, tol, n_jobs, featurizer, treatment_featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, random_state, allow_missing, use_ray, ray_remote_func_options, device; the arrays are moved in."""
         var held = HeldFit()
         if model_y:
             held.put("model_y", model_y.value().named())
         if model_t:
             held.put("model_t", model_t.value().named())
         if alpha:
-            held.put("alpha", named_float(alpha.value()))
+            held.put("alpha", alpha.value().named())
+        if n_alphas:
+            held.put("n_alphas", named_int(n_alphas.value()))
         if alpha_cov:
-            held.put("alpha_cov", named_float(alpha_cov.value()))
+            held.put("alpha_cov", alpha_cov.value().named())
+        if n_alphas_cov:
+            held.put("n_alphas_cov", named_int(n_alphas_cov.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if tol:
+            held.put("tol", named_float(tol.value()))
+        if n_jobs:
+            held.put("n_jobs", named_int(n_jobs.value()))
         if fit_cate_intercept:
             held.put("fit_cate_intercept", named_bool(fit_cate_intercept.value()))
         if discrete_outcome:
             held.put("discrete_outcome", named_bool(discrete_outcome.value()))
         if discrete_treatment:
             held.put("discrete_treatment", named_bool(discrete_treatment.value()))
+        if categories:
+            held.put("categories", named_text(categories.value()))
         if cv:
             held.put("cv", named_int(cv.value()))
         if mc_iters:
@@ -3086,12 +3201,16 @@ struct SparseLinearDML(Movable):
             held.put("mc_agg", named_text(mc_agg.value()))
         if random_state:
             held.put("random_state", random_state.value().named())
+        if allow_missing:
+            held.put("allow_missing", named_bool(allow_missing.value()))
+        if use_ray:
+            held.put("use_ray", named_bool(use_ray.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"]
+        var holds: List[String] = ["model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         held.hold(holds)
         var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
         var numbers: List[String] = ["n_treatments"]
@@ -3105,8 +3224,8 @@ struct SparseLinearDML(Movable):
         self.held = wrapped^
         self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
 
-    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None) raises -> SparseLinearDML:
-        """Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds: the changed object, this one stays as it is."""
+    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None, cache_values: Optional[Bool] = None, inference: Optional[String] = None) raises -> SparseLinearDML:
+        """Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("Y", Y^)
         own.put_array("T", T^)
@@ -3116,7 +3235,11 @@ struct SparseLinearDML(Movable):
             own.put_array("W", W.take())
         if groups:
             own.put_array("groups", groups.take())
-        var takes: List[String] = ["model_y", "model_t", "alpha", "alpha_cov", "featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "random_state", "device"]
+        if cache_values:
+            own.put("cache_values", named_bool(cache_values.value()))
+        if inference:
+            own.put("inference", named_text(inference.value()))
+        var takes: List[String] = ["model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
@@ -3167,8 +3290,8 @@ struct CausalForestDML(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, n_estimators: Optional[Int] = None, max_depth: Optional[Int] = None, min_samples_split: Optional[Int] = None, min_samples_leaf: Optional[Int] = None, max_features: Optional[Value] = None, max_samples: Optional[Float64] = None, honest: Optional[Bool] = None, inference: Optional[Bool] = None, fit_intercept: Optional[Bool] = None, subforest_size: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: model_y, model_t, discrete_outcome, discrete_treatment, cv, mc_iters, mc_agg, n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, max_samples, honest, inference, fit_intercept, subforest_size, random_state, device; the arrays are moved in."""
+    def __init__(out self, model_y: Optional[Value] = None, model_t: Optional[Value] = None, discrete_outcome: Optional[Bool] = None, discrete_treatment: Optional[Bool] = None, categories: Optional[String] = None, cv: Optional[Int] = None, mc_iters: Optional[Int] = None, mc_agg: Optional[String] = None, drate: Optional[Bool] = None, n_estimators: Optional[Int] = None, criterion: Optional[String] = None, max_depth: Optional[Int] = None, min_samples_split: Optional[Int] = None, min_samples_leaf: Optional[Int] = None, min_weight_fraction_leaf: Optional[Float64] = None, min_var_leaf_on_val: Optional[Bool] = None, max_features: Optional[Value] = None, min_impurity_decrease: Optional[Float64] = None, max_samples: Optional[Float64] = None, min_balancedness_tol: Optional[Float64] = None, honest: Optional[Bool] = None, inference: Optional[Bool] = None, fit_intercept: Optional[Bool] = None, subforest_size: Optional[Int] = None, n_jobs: Optional[Int] = None, random_state: Optional[Value] = None, verbose: Optional[Value] = None, allow_missing: Optional[Bool] = None, use_ray: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model_y, model_t, featurizer, treatment_featurizer, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, drate, n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, min_var_fraction_leaf, min_var_leaf_on_val, max_features, min_impurity_decrease, max_samples, min_balancedness_tol, honest, inference, fit_intercept, subforest_size, n_jobs, random_state, verbose, allow_missing, use_ray, ray_remote_func_options, device; the arrays are moved in."""
         var held = HeldFit()
         if model_y:
             held.put("model_y", model_y.value().named())
@@ -3178,24 +3301,38 @@ struct CausalForestDML(Movable):
             held.put("discrete_outcome", named_bool(discrete_outcome.value()))
         if discrete_treatment:
             held.put("discrete_treatment", named_bool(discrete_treatment.value()))
+        if categories:
+            held.put("categories", named_text(categories.value()))
         if cv:
             held.put("cv", named_int(cv.value()))
         if mc_iters:
             held.put("mc_iters", named_int(mc_iters.value()))
         if mc_agg:
             held.put("mc_agg", named_text(mc_agg.value()))
+        if drate:
+            held.put("drate", named_bool(drate.value()))
         if n_estimators:
             held.put("n_estimators", named_int(n_estimators.value()))
+        if criterion:
+            held.put("criterion", named_text(criterion.value()))
         if max_depth:
             held.put("max_depth", named_int(max_depth.value()))
         if min_samples_split:
             held.put("min_samples_split", named_int(min_samples_split.value()))
         if min_samples_leaf:
             held.put("min_samples_leaf", named_int(min_samples_leaf.value()))
+        if min_weight_fraction_leaf:
+            held.put("min_weight_fraction_leaf", named_float(min_weight_fraction_leaf.value()))
+        if min_var_leaf_on_val:
+            held.put("min_var_leaf_on_val", named_bool(min_var_leaf_on_val.value()))
         if max_features:
             held.put("max_features", max_features.value().named())
+        if min_impurity_decrease:
+            held.put("min_impurity_decrease", named_float(min_impurity_decrease.value()))
         if max_samples:
             held.put("max_samples", named_float(max_samples.value()))
+        if min_balancedness_tol:
+            held.put("min_balancedness_tol", named_float(min_balancedness_tol.value()))
         if honest:
             held.put("honest", named_bool(honest.value()))
         if inference:
@@ -3204,14 +3341,22 @@ struct CausalForestDML(Movable):
             held.put("fit_intercept", named_bool(fit_intercept.value()))
         if subforest_size:
             held.put("subforest_size", named_int(subforest_size.value()))
+        if n_jobs:
+            held.put("n_jobs", named_int(n_jobs.value()))
         if random_state:
             held.put("random_state", random_state.value().named())
+        if verbose:
+            held.put("verbose", verbose.value().named())
+        if allow_missing:
+            held.put("allow_missing", named_bool(allow_missing.value()))
+        if use_ray:
+            held.put("use_ray", named_bool(use_ray.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "fit_intercept", "subforest_size", "random_state", "device"]
+        var holds: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "fit_intercept", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         held.hold(holds)
         var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"]
         var numbers: List[String] = List[String]()
@@ -3237,7 +3382,7 @@ struct CausalForestDML(Movable):
             own.put_array("sample_weight", sample_weight.take())
         if groups:
             own.put_array("groups", groups.take())
-        var takes: List[String] = ["model_y", "model_t", "discrete_outcome", "discrete_treatment", "cv", "mc_iters", "mc_agg", "n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "max_samples", "honest", "inference", "subforest_size", "random_state", "device"]
+        var takes: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"]
@@ -12969,6 +13114,2329 @@ def fit_regression(var polynomials: FunctionArray, var abscissas: FunctionArray,
     var integers: List[String] = ["indices"]
     held.keep(got^, keeps, numbers, integers)
     return Polynomial(wrapped=held^)
+
+struct BayesianPersonalizedRanking(Movable):
+    """A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, factors: Optional[Int] = None, learning_rate: Optional[Float64] = None, regularization: Optional[Float64] = None, dtype: Optional[String] = None, iterations: Optional[Int] = None, verify_negative_samples: Optional[Bool] = None, num_threads: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: factors, learning_rate, regularization, dtype, use_gpu, iterations, verify_negative_samples, num_threads, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if factors:
+            held.put("factors", named_int(factors.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if regularization:
+            held.put("regularization", named_float(regularization.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if iterations:
+            held.put("iterations", named_int(iterations.value()))
+        if verify_negative_samples:
+            held.put("verify_negative_samples", named_bool(verify_negative_samples.value()))
+        if num_threads:
+            held.put("num_threads", named_int(num_threads.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["user_factors", "item_factors"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_BPR_FIT), function_id(_FN_RECSYS_RECOMMEND), function_id(_FN_RECSYS_SIMILAR_ITEMS), function_id(_FN_RECSYS_SIMILAR_USERS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_BPR_FIT), function_id(_FN_RECSYS_RECOMMEND), function_id(_FN_RECSYS_SIMILAR_ITEMS), function_id(_FN_RECSYS_SIMILAR_USERS)]
+
+    def fit(mut self, var user_items: FunctionArray, show_progress: Optional[Bool] = None) raises -> BayesianPersonalizedRanking:
+        """Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have. In a pass each stored pair of a user and an item is set against a drawn item that the user does not have, and a step is taken up the logarithm of the logistic function of the difference of the two scores. The steps run in parallel with one answer on every device: in a launch over the users every user's row is moved by its own pairs, one after another, while the items stand still; then every item's row, by the pairs it is liked in and by a share of the pairs it is drawn in, while the users stand still and every other item is as it was before the launch. No two steps write one number. Returns user_factors (users, factors + 1), whose last column is 1, and item_factors (items, factors + 1), whose last column is the items' bias. A fit begins with user_factors and item_factors where they are given, as an earlier fit answered them. Differences from implicit: those steps, where its threads write over each other; the seed None is the fixed seed 0; results are float32. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("user_items", user_items^)
+        if show_progress:
+            own.put("show_progress", named_bool(show_progress.value()))
+        var takes: List[String] = ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["user_factors", "item_factors"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return BayesianPersonalizedRanking(wrapped=made^)
+
+    def recommend(mut self, var userid: Optional[FunctionArray] = None, var user_items: Optional[FunctionArray] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, recalculate_user: Optional[Bool] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's. Many users are served at once. Returns ids and scores, (users, N), or (N,) for one user given as a number, the best first; of two equal scores the lower item comes first, and where fewer than N items are left an id is -1 and its score minus infinity. user_items has a row for each user asked for, or one for every user there is. In a recording mojolearn.ops Session the scores carry gradients in both tables, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if user_items:
+            own.put_array("user_items", user_items.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_already_liked_items:
+            own.put("filter_already_liked_items", named_bool(filter_already_liked_items.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if recalculate_user:
+            own.put("recalculate_user", named_bool(recalculate_user.value()))
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def similar_items(mut self, var itemid: Optional[FunctionArray] = None, N: Optional[Int] = None, recalculate_item: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if itemid:
+            own.put_array("itemid", itemid.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if recalculate_item:
+            own.put("recalculate_item", named_bool(recalculate_item.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["item_factors"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def similar_users(mut self, var userid: Optional[FunctionArray] = None, N: Optional[Int] = None, var filter_users: Optional[FunctionArray] = None, var users: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_users:
+            own.put_array("filter_users", filter_users.take())
+        if users:
+            own.put_array("users", users.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["user_factors"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+struct LogisticMatrixFactorization(Movable):
+    """A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, factors: Optional[Int] = None, learning_rate: Optional[Float64] = None, regularization: Optional[Float64] = None, dtype: Optional[String] = None, iterations: Optional[Int] = None, neg_prop: Optional[Int] = None, num_threads: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: factors, learning_rate, regularization, dtype, iterations, neg_prop, use_gpu, num_threads, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if factors:
+            held.put("factors", named_int(factors.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if regularization:
+            held.put("regularization", named_float(regularization.value()))
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if iterations:
+            held.put("iterations", named_int(iterations.value()))
+        if neg_prop:
+            held.put("neg_prop", named_int(neg_prop.value()))
+        if num_threads:
+            held.put("num_threads", named_int(num_threads.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["user_factors", "item_factors"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_LOGISTIC_MF_FIT), function_id(_FN_RECSYS_RECOMMEND), function_id(_FN_RECSYS_SIMILAR_ITEMS), function_id(_FN_RECSYS_SIMILAR_USERS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_LOGISTIC_MF_FIT), function_id(_FN_RECSYS_RECOMMEND), function_id(_FN_RECSYS_SIMILAR_ITEMS), function_id(_FN_RECSYS_SIMILAR_USERS)]
+
+    def fit(mut self, var user_items: FunctionArray, show_progress: Optional[Bool] = None) raises -> LogisticMatrixFactorization:
+        """Logistic matrix factorization (Johnson 2014), what implicit's LogisticMatrixFactorization(...).fit(user_items) computes: the probability that a user likes an item is the logistic function of the product of their rows. In a pass every user's row takes one step of Adagrad along its gradient over the items it has, each weighted by its stored number, and over neg_prop drawn ones for each of them that it does not have; then every item's row likewise. All rows of a side move at once, each from its own gradient, so the answer is one on every device. Returns user_factors and item_factors, (.., factors + 2): the users' last two columns are 1 and the user's bias, the items' the item's bias and 1. A fit begins with them where they are given. Differences from implicit: the seed None is the fixed seed 0; results are float32. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("user_items", user_items^)
+        if show_progress:
+            own.put("show_progress", named_bool(show_progress.value()))
+        var takes: List[String] = ["factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["user_factors", "item_factors"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LogisticMatrixFactorization(wrapped=made^)
+
+    def recommend(mut self, var userid: Optional[FunctionArray] = None, var user_items: Optional[FunctionArray] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, recalculate_user: Optional[Bool] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's. Many users are served at once. Returns ids and scores, (users, N), or (N,) for one user given as a number, the best first; of two equal scores the lower item comes first, and where fewer than N items are left an id is -1 and its score minus infinity. user_items has a row for each user asked for, or one for every user there is. In a recording mojolearn.ops Session the scores carry gradients in both tables, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if user_items:
+            own.put_array("user_items", user_items.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_already_liked_items:
+            own.put("filter_already_liked_items", named_bool(filter_already_liked_items.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if recalculate_user:
+            own.put("recalculate_user", named_bool(recalculate_user.value()))
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def similar_items(mut self, var itemid: Optional[FunctionArray] = None, N: Optional[Int] = None, recalculate_item: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if itemid:
+            own.put_array("itemid", itemid.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if recalculate_item:
+            own.put("recalculate_item", named_bool(recalculate_item.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["item_factors"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def similar_users(mut self, var userid: Optional[FunctionArray] = None, N: Optional[Int] = None, var filter_users: Optional[FunctionArray] = None, var users: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_users:
+            own.put_array("filter_users", filter_users.take())
+        if users:
+            own.put_array("users", users.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["user_factors"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+struct SVD(Movable):
+    """A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_factors: Optional[Int] = None, n_epochs: Optional[Int] = None, biased: Optional[Bool] = None, init_mean: Optional[Value] = None, init_std_dev: Optional[Float64] = None, lr_all: Optional[Float64] = None, reg_all: Optional[Float64] = None, lr_bu: Optional[Float64] = None, lr_bi: Optional[Float64] = None, lr_pu: Optional[Float64] = None, lr_qi: Optional[Float64] = None, reg_bu: Optional[Float64] = None, reg_bi: Optional[Float64] = None, reg_pu: Optional[Float64] = None, reg_qi: Optional[Float64] = None, random_state: Optional[Value] = None, verbose: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_factors, n_epochs, biased, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, reg_bu, reg_bi, reg_pu, reg_qi, random_state, verbose, device; the arrays are moved in."""
+        var held = HeldFit()
+        if n_factors:
+            held.put("n_factors", named_int(n_factors.value()))
+        if n_epochs:
+            held.put("n_epochs", named_int(n_epochs.value()))
+        if biased:
+            held.put("biased", named_bool(biased.value()))
+        if init_mean:
+            held.put("init_mean", init_mean.value().named())
+        if init_std_dev:
+            held.put("init_std_dev", named_float(init_std_dev.value()))
+        if lr_all:
+            held.put("lr_all", named_float(lr_all.value()))
+        if reg_all:
+            held.put("reg_all", named_float(reg_all.value()))
+        if lr_bu:
+            held.put("lr_bu", named_float(lr_bu.value()))
+        if lr_bi:
+            held.put("lr_bi", named_float(lr_bi.value()))
+        if lr_pu:
+            held.put("lr_pu", named_float(lr_pu.value()))
+        if lr_qi:
+            held.put("lr_qi", named_float(lr_qi.value()))
+        if reg_bu:
+            held.put("reg_bu", named_float(reg_bu.value()))
+        if reg_bi:
+            held.put("reg_bi", named_float(reg_bi.value()))
+        if reg_pu:
+            held.put("reg_pu", named_float(reg_pu.value()))
+        if reg_qi:
+            held.put("reg_qi", named_float(reg_qi.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_SVD_FIT), function_id(_FN_RECSYS_SVD_PREDICT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_SVD_FIT), function_id(_FN_RECSYS_SVD_PREDICT)]
+
+    def fit(mut self, var ratings: FunctionArray) raises -> SVD:
+        """Ratings as a mean, biases and factors, what Surprise's SVD(...).fit computes (the model of the Netflix prize): a rating is near global_mean + user bias + item bias + the product of the factors, by gradient steps on the squared error of the stored ratings with a penalty. In an epoch every user's bias and factors take a step for each of the user's ratings, one after another, while the items stand still; then every item's likewise. So every number takes as many steps as in Surprise, and the answer is one on every device. Returns global_mean, user_factors, item_factors, user_biases and item_biases, float32. In a recording mojolearn.ops Session each carries gradients in dense ratings, through every step, the first numbers held. Differences from Surprise: ratings are a matrix, whose stored numbers are the ratings; that order of the steps; random_state None is the fixed seed 0. Raises ValueError where nothing is stored. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("ratings", ratings^)
+        var takes: List[String] = ["n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SVD(wrapped=made^)
+
+    def predict(mut self, var user_ids: FunctionArray, var item_ids: FunctionArray) raises -> FunctionOutputs:
+        """The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part). Returns ratings, of user_ids' shape, float32, not cut to a scale. In a recording mojolearn.ops Session they carry gradients in every table and in global_mean. Raises ValueError for an index outside its table. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("user_ids", user_ids^)
+        own.put_array("item_ids", item_ids^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct SVDpp(Movable):
+    """SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_factors: Optional[Int] = None, n_epochs: Optional[Int] = None, init_mean: Optional[Value] = None, init_std_dev: Optional[Float64] = None, lr_all: Optional[Float64] = None, reg_all: Optional[Float64] = None, lr_bu: Optional[Float64] = None, lr_bi: Optional[Float64] = None, lr_pu: Optional[Float64] = None, lr_qi: Optional[Float64] = None, lr_yj: Optional[Float64] = None, reg_bu: Optional[Float64] = None, reg_bi: Optional[Float64] = None, reg_pu: Optional[Float64] = None, reg_qi: Optional[Float64] = None, reg_yj: Optional[Float64] = None, random_state: Optional[Value] = None, verbose: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_factors, n_epochs, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, lr_yj, reg_bu, reg_bi, reg_pu, reg_qi, reg_yj, random_state, verbose, device; the arrays are moved in."""
+        var held = HeldFit()
+        if n_factors:
+            held.put("n_factors", named_int(n_factors.value()))
+        if n_epochs:
+            held.put("n_epochs", named_int(n_epochs.value()))
+        if init_mean:
+            held.put("init_mean", init_mean.value().named())
+        if init_std_dev:
+            held.put("init_std_dev", named_float(init_std_dev.value()))
+        if lr_all:
+            held.put("lr_all", named_float(lr_all.value()))
+        if reg_all:
+            held.put("reg_all", named_float(reg_all.value()))
+        if lr_bu:
+            held.put("lr_bu", named_float(lr_bu.value()))
+        if lr_bi:
+            held.put("lr_bi", named_float(lr_bi.value()))
+        if lr_pu:
+            held.put("lr_pu", named_float(lr_pu.value()))
+        if lr_qi:
+            held.put("lr_qi", named_float(lr_qi.value()))
+        if lr_yj:
+            held.put("lr_yj", named_float(lr_yj.value()))
+        if reg_bu:
+            held.put("reg_bu", named_float(reg_bu.value()))
+        if reg_bi:
+            held.put("reg_bi", named_float(reg_bi.value()))
+        if reg_pu:
+            held.put("reg_pu", named_float(reg_pu.value()))
+        if reg_qi:
+            held.put("reg_qi", named_float(reg_qi.value()))
+        if reg_yj:
+            held.put("reg_yj", named_float(reg_yj.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_SVDPP_FIT), function_id(_FN_RECSYS_SVD_PREDICT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_SVDPP_FIT), function_id(_FN_RECSYS_SVD_PREDICT)]
+
+    def fit(mut self, var ratings: FunctionArray) raises -> SVDpp:
+        """svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("ratings", ratings^)
+        var takes: List[String] = ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SVDpp(wrapped=made^)
+
+    def predict(mut self, var user_ids: FunctionArray, var item_ids: FunctionArray) raises -> FunctionOutputs:
+        """The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part). Returns ratings, of user_ids' shape, float32, not cut to a scale. In a recording mojolearn.ops Session they carry gradients in every table and in global_mean. Raises ValueError for an index outside its table. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("user_ids", user_ids^)
+        own.put_array("item_ids", item_ids^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["user_factors", "item_factors", "user_biases", "item_biases", "global_mean", "user_implicit"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+struct FMRegression(Movable):
+    """A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_iter: Optional[Int] = None, init_stdev: Optional[Float64] = None, rank: Optional[Int] = None, random_state: Optional[Value] = None, l2_reg_w: Optional[Float64] = None, l2_reg_V: Optional[Float64] = None, step_size: Optional[Float64] = None, batch_size: Optional[Int] = None, var fields: Optional[FunctionArray] = None, calculate_training_loss: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device; the arrays are moved in."""
+        var held = HeldFit()
+        if n_iter:
+            held.put("n_iter", named_int(n_iter.value()))
+        if init_stdev:
+            held.put("init_stdev", named_float(init_stdev.value()))
+        if rank:
+            held.put("rank", named_int(rank.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if l2_reg_w:
+            held.put("l2_reg_w", named_float(l2_reg_w.value()))
+        if l2_reg_V:
+            held.put("l2_reg_V", named_float(l2_reg_V.value()))
+        if step_size:
+            held.put("step_size", named_float(step_size.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if fields:
+            held.put_array("fields", fields.take())
+        if calculate_training_loss:
+            held.put("calculate_training_loss", named_bool(calculate_training_loss.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_FM_REGRESSION_FIT), function_id(_FN_RECSYS_FM_PREDICT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_FM_REGRESSION_FIT), function_id(_FN_RECSYS_FM_PREDICT)]
+
+    def fit(mut self, var X: FunctionArray, var y: FunctionArray) raises -> FMRegression:
+        """A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. In a recording mojolearn.ops Session w0_, w_ and V_ carry gradients in a dense X and in y, through every step, V_'s first numbers held. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        var takes: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"]
+        var uses: List[String] = ["fields"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return FMRegression(wrapped=made^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The scores a factorization machine gives to rows: w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j, or with fields <V_i for j's field, V_j for i's field> x_i x_j. Returns scores, (rows,), float32; of a machine fitted to classes they are the logarithms of the odds. In a recording mojolearn.ops Session they carry gradients in w0_, w_, V_ and a dense X, so the machine can be a part of a model of your own. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["w_", "V_", "w0_", "fields"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+struct FMClassification(Movable):
+    """A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_iter: Optional[Int] = None, init_stdev: Optional[Float64] = None, rank: Optional[Int] = None, random_state: Optional[Value] = None, l2_reg_w: Optional[Float64] = None, l2_reg_V: Optional[Float64] = None, step_size: Optional[Float64] = None, batch_size: Optional[Int] = None, var fields: Optional[FunctionArray] = None, calculate_training_loss: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device; the arrays are moved in."""
+        var held = HeldFit()
+        if n_iter:
+            held.put("n_iter", named_int(n_iter.value()))
+        if init_stdev:
+            held.put("init_stdev", named_float(init_stdev.value()))
+        if rank:
+            held.put("rank", named_int(rank.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if l2_reg_w:
+            held.put("l2_reg_w", named_float(l2_reg_w.value()))
+        if l2_reg_V:
+            held.put("l2_reg_V", named_float(l2_reg_V.value()))
+        if step_size:
+            held.put("step_size", named_float(step_size.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if fields:
+            held.put_array("fields", fields.take())
+        if calculate_training_loss:
+            held.put("calculate_training_loss", named_bool(calculate_training_loss.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_FM_CLASSIFICATION_FIT), function_id(_FN_RECSYS_FM_CLASSIFY), function_id(_FN_RECSYS_FM_PREDICT_PROBA), function_id(_FN_RECSYS_FM_PREDICT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_FM_CLASSIFICATION_FIT), function_id(_FN_RECSYS_FM_CLASSIFY), function_id(_FN_RECSYS_FM_PREDICT_PROBA), function_id(_FN_RECSYS_FM_PREDICT)]
+
+    def fit(mut self, var X: FunctionArray, var y: FunctionArray) raises -> FMClassification:
+        """fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's, but that the classes have no gradient. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        var takes: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"]
+        var uses: List[String] = ["fields"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return FMClassification(wrapped=made^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class a factorization machine gives to rows: 1 where fm_predict is above 0, else -1. Returns classes, (rows,), int32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["w_", "V_", "w0_", "fields"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def predict_proba(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of the class 1 that a factorization machine gives to rows: 1 / (1 + exp(-fm_predict)). Returns probabilities, (rows,), float32, with fm_predict's gradients. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["w_", "V_", "w0_", "fields"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def decision_function(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The scores a factorization machine gives to rows: w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j, or with fields <V_i for j's field, V_j for i's field> x_i x_j. Returns scores, (rows,), float32; of a machine fitted to classes they are the logarithms of the odds. In a recording mojolearn.ops Session they carry gradients in w0_, w_, V_ and a dense X, so the machine can be a part of a model of your own. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["w_", "V_", "w0_", "fields"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+struct ItemItemRecommender(Movable):
+    """A recommender by neighbors over the interactions themselves, implicit's ItemItemRecommender: fit(user_items) finds the K most similar items of every item, or with user_based users of every user; recommend(userid, user_items[userid]) lists the best items. neighbors[i] are item i's. Example: ItemItemRecommender(K=10).fit(user_items).recommend(0, user_items[0])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, K: Optional[Int] = None, num_threads: Optional[Int] = None, user_based: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: K, num_threads, user_based, device; the arrays are moved in."""
+        var held = HeldFit()
+        if K:
+            held.put("K", named_int(K.value()))
+        if num_threads:
+            held.put("num_threads", named_int(num_threads.value()))
+        if user_based:
+            held.put("user_based", named_bool(user_based.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        if held.lacks("weighting"):
+            held.put("weighting", named_text(String("none")))
+        var holds: List[String] = ["K", "num_threads", "user_based", "device", "weighting"]
+        held.hold(holds)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def fit(mut self, var user_items: FunctionArray, show_progress: Optional[Bool] = None) raises -> ItemItemRecommender:
+        """The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("user_items", user_items^)
+        if show_progress:
+            own.put("show_progress", named_bool(show_progress.value()))
+        var takes: List[String] = ["K", "num_threads", "weighting", "user_based", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ItemItemRecommender(wrapped=made^)
+
+    def recommend(mut self, var userid: Optional[FunctionArray] = None, var user_items: Optional[FunctionArray] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, recalculate_user: Optional[Bool] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if user_items:
+            own.put_array("user_items", user_items.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_already_liked_items:
+            own.put("filter_already_liked_items", named_bool(filter_already_liked_items.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if recalculate_user:
+            own.put("recalculate_user", named_bool(recalculate_user.value()))
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["user_based", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct CosineRecommender(Movable):
+    """ItemItemRecommender with the cosine of two items' columns as their similarity, implicit's CosineRecommender. Example: CosineRecommender(K=10).fit(user_items).recommend(0, user_items[0])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, K: Optional[Int] = None, num_threads: Optional[Int] = None, user_based: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: K, num_threads, user_based, device; the arrays are moved in."""
+        var held = HeldFit()
+        if K:
+            held.put("K", named_int(K.value()))
+        if num_threads:
+            held.put("num_threads", named_int(num_threads.value()))
+        if user_based:
+            held.put("user_based", named_bool(user_based.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        if held.lacks("weighting"):
+            held.put("weighting", named_text(String("cosine")))
+        var holds: List[String] = ["K", "num_threads", "user_based", "device", "weighting"]
+        held.hold(holds)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def fit(mut self, var user_items: FunctionArray, show_progress: Optional[Bool] = None) raises -> CosineRecommender:
+        """The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("user_items", user_items^)
+        if show_progress:
+            own.put("show_progress", named_bool(show_progress.value()))
+        var takes: List[String] = ["K", "num_threads", "weighting", "user_based", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return CosineRecommender(wrapped=made^)
+
+    def recommend(mut self, var userid: Optional[FunctionArray] = None, var user_items: Optional[FunctionArray] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, recalculate_user: Optional[Bool] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if user_items:
+            own.put_array("user_items", user_items.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_already_liked_items:
+            own.put("filter_already_liked_items", named_bool(filter_already_liked_items.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if recalculate_user:
+            own.put("recalculate_user", named_bool(recalculate_user.value()))
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["user_based", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct TFIDFRecommender(Movable):
+    """ItemItemRecommender with the cosine of the columns weighted by tfidf_weight, implicit's TFIDFRecommender. Example: TFIDFRecommender(K=10).fit(user_items).recommend(0, user_items[0])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, K: Optional[Int] = None, num_threads: Optional[Int] = None, user_based: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: K, num_threads, user_based, device; the arrays are moved in."""
+        var held = HeldFit()
+        if K:
+            held.put("K", named_int(K.value()))
+        if num_threads:
+            held.put("num_threads", named_int(num_threads.value()))
+        if user_based:
+            held.put("user_based", named_bool(user_based.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        if held.lacks("weighting"):
+            held.put("weighting", named_text(String("tfidf")))
+        var holds: List[String] = ["K", "num_threads", "user_based", "device", "weighting"]
+        held.hold(holds)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def fit(mut self, var user_items: FunctionArray, show_progress: Optional[Bool] = None) raises -> TFIDFRecommender:
+        """The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("user_items", user_items^)
+        if show_progress:
+            own.put("show_progress", named_bool(show_progress.value()))
+        var takes: List[String] = ["K", "num_threads", "weighting", "user_based", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return TFIDFRecommender(wrapped=made^)
+
+    def recommend(mut self, var userid: Optional[FunctionArray] = None, var user_items: Optional[FunctionArray] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, recalculate_user: Optional[Bool] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if user_items:
+            own.put_array("user_items", user_items.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_already_liked_items:
+            own.put("filter_already_liked_items", named_bool(filter_already_liked_items.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if recalculate_user:
+            own.put("recalculate_user", named_bool(recalculate_user.value()))
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["user_based", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct BM25Recommender(Movable):
+    """ItemItemRecommender with the products of the columns weighted by bm25_weight, implicit's BM25Recommender. Example: BM25Recommender(K=10).fit(user_items).recommend(0, user_items[0])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, K: Optional[Int] = None, K1: Optional[Float64] = None, B: Optional[Float64] = None, num_threads: Optional[Int] = None, user_based: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: K, K1, B, num_threads, user_based, device; the arrays are moved in."""
+        var held = HeldFit()
+        if K:
+            held.put("K", named_int(K.value()))
+        if K1:
+            held.put("K1", named_float(K1.value()))
+        if B:
+            held.put("B", named_float(B.value()))
+        if num_threads:
+            held.put("num_threads", named_int(num_threads.value()))
+        if user_based:
+            held.put("user_based", named_bool(user_based.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["K", "K1", "B", "num_threads", "user_based", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RECSYS_BM25_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RECSYS_BM25_ITEM_ITEM_FIT), function_id(_FN_RECSYS_NEIGHBOR_RECOMMEND)]
+
+    def fit(mut self, var user_items: FunctionArray, show_progress: Optional[Bool] = None) raises -> BM25Recommender:
+        """item_item_fit with BM25's weighting of each item's row, what the fit of implicit's BM25Recommender computes: bm25_weight's numbers, and the sums of their products. Returns item_item_fit's answers. Raises ValueError for a number below 0. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("user_items", user_items^)
+        if show_progress:
+            own.put("show_progress", named_bool(show_progress.value()))
+        var takes: List[String] = ["K", "K1", "B", "num_threads", "user_based", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["neighbors", "similarities"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return BM25Recommender(wrapped=made^)
+
+    def recommend(mut self, var userid: Optional[FunctionArray] = None, var user_items: Optional[FunctionArray] = None, N: Optional[Int] = None, filter_already_liked_items: Optional[Bool] = None, var filter_items: Optional[FunctionArray] = None, recalculate_user: Optional[Bool] = None, var items: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds."""
+        var own = HeldFit()
+        if userid:
+            own.put_array("userid", userid.take())
+        if user_items:
+            own.put_array("user_items", user_items.take())
+        if N:
+            own.put("N", named_int(N.value()))
+        if filter_already_liked_items:
+            own.put("filter_already_liked_items", named_bool(filter_already_liked_items.value()))
+        if filter_items:
+            own.put_array("filter_items", filter_items.take())
+        if recalculate_user:
+            own.put("recalculate_user", named_bool(recalculate_user.value()))
+        if items:
+            own.put_array("items", items.take())
+        var takes: List[String] = ["user_based", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct Env(Movable):
+    """An environment of saved programs, which any number of copies of step together on the device. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, dynamics: Optional[Value] = None, reward: Optional[Value] = None, reset: Optional[Value] = None, termination: Optional[Value] = None, observation: Optional[Value] = None, n_actions: Optional[Int] = None, var action_low: Optional[FunctionArray] = None, var action_high: Optional[FunctionArray] = None, max_episode_steps: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dynamics, reward, reset, termination, observation, n_actions, action_low, action_high, max_episode_steps, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dynamics:
+            held.put("dynamics", dynamics.value().named())
+        if reward:
+            held.put("reward", reward.value().named())
+        if reset:
+            held.put("reset", reset.value().named())
+        if termination:
+            held.put("termination", termination.value().named())
+        if observation:
+            held.put("observation", observation.value().named())
+        if n_actions:
+            held.put("n_actions", named_int(n_actions.value()))
+        if action_low:
+            held.put_array("action_low", action_low.take())
+        if action_high:
+            held.put_array("action_high", action_high.take())
+        if max_episode_steps:
+            held.put("max_episode_steps", named_int(max_episode_steps.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["action_low", "action_high"]
+        var fit_values: List[String] = ["dynamics", "reward", "reset", "termination", "observation", "n_actions", "max_episode_steps", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_ENV), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["env"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_RESET_ENV), function_id(_FN_RL_STEP_ENV)]
+
+    def reset(mut self, n_envs: Optional[Int] = None, seed: Optional[Value] = None, episode: Optional[Int] = None) raises -> FunctionOutputs:
+        """The first states of an episode of n_envs environments, what env.reset(...) answers. Every environment draws from a stream of its own, its episodes one after another, so environment e begins alike on every device and beside any number of others. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations. With what the object holds."""
+        var own = HeldFit()
+        if n_envs:
+            own.put("n_envs", named_int(n_envs.value()))
+        if seed:
+            own.put("seed", seed.value().named())
+        if episode:
+            own.put("episode", named_int(episode.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def step(mut self, var states: FunctionArray, var actions: FunctionArray, seed: Optional[Value] = None, step: Optional[Int] = None) raises -> FunctionOutputs:
+        """One step of every environment, all in one launch, what env.step(states, actions, ...) answers. An environment that ended is not begun again: give it a state of reset. In a recording mojolearn.ops Session states, observations and rewards carry gradients in states and actions, back through the environment's own programs, so a policy is trained through the dynamics. The host reads the environment's array. Returns states, observations, rewards, terminated, 1 where the episode ended, and truncated, 1 where max_episode_steps cut it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        own.put_array("actions", actions^)
+        if seed:
+            own.put("seed", seed.value().named())
+        if step:
+            own.put("step", named_int(step.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `env`."""
+        return self.held.array("env")
+
+struct make(Movable):
+    """A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, id: String, max_episode_steps: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: id, max_episode_steps, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("id", named_text(id))
+        if max_episode_steps:
+            held.put("max_episode_steps", named_int(max_episode_steps.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["id", "max_episode_steps", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_READY_ENV), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["env"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_RESET_ENV), function_id(_FN_RL_STEP_ENV)]
+
+    def reset(mut self, n_envs: Optional[Int] = None, seed: Optional[Value] = None, episode: Optional[Int] = None) raises -> FunctionOutputs:
+        """The first states of an episode of n_envs environments, what env.reset(...) answers. Every environment draws from a stream of its own, its episodes one after another, so environment e begins alike on every device and beside any number of others. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations. With what the object holds."""
+        var own = HeldFit()
+        if n_envs:
+            own.put("n_envs", named_int(n_envs.value()))
+        if seed:
+            own.put("seed", seed.value().named())
+        if episode:
+            own.put("episode", named_int(episode.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def step(mut self, var states: FunctionArray, var actions: FunctionArray, seed: Optional[Value] = None, step: Optional[Int] = None) raises -> FunctionOutputs:
+        """One step of every environment, all in one launch, what env.step(states, actions, ...) answers. An environment that ended is not begun again: give it a state of reset. In a recording mojolearn.ops Session states, observations and rewards carry gradients in states and actions, back through the environment's own programs, so a policy is trained through the dynamics. The host reads the environment's array. Returns states, observations, rewards, terminated, 1 where the episode ended, and truncated, 1 where max_episode_steps cut it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        own.put_array("actions", actions^)
+        if seed:
+            own.put("seed", seed.value().named())
+        if step:
+            own.put("step", named_int(step.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `env`."""
+        return self.held.array("env")
+
+struct QLearning(Movable):
+    """Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_states: Int, n_actions: Int, learning_rate: Optional[Float64] = None, gamma: Optional[Float64] = None, exploration_fraction: Optional[Float64] = None, exploration_initial_eps: Optional[Float64] = None, exploration_final_eps: Optional[Float64] = None, n_steps: Optional[Int] = None, planning_steps: Optional[Int] = None, n_envs: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_states, n_actions, learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, planning_steps, n_envs, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_states", named_int(n_states))
+        held.put("n_actions", named_int(n_actions))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if exploration_fraction:
+            held.put("exploration_fraction", named_float(exploration_fraction.value()))
+        if exploration_initial_eps:
+            held.put("exploration_initial_eps", named_float(exploration_initial_eps.value()))
+        if exploration_final_eps:
+            held.put("exploration_final_eps", named_float(exploration_final_eps.value()))
+        if n_steps:
+            held.put("n_steps", named_int(n_steps.value()))
+        if planning_steps:
+            held.put("planning_steps", named_int(planning_steps.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "planning_steps", "n_envs", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_Q_LEARNING), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN_TABLE), function_id(_FN_RL_OBSERVE_TRANSITIONS), function_id(_FN_RL_TABLE_ACTIONS), function_id(_FN_RL_TABLE_VALUES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN_TABLE), function_id(_FN_RL_OBSERVE_TRANSITIONS), function_id(_FN_RL_TABLE_ACTIONS), function_id(_FN_RL_TABLE_VALUES)]
+
+    def learn(mut self, var transitions: FunctionArray, var rewards: FunctionArray, total_timesteps: Int, var terminal_states: Optional[FunctionArray] = None, var initial_states: Optional[FunctionArray] = None) raises -> QLearning:
+        """The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("transitions", transitions^)
+        own.put_array("rewards", rewards^)
+        own.put("total_timesteps", named_int(total_timesteps))
+        if terminal_states:
+            own.put_array("terminal_states", terminal_states.take())
+        if initial_states:
+            own.put_array("initial_states", initial_states.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return QLearning(wrapped=made^)
+
+    def observe(mut self, var states: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_states: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> QLearning:
+        """The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_states", next_states^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return QLearning(wrapped=made^)
+
+    def predict(mut self, var states: FunctionArray) raises -> FunctionOutputs:
+        """The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def values(mut self) raises -> FunctionOutputs:
+        """What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct SARSA(Movable):
+    """SARSA over a table; observe also takes the actions taken next."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_states: Int, n_actions: Int, learning_rate: Optional[Float64] = None, gamma: Optional[Float64] = None, exploration_fraction: Optional[Float64] = None, exploration_initial_eps: Optional[Float64] = None, exploration_final_eps: Optional[Float64] = None, n_steps: Optional[Int] = None, n_envs: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_states, n_actions, learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, n_envs, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_states", named_int(n_states))
+        held.put("n_actions", named_int(n_actions))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if exploration_fraction:
+            held.put("exploration_fraction", named_float(exploration_fraction.value()))
+        if exploration_initial_eps:
+            held.put("exploration_initial_eps", named_float(exploration_initial_eps.value()))
+        if exploration_final_eps:
+            held.put("exploration_final_eps", named_float(exploration_final_eps.value()))
+        if n_steps:
+            held.put("n_steps", named_int(n_steps.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "n_envs", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_SARSA), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN_TABLE), function_id(_FN_RL_TABLE_ACTIONS), function_id(_FN_RL_TABLE_VALUES), function_id(_FN_RL_OBSERVE_TRANSITIONS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN_TABLE), function_id(_FN_RL_TABLE_ACTIONS), function_id(_FN_RL_TABLE_VALUES), function_id(_FN_RL_OBSERVE_TRANSITIONS)]
+
+    def learn(mut self, var transitions: FunctionArray, var rewards: FunctionArray, total_timesteps: Int, var terminal_states: Optional[FunctionArray] = None, var initial_states: Optional[FunctionArray] = None) raises -> SARSA:
+        """The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("transitions", transitions^)
+        own.put_array("rewards", rewards^)
+        own.put("total_timesteps", named_int(total_timesteps))
+        if terminal_states:
+            own.put_array("terminal_states", terminal_states.take())
+        if initial_states:
+            own.put_array("initial_states", initial_states.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SARSA(wrapped=made^)
+
+    def predict(mut self, var states: FunctionArray) raises -> FunctionOutputs:
+        """The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def values(mut self) raises -> FunctionOutputs:
+        """What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def observe(mut self, var states: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_states: FunctionArray, var next_actions: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> SARSA:
+        """The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_states", next_states^)
+        own.put_array("next_actions", next_actions^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[3], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SARSA(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct ExpectedSARSA(Movable):
+    """Expected SARSA over a table."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_states: Int, n_actions: Int, learning_rate: Optional[Float64] = None, gamma: Optional[Float64] = None, exploration_fraction: Optional[Float64] = None, exploration_initial_eps: Optional[Float64] = None, exploration_final_eps: Optional[Float64] = None, n_steps: Optional[Int] = None, n_envs: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_states, n_actions, learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, n_envs, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_states", named_int(n_states))
+        held.put("n_actions", named_int(n_actions))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if exploration_fraction:
+            held.put("exploration_fraction", named_float(exploration_fraction.value()))
+        if exploration_initial_eps:
+            held.put("exploration_initial_eps", named_float(exploration_initial_eps.value()))
+        if exploration_final_eps:
+            held.put("exploration_final_eps", named_float(exploration_final_eps.value()))
+        if n_steps:
+            held.put("n_steps", named_int(n_steps.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "n_envs", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_EXPECTED_SARSA), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN_TABLE), function_id(_FN_RL_OBSERVE_TRANSITIONS), function_id(_FN_RL_TABLE_ACTIONS), function_id(_FN_RL_TABLE_VALUES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN_TABLE), function_id(_FN_RL_OBSERVE_TRANSITIONS), function_id(_FN_RL_TABLE_ACTIONS), function_id(_FN_RL_TABLE_VALUES)]
+
+    def learn(mut self, var transitions: FunctionArray, var rewards: FunctionArray, total_timesteps: Int, var terminal_states: Optional[FunctionArray] = None, var initial_states: Optional[FunctionArray] = None) raises -> ExpectedSARSA:
+        """The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("transitions", transitions^)
+        own.put_array("rewards", rewards^)
+        own.put("total_timesteps", named_int(total_timesteps))
+        if terminal_states:
+            own.put_array("terminal_states", terminal_states.take())
+        if initial_states:
+            own.put_array("initial_states", initial_states.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ExpectedSARSA(wrapped=made^)
+
+    def observe(mut self, var states: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_states: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> ExpectedSARSA:
+        """The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_states", next_states^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ExpectedSARSA(wrapped=made^)
+
+    def predict(mut self, var states: FunctionArray) raises -> FunctionOutputs:
+        """The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("states", states^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def values(mut self) raises -> FunctionOutputs:
+        """What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct DQN(Movable):
+    """DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate()."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, target_update_interval: Optional[Int] = None, exploration_fraction: Optional[Float64] = None, exploration_initial_eps: Optional[Float64] = None, exploration_final_eps: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, double_q: Optional[Bool] = None, dueling: Optional[Bool] = None, prioritized_replay: Optional[Bool] = None, prioritized_replay_alpha: Optional[Float64] = None, prioritized_replay_beta0: Optional[Float64] = None, prioritized_replay_beta_iters: Optional[Int] = None, prioritized_replay_eps: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, target_update_interval, exploration_fraction, exploration_initial_eps, exploration_final_eps, max_grad_norm, double_q, dueling, prioritized_replay, prioritized_replay_alpha, prioritized_replay_beta0, prioritized_replay_beta_iters, prioritized_replay_eps, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if buffer_size:
+            held.put("buffer_size", named_int(buffer_size.value()))
+        if learning_starts:
+            held.put("learning_starts", named_int(learning_starts.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if train_freq:
+            held.put("train_freq", named_int(train_freq.value()))
+        if gradient_steps:
+            held.put("gradient_steps", named_int(gradient_steps.value()))
+        if target_update_interval:
+            held.put("target_update_interval", named_int(target_update_interval.value()))
+        if exploration_fraction:
+            held.put("exploration_fraction", named_float(exploration_fraction.value()))
+        if exploration_initial_eps:
+            held.put("exploration_initial_eps", named_float(exploration_initial_eps.value()))
+        if exploration_final_eps:
+            held.put("exploration_final_eps", named_float(exploration_final_eps.value()))
+        if max_grad_norm:
+            held.put("max_grad_norm", named_float(max_grad_norm.value()))
+        if double_q:
+            held.put("double_q", named_bool(double_q.value()))
+        if dueling:
+            held.put("dueling", named_bool(dueling.value()))
+        if prioritized_replay:
+            held.put("prioritized_replay", named_bool(prioritized_replay.value()))
+        if prioritized_replay_alpha:
+            held.put("prioritized_replay_alpha", named_float(prioritized_replay_alpha.value()))
+        if prioritized_replay_beta0:
+            held.put("prioritized_replay_beta0", named_float(prioritized_replay_beta0.value()))
+        if prioritized_replay_beta_iters:
+            held.put("prioritized_replay_beta_iters", named_int(prioritized_replay_beta_iters.value()))
+        if prioritized_replay_eps:
+            held.put("prioritized_replay_eps", named_float(prioritized_replay_eps.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_DQN), fit_arrays, fit_values)
+        var holds: List[String] = ["gradient_steps", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> DQN:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DQN(wrapped=made^)
+
+    def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> DQN:
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("observations", observations^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_observations", next_observations^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DQN(wrapped=made^)
+
+    def train(mut self, gradient_steps: Optional[Int] = None) raises -> DQN:
+        """The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if gradient_steps:
+            own.put_given("gradient_steps", named_int(gradient_steps.value()))
+        var takes: List[String] = ["gradient_steps", "device"]
+        var replaces: List[String] = ["gradient_steps"]
+        var changed = own.picked(replaces)
+        var got = self.held.call(self._ids[2], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return DQN(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> DQN:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[6], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DQN(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct A2C(Movable):
+    """A2C, for numbered actions and for numbers."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, normalize_advantage: Optional[Bool] = None, baseline: Optional[Bool] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if n_steps:
+            held.put("n_steps", named_int(n_steps.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if gae_lambda:
+            held.put("gae_lambda", named_float(gae_lambda.value()))
+        if ent_coef:
+            held.put("ent_coef", named_float(ent_coef.value()))
+        if vf_coef:
+            held.put("vf_coef", named_float(vf_coef.value()))
+        if max_grad_norm:
+            held.put("max_grad_norm", named_float(max_grad_norm.value()))
+        if normalize_advantage:
+            held.put("normalize_advantage", named_bool(normalize_advantage.value()))
+        if baseline:
+            held.put("baseline", named_bool(baseline.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_A2C), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> A2C:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return A2C(wrapped=made^)
+
+    def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> A2C:
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("observations", observations^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_observations", next_observations^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return A2C(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> A2C:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return A2C(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct PPO(Movable):
+    """PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, batch_size: Optional[Int] = None, n_epochs: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, clip_range: Optional[Value] = None, normalize_advantage: Optional[Bool] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, normalize_advantage, ent_coef, vf_coef, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if n_steps:
+            held.put("n_steps", named_int(n_steps.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if n_epochs:
+            held.put("n_epochs", named_int(n_epochs.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if gae_lambda:
+            held.put("gae_lambda", named_float(gae_lambda.value()))
+        if clip_range:
+            held.put("clip_range", clip_range.value().named())
+        if normalize_advantage:
+            held.put("normalize_advantage", named_bool(normalize_advantage.value()))
+        if ent_coef:
+            held.put("ent_coef", named_float(ent_coef.value()))
+        if vf_coef:
+            held.put("vf_coef", named_float(vf_coef.value()))
+        if max_grad_norm:
+            held.put("max_grad_norm", named_float(max_grad_norm.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_PPO), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> PPO:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return PPO(wrapped=made^)
+
+    def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> PPO:
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("observations", observations^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_observations", next_observations^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return PPO(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> PPO:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return PPO(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct DDPG(Movable):
+    """DDPG, for an action that is numbers between bounds."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, action_noise: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if buffer_size:
+            held.put("buffer_size", named_int(buffer_size.value()))
+        if learning_starts:
+            held.put("learning_starts", named_int(learning_starts.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if train_freq:
+            held.put("train_freq", named_int(train_freq.value()))
+        if gradient_steps:
+            held.put("gradient_steps", named_int(gradient_steps.value()))
+        if action_noise:
+            held.put("action_noise", named_float(action_noise.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_DDPG), fit_arrays, fit_values)
+        var holds: List[String] = ["gradient_steps", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> DDPG:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DDPG(wrapped=made^)
+
+    def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> DDPG:
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("observations", observations^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_observations", next_observations^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DDPG(wrapped=made^)
+
+    def train(mut self, gradient_steps: Optional[Int] = None) raises -> DDPG:
+        """The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if gradient_steps:
+            own.put_given("gradient_steps", named_int(gradient_steps.value()))
+        var takes: List[String] = ["gradient_steps", "device"]
+        var replaces: List[String] = ["gradient_steps"]
+        var changed = own.picked(replaces)
+        var got = self.held.call(self._ids[2], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return DDPG(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> DDPG:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[6], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DDPG(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct TD3(Movable):
+    """TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, action_noise: Optional[Float64] = None, policy_delay: Optional[Int] = None, target_policy_noise: Optional[Float64] = None, target_noise_clip: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, policy_delay, target_policy_noise, target_noise_clip, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if buffer_size:
+            held.put("buffer_size", named_int(buffer_size.value()))
+        if learning_starts:
+            held.put("learning_starts", named_int(learning_starts.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if train_freq:
+            held.put("train_freq", named_int(train_freq.value()))
+        if gradient_steps:
+            held.put("gradient_steps", named_int(gradient_steps.value()))
+        if action_noise:
+            held.put("action_noise", named_float(action_noise.value()))
+        if policy_delay:
+            held.put("policy_delay", named_int(policy_delay.value()))
+        if target_policy_noise:
+            held.put("target_policy_noise", named_float(target_policy_noise.value()))
+        if target_noise_clip:
+            held.put("target_noise_clip", named_float(target_noise_clip.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "policy_delay", "target_policy_noise", "target_noise_clip", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_TD3), fit_arrays, fit_values)
+        var holds: List[String] = ["gradient_steps", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> TD3:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return TD3(wrapped=made^)
+
+    def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> TD3:
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("observations", observations^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_observations", next_observations^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return TD3(wrapped=made^)
+
+    def train(mut self, gradient_steps: Optional[Int] = None) raises -> TD3:
+        """The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if gradient_steps:
+            own.put_given("gradient_steps", named_int(gradient_steps.value()))
+        var takes: List[String] = ["gradient_steps", "device"]
+        var replaces: List[String] = ["gradient_steps"]
+        var changed = own.picked(replaces)
+        var got = self.held.call(self._ids[2], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return TD3(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> TD3:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[6], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return TD3(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct SAC(Movable):
+    """SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, ent_coef: Optional[Float64] = None, target_update_interval: Optional[Int] = None, target_entropy: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if buffer_size:
+            held.put("buffer_size", named_int(buffer_size.value()))
+        if learning_starts:
+            held.put("learning_starts", named_int(learning_starts.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if train_freq:
+            held.put("train_freq", named_int(train_freq.value()))
+        if gradient_steps:
+            held.put("gradient_steps", named_int(gradient_steps.value()))
+        if ent_coef:
+            held.put("ent_coef", named_float(ent_coef.value()))
+        if target_update_interval:
+            held.put("target_update_interval", named_int(target_update_interval.value()))
+        if target_entropy:
+            held.put("target_entropy", named_float(target_entropy.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_SAC), fit_arrays, fit_values)
+        var holds: List[String] = ["gradient_steps", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> SAC:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SAC(wrapped=made^)
+
+    def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> SAC:
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("observations", observations^)
+        own.put_array("actions", actions^)
+        own.put_array("rewards", rewards^)
+        own.put_array("next_observations", next_observations^)
+        if terminated:
+            own.put_array("terminated", terminated.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SAC(wrapped=made^)
+
+    def train(mut self, gradient_steps: Optional[Int] = None) raises -> SAC:
+        """The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if gradient_steps:
+            own.put_given("gradient_steps", named_int(gradient_steps.value()))
+        var takes: List[String] = ["gradient_steps", "device"]
+        var replaces: List[String] = ["gradient_steps"]
+        var changed = own.picked(replaces)
+        var got = self.held.call(self._ids[2], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return SAC(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> SAC:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[6], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SAC(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct APG(Movable):
+    """Analytic policy gradients: a policy trained through the environment's own programs."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, horizon: Optional[Int] = None, gamma: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, horizon, gamma, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("env", env^)
+        if learning_rate:
+            held.put("learning_rate", learning_rate.value().named())
+        if horizon:
+            held.put("horizon", named_int(horizon.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if max_grad_norm:
+            held.put("max_grad_norm", named_float(max_grad_norm.value()))
+        if n_envs:
+            held.put("n_envs", named_int(n_envs.value()))
+        if net_arch:
+            held.put_array("net_arch", net_arch.take())
+        if activation:
+            held.put("activation", named_text(activation.value()))
+        if optimizer:
+            held.put("optimizer", named_text(optimizer.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["env", "net_arch"]
+        var fit_values: List[String] = ["learning_rate", "horizon", "gamma", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"]
+        var got = held.fit(function_id(_FN_RL_MAKE_APG), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
+
+    def learn(mut self, total_timesteps: Int) raises -> APG:
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put("total_timesteps", named_int(total_timesteps))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[0], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return APG(wrapped=made^)
+
+    def predict(mut self, var observation: FunctionArray, deterministic: Optional[Bool] = None, first_draw: Optional[Int] = None) raises -> FunctionOutputs:
+        """The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("observation", observation^)
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if first_draw:
+            own.put("first_draw", named_int(first_draw.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def evaluate(mut self, n_eval_episodes: Optional[Int] = None, deterministic: Optional[Bool] = None, max_episode_steps: Optional[Int] = None) raises -> FunctionOutputs:
+        """What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds."""
+        var own = HeldFit()
+        if n_eval_episodes:
+            own.put("n_eval_episodes", named_int(n_eval_episodes.value()))
+        if deterministic:
+            own.put("deterministic", named_bool(deterministic.value()))
+        if max_episode_steps:
+            own.put("max_episode_steps", named_int(max_episode_steps.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def get_parameters(mut self) raises -> FunctionOutputs:
+        """The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def set_parameters(mut self, var parameters: FunctionArray) raises -> APG:
+        """The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("parameters", parameters^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[4], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return APG(wrapped=made^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
 
 struct ProblemSpec(Movable):
     """A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X))."""
@@ -34553,3 +37021,1926 @@ struct DiscreteGuideTable(Movable):
         var drops: List[String] = List[String]()
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
         return DiscreteGuideTable(wrapped=made^)
+
+struct ADWIN(Movable):
+    """An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, delta: Optional[Float64] = None, clock: Optional[Int] = None, max_buckets: Optional[Int] = None, min_window_length: Optional[Int] = None, grace_period: Optional[Int] = None, n_streams: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: delta, clock, max_buckets, min_window_length, grace_period, n_streams, device; the arrays are moved in."""
+        var held = HeldFit()
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if clock:
+            held.put("clock", named_int(clock.value()))
+        if max_buckets:
+            held.put("max_buckets", named_int(max_buckets.value()))
+        if min_window_length:
+            held.put("min_window_length", named_int(min_window_length.value()))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if n_streams:
+            held.put("n_streams", named_int(n_streams.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["delta", "clock", "max_buckets", "min_window_length", "grace_period", "n_streams", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_ADWIN), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state", "drift_detected", "n_detections", "estimation", "width", "total", "variance", "changes"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "n_detections", "width", "changes"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_ADWIN_UPDATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_ADWIN_UPDATE)]
+
+    def update(mut self, var x: FunctionArray) raises -> ADWIN:
+        """The window after the values x, in their order, what detector.update(x) keeps. A batch of n values leaves the same numbers, to the last bit, as n calls of one value. Each value may cut the window the next one meets, so the values of one stream are folded one after another by one thread of the device; give many streams as columns and they run side by side. Returns state, drift_detected, n_detections, estimation, width, total, variance and changes, 1 at each value that was a change. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["state"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["state", "drift_detected", "n_detections", "estimation", "width", "total", "variance", "changes"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "n_detections", "width", "changes"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ADWIN(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct DDM(Movable):
+    """The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, warm_start: Optional[Int] = None, warning_threshold: Optional[Float64] = None, drift_threshold: Optional[Float64] = None, n_streams: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: warm_start, warning_threshold, drift_threshold, n_streams, device; the arrays are moved in."""
+        var held = HeldFit()
+        if warm_start:
+            held.put("warm_start", named_int(warm_start.value()))
+        if warning_threshold:
+            held.put("warning_threshold", named_float(warning_threshold.value()))
+        if drift_threshold:
+            held.put("drift_threshold", named_float(drift_threshold.value()))
+        if n_streams:
+            held.put("n_streams", named_int(n_streams.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["warm_start", "warning_threshold", "drift_threshold", "n_streams", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_DDM), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_DDM_UPDATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_DDM_UPDATE)]
+
+    def update(mut self, var x: FunctionArray) raises -> DDM:
+        """The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing. Each value is compared with what the ones before it left, so one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["state"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DDM(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct EDDM(Movable):
+    """The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, warm_start: Optional[Int] = None, alpha: Optional[Float64] = None, beta: Optional[Float64] = None, n_streams: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: warm_start, alpha, beta, n_streams, device; the arrays are moved in."""
+        var held = HeldFit()
+        if warm_start:
+            held.put("warm_start", named_int(warm_start.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if beta:
+            held.put("beta", named_float(beta.value()))
+        if n_streams:
+            held.put("n_streams", named_int(n_streams.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["warm_start", "alpha", "beta", "n_streams", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_EDDM), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_EDDM_UPDATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_EDDM_UPDATE)]
+
+    def update(mut self, var x: FunctionArray) raises -> EDDM:
+        """The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. A warning stands until the next error. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["state"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["state", "drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "warning_detected", "n_detections", "changes", "warnings"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EDDM(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct PageHinkley(Movable):
+    """The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, min_instances: Optional[Int] = None, delta: Optional[Float64] = None, threshold: Optional[Float64] = None, alpha: Optional[Float64] = None, mode: Optional[String] = None, n_streams: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: min_instances, delta, threshold, alpha, mode, n_streams, device; the arrays are moved in."""
+        var held = HeldFit()
+        if min_instances:
+            held.put("min_instances", named_int(min_instances.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if threshold:
+            held.put("threshold", named_float(threshold.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if mode:
+            held.put("mode", named_text(mode.value()))
+        if n_streams:
+            held.put("n_streams", named_int(n_streams.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["min_instances", "delta", "threshold", "alpha", "mode", "n_streams", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_PAGE_HINKLEY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state", "drift_detected", "n_detections", "changes"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "n_detections", "changes"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_PAGE_HINKLEY_UPDATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_PAGE_HINKLEY_UPDATE)]
+
+    def update(mut self, var x: FunctionArray) raises -> PageHinkley:
+        """The test after the values x, in their order, what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, n_detections and changes. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["state"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["state", "drift_detected", "n_detections", "changes"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "n_detections", "changes"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return PageHinkley(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct KSWIN(Movable):
+    """The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, alpha: Optional[Float64] = None, window_size: Optional[Int] = None, stat_size: Optional[Int] = None, seed: Optional[Value] = None, n_streams: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: alpha, window_size, stat_size, seed, window, n_streams, device; the arrays are moved in."""
+        var held = HeldFit()
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if window_size:
+            held.put("window_size", named_int(window_size.value()))
+        if stat_size:
+            held.put("stat_size", named_int(stat_size.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if n_streams:
+            held.put("n_streams", named_int(n_streams.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["alpha", "window_size", "stat_size", "seed", "window", "n_streams", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_KSWIN), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state", "drift_detected", "n_detections", "changes"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "n_detections", "changes"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_KSWIN_UPDATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_KSWIN_UPDATE)]
+
+    def update(mut self, var x: FunctionArray) raises -> KSWIN:
+        """The window after the values x, in their order, what detector.update(x) keeps. The older sample of each test is drawn by the seed, the stream's number and the value's place in it, so how the values are cut into batches changes nothing. One stream is folded by one thread of the device and streams given as columns run side by side. Returns state, drift_detected, n_detections and changes. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["state"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["state", "drift_detected", "n_detections", "changes"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["drift_detected", "n_detections", "changes"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return KSWIN(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct Quantile(Movable):
+    """A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, q: Optional[Float64] = None, n_streams: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: q, n_streams, device; the arrays are moved in."""
+        var held = HeldFit()
+        if q:
+            held.put("q", named_float(q.value()))
+        if n_streams:
+            held.put("n_streams", named_int(n_streams.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["q", "n_streams", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_QUANTILE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state", "value"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_QUANTILE_UPDATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_QUANTILE_UPDATE)]
+
+    def update(mut self, var x: FunctionArray) raises -> Quantile:
+        """The running quantile after the values x, in their order, what quantile.update(x) keeps. Each value moves the five markers the next one meets, so one stream is folded by one thread of the device and streams given as columns run side by side. In a recording mojolearn.ops Session value carries a gradient in x. Returns state and value. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["state"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["state", "value"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return Quantile(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct HoeffdingTreeClassifier(Movable):
+    """A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, n_classes: Int, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, split_criterion: Optional[String] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, nb_threshold: Optional[Int] = None, nominal_attributes: Optional[Value] = None, binary_split: Optional[Bool] = None, min_branch_fraction: Optional[Float64] = None, max_share_to_split: Optional[Float64] = None, max_size: Optional[Float64] = None, memory_estimate_period: Optional[Int] = None, stop_mem_management: Optional[Bool] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, n_splits: Optional[Int] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_classes, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, splitter, binary_split, min_branch_fraction, max_share_to_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        held.put("n_classes", named_int(n_classes))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if split_criterion:
+            held.put("split_criterion", named_text(split_criterion.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if nb_threshold:
+            held.put("nb_threshold", named_int(nb_threshold.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if min_branch_fraction:
+            held.put("min_branch_fraction", named_float(min_branch_fraction.value()))
+        if max_share_to_split:
+            held.put("max_share_to_split", named_float(max_share_to_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if memory_estimate_period:
+            held.put("memory_estimate_period", named_int(memory_estimate_period.value()))
+        if stop_mem_management:
+            held.put("stop_mem_management", named_bool(stop_mem_management.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if n_splits:
+            held.put("n_splits", named_int(n_splits.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_HOEFFDING_TREE_CLASSIFIER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingTreeClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingTreeClassifier(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingTreeClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingTreeClassifier(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def predict_proba_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def predict_proba_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingTreeClassifier:
+        """learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingTreeClassifier(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct HoeffdingTreeRegressor(Movable):
+    """A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, model_selector_decay: Optional[Float64] = None, nominal_attributes: Optional[Value] = None, min_samples_split: Optional[Int] = None, binary_split: Optional[Bool] = None, max_size: Optional[Float64] = None, memory_estimate_period: Optional[Int] = None, stop_mem_management: Optional[Bool] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, radius: Optional[Float64] = None, leaf_learning_rate: Optional[Float64] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, grace_period, max_depth, delta, tau, leaf_prediction, leaf_model, model_selector_decay, nominal_attributes, splitter, min_samples_split, binary_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, radius, leaf_learning_rate, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if model_selector_decay:
+            held.put("model_selector_decay", named_float(model_selector_decay.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if min_samples_split:
+            held.put("min_samples_split", named_int(min_samples_split.value()))
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if memory_estimate_period:
+            held.put("memory_estimate_period", named_int(memory_estimate_period.value()))
+        if stop_mem_management:
+            held.put("stop_mem_management", named_bool(stop_mem_management.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if radius:
+            held.put("radius", named_float(radius.value()))
+        if leaf_learning_rate:
+            held.put("leaf_learning_rate", named_float(leaf_learning_rate.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_HOEFFDING_TREE_REGRESSOR), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_TEST_THEN_LEARN_VALUES), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_TEST_THEN_LEARN_VALUES), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingTreeRegressor:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingTreeRegressor(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingTreeRegressor:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingTreeRegressor(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingTreeRegressor:
+        """As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingTreeRegressor(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct HoeffdingAdaptiveTreeRegressor(Movable):
+    """A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, model_selector_decay: Optional[Float64] = None, nominal_attributes: Optional[Value] = None, min_samples_split: Optional[Int] = None, bootstrap_sampling: Optional[Bool] = None, drift_window_threshold: Optional[Int] = None, switch_significance: Optional[Float64] = None, binary_split: Optional[Bool] = None, max_size: Optional[Float64] = None, memory_estimate_period: Optional[Int] = None, stop_mem_management: Optional[Bool] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, seed: Optional[Value] = None, max_alternates: Optional[Int] = None, radius: Optional[Float64] = None, leaf_learning_rate: Optional[Float64] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, grace_period, max_depth, delta, tau, leaf_prediction, leaf_model, model_selector_decay, nominal_attributes, splitter, min_samples_split, bootstrap_sampling, drift_window_threshold, drift_detector, switch_significance, binary_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, max_alternates, radius, leaf_learning_rate, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if model_selector_decay:
+            held.put("model_selector_decay", named_float(model_selector_decay.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if min_samples_split:
+            held.put("min_samples_split", named_int(min_samples_split.value()))
+        if bootstrap_sampling:
+            held.put("bootstrap_sampling", named_bool(bootstrap_sampling.value()))
+        if drift_window_threshold:
+            held.put("drift_window_threshold", named_int(drift_window_threshold.value()))
+        if switch_significance:
+            held.put("switch_significance", named_float(switch_significance.value()))
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if memory_estimate_period:
+            held.put("memory_estimate_period", named_int(memory_estimate_period.value()))
+        if stop_mem_management:
+            held.put("stop_mem_management", named_bool(stop_mem_management.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if max_alternates:
+            held.put("max_alternates", named_int(max_alternates.value()))
+        if radius:
+            held.put("radius", named_float(radius.value()))
+        if leaf_learning_rate:
+            held.put("leaf_learning_rate", named_float(leaf_learning_rate.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "bootstrap_sampling", "drift_window_threshold", "drift_detector", "switch_significance", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "max_alternates", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_HOEFFDING_ADAPTIVE_TREE_REGRESSOR), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_TEST_THEN_LEARN_VALUES), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_TEST_THEN_LEARN_VALUES), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingAdaptiveTreeRegressor:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingAdaptiveTreeRegressor(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingAdaptiveTreeRegressor:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingAdaptiveTreeRegressor(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingAdaptiveTreeRegressor:
+        """As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingAdaptiveTreeRegressor(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct ARFRegressor(Movable):
+    """An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, n_models: Optional[Int] = None, max_features: Optional[Value] = None, aggregation_method: Optional[String] = None, lambda_value: Optional[Float64] = None, disable_weighted_vote: Optional[Bool] = None, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, model_selector_decay: Optional[Float64] = None, nominal_attributes: Optional[Value] = None, min_samples_split: Optional[Int] = None, binary_split: Optional[Bool] = None, max_size: Optional[Float64] = None, memory_estimate_period: Optional[Int] = None, stop_mem_management: Optional[Bool] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, seed: Optional[Value] = None, drift_delta: Optional[Float64] = None, warning_delta: Optional[Float64] = None, radius: Optional[Float64] = None, leaf_learning_rate: Optional[Float64] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_models, max_features, aggregation_method, lambda_value, metric, disable_weighted_vote, drift_detector, warning_detector, grace_period, max_depth, delta, tau, leaf_prediction, leaf_model, model_selector_decay, nominal_attributes, splitter, min_samples_split, binary_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, drift_delta, warning_delta, radius, leaf_learning_rate, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        if n_models:
+            held.put("n_models", named_int(n_models.value()))
+        if max_features:
+            held.put("max_features", max_features.value().named())
+        if aggregation_method:
+            held.put("aggregation_method", named_text(aggregation_method.value()))
+        if lambda_value:
+            held.put("lambda_value", named_float(lambda_value.value()))
+        if disable_weighted_vote:
+            held.put("disable_weighted_vote", named_bool(disable_weighted_vote.value()))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if model_selector_decay:
+            held.put("model_selector_decay", named_float(model_selector_decay.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if min_samples_split:
+            held.put("min_samples_split", named_int(min_samples_split.value()))
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if memory_estimate_period:
+            held.put("memory_estimate_period", named_int(memory_estimate_period.value()))
+        if stop_mem_management:
+            held.put("stop_mem_management", named_bool(stop_mem_management.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if drift_delta:
+            held.put("drift_delta", named_float(drift_delta.value()))
+        if warning_delta:
+            held.put("warning_delta", named_float(warning_delta.value()))
+        if radius:
+            held.put("radius", named_float(radius.value()))
+        if leaf_learning_rate:
+            held.put("leaf_learning_rate", named_float(leaf_learning_rate.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_models", "max_features", "aggregation_method", "lambda_value", "metric", "disable_weighted_vote", "drift_detector", "warning_detector", "grace_period", "max_depth", "delta", "tau", "leaf_prediction", "leaf_model", "model_selector_decay", "nominal_attributes", "splitter", "min_samples_split", "binary_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "drift_delta", "warning_delta", "radius", "leaf_learning_rate", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_ARF_REGRESSOR), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_TEST_THEN_LEARN_VALUES), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_PREDICT_VALUES), function_id(_FN_STREAMING_TEST_THEN_LEARN_VALUES), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> ARFRegressor:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ARFRegressor(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> ARFRegressor:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ARFRegressor(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> ARFRegressor:
+        """As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ARFRegressor(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct CluStream(Movable):
+    """The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, max_micro_clusters: Optional[Int] = None, micro_cluster_r_factor: Optional[Float64] = None, time_window: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_macro_clusters, max_micro_clusters, micro_cluster_r_factor, time_window, time_gap, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        if max_micro_clusters:
+            held.put("max_micro_clusters", named_int(max_micro_clusters.value()))
+        if micro_cluster_r_factor:
+            held.put("micro_cluster_r_factor", named_float(micro_cluster_r_factor.value()))
+        if time_window:
+            held.put("time_window", named_int(time_window.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_macro_clusters", "max_micro_clusters", "micro_cluster_r_factor", "time_window", "time_gap", "seed", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_CLUSTREAM), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "labels"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["labels"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+
+    def learn_many(mut self, var X: FunctionArray) raises -> CluStream:
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model", "labels"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["labels"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return CluStream(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray) raises -> CluStream:
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model", "labels"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["labels"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return CluStream(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def micro_clusters(mut self) raises -> FunctionOutputs:
+        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct DenStream(Movable):
+    """The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1))."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, decaying_factor: Optional[Float64] = None, beta: Optional[Float64] = None, mu: Optional[Float64] = None, epsilon: Optional[Float64] = None, stream_speed: Optional[Int] = None, max_micro_clusters: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, decaying_factor, beta, mu, epsilon, n_samples_init, stream_speed, max_micro_clusters, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        if decaying_factor:
+            held.put("decaying_factor", named_float(decaying_factor.value()))
+        if beta:
+            held.put("beta", named_float(beta.value()))
+        if mu:
+            held.put("mu", named_float(mu.value()))
+        if epsilon:
+            held.put("epsilon", named_float(epsilon.value()))
+        if stream_speed:
+            held.put("stream_speed", named_int(stream_speed.value()))
+        if max_micro_clusters:
+            held.put("max_micro_clusters", named_int(max_micro_clusters.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "decaying_factor", "beta", "mu", "epsilon", "n_samples_init", "stream_speed", "max_micro_clusters", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_DENSTREAM), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "labels"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["labels"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+
+    def learn_many(mut self, var X: FunctionArray) raises -> DenStream:
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model", "labels"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["labels"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DenStream(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray) raises -> DenStream:
+        """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model", "labels"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["labels"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DenStream(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def micro_clusters(mut self) raises -> FunctionOutputs:
+        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct HoeffdingAdaptiveTreeClassifier(Movable):
+    """A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, n_classes: Int, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, split_criterion: Optional[String] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, nb_threshold: Optional[Int] = None, nominal_attributes: Optional[Value] = None, bootstrap_sampling: Optional[Bool] = None, drift_window_threshold: Optional[Int] = None, switch_significance: Optional[Float64] = None, binary_split: Optional[Bool] = None, min_branch_fraction: Optional[Float64] = None, max_share_to_split: Optional[Float64] = None, max_size: Optional[Float64] = None, memory_estimate_period: Optional[Int] = None, stop_mem_management: Optional[Bool] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, seed: Optional[Value] = None, max_alternates: Optional[Int] = None, n_splits: Optional[Int] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_classes, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, splitter, bootstrap_sampling, drift_window_threshold, drift_detector, switch_significance, binary_split, min_branch_fraction, max_share_to_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, max_alternates, n_splits, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        held.put("n_classes", named_int(n_classes))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if split_criterion:
+            held.put("split_criterion", named_text(split_criterion.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if nb_threshold:
+            held.put("nb_threshold", named_int(nb_threshold.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if bootstrap_sampling:
+            held.put("bootstrap_sampling", named_bool(bootstrap_sampling.value()))
+        if drift_window_threshold:
+            held.put("drift_window_threshold", named_int(drift_window_threshold.value()))
+        if switch_significance:
+            held.put("switch_significance", named_float(switch_significance.value()))
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if min_branch_fraction:
+            held.put("min_branch_fraction", named_float(min_branch_fraction.value()))
+        if max_share_to_split:
+            held.put("max_share_to_split", named_float(max_share_to_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if memory_estimate_period:
+            held.put("memory_estimate_period", named_int(memory_estimate_period.value()))
+        if stop_mem_management:
+            held.put("stop_mem_management", named_bool(stop_mem_management.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if max_alternates:
+            held.put("max_alternates", named_int(max_alternates.value()))
+        if n_splits:
+            held.put("n_splits", named_int(n_splits.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_classes", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "bootstrap_sampling", "drift_window_threshold", "drift_detector", "switch_significance", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "max_alternates", "n_splits", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_HOEFFDING_ADAPTIVE_TREE_CLASSIFIER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingAdaptiveTreeClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingAdaptiveTreeClassifier(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingAdaptiveTreeClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingAdaptiveTreeClassifier(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def predict_proba_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def predict_proba_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> HoeffdingAdaptiveTreeClassifier:
+        """learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HoeffdingAdaptiveTreeClassifier(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct ARFClassifier(Movable):
+    """An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, n_classes: Int, n_models: Optional[Int] = None, max_features: Optional[Value] = None, lambda_value: Optional[Float64] = None, disable_weighted_vote: Optional[Bool] = None, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, split_criterion: Optional[String] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, nb_threshold: Optional[Int] = None, nominal_attributes: Optional[Value] = None, binary_split: Optional[Bool] = None, min_branch_fraction: Optional[Float64] = None, max_share_to_split: Optional[Float64] = None, max_size: Optional[Float64] = None, memory_estimate_period: Optional[Int] = None, stop_mem_management: Optional[Bool] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, seed: Optional[Value] = None, drift_delta: Optional[Float64] = None, warning_delta: Optional[Float64] = None, n_splits: Optional[Int] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_classes, n_models, max_features, lambda_value, metric, disable_weighted_vote, drift_detector, warning_detector, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, splitter, binary_split, min_branch_fraction, max_share_to_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, drift_delta, warning_delta, n_splits, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        held.put("n_classes", named_int(n_classes))
+        if n_models:
+            held.put("n_models", named_int(n_models.value()))
+        if max_features:
+            held.put("max_features", max_features.value().named())
+        if lambda_value:
+            held.put("lambda_value", named_float(lambda_value.value()))
+        if disable_weighted_vote:
+            held.put("disable_weighted_vote", named_bool(disable_weighted_vote.value()))
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if split_criterion:
+            held.put("split_criterion", named_text(split_criterion.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if nb_threshold:
+            held.put("nb_threshold", named_int(nb_threshold.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if min_branch_fraction:
+            held.put("min_branch_fraction", named_float(min_branch_fraction.value()))
+        if max_share_to_split:
+            held.put("max_share_to_split", named_float(max_share_to_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if memory_estimate_period:
+            held.put("memory_estimate_period", named_int(memory_estimate_period.value()))
+        if stop_mem_management:
+            held.put("stop_mem_management", named_bool(stop_mem_management.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if drift_delta:
+            held.put("drift_delta", named_float(drift_delta.value()))
+        if warning_delta:
+            held.put("warning_delta", named_float(warning_delta.value()))
+        if n_splits:
+            held.put("n_splits", named_int(n_splits.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_classes", "n_models", "max_features", "lambda_value", "metric", "disable_weighted_vote", "drift_detector", "warning_detector", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "splitter", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "memory_estimate_period", "stop_mem_management", "remove_poor_attrs", "merit_preprune", "seed", "drift_delta", "warning_delta", "n_splits", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_ARF_CLASSIFIER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> ARFClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ARFClassifier(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> ARFClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ARFClassifier(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def predict_proba_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def predict_proba_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> ARFClassifier:
+        """learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ARFClassifier(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct OzaBaggingClassifier(Movable):
+    """Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, n_classes: Int, n_models: Optional[Int] = None, seed: Optional[Value] = None, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, split_criterion: Optional[String] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, nb_threshold: Optional[Int] = None, nominal_attributes: Optional[Value] = None, binary_split: Optional[Bool] = None, min_branch_fraction: Optional[Float64] = None, max_share_to_split: Optional[Float64] = None, max_size: Optional[Float64] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, n_splits: Optional[Int] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_classes, n_models, seed, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, binary_split, min_branch_fraction, max_share_to_split, max_size, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        held.put("n_classes", named_int(n_classes))
+        if n_models:
+            held.put("n_models", named_int(n_models.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if split_criterion:
+            held.put("split_criterion", named_text(split_criterion.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if nb_threshold:
+            held.put("nb_threshold", named_int(nb_threshold.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if min_branch_fraction:
+            held.put("min_branch_fraction", named_float(min_branch_fraction.value()))
+        if max_share_to_split:
+            held.put("max_share_to_split", named_float(max_share_to_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if n_splits:
+            held.put("n_splits", named_int(n_splits.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_classes", "n_models", "seed", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_OZA_BAGGING_CLASSIFIER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> OzaBaggingClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OzaBaggingClassifier(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> OzaBaggingClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OzaBaggingClassifier(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def predict_proba_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def predict_proba_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> OzaBaggingClassifier:
+        """learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OzaBaggingClassifier(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct OzaBoostingClassifier(Movable):
+    """Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, n_classes: Int, n_models: Optional[Int] = None, seed: Optional[Value] = None, grace_period: Optional[Int] = None, max_depth: Optional[Int] = None, split_criterion: Optional[String] = None, delta: Optional[Float64] = None, tau: Optional[Float64] = None, leaf_prediction: Optional[String] = None, nb_threshold: Optional[Int] = None, nominal_attributes: Optional[Value] = None, binary_split: Optional[Bool] = None, min_branch_fraction: Optional[Float64] = None, max_share_to_split: Optional[Float64] = None, max_size: Optional[Float64] = None, remove_poor_attrs: Optional[Bool] = None, merit_preprune: Optional[Bool] = None, n_splits: Optional[Int] = None, max_categories: Optional[Int] = None, max_leaves: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, n_classes, n_models, seed, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, binary_split, min_branch_fraction, max_share_to_split, max_size, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        held.put("n_classes", named_int(n_classes))
+        if n_models:
+            held.put("n_models", named_int(n_models.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if grace_period:
+            held.put("grace_period", named_int(grace_period.value()))
+        if max_depth:
+            held.put("max_depth", named_int(max_depth.value()))
+        if split_criterion:
+            held.put("split_criterion", named_text(split_criterion.value()))
+        if delta:
+            held.put("delta", named_float(delta.value()))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if leaf_prediction:
+            held.put("leaf_prediction", named_text(leaf_prediction.value()))
+        if nb_threshold:
+            held.put("nb_threshold", named_int(nb_threshold.value()))
+        if nominal_attributes:
+            held.put("nominal_attributes", nominal_attributes.value().named())
+        if binary_split:
+            held.put("binary_split", named_bool(binary_split.value()))
+        if min_branch_fraction:
+            held.put("min_branch_fraction", named_float(min_branch_fraction.value()))
+        if max_share_to_split:
+            held.put("max_share_to_split", named_float(max_share_to_split.value()))
+        if max_size:
+            held.put("max_size", named_float(max_size.value()))
+        if remove_poor_attrs:
+            held.put("remove_poor_attrs", named_bool(remove_poor_attrs.value()))
+        if merit_preprune:
+            held.put("merit_preprune", named_bool(merit_preprune.value()))
+        if n_splits:
+            held.put("n_splits", named_int(n_splits.value()))
+        if max_categories:
+            held.put("max_categories", named_int(max_categories.value()))
+        if max_leaves:
+            held.put("max_leaves", named_int(max_leaves.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "n_classes", "n_models", "seed", "grace_period", "max_depth", "split_criterion", "delta", "tau", "leaf_prediction", "nb_threshold", "nominal_attributes", "binary_split", "min_branch_fraction", "max_share_to_split", "max_size", "remove_poor_attrs", "merit_preprune", "n_splits", "max_categories", "max_leaves", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_OZA_BOOSTING_CLASSIFIER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN), function_id(_FN_STREAMING_TREE_NODES)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> OzaBoostingClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OzaBoostingClassifier(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> OzaBoostingClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OzaBoostingClassifier(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def predict_proba_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def predict_proba_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None) raises -> OzaBoostingClassifier:
+        """learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        if w:
+            own.put_array("w", w.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OzaBoostingClassifier(wrapped=made^)
+
+    def nodes(mut self) raises -> FunctionOutputs:
+        """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct ALMAClassifier(Movable):
+    """A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_features: Int, p: Optional[Int] = None, alpha: Optional[Float64] = None, B: Optional[Float64] = None, C: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_features, p, alpha, B, C, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_features", named_int(n_features))
+        if p:
+            held.put("p", named_int(p.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if B:
+            held.put("B", named_float(B.value()))
+        if C:
+            held.put("C", named_float(C.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_features", "p", "alpha", "B", "C", "device"]
+        var got = held.fit(function_id(_FN_STREAMING_ALMA_CLASSIFIER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_LEARN_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_PREDICT_PROBA_MANY), function_id(_FN_STREAMING_TEST_THEN_LEARN)]
+
+    def learn_many(mut self, var X: FunctionArray, var y: FunctionArray) raises -> ALMAClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ALMAClassifier(wrapped=made^)
+
+    def learn_one(mut self, var x: FunctionArray, var y: FunctionArray) raises -> ALMAClassifier:
+        """The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        own.put_array("y", y^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ALMAClassifier(wrapped=made^)
+
+    def predict_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def predict_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def predict_proba_many(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def predict_proba_one(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def test_then_learn(mut self, var X: FunctionArray, var y: FunctionArray) raises -> ALMAClassifier:
+        """learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("y", y^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["model", "y_pred"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["y_pred"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ALMAClassifier(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")

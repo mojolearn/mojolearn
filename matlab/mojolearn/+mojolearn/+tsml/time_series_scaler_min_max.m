@@ -1,9 +1,11 @@
 function varargout = time_series_scaler_min_max(varargin)
 %TIME_SERIES_SCALER_MIN_MAX  Each coordinate of each series brought to the range value_range, what tslearn's TimeSeriesScalerMinMax(value_range).fit_transform(X) computes. Padding stays NaN; a constant series becomes the range's least. Returns X's shape, float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[1., 2., 5.]] becomes [[0, 0.25, 1]].
-%   [X_scaled] = mojolearn.tsml.time_series_scaler_min_max(X, value_range, Name, Value, ...)
+%   [X_scaled] = mojolearn.tsml.time_series_scaler_min_max(X, value_range, per_timeseries, per_feature, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     value_range: (least, greatest) of a scaled series (tuple|list|array, default [0.0, 1.0]).
+%     per_timeseries: True only: each series is scaled by its own numbers. To scale by the numbers of all series give their times as rows to StandardScaler or MinMaxScaler (bool, default true).
+%     per_feature: Whether each coordinate is scaled by its own numbers. False: a series' coordinates together, by one pair (bool, default true).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: X_scaled
 %     X_scaled: The scaled series.

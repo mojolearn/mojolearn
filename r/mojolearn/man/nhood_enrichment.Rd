@@ -19,7 +19,7 @@ nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000
 \item{n_jobs}{Accepted for compatibility with Squidpy; no effect (default NULL).}
 \item{backend}{Accepted for compatibility with Squidpy; no effect (default "loky").}
 \item{show_progress_bar}{Accepted for compatibility with Squidpy; nothing is shown (default TRUE).}
-\item{normalization}{'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too (default "none").}
+\item{normalization}{'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too; where no cell of the first cluster has such a neighbour, in the graph or in a permutation, there is no edge to divide and the value compared is 0 (default "none").}
 \item{min_cell_count}{The cells of a cluster of fewer cells are left out before anything is counted or permuted; its counts are then 0 and its z-scores NaN, whatever handle_nan says. 0 keeps every cluster (default 0).}
 \item{handle_nan}{'keep' (NaN where the permutations' deviation is 0) or 'zero' (default "keep").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}

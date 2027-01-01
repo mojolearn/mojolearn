@@ -106,7 +106,9 @@ from . import preprocessing as preprocessing
 from . import random_projection as random_projection
 from . import randomforest as randomforest
 from . import randstreams as randstreams
+from . import recsys as recsys
 from . import resample as resample
+from . import rl as rl
 from . import sde as sde
 from . import semi_supervised as semi_supervised
 from . import sensitivity as sensitivity
@@ -118,6 +120,7 @@ from . import spatial as spatial
 from . import special as special
 from . import statespace as statespace
 from . import stats as stats
+from . import streaming as streaming
 from . import survival as survival
 from . import survx as survx
 from . import svm as svm
@@ -1470,11 +1473,13 @@ __all__ = [
     'randstreams',
     'rank_genes_groups',
     'recipe',
+    'recsys',
     'refine',
     'resample',
     'resident',
     'resident_stats',
     'ripley',
+    'rl',
     'runtime_report',
     'scorecard_ks',
     'scorecard_points',
@@ -1499,6 +1504,7 @@ __all__ = [
     'standard_bins',
     'statespace',
     'stats',
+    'streaming',
     'survival',
     'survx',
     'svm',

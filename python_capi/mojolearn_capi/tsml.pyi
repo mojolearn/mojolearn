@@ -248,10 +248,10 @@ def cdist_dtw(dataset1: ArrayLike, dataset2: ArrayLike | None = ..., global_cons
 def cdist_gak(dataset1: ArrayLike, dataset2: ArrayLike | None = ..., sigma: Float = ..., n_jobs: Int | None = ..., verbose: Int | bool = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The global alignment kernel between every series of one set and every one of another, tslearn.metrics.cdist_gak: a kernel matrix."""
 
-def cdist_soft_dtw(dataset1: ArrayLike, dataset2: ArrayLike | None = ..., gamma: Float = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def cdist_soft_dtw(dataset1: ArrayLike, dataset2: ArrayLike | None = ..., gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., n_jobs: Int | None = ..., verbose: Int | bool = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Soft-DTW between every series of one set and every one of another, tslearn.metrics.cdist_soft_dtw, all pairs together."""
 
-def cdist_soft_dtw_normalized(dataset1: ArrayLike, dataset2: ArrayLike | None = ..., gamma: Float = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def cdist_soft_dtw_normalized(dataset1: ArrayLike, dataset2: ArrayLike | None = ..., gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., n_jobs: Int | None = ..., verbose: Int | bool = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The soft-DTW divergence between every series of one set and every one of another (Blondel, Mensch and Vert 2021), tslearn.metrics.cdist_soft_dtw_normalized: soft_dtw(x, y) less the mean of soft_dtw(x, x) and soft_dtw(y, y)."""
 
 def cdist_vjp(dataset1: ArrayLike, dataset2: ArrayLike | None, grad: ArrayLike, metric: Literal["dtw", "softdtw", "gak"] = ..., gamma: Float = ..., sigma: Float = ..., normalized: bool = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
@@ -263,7 +263,7 @@ def discords(P: ArrayLike, m: Int, k: Int = ..., *, device: Literal["gpu", "cpu"
 def dtw(s1: ArrayLike, s2: ArrayLike, global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Dynamic time warping between two series, tslearn.metrics.dtw: the root of the least sum of squared distances over the alignments of their times, each step of which moves on by one time in one series or in both."""
 
-def dtw_barycenter_averaging(X: ArrayLike, barycenter_size: Int | None = ..., init_barycenter: ArrayLike | None = ..., max_iter: Int = ..., tol: Float = ..., weights: ArrayLike | None = ..., metric_params: None = ..., verbose: Int | bool = ..., *, global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def dtw_barycenter_averaging(X: ArrayLike, barycenter_size: Int | None = ..., init_barycenter: ArrayLike | None = ..., max_iter: Int = ..., tol: Float = ..., weights: ArrayLike | None = ..., metric_params: None = ..., verbose: Int | bool = ..., n_init: Int = ..., n_jobs: Int | None = ..., *, global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The barycenter of series under dynamic time warping by DTW barycenter averaging (Petitjean et al. 2011), tslearn.barycenters.dtw_barycenter_averaging: each time of the barycenter becomes the mean of the numbers aligned with it, until the weighted sum of squared distances falls by less than tol."""
 
 def dtw_barycenter_vjp(X: ArrayLike, barycenter: ArrayLike, grad: ArrayLike, weights: ArrayLike | None = ..., *, global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., refuse_ties: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
@@ -308,7 +308,7 @@ def learning_shapelets_predict(X: ArrayLike, shapelets_: ArrayLike, coef_: Array
 def learning_shapelets_predict_proba(X: ArrayLike, shapelets_: ArrayLike, coef_: ArrayLike, intercept_: ArrayLike, classes_: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The softmax of each series' scores, what LearningShapelets' predict_proba(X) answers, (n, classes), float32."""
 
-def mass(Q: ArrayLike, T: ArrayLike, normalize: bool = ..., p: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def mass(Q: ArrayLike, T: ArrayLike, *, normalize: bool = ..., p: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The distance profile of a query, stumpy.mass: its distance to every window of T as long as it, each less its mean and over its deviation (normalize=False: as they are)."""
 
 def mini_rocket_fit(X: ArrayLike, num_kernels: Int = ..., max_dilations_per_kernel: Int = ..., n_jobs: Int | None = ..., random_state: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
@@ -320,7 +320,7 @@ def mini_rocket_fit_vjp(X: ArrayLike, grad: ArrayLike, num_kernels: Int = ..., m
 def mini_rocket_transform(X: ArrayLike, parameters_: ArrayLike, biases_: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The features of MiniROCKET, what MiniRocket's transform(X) answers: for each of them the share of its kernel's sums along the series that are above its bias, (n, features), float32."""
 
-def motifs(T: ArrayLike, P: ArrayLike, min_neighbors: Int = ..., max_distance: Float | None = ..., cutoff: Float | None = ..., max_matches: Int = ..., max_motifs: Int = ..., *, normalize: bool = ..., p: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def motifs(T: ArrayLike, P: ArrayLike, min_neighbors: Int = ..., max_distance: Float | None = ..., cutoff: Float | None = ..., max_matches: Int = ..., max_motifs: Int = ..., atol: Float = ..., normalize: bool = ..., p: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left."""
 
 def multi_rocket_fit(X: ArrayLike, num_kernels: Int = ..., max_dilations_per_kernel: Int = ..., n_features_per_kernel: Int = ..., normalise: bool = ..., n_jobs: Int | None = ..., random_state: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
@@ -350,19 +350,19 @@ def shapelet_vjp(X: ArrayLike, shapelets: ArrayLike, grad: ArrayLike, *, device:
 def snippets(T: ArrayLike, m: Int, k: Int, percentage: Float = ..., s: Int | None = ..., mpdist_percentage: Float = ..., mpdist_k: Int | None = ..., normalize: bool = ..., p: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
     """The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets."""
 
-def soft_dtw(ts1: ArrayLike, ts2: ArrayLike, gamma: Float = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def soft_dtw(s1: ArrayLike, s2: ArrayLike, gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment."""
 
-def soft_dtw_alignment(ts1: ArrayLike, ts2: ArrayLike, gamma: Float = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def soft_dtw_alignment(s1: ArrayLike, s2: ArrayLike, gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., be: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs."""
 
-def softdtw_barycenter(X: ArrayLike, gamma: Float = ..., weights: ArrayLike | None = ..., method: str = ..., tol: Float = ..., max_iter: Int = ..., init: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def softdtw_barycenter(X: ArrayLike, gamma: Float = ..., weights: ArrayLike | None = ..., tol: Float = ..., max_iter: Int = ..., init: ArrayLike | None = ..., n_jobs: Int | None = ..., *, method: str = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least."""
 
-def softdtw_barycenter_vjp(X: ArrayLike, barycenter: ArrayLike, grad: ArrayLike, weights: ArrayLike | None = ..., *, gamma: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def softdtw_barycenter_vjp(X: ArrayLike, barycenter: ArrayLike, grad: ArrayLike, weights: ArrayLike | None = ..., *, gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The gradient of softdtw_barycenter carried back: what X and the weights get where the barycenter gets grad."""
 
-def stump(T_A: ArrayLike, m: Int, T_B: ArrayLike | None = ..., ignore_trivial: bool | None = ..., normalize: bool = ..., p: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
+def stump(T_A: ArrayLike, m: Int, T_B: ArrayLike | None = ..., ignore_trivial: bool | None = ..., normalize: bool = ..., p: Float = ..., k: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
     """The matrix profile of a series (Yeh et al. 2016), stumpy.stump: for every window of m times the distance to the nearest other window, each window taken less its mean and over its deviation (normalize=False: as it is), and where it is."""
 
 def time_series_kmeans_fit(X: ArrayLike, init_centers: ArrayLike | None = ..., *, n_clusters: Int = ..., max_iter: Int = ..., tol: Float = ..., n_init: Int = ..., metric: Literal["dtw", "softdtw", "euclidean"] = ..., max_iter_barycenter: Int = ..., metric_params: None = ..., n_jobs: Int | None = ..., dtw_inertia: bool = ..., verbose: Int | bool = ..., random_state: Int | Estimator | None = ..., init: Literal["k-means++", "random"] = ..., gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
@@ -374,11 +374,11 @@ def time_series_kmeans_predict(X: ArrayLike, cluster_centers_: ArrayLike, *, met
 def time_series_kmeans_transform(X: ArrayLike, cluster_centers_: ArrayLike, *, metric: Literal["dtw", "softdtw", "euclidean"] = ..., gamma: Float = ..., global_constraint: Literal["sakoe_chiba", "itakura"] | None = ..., sakoe_chiba_radius: Int | None = ..., itakura_max_slope: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The distance of each series to each fitted center, what TimeSeriesKMeans' transform(X) answers, (n, n_clusters), float32."""
 
-def time_series_resampler(X: ArrayLike, sz: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def time_series_resampler(X: ArrayLike, sz: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Each series read at sz even places from its first time to its last, along straight lines between its times, what tslearn's TimeSeriesResampler(sz).fit_transform(X) computes."""
 
-def time_series_scaler_mean_variance(X: ArrayLike, mu: Float = ..., std: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def time_series_scaler_mean_variance(X: ArrayLike, mu: Float = ..., std: Float = ..., per_timeseries: bool = ..., per_feature: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Each coordinate of each series brought to the mean mu and the deviation std, what tslearn's TimeSeriesScalerMeanVariance(mu, std).fit_transform(X) computes."""
 
-def time_series_scaler_min_max(X: ArrayLike, value_range: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def time_series_scaler_min_max(X: ArrayLike, value_range: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., per_timeseries: bool = ..., per_feature: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Each coordinate of each series brought to the range value_range, what tslearn's TimeSeriesScalerMinMax(value_range).fit_transform(X) computes."""

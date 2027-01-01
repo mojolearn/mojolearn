@@ -1,6 +1,6 @@
 function varargout = stump(varargin)
 %STUMP  The matrix profile of a series (Yeh et al. 2016), stumpy.stump: for every window of m times the distance to the nearest other window, each window taken less its mean and over its deviation (normalize=False: as it is), and where it is. A window within m / 4 times of another (rounded up) is not compared with it. With T_B the windows of T_A are compared with those of T_B, all of them. Returns P, float32, and I, left_I and right_I, the places of the nearest window, of the nearest before it and after it, int32, -1 where there is none; stumpy answers the four as one array. Of equal distances the first place is taken. In a recording mojolearn.ops Session P carries gradients in the series. Example: for T_A = [0., 1., 3., 9., 0., 1., 3.] and m = 3, P[0] is 0 and I[0] is 4.
-%   [P, I, left_I, right_I] = mojolearn.tsml.stump(T_A, m, T_B, ignore_trivial, normalize, p, Name, Value, ...)
+%   [P, I, left_I, right_I] = mojolearn.tsml.stump(T_A, m, T_B, ignore_trivial, normalize, p, k, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     T_A: an array (F32/F64). The series, (times,).
 %     T_B: an array (F32/F64), optional. Another series, (times,). None: T_A is compared with itself.
@@ -8,6 +8,7 @@ function varargout = stump(varargin)
 %     ignore_trivial: Whether windows near each other are left out: True goes with one series, False with T_B, and None is what goes. The other way round is refused (bool|None, default null).
 %     normalize: Whether each window is taken less its mean and over its deviation. False: the windows are compared as they are (bool, default true).
 %     p: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (float, default 2.0).
+%     k: 1 only: the nearest window of each is found. mass answers a window's distances to all of them (int, default 1).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: P, I, left_I, right_I
 %     P: The distances, (windows,); infinity where there is no other window.

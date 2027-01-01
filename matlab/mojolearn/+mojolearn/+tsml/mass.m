@@ -1,6 +1,6 @@
 function varargout = mass(varargin)
 %MASS  The distance profile of a query, stumpy.mass: its distance to every window of T as long as it, each less its mean and over its deviation (normalize=False: as they are). Every window's product with the query is summed directly, which one rounding order on every device needs, and not by a Fourier transform. Returns (windows,), float32. In a recording mojolearn.ops Session it carries gradients in Q and T. Example: mass([0., 1., 3.], [0., 2., 6., 0.])[0] is 0: the first window is twice the query.
-%   [distance_profile] = mojolearn.tsml.mass(Q, T, normalize, p, Name, Value, ...)
+%   [distance_profile] = mojolearn.tsml.mass(Q, T, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Q: an array (F32/F64). The query, (m,), of at least 3 times.
 %     T: an array (F32/F64). The series, (times,).

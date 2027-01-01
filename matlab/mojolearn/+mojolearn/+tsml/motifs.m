@@ -1,6 +1,6 @@
 function varargout = motifs(varargin)
 %MOTIFS  The patterns a series repeats, stumpy.motifs: the window of the least matrix profile value and every window near it, then the same among what is left. A window matches within max_distance, at most max_matches of them are answered, the window itself first, and two matches are at least m / 4 times apart. Returns motif_distances and motif_indices, (motifs, matches), float32 and int32, the nearest first; a motif of fewer matches ends in NaN and -1. In a recording mojolearn.ops Session motif_distances carries gradients in T where every motif has as many matches. Example: motifs(T, stump(T, m)[0]) answers the two places of a pattern that T holds twice.
-%   [motif_distances, motif_indices] = mojolearn.tsml.motifs(T, P, min_neighbors, max_distance, cutoff, max_matches, max_motifs, Name, Value, ...)
+%   [motif_distances, motif_indices] = mojolearn.tsml.motifs(T, P, min_neighbors, max_distance, cutoff, max_matches, max_motifs, atol, normalize, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     T: an array (F32/F64). The series, (times,).
 %     P: an array (F32/F64). Its matrix profile, stump(T, m)'s P: its length says what m is.
@@ -9,6 +9,7 @@ function varargout = motifs(varargin)
 %     cutoff: The greatest matrix profile value a pattern may have. None: the mean of P less two deviations, or its least where that is greater (float|None, default null).
 %     max_matches: The most matches of a pattern that are answered, itself among them (int, default 10).
 %     max_motifs: The most patterns (int, default 1).
+%     atol: How far past max_distance a match may still be, at least 0 (float, default 1e-08).
 %     normalize: Whether the windows are compared less their means and over their deviations, as P's were (bool, default true).
 %     p: With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (float, default 2.0).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

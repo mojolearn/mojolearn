@@ -11,7 +11,7 @@ function varargout = nhood_enrichment(varargin)
 %     n_jobs: Accepted for compatibility with Squidpy; no effect (int|None, default null).
 %     backend: Accepted for compatibility with Squidpy; no effect (str, default "loky").
 %     show_progress_bar: Accepted for compatibility with Squidpy; nothing is shown (bool, default true).
-%     normalization: 'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too (str, default "none").
+%     normalization: 'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too; where no cell of the first cluster has such a neighbour, in the graph or in a permutation, there is no edge to divide and the value compared is 0 (str, default "none").
 %     min_cell_count: The cells of a cluster of fewer cells are left out before anything is counted or permuted; its counts are then 0 and its z-scores NaN, whatever handle_nan says. 0 keeps every cluster (int, default 0).
 %     handle_nan: 'keep' (NaN where the permutations' deviation is 0) or 'zero' (str, default "keep").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

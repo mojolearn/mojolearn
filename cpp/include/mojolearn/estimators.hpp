@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 386686676027939199LL;
+inline constexpr std::int64_t schema_hash = 971027692806571084LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -106,7 +106,9 @@ class pharmadev_functions;
 class portfolio_functions;
 class preprocessing_functions;
 class random_projection_functions;
+class recsys_functions;
 class resample_functions;
+class rl_functions;
 class sde_functions;
 class sensitivity_functions;
 class signal_functions;
@@ -115,6 +117,7 @@ class sparse_functions;
 class spatial_functions;
 class special_functions;
 class stats_functions;
+class streaming_functions;
 class survival_functions;
 class svm_functions;
 class tensor_functions;
@@ -14641,7 +14644,9 @@ public:
     session_functions::portfolio_functions portfolio();
     session_functions::preprocessing_functions preprocessing();
     session_functions::random_projection_functions random_projection();
+    session_functions::recsys_functions recsys();
     session_functions::resample_functions resample();
+    session_functions::rl_functions rl();
     session_functions::sde_functions sde();
     session_functions::sensitivity_functions sensitivity();
     session_functions::signal_functions signal();
@@ -14650,6 +14655,7 @@ public:
     session_functions::spatial_functions spatial();
     session_functions::special_functions special();
     session_functions::stats_functions stats();
+    session_functions::streaming_functions streaming();
     session_functions::survival_functions survival();
     session_functions::svm_functions svm();
     session_functions::tensor_functions tensor();

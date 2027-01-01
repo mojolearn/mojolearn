@@ -16,7 +16,7 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{bin_edges}{an array (F32). Increasing bin edges; None uses standard_bins.}
 \item{direction}{an array (F32). Direction vectors (n_directions, dim), normalised by the call.}
 \item{angles}{an array (F32). In two dimensions, the angles (radians) of the directions.}
-\item{mask}{an array (F32). One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.}
+\item{mask}{an array (F32). One value a point, in field's order: a point where it is not 0 (True) is left out.}
 \item{sampling_size}{Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (default NULL).}
 \item{sampling_seed}{The seed of sampling_size's draw; None is the fixed seed 0 (default NULL).}
 \item{estimator}{'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default "matheron").}

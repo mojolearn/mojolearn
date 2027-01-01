@@ -504,6 +504,9 @@ pub type PortfolioResult = crate::Outputs;
 /// Python's `MonteCarloResult`: the outputs of `resample.monte_carlo_integrate` by name.
 pub type MonteCarloResult = crate::Outputs;
 
+/// Python's `TrainingStatistics`: the outputs of `rl.training_statistics` by name.
+pub type TrainingStatistics = crate::Outputs;
+
 /// Python's `WoeBinningResult`: the outputs of `woe_binning` by name.
 pub type WoeBinningResult = crate::Outputs;
 
@@ -961,7 +964,7 @@ static F_CONFORMANCE_DIFF: FunctionCell = FunctionCell::new(c"conformance_diff")
 /// - `bin_edges`: Increasing bin edges; None uses standard_bins.
 /// - `direction`: Direction vectors (n_directions, dim), normalised by the call.
 /// - `angles`: In two dimensions, the angles (radians) of the directions.
-/// - `mask`: One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.
+/// - `mask`: One value a point, in field's order: a point where it is not 0 (True) is left out.
 /// - `bin_center`: The bin centres.
 /// - `gamma`: The estimated semivariance per direction group and bin (0 for an empty bin); one group when isotropic.
 /// - `counts`: The number of pairs in each bin (return_counts=True).
@@ -1320,7 +1323,7 @@ call_builder! { nhood_enrichment => NhoodEnrichment<'a>, F_NHOOD_ENRICHMENT [cal
     backend: &str = value(c"backend", Value::Text(backend.to_owned()));
     /// Accepted for compatibility with Squidpy; nothing is shown (default `True`).
     show_progress_bar: bool = value(c"show_progress_bar", Value::Bool(show_progress_bar));
-    /// 'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too (default `'none'`).
+    /// 'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too; where no cell of the first cluster has such a neighbour, in the graph or in a permutation, there is no edge to divide and the value compared is 0 (default `'none'`).
     normalization: &str = value(c"normalization", Value::Text(normalization.to_owned()));
     /// The cells of a cluster of fewer cells are left out before anything is counted or permuted; its counts are then 0 and its z-scores NaN, whatever handle_nan says. 0 keeps every cluster (default `0`).
     min_cell_count: i64 = value(c"min_cell_count", Value::Int(min_cell_count));
@@ -5822,7 +5825,7 @@ pub mod causal {
     /// - `entity`: The number of each row's entity, (n,); each has a row at every time.
     /// - `time`: The time of each row, (n,).
     /// - `cohort`: The time each row's entity was treated first, or never_treated, (n,).
-    /// - `covariates`: What an entity's outcome may move with, (n,) or (n, k); a cell reads them at its base time. None: no covariates.
+    /// - `covariates`: What an entity's outcome may move with, (n,) or (n, k); a cell reads them at the earlier of its time and its base time. None: no covariates.
     /// - `group`: The cohort of each cell, (c,).
     /// - `time`: Its time, (c,).
     /// - `att`: Its effect, (c,).
@@ -5858,7 +5861,7 @@ pub mod causal {
     }
     static F_ATT_GT: FunctionCell = FunctionCell::new(c"causal.att_gt");
 
-    /// Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and ridge = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
+    /// Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and lambda_ = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
     ///
     /// Its outputs: `weights` (data), `synthetic` (data), `gap` (data), `att` (data), `rmspe_pre` (data), `rmspe_post` (data), `pvalue` (data), `placebo_gaps` (data), `predictor_weights` (data), `time_placebo_gap` (data), `time_placebo_att` (data). Optional arguments through [`SyntheticControl`].
     ///
@@ -5885,8 +5888,8 @@ pub mod causal {
         x0: impl Into<ArrayRef<'a>> = array(c"X0", x0.into());
         /// The importance of each predictor: 'equal', 'inverse_variance' (one over its variance over the units), 'search' (the importance whose weights follow the treated unit's outcomes before the treatment best, found by steps from a fixed start; each placebo has its own) or a number of at least 0 for each (default `'equal'`).
         v: impl Into<Value> = value(c"V", v.into());
-        /// Above 0: the augmented synthetic control, whose ridge regression of this penalty takes off what the weights leave; weights may then be negative (default `0.0`).
-        ridge: f64 = value(c"ridge", Value::Float(ridge));
+        /// Above 0: the augmented synthetic control, whose ridge regression of this penalty takes off what the weights leave; weights may then be negative. It is given, where pysyncon's AugSynth can find it by cross-validation (default `0.0`).
+        lambda_: f64 = value(c"lambda_", Value::Float(lambda_));
         /// Take every donor for the treated unit in its turn, for placebo_gaps and pvalue (default `True`).
         placebo: bool = value(c"placebo", Value::Bool(placebo));
         /// Leave a placebo out of the p-value whose mean squared gap before the treatment is more than this many times the treated unit's. None: none is left out (default `None`).
@@ -6029,13 +6032,13 @@ pub mod causal {
         use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
         use crate::runtime::{ArrayRef, Outputs};
 
-        pub(super) static ROW_IV2SLS: ObjectRow = ObjectRow { name: "causal.IV2SLS", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fuller", c"kappa", c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"fuller", c"kappa", c"device"], defaults: &[] };
+        pub(super) static ROW_IV2SLS: ObjectRow = ObjectRow { name: "causal.IV2SLS", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"device"], defaults: &[] };
         pub(super) static ROW_IVLIML: ObjectRow = ObjectRow { name: "causal.IVLIML", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"fuller", c"kappa", c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"fuller", c"kappa", c"device"], defaults: &[] };
         pub(super) static ROW_IVGMM: ObjectRow = ObjectRow { name: "causal.IVGMM", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"weight_type", c"device"], holds: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"weight_type", c"device"], defaults: &[] };
-        pub(super) static ROW_PANELOLS: ObjectRow = ObjectRow { name: "causal.PanelOLS", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"entity_effects", c"time_effects", c"device"], holds: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"entity_effects", c"time_effects", c"device"], defaults: &[] };
-        pub(super) static ROW_LINEARDML: ObjectRow = ObjectRow { name: "causal.LinearDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], takes: &[c"model_y", c"model_t", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"cov_type", c"device"], holds: &[c"model_y", c"model_t", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"cov_type", c"device"], defaults: &[] };
-        pub(super) static ROW_SPARSELINEARDML: ObjectRow = ObjectRow { name: "causal.SparseLinearDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], takes: &[c"model_y", c"model_t", c"alpha", c"alpha_cov", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"device"], holds: &[c"model_y", c"model_t", c"alpha", c"alpha_cov", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"device"], defaults: &[] };
-        pub(super) static ROW_CAUSALFORESTDML: ObjectRow = ObjectRow { name: "causal.CausalForestDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"offsets", c"feature", c"threshold", c"left", c"moments", c"residuals_y", c"residuals_t"], numbers: &[], takes: &[c"model_y", c"model_t", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"n_estimators", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"max_features", c"max_samples", c"honest", c"inference", c"fit_intercept", c"subforest_size", c"random_state", c"device"], holds: &[c"model_y", c"model_t", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"n_estimators", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"max_features", c"max_samples", c"honest", c"inference", c"fit_intercept", c"subforest_size", c"random_state", c"device"], defaults: &[] };
+        pub(super) static ROW_PANELOLS: ObjectRow = ObjectRow { name: "causal.PanelOLS", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"entity_effects", c"time_effects", c"other_effects", c"singletons", c"drop_absorbed", c"check_rank", c"device"], holds: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"entity_effects", c"time_effects", c"other_effects", c"singletons", c"drop_absorbed", c"check_rank", c"device"], defaults: &[] };
+        pub(super) static ROW_LINEARDML: ObjectRow = ObjectRow { name: "causal.LinearDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], takes: &[c"model_y", c"model_t", c"featurizer", c"treatment_featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"allow_missing", c"enable_federation", c"use_ray", c"ray_remote_func_options", c"cov_type", c"device"], holds: &[c"model_y", c"model_t", c"featurizer", c"treatment_featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"allow_missing", c"enable_federation", c"use_ray", c"ray_remote_func_options", c"cov_type", c"device"], defaults: &[] };
+        pub(super) static ROW_SPARSELINEARDML: ObjectRow = ObjectRow { name: "causal.SparseLinearDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], takes: &[c"model_y", c"model_t", c"alpha", c"n_alphas", c"alpha_cov", c"n_alphas_cov", c"max_iter", c"tol", c"n_jobs", c"featurizer", c"treatment_featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"allow_missing", c"use_ray", c"ray_remote_func_options", c"device"], holds: &[c"model_y", c"model_t", c"alpha", c"n_alphas", c"alpha_cov", c"n_alphas_cov", c"max_iter", c"tol", c"n_jobs", c"featurizer", c"treatment_featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"allow_missing", c"use_ray", c"ray_remote_func_options", c"device"], defaults: &[] };
+        pub(super) static ROW_CAUSALFORESTDML: ObjectRow = ObjectRow { name: "causal.CausalForestDML", fit: Some(&super::F_DML_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"offsets", c"feature", c"threshold", c"left", c"moments", c"residuals_y", c"residuals_t"], numbers: &[], takes: &[c"model_y", c"model_t", c"featurizer", c"treatment_featurizer", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"drate", c"n_estimators", c"criterion", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"min_weight_fraction_leaf", c"min_var_fraction_leaf", c"min_var_leaf_on_val", c"max_features", c"min_impurity_decrease", c"max_samples", c"min_balancedness_tol", c"honest", c"inference", c"fit_intercept", c"subforest_size", c"n_jobs", c"random_state", c"verbose", c"allow_missing", c"use_ray", c"ray_remote_func_options", c"device"], holds: &[c"model_y", c"model_t", c"featurizer", c"treatment_featurizer", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"drate", c"n_estimators", c"criterion", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"min_weight_fraction_leaf", c"min_var_fraction_leaf", c"min_var_leaf_on_val", c"max_features", c"min_impurity_decrease", c"max_samples", c"min_balancedness_tol", c"honest", c"inference", c"fit_intercept", c"subforest_size", c"n_jobs", c"random_state", c"verbose", c"allow_missing", c"use_ray", c"ray_remote_func_options", c"device"], defaults: &[] };
 
         /// Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results. Example: IV2SLS([1, 2, 3, 6], [1, 1, 1, 1], [0, 1, 1, 2], [0, 0, 1, 1]).fit().params is [0, 3].
         ///
@@ -6044,7 +6047,7 @@ pub mod causal {
         pub struct IV2SLS<'a>(HeldFit<'a>);
         held_object!(IV2SLS);
         impl<'a> IV2SLS<'a> {
-            /// Its construction: the arrays here, `fuller`, `kappa`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(dependent: impl Into<ArrayRef<'a>>, exog: Option<ArrayRef<'a>>, endog: Option<ArrayRef<'a>>, instruments: Option<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, IV2SLS<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_IV2SLS);
                 builder = builder.lend(c"dependent", dependent.into());
@@ -6055,12 +6058,12 @@ pub mod causal {
                 builder
             }
 
-            /// Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. With what the object holds, its own `cov_type`, `debiased`, `group_debias` by name: run it with `.call()`.
+            /// Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. With what the object holds, its own `cov_type`, `debiased`, `extra_df`, `group_debias` by name: run it with `.call()`.
             pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_IV2SLS_FIT, &self.0).lend_given(c"clusters", clusters)
             }
         }
-        static M_IV2SLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IV2SLS_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"fuller", c"kappa", c"cov_type", c"debiased", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_IV2SLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IV2SLS_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"cov_type", c"debiased", c"extra_df", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"extra_df", target: c"extra_df", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         /// Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's.
         ///
@@ -6080,12 +6083,12 @@ pub mod causal {
                 builder
             }
 
-            /// Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. With what the object holds, its own `cov_type`, `debiased`, `group_debias` by name: run it with `.call()`.
+            /// Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. With what the object holds, its own `cov_type`, `debiased`, `extra_df`, `group_debias` by name: run it with `.call()`.
             pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_IVLIML_FIT, &self.0).lend_given(c"clusters", clusters)
             }
         }
-        static M_IVLIML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IVLIML_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"fuller", c"kappa", c"cov_type", c"debiased", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_IVLIML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IVLIML_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"fuller", c"kappa", c"cov_type", c"debiased", c"extra_df", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"extra_df", target: c"extra_df", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         /// Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results. Example: with one instrument for one endogenous column its params are IV2SLS's.
         ///
@@ -6105,12 +6108,12 @@ pub mod causal {
                 builder
             }
 
-            /// Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. With what the object holds, its own `iter_limit`, `tol`, `cov_type`, `debiased`, `group_debias` by name: run it with `.call()`.
+            /// Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. With what the object holds, its own `iter_limit`, `tol`, `initial_weight`, `cov_type`, `debiased`, `extra_df`, `group_debias` by name: run it with `.call()`.
             pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_IVGMM_FIT, &self.0).lend_given(c"clusters", clusters)
             }
         }
-        static M_IVGMM_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IVGMM_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"weight_type", c"iter_limit", c"tol", c"cov_type", c"debiased", c"group_debias", c"device"], own: &[OwnValue { name: c"iter_limit", target: c"iter_limit", falls: false }, OwnValue { name: c"tol", target: c"tol", falls: false }, OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_IVGMM_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_IVGMM_FIT, arrays: &[c"dependent", c"exog", c"endog", c"instruments", c"weights", c"clusters"], values: &[c"weight_type", c"iter_limit", c"tol", c"initial_weight", c"cov_type", c"debiased", c"extra_df", c"group_debias", c"device"], own: &[OwnValue { name: c"iter_limit", target: c"iter_limit", falls: false }, OwnValue { name: c"tol", target: c"tol", falls: false }, OwnValue { name: c"initial_weight", target: c"initial_weight", falls: false }, OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"extra_df", target: c"extra_df", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         /// Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results. Example: PanelOLS([1, 2, 5, 9, 2, 3], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 2, 2], [0, 1, 0, 1, 0, 1], entity_effects=True, time_effects=True).fit().params is [3].
         ///
@@ -6119,7 +6122,7 @@ pub mod causal {
         pub struct PanelOLS<'a>(HeldFit<'a>);
         held_object!(PanelOLS);
         impl<'a> PanelOLS<'a> {
-            /// Its construction: the arrays here, `entity_effects`, `time_effects`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `entity_effects`, `time_effects`, `other_effects`, `singletons`, `drop_absorbed`, `check_rank`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(dependent: impl Into<ArrayRef<'a>>, exog: impl Into<ArrayRef<'a>>, entity: Option<ArrayRef<'a>>, time: Option<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, PanelOLS<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_PANELOLS);
                 builder = builder.lend(c"dependent", dependent.into());
@@ -6130,12 +6133,12 @@ pub mod causal {
                 builder
             }
 
-            /// Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. With what the object holds, its own `cov_type`, `debiased`, `auto_df`, `count_effects`, `cluster_entity`, `cluster_time`, `group_debias` by name: run it with `.call()`.
+            /// Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. With what the object holds, its own `use_lsdv`, `use_lsmr`, `low_memory`, `cov_type`, `debiased`, `auto_df`, `count_effects`, `extra_df`, `cluster_entity`, `cluster_time`, `group_debias` by name: run it with `.call()`.
             pub fn fit(&self, clusters: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_PANELOLS_FIT, &self.0).lend_given(c"clusters", clusters)
             }
         }
-        static M_PANELOLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_PANEL_OLS_FIT, arrays: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"clusters"], values: &[c"entity_effects", c"time_effects", c"cov_type", c"debiased", c"auto_df", c"count_effects", c"cluster_entity", c"cluster_time", c"group_debias", c"device"], own: &[OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"auto_df", target: c"auto_df", falls: false }, OwnValue { name: c"count_effects", target: c"count_effects", falls: false }, OwnValue { name: c"cluster_entity", target: c"cluster_entity", falls: false }, OwnValue { name: c"cluster_time", target: c"cluster_time", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_PANELOLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_PANEL_OLS_FIT, arrays: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"clusters"], values: &[c"entity_effects", c"time_effects", c"other_effects", c"singletons", c"drop_absorbed", c"check_rank", c"use_lsdv", c"use_lsmr", c"low_memory", c"cov_type", c"debiased", c"auto_df", c"count_effects", c"extra_df", c"cluster_entity", c"cluster_time", c"group_debias", c"device"], own: &[OwnValue { name: c"use_lsdv", target: c"use_lsdv", falls: false }, OwnValue { name: c"use_lsmr", target: c"use_lsmr", falls: false }, OwnValue { name: c"low_memory", target: c"low_memory", falls: false }, OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"auto_df", target: c"auto_df", falls: false }, OwnValue { name: c"count_effects", target: c"count_effects", falls: false }, OwnValue { name: c"extra_df", target: c"extra_df", falls: false }, OwnValue { name: c"cluster_entity", target: c"cluster_entity", falls: false }, OwnValue { name: c"cluster_time", target: c"cluster_time", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         /// Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
         ///
@@ -6144,13 +6147,13 @@ pub mod causal {
         pub struct LinearDML<'a>(HeldFit<'a>);
         held_object!(LinearDML);
         impl<'a> LinearDML<'a> {
-            /// Its construction: the arrays here, `model_y`, `model_t`, `featurizer`, `fit_cate_intercept`, `discrete_outcome`, `discrete_treatment`, `cv`, `mc_iters`, `mc_agg`, `random_state`, `cov_type`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `model_y`, `model_t`, `featurizer`, `treatment_featurizer`, `fit_cate_intercept`, `discrete_outcome`, `discrete_treatment`, `categories`, `cv`, `mc_iters`, `mc_agg`, `random_state`, `allow_missing`, `enable_federation`, `use_ray`, `ray_remote_func_options`, `cov_type`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder() -> ObjectBuilder<'a, LinearDML<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_LINEARDML);
                 builder
             }
 
-            /// Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds; it answers another [`LinearDML`], the changed one: this one stays as it is: run it with `.call()`.
+            /// Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`LinearDML`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: Option<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, sample_weight: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, LinearDML<'a>> {
                 MethodCall::new(&M_LINEARDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend_given(c"X", x).lend_given(c"W", w).lend_given(c"sample_weight", sample_weight).lend_given(c"groups", groups)
             }
@@ -6180,7 +6183,7 @@ pub mod causal {
                 MethodCall::new(&M_LINEARDML_CONST_MARGINAL_EFFECT, &self.0).lend_given(c"X", x)
             }
         }
-        static M_LINEARDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_LINEAR_DML_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"sample_weight", c"groups"], values: &[c"model_y", c"model_t", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"cov_type", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], replaces: &[], drops: &[] };
+        static M_LINEARDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_LINEAR_DML_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"sample_weight", c"groups"], values: &[c"freq_weight", c"sample_var", c"cache_values", c"inference", c"model_y", c"model_t", c"featurizer", c"treatment_featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"allow_missing", c"enable_federation", c"use_ray", c"ray_remote_func_options", c"cov_type", c"device"], own: &[OwnValue { name: c"freq_weight", target: c"freq_weight", falls: false }, OwnValue { name: c"sample_var", target: c"sample_var", falls: false }, OwnValue { name: c"cache_values", target: c"cache_values", falls: false }, OwnValue { name: c"inference", target: c"inference", falls: false }], answers: true, sets: &[], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], replaces: &[], drops: &[] };
         static M_LINEARDML_EFFECT: ObjectMethod = ObjectMethod { name: "effect", cell: &super::F_LINEAR_DML_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_LINEARDML_EFFECT_INTERVAL: ObjectMethod = ObjectMethod { name: "effect_interval", cell: &super::F_LINEAR_DML_EFFECT_INTERVAL, arrays: &[c"params", c"cov", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"alpha", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_LINEARDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_LINEAR_DML_ATE, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -6194,13 +6197,13 @@ pub mod causal {
         pub struct SparseLinearDML<'a>(HeldFit<'a>);
         held_object!(SparseLinearDML);
         impl<'a> SparseLinearDML<'a> {
-            /// Its construction: the arrays here, `model_y`, `model_t`, `alpha`, `alpha_cov`, `featurizer`, `fit_cate_intercept`, `discrete_outcome`, `discrete_treatment`, `cv`, `mc_iters`, `mc_agg`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `model_y`, `model_t`, `alpha`, `n_alphas`, `alpha_cov`, `n_alphas_cov`, `max_iter`, `tol`, `n_jobs`, `featurizer`, `treatment_featurizer`, `fit_cate_intercept`, `discrete_outcome`, `discrete_treatment`, `categories`, `cv`, `mc_iters`, `mc_agg`, `random_state`, `allow_missing`, `use_ray`, `ray_remote_func_options`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder() -> ObjectBuilder<'a, SparseLinearDML<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_SPARSELINEARDML);
                 builder
             }
 
-            /// Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds; it answers another [`SparseLinearDML`], the changed one: this one stays as it is: run it with `.call()`.
+            /// Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`SparseLinearDML`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: Option<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, SparseLinearDML<'a>> {
                 MethodCall::new(&M_SPARSELINEARDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend_given(c"X", x).lend_given(c"W", w).lend_given(c"groups", groups)
             }
@@ -6220,7 +6223,7 @@ pub mod causal {
                 MethodCall::new(&M_SPARSELINEARDML_CONST_MARGINAL_EFFECT, &self.0).lend_given(c"X", x)
             }
         }
-        static M_SPARSELINEARDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SPARSE_LINEAR_DML_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"groups"], values: &[c"model_y", c"model_t", c"alpha", c"alpha_cov", c"featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], replaces: &[], drops: &[] };
+        static M_SPARSELINEARDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SPARSE_LINEAR_DML_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"groups"], values: &[c"freq_weight", c"sample_var", c"cache_values", c"inference", c"model_y", c"model_t", c"alpha", c"n_alphas", c"alpha_cov", c"n_alphas_cov", c"max_iter", c"tol", c"n_jobs", c"featurizer", c"treatment_featurizer", c"fit_cate_intercept", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"random_state", c"allow_missing", c"use_ray", c"ray_remote_func_options", c"device"], own: &[OwnValue { name: c"freq_weight", target: c"freq_weight", falls: false }, OwnValue { name: c"sample_var", target: c"sample_var", falls: false }, OwnValue { name: c"cache_values", target: c"cache_values", falls: false }, OwnValue { name: c"inference", target: c"inference", falls: false }], answers: true, sets: &[], keeps: &[c"params", c"cov", c"intercept_", c"coef_", c"n_treatments", c"residuals_y", c"residuals_t"], numbers: &[c"n_treatments"], replaces: &[], drops: &[] };
         static M_SPARSELINEARDML_EFFECT: ObjectMethod = ObjectMethod { name: "effect", cell: &super::F_LINEAR_DML_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_SPARSELINEARDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_LINEAR_DML_ATE, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_SPARSELINEARDML_CONST_MARGINAL_EFFECT: ObjectMethod = ObjectMethod { name: "const_marginal_effect", cell: &super::F_LINEAR_DML_CONST_MARGINAL_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -6232,7 +6235,7 @@ pub mod causal {
         pub struct CausalForestDML<'a>(HeldFit<'a>);
         held_object!(CausalForestDML);
         impl<'a> CausalForestDML<'a> {
-            /// Its construction: the arrays here, `model_y`, `model_t`, `discrete_outcome`, `discrete_treatment`, `cv`, `mc_iters`, `mc_agg`, `n_estimators`, `max_depth`, `min_samples_split`, `min_samples_leaf`, `max_features`, `max_samples`, `honest`, `inference`, `fit_intercept`, `subforest_size`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `model_y`, `model_t`, `featurizer`, `treatment_featurizer`, `discrete_outcome`, `discrete_treatment`, `categories`, `cv`, `mc_iters`, `mc_agg`, `drate`, `n_estimators`, `criterion`, `max_depth`, `min_samples_split`, `min_samples_leaf`, `min_weight_fraction_leaf`, `min_var_fraction_leaf`, `min_var_leaf_on_val`, `max_features`, `min_impurity_decrease`, `max_samples`, `min_balancedness_tol`, `honest`, `inference`, `fit_intercept`, `subforest_size`, `n_jobs`, `random_state`, `verbose`, `allow_missing`, `use_ray`, `ray_remote_func_options`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder() -> ObjectBuilder<'a, CausalForestDML<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_CAUSALFORESTDML);
                 builder
@@ -6263,7 +6266,7 @@ pub mod causal {
                 MethodCall::new(&M_CAUSALFORESTDML_CONST_MARGINAL_EFFECT, &self.0).lend(c"X", x.into())
             }
         }
-        static M_CAUSALFORESTDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_CAUSAL_FOREST_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"sample_weight", c"groups"], values: &[c"model_y", c"model_t", c"discrete_outcome", c"discrete_treatment", c"cv", c"mc_iters", c"mc_agg", c"n_estimators", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"max_features", c"max_samples", c"honest", c"inference", c"subforest_size", c"random_state", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"offsets", c"feature", c"threshold", c"left", c"moments", c"residuals_y", c"residuals_t"], numbers: &[], replaces: &[], drops: &[] };
+        static M_CAUSALFORESTDML_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_CAUSAL_FOREST_FIT, arrays: &[c"Y", c"T", c"X", c"W", c"sample_weight", c"groups"], values: &[c"model_y", c"model_t", c"featurizer", c"treatment_featurizer", c"discrete_outcome", c"discrete_treatment", c"categories", c"cv", c"mc_iters", c"mc_agg", c"drate", c"n_estimators", c"criterion", c"max_depth", c"min_samples_split", c"min_samples_leaf", c"min_weight_fraction_leaf", c"min_var_fraction_leaf", c"min_var_leaf_on_val", c"max_features", c"min_impurity_decrease", c"max_samples", c"min_balancedness_tol", c"honest", c"inference", c"subforest_size", c"n_jobs", c"random_state", c"verbose", c"allow_missing", c"use_ray", c"ray_remote_func_options", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"offsets", c"feature", c"threshold", c"left", c"moments", c"residuals_y", c"residuals_t"], numbers: &[], replaces: &[], drops: &[] };
         static M_CAUSALFORESTDML_EFFECT: ObjectMethod = ObjectMethod { name: "effect", cell: &super::F_CAUSAL_FOREST_EFFECT, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"fit_intercept", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_CAUSALFORESTDML_EFFECT_INTERVAL: ObjectMethod = ObjectMethod { name: "effect_interval", cell: &super::F_CAUSAL_FOREST_EFFECT_INTERVAL, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"subforest_size", c"inference", c"fit_intercept", c"T0", c"T1", c"alpha", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_CAUSALFORESTDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_CAUSAL_FOREST_ATE, arrays: &[c"X", c"offsets", c"feature", c"threshold", c"left", c"moments"], values: &[c"fit_intercept", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -24273,7 +24276,7 @@ pub mod interpolate {
         axis: i64 = value(c"axis", Value::Int(axis));
         /// the array `wi` (F64).
         wi: impl Into<ArrayRef<'a>> = array(c"wi", wi.into());
-        /// The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        /// The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's: it can change the last bits of the answer only. None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         rng: impl Into<Value> = value(c"rng", rng.into());
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -24463,7 +24466,7 @@ pub mod interpolate {
         der: i64 = value(c"der", Value::Int(der));
         /// the array `wi` (F64).
         wi: impl Into<ArrayRef<'a>> = array(c"wi", wi.into());
-        /// The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        /// The seed of the order in which the weights' products are taken: it can change the last bits of the answer only. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         rng: impl Into<Value> = value(c"rng", rng.into());
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -37863,7 +37866,7 @@ pub mod optimize {
     }
     static F_MILP: FunctionCell = FunctionCell::new(c"optimize.milp");
 
-    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side; allvecs is answered in host memory, so a start that lies on the device is read home once); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
+    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side; allvecs is answered in host memory, so a start that lies on the device is read home once); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp is a UserObjective over a saved program of x, p and then args that answers the product of the Hessian at x with p: Newton-CG, trust-ncg, trust-krylov and trust-constr read it, beside an objective of either kind; callback is taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
     ///
     /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `maxcv` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `allvecs` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     ///
@@ -41266,7 +41269,7 @@ pub mod ot {
         }
         static F_GROMOV_WASSERSTEIN2: FunctionCell = FunctionCell::new(c"ot.gromov.gromov_wasserstein2");
 
-        /// The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'; of 'PPA' use entropic_gromov_wasserstein2). Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].
+        /// The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'; of 'PPA' use entropic_gromov_wasserstein2): first derivatives, since the plan's own gradient, ot.plan_vjp, has none; for a second one take differences of the gradient. Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].
         ///
         /// Its outputs: `T` (data), `gw_dist` (data), `niter` (data). Optional arguments through [`EntropicGromovWasserstein`].
         ///
@@ -41309,7 +41312,7 @@ pub mod ot {
         }
         static F_ENTROPIC_GROMOV_WASSERSTEIN: FunctionCell = FunctionCell::new(c"ot.gromov.entropic_gromov_wasserstein");
 
-        /// The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q.
+        /// The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q: first derivatives; for a second one take differences of the gradient.
         ///
         /// Its outputs: `gw_dist` (data), `T` (data), `niter` (data). Optional arguments through [`EntropicGromovWasserstein2`].
         ///
@@ -43306,6 +43309,1073 @@ pub mod random_projection {
 
 }
 
+/// The public module `recsys`.
+pub mod recsys {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    static F_RECOMMENDER_NEW: FunctionCell = FunctionCell::new(c"recsys.recommender_new");
+
+    /// Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+    ///
+    /// Its outputs: `user_factors` (data), `item_factors` (data), `losses` (data). Optional arguments through [`AlsFit`].
+    ///
+    /// - `user_items`: The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
+    /// - `user_factors`: The users' factors to begin with, (users, factors).
+    /// - `item_factors`: The items' factors to begin with, (items, factors).
+    /// - `user_factors`: The users' factors, (users, factors).
+    /// - `item_factors`: The items' factors, (items, factors).
+    /// - `losses`: With calculate_training_loss the loss after every pass, (iterations,); else empty.
+    pub fn als_fit<'a>(user_items: impl Into<ArrayRef<'a>>) -> AlsFit<'a> { call_of!(AlsFit, array(c"user_items", user_items.into())) }
+    call_builder! { als_fit => AlsFit<'a>, F_ALS_FIT [call] [call_in Session function];
+        /// The number of factors of a user and an item (default `100`).
+        factors: i64 = value(c"factors", Value::Int(factors));
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.01`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008) (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// 'float32' only (default `'float32'`).
+        dtype: &str = value(c"dtype", Value::Text(dtype.to_owned()));
+        /// True only (default `True`).
+        use_native: bool = value(c"use_native", Value::Bool(use_native));
+        /// True: a row's least squares take cg_steps conjugate gradient steps from the row it had, which is fast for many factors. False: they are solved exactly (default `True`).
+        use_cg: bool = value(c"use_cg", Value::Bool(use_cg));
+        /// The passes over the users and then the items (default `15`).
+        iterations: i64 = value(c"iterations", Value::Int(iterations));
+        /// Also answer losses, the loss after every pass (default `False`).
+        calculate_training_loss: bool = value(c"calculate_training_loss", Value::Bool(calculate_training_loss));
+        /// Accepted for implicit's callers: how the work is split over the cores is the library's, and changes no number (default `0`).
+        num_threads: i64 = value(c"num_threads", Value::Int(num_threads));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Accepted for implicit's callers: nothing is printed, whatever it says (default `True`).
+        show_progress: bool = value(c"show_progress", Value::Bool(show_progress));
+        /// The conjugate gradient steps of a row in a pass, with use_cg (default `3`).
+        cg_steps: i64 = value(c"cg_steps", Value::Int(cg_steps));
+        /// 'implicit': a stored number r says how sure it is that the user likes the item, with the weight 1 + alpha |r| for the target 1 (0 for a negative r), and every pair not stored has the target 0 with the weight 1. 'explicit': a stored number is a rating, the target itself, and pairs not stored say nothing; alpha is not read (default `'implicit'`).
+        feedback: &str = value(c"feedback", Value::Text(feedback.to_owned()));
+        /// the array `user_factors` (F32).
+        user_factors: impl Into<ArrayRef<'a>> = array(c"user_factors", user_factors.into());
+        /// the array `item_factors` (F32).
+        item_factors: impl Into<ArrayRef<'a>> = array(c"item_factors", item_factors.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALS_FIT: FunctionCell = FunctionCell::new(c"recsys.als_fit");
+
+    /// Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+    ///
+    /// Its outputs: `factors` (data). Optional arguments through [`AlsRecalculateUser`].
+    ///
+    /// - `user_items`: The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `factors`: The factors, a row for each row of the matrix.
+    pub fn als_recalculate_user<'a>(user_items: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>) -> AlsRecalculateUser<'a> { call_of!(AlsRecalculateUser, array(c"user_items", user_items.into()), array(c"item_factors", item_factors.into())) }
+    call_builder! { als_recalculate_user => AlsRecalculateUser<'a>, F_ALS_RECALCULATE_USER [call] [call_in Session function];
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.01`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008) (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// 'implicit': a stored number r says how sure it is that the user likes the item, with the weight 1 + alpha |r| for the target 1 (0 for a negative r), and every pair not stored has the target 0 with the weight 1. 'explicit': a stored number is a rating, the target itself, and pairs not stored say nothing; alpha is not read (default `'implicit'`).
+        feedback: &str = value(c"feedback", Value::Text(feedback.to_owned()));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALS_RECALCULATE_USER: FunctionCell = FunctionCell::new(c"recsys.als_recalculate_user");
+
+    /// Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+    ///
+    /// Its outputs: `factors` (data). Optional arguments through [`AlsRecalculateItem`].
+    ///
+    /// - `item_users`: The interactions by items, (items, users): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
+    /// - `user_factors`: The users' factors, a row a user.
+    /// - `factors`: The factors, a row for each row of the matrix.
+    pub fn als_recalculate_item<'a>(item_users: impl Into<ArrayRef<'a>>, user_factors: impl Into<ArrayRef<'a>>) -> AlsRecalculateItem<'a> { call_of!(AlsRecalculateItem, array(c"item_users", item_users.into()), array(c"user_factors", user_factors.into())) }
+    call_builder! { als_recalculate_item => AlsRecalculateItem<'a>, F_ALS_RECALCULATE_ITEM [call] [call_in Session function];
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.01`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008) (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// 'implicit': a stored number r says how sure it is that the user likes the item, with the weight 1 + alpha |r| for the target 1 (0 for a negative r), and every pair not stored has the target 0 with the weight 1. 'explicit': a stored number is a rating, the target itself, and pairs not stored say nothing; alpha is not read (default `'implicit'`).
+        feedback: &str = value(c"feedback", Value::Text(feedback.to_owned()));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALS_RECALCULATE_ITEM: FunctionCell = FunctionCell::new(c"recsys.als_recalculate_item");
+
+    /// The gradient of a number in what als_recalculate_user or als_recalculate_item reads, given its gradient in the factors they answer, float32: for the systems A x = b of the rows and the solutions l of A l = grad, that of l (b - A x). Returns grad_other_factors and, unless with_grad_interactions is False, grad_interactions, 0 where the matrix has a 0. Example: of one user [[2]] and one item [[1]] with regularization=1 the factor is 3 / (1 + 2 + 1) = 0.75; for grad_factors = [[1]], grad_other_factors is [[-0.375]] and grad_interactions [[0.0625]].
+    ///
+    /// Its outputs: `grad_other_factors` (data), `grad_interactions` (data). Optional arguments through [`AlsRecalculateVjp`].
+    ///
+    /// - `interactions`: The matrix by the lines whose factors are answered.
+    /// - `other_factors`: The other side's factors.
+    /// - `grad_factors`: The gradient in the factors answered, of their shape.
+    /// - `grad_other_factors`: The gradient in other_factors.
+    /// - `grad_interactions`: The gradient in interactions, dense.
+    pub fn als_recalculate_vjp<'a>(interactions: impl Into<ArrayRef<'a>>, other_factors: impl Into<ArrayRef<'a>>, grad_factors: impl Into<ArrayRef<'a>>) -> AlsRecalculateVjp<'a> { call_of!(AlsRecalculateVjp, array(c"interactions", interactions.into()), array(c"other_factors", other_factors.into()), array(c"grad_factors", grad_factors.into())) }
+    call_builder! { als_recalculate_vjp => AlsRecalculateVjp<'a>, F_ALS_RECALCULATE_VJP [call] [call_in Session function];
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.01`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008) (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// 'implicit': a stored number r says how sure it is that the user likes the item, with the weight 1 + alpha |r| for the target 1 (0 for a negative r), and every pair not stored has the target 0 with the weight 1. 'explicit': a stored number is a rating, the target itself, and pairs not stored say nothing; alpha is not read (default `'implicit'`).
+        feedback: &str = value(c"feedback", Value::Text(feedback.to_owned()));
+        /// Also answer the gradient in the interactions, which must then be dense (default `True`).
+        with_grad_interactions: bool = value(c"with_grad_interactions", Value::Bool(with_grad_interactions));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALS_RECALCULATE_VJP: FunctionCell = FunctionCell::new(c"recsys.als_recalculate_vjp");
+
+    /// Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
+    ///
+    /// Its outputs: `total_score` (data), `ids` (data), `contributions` (data). Optional arguments through [`AlsExplain`].
+    ///
+    /// - `user_items`: One user's interactions, (1, items).
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `total_score`: The score, one number.
+    /// - `ids`: The items, (N,).
+    /// - `contributions`: What each adds, (N,).
+    pub fn als_explain<'a>(user_items: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>, itemid: i64) -> AlsExplain<'a> { call_of!(AlsExplain, array(c"user_items", user_items.into()), array(c"item_factors", item_factors.into()), value(c"itemid", Value::Int(itemid))) }
+    call_builder! { als_explain => AlsExplain<'a>, F_ALS_EXPLAIN [call] [call_in Session function];
+        /// The length of a list; at most as many as there are (default `10`).
+        n: i64 = value(c"N", Value::Int(n));
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.01`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008) (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALS_EXPLAIN: FunctionCell = FunctionCell::new(c"recsys.als_explain");
+
+    static F_BPR_FIT: FunctionCell = FunctionCell::new(c"recsys.bpr_fit");
+
+    /// The loss of Bayesian personalized ranking over triples of a user, an item the user has and one the user does not have: the sum of ln(1 + exp(-z)) + regularization / 2 times the squared sizes of the three rows, z the score of the liked item less the other one's. In a recording mojolearn.ops Session it carries gradients in both tables, so a model of your own can be trained by it, and it can stand in an objective of mojolearn.optimize. Raises ValueError for an index outside its table. Example: for the user (1, 0) and the items (1, 1) and (0, 1), bpr_loss([[1, 0]], [[1, 1], [0, 1]], [0], [0], [1]) is ln(1 + 1/e) = 0.3132617.
+    ///
+    /// Its outputs: `loss` (data). Optional arguments through [`BprLoss`].
+    ///
+    /// - `user_factors`: The users' factors, a row a user.
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `users`: The triples' users, (n,).
+    /// - `positives`: The items they have, (n,).
+    /// - `negatives`: The items they do not have, (n,).
+    /// - `loss`: The loss, one number.
+    pub fn bpr_loss<'a>(user_factors: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>, users: impl Into<ArrayRef<'a>>, positives: impl Into<ArrayRef<'a>>, negatives: impl Into<ArrayRef<'a>>) -> BprLoss<'a> { call_of!(BprLoss, array(c"user_factors", user_factors.into()), array(c"item_factors", item_factors.into()), array(c"users", users.into()), array(c"positives", positives.into()), array(c"negatives", negatives.into())) }
+    call_builder! { bpr_loss => BprLoss<'a>, F_BPR_LOSS [call] [call_in Session function];
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.0`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_BPR_LOSS: FunctionCell = FunctionCell::new(c"recsys.bpr_loss");
+
+    /// The gradient of a number in the two tables of bpr_loss, given its gradient in the loss, float32. Returns grad_user_factors and grad_item_factors, dense; a row no triple names is 0. Example: for the user (1, 0) and the items (1, 1) and (0, 1) the user's gradient is (-0.2689414, 0), 1 / (1 + e) times the difference of the items, and the items' are (-0.2689414, 0) and (0.2689414, 0).
+    ///
+    /// Its outputs: `grad_user_factors` (data), `grad_item_factors` (data). Optional arguments through [`BprLossVjp`].
+    ///
+    /// - `user_factors`: The users' factors, a row a user.
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `users`: The triples' users, (n,).
+    /// - `positives`: The items they have, (n,).
+    /// - `negatives`: The items they do not have, (n,).
+    /// - `grad_loss`: The gradient in the loss, one number.
+    /// - `grad_user_factors`: The gradient in user_factors.
+    /// - `grad_item_factors`: The gradient in item_factors.
+    pub fn bpr_loss_vjp<'a>(user_factors: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>, users: impl Into<ArrayRef<'a>>, positives: impl Into<ArrayRef<'a>>, negatives: impl Into<ArrayRef<'a>>, grad_loss: impl Into<ArrayRef<'a>>) -> BprLossVjp<'a> { call_of!(BprLossVjp, array(c"user_factors", user_factors.into()), array(c"item_factors", item_factors.into()), array(c"users", users.into()), array(c"positives", positives.into()), array(c"negatives", negatives.into()), array(c"grad_loss", grad_loss.into())) }
+    call_builder! { bpr_loss_vjp => BprLossVjp<'a>, F_BPR_LOSS_VJP [call] [call_in Session function];
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.0`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_BPR_LOSS_VJP: FunctionCell = FunctionCell::new(c"recsys.bpr_loss_vjp");
+
+    static F_LOGISTIC_MF_FIT: FunctionCell = FunctionCell::new(c"recsys.logistic_mf_fit");
+
+    static F_SVD_FIT: FunctionCell = FunctionCell::new(c"recsys.svd_fit");
+
+    static F_SVDPP_FIT: FunctionCell = FunctionCell::new(c"recsys.svdpp_fit");
+
+    static F_SVD_PREDICT: FunctionCell = FunctionCell::new(c"recsys.svd_predict");
+
+    /// The gradient of a number in the tables of svd_predict, given its gradient in the ratings, float32. Returns grad_user_factors, grad_item_factors, grad_user_biases, grad_item_biases, grad_global_mean and grad_user_implicit, which is the users' own, each of its table's shape; a row no pair names is 0. Example: for one pair of the factors (1, 2) and (0.5, 0.25) and grad_ratings = [1], grad_user_factors is (0.5, 0.25), grad_item_factors (1, 2) and the others 1.
+    ///
+    /// Its outputs: `grad_user_factors` (data), `grad_item_factors` (data), `grad_user_biases` (data), `grad_item_biases` (data), `grad_global_mean` (data), `grad_user_implicit` (data). Optional arguments through [`SvdPredictVjp`].
+    ///
+    /// - `user_ids`: The pairs' users, a number or (n,).
+    /// - `item_ids`: Their items, as many.
+    /// - `user_factors`: The users' factors, a row a user.
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `grad_ratings`: The gradient in the ratings, of their shape.
+    /// - `user_biases`: The users' biases, (users,); None is zeros.
+    /// - `item_biases`: The items' biases, (items,); None is zeros.
+    /// - `global_mean`: The mean rating, one number; None is 0.
+    /// - `user_implicit`: What which items a user rated adds to the user's factors, of user_factors' shape, as svdpp_fit answers it; None is nothing.
+    /// - `grad_user_factors`: The gradient in user_factors.
+    /// - `grad_item_factors`: The gradient in item_factors.
+    /// - `grad_user_biases`: The gradient in user_biases.
+    /// - `grad_item_biases`: The gradient in item_biases.
+    /// - `grad_global_mean`: The gradient in global_mean.
+    /// - `grad_user_implicit`: The gradient in user_implicit.
+    pub fn svd_predict_vjp<'a>(user_ids: impl Into<ArrayRef<'a>>, item_ids: impl Into<ArrayRef<'a>>, user_factors: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>, grad_ratings: impl Into<ArrayRef<'a>>) -> SvdPredictVjp<'a> { call_of!(SvdPredictVjp, array(c"user_ids", user_ids.into()), array(c"item_ids", item_ids.into()), array(c"user_factors", user_factors.into()), array(c"item_factors", item_factors.into()), array(c"grad_ratings", grad_ratings.into())) }
+    call_builder! { svd_predict_vjp => SvdPredictVjp<'a>, F_SVD_PREDICT_VJP [call] [call_in Session function];
+        /// the array `user_biases` (F32).
+        user_biases: impl Into<ArrayRef<'a>> = array(c"user_biases", user_biases.into());
+        /// the array `item_biases` (F32).
+        item_biases: impl Into<ArrayRef<'a>> = array(c"item_biases", item_biases.into());
+        /// the array `global_mean` (F32).
+        global_mean: impl Into<ArrayRef<'a>> = array(c"global_mean", global_mean.into());
+        /// the array `user_implicit` (F32).
+        user_implicit: impl Into<ArrayRef<'a>> = array(c"user_implicit", user_implicit.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SVD_PREDICT_VJP: FunctionCell = FunctionCell::new(c"recsys.svd_predict_vjp");
+
+    static F_FM_REGRESSION_FIT: FunctionCell = FunctionCell::new(c"recsys.fm_regression_fit");
+
+    static F_FM_CLASSIFICATION_FIT: FunctionCell = FunctionCell::new(c"recsys.fm_classification_fit");
+
+    static F_FM_PREDICT: FunctionCell = FunctionCell::new(c"recsys.fm_predict");
+
+    static F_FM_PREDICT_PROBA: FunctionCell = FunctionCell::new(c"recsys.fm_predict_proba");
+
+    static F_FM_CLASSIFY: FunctionCell = FunctionCell::new(c"recsys.fm_classify");
+
+    /// The gradient of a number in what fm_predict reads, given its gradient in the scores, float32. Returns grad_w0, grad_w, grad_V and, unless with_grad_X is False, grad_X. Example: for X = [[1, 2, 3]], w_ = [0.1, 0.2, 0.3], V_ = [[1, 0], [0, 1], [1, 1]] and grad_scores = [1], grad_w is [1, 2, 3], grad_V [[3, 5], [8, 6], [3, 6]] and grad_X [[3.1, 3.2, 3.3]].
+    ///
+    /// Its outputs: `grad_w0` (data), `grad_w` (data), `grad_V` (data), `grad_X` (data). Optional arguments through [`FmPredictVjp`].
+    ///
+    /// - `X`: The rows, (rows, features), sparse or dense.
+    /// - `w_`: The features' weights, (features,).
+    /// - `V_`: The pairs' factors, (features, rank), or with fields (features, fields, rank).
+    /// - `grad_scores`: The gradient in the scores, (rows,).
+    /// - `w0_`: The intercept, one number; None is 0.
+    /// - `fields`: The field of each feature, (features,), from 0: a field-aware machine, in which a feature has its own factors for every field. None: a plain one. At most 1024 fields.
+    /// - `grad_w0`: The gradient in w0_.
+    /// - `grad_w`: The gradient in w_.
+    /// - `grad_V`: The gradient in V_.
+    /// - `grad_X`: The gradient in X, (rows, features).
+    pub fn fm_predict_vjp<'a>(x: impl Into<ArrayRef<'a>>, w_: impl Into<ArrayRef<'a>>, v_: impl Into<ArrayRef<'a>>, grad_scores: impl Into<ArrayRef<'a>>) -> FmPredictVjp<'a> { call_of!(FmPredictVjp, array(c"X", x.into()), array(c"w_", w_.into()), array(c"V_", v_.into()), array(c"grad_scores", grad_scores.into())) }
+    call_builder! { fm_predict_vjp => FmPredictVjp<'a>, F_FM_PREDICT_VJP [call] [call_in Session function];
+        /// the array `w0_` (F32).
+        w0_: impl Into<ArrayRef<'a>> = array(c"w0_", w0_.into());
+        /// the array `fields` (I32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// Also answer the gradient in X, which must then be dense (default `True`).
+        with_grad_x: bool = value(c"with_grad_X", Value::Bool(with_grad_x));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_FM_PREDICT_VJP: FunctionCell = FunctionCell::new(c"recsys.fm_predict_vjp");
+
+    static F_RECOMMEND: FunctionCell = FunctionCell::new(c"recsys.recommend");
+
+    static F_SIMILAR_ITEMS: FunctionCell = FunctionCell::new(c"recsys.similar_items");
+
+    static F_SIMILAR_USERS: FunctionCell = FunctionCell::new(c"recsys.similar_users");
+
+    static F_ITEM_ITEM_FIT: FunctionCell = FunctionCell::new(c"recsys.item_item_fit");
+
+    static F_BM25_ITEM_ITEM_FIT: FunctionCell = FunctionCell::new(c"recsys.bm25_item_item_fit");
+
+    static F_NEIGHBOR_RECOMMEND: FunctionCell = FunctionCell::new(c"recsys.neighbor_recommend");
+
+    /// A matrix weighted by TF-IDF as implicit's nearest_neighbours.tfidf_weight does it: a stored number x of column j becomes sqrt(x) (ln n - ln(1 + n_j)), n the rows and n_j those that store column j. feature_extraction.text.TfidfTransformer has scikit-learn's formula. Returns weighted, a sparse matrix of X's entries, float32. In a recording mojolearn.ops Session its numbers carry gradients in a dense X, the counts held. Raises ValueError for a number below 0. Example: for X = [[4, 0], [0, 9], [0, 1]] the entry 4 becomes 2 (ln 3 - ln 2) = 0.8109302 and the other two 0.
+    ///
+    /// Its outputs: `weighted` (data). Optional arguments through [`TfidfWeight`].
+    ///
+    /// - `X`: The matrix; its rows are what is weighted.
+    /// - `weighted`: The weighted matrix (CSR).
+    pub fn tfidf_weight<'a>(x: impl Into<ArrayRef<'a>>) -> TfidfWeight<'a> { call_of!(TfidfWeight, array(c"X", x.into())) }
+    call_builder! { tfidf_weight => TfidfWeight<'a>, F_TFIDF_WEIGHT [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TFIDF_WEIGHT: FunctionCell = FunctionCell::new(c"recsys.tfidf_weight");
+
+    /// A matrix weighted by BM25 as implicit's nearest_neighbours.bm25_weight does it: a stored number x of row i and column j becomes x (K1 + 1) / (K1 (1 - B + B s_i / s) + x) times ln n - ln(1 + n_j), s_i the row's sum, s the mean of the sums, n the rows and n_j those that store column j. Returns weighted, a sparse matrix of X's entries, float32, with tfidf_weight's gradients. Raises ValueError for a number below 0. Example: for X = [[4, 0], [0, 9], [0, 1]] with K1=1 and B=0 the entry 4 becomes 8/5 (ln 3 - ln 2) = 0.6487442.
+    ///
+    /// Its outputs: `weighted` (data). Optional arguments through [`Bm25Weight`].
+    ///
+    /// - `X`: The matrix; its rows are what is weighted.
+    /// - `weighted`: The weighted matrix (CSR).
+    pub fn bm25_weight<'a>(x: impl Into<ArrayRef<'a>>) -> Bm25Weight<'a> { call_of!(Bm25Weight, array(c"X", x.into())) }
+    call_builder! { bm25_weight => Bm25Weight<'a>, F_BM25_WEIGHT [call] [call_in Session function];
+        /// BM25's K1: how slowly a larger number stops counting for more (default `100`).
+        k1: f64 = value(c"K1", Value::Float(k1));
+        /// BM25's B, from 0 to 1: how much a row with a large sum is held against it (default `0.8`).
+        b: f64 = value(c"B", Value::Float(b));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_BM25_WEIGHT: FunctionCell = FunctionCell::new(c"recsys.bm25_weight");
+
+    /// How good lists of recommended items are against what the users turned out to like, what implicit's evaluation.ranking_metrics_at_k computes from a model: over the first K items of each list, precision, the hits over the most there could be; map, the mean average precision; ndcg, the mean normalized discounted cumulative gain; auc, the mean share of pairs of a liked and another item that the list has the right way round, items it does not show counted half; and recall, the mean share of a user's liked items that the list shows. Users without a liked item are left out of the means; an item listed twice counts at its first place alone. Raises ValueError for an item test_user_items has no column for. Returns the five, one number each. Difference from implicit: it takes the lists, recommend's ids, in the place of the model and the training matrix. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3, precision is 1, map 5/6, ndcg 0.9197208, auc 0.75 and recall 1.
+    ///
+    /// Its outputs: `precision` (data), `map` (data), `ndcg` (data), `auc` (data), `recall` (data). Optional arguments through [`RankingMetricsAtK`].
+    ///
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `test_user_items`: What the users liked, (users, items): every stored entry is a liked item.
+    /// - `precision`: The precision at K.
+    /// - `map`: The mean average precision at K.
+    /// - `ndcg`: The normalized discounted cumulative gain at K.
+    /// - `auc`: The area under the curve at K.
+    /// - `recall`: The recall at K.
+    pub fn ranking_metrics_at_k<'a>(ids: impl Into<ArrayRef<'a>>, test_user_items: impl Into<ArrayRef<'a>>) -> RankingMetricsAtK<'a> { call_of!(RankingMetricsAtK, array(c"ids", ids.into()), array(c"test_user_items", test_user_items.into())) }
+    call_builder! { ranking_metrics_at_k => RankingMetricsAtK<'a>, F_RANKING_METRICS_AT_K [call] [call_in Session function];
+        /// How many items of each list are looked at; at most as many as it has (default `10`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RANKING_METRICS_AT_K: FunctionCell = FunctionCell::new(c"recsys.ranking_metrics_at_k");
+
+    /// ranking_metrics_at_k's precision alone, implicit's evaluation.precision_at_k: the hits among the first K items of every list over the sum of min(K, the user's liked items). Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=2 it is 1/2.
+    ///
+    /// Its outputs: `precision` (data). Optional arguments through [`PrecisionAtK`].
+    ///
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `test_user_items`: What the users liked, (users, items): every stored entry is a liked item.
+    /// - `precision`: The precision at K.
+    pub fn precision_at_k<'a>(ids: impl Into<ArrayRef<'a>>, test_user_items: impl Into<ArrayRef<'a>>) -> PrecisionAtK<'a> { call_of!(PrecisionAtK, array(c"ids", ids.into()), array(c"test_user_items", test_user_items.into())) }
+    call_builder! { precision_at_k => PrecisionAtK<'a>, F_PRECISION_AT_K [call] [call_in Session function];
+        /// How many items of each list are looked at; at most as many as it has (default `10`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PRECISION_AT_K: FunctionCell = FunctionCell::new(c"recsys.precision_at_k");
+
+    /// ranking_metrics_at_k's map alone, implicit's evaluation.mean_average_precision_at_k: for a user the sum over the hits of (hits so far) / (place in the list), over min(K, liked items); the mean over the users. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 it is (1 + 2/3) / 2 = 5/6.
+    ///
+    /// Its outputs: `map` (data). Optional arguments through [`MeanAveragePrecisionAtK`].
+    ///
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `test_user_items`: What the users liked, (users, items): every stored entry is a liked item.
+    /// - `map`: The mean average precision at K.
+    pub fn mean_average_precision_at_k<'a>(ids: impl Into<ArrayRef<'a>>, test_user_items: impl Into<ArrayRef<'a>>) -> MeanAveragePrecisionAtK<'a> { call_of!(MeanAveragePrecisionAtK, array(c"ids", ids.into()), array(c"test_user_items", test_user_items.into())) }
+    call_builder! { mean_average_precision_at_k => MeanAveragePrecisionAtK<'a>, F_MEAN_AVERAGE_PRECISION_AT_K [call] [call_in Session function];
+        /// How many items of each list are looked at; at most as many as it has (default `10`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MEAN_AVERAGE_PRECISION_AT_K: FunctionCell = FunctionCell::new(c"recsys.mean_average_precision_at_k");
+
+    /// ranking_metrics_at_k's ndcg alone, implicit's evaluation.ndcg_at_k: a hit in place i counts 1 / log2(i + 1), over what the best list would have; the mean over the users. metrics.ndcg_score is scikit-learn's, of scores for every item. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 it is (1 + 1/2) / (1 + 1/log2(3)) = 0.9197208.
+    ///
+    /// Its outputs: `ndcg` (data). Optional arguments through [`NdcgAtK`].
+    ///
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `test_user_items`: What the users liked, (users, items): every stored entry is a liked item.
+    /// - `ndcg`: The normalized discounted cumulative gain at K.
+    pub fn ndcg_at_k<'a>(ids: impl Into<ArrayRef<'a>>, test_user_items: impl Into<ArrayRef<'a>>) -> NdcgAtK<'a> { call_of!(NdcgAtK, array(c"ids", ids.into()), array(c"test_user_items", test_user_items.into())) }
+    call_builder! { ndcg_at_k => NdcgAtK<'a>, F_NDCG_AT_K [call] [call_in Session function];
+        /// How many items of each list are looked at; at most as many as it has (default `10`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NDCG_AT_K: FunctionCell = FunctionCell::new(c"recsys.ndcg_at_k");
+
+    /// ranking_metrics_at_k's auc alone, implicit's evaluation.AUC_at_k: the share of pairs of a liked and another item that the first K items of a list have the right way round, every item they do not show counted half; the mean over the users. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 three of the four pairs are, 0.75.
+    ///
+    /// Its outputs: `auc` (data). Optional arguments through [`AUCAtK`].
+    ///
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `test_user_items`: What the users liked, (users, items): every stored entry is a liked item.
+    /// - `auc`: The area under the curve at K.
+    pub fn auc_at_k<'a>(ids: impl Into<ArrayRef<'a>>, test_user_items: impl Into<ArrayRef<'a>>) -> AUCAtK<'a> { call_of!(AUCAtK, array(c"ids", ids.into()), array(c"test_user_items", test_user_items.into())) }
+    call_builder! { auc_at_k => AUCAtK<'a>, F_AUC_AT_K [call] [call_in Session function];
+        /// How many items of each list are looked at; at most as many as it has (default `10`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_AUC_AT_K: FunctionCell = FunctionCell::new(c"recsys.AUC_at_k");
+
+    /// ranking_metrics_at_k's recall alone: the share of a user's liked items that the first K of the list show; the mean over the users who like any. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=2 it is 1/2.
+    ///
+    /// Its outputs: `recall` (data). Optional arguments through [`RecallAtK`].
+    ///
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `test_user_items`: What the users liked, (users, items): every stored entry is a liked item.
+    /// - `recall`: The recall at K.
+    pub fn recall_at_k<'a>(ids: impl Into<ArrayRef<'a>>, test_user_items: impl Into<ArrayRef<'a>>) -> RecallAtK<'a> { call_of!(RecallAtK, array(c"ids", ids.into()), array(c"test_user_items", test_user_items.into())) }
+    call_builder! { recall_at_k => RecallAtK<'a>, F_RECALL_AT_K [call] [call_in Session function];
+        /// How many items of each list are looked at; at most as many as it has (default `10`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RECALL_AT_K: FunctionCell = FunctionCell::new(c"recsys.recall_at_k");
+
+    /// The stored entries of a matrix dealt out to a training and a test matrix, what implicit's evaluation.train_test_split does: each goes to the training matrix with the chance train_percentage, by a draw of its own. model_selection.train_test_split splits rows. Returns train and test, sparse matrices of ratings' shape, float32. Difference from implicit: random_state None is the fixed seed 0, so the same call gives the same split on every run and device; give a seed of your own for another one. Example: with train_percentage=1 test stores nothing.
+    ///
+    /// Its outputs: `train` (data), `test` (data). Optional arguments through [`TrainTestSplit`].
+    ///
+    /// - `ratings`: The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
+    /// - `train`: The training matrix (CSR).
+    /// - `test`: The test matrix (CSR).
+    pub fn train_test_split<'a>(ratings: impl Into<ArrayRef<'a>>) -> TrainTestSplit<'a> { call_of!(TrainTestSplit, array(c"ratings", ratings.into())) }
+    call_builder! { train_test_split => TrainTestSplit<'a>, F_TRAIN_TEST_SPLIT [call] [call_in Session function];
+        /// The share of the entries that stay in the training matrix, from 0 to 1: each entry by a draw of its own (default `0.8`).
+        train_percentage: f64 = value(c"train_percentage", Value::Float(train_percentage));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::new(c"recsys.train_test_split");
+
+    /// K entries of every user taken out as a test matrix, what implicit's evaluation.leave_k_out_split does: the K of a user's entries with the smallest draws go to the test matrix, the others stay. A user with K entries or fewer keeps them all, and so does a share train_only_size of the users. Returns train and test as train_test_split does, with its difference. Example: for [[1, 2, 3], [4, 0, 0]] and K=1, test stores one entry of the first user and none of the second.
+    ///
+    /// Its outputs: `train` (data), `test` (data). Optional arguments through [`LeaveKOutSplit`].
+    ///
+    /// - `ratings`: The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
+    /// - `train`: The training matrix (CSR).
+    /// - `test`: The test matrix (CSR).
+    pub fn leave_k_out_split<'a>(ratings: impl Into<ArrayRef<'a>>) -> LeaveKOutSplit<'a> { call_of!(LeaveKOutSplit, array(c"ratings", ratings.into())) }
+    call_builder! { leave_k_out_split => LeaveKOutSplit<'a>, F_LEAVE_K_OUT_SPLIT [call] [call_in Session function];
+        /// The entries of a user that go to the test matrix (default `1`).
+        k: i64 = value(c"K", Value::Int(k));
+        /// The share of the users, from 0 to 1, all of whose entries stay in the training matrix: each user by a draw (default `0.0`).
+        train_only_size: f64 = value(c"train_only_size", Value::Float(train_only_size));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LEAVE_K_OUT_SPLIT: FunctionCell = FunctionCell::new(c"recsys.leave_k_out_split");
+
+    /// The gradient of a number in the two tables of recommend, given its gradient in the scores, the items listed held, float32. A place without an item (-1) has none. Returns grad_user_factors and grad_item_factors. Example: for user_factors = [[1, 0]], item_factors = [[3, 1], [2, 2]], ids = [[1]] and grad_scores = [[1]], grad_user_factors is [[2, 2]] and grad_item_factors [[0, 0], [1, 0]].
+    ///
+    /// Its outputs: `grad_user_factors` (data), `grad_item_factors` (data). Optional arguments through [`RecommendVjp`].
+    ///
+    /// - `user_factors`: The users' factors, a row a user.
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `ids`: The recommended items, a row a user, the best first, as recommend answers them; -1 is no item.
+    /// - `grad_scores`: The gradient in the scores, of ids' shape.
+    /// - `userid`: The users asked for, a number or (n,); None is every user.
+    /// - `grad_user_factors`: The gradient in user_factors.
+    /// - `grad_item_factors`: The gradient in item_factors.
+    pub fn recommend_vjp<'a>(user_factors: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>, ids: impl Into<ArrayRef<'a>>, grad_scores: impl Into<ArrayRef<'a>>) -> RecommendVjp<'a> { call_of!(RecommendVjp, array(c"user_factors", user_factors.into()), array(c"item_factors", item_factors.into()), array(c"ids", ids.into()), array(c"grad_scores", grad_scores.into())) }
+    call_builder! { recommend_vjp => RecommendVjp<'a>, F_RECOMMEND_VJP [call] [call_in Session function];
+        /// the array `userid` (I32).
+        userid: impl Into<ArrayRef<'a>> = array(c"userid", userid.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RECOMMEND_VJP: FunctionCell = FunctionCell::new(c"recsys.recommend_vjp");
+
+    /// The gradient of a number in the table of similar_items or similar_users, given its gradient in the scores, the rows listed held, float32: that of a cosine; 0 in a row of zeros. Returns grad_factors. Example: for factors = [[1, 0], [1, 1]], ids = [[1]], itemid = [0] and grad_scores = [[1]], grad_factors is [[0, 0.7071068], [0.3535534, -0.3535534]].
+    ///
+    /// Its outputs: `grad_factors` (data). Optional arguments through [`SimilarVjp`].
+    ///
+    /// - `factors`: The table, a row an item or a user.
+    /// - `ids`: The rows listed, as similar_items answers them; -1 is none.
+    /// - `grad_scores`: The gradient in the scores, of ids' shape.
+    /// - `itemid`: The items, or users, that were asked for, a number or (n,); None is every one.
+    /// - `grad_factors`: The gradient in factors.
+    pub fn similar_vjp<'a>(factors: impl Into<ArrayRef<'a>>, ids: impl Into<ArrayRef<'a>>, grad_scores: impl Into<ArrayRef<'a>>) -> SimilarVjp<'a> { call_of!(SimilarVjp, array(c"factors", factors.into()), array(c"ids", ids.into()), array(c"grad_scores", grad_scores.into())) }
+    call_builder! { similar_vjp => SimilarVjp<'a>, F_SIMILAR_VJP [call] [call_in Session function];
+        /// the array `itemid` (I32).
+        itemid: impl Into<ArrayRef<'a>> = array(c"itemid", itemid.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SIMILAR_VJP: FunctionCell = FunctionCell::new(c"recsys.similar_vjp");
+
+    /// The gradient of a number in what neighbor_recommend reads, given its gradient in the scores, the items listed held, float32. Returns grad_similarities and, unless with_grad_user_items is False, grad_user_items, 0 where user_items has a 0. Example: with neighbors = [[1], [0]], similarities = [[2], [3]], user_items = [[5, 0]], ids = [[1]] and grad_scores = [[1]], grad_similarities is [[5], [0]] and grad_user_items [[2, 0]].
+    ///
+    /// Its outputs: `grad_similarities` (data), `grad_user_items` (data). Optional arguments through [`NeighborRecommendVjp`].
+    ///
+    /// - `neighbors`: The neighbors, as item_item_fit answers them; -1 is none.
+    /// - `similarities`: The similarity of each neighbor, of neighbors' shape.
+    /// - `user_items`: What the users have, as neighbor_recommend took it.
+    /// - `ids`: The items listed, as neighbor_recommend answers them; -1 is no item.
+    /// - `grad_scores`: The gradient in the scores, of ids' shape.
+    /// - `userid`: The users asked for, a number or (n,); None is every user.
+    /// - `grad_similarities`: The gradient in similarities.
+    /// - `grad_user_items`: The gradient in user_items, dense.
+    pub fn neighbor_recommend_vjp<'a>(neighbors: impl Into<ArrayRef<'a>>, similarities: impl Into<ArrayRef<'a>>, user_items: impl Into<ArrayRef<'a>>, ids: impl Into<ArrayRef<'a>>, grad_scores: impl Into<ArrayRef<'a>>) -> NeighborRecommendVjp<'a> { call_of!(NeighborRecommendVjp, array(c"neighbors", neighbors.into()), array(c"similarities", similarities.into()), array(c"user_items", user_items.into()), array(c"ids", ids.into()), array(c"grad_scores", grad_scores.into())) }
+    call_builder! { neighbor_recommend_vjp => NeighborRecommendVjp<'a>, F_NEIGHBOR_RECOMMEND_VJP [call] [call_in Session function];
+        /// the array `userid` (I32).
+        userid: impl Into<ArrayRef<'a>> = array(c"userid", userid.into());
+        /// True: the neighbors are users, and an item is scored by what a user's neighbors have. False: they are items, scored by what the user has (default `False`).
+        user_based: bool = value(c"user_based", Value::Bool(user_based));
+        /// Also answer the gradient in user_items, which must then be dense (default `True`).
+        with_grad_user_items: bool = value(c"with_grad_user_items", Value::Bool(with_grad_user_items));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NEIGHBOR_RECOMMEND_VJP: FunctionCell = FunctionCell::new(c"recsys.neighbor_recommend_vjp");
+
+    /// The gradient of a number in the dense user_items of item_item_fit or bm25_item_item_fit, given its gradient in the similarities, the neighbors held, float32: through the products and the weighting, whose counts are held. Returns grad_user_items, 0 where user_items has a 0. Example: for user_items = [[2, 3]], neighbors = [[1], [0]] and grad_similarities = [[1], [0]], the similarity 2 * 3 has grad_user_items [[3, 2]].
+    ///
+    /// Its outputs: `grad_user_items` (data). Optional arguments through [`ItemItemFitVjp`].
+    ///
+    /// - `user_items`: The interactions, (users, items), dense.
+    /// - `neighbors`: The neighbors, as the fit answered them; -1 is none.
+    /// - `grad_similarities`: The gradient in the similarities, of neighbors' shape.
+    /// - `grad_user_items`: The gradient in user_items, dense.
+    pub fn item_item_fit_vjp<'a>(user_items: impl Into<ArrayRef<'a>>, neighbors: impl Into<ArrayRef<'a>>, grad_similarities: impl Into<ArrayRef<'a>>) -> ItemItemFitVjp<'a> { call_of!(ItemItemFitVjp, array(c"user_items", user_items.into()), array(c"neighbors", neighbors.into()), array(c"grad_similarities", grad_similarities.into())) }
+    call_builder! { item_item_fit_vjp => ItemItemFitVjp<'a>, F_ITEM_ITEM_FIT_VJP [call] [call_in Session function];
+        /// The fit's weighting: item_item_fit's 'none', 'cosine' or 'tfidf', or 'bm25' for bm25_item_item_fit (default `'none'`).
+        weighting: &str = value(c"weighting", Value::Text(weighting.to_owned()));
+        /// BM25's K1: how slowly a larger number stops counting for more (default `1.2`).
+        k1: f64 = value(c"K1", Value::Float(k1));
+        /// BM25's B, from 0 to 1: how much a row with a large sum is held against it (default `0.75`).
+        b: f64 = value(c"B", Value::Float(b));
+        /// True: the neighbors are users, and an item is scored by what a user's neighbors have. False: they are items, scored by what the user has (default `False`).
+        user_based: bool = value(c"user_based", Value::Bool(user_based));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ITEM_ITEM_FIT_VJP: FunctionCell = FunctionCell::new(c"recsys.item_item_fit_vjp");
+
+    /// The gradient of a number in the dense X of tfidf_weight or bm25_weight, given its gradient in the weighted numbers, float32, the counts held. Returns grad_X, 0 where X has a 0. Example: for X = [[4, 0], [0, 9], [0, 1]] and grad_weighted = [1, 1, 1] the entry 4, whose weight is sqrt(4) ln(3/2), has the gradient ln(3/2) / 4 = 0.1013663 and the other two 0.
+    ///
+    /// Its outputs: `grad_X` (data). Optional arguments through [`WeightVjp`].
+    ///
+    /// - `X`: The matrix, dense.
+    /// - `grad_weighted`: The gradient in the weighted numbers, one for each entry of X that is not 0, row by row.
+    /// - `grad_X`: The gradient in X, dense.
+    pub fn weight_vjp<'a>(x: impl Into<ArrayRef<'a>>, grad_weighted: impl Into<ArrayRef<'a>>) -> WeightVjp<'a> { call_of!(WeightVjp, array(c"X", x.into()), array(c"grad_weighted", grad_weighted.into())) }
+    call_builder! { weight_vjp => WeightVjp<'a>, F_WEIGHT_VJP [call] [call_in Session function];
+        /// 'tfidf' for tfidf_weight, 'bm25' for bm25_weight (default `'tfidf'`).
+        weighting: &str = value(c"weighting", Value::Text(weighting.to_owned()));
+        /// BM25's K1: how slowly a larger number stops counting for more (default `100`).
+        k1: f64 = value(c"K1", Value::Float(k1));
+        /// BM25's B, from 0 to 1: how much a row with a large sum is held against it (default `0.8`).
+        b: f64 = value(c"B", Value::Float(b));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_WEIGHT_VJP: FunctionCell = FunctionCell::new(c"recsys.weight_vjp");
+
+    /// The gradient of a number in what als_explain reads, given its gradients in total_score and contributions, the items listed held, float32. Returns grad_item_factors and, unless with_grad_user_items is False, grad_user_items, 0 where the user has nothing. Raises ValueError where the row's least squares have no one answer. Example: for user_items = [[1]], item_factors = [[1]], itemid = 0, ids = [0], regularization=1, grad_total_score = 1 and grad_contributions = [0] the score 2 y^2 / (2 y^2 + 1) has grad_item_factors [[4/9]].
+    ///
+    /// Its outputs: `grad_item_factors` (data), `grad_user_items` (data). Optional arguments through [`AlsExplainVjp`].
+    ///
+    /// - `user_items`: One user's interactions, (1, items).
+    /// - `item_factors`: The items' factors, a row an item.
+    /// - `ids`: The items listed, (N,), as als_explain answers them; -1 is none.
+    /// - `grad_total_score`: The gradient in total_score, one number.
+    /// - `grad_contributions`: The gradient in contributions, (N,).
+    /// - `grad_item_factors`: The gradient in item_factors.
+    /// - `grad_user_items`: The gradient in user_items, (1, items).
+    pub fn als_explain_vjp<'a>(user_items: impl Into<ArrayRef<'a>>, item_factors: impl Into<ArrayRef<'a>>, itemid: i64, ids: impl Into<ArrayRef<'a>>, grad_total_score: impl Into<ArrayRef<'a>>, grad_contributions: impl Into<ArrayRef<'a>>) -> AlsExplainVjp<'a> { call_of!(AlsExplainVjp, array(c"user_items", user_items.into()), array(c"item_factors", item_factors.into()), value(c"itemid", Value::Int(itemid)), array(c"ids", ids.into()), array(c"grad_total_score", grad_total_score.into()), array(c"grad_contributions", grad_contributions.into())) }
+    call_builder! { als_explain_vjp => AlsExplainVjp<'a>, F_ALS_EXPLAIN_VJP [call] [call_in Session function];
+        /// The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries (default `0.01`).
+        regularization: f64 = value(c"regularization", Value::Float(regularization));
+        /// How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008) (default `1.0`).
+        alpha: f64 = value(c"alpha", Value::Float(alpha));
+        /// Also answer the gradient in user_items, which must then be dense (default `True`).
+        with_grad_user_items: bool = value(c"with_grad_user_items", Value::Bool(with_grad_user_items));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ALS_EXPLAIN_VJP: FunctionCell = FunctionCell::new(c"recsys.als_explain_vjp");
+
+    /// The gradient of a number in the dense ratings of svd_fit, given its gradients in what the fit answers (None is zeros), float32: the fit is made again with the same settings and its steps are taken backward, the numbers it begins with held. It keeps the model at every epoch. Returns grad_ratings, 0 where ratings has a 0. Example: for ratings = [[3]], n_factors=1, n_epochs=1, init_mean=1, init_std_dev=0, lr_all=0.1, reg_all=0 and grad_global_mean = 1 it is [[1]].
+    ///
+    /// Its outputs: `grad_ratings` (data). Optional arguments through [`SvdFitVjp`].
+    ///
+    /// - `ratings`: The ratings, (users, items), dense.
+    /// - `grad_global_mean`: The gradient in global_mean, one number.
+    /// - `grad_user_factors`: The gradient in user_factors.
+    /// - `grad_item_factors`: The gradient in item_factors.
+    /// - `grad_user_biases`: The gradient in user_biases.
+    /// - `grad_item_biases`: The gradient in item_biases.
+    /// - `grad_ratings`: The gradient in ratings, dense.
+    pub fn svd_fit_vjp<'a>(ratings: impl Into<ArrayRef<'a>>) -> SvdFitVjp<'a> { call_of!(SvdFitVjp, array(c"ratings", ratings.into())) }
+    call_builder! { svd_fit_vjp => SvdFitVjp<'a>, F_SVD_FIT_VJP [call] [call_in Session function];
+        /// the array `grad_global_mean` (F32).
+        grad_global_mean: impl Into<ArrayRef<'a>> = array(c"grad_global_mean", grad_global_mean.into());
+        /// the array `grad_user_factors` (F32).
+        grad_user_factors: impl Into<ArrayRef<'a>> = array(c"grad_user_factors", grad_user_factors.into());
+        /// the array `grad_item_factors` (F32).
+        grad_item_factors: impl Into<ArrayRef<'a>> = array(c"grad_item_factors", grad_item_factors.into());
+        /// the array `grad_user_biases` (F32).
+        grad_user_biases: impl Into<ArrayRef<'a>> = array(c"grad_user_biases", grad_user_biases.into());
+        /// the array `grad_item_biases` (F32).
+        grad_item_biases: impl Into<ArrayRef<'a>> = array(c"grad_item_biases", grad_item_biases.into());
+        /// The number of factors of a user and an item (default `100`).
+        n_factors: i64 = value(c"n_factors", Value::Int(n_factors));
+        /// The passes over the ratings, by users and then by items (default `20`).
+        n_epochs: i64 = value(c"n_epochs", Value::Int(n_epochs));
+        /// False: no mean and no biases, a rating is the product of the factors alone (default `True`).
+        biased: bool = value(c"biased", Value::Bool(biased));
+        /// The mean of the first factors (default `0`).
+        init_mean: impl Into<Value> = value(c"init_mean", init_mean.into());
+        /// The standard deviation of the first factors (default `0.1`).
+        init_std_dev: f64 = value(c"init_std_dev", Value::Float(init_std_dev));
+        /// The length of a step for every number that has none of its own (default `0.005`).
+        lr_all: f64 = value(c"lr_all", Value::Float(lr_all));
+        /// The penalty of every number that has none of its own (default `0.02`).
+        reg_all: f64 = value(c"reg_all", Value::Float(reg_all));
+        /// The step of the users' biases; None is lr_all (default `None`).
+        lr_bu: Option<f64> = value(c"lr_bu", match lr_bu { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the items' biases; None is lr_all (default `None`).
+        lr_bi: Option<f64> = value(c"lr_bi", match lr_bi { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the users' factors; None is lr_all (default `None`).
+        lr_pu: Option<f64> = value(c"lr_pu", match lr_pu { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the items' factors; None is lr_all (default `None`).
+        lr_qi: Option<f64> = value(c"lr_qi", match lr_qi { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the users' biases; None is reg_all (default `None`).
+        reg_bu: Option<f64> = value(c"reg_bu", match reg_bu { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the items' biases; None is reg_all (default `None`).
+        reg_bi: Option<f64> = value(c"reg_bi", match reg_bi { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the users' factors; None is reg_all (default `None`).
+        reg_pu: Option<f64> = value(c"reg_pu", match reg_pu { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the items' factors; None is reg_all (default `None`).
+        reg_qi: Option<f64> = value(c"reg_qi", match reg_qi { Some(v) => Value::Float(v), None => Value::None });
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SVD_FIT_VJP: FunctionCell = FunctionCell::new(c"recsys.svd_fit_vjp");
+
+    /// svd_fit_vjp of svdpp_fit, with the gradients in implicit_factors and user_implicit too. Example: for ratings = [[3]], n_factors=1, n_epochs=1, init_mean=1, init_std_dev=0, lr_all=0.1, reg_all=0 and grad_global_mean = 1 grad_ratings is [[1]].
+    ///
+    /// Its outputs: `grad_ratings` (data). Optional arguments through [`SvdppFitVjp`].
+    ///
+    /// - `ratings`: The ratings, (users, items), dense.
+    /// - `grad_global_mean`: The gradient in global_mean, one number.
+    /// - `grad_user_factors`: The gradient in user_factors.
+    /// - `grad_item_factors`: The gradient in item_factors.
+    /// - `grad_user_biases`: The gradient in user_biases.
+    /// - `grad_item_biases`: The gradient in item_biases.
+    /// - `grad_implicit_factors`: The gradient in implicit_factors.
+    /// - `grad_user_implicit`: The gradient in user_implicit.
+    /// - `grad_ratings`: The gradient in ratings, dense.
+    pub fn svdpp_fit_vjp<'a>(ratings: impl Into<ArrayRef<'a>>) -> SvdppFitVjp<'a> { call_of!(SvdppFitVjp, array(c"ratings", ratings.into())) }
+    call_builder! { svdpp_fit_vjp => SvdppFitVjp<'a>, F_SVDPP_FIT_VJP [call] [call_in Session function];
+        /// the array `grad_global_mean` (F32).
+        grad_global_mean: impl Into<ArrayRef<'a>> = array(c"grad_global_mean", grad_global_mean.into());
+        /// the array `grad_user_factors` (F32).
+        grad_user_factors: impl Into<ArrayRef<'a>> = array(c"grad_user_factors", grad_user_factors.into());
+        /// the array `grad_item_factors` (F32).
+        grad_item_factors: impl Into<ArrayRef<'a>> = array(c"grad_item_factors", grad_item_factors.into());
+        /// the array `grad_user_biases` (F32).
+        grad_user_biases: impl Into<ArrayRef<'a>> = array(c"grad_user_biases", grad_user_biases.into());
+        /// the array `grad_item_biases` (F32).
+        grad_item_biases: impl Into<ArrayRef<'a>> = array(c"grad_item_biases", grad_item_biases.into());
+        /// the array `grad_implicit_factors` (F32).
+        grad_implicit_factors: impl Into<ArrayRef<'a>> = array(c"grad_implicit_factors", grad_implicit_factors.into());
+        /// the array `grad_user_implicit` (F32).
+        grad_user_implicit: impl Into<ArrayRef<'a>> = array(c"grad_user_implicit", grad_user_implicit.into());
+        /// The number of factors of a user and an item (default `20`).
+        n_factors: i64 = value(c"n_factors", Value::Int(n_factors));
+        /// The passes over the ratings, by users and then by items (default `20`).
+        n_epochs: i64 = value(c"n_epochs", Value::Int(n_epochs));
+        /// The mean of the first factors (default `0`).
+        init_mean: impl Into<Value> = value(c"init_mean", init_mean.into());
+        /// The standard deviation of the first factors (default `0.1`).
+        init_std_dev: f64 = value(c"init_std_dev", Value::Float(init_std_dev));
+        /// The length of a step for every number that has none of its own (default `0.007`).
+        lr_all: f64 = value(c"lr_all", Value::Float(lr_all));
+        /// The penalty of every number that has none of its own (default `0.02`).
+        reg_all: f64 = value(c"reg_all", Value::Float(reg_all));
+        /// The step of the users' biases; None is lr_all (default `None`).
+        lr_bu: Option<f64> = value(c"lr_bu", match lr_bu { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the items' biases; None is lr_all (default `None`).
+        lr_bi: Option<f64> = value(c"lr_bi", match lr_bi { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the users' factors; None is lr_all (default `None`).
+        lr_pu: Option<f64> = value(c"lr_pu", match lr_pu { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the items' factors; None is lr_all (default `None`).
+        lr_qi: Option<f64> = value(c"lr_qi", match lr_qi { Some(v) => Value::Float(v), None => Value::None });
+        /// The step of the implicit factors; None is lr_all (default `None`).
+        lr_yj: Option<f64> = value(c"lr_yj", match lr_yj { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the users' biases; None is reg_all (default `None`).
+        reg_bu: Option<f64> = value(c"reg_bu", match reg_bu { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the items' biases; None is reg_all (default `None`).
+        reg_bi: Option<f64> = value(c"reg_bi", match reg_bi { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the users' factors; None is reg_all (default `None`).
+        reg_pu: Option<f64> = value(c"reg_pu", match reg_pu { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the items' factors; None is reg_all (default `None`).
+        reg_qi: Option<f64> = value(c"reg_qi", match reg_qi { Some(v) => Value::Float(v), None => Value::None });
+        /// The penalty of the implicit factors; None is reg_all (default `None`).
+        reg_yj: Option<f64> = value(c"reg_yj", match reg_yj { Some(v) => Value::Float(v), None => Value::None });
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SVDPP_FIT_VJP: FunctionCell = FunctionCell::new(c"recsys.svdpp_fit_vjp");
+
+    /// The gradient of a number in the dense X and the targets of fm_regression_fit, or with loss='logistic' of fm_classification_fit, given its gradients in what the fit answers (None is zeros), float32: the fit is made again with the same settings and its steps of Adam are taken backward, V_'s first numbers held. It keeps the model at every step. Returns grad_X, (rows, features), and grad_y, zeros for classes. Example: with n_iter=0 both are zeros.
+    ///
+    /// Its outputs: `grad_X` (data), `grad_y` (data). Optional arguments through [`FmFitVjp`].
+    ///
+    /// - `X`: The rows, (rows, features), dense.
+    /// - `y`: The targets, (rows,).
+    /// - `grad_w0`: The gradient in w0_, one number.
+    /// - `grad_w`: The gradient in w_.
+    /// - `grad_V`: The gradient in V_.
+    /// - `fields`: The field of each feature, (features,), from 0: a field-aware machine, in which a feature has its own factors for every field. None: a plain one. At most 1024 fields.
+    /// - `grad_X`: The gradient in X.
+    /// - `grad_y`: The gradient in y, (rows,).
+    pub fn fm_fit_vjp<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> FmFitVjp<'a> { call_of!(FmFitVjp, array(c"X", x.into()), array(c"y", y.into())) }
+    call_builder! { fm_fit_vjp => FmFitVjp<'a>, F_FM_FIT_VJP [call] [call_in Session function];
+        /// the array `grad_w0` (F32).
+        grad_w0: impl Into<ArrayRef<'a>> = array(c"grad_w0", grad_w0.into());
+        /// the array `grad_w` (F32).
+        grad_w: impl Into<ArrayRef<'a>> = array(c"grad_w", grad_w.into());
+        /// the array `grad_V` (F32).
+        grad_v: impl Into<ArrayRef<'a>> = array(c"grad_V", grad_v.into());
+        /// The passes over the rows (default `100`).
+        n_iter: i64 = value(c"n_iter", Value::Int(n_iter));
+        /// The standard deviation of V's first numbers; w0 and w begin at 0 (default `0.1`).
+        init_stdev: f64 = value(c"init_stdev", Value::Float(init_stdev));
+        /// The numbers of a row of V (default `8`).
+        rank: i64 = value(c"rank", Value::Int(rank));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// The penalty of w: this over 2 times its squared size is added to the mean loss (default `0.001`).
+        l2_reg_w: f64 = value(c"l2_reg_w", Value::Float(l2_reg_w));
+        /// The penalty of V, likewise (default `0.001`).
+        l2_reg_v: f64 = value(c"l2_reg_V", Value::Float(l2_reg_v));
+        /// Adam's step size, positive (default `0.1`).
+        step_size: f64 = value(c"step_size", Value::Float(step_size));
+        /// The rows of one step, taken in the order they are given in; None is all of them (default `None`).
+        batch_size: Option<i64> = value(c"batch_size", match batch_size { Some(v) => Value::Int(v), None => Value::None });
+        /// the array `fields` (I32).
+        fields: impl Into<ArrayRef<'a>> = array(c"fields", fields.into());
+        /// 'squared' for fm_regression_fit, 'logistic' for fm_classification_fit (default `'squared'`).
+        loss: &str = value(c"loss", Value::Text(loss.to_owned()));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_FM_FIT_VJP: FunctionCell = FunctionCell::new(c"recsys.fm_fit_vjp");
+
+    /// The objects of this module that hold a fit, by the reference's names.
+    pub mod objects {
+        #[allow(unused_imports)]
+        use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+        use crate::runtime::{ArrayRef, Outputs};
+
+        pub(super) static ROW_BAYESIANPERSONALIZEDRANKING: ObjectRow = ObjectRow { name: "recsys.BayesianPersonalizedRanking", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"user_factors", c"item_factors"], numbers: &[], takes: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"verify_negative_samples", c"num_threads", c"random_state", c"device"], holds: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"verify_negative_samples", c"num_threads", c"random_state", c"device"], defaults: &[] };
+        pub(super) static ROW_LOGISTICMATRIXFACTORIZATION: ObjectRow = ObjectRow { name: "recsys.LogisticMatrixFactorization", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"user_factors", c"item_factors"], numbers: &[], takes: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"iterations", c"neg_prop", c"use_gpu", c"num_threads", c"random_state", c"device"], holds: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"iterations", c"neg_prop", c"use_gpu", c"num_threads", c"random_state", c"device"], defaults: &[] };
+        pub(super) static ROW_SVD: ObjectRow = ObjectRow { name: "recsys.SVD", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases"], numbers: &[], takes: &[c"n_factors", c"n_epochs", c"biased", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"random_state", c"verbose", c"device"], holds: &[c"n_factors", c"n_epochs", c"biased", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"random_state", c"verbose", c"device"], defaults: &[] };
+        pub(super) static ROW_SVDPP: ObjectRow = ObjectRow { name: "recsys.SVDpp", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"implicit_factors", c"user_implicit"], numbers: &[], takes: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"device"], holds: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"device"], defaults: &[] };
+        pub(super) static ROW_FMREGRESSION: ObjectRow = ObjectRow { name: "recsys.FMRegression", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], takes: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], holds: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"fields", c"calculate_training_loss", c"device"], defaults: &[] };
+        pub(super) static ROW_FMCLASSIFICATION: ObjectRow = ObjectRow { name: "recsys.FMClassification", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], takes: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], holds: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"fields", c"calculate_training_loss", c"device"], defaults: &[] };
+        pub(super) static ROW_ITEMITEMRECOMMENDER: ObjectRow = ObjectRow { name: "recsys.ItemItemRecommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"num_threads", c"user_based", c"device"], defaults: &[ObjectRule { param: c"weighting", value: RuleValue::Word("none"), when: None }] };
+        pub(super) static ROW_COSINERECOMMENDER: ObjectRow = ObjectRow { name: "recsys.CosineRecommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"num_threads", c"user_based", c"device"], defaults: &[ObjectRule { param: c"weighting", value: RuleValue::Word("cosine"), when: None }] };
+        pub(super) static ROW_TFIDFRECOMMENDER: ObjectRow = ObjectRow { name: "recsys.TFIDFRecommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"num_threads", c"user_based", c"device"], defaults: &[ObjectRule { param: c"weighting", value: RuleValue::Word("tfidf"), when: None }] };
+        pub(super) static ROW_BM25RECOMMENDER: ObjectRow = ObjectRow { name: "recsys.BM25Recommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"K1", c"B", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"K1", c"B", c"num_threads", c"user_based", c"device"], defaults: &[] };
+
+        /// A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).
+        ///
+        /// Its core name is `recsys.BayesianPersonalizedRanking`.
+        #[derive(Clone, Debug)]
+        pub struct BayesianPersonalizedRanking<'a>(HeldFit<'a>);
+        held_object!(BayesianPersonalizedRanking);
+        impl<'a> BayesianPersonalizedRanking<'a> {
+            /// Its construction: the arrays here, `factors`, `learning_rate`, `regularization`, `dtype`, `use_gpu`, `iterations`, `verify_negative_samples`, `num_threads`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, BayesianPersonalizedRanking<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_BAYESIANPERSONALIZEDRANKING);
+                builder
+            }
+
+            /// Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have. In a pass each stored pair of a user and an item is set against a drawn item that the user does not have, and a step is taken up the logarithm of the logistic function of the difference of the two scores. The steps run in parallel with one answer on every device: in a launch over the users every user's row is moved by its own pairs, one after another, while the items stand still; then every item's row, by the pairs it is liked in and by a share of the pairs it is drawn in, while the users stand still and every other item is as it was before the launch. No two steps write one number. Returns user_factors (users, factors + 1), whose last column is 1, and item_factors (items, factors + 1), whose last column is the items' bias. A fit begins with user_factors and item_factors where they are given, as an earlier fit answered them. Differences from implicit: those steps, where its threads write over each other; the seed None is the fixed seed 0; results are float32. With what the object holds, its own `show_progress`, `callback` by name; it answers another [`BayesianPersonalizedRanking`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, user_items: impl Into<ArrayRef<'a>>) -> MethodCall<'a, BayesianPersonalizedRanking<'a>> {
+                MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_FIT, &self.0).lend(c"user_items", user_items.into())
+            }
+
+            /// The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's. Many users are served at once. Returns ids and scores, (users, N), or (N,) for one user given as a number, the best first; of two equal scores the lower item comes first, and where fewer than N items are left an id is -1 and its score minus infinity. user_items has a row for each user asked for, or one for every user there is. In a recording mojolearn.ops Session the scores carry gradients in both tables, the items listed held. With what the object holds, its own `N`, `filter_already_liked_items`, `recalculate_user` by name: run it with `.call()`.
+            pub fn recommend(&self, userid: Option<ArrayRef<'a>>, user_items: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+
+            /// The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds, its own `N`, `recalculate_item` by name: run it with `.call()`.
+            pub fn similar_items(&self, itemid: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_SIMILAR_ITEMS, &self.0).lend_given(c"itemid", itemid).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+
+            /// The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows. With what the object holds, its own `N` by name: run it with `.call()`.
+            pub fn similar_users(&self, userid: Option<ArrayRef<'a>>, filter_users: Option<ArrayRef<'a>>, users: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_SIMILAR_USERS, &self.0).lend_given(c"userid", userid).lend_given(c"filter_users", filter_users).lend_given(c"users", users)
+            }
+        }
+        static M_BAYESIANPERSONALIZEDRANKING_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_BPR_FIT, arrays: &[c"user_items", c"user_factors", c"item_factors"], values: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"verify_negative_samples", c"num_threads", c"random_state", c"show_progress", c"callback", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }, OwnValue { name: c"callback", target: c"callback", falls: false }], answers: true, sets: &[], keeps: &[c"user_factors", c"item_factors"], numbers: &[], replaces: &[], drops: &[] };
+        static M_BAYESIANPERSONALIZEDRANKING_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_RECOMMEND, arrays: &[c"user_factors", c"item_factors", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_BAYESIANPERSONALIZEDRANKING_SIMILAR_ITEMS: ObjectMethod = ObjectMethod { name: "similar_items", cell: &super::F_SIMILAR_ITEMS, arrays: &[c"item_factors", c"itemid", c"filter_items", c"items"], values: &[c"N", c"recalculate_item", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"recalculate_item", target: c"recalculate_item", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_BAYESIANPERSONALIZEDRANKING_SIMILAR_USERS: ObjectMethod = ObjectMethod { name: "similar_users", cell: &super::F_SIMILAR_USERS, arrays: &[c"user_factors", c"userid", c"filter_users", c"users"], values: &[c"N", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).
+        ///
+        /// Its core name is `recsys.LogisticMatrixFactorization`.
+        #[derive(Clone, Debug)]
+        pub struct LogisticMatrixFactorization<'a>(HeldFit<'a>);
+        held_object!(LogisticMatrixFactorization);
+        impl<'a> LogisticMatrixFactorization<'a> {
+            /// Its construction: the arrays here, `factors`, `learning_rate`, `regularization`, `dtype`, `iterations`, `neg_prop`, `use_gpu`, `num_threads`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, LogisticMatrixFactorization<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LOGISTICMATRIXFACTORIZATION);
+                builder
+            }
+
+            /// Logistic matrix factorization (Johnson 2014), what implicit's LogisticMatrixFactorization(...).fit(user_items) computes: the probability that a user likes an item is the logistic function of the product of their rows. In a pass every user's row takes one step of Adagrad along its gradient over the items it has, each weighted by its stored number, and over neg_prop drawn ones for each of them that it does not have; then every item's row likewise. All rows of a side move at once, each from its own gradient, so the answer is one on every device. Returns user_factors and item_factors, (.., factors + 2): the users' last two columns are 1 and the user's bias, the items' the item's bias and 1. A fit begins with them where they are given. Differences from implicit: the seed None is the fixed seed 0; results are float32. With what the object holds, its own `show_progress`, `callback` by name; it answers another [`LogisticMatrixFactorization`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, user_items: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LogisticMatrixFactorization<'a>> {
+                MethodCall::new(&M_LOGISTICMATRIXFACTORIZATION_FIT, &self.0).lend(c"user_items", user_items.into())
+            }
+
+            /// The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's. Many users are served at once. Returns ids and scores, (users, N), or (N,) for one user given as a number, the best first; of two equal scores the lower item comes first, and where fewer than N items are left an id is -1 and its score minus infinity. user_items has a row for each user asked for, or one for every user there is. In a recording mojolearn.ops Session the scores carry gradients in both tables, the items listed held. With what the object holds, its own `N`, `filter_already_liked_items`, `recalculate_user` by name: run it with `.call()`.
+            pub fn recommend(&self, userid: Option<ArrayRef<'a>>, user_items: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICMATRIXFACTORIZATION_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+
+            /// The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds, its own `N`, `recalculate_item` by name: run it with `.call()`.
+            pub fn similar_items(&self, itemid: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICMATRIXFACTORIZATION_SIMILAR_ITEMS, &self.0).lend_given(c"itemid", itemid).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+
+            /// The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows. With what the object holds, its own `N` by name: run it with `.call()`.
+            pub fn similar_users(&self, userid: Option<ArrayRef<'a>>, filter_users: Option<ArrayRef<'a>>, users: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LOGISTICMATRIXFACTORIZATION_SIMILAR_USERS, &self.0).lend_given(c"userid", userid).lend_given(c"filter_users", filter_users).lend_given(c"users", users)
+            }
+        }
+        static M_LOGISTICMATRIXFACTORIZATION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_LOGISTIC_MF_FIT, arrays: &[c"user_items", c"user_factors", c"item_factors"], values: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"iterations", c"neg_prop", c"use_gpu", c"num_threads", c"random_state", c"show_progress", c"callback", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }, OwnValue { name: c"callback", target: c"callback", falls: false }], answers: true, sets: &[], keeps: &[c"user_factors", c"item_factors"], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICMATRIXFACTORIZATION_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_RECOMMEND, arrays: &[c"user_factors", c"item_factors", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICMATRIXFACTORIZATION_SIMILAR_ITEMS: ObjectMethod = ObjectMethod { name: "similar_items", cell: &super::F_SIMILAR_ITEMS, arrays: &[c"item_factors", c"itemid", c"filter_items", c"items"], values: &[c"N", c"recalculate_item", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"recalculate_item", target: c"recalculate_item", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICMATRIXFACTORIZATION_SIMILAR_USERS: ObjectMethod = ObjectMethod { name: "similar_users", cell: &super::F_SIMILAR_USERS, arrays: &[c"user_factors", c"userid", c"filter_users", c"users"], values: &[c"N", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).
+        ///
+        /// Its core name is `recsys.SVD`.
+        #[derive(Clone, Debug)]
+        pub struct SVD<'a>(HeldFit<'a>);
+        held_object!(SVD);
+        impl<'a> SVD<'a> {
+            /// Its construction: the arrays here, `n_factors`, `n_epochs`, `biased`, `init_mean`, `init_std_dev`, `lr_all`, `reg_all`, `lr_bu`, `lr_bi`, `lr_pu`, `lr_qi`, `reg_bu`, `reg_bi`, `reg_pu`, `reg_qi`, `random_state`, `verbose`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, SVD<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_SVD);
+                builder
+            }
+
+            /// Ratings as a mean, biases and factors, what Surprise's SVD(...).fit computes (the model of the Netflix prize): a rating is near global_mean + user bias + item bias + the product of the factors, by gradient steps on the squared error of the stored ratings with a penalty. In an epoch every user's bias and factors take a step for each of the user's ratings, one after another, while the items stand still; then every item's likewise. So every number takes as many steps as in Surprise, and the answer is one on every device. Returns global_mean, user_factors, item_factors, user_biases and item_biases, float32. In a recording mojolearn.ops Session each carries gradients in dense ratings, through every step, the first numbers held. Differences from Surprise: ratings are a matrix, whose stored numbers are the ratings; that order of the steps; random_state None is the fixed seed 0. Raises ValueError where nothing is stored. With what the object holds; it answers another [`SVD`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, ratings: impl Into<ArrayRef<'a>>) -> MethodCall<'a, SVD<'a>> {
+                MethodCall::new(&M_SVD_FIT, &self.0).lend(c"ratings", ratings.into())
+            }
+
+            /// The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part). Returns ratings, of user_ids' shape, float32, not cut to a scale. In a recording mojolearn.ops Session they carry gradients in every table and in global_mean. Raises ValueError for an index outside its table. With what the object holds: run it with `.call()`.
+            pub fn predict(&self, user_ids: impl Into<ArrayRef<'a>>, item_ids: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SVD_PREDICT, &self.0).lend(c"user_ids", user_ids.into()).lend(c"item_ids", item_ids.into())
+            }
+        }
+        static M_SVD_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SVD_FIT, arrays: &[c"ratings"], values: &[c"n_factors", c"n_epochs", c"biased", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"random_state", c"verbose", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SVD_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_SVD_PREDICT, arrays: &[c"user_ids", c"item_ids", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"global_mean"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).
+        ///
+        /// Its core name is `recsys.SVDpp`.
+        #[derive(Clone, Debug)]
+        pub struct SVDpp<'a>(HeldFit<'a>);
+        held_object!(SVDpp);
+        impl<'a> SVDpp<'a> {
+            /// Its construction: the arrays here, `n_factors`, `n_epochs`, `init_mean`, `init_std_dev`, `lr_all`, `reg_all`, `lr_bu`, `lr_bi`, `lr_pu`, `lr_qi`, `lr_yj`, `reg_bu`, `reg_bi`, `reg_pu`, `reg_qi`, `reg_yj`, `random_state`, `verbose`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, SVDpp<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_SVDPP);
+                builder
+            }
+
+            /// svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. With what the object holds; it answers another [`SVDpp`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, ratings: impl Into<ArrayRef<'a>>) -> MethodCall<'a, SVDpp<'a>> {
+                MethodCall::new(&M_SVDPP_FIT, &self.0).lend(c"ratings", ratings.into())
+            }
+
+            /// The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part). Returns ratings, of user_ids' shape, float32, not cut to a scale. In a recording mojolearn.ops Session they carry gradients in every table and in global_mean. Raises ValueError for an index outside its table. With what the object holds: run it with `.call()`.
+            pub fn predict(&self, user_ids: impl Into<ArrayRef<'a>>, item_ids: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SVDPP_PREDICT, &self.0).lend(c"user_ids", user_ids.into()).lend(c"item_ids", item_ids.into())
+            }
+        }
+        static M_SVDPP_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SVDPP_FIT, arrays: &[c"ratings"], values: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"implicit_factors", c"user_implicit"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SVDPP_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_SVD_PREDICT, arrays: &[c"user_ids", c"item_ids", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"global_mean", c"user_implicit"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X).
+        ///
+        /// Its core name is `recsys.FMRegression`.
+        #[derive(Clone, Debug)]
+        pub struct FMRegression<'a>(HeldFit<'a>);
+        held_object!(FMRegression);
+        impl<'a> FMRegression<'a> {
+            /// Its construction: the arrays here, `n_iter`, `init_stdev`, `rank`, `random_state`, `l2_reg_w`, `l2_reg_V`, `step_size`, `batch_size`, `calculate_training_loss`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(fields: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, FMRegression<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_FMREGRESSION);
+                if let Some(array) = fields { builder = builder.lend(c"fields", array); }
+                builder
+            }
+
+            /// A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. In a recording mojolearn.ops Session w0_, w_ and V_ carry gradients in a dense X and in y, through every step, V_'s first numbers held. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. With what the object holds; it answers another [`FMRegression`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, FMRegression<'a>> {
+                MethodCall::new(&M_FMREGRESSION_FIT, &self.0).lend(c"X", x.into()).lend(c"y", y.into())
+            }
+
+            /// The scores a factorization machine gives to rows: w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j, or with fields <V_i for j's field, V_j for i's field> x_i x_j. Returns scores, (rows,), float32; of a machine fitted to classes they are the logarithms of the odds. In a recording mojolearn.ops Session they carry gradients in w0_, w_, V_ and a dense X, so the machine can be a part of a model of your own. With what the object holds: run it with `.call()`.
+            pub fn predict(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_FMREGRESSION_PREDICT, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_FMREGRESSION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_FM_REGRESSION_FIT, arrays: &[c"X", c"y", c"fields"], values: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], replaces: &[], drops: &[] };
+        static M_FMREGRESSION_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_FM_PREDICT, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).
+        ///
+        /// Its core name is `recsys.FMClassification`.
+        #[derive(Clone, Debug)]
+        pub struct FMClassification<'a>(HeldFit<'a>);
+        held_object!(FMClassification);
+        impl<'a> FMClassification<'a> {
+            /// Its construction: the arrays here, `n_iter`, `init_stdev`, `rank`, `random_state`, `l2_reg_w`, `l2_reg_V`, `step_size`, `batch_size`, `calculate_training_loss`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(fields: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, FMClassification<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_FMCLASSIFICATION);
+                if let Some(array) = fields { builder = builder.lend(c"fields", array); }
+                builder
+            }
+
+            /// fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's, but that the classes have no gradient. With what the object holds; it answers another [`FMClassification`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, FMClassification<'a>> {
+                MethodCall::new(&M_FMCLASSIFICATION_FIT, &self.0).lend(c"X", x.into()).lend(c"y", y.into())
+            }
+
+            /// The class a factorization machine gives to rows: 1 where fm_predict is above 0, else -1. Returns classes, (rows,), int32. With what the object holds: run it with `.call()`.
+            pub fn predict(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_FMCLASSIFICATION_PREDICT, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of the class 1 that a factorization machine gives to rows: 1 / (1 + exp(-fm_predict)). Returns probabilities, (rows,), float32, with fm_predict's gradients. With what the object holds: run it with `.call()`.
+            pub fn predict_proba(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_FMCLASSIFICATION_PREDICT_PROBA, &self.0).lend(c"X", x.into())
+            }
+
+            /// The scores a factorization machine gives to rows: w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j, or with fields <V_i for j's field, V_j for i's field> x_i x_j. Returns scores, (rows,), float32; of a machine fitted to classes they are the logarithms of the odds. In a recording mojolearn.ops Session they carry gradients in w0_, w_, V_ and a dense X, so the machine can be a part of a model of your own. With what the object holds: run it with `.call()`.
+            pub fn decision_function(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_FMCLASSIFICATION_DECISION_FUNCTION, &self.0).lend(c"X", x.into())
+            }
+        }
+        static M_FMCLASSIFICATION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_FM_CLASSIFICATION_FIT, arrays: &[c"X", c"y", c"fields"], values: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], replaces: &[], drops: &[] };
+        static M_FMCLASSIFICATION_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_FM_CLASSIFY, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_FMCLASSIFICATION_PREDICT_PROBA: ObjectMethod = ObjectMethod { name: "predict_proba", cell: &super::F_FM_PREDICT_PROBA, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_FMCLASSIFICATION_DECISION_FUNCTION: ObjectMethod = ObjectMethod { name: "decision_function", cell: &super::F_FM_PREDICT, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// A recommender by neighbors over the interactions themselves, implicit's ItemItemRecommender: fit(user_items) finds the K most similar items of every item, or with user_based users of every user; recommend(userid, user_items[userid]) lists the best items. neighbors[i] are item i's. Example: ItemItemRecommender(K=10).fit(user_items).recommend(0, user_items[0]).
+        ///
+        /// Its core name is `recsys.ItemItemRecommender`.
+        #[derive(Clone, Debug)]
+        pub struct ItemItemRecommender<'a>(HeldFit<'a>);
+        held_object!(ItemItemRecommender);
+        impl<'a> ItemItemRecommender<'a> {
+            /// Its construction: the arrays here, `K`, `num_threads`, `user_based`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, ItemItemRecommender<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_ITEMITEMRECOMMENDER);
+                builder
+            }
+
+            /// The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. With what the object holds, its own `show_progress` by name; it answers another [`ItemItemRecommender`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, user_items: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ItemItemRecommender<'a>> {
+                MethodCall::new(&M_ITEMITEMRECOMMENDER_FIT, &self.0).lend(c"user_items", user_items.into())
+            }
+
+            /// The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds, its own `N`, `filter_already_liked_items`, `recalculate_user` by name: run it with `.call()`.
+            pub fn recommend(&self, userid: Option<ArrayRef<'a>>, user_items: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ITEMITEMRECOMMENDER_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+        }
+        static M_ITEMITEMRECOMMENDER_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_ITEM_ITEM_FIT, arrays: &[c"user_items"], values: &[c"K", c"num_threads", c"show_progress", c"weighting", c"user_based", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }], answers: true, sets: &[], keeps: &[c"neighbors", c"similarities"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ITEMITEMRECOMMENDER_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_NEIGHBOR_RECOMMEND, arrays: &[c"neighbors", c"similarities", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"user_based", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// ItemItemRecommender with the cosine of two items' columns as their similarity, implicit's CosineRecommender. Example: CosineRecommender(K=10).fit(user_items).recommend(0, user_items[0]).
+        ///
+        /// Its core name is `recsys.CosineRecommender`.
+        #[derive(Clone, Debug)]
+        pub struct CosineRecommender<'a>(HeldFit<'a>);
+        held_object!(CosineRecommender);
+        impl<'a> CosineRecommender<'a> {
+            /// Its construction: the arrays here, `K`, `num_threads`, `user_based`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, CosineRecommender<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_COSINERECOMMENDER);
+                builder
+            }
+
+            /// The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. With what the object holds, its own `show_progress` by name; it answers another [`CosineRecommender`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, user_items: impl Into<ArrayRef<'a>>) -> MethodCall<'a, CosineRecommender<'a>> {
+                MethodCall::new(&M_COSINERECOMMENDER_FIT, &self.0).lend(c"user_items", user_items.into())
+            }
+
+            /// The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds, its own `N`, `filter_already_liked_items`, `recalculate_user` by name: run it with `.call()`.
+            pub fn recommend(&self, userid: Option<ArrayRef<'a>>, user_items: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_COSINERECOMMENDER_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+        }
+        static M_COSINERECOMMENDER_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_ITEM_ITEM_FIT, arrays: &[c"user_items"], values: &[c"K", c"num_threads", c"show_progress", c"weighting", c"user_based", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }], answers: true, sets: &[], keeps: &[c"neighbors", c"similarities"], numbers: &[], replaces: &[], drops: &[] };
+        static M_COSINERECOMMENDER_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_NEIGHBOR_RECOMMEND, arrays: &[c"neighbors", c"similarities", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"user_based", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// ItemItemRecommender with the cosine of the columns weighted by tfidf_weight, implicit's TFIDFRecommender. Example: TFIDFRecommender(K=10).fit(user_items).recommend(0, user_items[0]).
+        ///
+        /// Its core name is `recsys.TFIDFRecommender`.
+        #[derive(Clone, Debug)]
+        pub struct TFIDFRecommender<'a>(HeldFit<'a>);
+        held_object!(TFIDFRecommender);
+        impl<'a> TFIDFRecommender<'a> {
+            /// Its construction: the arrays here, `K`, `num_threads`, `user_based`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, TFIDFRecommender<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_TFIDFRECOMMENDER);
+                builder
+            }
+
+            /// The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. With what the object holds, its own `show_progress` by name; it answers another [`TFIDFRecommender`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, user_items: impl Into<ArrayRef<'a>>) -> MethodCall<'a, TFIDFRecommender<'a>> {
+                MethodCall::new(&M_TFIDFRECOMMENDER_FIT, &self.0).lend(c"user_items", user_items.into())
+            }
+
+            /// The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds, its own `N`, `filter_already_liked_items`, `recalculate_user` by name: run it with `.call()`.
+            pub fn recommend(&self, userid: Option<ArrayRef<'a>>, user_items: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_TFIDFRECOMMENDER_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+        }
+        static M_TFIDFRECOMMENDER_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_ITEM_ITEM_FIT, arrays: &[c"user_items"], values: &[c"K", c"num_threads", c"show_progress", c"weighting", c"user_based", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }], answers: true, sets: &[], keeps: &[c"neighbors", c"similarities"], numbers: &[], replaces: &[], drops: &[] };
+        static M_TFIDFRECOMMENDER_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_NEIGHBOR_RECOMMEND, arrays: &[c"neighbors", c"similarities", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"user_based", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        /// ItemItemRecommender with the products of the columns weighted by bm25_weight, implicit's BM25Recommender. Example: BM25Recommender(K=10).fit(user_items).recommend(0, user_items[0]).
+        ///
+        /// Its core name is `recsys.BM25Recommender`.
+        #[derive(Clone, Debug)]
+        pub struct BM25Recommender<'a>(HeldFit<'a>);
+        held_object!(BM25Recommender);
+        impl<'a> BM25Recommender<'a> {
+            /// Its construction: the arrays here, `K`, `K1`, `B`, `num_threads`, `user_based`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, BM25Recommender<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_BM25RECOMMENDER);
+                builder
+            }
+
+            /// item_item_fit with BM25's weighting of each item's row, what the fit of implicit's BM25Recommender computes: bm25_weight's numbers, and the sums of their products. Returns item_item_fit's answers. Raises ValueError for a number below 0. With what the object holds, its own `show_progress` by name; it answers another [`BM25Recommender`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn fit(&self, user_items: impl Into<ArrayRef<'a>>) -> MethodCall<'a, BM25Recommender<'a>> {
+                MethodCall::new(&M_BM25RECOMMENDER_FIT, &self.0).lend(c"user_items", user_items.into())
+            }
+
+            /// The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. With what the object holds, its own `N`, `filter_already_liked_items`, `recalculate_user` by name: run it with `.call()`.
+            pub fn recommend(&self, userid: Option<ArrayRef<'a>>, user_items: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BM25RECOMMENDER_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
+            }
+        }
+        static M_BM25RECOMMENDER_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_BM25_ITEM_ITEM_FIT, arrays: &[c"user_items"], values: &[c"K", c"K1", c"B", c"num_threads", c"show_progress", c"user_based", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }], answers: true, sets: &[], keeps: &[c"neighbors", c"similarities"], numbers: &[], replaces: &[], drops: &[] };
+        static M_BM25RECOMMENDER_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_NEIGHBOR_RECOMMEND, arrays: &[c"neighbors", c"similarities", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"user_based", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+    }
+
+}
+
 /// The public module `resample`.
 pub mod resample {
     #[allow(unused_imports)]
@@ -43386,6 +44456,1212 @@ pub mod resample {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
+
+}
+
+/// The public module `rl`.
+pub mod rl {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    static F_MAKE_ENV: FunctionCell = FunctionCell::new(c"rl.make_env");
+
+    static F_MAKE_READY_ENV: FunctionCell = FunctionCell::new(c"rl.make_ready_env");
+
+    static F_RESET_ENV: FunctionCell = FunctionCell::new(c"rl.reset_env");
+
+    static F_STEP_ENV: FunctionCell = FunctionCell::new(c"rl.step_env");
+
+    /// The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+    ///
+    /// Its outputs: `grad_states` (data), `grad_actions` (data). Optional arguments through [`StepEnvVjp`].
+    ///
+    /// - `env`: The environment: an Env, one of make, or the float64 array it holds.
+    /// - `states`: The states, (n_envs, n_state + 1).
+    /// - `actions`: The actions.
+    /// - `grad_states`: The number's gradient in the next states.
+    /// - `grad_observations`: Its gradient in the observations.
+    /// - `grad_rewards`: Its gradient in the rewards.
+    /// - `grad_states`: The gradient in the states.
+    /// - `grad_actions`: The gradient in the actions.
+    pub fn step_env_vjp<'a>(env: impl Into<ArrayRef<'a>>, states: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>) -> StepEnvVjp<'a> { call_of!(StepEnvVjp, array(c"env", env.into()), array(c"states", states.into()), array(c"actions", actions.into())) }
+    call_builder! { step_env_vjp => StepEnvVjp<'a>, F_STEP_ENV_VJP [call] [call_in Session function];
+        /// the array `grad_states` (F32).
+        grad_states: impl Into<ArrayRef<'a>> = array(c"grad_states", grad_states.into());
+        /// the array `grad_observations` (F32).
+        grad_observations: impl Into<ArrayRef<'a>> = array(c"grad_observations", grad_observations.into());
+        /// the array `grad_rewards` (F32).
+        grad_rewards: impl Into<ArrayRef<'a>> = array(c"grad_rewards", grad_rewards.into());
+        /// The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        seed: impl Into<Value> = value(c"seed", seed.into());
+        /// The step's number (default `0`).
+        step: i64 = value(c"step", Value::Int(step));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_STEP_ENV_VJP: FunctionCell = FunctionCell::new(c"rl.step_env_vjp");
+
+    /// What each state of a decision process is worth under a policy: V(s) = sum_a policy(s, a) sum_t transitions(s, a, t) (reward + gamma V(t)), by sweeps over all states at once from 0. In a recording mojolearn.ops Session values carries gradients in transitions, rewards and policy. Returns values, (n_states,), q_values, (n_states, n_actions), and n_iter, the sweeps made.
+    ///
+    /// Its outputs: `values` (data), `q_values` (data), `n_iter` (data). Optional arguments through [`PolicyEvaluation`].
+    ///
+    /// - `transitions`: The probability of each next state, (n_states, n_actions, n_states), of the sum 1 along the last axis; a state an episode ends in stays where it is with the reward 0.
+    /// - `rewards`: The reward of each action in each state, (n_states, n_actions), or of each next state too, of transitions' shape.
+    /// - `policy`: The probability of each action in each state, (n_states, n_actions).
+    /// - `values`: What each state is worth.
+    /// - `q_values`: What each action is worth in it, if the policy is followed afterwards.
+    /// - `n_iter`: The sweeps made.
+    pub fn policy_evaluation<'a>(transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, policy: impl Into<ArrayRef<'a>>) -> PolicyEvaluation<'a> { call_of!(PolicyEvaluation, array(c"transitions", transitions.into()), array(c"rewards", rewards.into()), array(c"policy", policy.into())) }
+    call_builder! { policy_evaluation => PolicyEvaluation<'a>, F_POLICY_EVALUATION [call] [call_in Session function];
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// The sweeps end when no value moved by more than this in the last one; the largest change is read after every eighth sweep (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most sweeps over the states (default `10000`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_POLICY_EVALUATION: FunctionCell = FunctionCell::new(c"rl.policy_evaluation");
+
+    /// The gradient of a number in the arguments of policy_evaluation, given its gradient in the values: the linear equation the values solve, solved once more for the costate by the same sweeps. Returns grad_transitions, grad_rewards and grad_policy.
+    ///
+    /// Its outputs: `grad_transitions` (data), `grad_rewards` (data), `grad_policy` (data). Optional arguments through [`PolicyEvaluationVjp`].
+    ///
+    /// - `transitions`: The probability of each next state.
+    /// - `rewards`: The rewards.
+    /// - `policy`: The policy.
+    /// - `grad_values`: The number's gradient in the values, (n_states,).
+    /// - `grad_transitions`: The gradient in transitions, each number for itself.
+    /// - `grad_rewards`: The gradient in rewards.
+    /// - `grad_policy`: The gradient in policy, each number for itself.
+    pub fn policy_evaluation_vjp<'a>(transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, policy: impl Into<ArrayRef<'a>>, grad_values: impl Into<ArrayRef<'a>>) -> PolicyEvaluationVjp<'a> { call_of!(PolicyEvaluationVjp, array(c"transitions", transitions.into()), array(c"rewards", rewards.into()), array(c"policy", policy.into()), array(c"grad_values", grad_values.into())) }
+    call_builder! { policy_evaluation_vjp => PolicyEvaluationVjp<'a>, F_POLICY_EVALUATION_VJP [call] [call_in Session function];
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// The sweeps end when no value moved by more than this in the last one; the largest change is read after every eighth sweep (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most sweeps over the states (default `10000`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_POLICY_EVALUATION_VJP: FunctionCell = FunctionCell::new(c"rl.policy_evaluation_vjp");
+
+    /// The best values of a decision process and a policy that earns them, by value iteration: V(s) = max_a sum_t transitions(s, a, t) (reward + gamma V(t)), all states in a sweep at once, from 0. In a recording mojolearn.ops Session values carries gradients in transitions and rewards. Returns values, q_values, policy, (n_states,), the first best action of each state, and n_iter. Example: one state that stays with the reward 1 is worth 1 / (1 - gamma).
+    ///
+    /// Its outputs: `values` (data), `q_values` (data), `policy` (data), `n_iter` (data). Optional arguments through [`ValueIteration`].
+    ///
+    /// - `transitions`: The probability of each next state, (n_states, n_actions, n_states), of the sum 1 along the last axis.
+    /// - `rewards`: The reward of each action in each state, (n_states, n_actions), or of each next state too, of transitions' shape.
+    /// - `values`: What each state is worth at best.
+    /// - `q_values`: What each action is worth in it.
+    /// - `policy`: The best action of each state.
+    /// - `n_iter`: The sweeps, or the turns, made.
+    pub fn value_iteration<'a>(transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> ValueIteration<'a> { call_of!(ValueIteration, array(c"transitions", transitions.into()), array(c"rewards", rewards.into())) }
+    call_builder! { value_iteration => ValueIteration<'a>, F_VALUE_ITERATION [call] [call_in Session function];
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// The sweeps end when no value moved by more than this in the last one; the largest change is read after every eighth sweep (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most sweeps over the states (default `10000`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_VALUE_ITERATION: FunctionCell = FunctionCell::new(c"rl.value_iteration");
+
+    /// The best values of a decision process and a policy that earns them, by policy iteration: the policy is evaluated by sweeps and each state then takes its best action, until none changes. An action gives way to one that is worth more by more than what tol can hide, 2 tol / (1 - gamma). In a recording mojolearn.ops Session values carries gradients in transitions and rewards. Returns what value_iteration returns; n_iter counts the turns.
+    ///
+    /// Its outputs: `values` (data), `q_values` (data), `policy` (data), `n_iter` (data). Optional arguments through [`PolicyIteration`].
+    ///
+    /// - `transitions`: The probability of each next state, (n_states, n_actions, n_states), of the sum 1 along the last axis.
+    /// - `rewards`: The rewards, (n_states, n_actions) or of transitions' shape.
+    /// - `values`: What each state is worth at best.
+    /// - `q_values`: What each action is worth in it.
+    /// - `policy`: The best action of each state.
+    /// - `n_iter`: The sweeps, or the turns, made.
+    pub fn policy_iteration<'a>(transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> PolicyIteration<'a> { call_of!(PolicyIteration, array(c"transitions", transitions.into()), array(c"rewards", rewards.into())) }
+    call_builder! { policy_iteration => PolicyIteration<'a>, F_POLICY_ITERATION [call] [call_in Session function];
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// The sweeps end when no value moved by more than this in the last one; the largest change is read after every eighth sweep (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most turns (default `1000`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// The most sweeps of an evaluation (default `10000`).
+        max_eval_iter: i64 = value(c"max_eval_iter", Value::Int(max_eval_iter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_POLICY_ITERATION: FunctionCell = FunctionCell::new(c"rl.policy_iteration");
+
+    /// The gradient of a number in the arguments of value_iteration or policy_iteration, given its gradient in the values: that of the best policy's values, since the best action of a state does not change for a small change of the process. Returns grad_transitions and grad_rewards.
+    ///
+    /// Its outputs: `grad_transitions` (data), `grad_rewards` (data). Optional arguments through [`ValueIterationVjp`].
+    ///
+    /// - `transitions`: The probability of each next state.
+    /// - `rewards`: The rewards.
+    /// - `grad_values`: The number's gradient in the values, (n_states,).
+    /// - `grad_transitions`: The gradient in transitions, each number for itself.
+    /// - `grad_rewards`: The gradient in rewards.
+    pub fn value_iteration_vjp<'a>(transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, grad_values: impl Into<ArrayRef<'a>>) -> ValueIterationVjp<'a> { call_of!(ValueIterationVjp, array(c"transitions", transitions.into()), array(c"rewards", rewards.into()), array(c"grad_values", grad_values.into())) }
+    call_builder! { value_iteration_vjp => ValueIterationVjp<'a>, F_VALUE_ITERATION_VJP [call] [call_in Session function];
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// The sweeps end when no value moved by more than this in the last one; the largest change is read after every eighth sweep (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The most sweeps over the states (default `10000`).
+        max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_VALUE_ITERATION_VJP: FunctionCell = FunctionCell::new(c"rl.value_iteration_vjp");
+
+    /// What the rewards from each step on are worth: G_t = r_t + gamma G_(t + 1), and r_t where the episode ended with step t. Of many environments each column is its own, all in one launch. In a recording mojolearn.ops Session it carries gradients in rewards and last_values. Returns returns, of rewards' shape. Example: the rewards [1, 1, 1] with gamma=0.5 have the returns [1.75, 1.5, 1].
+    ///
+    /// Its outputs: `returns` (data). Optional arguments through [`DiscountedReturns`].
+    ///
+    /// - `rewards`: The reward of each step, (n_steps,) or (n_steps, n_envs).
+    /// - `dones`: 1 where the episode ended with the step, of rewards' shape. None: nowhere.
+    /// - `last_values`: What the state after the last step is worth, a number an environment. None: 0.
+    /// - `returns`: The return from each step on.
+    pub fn discounted_returns<'a>(rewards: impl Into<ArrayRef<'a>>) -> DiscountedReturns<'a> { call_of!(DiscountedReturns, array(c"rewards", rewards.into())) }
+    call_builder! { discounted_returns => DiscountedReturns<'a>, F_DISCOUNTED_RETURNS [call] [call_in Session function];
+        /// the array `dones` (F32).
+        dones: impl Into<ArrayRef<'a>> = array(c"dones", dones.into());
+        /// the array `last_values` (F32).
+        last_values: impl Into<ArrayRef<'a>> = array(c"last_values", last_values.into());
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DISCOUNTED_RETURNS: FunctionCell = FunctionCell::new(c"rl.discounted_returns");
+
+    /// The gradient of a number in the rewards and the last values, given its gradient in the returns. Returns grad_rewards and grad_last_values.
+    ///
+    /// Its outputs: `grad_rewards` (data), `grad_last_values` (data). Optional arguments through [`DiscountedReturnsVjp`].
+    ///
+    /// - `grad_returns`: The number's gradient in the returns.
+    /// - `dones`: 1 where the episode ended with the step.
+    /// - `grad_rewards`: The gradient in the rewards.
+    /// - `grad_last_values`: The gradient in the last values, (n_envs,), or one number.
+    pub fn discounted_returns_vjp<'a>(grad_returns: impl Into<ArrayRef<'a>>) -> DiscountedReturnsVjp<'a> { call_of!(DiscountedReturnsVjp, array(c"grad_returns", grad_returns.into())) }
+    call_builder! { discounted_returns_vjp => DiscountedReturnsVjp<'a>, F_DISCOUNTED_RETURNS_VJP [call] [call_in Session function];
+        /// the array `dones` (F32).
+        dones: impl Into<ArrayRef<'a>> = array(c"dones", dones.into());
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DISCOUNTED_RETURNS_VJP: FunctionCell = FunctionCell::new(c"rl.discounted_returns_vjp");
+
+    /// Generalized advantage estimation: how much better than its value each step went, A_t = d_t + gamma gae_lambda A_(t + 1) with d_t = r_t + gamma V_(t + 1) - V_t, and nothing from after the end of an episode. Of many environments each column is its own, all in one launch. In a recording mojolearn.ops Session both answers carry gradients in rewards, values and last_values. Returns advantages, and returns, the advantages plus the values: the returns of TD(lambda), what a value is fitted to.
+    ///
+    /// Its outputs: `advantages` (data), `returns` (data). Optional arguments through [`Gae`].
+    ///
+    /// - `rewards`: The reward of each step, (n_steps,) or (n_steps, n_envs).
+    /// - `values`: What the state before each step is worth, of rewards' shape.
+    /// - `dones`: 1 where the episode ended with the step, of rewards' shape. None: nowhere.
+    /// - `last_values`: What the state after the last step is worth, a number an environment. None: 0.
+    /// - `advantages`: The advantages, of rewards' shape.
+    /// - `returns`: The advantages plus the values.
+    pub fn gae<'a>(rewards: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>) -> Gae<'a> { call_of!(Gae, array(c"rewards", rewards.into()), array(c"values", values.into())) }
+    call_builder! { gae => Gae<'a>, F_GAE [call] [call_in Session function];
+        /// the array `dones` (F32).
+        dones: impl Into<ArrayRef<'a>> = array(c"dones", dones.into());
+        /// the array `last_values` (F32).
+        last_values: impl Into<ArrayRef<'a>> = array(c"last_values", last_values.into());
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// How far an advantage looks ahead, from 0 (one step) to 1 (the whole rest): less bias for more variance. The returns are those of TD(lambda) (default `0.95`).
+        gae_lambda: f64 = value(c"gae_lambda", Value::Float(gae_lambda));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GAE: FunctionCell = FunctionCell::new(c"rl.gae");
+
+    /// The gradient of a number in the rewards, the values and the last values, given its gradient in the advantages and, if it has one, in the returns. Returns grad_rewards, grad_values and grad_last_values.
+    ///
+    /// Its outputs: `grad_rewards` (data), `grad_values` (data), `grad_last_values` (data). Optional arguments through [`GaeVjp`].
+    ///
+    /// - `grad_advantages`: The number's gradient in the advantages.
+    /// - `grad_returns`: Its gradient in the returns. None: 0.
+    /// - `dones`: 1 where the episode ended with the step.
+    /// - `grad_rewards`: The gradient in the rewards.
+    /// - `grad_values`: The gradient in the values.
+    /// - `grad_last_values`: The gradient in the last values, (n_envs,), or one number.
+    pub fn gae_vjp<'a>(grad_advantages: impl Into<ArrayRef<'a>>) -> GaeVjp<'a> { call_of!(GaeVjp, array(c"grad_advantages", grad_advantages.into())) }
+    call_builder! { gae_vjp => GaeVjp<'a>, F_GAE_VJP [call] [call_in Session function];
+        /// the array `grad_returns` (F32).
+        grad_returns: impl Into<ArrayRef<'a>> = array(c"grad_returns", grad_returns.into());
+        /// the array `dones` (F32).
+        dones: impl Into<ArrayRef<'a>> = array(c"dones", dones.into());
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// How far an advantage looks ahead, from 0 (one step) to 1 (the whole rest): less bias for more variance. The returns are those of TD(lambda) (default `0.95`).
+        gae_lambda: f64 = value(c"gae_lambda", Value::Float(gae_lambda));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GAE_VJP: FunctionCell = FunctionCell::new(c"rl.gae_vjp");
+
+    /// What the action values of transitions are fitted to in Q-learning and DQN: reward + gamma max_a next_q_values(a), and the reward alone where the episode ended. With next_q_online the action is the best one by those numbers, and next_q_values says what it is worth: double Q-learning. In a recording mojolearn.ops Session it carries gradients in rewards and next_q_values; a target is usually held, so detach it. Returns target, (n,).
+    ///
+    /// Its outputs: `target` (data). Optional arguments through [`TdTarget`].
+    ///
+    /// - `rewards`: The reward of each transition, (n,).
+    /// - `next_q_values`: What each action is worth in the next state, (n, n_actions): the target network's numbers.
+    /// - `terminated`: 1 where the episode ended, (n,). None: nowhere.
+    /// - `next_q_online`: The learned network's numbers in the next state, which choose the action.
+    /// - `target`: The targets.
+    pub fn td_target<'a>(rewards: impl Into<ArrayRef<'a>>, next_q_values: impl Into<ArrayRef<'a>>) -> TdTarget<'a> { call_of!(TdTarget, array(c"rewards", rewards.into()), array(c"next_q_values", next_q_values.into())) }
+    call_builder! { td_target => TdTarget<'a>, F_TD_TARGET [call] [call_in Session function];
+        /// the array `terminated` (F32).
+        terminated: impl Into<ArrayRef<'a>> = array(c"terminated", terminated.into());
+        /// the array `next_q_online` (F32).
+        next_q_online: impl Into<ArrayRef<'a>> = array(c"next_q_online", next_q_online.into());
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TD_TARGET: FunctionCell = FunctionCell::new(c"rl.td_target");
+
+    /// The gradient of a number in next_q_values, given its gradient in the targets (that in the rewards is the same one). Returns gradient, (n, n_actions).
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`TdTargetVjp`].
+    ///
+    /// - `next_q_values`: What each action is worth in the next state.
+    /// - `grad_target`: The number's gradient in the targets, (n,).
+    /// - `terminated`: 1 where the episode ended.
+    /// - `next_q_online`: The numbers that choose the action.
+    /// - `gradient`: The gradient.
+    pub fn td_target_vjp<'a>(next_q_values: impl Into<ArrayRef<'a>>, grad_target: impl Into<ArrayRef<'a>>) -> TdTargetVjp<'a> { call_of!(TdTargetVjp, array(c"next_q_values", next_q_values.into()), array(c"grad_target", grad_target.into())) }
+    call_builder! { td_target_vjp => TdTargetVjp<'a>, F_TD_TARGET_VJP [call] [call_in Session function];
+        /// the array `terminated` (F32).
+        terminated: impl Into<ArrayRef<'a>> = array(c"terminated", terminated.into());
+        /// the array `next_q_online` (F32).
+        next_q_online: impl Into<ArrayRef<'a>> = array(c"next_q_online", next_q_online.into());
+        /// The discount of a step, from 0 to 1 (default `0.99`).
+        gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TD_TARGET_VJP: FunctionCell = FunctionCell::new(c"rl.td_target_vjp");
+
+    /// PPO's clipped loss of a policy: the mean over the samples of -min(r A, clip(r, 1 - clip_range, 1 + clip_range) A), with r = e^(log_prob - old_log_prob) and A the advantage, which is taken as it is. In a recording mojolearn.ops Session loss carries gradients in log_prob, old_log_prob and advantages, so a policy that is a network of the session is trained by it. Returns loss, approx_kl, the mean of (r - 1) - log r, and clip_fraction, the share of the samples whose r left the interval.
+    ///
+    /// Its outputs: `loss` (data), `approx_kl` (data), `clip_fraction` (data). Optional arguments through [`PpoLoss`].
+    ///
+    /// - `log_prob`: The logarithm of the probability the policy gives each action now, (n,).
+    /// - `old_log_prob`: That of the policy that took it, (n,).
+    /// - `advantages`: How much better than expected it went, (n,).
+    /// - `loss`: The loss.
+    /// - `approx_kl`: An estimate of how far the policy moved.
+    /// - `clip_fraction`: The share of clipped samples.
+    pub fn ppo_loss<'a>(log_prob: impl Into<ArrayRef<'a>>, old_log_prob: impl Into<ArrayRef<'a>>, advantages: impl Into<ArrayRef<'a>>) -> PpoLoss<'a> { call_of!(PpoLoss, array(c"log_prob", log_prob.into()), array(c"old_log_prob", old_log_prob.into()), array(c"advantages", advantages.into())) }
+    call_builder! { ppo_loss => PpoLoss<'a>, F_PPO_LOSS [call] [call_in Session function];
+        /// How far the ratio of the new and the old probability counts, above 0: from 1 - clip_range to 1 + clip_range (default `0.2`).
+        clip_range: f64 = value(c"clip_range", Value::Float(clip_range));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PPO_LOSS: FunctionCell = FunctionCell::new(c"rl.ppo_loss");
+
+    /// The gradient of a number in the arguments of ppo_loss, given its gradient in the loss. A sample whose clipped product is the smaller moves with neither probability. Returns grad_log_prob, grad_old_log_prob and grad_advantages.
+    ///
+    /// Its outputs: `grad_log_prob` (data), `grad_old_log_prob` (data), `grad_advantages` (data). Optional arguments through [`PpoLossVjp`].
+    ///
+    /// - `log_prob`: The logarithm of the probability now, (n,).
+    /// - `old_log_prob`: And before, (n,).
+    /// - `advantages`: The advantages, (n,).
+    /// - `grad_loss`: The number's gradient in the loss, one number.
+    /// - `grad_log_prob`: The gradient in log_prob.
+    /// - `grad_old_log_prob`: The gradient in old_log_prob.
+    /// - `grad_advantages`: The gradient in advantages.
+    pub fn ppo_loss_vjp<'a>(log_prob: impl Into<ArrayRef<'a>>, old_log_prob: impl Into<ArrayRef<'a>>, advantages: impl Into<ArrayRef<'a>>, grad_loss: impl Into<ArrayRef<'a>>) -> PpoLossVjp<'a> { call_of!(PpoLossVjp, array(c"log_prob", log_prob.into()), array(c"old_log_prob", old_log_prob.into()), array(c"advantages", advantages.into()), array(c"grad_loss", grad_loss.into())) }
+    call_builder! { ppo_loss_vjp => PpoLossVjp<'a>, F_PPO_LOSS_VJP [call] [call_in Session function];
+        /// How far the ratio of the new and the old probability counts, above 0: from 1 - clip_range to 1 + clip_range (default `0.2`).
+        clip_range: f64 = value(c"clip_range", Value::Float(clip_range));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PPO_LOSS_VJP: FunctionCell = FunctionCell::new(c"rl.ppo_loss_vjp");
+
+    /// A target network's soft update, number by number: (1 - tau) target_params + tau params. In a recording mojolearn.ops Session it carries gradients in both. Returns target_params, of params' shape.
+    ///
+    /// Its outputs: `target_params` (data). Optional arguments through [`PolyakUpdate`].
+    ///
+    /// - `params`: The learned numbers, of any shape.
+    /// - `target_params`: The target's, of the same shape.
+    /// - `target_params`: The target's new numbers.
+    pub fn polyak_update<'a>(params: impl Into<ArrayRef<'a>>, target_params: impl Into<ArrayRef<'a>>) -> PolyakUpdate<'a> { call_of!(PolyakUpdate, array(c"params", params.into()), array(c"target_params", target_params.into())) }
+    call_builder! { polyak_update => PolyakUpdate<'a>, F_POLYAK_UPDATE [call] [call_in Session function];
+        /// How far a target network moves toward its network in an update, from 0 to 1 (a copy) (default `0.005`).
+        tau: f64 = value(c"tau", Value::Float(tau));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_POLYAK_UPDATE: FunctionCell = FunctionCell::new(c"rl.polyak_update");
+
+    static F_MAKE_Q_LEARNING: FunctionCell = FunctionCell::new(c"rl.make_q_learning");
+
+    static F_MAKE_SARSA: FunctionCell = FunctionCell::new(c"rl.make_sarsa");
+
+    static F_MAKE_EXPECTED_SARSA: FunctionCell = FunctionCell::new(c"rl.make_expected_sarsa");
+
+    static F_LEARN_TABLE: FunctionCell = FunctionCell::new(c"rl.learn_table");
+
+    static F_OBSERVE_TRANSITIONS: FunctionCell = FunctionCell::new(c"rl.observe_transitions");
+
+    /// The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`ObserveTransitionsVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `grad_state`: The number's gradient in the record, of its shape.
+    /// - `states`: The state before each transition.
+    /// - `actions`: The action taken.
+    /// - `rewards`: The reward.
+    /// - `next_states`: The state after it.
+    /// - `terminated`: 1 where the episode ended.
+    /// - `next_actions`: For SARSA: the action taken next.
+    /// - `gradient`: The gradient.
+    pub fn observe_transitions_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_state: impl Into<ArrayRef<'a>>, states: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_states: impl Into<ArrayRef<'a>>) -> ObserveTransitionsVjp<'a> { call_of!(ObserveTransitionsVjp, array(c"state", state.into()), array(c"grad_state", grad_state.into()), array(c"states", states.into()), array(c"actions", actions.into()), array(c"rewards", rewards.into()), array(c"next_states", next_states.into())) }
+    call_builder! { observe_transitions_vjp => ObserveTransitionsVjp<'a>, F_OBSERVE_TRANSITIONS_VJP [call] [call_in Session function];
+        /// the array `terminated` (F32).
+        terminated: impl Into<ArrayRef<'a>> = array(c"terminated", terminated.into());
+        /// the array `next_actions` (I32).
+        next_actions: impl Into<ArrayRef<'a>> = array(c"next_actions", next_actions.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_OBSERVE_TRANSITIONS_VJP: FunctionCell = FunctionCell::new(c"rl.observe_transitions_vjp");
+
+    static F_TABLE_ACTIONS: FunctionCell = FunctionCell::new(c"rl.table_actions");
+
+    static F_TABLE_VALUES: FunctionCell = FunctionCell::new(c"rl.table_values");
+
+    /// The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`TableValuesVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `grad_q_values`: The number's gradient in q_values, (n_states, n_actions).
+    /// - `grad_values`: Its gradient in values, (n_states,).
+    /// - `grad_mean_return`: Its gradient in mean_return, one number.
+    /// - `gradient`: The gradient.
+    pub fn table_values_vjp<'a>(state: impl Into<ArrayRef<'a>>) -> TableValuesVjp<'a> { call_of!(TableValuesVjp, array(c"state", state.into())) }
+    call_builder! { table_values_vjp => TableValuesVjp<'a>, F_TABLE_VALUES_VJP [call] [call_in Session function];
+        /// the array `grad_q_values` (F32).
+        grad_q_values: impl Into<ArrayRef<'a>> = array(c"grad_q_values", grad_q_values.into());
+        /// the array `grad_values` (F32).
+        grad_values: impl Into<ArrayRef<'a>> = array(c"grad_values", grad_values.into());
+        /// the array `grad_mean_return` (F32).
+        grad_mean_return: impl Into<ArrayRef<'a>> = array(c"grad_mean_return", grad_mean_return.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TABLE_VALUES_VJP: FunctionCell = FunctionCell::new(c"rl.table_values_vjp");
+
+    static F_MAKE_DQN: FunctionCell = FunctionCell::new(c"rl.make_dqn");
+
+    static F_MAKE_A2C: FunctionCell = FunctionCell::new(c"rl.make_a2c");
+
+    static F_MAKE_PPO: FunctionCell = FunctionCell::new(c"rl.make_ppo");
+
+    static F_MAKE_DDPG: FunctionCell = FunctionCell::new(c"rl.make_ddpg");
+
+    static F_MAKE_TD3: FunctionCell = FunctionCell::new(c"rl.make_td3");
+
+    static F_MAKE_SAC: FunctionCell = FunctionCell::new(c"rl.make_sac");
+
+    static F_MAKE_APG: FunctionCell = FunctionCell::new(c"rl.make_apg");
+
+    static F_LEARN: FunctionCell = FunctionCell::new(c"rl.learn");
+
+    static F_OBSERVE: FunctionCell = FunctionCell::new(c"rl.observe");
+
+    /// The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+    ///
+    /// Its outputs: `grad_state` (data), `grad_observations` (data), `grad_actions` (data), `grad_rewards` (data), `grad_next_observations` (data). Optional arguments through [`ObserveVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `observations`: What was seen before each step, (n, n_observation).
+    /// - `actions`: The actions.
+    /// - `rewards`: The rewards, (n,).
+    /// - `next_observations`: What was seen after each step, (n, n_observation).
+    /// - `grad_state`: The number's gradient in the record observe answered, of its shape.
+    /// - `terminated`: 1 where the episode ended, (n,). None: nowhere.
+    /// - `grad_state`: The gradient in state.
+    /// - `grad_observations`: The gradient in observations.
+    /// - `grad_actions`: The gradient in actions.
+    /// - `grad_rewards`: The gradient in rewards.
+    /// - `grad_next_observations`: The gradient in next_observations.
+    pub fn observe_vjp<'a>(state: impl Into<ArrayRef<'a>>, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, grad_state: impl Into<ArrayRef<'a>>) -> ObserveVjp<'a> { call_of!(ObserveVjp, array(c"state", state.into()), array(c"observations", observations.into()), array(c"actions", actions.into()), array(c"rewards", rewards.into()), array(c"next_observations", next_observations.into()), array(c"grad_state", grad_state.into())) }
+    call_builder! { observe_vjp => ObserveVjp<'a>, F_OBSERVE_VJP [call] [call_in Session function];
+        /// the array `terminated` (F32).
+        terminated: impl Into<ArrayRef<'a>> = array(c"terminated", terminated.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_OBSERVE_VJP: FunctionCell = FunctionCell::new(c"rl.observe_vjp");
+
+    static F_TRAIN: FunctionCell = FunctionCell::new(c"rl.train");
+
+    static F_PREDICT: FunctionCell = FunctionCell::new(c"rl.predict");
+
+    /// The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`PredictVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `observation`: What is seen, (n, n_observation).
+    /// - `grad_actions`: The number's gradient in the actions, (n, n_action).
+    /// - `gradient`: The gradient.
+    pub fn predict_vjp<'a>(state: impl Into<ArrayRef<'a>>, observation: impl Into<ArrayRef<'a>>, grad_actions: impl Into<ArrayRef<'a>>) -> PredictVjp<'a> { call_of!(PredictVjp, array(c"state", state.into()), array(c"observation", observation.into()), array(c"grad_actions", grad_actions.into())) }
+    call_builder! { predict_vjp => PredictVjp<'a>, F_PREDICT_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PREDICT_VJP: FunctionCell = FunctionCell::new(c"rl.predict_vjp");
+
+    static F_EVALUATE_POLICY: FunctionCell = FunctionCell::new(c"rl.evaluate_policy");
+
+    /// The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`EvaluatePolicyVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `grad_mean_reward`: The number's gradient in mean_reward, one number.
+    /// - `grad_std_reward`: Its gradient in std_reward, one number.
+    /// - `grad_episode_rewards`: Its gradient in episode_rewards, (n_eval_episodes,).
+    /// - `gradient`: The gradient.
+    pub fn evaluate_policy_vjp<'a>(state: impl Into<ArrayRef<'a>>) -> EvaluatePolicyVjp<'a> { call_of!(EvaluatePolicyVjp, array(c"state", state.into())) }
+    call_builder! { evaluate_policy_vjp => EvaluatePolicyVjp<'a>, F_EVALUATE_POLICY_VJP [call] [call_in Session function];
+        /// the array `grad_mean_reward` (F32).
+        grad_mean_reward: impl Into<ArrayRef<'a>> = array(c"grad_mean_reward", grad_mean_reward.into());
+        /// the array `grad_std_reward` (F32).
+        grad_std_reward: impl Into<ArrayRef<'a>> = array(c"grad_std_reward", grad_std_reward.into());
+        /// the array `grad_episode_rewards` (F32).
+        grad_episode_rewards: impl Into<ArrayRef<'a>> = array(c"grad_episode_rewards", grad_episode_rewards.into());
+        /// How many episodes (default `10`).
+        n_eval_episodes: i64 = value(c"n_eval_episodes", Value::Int(n_eval_episodes));
+        /// The most steps of an episode, as evaluate_policy was given it (default `None`).
+        max_episode_steps: Option<i64> = value(c"max_episode_steps", match max_episode_steps { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_EVALUATE_POLICY_VJP: FunctionCell = FunctionCell::new(c"rl.evaluate_policy_vjp");
+
+    static F_GET_PARAMETERS: FunctionCell = FunctionCell::new(c"rl.get_parameters");
+
+    /// The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+    ///
+    /// Its outputs: `gradient` (data). Optional arguments through [`GetParametersVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `grad_parameters`: The number's gradient in the parameters.
+    /// - `gradient`: The gradient.
+    pub fn get_parameters_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_parameters: impl Into<ArrayRef<'a>>) -> GetParametersVjp<'a> { call_of!(GetParametersVjp, array(c"state", state.into()), array(c"grad_parameters", grad_parameters.into())) }
+    call_builder! { get_parameters_vjp => GetParametersVjp<'a>, F_GET_PARAMETERS_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_GET_PARAMETERS_VJP: FunctionCell = FunctionCell::new(c"rl.get_parameters_vjp");
+
+    /// The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+    ///
+    /// Its outputs: `grad_state` (data), `grad_parameters` (data). Optional arguments through [`SetParametersVjp`].
+    ///
+    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `grad_state`: The number's gradient in the record set_parameters answered, of its shape.
+    /// - `grad_state`: The gradient in state.
+    /// - `grad_parameters`: The gradient in parameters.
+    pub fn set_parameters_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_state: impl Into<ArrayRef<'a>>) -> SetParametersVjp<'a> { call_of!(SetParametersVjp, array(c"state", state.into()), array(c"grad_state", grad_state.into())) }
+    call_builder! { set_parameters_vjp => SetParametersVjp<'a>, F_SET_PARAMETERS_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SET_PARAMETERS_VJP: FunctionCell = FunctionCell::new(c"rl.set_parameters_vjp");
+
+    static F_SET_PARAMETERS: FunctionCell = FunctionCell::new(c"rl.set_parameters");
+
+    static F_TRAINING_STATISTICS: FunctionCell = FunctionCell::new(c"rl.training_statistics");
+
+    /// The objects of this module that hold a fit, by the reference's names.
+    pub mod objects {
+        #[allow(unused_imports)]
+        use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+        use crate::runtime::{ArrayRef, Outputs};
+
+        pub(super) static ROW_ENV: ObjectRow = ObjectRow { name: "rl.Env", fit: Some(&super::F_MAKE_ENV), fit_arrays: &[c"action_low", c"action_high"], fit_values: &[c"dynamics", c"reward", c"reset", c"termination", c"observation", c"n_actions", c"max_episode_steps", c"device"], keeps: &[c"env"], numbers: &[], takes: &[c"dynamics", c"reward", c"reset", c"termination", c"observation", c"n_actions", c"max_episode_steps", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_MAKE: ObjectRow = ObjectRow { name: "rl.make", fit: Some(&super::F_MAKE_READY_ENV), fit_arrays: &[], fit_values: &[c"id", c"max_episode_steps", c"device"], keeps: &[c"env"], numbers: &[], takes: &[c"id", c"max_episode_steps", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QLEARNING: ObjectRow = ObjectRow { name: "rl.QLearning", fit: Some(&super::F_MAKE_Q_LEARNING), fit_arrays: &[], fit_values: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"planning_steps", c"n_envs", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"planning_steps", c"n_envs", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SARSA: ObjectRow = ObjectRow { name: "rl.SARSA", fit: Some(&super::F_MAKE_SARSA), fit_arrays: &[], fit_values: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_EXPECTEDSARSA: ObjectRow = ObjectRow { name: "rl.ExpectedSARSA", fit: Some(&super::F_MAKE_EXPECTED_SARSA), fit_arrays: &[], fit_values: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_DQN: ObjectRow = ObjectRow { name: "rl.DQN", fit: Some(&super::F_MAKE_DQN), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"target_update_interval", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"max_grad_norm", c"double_q", c"dueling", c"prioritized_replay", c"prioritized_replay_alpha", c"prioritized_replay_beta0", c"prioritized_replay_beta_iters", c"prioritized_replay_eps", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"target_update_interval", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"max_grad_norm", c"double_q", c"dueling", c"prioritized_replay", c"prioritized_replay_alpha", c"prioritized_replay_beta0", c"prioritized_replay_beta_iters", c"prioritized_replay_eps", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
+        pub(super) static ROW_A2C: ObjectRow = ObjectRow { name: "rl.A2C", fit: Some(&super::F_MAKE_A2C), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"n_steps", c"gamma", c"gae_lambda", c"ent_coef", c"vf_coef", c"max_grad_norm", c"normalize_advantage", c"baseline", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"n_steps", c"gamma", c"gae_lambda", c"ent_coef", c"vf_coef", c"max_grad_norm", c"normalize_advantage", c"baseline", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_PPO: ObjectRow = ObjectRow { name: "rl.PPO", fit: Some(&super::F_MAKE_PPO), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"n_steps", c"batch_size", c"n_epochs", c"gamma", c"gae_lambda", c"clip_range", c"normalize_advantage", c"ent_coef", c"vf_coef", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"n_steps", c"batch_size", c"n_epochs", c"gamma", c"gae_lambda", c"clip_range", c"normalize_advantage", c"ent_coef", c"vf_coef", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_DDPG: ObjectRow = ObjectRow { name: "rl.DDPG", fit: Some(&super::F_MAKE_DDPG), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
+        pub(super) static ROW_TD3: ObjectRow = ObjectRow { name: "rl.TD3", fit: Some(&super::F_MAKE_TD3), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"policy_delay", c"target_policy_noise", c"target_noise_clip", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"policy_delay", c"target_policy_noise", c"target_noise_clip", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
+        pub(super) static ROW_SAC: ObjectRow = ObjectRow { name: "rl.SAC", fit: Some(&super::F_MAKE_SAC), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"ent_coef", c"target_update_interval", c"target_entropy", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"ent_coef", c"target_update_interval", c"target_entropy", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
+        pub(super) static ROW_APG: ObjectRow = ObjectRow { name: "rl.APG", fit: Some(&super::F_MAKE_APG), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"horizon", c"gamma", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"horizon", c"gamma", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+
+        /// An environment of saved programs, which any number of copies of step together on the device. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions).
+        ///
+        /// Its core name is `rl.Env`.
+        #[derive(Clone, Debug)]
+        pub struct Env<'a>(HeldFit<'a>);
+        held_object!(Env);
+        impl<'a> Env<'a> {
+            /// Its construction: the arrays here, `dynamics`, `reward`, `reset`, `termination`, `observation`, `n_actions`, `max_episode_steps`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(action_low: Option<ArrayRef<'a>>, action_high: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, Env<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_ENV);
+                if let Some(array) = action_low { builder = builder.lend(c"action_low", array); }
+                if let Some(array) = action_high { builder = builder.lend(c"action_high", array); }
+                builder
+            }
+
+            /// The first states of an episode of n_envs environments, what env.reset(...) answers. Every environment draws from a stream of its own, its episodes one after another, so environment e begins alike on every device and beside any number of others. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations. With what the object holds, its own `n_envs`, `seed`, `episode` by name: run it with `.call()`.
+            pub fn reset(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ENV_RESET, &self.0)
+            }
+
+            /// One step of every environment, all in one launch, what env.step(states, actions, ...) answers. An environment that ended is not begun again: give it a state of reset. In a recording mojolearn.ops Session states, observations and rewards carry gradients in states and actions, back through the environment's own programs, so a policy is trained through the dynamics. The host reads the environment's array. Returns states, observations, rewards, terminated, 1 where the episode ended, and truncated, 1 where max_episode_steps cut it. With what the object holds, its own `seed`, `step` by name: run it with `.call()`.
+            pub fn step(&self, states: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ENV_STEP, &self.0).lend(c"states", states.into()).lend(c"actions", actions.into())
+            }
+        }
+        static M_ENV_RESET: ObjectMethod = ObjectMethod { name: "reset", cell: &super::F_RESET_ENV, arrays: &[c"env"], values: &[c"n_envs", c"seed", c"episode", c"device"], own: &[OwnValue { name: c"n_envs", target: c"n_envs", falls: false }, OwnValue { name: c"seed", target: c"seed", falls: false }, OwnValue { name: c"episode", target: c"episode", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ENV_STEP: ObjectMethod = ObjectMethod { name: "step", cell: &super::F_STEP_ENV, arrays: &[c"env", c"states", c"actions"], values: &[c"seed", c"step", c"device"], own: &[OwnValue { name: c"seed", target: c"seed", falls: false }, OwnValue { name: c"step", target: c"step", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a Env<'_>> for ArrayRef<'a> {
+            fn from(object: &'a Env<'_>) -> Self {
+                object.0.given(c"env")
+            }
+        }
+
+        /// A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
+        ///
+        /// Its core name is `rl.make`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct Make;
+
+        impl Make {
+            /// Its construction: the arrays here, `id`, `max_episode_steps`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>() -> ObjectBuilder<'a, Env<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_MAKE);
+                builder
+            }
+        }
+
+        /// Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
+        ///
+        /// Its core name is `rl.QLearning`.
+        #[derive(Clone, Debug)]
+        pub struct QLearning<'a>(HeldFit<'a>);
+        held_object!(QLearning);
+        impl<'a> QLearning<'a> {
+            /// Its construction: the arrays here, `n_states`, `n_actions`, `learning_rate`, `gamma`, `exploration_fraction`, `exploration_initial_eps`, `exploration_final_eps`, `n_steps`, `planning_steps`, `n_envs`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, QLearning<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_QLEARNING);
+                builder
+            }
+
+            /// The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`QLearning`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self, transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, terminal_states: Option<ArrayRef<'a>>, initial_states: Option<ArrayRef<'a>>) -> MethodCall<'a, QLearning<'a>> {
+                MethodCall::new(&M_QLEARNING_LEARN, &self.0).lend(c"transitions", transitions.into()).lend(c"rewards", rewards.into()).lend_given(c"terminal_states", terminal_states).lend_given(c"initial_states", initial_states)
+            }
+
+            /// The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds; it answers another [`QLearning`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, states: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_states: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, QLearning<'a>> {
+                MethodCall::new(&M_QLEARNING_OBSERVE, &self.0).lend(c"states", states.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_states", next_states.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,). With what the object holds: run it with `.call()`.
+            pub fn predict(&self, states: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_QLEARNING_PREDICT, &self.0).lend(c"states", states.into())
+            }
+
+            /// What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state. With what the object holds: run it with `.call()`.
+            pub fn values(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_QLEARNING_VALUES, &self.0)
+            }
+        }
+        static M_QLEARNING_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN_TABLE, arrays: &[c"state", c"transitions", c"rewards", c"terminal_states", c"initial_states"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_QLEARNING_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE_TRANSITIONS, arrays: &[c"state", c"states", c"actions", c"rewards", c"next_states", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_QLEARNING_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_TABLE_ACTIONS, arrays: &[c"state", c"states"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_QLEARNING_VALUES: ObjectMethod = ObjectMethod { name: "values", cell: &super::F_TABLE_VALUES, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a QLearning<'_>> for ArrayRef<'a> {
+            fn from(object: &'a QLearning<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// SARSA over a table; observe also takes the actions taken next.
+        ///
+        /// Its core name is `rl.SARSA`.
+        #[derive(Clone, Debug)]
+        pub struct SARSA<'a>(HeldFit<'a>);
+        held_object!(SARSA);
+        impl<'a> SARSA<'a> {
+            /// Its construction: the arrays here, `n_states`, `n_actions`, `learning_rate`, `gamma`, `exploration_fraction`, `exploration_initial_eps`, `exploration_final_eps`, `n_steps`, `n_envs`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, SARSA<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_SARSA);
+                builder
+            }
+
+            /// The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`SARSA`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self, transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, terminal_states: Option<ArrayRef<'a>>, initial_states: Option<ArrayRef<'a>>) -> MethodCall<'a, SARSA<'a>> {
+                MethodCall::new(&M_SARSA_LEARN, &self.0).lend(c"transitions", transitions.into()).lend(c"rewards", rewards.into()).lend_given(c"terminal_states", terminal_states).lend_given(c"initial_states", initial_states)
+            }
+
+            /// The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,). With what the object holds: run it with `.call()`.
+            pub fn predict(&self, states: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SARSA_PREDICT, &self.0).lend(c"states", states.into())
+            }
+
+            /// What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state. With what the object holds: run it with `.call()`.
+            pub fn values(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SARSA_VALUES, &self.0)
+            }
+
+            /// The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds; it answers another [`SARSA`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, states: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_states: impl Into<ArrayRef<'a>>, next_actions: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, SARSA<'a>> {
+                MethodCall::new(&M_SARSA_OBSERVE, &self.0).lend(c"states", states.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_states", next_states.into()).lend(c"next_actions", next_actions.into()).lend_given(c"terminated", terminated)
+            }
+        }
+        static M_SARSA_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN_TABLE, arrays: &[c"state", c"transitions", c"rewards", c"terminal_states", c"initial_states"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SARSA_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_TABLE_ACTIONS, arrays: &[c"state", c"states"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SARSA_VALUES: ObjectMethod = ObjectMethod { name: "values", cell: &super::F_TABLE_VALUES, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SARSA_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE_TRANSITIONS, arrays: &[c"state", c"states", c"actions", c"rewards", c"next_states", c"terminated", c"next_actions"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a SARSA<'_>> for ArrayRef<'a> {
+            fn from(object: &'a SARSA<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// Expected SARSA over a table.
+        ///
+        /// Its core name is `rl.ExpectedSARSA`.
+        #[derive(Clone, Debug)]
+        pub struct ExpectedSARSA<'a>(HeldFit<'a>);
+        held_object!(ExpectedSARSA);
+        impl<'a> ExpectedSARSA<'a> {
+            /// Its construction: the arrays here, `n_states`, `n_actions`, `learning_rate`, `gamma`, `exploration_fraction`, `exploration_initial_eps`, `exploration_final_eps`, `n_steps`, `n_envs`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, ExpectedSARSA<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_EXPECTEDSARSA);
+                builder
+            }
+
+            /// The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`ExpectedSARSA`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self, transitions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, terminal_states: Option<ArrayRef<'a>>, initial_states: Option<ArrayRef<'a>>) -> MethodCall<'a, ExpectedSARSA<'a>> {
+                MethodCall::new(&M_EXPECTEDSARSA_LEARN, &self.0).lend(c"transitions", transitions.into()).lend(c"rewards", rewards.into()).lend_given(c"terminal_states", terminal_states).lend_given(c"initial_states", initial_states)
+            }
+
+            /// The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state. With what the object holds; it answers another [`ExpectedSARSA`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, states: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_states: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, ExpectedSARSA<'a>> {
+                MethodCall::new(&M_EXPECTEDSARSA_OBSERVE, &self.0).lend(c"states", states.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_states", next_states.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,). With what the object holds: run it with `.call()`.
+            pub fn predict(&self, states: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXPECTEDSARSA_PREDICT, &self.0).lend(c"states", states.into())
+            }
+
+            /// What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state. With what the object holds: run it with `.call()`.
+            pub fn values(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_EXPECTEDSARSA_VALUES, &self.0)
+            }
+        }
+        static M_EXPECTEDSARSA_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN_TABLE, arrays: &[c"state", c"transitions", c"rewards", c"terminal_states", c"initial_states"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXPECTEDSARSA_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE_TRANSITIONS, arrays: &[c"state", c"states", c"actions", c"rewards", c"next_states", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXPECTEDSARSA_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_TABLE_ACTIONS, arrays: &[c"state", c"states"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_EXPECTEDSARSA_VALUES: ObjectMethod = ObjectMethod { name: "values", cell: &super::F_TABLE_VALUES, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a ExpectedSARSA<'_>> for ArrayRef<'a> {
+            fn from(object: &'a ExpectedSARSA<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().
+        ///
+        /// Its core name is `rl.DQN`.
+        #[derive(Clone, Debug)]
+        pub struct DQN<'a>(HeldFit<'a>);
+        held_object!(DQN);
+        impl<'a> DQN<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `target_update_interval`, `exploration_fraction`, `exploration_initial_eps`, `exploration_final_eps`, `max_grad_norm`, `double_q`, `dueling`, `prioritized_replay`, `prioritized_replay_alpha`, `prioritized_replay_beta0`, `prioritized_replay_beta_iters`, `prioritized_replay_eps`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, DQN<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_DQN);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`DQN`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, DQN<'a>> {
+                MethodCall::new(&M_DQN_LEARN, &self.0)
+            }
+
+            /// The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds; it answers another [`DQN`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, DQN<'a>> {
+                MethodCall::new(&M_DQN_OBSERVE, &self.0).lend(c"observations", observations.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_observations", next_observations.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds, its own `gradient_steps` by name; it answers another [`DQN`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn train(&self) -> MethodCall<'a, DQN<'a>> {
+                MethodCall::new(&M_DQN_TRAIN, &self.0)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DQN_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DQN_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DQN_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`DQN`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DQN<'a>> {
+                MethodCall::new(&M_DQN_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DQN_STATISTICS, &self.0)
+            }
+        }
+        static M_DQN_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DQN_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"observations", c"actions", c"rewards", c"next_observations", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DQN_TRAIN: ObjectMethod = ObjectMethod { name: "train", cell: &super::F_TRAIN, arrays: &[c"state"], values: &[c"gradient_steps", c"device"], own: &[OwnValue { name: c"gradient_steps", target: c"gradient_steps", falls: true }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[c"gradient_steps"], drops: &[] };
+        static M_DQN_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DQN_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DQN_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DQN_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DQN_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a DQN<'_>> for ArrayRef<'a> {
+            fn from(object: &'a DQN<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// A2C, for numbered actions and for numbers.
+        ///
+        /// Its core name is `rl.A2C`.
+        #[derive(Clone, Debug)]
+        pub struct A2C<'a>(HeldFit<'a>);
+        held_object!(A2C);
+        impl<'a> A2C<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `n_steps`, `gamma`, `gae_lambda`, `ent_coef`, `vf_coef`, `max_grad_norm`, `normalize_advantage`, `baseline`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, A2C<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_A2C);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`A2C`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, A2C<'a>> {
+                MethodCall::new(&M_A2C_LEARN, &self.0)
+            }
+
+            /// The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds; it answers another [`A2C`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, A2C<'a>> {
+                MethodCall::new(&M_A2C_OBSERVE, &self.0).lend(c"observations", observations.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_observations", next_observations.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_A2C_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_A2C_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_A2C_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`A2C`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, A2C<'a>> {
+                MethodCall::new(&M_A2C_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_A2C_STATISTICS, &self.0)
+            }
+        }
+        static M_A2C_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_A2C_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"observations", c"actions", c"rewards", c"next_observations", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_A2C_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_A2C_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_A2C_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_A2C_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_A2C_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a A2C<'_>> for ArrayRef<'a> {
+            fn from(object: &'a A2C<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
+        ///
+        /// Its core name is `rl.PPO`.
+        #[derive(Clone, Debug)]
+        pub struct PPO<'a>(HeldFit<'a>);
+        held_object!(PPO);
+        impl<'a> PPO<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `n_steps`, `batch_size`, `n_epochs`, `gamma`, `gae_lambda`, `clip_range`, `normalize_advantage`, `ent_coef`, `vf_coef`, `max_grad_norm`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, PPO<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_PPO);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`PPO`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, PPO<'a>> {
+                MethodCall::new(&M_PPO_LEARN, &self.0)
+            }
+
+            /// The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds; it answers another [`PPO`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, PPO<'a>> {
+                MethodCall::new(&M_PPO_OBSERVE, &self.0).lend(c"observations", observations.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_observations", next_observations.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPO_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPO_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPO_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`PPO`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, PPO<'a>> {
+                MethodCall::new(&M_PPO_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPO_STATISTICS, &self.0)
+            }
+        }
+        static M_PPO_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_PPO_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"observations", c"actions", c"rewards", c"next_observations", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_PPO_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_PPO_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_PPO_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_PPO_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_PPO_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a PPO<'_>> for ArrayRef<'a> {
+            fn from(object: &'a PPO<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// DDPG, for an action that is numbers between bounds.
+        ///
+        /// Its core name is `rl.DDPG`.
+        #[derive(Clone, Debug)]
+        pub struct DDPG<'a>(HeldFit<'a>);
+        held_object!(DDPG);
+        impl<'a> DDPG<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `action_noise`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, DDPG<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_DDPG);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`DDPG`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, DDPG<'a>> {
+                MethodCall::new(&M_DDPG_LEARN, &self.0)
+            }
+
+            /// The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds; it answers another [`DDPG`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, DDPG<'a>> {
+                MethodCall::new(&M_DDPG_OBSERVE, &self.0).lend(c"observations", observations.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_observations", next_observations.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds, its own `gradient_steps` by name; it answers another [`DDPG`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn train(&self) -> MethodCall<'a, DDPG<'a>> {
+                MethodCall::new(&M_DDPG_TRAIN, &self.0)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DDPG_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DDPG_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DDPG_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`DDPG`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DDPG<'a>> {
+                MethodCall::new(&M_DDPG_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DDPG_STATISTICS, &self.0)
+            }
+        }
+        static M_DDPG_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DDPG_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"observations", c"actions", c"rewards", c"next_observations", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DDPG_TRAIN: ObjectMethod = ObjectMethod { name: "train", cell: &super::F_TRAIN, arrays: &[c"state"], values: &[c"gradient_steps", c"device"], own: &[OwnValue { name: c"gradient_steps", target: c"gradient_steps", falls: true }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[c"gradient_steps"], drops: &[] };
+        static M_DDPG_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DDPG_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DDPG_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DDPG_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DDPG_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a DDPG<'_>> for ArrayRef<'a> {
+            fn from(object: &'a DDPG<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
+        ///
+        /// Its core name is `rl.TD3`.
+        #[derive(Clone, Debug)]
+        pub struct TD3<'a>(HeldFit<'a>);
+        held_object!(TD3);
+        impl<'a> TD3<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `action_noise`, `policy_delay`, `target_policy_noise`, `target_noise_clip`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, TD3<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_TD3);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`TD3`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, TD3<'a>> {
+                MethodCall::new(&M_TD3_LEARN, &self.0)
+            }
+
+            /// The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds; it answers another [`TD3`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, TD3<'a>> {
+                MethodCall::new(&M_TD3_OBSERVE, &self.0).lend(c"observations", observations.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_observations", next_observations.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds, its own `gradient_steps` by name; it answers another [`TD3`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn train(&self) -> MethodCall<'a, TD3<'a>> {
+                MethodCall::new(&M_TD3_TRAIN, &self.0)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_TD3_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_TD3_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_TD3_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`TD3`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, TD3<'a>> {
+                MethodCall::new(&M_TD3_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_TD3_STATISTICS, &self.0)
+            }
+        }
+        static M_TD3_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_TD3_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"observations", c"actions", c"rewards", c"next_observations", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_TD3_TRAIN: ObjectMethod = ObjectMethod { name: "train", cell: &super::F_TRAIN, arrays: &[c"state"], values: &[c"gradient_steps", c"device"], own: &[OwnValue { name: c"gradient_steps", target: c"gradient_steps", falls: true }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[c"gradient_steps"], drops: &[] };
+        static M_TD3_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_TD3_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_TD3_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_TD3_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_TD3_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a TD3<'_>> for ArrayRef<'a> {
+            fn from(object: &'a TD3<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000).
+        ///
+        /// Its core name is `rl.SAC`.
+        #[derive(Clone, Debug)]
+        pub struct SAC<'a>(HeldFit<'a>);
+        held_object!(SAC);
+        impl<'a> SAC<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `ent_coef`, `target_update_interval`, `target_entropy`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, SAC<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_SAC);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`SAC`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, SAC<'a>> {
+                MethodCall::new(&M_SAC_LEARN, &self.0)
+            }
+
+            /// The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds; it answers another [`SAC`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn observe(&self, observations: impl Into<ArrayRef<'a>>, actions: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>, next_observations: impl Into<ArrayRef<'a>>, terminated: Option<ArrayRef<'a>>) -> MethodCall<'a, SAC<'a>> {
+                MethodCall::new(&M_SAC_OBSERVE, &self.0).lend(c"observations", observations.into()).lend(c"actions", actions.into()).lend(c"rewards", rewards.into()).lend(c"next_observations", next_observations.into()).lend_given(c"terminated", terminated)
+            }
+
+            /// The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state. With what the object holds, its own `gradient_steps` by name; it answers another [`SAC`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn train(&self) -> MethodCall<'a, SAC<'a>> {
+                MethodCall::new(&M_SAC_TRAIN, &self.0)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SAC_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SAC_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SAC_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`SAC`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, SAC<'a>> {
+                MethodCall::new(&M_SAC_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SAC_STATISTICS, &self.0)
+            }
+        }
+        static M_SAC_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SAC_OBSERVE: ObjectMethod = ObjectMethod { name: "observe", cell: &super::F_OBSERVE, arrays: &[c"state", c"observations", c"actions", c"rewards", c"next_observations", c"terminated"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SAC_TRAIN: ObjectMethod = ObjectMethod { name: "train", cell: &super::F_TRAIN, arrays: &[c"state"], values: &[c"gradient_steps", c"device"], own: &[OwnValue { name: c"gradient_steps", target: c"gradient_steps", falls: true }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[c"gradient_steps"], drops: &[] };
+        static M_SAC_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SAC_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SAC_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_SAC_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SAC_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a SAC<'_>> for ArrayRef<'a> {
+            fn from(object: &'a SAC<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// Analytic policy gradients: a policy trained through the environment's own programs.
+        ///
+        /// Its core name is `rl.APG`.
+        #[derive(Clone, Debug)]
+        pub struct APG<'a>(HeldFit<'a>);
+        held_object!(APG);
+        impl<'a> APG<'a> {
+            /// Its construction: the arrays here, `learning_rate`, `horizon`, `gamma`, `max_grad_norm`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, APG<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_APG);
+                builder = builder.lend(c"env", env.into());
+                if let Some(array) = net_arch { builder = builder.lend(c"net_arch", array); }
+                builder
+            }
+
+            /// The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds, its own `total_timesteps` by name; it answers another [`APG`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn(&self) -> MethodCall<'a, APG<'a>> {
+                MethodCall::new(&M_APG_LEARN, &self.0)
+            }
+
+            /// The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action). With what the object holds, its own `deterministic`, `first_draw` by name: run it with `.call()`.
+            pub fn predict(&self, observation: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_APG_PREDICT, &self.0).lend(c"observation", observation.into())
+            }
+
+            /// What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,). With what the object holds, its own `n_eval_episodes`, `deterministic`, `max_episode_steps` by name: run it with `.call()`.
+            pub fn evaluate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_APG_EVALUATE, &self.0)
+            }
+
+            /// The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64. With what the object holds: run it with `.call()`.
+            pub fn get_parameters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_APG_GET_PARAMETERS, &self.0)
+            }
+
+            /// The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state. With what the object holds; it answers another [`APG`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_parameters(&self, parameters: impl Into<ArrayRef<'a>>) -> MethodCall<'a, APG<'a>> {
+                MethodCall::new(&M_APG_SET_PARAMETERS, &self.0).lend(c"parameters", parameters.into())
+            }
+
+            /// How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch. With what the object holds: run it with `.call()`.
+            pub fn statistics(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_APG_STATISTICS, &self.0)
+            }
+        }
+        static M_APG_LEARN: ObjectMethod = ObjectMethod { name: "learn", cell: &super::F_LEARN, arrays: &[c"state"], values: &[c"total_timesteps", c"device"], own: &[OwnValue { name: c"total_timesteps", target: c"total_timesteps", falls: false }], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_APG_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_PREDICT, arrays: &[c"state", c"observation"], values: &[c"deterministic", c"first_draw", c"device"], own: &[OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"first_draw", target: c"first_draw", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_APG_EVALUATE: ObjectMethod = ObjectMethod { name: "evaluate", cell: &super::F_EVALUATE_POLICY, arrays: &[c"state"], values: &[c"n_eval_episodes", c"deterministic", c"max_episode_steps", c"device"], own: &[OwnValue { name: c"n_eval_episodes", target: c"n_eval_episodes", falls: false }, OwnValue { name: c"deterministic", target: c"deterministic", falls: false }, OwnValue { name: c"max_episode_steps", target: c"max_episode_steps", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_APG_GET_PARAMETERS: ObjectMethod = ObjectMethod { name: "get_parameters", cell: &super::F_GET_PARAMETERS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_APG_SET_PARAMETERS: ObjectMethod = ObjectMethod { name: "set_parameters", cell: &super::F_SET_PARAMETERS, arrays: &[c"state", c"parameters"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state"], numbers: &[], replaces: &[], drops: &[] };
+        static M_APG_STATISTICS: ObjectMethod = ObjectMethod { name: "statistics", cell: &super::F_TRAINING_STATISTICS, arrays: &[c"state"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a APG<'_>> for ArrayRef<'a> {
+            fn from(object: &'a APG<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+    }
 
 }
 
@@ -130380,6 +132656,1060 @@ pub mod stats {
 
 }
 
+/// The public module `streaming`.
+pub mod streaming {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    static F_ADWIN: FunctionCell = FunctionCell::new(c"streaming.adwin");
+
+    static F_DDM: FunctionCell = FunctionCell::new(c"streaming.ddm");
+
+    static F_EDDM: FunctionCell = FunctionCell::new(c"streaming.eddm");
+
+    static F_PAGE_HINKLEY: FunctionCell = FunctionCell::new(c"streaming.page_hinkley");
+
+    static F_KSWIN: FunctionCell = FunctionCell::new(c"streaming.kswin");
+
+    static F_QUANTILE: FunctionCell = FunctionCell::new(c"streaming.quantile");
+
+    static F_ADWIN_UPDATE: FunctionCell = FunctionCell::new(c"streaming.adwin_update");
+
+    static F_DDM_UPDATE: FunctionCell = FunctionCell::new(c"streaming.ddm_update");
+
+    static F_EDDM_UPDATE: FunctionCell = FunctionCell::new(c"streaming.eddm_update");
+
+    static F_PAGE_HINKLEY_UPDATE: FunctionCell = FunctionCell::new(c"streaming.page_hinkley_update");
+
+    static F_KSWIN_UPDATE: FunctionCell = FunctionCell::new(c"streaming.kswin_update");
+
+    static F_QUANTILE_UPDATE: FunctionCell = FunctionCell::new(c"streaming.quantile_update");
+
+    static F_HOEFFDING_TREE_CLASSIFIER: FunctionCell = FunctionCell::new(c"streaming.hoeffding_tree_classifier");
+
+    static F_HOEFFDING_TREE_REGRESSOR: FunctionCell = FunctionCell::new(c"streaming.hoeffding_tree_regressor");
+
+    static F_HOEFFDING_ADAPTIVE_TREE_CLASSIFIER: FunctionCell = FunctionCell::new(c"streaming.hoeffding_adaptive_tree_classifier");
+
+    static F_HOEFFDING_ADAPTIVE_TREE_REGRESSOR: FunctionCell = FunctionCell::new(c"streaming.hoeffding_adaptive_tree_regressor");
+
+    static F_ARF_CLASSIFIER: FunctionCell = FunctionCell::new(c"streaming.arf_classifier");
+
+    static F_ARF_REGRESSOR: FunctionCell = FunctionCell::new(c"streaming.arf_regressor");
+
+    static F_OZA_BAGGING_CLASSIFIER: FunctionCell = FunctionCell::new(c"streaming.oza_bagging_classifier");
+
+    static F_OZA_BOOSTING_CLASSIFIER: FunctionCell = FunctionCell::new(c"streaming.oza_boosting_classifier");
+
+    static F_ALMA_CLASSIFIER: FunctionCell = FunctionCell::new(c"streaming.alma_classifier");
+
+    static F_LEARN_MANY: FunctionCell = FunctionCell::new(c"streaming.learn_many");
+
+    static F_TEST_THEN_LEARN: FunctionCell = FunctionCell::new(c"streaming.test_then_learn");
+
+    static F_TEST_THEN_LEARN_VALUES: FunctionCell = FunctionCell::new(c"streaming.test_then_learn_values");
+
+    static F_PREDICT_MANY: FunctionCell = FunctionCell::new(c"streaming.predict_many");
+
+    static F_PREDICT_PROBA_MANY: FunctionCell = FunctionCell::new(c"streaming.predict_proba_many");
+
+    static F_PREDICT_VALUES: FunctionCell = FunctionCell::new(c"streaming.predict_values");
+
+    /// The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+    ///
+    /// Its outputs: `grad_X` (data). Optional arguments through [`PredictProbaManyVjp`].
+    ///
+    /// - `model`: The model: a tree or an ensemble of this module, or the float64 array it holds.
+    /// - `X`: The rows, in their order, (n, n_features), or one row, (n_features,).
+    /// - `grad_y_proba`: The number's gradient in the probabilities, of their shape.
+    /// - `grad_X`: The gradient, of X's shape.
+    pub fn predict_proba_many_vjp<'a>(model: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, grad_y_proba: impl Into<ArrayRef<'a>>) -> PredictProbaManyVjp<'a> { call_of!(PredictProbaManyVjp, array(c"model", model.into()), array(c"X", x.into()), array(c"grad_y_proba", grad_y_proba.into())) }
+    call_builder! { predict_proba_many_vjp => PredictProbaManyVjp<'a>, F_PREDICT_PROBA_MANY_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PREDICT_PROBA_MANY_VJP: FunctionCell = FunctionCell::new(c"streaming.predict_proba_many_vjp");
+
+    /// The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+    ///
+    /// Its outputs: `grad_X` (data). Optional arguments through [`PredictValuesVjp`].
+    ///
+    /// - `model`: The model: a tree or an ensemble of this module, or the float64 array it holds.
+    /// - `X`: The rows, in their order, (n, n_features), or one row, (n_features,).
+    /// - `grad_y_pred`: The number's gradient in the answers, of their shape.
+    /// - `grad_X`: The gradient, of X's shape.
+    pub fn predict_values_vjp<'a>(model: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, grad_y_pred: impl Into<ArrayRef<'a>>) -> PredictValuesVjp<'a> { call_of!(PredictValuesVjp, array(c"model", model.into()), array(c"X", x.into()), array(c"grad_y_pred", grad_y_pred.into())) }
+    call_builder! { predict_values_vjp => PredictValuesVjp<'a>, F_PREDICT_VALUES_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PREDICT_VALUES_VJP: FunctionCell = FunctionCell::new(c"streaming.predict_values_vjp");
+
+    /// The gradient of a number in the values x that adwin_update was given, given its gradient in estimation, total or variance: the vector-Jacobian product. state is the record adwin_update answered. Which values the window still holds is a decision, held: a value it has dropped has the gradient 0. Returns grad_x, of x's shape.
+    ///
+    /// Its outputs: `grad_x` (data). Optional arguments through [`AdwinUpdateVjp`].
+    ///
+    /// - `state`: The detector: an object of this module, or the float64 array it holds.
+    /// - `x`: The values, in their order: one number, (n,), or (n, n_streams), a column a stream.
+    /// - `grad_estimation`: The number's gradient in the window's mean, one a stream; None is 0.
+    /// - `grad_total`: Its gradient in the sum, one a stream; None is 0.
+    /// - `grad_variance`: Its gradient in the sum of squares, one a stream; None is 0.
+    /// - `grad_x`: The gradient, of x's shape.
+    pub fn adwin_update_vjp<'a>(state: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> AdwinUpdateVjp<'a> { call_of!(AdwinUpdateVjp, array(c"state", state.into()), array(c"x", x.into())) }
+    call_builder! { adwin_update_vjp => AdwinUpdateVjp<'a>, F_ADWIN_UPDATE_VJP [call] [call_in Session function];
+        /// the array `grad_estimation` (F32).
+        grad_estimation: impl Into<ArrayRef<'a>> = array(c"grad_estimation", grad_estimation.into());
+        /// the array `grad_total` (F32).
+        grad_total: impl Into<ArrayRef<'a>> = array(c"grad_total", grad_total.into());
+        /// the array `grad_variance` (F32).
+        grad_variance: impl Into<ArrayRef<'a>> = array(c"grad_variance", grad_variance.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ADWIN_UPDATE_VJP: FunctionCell = FunctionCell::new(c"streaming.adwin_update_vjp");
+
+    /// The gradient of a number in the values x that quantile_update was given, given its gradient in value, the estimate after them: the vector-Jacobian product. state is the record quantile_update was given, before the values. Which markers a value moves, and by how many places, are decisions, held: a marker's height then moves with its neighbours' by its parabola. Returns grad_x, of x's shape.
+    ///
+    /// Its outputs: `grad_x` (data). Optional arguments through [`QuantileUpdateVjp`].
+    ///
+    /// - `state`: The detector: an object of this module, or the float64 array it holds.
+    /// - `x`: The values, in their order: one number, (n,), or (n, n_streams), a column a stream.
+    /// - `grad_value`: The number's gradient in the estimate, one a stream.
+    /// - `grad_x`: The gradient, of x's shape.
+    pub fn quantile_update_vjp<'a>(state: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, grad_value: impl Into<ArrayRef<'a>>) -> QuantileUpdateVjp<'a> { call_of!(QuantileUpdateVjp, array(c"state", state.into()), array(c"x", x.into()), array(c"grad_value", grad_value.into())) }
+    call_builder! { quantile_update_vjp => QuantileUpdateVjp<'a>, F_QUANTILE_UPDATE_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_QUANTILE_UPDATE_VJP: FunctionCell = FunctionCell::new(c"streaming.quantile_update_vjp");
+
+    /// The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.
+    ///
+    /// Its outputs: `grad_X` (data), `grad_y` (data), `grad_w` (data). Optional arguments through [`TestThenLearnValuesVjp`].
+    ///
+    /// - `model`: The model: a tree or an ensemble of this module, or the float64 array it holds.
+    /// - `X`: The rows, in their order, (n, n_features), or one row, (n_features,).
+    /// - `y`: The label of each row: a class, 0 to n_classes - 1, or a regressor's target. (n,), or one number.
+    /// - `grad_y_pred`: The number's gradient in the answers, one a row.
+    /// - `w`: The weight of each row, at least 0. None: 1.
+    /// - `grad_X`: The gradient in the rows, of X's shape: 0 where no leaf answered by its line.
+    /// - `grad_y`: The gradient in the targets.
+    /// - `grad_w`: The gradient in the weights, those of 1 that were not given included.
+    pub fn test_then_learn_values_vjp<'a>(model: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, grad_y_pred: impl Into<ArrayRef<'a>>) -> TestThenLearnValuesVjp<'a> { call_of!(TestThenLearnValuesVjp, array(c"model", model.into()), array(c"X", x.into()), array(c"y", y.into()), array(c"grad_y_pred", grad_y_pred.into())) }
+    call_builder! { test_then_learn_values_vjp => TestThenLearnValuesVjp<'a>, F_TEST_THEN_LEARN_VALUES_VJP [call] [call_in Session function];
+        /// the array `w` (F32).
+        w: impl Into<ArrayRef<'a>> = array(c"w", w.into());
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_TEST_THEN_LEARN_VALUES_VJP: FunctionCell = FunctionCell::new(c"streaming.test_then_learn_values_vjp");
+
+    static F_CLUSTREAM: FunctionCell = FunctionCell::new(c"streaming.clustream");
+
+    static F_DENSTREAM: FunctionCell = FunctionCell::new(c"streaming.denstream");
+
+    static F_CLUSTER_MANY: FunctionCell = FunctionCell::new(c"streaming.cluster_many");
+
+    static F_MICRO_CLUSTERS: FunctionCell = FunctionCell::new(c"streaming.micro_clusters");
+
+    static F_TREE_NODES: FunctionCell = FunctionCell::new(c"streaming.tree_nodes");
+
+    /// Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
+    ///
+    /// Its outputs: `bound` (data). Optional arguments through [`HoeffdingBound`].
+    ///
+    /// - `n`: How many numbers, above 0; any shape.
+    /// - `bound`: The bound, of n's shape.
+    pub fn hoeffding_bound<'a>(n: impl Into<ArrayRef<'a>>) -> HoeffdingBound<'a> { call_of!(HoeffdingBound, array(c"n", n.into())) }
+    call_builder! { hoeffding_bound => HoeffdingBound<'a>, F_HOEFFDING_BOUND [call] [call_in Session function];
+        /// The range of the numbers, their largest possible value less the least (default `1.0`).
+        range_val: f64 = value(c"range_val", Value::Float(range_val));
+        /// The chance, in one comparison, that the feature taken for the best is not (default `1e-07`).
+        delta: f64 = value(c"delta", Value::Float(delta));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_HOEFFDING_BOUND: FunctionCell = FunctionCell::new(c"streaming.hoeffding_bound");
+
+    /// The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
+    ///
+    /// Its outputs: `score` (data), `scores` (data). Optional arguments through [`ProgressiveValScore`].
+    ///
+    /// - `X`: The rows, in their order, (n, n_features).
+    /// - `y`: Their targets; not given for an unsupervised estimator, which its own score rates.
+    /// - `score`: The mean of scores, each counted by the rows of its batch.
+    /// - `scores`: The score of each batch behind the first, before it was learned.
+    pub fn progressive_val_score<'a>(estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>) -> ProgressiveValScore<'a> { call_of!(ProgressiveValScore, value(c"estimator", estimator.into()), array(c"X", x.into())) }
+    call_builder! { progressive_val_score => ProgressiveValScore<'a>, F_PROGRESSIVE_VAL_SCORE [call] [call_in Session function];
+        /// the array `y` (labels).
+        y: impl Into<ArrayRef<'a>> = array(c"y", y.into());
+        /// The metric: a scorer name, a make_scorer specification, or None for the estimator's own score (default `None`).
+        scoring: impl Into<Value> = value(c"scoring", scoring.into());
+        /// The rows of a batch, fewer than X has. 1 is the slow form, a call of partial_fit and a score a row (default `32`).
+        batch_size: i64 = value(c"batch_size", Value::Int(batch_size));
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PROGRESSIVE_VAL_SCORE: FunctionCell = FunctionCell::new(c"streaming.progressive_val_score");
+
+    /// The objects of this module that hold a fit, by the reference's names.
+    pub mod objects {
+        #[allow(unused_imports)]
+        use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+        use crate::runtime::{ArrayRef, Outputs};
+
+        pub(super) static ROW_ADWIN: ObjectRow = ObjectRow { name: "streaming.ADWIN", fit: Some(&super::F_ADWIN), fit_arrays: &[], fit_values: &[c"delta", c"clock", c"max_buckets", c"min_window_length", c"grace_period", c"n_streams", c"device"], keeps: &[c"state", c"drift_detected", c"n_detections", c"estimation", c"width", c"total", c"variance", c"changes"], numbers: &[], takes: &[c"delta", c"clock", c"max_buckets", c"min_window_length", c"grace_period", c"n_streams", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_DDM: ObjectRow = ObjectRow { name: "streaming.DDM", fit: Some(&super::F_DDM), fit_arrays: &[], fit_values: &[c"warm_start", c"warning_threshold", c"drift_threshold", c"n_streams", c"device"], keeps: &[c"state", c"drift_detected", c"warning_detected", c"n_detections", c"changes", c"warnings"], numbers: &[], takes: &[c"warm_start", c"warning_threshold", c"drift_threshold", c"n_streams", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_EDDM: ObjectRow = ObjectRow { name: "streaming.EDDM", fit: Some(&super::F_EDDM), fit_arrays: &[], fit_values: &[c"warm_start", c"alpha", c"beta", c"n_streams", c"device"], keeps: &[c"state", c"drift_detected", c"warning_detected", c"n_detections", c"changes", c"warnings"], numbers: &[], takes: &[c"warm_start", c"alpha", c"beta", c"n_streams", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_PAGEHINKLEY: ObjectRow = ObjectRow { name: "streaming.PageHinkley", fit: Some(&super::F_PAGE_HINKLEY), fit_arrays: &[], fit_values: &[c"min_instances", c"delta", c"threshold", c"alpha", c"mode", c"n_streams", c"device"], keeps: &[c"state", c"drift_detected", c"n_detections", c"changes"], numbers: &[], takes: &[c"min_instances", c"delta", c"threshold", c"alpha", c"mode", c"n_streams", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_KSWIN: ObjectRow = ObjectRow { name: "streaming.KSWIN", fit: Some(&super::F_KSWIN), fit_arrays: &[], fit_values: &[c"alpha", c"window_size", c"stat_size", c"seed", c"window", c"n_streams", c"device"], keeps: &[c"state", c"drift_detected", c"n_detections", c"changes"], numbers: &[], takes: &[c"alpha", c"window_size", c"stat_size", c"seed", c"window", c"n_streams", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_QUANTILE: ObjectRow = ObjectRow { name: "streaming.Quantile", fit: Some(&super::F_QUANTILE), fit_arrays: &[], fit_values: &[c"q", c"n_streams", c"device"], keeps: &[c"state", c"value"], numbers: &[], takes: &[c"q", c"n_streams", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_HOEFFDINGTREECLASSIFIER: ObjectRow = ObjectRow { name: "streaming.HoeffdingTreeClassifier", fit: Some(&super::F_HOEFFDING_TREE_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"n_classes", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"splitter", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_classes", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"splitter", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_HOEFFDINGTREEREGRESSOR: ObjectRow = ObjectRow { name: "streaming.HoeffdingTreeRegressor", fit: Some(&super::F_HOEFFDING_TREE_REGRESSOR), fit_arrays: &[], fit_values: &[c"n_features", c"grace_period", c"max_depth", c"delta", c"tau", c"leaf_prediction", c"leaf_model", c"model_selector_decay", c"nominal_attributes", c"splitter", c"min_samples_split", c"binary_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"radius", c"leaf_learning_rate", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"grace_period", c"max_depth", c"delta", c"tau", c"leaf_prediction", c"leaf_model", c"model_selector_decay", c"nominal_attributes", c"splitter", c"min_samples_split", c"binary_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"radius", c"leaf_learning_rate", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_HOEFFDINGADAPTIVETREEREGRESSOR: ObjectRow = ObjectRow { name: "streaming.HoeffdingAdaptiveTreeRegressor", fit: Some(&super::F_HOEFFDING_ADAPTIVE_TREE_REGRESSOR), fit_arrays: &[], fit_values: &[c"n_features", c"grace_period", c"max_depth", c"delta", c"tau", c"leaf_prediction", c"leaf_model", c"model_selector_decay", c"nominal_attributes", c"splitter", c"min_samples_split", c"bootstrap_sampling", c"drift_window_threshold", c"drift_detector", c"switch_significance", c"binary_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"max_alternates", c"radius", c"leaf_learning_rate", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"grace_period", c"max_depth", c"delta", c"tau", c"leaf_prediction", c"leaf_model", c"model_selector_decay", c"nominal_attributes", c"splitter", c"min_samples_split", c"bootstrap_sampling", c"drift_window_threshold", c"drift_detector", c"switch_significance", c"binary_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"max_alternates", c"radius", c"leaf_learning_rate", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_ARFREGRESSOR: ObjectRow = ObjectRow { name: "streaming.ARFRegressor", fit: Some(&super::F_ARF_REGRESSOR), fit_arrays: &[], fit_values: &[c"n_features", c"n_models", c"max_features", c"aggregation_method", c"lambda_value", c"metric", c"disable_weighted_vote", c"drift_detector", c"warning_detector", c"grace_period", c"max_depth", c"delta", c"tau", c"leaf_prediction", c"leaf_model", c"model_selector_decay", c"nominal_attributes", c"splitter", c"min_samples_split", c"binary_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"drift_delta", c"warning_delta", c"radius", c"leaf_learning_rate", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_models", c"max_features", c"aggregation_method", c"lambda_value", c"metric", c"disable_weighted_vote", c"drift_detector", c"warning_detector", c"grace_period", c"max_depth", c"delta", c"tau", c"leaf_prediction", c"leaf_model", c"model_selector_decay", c"nominal_attributes", c"splitter", c"min_samples_split", c"binary_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"drift_delta", c"warning_delta", c"radius", c"leaf_learning_rate", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_CLUSTREAM: ObjectRow = ObjectRow { name: "streaming.CluStream", fit: Some(&super::F_CLUSTREAM), fit_arrays: &[], fit_values: &[c"n_features", c"n_macro_clusters", c"max_micro_clusters", c"micro_cluster_r_factor", c"time_window", c"time_gap", c"seed", c"device"], keeps: &[c"model", c"labels"], numbers: &[], takes: &[c"n_features", c"n_macro_clusters", c"max_micro_clusters", c"micro_cluster_r_factor", c"time_window", c"time_gap", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_DENSTREAM: ObjectRow = ObjectRow { name: "streaming.DenStream", fit: Some(&super::F_DENSTREAM), fit_arrays: &[], fit_values: &[c"n_features", c"decaying_factor", c"beta", c"mu", c"epsilon", c"n_samples_init", c"stream_speed", c"max_micro_clusters", c"device"], keeps: &[c"model", c"labels"], numbers: &[], takes: &[c"n_features", c"decaying_factor", c"beta", c"mu", c"epsilon", c"n_samples_init", c"stream_speed", c"max_micro_clusters", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_HOEFFDINGADAPTIVETREECLASSIFIER: ObjectRow = ObjectRow { name: "streaming.HoeffdingAdaptiveTreeClassifier", fit: Some(&super::F_HOEFFDING_ADAPTIVE_TREE_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"n_classes", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"splitter", c"bootstrap_sampling", c"drift_window_threshold", c"drift_detector", c"switch_significance", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"max_alternates", c"n_splits", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_classes", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"splitter", c"bootstrap_sampling", c"drift_window_threshold", c"drift_detector", c"switch_significance", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"max_alternates", c"n_splits", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_ARFCLASSIFIER: ObjectRow = ObjectRow { name: "streaming.ARFClassifier", fit: Some(&super::F_ARF_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"n_classes", c"n_models", c"max_features", c"lambda_value", c"metric", c"disable_weighted_vote", c"drift_detector", c"warning_detector", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"splitter", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"drift_delta", c"warning_delta", c"n_splits", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_classes", c"n_models", c"max_features", c"lambda_value", c"metric", c"disable_weighted_vote", c"drift_detector", c"warning_detector", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"splitter", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"memory_estimate_period", c"stop_mem_management", c"remove_poor_attrs", c"merit_preprune", c"seed", c"drift_delta", c"warning_delta", c"n_splits", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_OZABAGGINGCLASSIFIER: ObjectRow = ObjectRow { name: "streaming.OzaBaggingClassifier", fit: Some(&super::F_OZA_BAGGING_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"n_classes", c"n_models", c"seed", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_classes", c"n_models", c"seed", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_OZABOOSTINGCLASSIFIER: ObjectRow = ObjectRow { name: "streaming.OzaBoostingClassifier", fit: Some(&super::F_OZA_BOOSTING_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"n_classes", c"n_models", c"seed", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_classes", c"n_models", c"seed", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_ALMACLASSIFIER: ObjectRow = ObjectRow { name: "streaming.ALMAClassifier", fit: Some(&super::F_ALMA_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"p", c"alpha", c"B", c"C", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"p", c"alpha", c"B", c"C", c"device"], holds: &[c"device"], defaults: &[] };
+
+        /// An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.
+        ///
+        /// Its core name is `streaming.ADWIN`.
+        #[derive(Clone, Debug)]
+        pub struct ADWIN<'a>(HeldFit<'a>);
+        held_object!(ADWIN);
+        impl<'a> ADWIN<'a> {
+            /// Its construction: the arrays here, `delta`, `clock`, `max_buckets`, `min_window_length`, `grace_period`, `n_streams`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, ADWIN<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_ADWIN);
+                builder
+            }
+
+            /// The window after the values x, in their order, what detector.update(x) keeps. A batch of n values leaves the same numbers, to the last bit, as n calls of one value. Each value may cut the window the next one meets, so the values of one stream are folded one after another by one thread of the device; give many streams as columns and they run side by side. Returns state, drift_detected, n_detections, estimation, width, total, variance and changes, 1 at each value that was a change. With what the object holds; it answers another [`ADWIN`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn update(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ADWIN<'a>> {
+                MethodCall::new(&M_ADWIN_UPDATE, &self.0).lend(c"x", x.into())
+            }
+        }
+        static M_ADWIN_UPDATE: ObjectMethod = ObjectMethod { name: "update", cell: &super::F_ADWIN_UPDATE, arrays: &[c"state", c"x"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state", c"drift_detected", c"n_detections", c"estimation", c"width", c"total", c"variance", c"changes"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a ADWIN<'_>> for ArrayRef<'a> {
+            fn from(object: &'a ADWIN<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+        ///
+        /// Its core name is `streaming.DDM`.
+        #[derive(Clone, Debug)]
+        pub struct DDM<'a>(HeldFit<'a>);
+        held_object!(DDM);
+        impl<'a> DDM<'a> {
+            /// Its construction: the arrays here, `warm_start`, `warning_threshold`, `drift_threshold`, `n_streams`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, DDM<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_DDM);
+                builder
+            }
+
+            /// The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing. Each value is compared with what the ones before it left, so one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings. With what the object holds; it answers another [`DDM`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn update(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DDM<'a>> {
+                MethodCall::new(&M_DDM_UPDATE, &self.0).lend(c"x", x.into())
+            }
+        }
+        static M_DDM_UPDATE: ObjectMethod = ObjectMethod { name: "update", cell: &super::F_DDM_UPDATE, arrays: &[c"state", c"x"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state", c"drift_detected", c"warning_detected", c"n_detections", c"changes", c"warnings"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a DDM<'_>> for ArrayRef<'a> {
+            fn from(object: &'a DDM<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+        ///
+        /// Its core name is `streaming.EDDM`.
+        #[derive(Clone, Debug)]
+        pub struct EDDM<'a>(HeldFit<'a>);
+        held_object!(EDDM);
+        impl<'a> EDDM<'a> {
+            /// Its construction: the arrays here, `warm_start`, `alpha`, `beta`, `n_streams`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, EDDM<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_EDDM);
+                builder
+            }
+
+            /// The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. A warning stands until the next error. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings. With what the object holds; it answers another [`EDDM`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn update(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, EDDM<'a>> {
+                MethodCall::new(&M_EDDM_UPDATE, &self.0).lend(c"x", x.into())
+            }
+        }
+        static M_EDDM_UPDATE: ObjectMethod = ObjectMethod { name: "update", cell: &super::F_EDDM_UPDATE, arrays: &[c"state", c"x"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state", c"drift_detected", c"warning_detected", c"n_detections", c"changes", c"warnings"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a EDDM<'_>> for ArrayRef<'a> {
+            fn from(object: &'a EDDM<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
+        ///
+        /// Its core name is `streaming.PageHinkley`.
+        #[derive(Clone, Debug)]
+        pub struct PageHinkley<'a>(HeldFit<'a>);
+        held_object!(PageHinkley);
+        impl<'a> PageHinkley<'a> {
+            /// Its construction: the arrays here, `min_instances`, `delta`, `threshold`, `alpha`, `mode`, `n_streams`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, PageHinkley<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_PAGEHINKLEY);
+                builder
+            }
+
+            /// The test after the values x, in their order, what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, n_detections and changes. With what the object holds; it answers another [`PageHinkley`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn update(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, PageHinkley<'a>> {
+                MethodCall::new(&M_PAGEHINKLEY_UPDATE, &self.0).lend(c"x", x.into())
+            }
+        }
+        static M_PAGEHINKLEY_UPDATE: ObjectMethod = ObjectMethod { name: "update", cell: &super::F_PAGE_HINKLEY_UPDATE, arrays: &[c"state", c"x"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state", c"drift_detected", c"n_detections", c"changes"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a PageHinkley<'_>> for ArrayRef<'a> {
+            fn from(object: &'a PageHinkley<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
+        ///
+        /// Its core name is `streaming.KSWIN`.
+        #[derive(Clone, Debug)]
+        pub struct KSWIN<'a>(HeldFit<'a>);
+        held_object!(KSWIN);
+        impl<'a> KSWIN<'a> {
+            /// Its construction: the arrays here, `alpha`, `window_size`, `stat_size`, `seed`, `window`, `n_streams`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, KSWIN<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_KSWIN);
+                builder
+            }
+
+            /// The window after the values x, in their order, what detector.update(x) keeps. The older sample of each test is drawn by the seed, the stream's number and the value's place in it, so how the values are cut into batches changes nothing. One stream is folded by one thread of the device and streams given as columns run side by side. Returns state, drift_detected, n_detections and changes. With what the object holds; it answers another [`KSWIN`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn update(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, KSWIN<'a>> {
+                MethodCall::new(&M_KSWIN_UPDATE, &self.0).lend(c"x", x.into())
+            }
+        }
+        static M_KSWIN_UPDATE: ObjectMethod = ObjectMethod { name: "update", cell: &super::F_KSWIN_UPDATE, arrays: &[c"state", c"x"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state", c"drift_detected", c"n_detections", c"changes"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a KSWIN<'_>> for ArrayRef<'a> {
+            fn from(object: &'a KSWIN<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies).
+        ///
+        /// Its core name is `streaming.Quantile`.
+        #[derive(Clone, Debug)]
+        pub struct Quantile<'a>(HeldFit<'a>);
+        held_object!(Quantile);
+        impl<'a> Quantile<'a> {
+            /// Its construction: the arrays here, `q`, `n_streams`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, Quantile<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_QUANTILE);
+                builder
+            }
+
+            /// The running quantile after the values x, in their order, what quantile.update(x) keeps. Each value moves the five markers the next one meets, so one stream is folded by one thread of the device and streams given as columns run side by side. In a recording mojolearn.ops Session value carries a gradient in x. Returns state and value. With what the object holds; it answers another [`Quantile`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn update(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Quantile<'a>> {
+                MethodCall::new(&M_QUANTILE_UPDATE, &self.0).lend(c"x", x.into())
+            }
+        }
+        static M_QUANTILE_UPDATE: ObjectMethod = ObjectMethod { name: "update", cell: &super::F_QUANTILE_UPDATE, arrays: &[c"state", c"x"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"state", c"value"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a Quantile<'_>> for ArrayRef<'a> {
+            fn from(object: &'a Quantile<'_>) -> Self {
+                object.0.given(c"state")
+            }
+        }
+
+        /// A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).
+        ///
+        /// Its core name is `streaming.HoeffdingTreeClassifier`.
+        #[derive(Clone, Debug)]
+        pub struct HoeffdingTreeClassifier<'a>(HeldFit<'a>);
+        held_object!(HoeffdingTreeClassifier);
+        impl<'a> HoeffdingTreeClassifier<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_classes`, `grace_period`, `max_depth`, `split_criterion`, `delta`, `tau`, `leaf_prediction`, `nb_threshold`, `nominal_attributes`, `splitter`, `binary_split`, `min_branch_fraction`, `max_share_to_split`, `max_size`, `memory_estimate_period`, `stop_mem_management`, `remove_poor_attrs`, `merit_preprune`, `n_splits`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, HoeffdingTreeClassifier<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_HOEFFDINGTREECLASSIFIER);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingTreeClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingTreeClassifier<'a>> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingTreeClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingTreeClassifier<'a>> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_PREDICT_PROBA_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_PREDICT_PROBA_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds; it answers another [`HoeffdingTreeClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingTreeClassifier<'a>> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREECLASSIFIER_NODES, &self.0)
+            }
+        }
+        static M_HOEFFDINGTREECLASSIFIER_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_PREDICT_PROBA_MANY: ObjectMethod = ObjectMethod { name: "predict_proba_many", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_PREDICT_PROBA_ONE: ObjectMethod = ObjectMethod { name: "predict_proba_one", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREECLASSIFIER_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a HoeffdingTreeClassifier<'_>> for ArrayRef<'a> {
+            fn from(object: &'a HoeffdingTreeClassifier<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree.
+        ///
+        /// Its core name is `streaming.HoeffdingTreeRegressor`.
+        #[derive(Clone, Debug)]
+        pub struct HoeffdingTreeRegressor<'a>(HeldFit<'a>);
+        held_object!(HoeffdingTreeRegressor);
+        impl<'a> HoeffdingTreeRegressor<'a> {
+            /// Its construction: the arrays here, `n_features`, `grace_period`, `max_depth`, `delta`, `tau`, `leaf_prediction`, `leaf_model`, `model_selector_decay`, `nominal_attributes`, `splitter`, `min_samples_split`, `binary_split`, `max_size`, `memory_estimate_period`, `stop_mem_management`, `remove_poor_attrs`, `merit_preprune`, `radius`, `leaf_learning_rate`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, HoeffdingTreeRegressor<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_HOEFFDINGTREEREGRESSOR);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingTreeRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingTreeRegressor<'a>> {
+                MethodCall::new(&M_HOEFFDINGTREEREGRESSOR_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingTreeRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingTreeRegressor<'a>> {
+                MethodCall::new(&M_HOEFFDINGTREEREGRESSOR_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREEREGRESSOR_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREEREGRESSOR_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32. With what the object holds; it answers another [`HoeffdingTreeRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingTreeRegressor<'a>> {
+                MethodCall::new(&M_HOEFFDINGTREEREGRESSOR_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGTREEREGRESSOR_NODES, &self.0)
+            }
+        }
+        static M_HOEFFDINGTREEREGRESSOR_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREEREGRESSOR_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREEREGRESSOR_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_VALUES, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREEREGRESSOR_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_VALUES, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREEREGRESSOR_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN_VALUES, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGTREEREGRESSOR_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a HoeffdingTreeRegressor<'_>> for ArrayRef<'a> {
+            fn from(object: &'a HoeffdingTreeRegressor<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.
+        ///
+        /// Its core name is `streaming.HoeffdingAdaptiveTreeRegressor`.
+        #[derive(Clone, Debug)]
+        pub struct HoeffdingAdaptiveTreeRegressor<'a>(HeldFit<'a>);
+        held_object!(HoeffdingAdaptiveTreeRegressor);
+        impl<'a> HoeffdingAdaptiveTreeRegressor<'a> {
+            /// Its construction: the arrays here, `n_features`, `grace_period`, `max_depth`, `delta`, `tau`, `leaf_prediction`, `leaf_model`, `model_selector_decay`, `nominal_attributes`, `splitter`, `min_samples_split`, `bootstrap_sampling`, `drift_window_threshold`, `drift_detector`, `switch_significance`, `binary_split`, `max_size`, `memory_estimate_period`, `stop_mem_management`, `remove_poor_attrs`, `merit_preprune`, `seed`, `max_alternates`, `radius`, `leaf_learning_rate`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, HoeffdingAdaptiveTreeRegressor<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_HOEFFDINGADAPTIVETREEREGRESSOR);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingAdaptiveTreeRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingAdaptiveTreeRegressor<'a>> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREEREGRESSOR_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingAdaptiveTreeRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingAdaptiveTreeRegressor<'a>> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREEREGRESSOR_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREEREGRESSOR_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREEREGRESSOR_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32. With what the object holds; it answers another [`HoeffdingAdaptiveTreeRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingAdaptiveTreeRegressor<'a>> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREEREGRESSOR_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREEREGRESSOR_NODES, &self.0)
+            }
+        }
+        static M_HOEFFDINGADAPTIVETREEREGRESSOR_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREEREGRESSOR_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREEREGRESSOR_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_VALUES, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREEREGRESSOR_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_VALUES, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREEREGRESSOR_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN_VALUES, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREEREGRESSOR_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a HoeffdingAdaptiveTreeRegressor<'_>> for ArrayRef<'a> {
+            fn from(object: &'a HoeffdingAdaptiveTreeRegressor<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
+        ///
+        /// Its core name is `streaming.ARFRegressor`.
+        #[derive(Clone, Debug)]
+        pub struct ARFRegressor<'a>(HeldFit<'a>);
+        held_object!(ARFRegressor);
+        impl<'a> ARFRegressor<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_models`, `max_features`, `aggregation_method`, `lambda_value`, `metric`, `disable_weighted_vote`, `drift_detector`, `warning_detector`, `grace_period`, `max_depth`, `delta`, `tau`, `leaf_prediction`, `leaf_model`, `model_selector_decay`, `nominal_attributes`, `splitter`, `min_samples_split`, `binary_split`, `max_size`, `memory_estimate_period`, `stop_mem_management`, `remove_poor_attrs`, `merit_preprune`, `seed`, `drift_delta`, `warning_delta`, `radius`, `leaf_learning_rate`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, ARFRegressor<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_ARFREGRESSOR);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`ARFRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, ARFRegressor<'a>> {
+                MethodCall::new(&M_ARFREGRESSOR_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`ARFRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, ARFRegressor<'a>> {
+                MethodCall::new(&M_ARFREGRESSOR_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFREGRESSOR_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFREGRESSOR_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32. With what the object holds; it answers another [`ARFRegressor`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, ARFRegressor<'a>> {
+                MethodCall::new(&M_ARFREGRESSOR_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFREGRESSOR_NODES, &self.0)
+            }
+        }
+        static M_ARFREGRESSOR_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFREGRESSOR_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFREGRESSOR_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_VALUES, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFREGRESSOR_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_VALUES, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFREGRESSOR_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN_VALUES, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFREGRESSOR_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a ARFRegressor<'_>> for ArrayRef<'a> {
+            fn from(object: &'a ARFRegressor<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).
+        ///
+        /// Its core name is `streaming.CluStream`.
+        #[derive(Clone, Debug)]
+        pub struct CluStream<'a>(HeldFit<'a>);
+        held_object!(CluStream);
+        impl<'a> CluStream<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_macro_clusters`, `max_micro_clusters`, `micro_cluster_r_factor`, `time_window`, `time_gap`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, CluStream<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_CLUSTREAM);
+                builder
+            }
+
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`CluStream`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, CluStream<'a>> {
+                MethodCall::new(&M_CLUSTREAM_LEARN_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`CluStream`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, CluStream<'a>> {
+                MethodCall::new(&M_CLUSTREAM_LEARN_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CLUSTREAM_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CLUSTREAM_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds: run it with `.call()`.
+            pub fn micro_clusters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CLUSTREAM_MICRO_CLUSTERS, &self.0)
+            }
+        }
+        static M_CLUSTREAM_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_CLUSTER_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"labels"], numbers: &[], replaces: &[], drops: &[] };
+        static M_CLUSTREAM_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_CLUSTER_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"labels"], numbers: &[], replaces: &[], drops: &[] };
+        static M_CLUSTREAM_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CLUSTREAM_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_CLUSTREAM_MICRO_CLUSTERS: ObjectMethod = ObjectMethod { name: "micro_clusters", cell: &super::F_MICRO_CLUSTERS, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a CluStream<'_>> for ArrayRef<'a> {
+            fn from(object: &'a CluStream<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
+        ///
+        /// Its core name is `streaming.DenStream`.
+        #[derive(Clone, Debug)]
+        pub struct DenStream<'a>(HeldFit<'a>);
+        held_object!(DenStream);
+        impl<'a> DenStream<'a> {
+            /// Its construction: the arrays here, `n_features`, `decaying_factor`, `beta`, `mu`, `epsilon`, `n_samples_init`, `stream_speed`, `max_micro_clusters`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, DenStream<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_DENSTREAM);
+                builder
+            }
+
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`DenStream`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DenStream<'a>> {
+                MethodCall::new(&M_DENSTREAM_LEARN_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`DenStream`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DenStream<'a>> {
+                MethodCall::new(&M_DENSTREAM_LEARN_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DENSTREAM_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DENSTREAM_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds: run it with `.call()`.
+            pub fn micro_clusters(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DENSTREAM_MICRO_CLUSTERS, &self.0)
+            }
+        }
+        static M_DENSTREAM_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_CLUSTER_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"labels"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DENSTREAM_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_CLUSTER_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"labels"], numbers: &[], replaces: &[], drops: &[] };
+        static M_DENSTREAM_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DENSTREAM_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_DENSTREAM_MICRO_CLUSTERS: ObjectMethod = ObjectMethod { name: "micro_clusters", cell: &super::F_MICRO_CLUSTERS, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a DenStream<'_>> for ArrayRef<'a> {
+            fn from(object: &'a DenStream<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.
+        ///
+        /// Its core name is `streaming.HoeffdingAdaptiveTreeClassifier`.
+        #[derive(Clone, Debug)]
+        pub struct HoeffdingAdaptiveTreeClassifier<'a>(HeldFit<'a>);
+        held_object!(HoeffdingAdaptiveTreeClassifier);
+        impl<'a> HoeffdingAdaptiveTreeClassifier<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_classes`, `grace_period`, `max_depth`, `split_criterion`, `delta`, `tau`, `leaf_prediction`, `nb_threshold`, `nominal_attributes`, `splitter`, `bootstrap_sampling`, `drift_window_threshold`, `drift_detector`, `switch_significance`, `binary_split`, `min_branch_fraction`, `max_share_to_split`, `max_size`, `memory_estimate_period`, `stop_mem_management`, `remove_poor_attrs`, `merit_preprune`, `seed`, `max_alternates`, `n_splits`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, HoeffdingAdaptiveTreeClassifier<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_HOEFFDINGADAPTIVETREECLASSIFIER);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingAdaptiveTreeClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingAdaptiveTreeClassifier<'a>> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`HoeffdingAdaptiveTreeClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingAdaptiveTreeClassifier<'a>> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_PROBA_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_PROBA_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds; it answers another [`HoeffdingAdaptiveTreeClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, HoeffdingAdaptiveTreeClassifier<'a>> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_HOEFFDINGADAPTIVETREECLASSIFIER_NODES, &self.0)
+            }
+        }
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_PROBA_MANY: ObjectMethod = ObjectMethod { name: "predict_proba_many", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_PREDICT_PROBA_ONE: ObjectMethod = ObjectMethod { name: "predict_proba_one", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_HOEFFDINGADAPTIVETREECLASSIFIER_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a HoeffdingAdaptiveTreeClassifier<'_>> for ArrayRef<'a> {
+            fn from(object: &'a HoeffdingAdaptiveTreeClassifier<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
+        ///
+        /// Its core name is `streaming.ARFClassifier`.
+        #[derive(Clone, Debug)]
+        pub struct ARFClassifier<'a>(HeldFit<'a>);
+        held_object!(ARFClassifier);
+        impl<'a> ARFClassifier<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_classes`, `n_models`, `max_features`, `lambda_value`, `metric`, `disable_weighted_vote`, `drift_detector`, `warning_detector`, `grace_period`, `max_depth`, `split_criterion`, `delta`, `tau`, `leaf_prediction`, `nb_threshold`, `nominal_attributes`, `splitter`, `binary_split`, `min_branch_fraction`, `max_share_to_split`, `max_size`, `memory_estimate_period`, `stop_mem_management`, `remove_poor_attrs`, `merit_preprune`, `seed`, `drift_delta`, `warning_delta`, `n_splits`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, ARFClassifier<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_ARFCLASSIFIER);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`ARFClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, ARFClassifier<'a>> {
+                MethodCall::new(&M_ARFCLASSIFIER_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`ARFClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, ARFClassifier<'a>> {
+                MethodCall::new(&M_ARFCLASSIFIER_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFCLASSIFIER_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFCLASSIFIER_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFCLASSIFIER_PREDICT_PROBA_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFCLASSIFIER_PREDICT_PROBA_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds; it answers another [`ARFClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, ARFClassifier<'a>> {
+                MethodCall::new(&M_ARFCLASSIFIER_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ARFCLASSIFIER_NODES, &self.0)
+            }
+        }
+        static M_ARFCLASSIFIER_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_PREDICT_PROBA_MANY: ObjectMethod = ObjectMethod { name: "predict_proba_many", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_PREDICT_PROBA_ONE: ObjectMethod = ObjectMethod { name: "predict_proba_one", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ARFCLASSIFIER_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a ARFClassifier<'_>> for ArrayRef<'a> {
+            fn from(object: &'a ARFClassifier<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there.
+        ///
+        /// Its core name is `streaming.OzaBaggingClassifier`.
+        #[derive(Clone, Debug)]
+        pub struct OzaBaggingClassifier<'a>(HeldFit<'a>);
+        held_object!(OzaBaggingClassifier);
+        impl<'a> OzaBaggingClassifier<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_classes`, `n_models`, `seed`, `grace_period`, `max_depth`, `split_criterion`, `delta`, `tau`, `leaf_prediction`, `nb_threshold`, `nominal_attributes`, `binary_split`, `min_branch_fraction`, `max_share_to_split`, `max_size`, `remove_poor_attrs`, `merit_preprune`, `n_splits`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, OzaBaggingClassifier<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_OZABAGGINGCLASSIFIER);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`OzaBaggingClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, OzaBaggingClassifier<'a>> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`OzaBaggingClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, OzaBaggingClassifier<'a>> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_PREDICT_PROBA_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_PREDICT_PROBA_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds; it answers another [`OzaBaggingClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, OzaBaggingClassifier<'a>> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABAGGINGCLASSIFIER_NODES, &self.0)
+            }
+        }
+        static M_OZABAGGINGCLASSIFIER_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_PREDICT_PROBA_MANY: ObjectMethod = ObjectMethod { name: "predict_proba_many", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_PREDICT_PROBA_ONE: ObjectMethod = ObjectMethod { name: "predict_proba_one", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABAGGINGCLASSIFIER_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a OzaBaggingClassifier<'_>> for ArrayRef<'a> {
+            fn from(object: &'a OzaBaggingClassifier<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there.
+        ///
+        /// Its core name is `streaming.OzaBoostingClassifier`.
+        #[derive(Clone, Debug)]
+        pub struct OzaBoostingClassifier<'a>(HeldFit<'a>);
+        held_object!(OzaBoostingClassifier);
+        impl<'a> OzaBoostingClassifier<'a> {
+            /// Its construction: the arrays here, `n_features`, `n_classes`, `n_models`, `seed`, `grace_period`, `max_depth`, `split_criterion`, `delta`, `tau`, `leaf_prediction`, `nb_threshold`, `nominal_attributes`, `binary_split`, `min_branch_fraction`, `max_share_to_split`, `max_size`, `remove_poor_attrs`, `merit_preprune`, `n_splits`, `max_categories`, `max_leaves`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, OzaBoostingClassifier<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_OZABOOSTINGCLASSIFIER);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`OzaBoostingClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, OzaBoostingClassifier<'a>> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`OzaBoostingClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, OzaBoostingClassifier<'a>> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_PREDICT_PROBA_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_PREDICT_PROBA_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds; it answers another [`OzaBoostingClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> MethodCall<'a, OzaBoostingClassifier<'a>> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into()).lend_given(c"w", w)
+            }
+
+            /// What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted. With what the object holds: run it with `.call()`.
+            pub fn nodes(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_OZABOOSTINGCLASSIFIER_NODES, &self.0)
+            }
+        }
+        static M_OZABOOSTINGCLASSIFIER_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_PREDICT_PROBA_MANY: ObjectMethod = ObjectMethod { name: "predict_proba_many", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_PREDICT_PROBA_ONE: ObjectMethod = ObjectMethod { name: "predict_proba_one", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN, arrays: &[c"model", c"X", c"y", c"w"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+        static M_OZABOOSTINGCLASSIFIER_NODES: ObjectMethod = ObjectMethod { name: "nodes", cell: &super::F_TREE_NODES, arrays: &[c"model"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a OzaBoostingClassifier<'_>> for ArrayRef<'a> {
+            fn from(object: &'a OzaBoostingClassifier<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+        /// A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array.
+        ///
+        /// Its core name is `streaming.ALMAClassifier`.
+        #[derive(Clone, Debug)]
+        pub struct ALMAClassifier<'a>(HeldFit<'a>);
+        held_object!(ALMAClassifier);
+        impl<'a> ALMAClassifier<'a> {
+            /// Its construction: the arrays here, `n_features`, `p`, `alpha`, `B`, `C`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder() -> ObjectBuilder<'a, ALMAClassifier<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_ALMACLASSIFIER);
+                builder
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`ALMAClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ALMAClassifier<'a>> {
+                MethodCall::new(&M_ALMACLASSIFIER_LEARN_MANY, &self.0).lend(c"X", x.into()).lend(c"y", y.into())
+            }
+
+            /// The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model. With what the object holds; it answers another [`ALMAClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ALMAClassifier<'a>> {
+                MethodCall::new(&M_ALMACLASSIFIER_LEARN_ONE, &self.0).lend(c"X", x.into()).lend(c"y", y.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ALMACLASSIFIER_PREDICT_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ALMACLASSIFIER_PREDICT_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ALMACLASSIFIER_PREDICT_PROBA_MANY, &self.0).lend(c"X", x.into())
+            }
+
+            /// The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row. With what the object holds: run it with `.call()`.
+            pub fn predict_proba_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ALMACLASSIFIER_PREDICT_PROBA_ONE, &self.0).lend(c"X", x.into())
+            }
+
+            /// learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,). With what the object holds; it answers another [`ALMAClassifier`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn test_then_learn(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ALMAClassifier<'a>> {
+                MethodCall::new(&M_ALMACLASSIFIER_TEST_THEN_LEARN, &self.0).lend(c"X", x.into()).lend(c"y", y.into())
+            }
+        }
+        static M_ALMACLASSIFIER_LEARN_MANY: ObjectMethod = ObjectMethod { name: "learn_many", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ALMACLASSIFIER_LEARN_ONE: ObjectMethod = ObjectMethod { name: "learn_one", cell: &super::F_LEARN_MANY, arrays: &[c"model", c"X", c"y"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model"], numbers: &[], replaces: &[], drops: &[] };
+        static M_ALMACLASSIFIER_PREDICT_MANY: ObjectMethod = ObjectMethod { name: "predict_many", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ALMACLASSIFIER_PREDICT_ONE: ObjectMethod = ObjectMethod { name: "predict_one", cell: &super::F_PREDICT_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ALMACLASSIFIER_PREDICT_PROBA_MANY: ObjectMethod = ObjectMethod { name: "predict_proba_many", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ALMACLASSIFIER_PREDICT_PROBA_ONE: ObjectMethod = ObjectMethod { name: "predict_proba_one", cell: &super::F_PREDICT_PROBA_MANY, arrays: &[c"model", c"X"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_ALMACLASSIFIER_TEST_THEN_LEARN: ObjectMethod = ObjectMethod { name: "test_then_learn", cell: &super::F_TEST_THEN_LEARN, arrays: &[c"model", c"X", c"y"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"model", c"y_pred"], numbers: &[], replaces: &[], drops: &[] };
+
+        impl<'a> From<&'a ALMAClassifier<'_>> for ArrayRef<'a> {
+            fn from(object: &'a ALMAClassifier<'_>) -> Self {
+                object.0.given(c"model")
+            }
+        }
+
+    }
+
+}
+
 /// The public module `svm`.
 pub mod svm {
     #[allow(unused_imports)]
@@ -131293,17 +134623,23 @@ pub mod tsml {
     }
     static F_LB_KEOGH_VJP: FunctionCell = FunctionCell::new(c"tsml.lb_keogh_vjp");
 
-    /// Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
+    /// Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. A band leaves the sum the alignments within it; where it leaves none the distance is infinite. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
     ///
     /// Its outputs: `distance` (data). Optional arguments through [`SoftDtw`].
     ///
-    /// - `ts1`: The first series, (times,), or (times, d) of d coordinates.
-    /// - `ts2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `s1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `s2`: The second series, (times,), or (times, d); its length may be another one.
     /// - `distance`: The distance.
-    pub fn soft_dtw<'a>(ts1: impl Into<ArrayRef<'a>>, ts2: impl Into<ArrayRef<'a>>) -> SoftDtw<'a> { call_of!(SoftDtw, array(c"ts1", ts1.into()), array(c"ts2", ts2.into())) }
+    pub fn soft_dtw<'a>(s1: impl Into<ArrayRef<'a>>, s2: impl Into<ArrayRef<'a>>) -> SoftDtw<'a> { call_of!(SoftDtw, array(c"s1", s1.into()), array(c"s2", s2.into())) }
     call_builder! { soft_dtw => SoftDtw<'a>, F_SOFT_DTW [call] [call_in Session function];
         /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
         gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131313,14 +134649,20 @@ pub mod tsml {
     ///
     /// Its outputs: `alignment` (data), `similarity` (data). Optional arguments through [`SoftDtwAlignment`].
     ///
-    /// - `ts1`: The first series, (times,), or (times, d) of d coordinates.
-    /// - `ts2`: The second series, (times,), or (times, d); its length may be another one.
+    /// - `s1`: The first series, (times,), or (times, d) of d coordinates.
+    /// - `s2`: The second series, (times,), or (times, d); its length may be another one.
     /// - `alignment`: The expected alignment, 0 at padding.
     /// - `similarity`: The distance, soft_dtw's.
-    pub fn soft_dtw_alignment<'a>(ts1: impl Into<ArrayRef<'a>>, ts2: impl Into<ArrayRef<'a>>) -> SoftDtwAlignment<'a> { call_of!(SoftDtwAlignment, array(c"ts1", ts1.into()), array(c"ts2", ts2.into())) }
+    pub fn soft_dtw_alignment<'a>(s1: impl Into<ArrayRef<'a>>, s2: impl Into<ArrayRef<'a>>) -> SoftDtwAlignment<'a> { call_of!(SoftDtwAlignment, array(c"s1", s1.into()), array(c"s2", s2.into())) }
     call_builder! { soft_dtw_alignment => SoftDtwAlignment<'a>, F_SOFT_DTW_ALIGNMENT [call] [call_in Session function];
         /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
         gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131339,6 +134681,16 @@ pub mod tsml {
         dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
         /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
         gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131357,6 +134709,16 @@ pub mod tsml {
         dataset2: impl Into<ArrayRef<'a>> = array(c"dataset2", dataset2.into());
         /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
         gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// Must be 0: nothing is printed (default `0`).
+        verbose: impl Into<Value> = value(c"verbose", verbose.into());
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131470,6 +134832,10 @@ pub mod tsml {
         weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
         /// Must be 0: nothing is printed (default `0`).
         verbose: impl Into<Value> = value(c"verbose", verbose.into());
+        /// 1 only: the barycenter begins at one fixed series, the mean or init_barycenter (default `1`).
+        n_init: i64 = value(c"n_init", Value::Int(n_init));
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
         /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
         global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
@@ -131481,7 +134847,7 @@ pub mod tsml {
     }
     static F_DTW_BARYCENTER_AVERAGING: FunctionCell = FunctionCell::new(c"tsml.dtw_barycenter_averaging");
 
-    /// The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
+    /// The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: the iteration is this one and not a quasi-Newton method; the band's numbers are arguments of their own. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
     ///
     /// Its outputs: `barycenter` (data). Optional arguments through [`SoftdtwBarycenter`].
     ///
@@ -131495,14 +134861,22 @@ pub mod tsml {
         gamma: f64 = value(c"gamma", Value::Float(gamma));
         /// the array `weights` (F32/F64).
         weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
-        /// 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize (default `'mm'`).
-        method: &str = value(c"method", Value::Text(method.to_owned()));
         /// The iteration ends where the sum of the costs falls by less than this (default `0.001`).
         tol: f64 = value(c"tol", Value::Float(tol));
         /// The most iterations (default `50`).
         max_iter: i64 = value(c"max_iter", Value::Int(max_iter));
         /// the array `init` (F32/F64).
         init: impl Into<ArrayRef<'a>> = array(c"init", init.into());
+        /// Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says (default `None`).
+        n_jobs: Option<i64> = value(c"n_jobs", match n_jobs { Some(v) => Value::Int(v), None => Value::None });
+        /// 'mm' only: the majorize-minimize iteration. To use another method minimize the sum of cdist_soft_dtw, which carries gradients, with optimize.minimize (default `'mm'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131551,6 +134925,12 @@ pub mod tsml {
         weights: impl Into<ArrayRef<'a>> = array(c"weights", weights.into());
         /// How soft the minimum over the alignments is, above 0. The nearer to 0, the nearer the distance is to the square of dtw's (default `1.0`).
         gamma: f64 = value(c"gamma", Value::Float(gamma));
+        /// Which cells an alignment may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell (default `None`).
+        global_constraint: Option<&str> = value(c"global_constraint", match global_constraint { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The band's radius: how many times the two series may be apart, beside the difference of their lengths. None is 1 where the band is asked for (default `None`).
+        sakoe_chiba_radius: Option<i64> = value(c"sakoe_chiba_radius", match sakoe_chiba_radius { Some(v) => Value::Int(v), None => Value::None });
+        /// The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for (default `None`).
+        itakura_max_slope: Option<f64> = value(c"itakura_max_slope", match itakura_max_slope { Some(v) => Value::Float(v), None => Value::None });
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131780,6 +135160,10 @@ pub mod tsml {
         mu: f64 = value(c"mu", Value::Float(mu));
         /// Its standard deviation (default `1.0`).
         std: f64 = value(c"std", Value::Float(std));
+        /// True only: each series is scaled by its own numbers. To scale by the numbers of all series give their times as rows to StandardScaler or MinMaxScaler (default `True`).
+        per_timeseries: bool = value(c"per_timeseries", Value::Bool(per_timeseries));
+        /// Whether each coordinate is scaled by its own numbers. False: a series' coordinates together, by one pair (default `True`).
+        per_feature: bool = value(c"per_feature", Value::Bool(per_feature));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131795,6 +135179,10 @@ pub mod tsml {
     call_builder! { time_series_scaler_min_max => TimeSeriesScalerMinMax<'a>, F_TIME_SERIES_SCALER_MIN_MAX [call] [call_in Session function];
         /// (least, greatest) of a scaled series (default `(0.0, 1.0)`).
         value_range: impl Into<Value> = value(c"value_range", value_range.into());
+        /// True only: each series is scaled by its own numbers. To scale by the numbers of all series give their times as rows to StandardScaler or MinMaxScaler (default `True`).
+        per_timeseries: bool = value(c"per_timeseries", Value::Bool(per_timeseries));
+        /// Whether each coordinate is scaled by its own numbers. False: a series' coordinates together, by one pair (default `True`).
+        per_feature: bool = value(c"per_feature", Value::Bool(per_feature));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -131806,8 +135194,10 @@ pub mod tsml {
     ///
     /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
     /// - `X_resampled`: The resampled series, (n, sz, d).
-    pub fn time_series_resampler<'a>(x: impl Into<ArrayRef<'a>>, sz: i64) -> TimeSeriesResampler<'a> { call_of!(TimeSeriesResampler, array(c"X", x.into()), value(c"sz", Value::Int(sz))) }
+    pub fn time_series_resampler<'a>(x: impl Into<ArrayRef<'a>>) -> TimeSeriesResampler<'a> { call_of!(TimeSeriesResampler, array(c"X", x.into())) }
     call_builder! { time_series_resampler => TimeSeriesResampler<'a>, F_TIME_SERIES_RESAMPLER [call] [call_in Session function];
+        /// The times of a resampled series; below 1: as many as the longest series has (default `-1`).
+        sz: i64 = value(c"sz", Value::Int(sz));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -132037,7 +135427,7 @@ pub mod tsml {
     ///
     /// - `X`: The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
     /// - `y`: The label of each series, a whole number.
-    /// - `n_shapelets_per_size`: Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
+    /// - `n_shapelets_per_size`: Rows (length, number of shapelets of it), where tslearn takes a dict {length: number}. It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
     /// - `init_shapelets`: Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then.
     /// - `shapelets_`: The shapelets, (k, length, d).
     /// - `coef_`: The weights of the distances, (k, classes).
@@ -132129,6 +135519,8 @@ pub mod tsml {
         normalize: bool = value(c"normalize", Value::Bool(normalize));
         /// With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (default `2.0`).
         p: f64 = value(c"p", Value::Float(p));
+        /// 1 only: the nearest window of each is found. mass answers a window's distances to all of them (default `1`).
+        k: i64 = value(c"k", Value::Int(k));
         /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -132174,6 +135566,8 @@ pub mod tsml {
         max_matches: i64 = value(c"max_matches", Value::Int(max_matches));
         /// The most patterns (default `1`).
         max_motifs: i64 = value(c"max_motifs", Value::Int(max_motifs));
+        /// How far past max_distance a match may still be, at least 0 (default `1e-08`).
+        atol: f64 = value(c"atol", Value::Float(atol));
         /// Whether the windows are compared less their means and over their deviations, as P's were (default `True`).
         normalize: bool = value(c"normalize", Value::Bool(normalize));
         /// With normalize=False: the distance is the root of order p of the sum of |x - y|^p, p 1 or more; 2.0 is the euclidean one. Refused beside normalize=True where it is not 2.0 (default `2.0`).

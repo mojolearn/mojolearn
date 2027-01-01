@@ -8,7 +8,7 @@ function varargout = barycentric_interpolate(varargin)
 %     wi: an array (F64), optional. The nodes' weights, (n,), as a BarycentricInterpolator of these nodes holds them (its wi), or None to make them in this call.
 %     axis: The axis of the values that runs along the places (int, default 0).
 %     der: The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero (int, default 0).
-%     rng: The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
+%     rng: The seed of the order in which the weights' products are taken: it can change the last bits of the answer only. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: y
 %     y: The values: yi's shape with x's in the place of the axis.

@@ -4,7 +4,7 @@ function varargout = learning_shapelets_fit(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     y: an array (I32). The label of each series, a whole number.
-%     n_shapelets_per_size: an array (I32), optional. Rows (length, number of shapelets of it). It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
+%     n_shapelets_per_size: an array (I32), optional. Rows (length, number of shapelets of it), where tslearn takes a dict {length: number}. It is read on the host. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least.
 %     init_shapelets: an array (F32/F64), optional. Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is not given then.
 %     max_iter: The passes over the series (int, default 10000).
 %     batch_size: The series of one step; the batches are the series in their order (int, default 256).

@@ -3,7 +3,7 @@ function varargout = time_series_resampler(varargin)
 %   [X_resampled] = mojolearn.tsml.time_series_resampler(X, sz, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
-%     sz: The times of a resampled series (int, required).
+%     sz: The times of a resampled series; below 1: as many as the longest series has (int, default -1).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: X_resampled
 %     X_resampled: The resampled series, (n, sz, d).
