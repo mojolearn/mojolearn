@@ -717,9 +717,9 @@ KIT = "autograd.function_rule_kit"
 #: (autograd/higher.mojo `lower_vjp`: matmul 1, add 2, sub 3, mul 4, div 5, tanh 8, exp 9, log 10, sqrt 11, scale 12, full 30 (a
 #: constant), reshape 33 (a view); autograd/higher_rankn.mojo `rankn_recorded` and its note: permute 34, sum 35, max 37, concat 39,
 #: narrow 40, conv2d 44, flip 189), and of the import family (autograd/higher_import.mojo `import_recorded`: every operation of one
-#: tensor and of two, where 68, the comparisons 69, expand 71, pad 73, cumsum 75), RECORDED_IMPORT with them
-RECORDED_KIT = frozenset(RECORDED_IMPORT) | frozenset((1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 30, 33, 34, 35, 37, 39, 40, 44, 68, 69, 71, 73,
-                                                       75, 189))
+#: tensor and of two, where 68, the comparisons 69, expand 71, argmax 72 (a place: 0), pad 73, cumsum 75), RECORDED_IMPORT with them
+RECORDED_KIT = frozenset(RECORDED_IMPORT) | frozenset((1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 30, 33, 34, 35, 37, 39, 40, 44, 68, 69, 71, 72,
+                                                       73, 75, 189))
 #: the methods of RuleProgram that take their operation's code as an argument: a use of one is judged by the code it is given
 RAW_METHODS = ("node", "_unary", "_binary", "_reduce")
 #: the methods of RuleBuild that write no operation and keep nothing but an input, the answer or the incoming gradient
@@ -1126,7 +1126,7 @@ def worked_out(text, bound, module, path):
             given = of(node.args[0])
             if isinstance(node.func, ast.Name) and node.func.id in ("String", "Int"):
                 return given
-            if isinstance(node.func, ast.Attribute) and node.func.attr in ("startswith", "endswith"):
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("startswith", "endswith", "find"):
                 whole = of(node.func.value)
                 if isinstance(whole, str) and isinstance(given, str):
                     return getattr(whole, node.func.attr)(given)

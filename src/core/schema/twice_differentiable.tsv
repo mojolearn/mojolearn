@@ -268,3 +268,81 @@ signal.zoom_fft_apply_points	fn,fs	signal.rules_objects:_arc	A statement: cos an
 signal.zpk2sos	z,p,k	signal.rules_designs:fn_designs_state	A statement: the sections from the answer, each moved by the roots it holds.
 signal.zpk2ss	z,p	signal.rules_systems:fn_systems_state	As tf2ss, from products over the roots.
 signal.zpk2tf	z,p	signal.rules_systems:fn_systems_state	A statement: products over the roots.
+# (audit w1430, second order) SPARSE. NOT HERE, each read and left off: what moves numbers (array_tocsr, .., toarray, values_at, select, trace), the constructors (sparse.tril, .., kron), the rest of csgraph and the solvers, factors, norms and eigenvalues of sparse.linalg, whose backward adds or reads numbers at places (117, 76); operator_apply and operator_apply_adjoint (the operator's own gradient in args, sparse.linalg.operator_args_gradient, has no rule).
+sparse.array_abs	data	sparse.rules_sparse_arrays:_numbers	Keeps the numbers. Backward: sign, mul.
+sparse.array_add	data,other	sparse.rules_sparse_arrays:_join	Keeps the matrices and the answer's places (whole numbers). Backward: calls of sparse.array_sample.
+sparse.array_arcsin	data	sparse.rules_sparse_arrays:_numbers	Keeps the numbers. Backward: mul by an expression of sqrt.
+sparse.array_arcsinh	data	sparse.rules_sparse_arrays:_numbers	As array_arcsin.
+sparse.array_arctan	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by a quotient.
+sparse.array_arctanh	data	sparse.rules_sparse_arrays:_numbers	As array_arctan.
+sparse.array_ceil	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_deg2rad	data	sparse.rules_sparse_arrays:_numbers	Backward: scale.
+sparse.array_divide	data,other	sparse.rules_sparse_arrays:_numbers	Keeps the numbers and the divisor. Backward: a call of itself, products, a quotient.
+sparse.array_dot	data,x	sparse.rules_sparse_arrays:_dot	Keeps the matrix and x. Backward: calls of sparse.array_dot_adjoint and array_dot_gradient, both with rules.
+sparse.array_dot_adjoint	data,x	sparse.rules_sparse_arrays:_dot	As array_dot, turned over.
+sparse.array_dot_adjoint_gradient	x,y	sparse.rules_sparse_arrays:_dot_pull	Keeps x, y and the places. Backward: calls of sparse.array_dot and array_dot_adjoint.
+sparse.array_dot_gradient	x,y	sparse.rules_sparse_arrays:_dot_pull	As array_dot_adjoint_gradient.
+sparse.array_expm1	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of exp.
+sparse.array_floor	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_log1p	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by a quotient.
+sparse.array_matmul	data,other	sparse.rules_sparse_arrays:_matmul	Keeps the matrices and the answer's places (whole numbers). Backward: calls of sparse.array_matmul_gradient.
+sparse.array_matmul_gradient	data,other,y	sparse.rules_sparse_arrays:_matmul_pull	Keeps the matrices and y. Backward: calls of itself.
+sparse.array_maximum	data,other	sparse.rules_sparse_arrays:_join	As array_add, times which of the two is answered.
+sparse.array_mean	data	sparse.rules_sparse_arrays:_fold	Backward: a call of sparse.array_dot_gradient with ones, scale.
+sparse.array_minimum	data,other	sparse.rules_sparse_arrays:_join	As array_maximum.
+sparse.array_multiply	data,other	sparse.rules_sparse_arrays:_join	As array_add, times the other's numbers by sparse.array_sample.
+sparse.array_negative	data	sparse.rules_sparse_arrays:_numbers	Backward: scale.
+sparse.array_power	data	sparse.rules_sparse_arrays:_numbers	Backward: power, scale, mul.
+sparse.array_rad2deg	data	sparse.rules_sparse_arrays:_numbers	Backward: scale.
+sparse.array_rint	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_sample	other	sparse.rules_sparse_arrays:_sample_pull	Keeps the places and the other matrix. Backward: a call of itself, or of sparse.array_toarray.
+sparse.array_scale	data,other	sparse.rules_sparse_arrays:_numbers	As array_divide.
+sparse.array_sign	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.array_sin	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by cos.
+sparse.array_sinh	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of exp.
+sparse.array_sqrt	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of sqrt.
+sparse.array_subtract	data,other	sparse.rules_sparse_arrays:_join	As array_add, with scale.
+sparse.array_sum	data	sparse.rules_sparse_arrays:_fold	Backward: a call of sparse.array_dot_gradient with ones.
+sparse.array_tan	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of cos.
+sparse.array_tanh	data	sparse.rules_sparse_arrays:_numbers	Backward: mul by an expression of tanh.
+sparse.array_trunc	data	sparse.rules_sparse_arrays:_numbers	A step: scale by 0.
+sparse.linalg.laplacian_nd_apply	x	spectral.rules_sparse:sparse_state	A statement: one linear map, whose adjoint is a call of itself.
+# (audit w1430, second order) INTERPOLATE, NDIMAGE, IMAGE. NOT HERE, each read and left off: every evaluation and fit of splines and pieces that adds its rows at places (bspline, splev, ppoly, bpoly, interp, the fits, splder, insert, griddata, interpn, .., the integrals of pieces), the curves written over them (splrep, .., barycentric_derivatives, the residuals), barycentric_interpolate, krogh_interpolate, rbf_interpolator and their transposed forms (one body with those); ndimage's filters, moves and measures with a boundary (reads at places), the order filters (a sort), and medimg.warp and compose_displacement_fields, which are map_coordinates.
+interpolate.aaa_evaluate	z,support_points,support_values,weights	interpolate.rules_curves:_rational	A statement: quotients and sums.
+interpolate.bivariate_spline_coeffs	c	interpolate.rules_curves:_laid_out	A statement: narrow.
+interpolate.bivariate_spline_integral	c	interpolate.rules_maps:_surface	Keeps the knots. Backward: products with the splines' integrals, which interpolate.splint answers of constants.
+interpolate.bpoly_antiderivative	c	interpolate.rules_maps:_pieces	Keeps the breakpoints. Backward: running sums, products with the widths, join.
+interpolate.bpoly_derivative	c	interpolate.rules_maps:_pieces	Keeps the breakpoints. Backward: a product with the table a call of itself gives of the unit vectors.
+interpolate.bpoly_extend	c,x,c_new,x_new	interpolate.rules_curves:_extended	A statement: pad, join, pick.
+interpolate.bpoly_from_power_basis	c	interpolate.rules_maps:_pieces	As bpoly_derivative.
+interpolate.floater_hormann_weights	points	interpolate.rules_curves:_blend_weights	A statement: products of distances, reciprocal, pad, add.
+interpolate.lagrange	x,w	interpolate.rules_maps:_polynomial	Keeps x and w. Backward: calls of itself on the unit vectors, sums; in x a call of interpolate.krogh_interpolate.
+interpolate.ndbspline_fit	c	interpolate.rules_curves:_laid_out	A statement: the array itself.
+interpolate.ndppoly_fit	c	interpolate.rules_curves:_laid_out	A statement: the array itself.
+interpolate.pade	an	interpolate.rules_maps:_polynomial+outputs	Keeps an and the denominator, which has the same rule. Backward: linalg.toeplitz, linalg.solve, matmul, conv2d.
+interpolate.pchip_interpolator	x,y	interpolate.rules_curves:_monotone	A statement: formulas of quotients and where.
+interpolate.piece_coefficients	c,x	interpolate.rules_curves:_laid_out	A statement: permute.
+interpolate.ppoly_antiderivative	c	interpolate.rules_maps:_pieces	As bpoly_antiderivative.
+interpolate.ppoly_derivative	c	interpolate.rules_maps:_pieces	As bpoly_derivative.
+interpolate.ppoly_extend	c,x,c_new,x_new	interpolate.rules_curves:_extended	As bpoly_extend.
+interpolate.ppoly_from_bernstein_basis	c	interpolate.rules_maps:_pieces	As bpoly_derivative.
+interpolate.rbf	args,xi	interpolate.rules_curves:_radial	A statement: a formula of the squared distances, a linalg.solve, a product.
+interpolate.spline_coefficients	t,c	interpolate.rules_curves:_laid_out	A statement: permute.
+interpolate.spline_coeffs	c	interpolate.rules_curves:_laid_out	A statement: narrow.
+interpolate.spline_knots	t	interpolate.rules_curves:_laid_out	A statement: narrow.
+interpolate.splint	c	interpolate.rules_maps:_splines	Keeps the knots. Backward: a product with the splines' integrals, which a call of itself answers of constants.
+image.rescale	image	image.rules_fields:_resized	A statement: a product with a constant matrix an axis; where it was clipped, the image's greatest or least value.
+image.resample_to_spacing	data	image.rules_fields:_respaced	As image.resize.
+image.resize	image	image.rules_fields:_resized	As image.rescale.
+ndimage.distance_transform_bf	sampling	image.rules_spacing:spacing_state	A statement: the distance to the nearest zero the function names: squares, sums, sqrt.
+ndimage.distance_transform_edt	sampling	image.rules_spacing:spacing_state	As distance_transform_bf.
+ndimage.fourier_ellipsoid	input	image.rules_ndimage:_fourier	Backward: a product with the factor a call of itself gives of ones.
+ndimage.fourier_gaussian	input,sigma	image.rules_ndimage:fn_ndimage_rule	As fourier_ellipsoid; in sigma (_fourier_width) sums of the answer times the squared frequencies.
+ndimage.fourier_shift	input	image.rules_ndimage:_fourier	As fourier_ellipsoid, of pairs.
+ndimage.fourier_uniform	input	image.rules_ndimage:_fourier	As fourier_ellipsoid.
+ndimage.gaussian_filter	sigma	image.rules_ndimage:_gaussian	The rule of a call whose sigma is a tensor: passes of ndimage.gaussian_filter itself, products, sums, flip, join. (With sigma a number the input's rule is another, which adds at places.)
+ndimage.gaussian_filter1d	sigma	image.rules_ndimage:_gaussian	As gaussian_filter.
+ndimage.gaussian_gradient_magnitude	sigma	image.rules_ndimage:_gaussian	As gaussian_filter, with a quotient by the answer.
+ndimage.gaussian_laplace	sigma	image.rules_ndimage:_gaussian	As gaussian_filter.
+ndimage.spline_filter	input	image.rules_ndimage:_prefilter	Backward: a call of itself between two scales of the ends.
+ndimage.spline_filter1d	input	image.rules_ndimage:_prefilter	As spline_filter.
