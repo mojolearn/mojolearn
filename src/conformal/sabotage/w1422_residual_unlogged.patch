@@ -1,7 +1,7 @@
 diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
 --- a/conformal/conformal_member.mojo
 +++ b/conformal/conformal_member.mojo
-@@ -1119,2 +1119,2 @@
+@@ -1120,2 +1120,2 @@
 -    ya.data = Int(logs.unsafe_ptr())
 +    ya.data = Int(residuals.unsafe_ptr())  # SABOTAGE (w1422-residual-unlogged)
      ya.rows = m
