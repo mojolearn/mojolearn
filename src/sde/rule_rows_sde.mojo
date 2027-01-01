@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF THE STOCHASTIC SOLVERS (autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_sde(operation, ask, made)`, the
-answers of the derivative rule of sde.sdeint (sde/rules_sde.mojo) as autograd/rule_family.mojo asks a family for them. The unit `sde`
+answers of the derivative rules of sde.sdeint and sde.simulate_network (sde/rules_sde.mojo) as autograd/rule_family.mojo asks a family for them. The unit `sde`
 compiles it, beside the table mojolearn.sde.functions.v1; the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from sde.rules_sde import SDE_RULE, sde_rule, sde_rule_find, sde_rule_words
+from sde.rules_sde import NETWORK_RULE, SDE_RULE, network_rule, sde_rule, sde_rule_find, sde_rule_words
 
 
 struct SdeRules(RuleFamily):
@@ -18,7 +18,7 @@ struct SdeRules(RuleFamily):
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == SDE_RULE
+        return rule == SDE_RULE or rule == NETWORK_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -26,6 +26,8 @@ struct SdeRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == NETWORK_RULE:
+            return network_rule(call, r)
         return sde_rule(call, r, arguments)
 
 
