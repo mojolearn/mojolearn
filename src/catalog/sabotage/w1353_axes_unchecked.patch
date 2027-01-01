@@ -1,9 +1,8 @@
 diff --git a/catalog/composition.mojo b/catalog/composition.mojo
 --- a/catalog/composition.mojo
 +++ b/catalog/composition.mojo
-@@ -481,4 +481,4 @@
-         if at < 0 and not known:
-             _solved(symbol, t.dims[a], place, axes)
--        elif wanted != t.dims[a]:
+@@ -541,3 +541,3 @@
+                 axes.waiting.append(_Unsettled(argument, symbol, length, place, what))
+-        elif wanted != length:
 +        elif wanted < 0:  # SABOTAGE (w1353-axes-unchecked)
              var why = "it must be " + String(wanted)

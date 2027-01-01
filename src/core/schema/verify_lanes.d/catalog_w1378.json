@@ -34,7 +34,7 @@
               {"name": "text", "contains": "\"message\": \"a step has no member 'vals': the nearest is values\""},
               {"name": "text", "contains": "\"message\": \"horizon takes int, and got 2.5, no whole number\",\n      \"alternatives\": [\n        \"int\"\n      ]"},
               {"name": "text", "contains": "\"message\": \"tol takes float, and got the text 'small'\""},
-              {"name": "text", "contains": "\"message\": \"axis 0 of A is 4 long, and model.0 is 3: both are n of the operation\""}],
+              {"name": "text", "contains": "\"message\": \"axis 0 of A is 4 long, and n of model.0 is 3: both are n of the operation\""}],
    "expect_source": "by hand, in the note. Fault arms w1378-kind-unchecked (a value of a kind the argument does not take is taken: 2.5 and the text are no problem) and w1378-formula-unsolved (a length of n + 3 says nothing of n: A of 4 beside a model of 6 is taken)"},
   {"lane": "identity.w1378.session-operations", "profile": "identity",
    "note": "A session's own operations by their names, a gradient asked of W. matmul of X, 5 by 3, and W, 3 by 2, given other first: 5 by 2. Its sum over axis 1: 5 long. argmax of it: one number, and the gradient ends there without a refusal, which the report says.",

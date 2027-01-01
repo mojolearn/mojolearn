@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -1023,3 +1023,3 @@
+     var devices = _texts_in(op.doc, device_rows)
+-    if device.byte_length() > 0 and device not in devices:
++    if device.byte_length() > 1000000 and device not in devices:  # SABOTAGE (w1420-device-unchecked)
+         report.problem(_DEVICE, String("device"), report.operation + " does not run on the " + device, devices)

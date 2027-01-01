@@ -170,6 +170,32 @@ def _view(held: CatalogIndex, row: Int, path: String, language: String) raises -
                          places.number(at, places.column("length"), language + "/index.tsv"))
 
 
+def _with_shape_words(held: CatalogIndex, text: String) raises -> String:
+    """The entry `text` with a member more, "shape_words": what each rule and operator that its shapes name means, by the catalog's one
+    table of them (shape_words.tsv); as it is where it names none, or the catalog has no such table."""
+    var path = held.directory + "/shape_words.tsv"
+    if not exists(path):
+        return text.copy()
+    var known: List[String] = ["word", "kind", "meaning"]
+    var words = tsv_read(path, known)
+    var kind_at = words.column("kind")
+    var said = String("")
+    for r in range(words.rows):  # small-loop(some fifty words)
+        var word = words.cell(r, words.column("word"))
+        var used = False
+        if words.cell_is(r, kind_at, "rule"):
+            used = text.find('"rule":"' + word + '"') >= 0
+        elif words.cell_is(r, kind_at, "form"):
+            used = text.find("[" + word) >= 0
+        else:
+            used = text.find("," + word + ":") >= 0 or text.find("[" + word + ":") >= 0
+        if used:
+            said += (", " if said.byte_length() > 0 else "") + np_json_text(word) + ": " + np_json_text(words.cell(r, words.column("meaning")))
+    if said.byte_length() == 0:
+        return text.copy()
+    return String(text[byte=0:text.byte_length() - 1]) + ', "shape_words": {' + said + "}}"
+
+
 def _or_null(text: String) -> String:
     """A JSON text, null for ""."""
     if text.byte_length() == 0:
@@ -178,7 +204,8 @@ def _or_null(text: String) -> String:
 
 
 def catalog_describe(held: CatalogIndex, path: String, language: String, as_json: Bool) raises -> String:
-    """The operation's entry as JSON, on one line `as_json`, else a member a line. With a language, three members more: "language",
+    """The operation's entry as JSON, on one line `as_json`, else a member a line, with what the words of its shapes mean
+    (`_with_shape_words`). With a language, three members more: "language",
     its name; "view", what it spells for this operation alone; "conventions", what holds for every operation of it. Where it has no
     view, "view" is null and a fourth, "note", says why; "conventions" is null where the package has none of that language. A path that
     only a Session calls answers the entry of the object it is a method of."""
@@ -188,7 +215,7 @@ def catalog_describe(held: CatalogIndex, path: String, language: String, as_json
                     + _nearest(held.index, path) + "; mojolearn.catalog.search finds one by words")
     if language.byte_length() > 0:
         language_known(held.directory, language)
-    var text = _entry(held, row)
+    var text = _with_shape_words(held, _entry(held, row))
     if language.byte_length() > 0:
         var view = _view(held, row, held.index.cell(row, held.index.column("path")), language)
         var joined = String(text[byte=0:text.byte_length() - 1]) + ', "language": ' + np_json_text(language) + ', "view": '
