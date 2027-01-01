@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_identify.mojo b/sensitivity/rules_identify.mojo
+--- a/sensitivity/rules_identify.mojo
++++ b/sensitivity/rules_identify.mojo
+@@ -144,3 +144,3 @@
+                           + ", " + rule_mark(String("grad"), 1) + ", \"of\": \"jacobian\"", [self.d])
+-        var to_x = p.reshape(made, call.in_shapes[self.x].dims())
++        var to_x = p.scale(p.reshape(made, call.in_shapes[self.x].dims()), Float32(0))  # SABOTAGE S4a-program-slopes-still
+         r.give(self.x, to_x)

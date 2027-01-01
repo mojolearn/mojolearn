@@ -462,6 +462,33 @@ def test_a_solver_given_a_program_and_numbers_alone():
         made("A search.")
 
 
+def test_a_call_without_an_argument_that_the_function_requires_is_no_test():
+    """(logistic_inference: its docs say that its answers are formed on the host, and its verify tests fit its estimator under "verify", which
+    no recipe reads: it was written with no argument at all)"""
+    f = {"path": "m.f", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "doc": "The answers are formed on the host.",
+         "arrays": [{"name": "X", "optional": False}, {"name": "w", "optional": True}], "signature": [{"name": n} for n in ("estimator", "X", "w")],
+         "params": [{"name": "estimator", "required": True}, {"name": "alpha", "required": False},
+                    {"name": "value", "required": True, "adapter_filled": "the tree"}], "outputs": [REAL]}
+    row = {"arrays": [{"name": "X", "dtypes": ["F32"], "device_read": ["F32"]}, {"name": "w", "dtypes": ["F32"], "optional": True}]}
+    assert Q.left_out(f, {}) == ["X", "estimator"] and Q.left_out(f, {"X.data": 1, "estimator": 2}) == []
+    assert Q.left_out(dict(f, arrays_named=True), {}) == [] and Q.left_out(dict(f, arrays=[{"name": "X", "optional": False, "min_items": 0}]), {
+        "estimator": 1}) == []
+    fitted = {"lane": "identity.judged.f", "function": "m.f", "verify": {"makes": [{"estimator": "Ridge", "fit": True}], "values": [
+        {"key": "estimator", "ref": "make:0"}], "arrays": [f32("X", [1, 1], [1.0])]}}
+    held = library(functions={"m.f": f}, schema={"m.f": row}, recipes={"m.f": [fitted]}, served=lambda path, names: set())
+    with pytest.raises(R.Untested, match="without X, estimator, which it requires"):
+        R.chained(held, "m.f", R.Untested("form", ""))
+    with pytest.raises(R.Untested, match="which it requires"):
+        R.counted_call(f, row, {}, {"arrays": [], "expect": []})
+    # and no committed test is such a half: every function node of the generated files names what its function requires
+    plans = R.Library(ROOT).functions
+    for path in sorted((ROOT / R.LANES).glob(R.PREFIX + "*.json")):
+        for test in json.loads(path.read_text(encoding="utf-8"))["lanes"]:
+            for name, arguments, _ in nodes_of(test):
+                # (a list is a program's call by position, residency_recipes.py THROUGH)
+                assert name not in plans or isinstance(arguments, list) or not Q.left_out(plans[name], arguments), (test["lane"], name)
+
+
 def test_an_optimizer_is_bound_and_steps_and_a_new_one_steps_again():
     p, g = f32("params", [2], [2.0, -1.0]), f32("g", [2], [1.0, -3.0])
     case = {"refusal": [], "files": [], "column": "any", "estimator": None, "calls": [

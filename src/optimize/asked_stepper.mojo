@@ -140,6 +140,8 @@ struct AskedSteps(Movable):
     #: lane w1265: the call has a backward pass, whose asks are pulls (module note THE BACKWARD PASS): a kind's point then holds
     #: every number its program takes (`whole_points`), its cotangent behind them
     var pulls: Bool
+    #: lane w1442: a pull's row holds the program's values too, which the pull makes on its way, behind the gradient
+    var valued: Bool
     #: lane w1332: args a session lent to such a call, whose steps put them into the points: where the call's float block keeps
     #: their place, their device address and their count (0: the block has them, or no step reads them)
     var laid_at: Int
@@ -151,6 +153,7 @@ struct AskedSteps(Movable):
         self.laid = 0
         self.laid_count = 0
         self.pulls = False
+        self.valued = False
         self.sloped = 0
         self.turned = 0
         self.turns = 0
@@ -218,7 +221,7 @@ struct AskedSteps(Movable):
         for k in range(len(self.outputs)):  # small-loop(the programs' kinds)
             most = max(most, self.outputs[k])
             if self.pulls:
-                most = max(most, self.points[k])
+                most = max(most, self.points[k] + (self.outputs[k] if self.valued else 0))
         return most
 
     def point_words(self) -> Int:
@@ -413,7 +416,8 @@ struct StepTapes(Movable):
                 # lane w1265 (module note THE BACKWARD PASS): one pull, its cotangent behind the numbers of the point
                 var pulled = kind - STEP_ASK_PULLS
                 if replay.place[pulled] >= 0:
-                    replay.runs.pulls(replay.place[pulled], self.block.at(row + 1), replay.args, replay.spare,
+                    var values = self.block.at(row + 1 + self.d + asked.points[pulled]) if asked.valued else replay.spare
+                    replay.runs.pulls(replay.place[pulled], self.block.at(row + 1), replay.args, values,
                                       self.block.at(row + 1 + asked.points[pulled]), 0, self.block.at(row + 1 + self.d), 0, 1)
                     continue
             if kind < 1 or kind >= STEP_ASK_KINDS or replay.place[kind] < 0:

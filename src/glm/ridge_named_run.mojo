@@ -56,14 +56,14 @@ from checks.numerics import identical_sqrt
 from glm.impl.ols_cells import OLS_PINV_EPS32
 from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS, LF_STEPS
 from glm.impl.ridge_steps import RIDGE_STEPS_SAG, RIDGE_STEPS_SAGA
-from glm.linear_fit_types import LinearFactor
+from glm.linear_fit_types import LinearFactor, LF_HAS_STEPS_MEMBERS, LF_STEPS_MEMBERS
 from glm.linear_model_state import linear_factor_rows, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_CG, SPARSE_SOLVE_LSQR, SPARSE_SOLVE_LSQR_ITN, sparse_solve_addresses, sparse_solve_floats,
     sparse_solve_ints,
 )
-from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_DEV_SVD, XD_CAP_RESIDENT
+from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_DEV_SVD, XD_CAP_RESIDENT, XD_DEV_FREE
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADDS, OP_AXPY, OP_DIV, OP_MUL, lin_svd_tall_run
 
 #: Ridge's solver codes: the schema's (core/schema/linear.json `solver`) and solver_'s text codes but for 0, which asks
@@ -240,11 +240,19 @@ def _matrix(mut kit: LinKit, word: Int, rows: Int, cols: Int) raises -> Int:
     return made
 
 
-def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64,
-         mut singular: List[Float32]) raises -> Int:
-    """The targets x cols coefficients (a kit matrix); -1 when X is zero to float32: they are zero. `singular` takes the
-    kit's own host words of X's min(rows, cols) singular values, largest first, which the rank's count brought home
-    (audit w1107a: a swap where the kit would free them)."""
+@fieldwise_init
+struct _SvdFactor(Copyable, Movable):
+    """What 'svd' makes of X and y before alpha is read (`_svd_factor`): kit matrices, and the store of s's host words.
+    One fit reads it once; the members of a fold group that share their rows read it one after another (lane w1431)."""
+    var rank: Int
+    var v: Int  # cols x rank
+    var values: Int  # the rank singular values kept
+    var projected: Int  # targets x rank: Y^T U
+    var home: Int  # the store of the view that `rank_above` read s through
+
+
+def _svd_factor(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int) raises -> _SvdFactor:
+    """X = U S V^T and Y^T U: everything of 'svd' that no alpha enters. `rank` 0: X is zero to float32."""
     var matrix = _matrix(kit, x, rows, cols)
     var tall = rows >= cols
     if not tall:
@@ -257,33 +265,72 @@ def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, al
     var rank = kit.rank_above(s, p, _SVD_NULL_RTOL)
     var home = kit.matrices[len(kit.matrices) - 1].store  # the store of the view that `rank_above` read s through
     if rank == 0:
-        swap(singular, kit.stores[home].words)
-        return -1
+        return _SvdFactor(0, 0, 0, 0, home)
     var u = kit.take_cols(longer if tall else shorter, 0, rank)
     var v = kit.take_cols(shorter if tall else longer, 0, rank)
     var values = kit.take_cols(s, 0, rank)
-    var squares = kit.ew(OP_MUL, values, values)
-    var weights = kit.ew(OP_DIV, values, kit.ew(OP_ADDS, squares, scalar=alpha))
     var right = _matrix(kit, y, rows, targets)
     var projected = kit.mm(right, u, ta=True)  # targets x rank
-    var found = kit.mm(kit.ew(OP_MUL, projected, weights), v, tb=True)
-    swap(singular, kit.stores[home].words)  # (on the host column s's own store: `values` above read it last)
+    return _SvdFactor(rank, v, values, projected, home)
+
+
+def _svd_member(mut kit: LinKit, factor: _SvdFactor, alpha: Float64) raises -> Int:
+    """The targets x cols coefficients (a kit matrix) of one alpha over a factor of rank above 0:
+    (Y^T U) (s / (s^2 + alpha)) V^T. It writes none of the factor's matrices."""
+    var squares = kit.ew(OP_MUL, factor.values, factor.values)
+    var weights = kit.ew(OP_DIV, factor.values, kit.ew(OP_ADDS, squares, scalar=alpha))
+    return kit.mm(kit.ew(OP_MUL, factor.projected, weights), factor.v, tb=True)
+
+
+def _svd(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64,
+         mut singular: List[Float32]) raises -> Int:
+    """The targets x cols coefficients (a kit matrix); -1 when X is zero to float32: they are zero. `singular` takes the
+    kit's own host words of X's min(rows, cols) singular values, largest first, which the rank's count brought home
+    (audit w1107a: a swap where the kit would free them)."""
+    var factor = _svd_factor(kit, x, y, rows, cols, targets)
+    if factor.rank == 0:
+        swap(singular, kit.stores[factor.home].words)
+        return -1
+    var found = _svd_member(kit, factor, alpha)
+    swap(singular, kit.stores[factor.home].words)  # (on the host column s's own store: `values` read it last)
     return found
+
+
+@fieldwise_init
+struct _NormalParts(Copyable, Movable):
+    """What 'sparse_cg' makes of X and y before alpha is read (`_normal_parts`): kit matrices."""
+    var matrix: Int  # X
+    var gram: Int  # the matrix of the smaller side, without alpha
+    var sides: Int  # the right sides, a target a row
+
+
+def _normal_parts(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int) raises -> _NormalParts:
+    """X, the matrix of the smaller side and the right sides: everything of 'sparse_cg' that no alpha enters."""
+    var matrix = _matrix(kit, x, rows, cols)
+    var right = _matrix(kit, y, rows, targets)
+    var primal = cols <= rows
+    var gram = kit.mm(matrix, matrix, ta=primal, tb=not primal)
+    # a target a row
+    var sides = kit.mm(right, matrix, ta=True) if primal else kit.transpose(right)
+    return _NormalParts(matrix, gram, sides)
 
 
 def _normal(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64, max_iter: Int,
             tol: Float64, coef: Int, mut steps: List[Float64]) raises:
     """'sparse_cg': the matrix of the smaller side with alpha on its diagonal, one cg a target."""
-    var matrix = _matrix(kit, x, rows, cols)
-    var right = _matrix(kit, y, rows, targets)
+    var parts = _normal_parts(kit, x, y, rows, cols, targets)
+    _normal_member(kit, parts, rows, cols, targets, alpha, max_iter, tol, coef, steps)
+
+
+def _normal_member(mut kit: LinKit, parts: _NormalParts, rows: Int, cols: Int, targets: Int, alpha: Float64,
+                   max_iter: Int, tol: Float64, coef: Int, mut steps: List[Float64]) raises:
+    """One alpha's conjugate gradients over `_normal_parts`: its own system matrix (the parts are read, not written)."""
+    var matrix = parts.matrix
     var primal = cols <= rows
     var n = min(rows, cols)
-    var gram = kit.mm(matrix, matrix, ta=primal, tb=not primal)
-    var system = kit.ew(OP_AXPY, gram, kit.eye(n, n), scalar=alpha)
-    # a target a row
-    var sides = kit.mm(right, matrix, ta=True) if primal else kit.transpose(right)
+    var system = kit.ew(OP_AXPY, parts.gram, kit.eye(n, n), scalar=alpha)
     var a = kit.addr(system)
-    var b = kit.addr(sides)
+    var b = kit.addr(parts.sides)
     if primal:
         for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
             _solve(SPARSE_SOLVE_CG, a, b + 4 * t * n, n, n, max_iter, tol, 0.0, n, coef + 4 * t * n, steps)
@@ -307,6 +354,46 @@ def _steps(route: DeviceRoute, method: Int, x: Int, y: Int, rows: Int, cols: Int
                                [alpha, tol])
     for t in range(targets):  # small-loop(the targets' iterations)
         steps.append(Float64(ran[t]))
+
+
+def _steps_members(route: DeviceRoute, method: Int, x: Int, y: Int, rows: Int, cols: Int, targets: Int,
+                   alphas: List[Float64], coefs: List[Int], intercepts: List[Int], max_iters: List[Int],
+                   tols: List[Float64], seeds: List[Int], mut iterations: List[List[Float64]],
+                   mut fitted: List[Bool]) raises:
+    """`_steps` of a fold group's members in ONE request, side by side (LF_STEPS_MEMBERS; lane w1443). A member whose
+    words its lone fit refuses stays out, and every member where the route's table does not serve the request (the host
+    column's, whose members run a core each): `fitted` stays False."""
+    var flags = native_descriptor_call(route.entry.call, LF_FLAGS, List[Int](), List[Int](), List[Float64]())
+    if (flags & LF_HAS_STEPS_MEMBERS) == 0:
+        return
+    var order = List[Int]()
+    var places = List[Int]()
+    var limits = List[Int]()
+    var numbers = List[Float64]()
+    for m in range(len(alphas)):  # driver-loop: over the group's members (their words)
+        if alphas[m] < 0.0 or not coefs[m] or not intercepts[m]:
+            continue  # (its lone fit raises its own words)
+        order.append(m)
+        places.append(coefs[m])
+        limits.append(max_iters[m] if max_iters[m] > 0 else _STEPS_MAX_ITER)
+        limits.append(seeds[m])
+        numbers.append(alphas[m])
+        numbers.append(tols[m])
+    if len(order) == 0:
+        return
+    var ran = List[Int32](length=len(order) * targets, fill=Int32(0))
+    _ = native_descriptor_call(route.entry.call, LF_STEPS_MEMBERS,
+                               [x, y, Int(places.unsafe_ptr()), Int(ran.unsafe_ptr()), Int(limits.unsafe_ptr()),
+                                Int(numbers.unsafe_ptr())],
+                               [rows, cols, targets, method, len(order)], List[Float64]())
+    for k in range(len(order)):  # driver-loop: over the members fitted (their epochs)
+        iterations[order[k]] = List[Float64]()
+        for t in range(targets):  # small-loop(the targets' iterations)
+            iterations[order[k]].append(Float64(ran[k * targets + t]))
+        fitted[order[k]] = True
+    _ = len(places)  # read through their addresses above
+    _ = len(limits)
+    _ = len(numbers)
 
 
 def ridge_steps_cut(solver: Int, iterations: List[Float64], max_iter: Int) -> Bool:
@@ -421,37 +508,152 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
             _steps(route, RIDGE_STEPS_SAG if solver == RIDGE_SOLVER_SAG else RIDGE_STEPS_SAGA, ready.x, ready.y, rows,
                    cols, targets, max_iter, seed, request.alpha, tol, request.coef, iterations)
         else:
-            var b = ready.y
-            var apart = ready.y < 0 and targets > 1  # (several targets in a slot: each one's column in a second one)
-            if targets > 1 and not apart:
-                # a target a row: its right side is `rows` consecutive words
-                var right = kit.borrow(ready.y, rows, targets)
-                var sides = kit.transpose(right)
-                b = kit.addr(sides)
-            var damp = sqrt(request.alpha)
-            # one slot for every target's column (each solve copies it before the next is written; a target made its own)
-            var column = MemberLeft(MemberHandoff())
-            if apart:
-                column = MemberLeft(member_handoff_new(route, rows, 1))
-            for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
-                var side = b + 4 * t * rows
-                if apart:
-                    var which: List[Int32] = [Int32(t)]
-                    member_handoff_columns(route, member_word_view(ready.y, rows, targets), which, column.slot.view(), 0, 1.0)
-                    side = member_x_word(column.slot.view())
-                elif b < 0:
-                    side = b  # (one target: the slot's own word)
-                _solve(SPARSE_SOLVE_LSQR, ready.x, side, rows, cols, max_iter, tol, damp, cols,
-                       request.coef + 4 * t * cols, iterations)
-            _ = column.slot.given()  # read by the solves above
+            _lsqr(kit, route, ready.x, ready.y, rows, cols, targets, request.alpha, max_iter, tol, request.coef,
+                  iterations)
     finally:
         kit.close()
         ready.release(route)  # (the prepared slots: the kit copied each before its first operation on it)
+    _intercepts(ready, request.intercept, request.coef, cols, targets, intercepts)
+    _ = len(kit.stores)  # its host words were read through their addresses above
+    _ = ready^  # read through its addresses above
+
+
+def _lsqr(mut kit: LinKit, route: DeviceRoute, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64,
+          max_iter: Int, tol: Float64, coef: Int, mut steps: List[Float64]) raises:
+    """'lsqr' over the prepared X and Y (address words: module note): a solve a target with damp = sqrt(alpha), its
+    iterations appended to `steps`."""
+    var b = y
+    var apart = y < 0 and targets > 1  # (several targets in a slot: each one's column in a second one)
+    if targets > 1 and not apart:
+        # a target a row: its right side is `rows` consecutive words
+        var right = kit.borrow(y, rows, targets)
+        var sides = kit.transpose(right)
+        b = kit.addr(sides)
+    var damp = sqrt(alpha)
+    # one slot for every target's column (each solve copies it before the next is written; a target made its own)
+    var column = MemberLeft(MemberHandoff())
+    if apart:
+        column = MemberLeft(member_handoff_new(route, rows, 1))
+    for t in range(targets):  # driver-loop: over the targets, a solve each (scikit-learn's loop)
+        var side = b + 4 * t * rows
+        if apart:
+            var which: List[Int32] = [Int32(t)]
+            member_handoff_columns(route, member_word_view(y, rows, targets), which, column.slot.view(), 0, 1.0)
+            side = member_x_word(column.slot.view())
+        elif b < 0:
+            side = b  # (one target: the slot's own word)
+        _solve(SPARSE_SOLVE_LSQR, x, side, rows, cols, max_iter, tol, damp, cols, coef + 4 * t * cols, steps)
+    _ = column.slot.given()  # read by the solves above
+
+
+def _intercepts(ready: _Prepared, center: Bool, coef: Int, cols: Int, targets: Int, intercepts: Int):
+    """The float64 intercepts of the targets x cols coefficients at `coef` (the family's, core/lm_finish.mojo): zeros
+    of a fit without one."""
     var icpt = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=intercepts)
     for t in range(targets):  # small-loop(the targets' intercepts)
         icpt[unsafe_offset=t] = 0.0
-        if request.intercept:
-            icpt[unsafe_offset=t] = lm_intercept(f32_ptr(Int(ready.x_mean.unsafe_ptr())), f32_ptr(request.coef + 4 * t * cols), cols,
+        if center:
+            icpt[unsafe_offset=t] = lm_intercept(f32_ptr(Int(ready.x_mean.unsafe_ptr())), f32_ptr(coef + 4 * t * cols), cols,
                                    ready.y_mean[t])
+
+
+def _member_released(mut kit: LinKit, matrices: Int, allocations: Int):
+    """Give back what one member's solve made in the kit (lane w1443): the host words of the matrices from place
+    `matrices` on, and the device buffers from place `allocations` on that no matrix before them lies in (a shared
+    matrix, or the kit's own zero, that the solve sent up stays). 'sparse_cg' makes two matrices of the smaller side
+    squared a member: kept to the run's end they would be a grid's count of them, where a lone fit holds its own two.
+    The matrices' places stay, unread. Never raises: a buffer that could not be freed is `LinKit.close`'s."""
+    for a in range(matrices, len(kit.matrices)):  # small-loop(the member's matrices: under a dozen)
+        kit._release_store(a)
+    var kept = List[Int]()
+    for i in range(allocations, len(kit.allocations)):  # small-loop(the member's buffers: under a dozen)
+        var id = kit.allocations[i]
+        var shared = False
+        for a in range(matrices):  # small-loop(the shared matrices: some twenty)
+            shared = shared or kit.matrices[a].device == id
+        if not shared:
+            try:
+                _ = kit.dcall(XD_DEV_FREE, [id])
+                continue
+            except:
+                pass
+        kept.append(id)
+    while len(kit.allocations) > allocations:  # small-loop(as above)
+        _ = kit.allocations.pop()
+    for i in range(len(kept)):  # small-loop(as above)
+        kit.allocations.append(kept[i])
+
+
+def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, targets: Int,
+                            alphas: List[Float64], coefs: List[Int], intercepts: List[Int], max_iters: List[Int],
+                            tols: List[Float64], seeds: List[Int], mut iterations: List[List[Float64]],
+                            mut fitted: List[Bool]) raises:
+    """SEVERAL MEMBERS' FITS BY ONE NAMED SOLVER OVER THE SAME ROWS (lane w1431; core/abi/abi_members.mojo): the members
+    of a fold group, which differ by alpha (and by max_iter, tol and seed). `request`: the group's X, y, weights, rows,
+    cols and fit_intercept (its `alpha` and `coef` are not read); member m: `alphas[m]`, its targets x cols
+    coefficients at `coefs[m]`, its float64 intercepts at `intercepts[m]`, its iterations into `iterations[m]`,
+    `fitted[m]` (False: its solve refused, nothing of it is to be read, and its lone fit raises its own words).
+
+    WHAT IS MADE ONCE, as alpha does not enter it: the preparation (`_Prepared`: the centring, the weights' scaling,
+    the means); of 'svd' the factorization of X and Y^T U (`_svd_factor`); of 'sparse_cg' the matrix of the smaller
+    side and the right sides (`_normal_parts`). A lone fit makes each once a member.
+    'sag' AND 'saga' RUN SIDE BY SIDE (lane w1443; `_steps_members`): a thread block a (member, target) in the launches of
+    one request, each member to its own last epoch in the order its own seed draws.
+    WHAT EACH OTHER MEMBER RUNS, one member after another: of 'svd' four small operations on the factor; of 'sparse_cg'
+    its system matrix and its conjugate gradients; of 'lsqr' its solves. Those two's iterations are not side by side:
+    each solve is one request of the sparse.linalg entry, whose dot products wait for themselves on NVIDIA over many
+    rows (gemm/checks/gemm_identical.mojo DEVIATION 2595), so rounds of them would still wait a member at a time.
+    EVERY MEMBER'S WORDS ARE ITS LONE FIT'S: the same operations on the same words (`ridge_named_run` runs these
+    functions with one member's alpha); what is shared is read by a member's operations and written by none.
+    Raises where the shared part refuses: then no member is fitted."""
+    var rows = request.rows
+    var cols = request.cols
+    var count = len(alphas)
+    if rows <= 0 or cols <= 0 or targets < 1:
+        raise Error("Ridge: rows, cols and targets must be positive")
+    if not request.x or not request.y:
+        raise Error("Ridge: null fit buffer")
+    var caps = entry_ref_call(route.fourth, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
+    var kit = LinKit(route.fourth, caps)
+    var ready = _Prepared(route, request, targets)
+    try:
+        var factor = _SvdFactor(0, 0, 0, 0, 0)
+        var parts = _NormalParts(0, 0, 0)
+        if solver == RIDGE_SOLVER_SVD:
+            factor = _svd_factor(kit, ready.x, ready.y, rows, cols, targets)
+        elif solver == RIDGE_SOLVER_SPARSE_CG:
+            parts = _normal_parts(kit, ready.x, ready.y, rows, cols, targets)
+        _ = kit.shared_zero()  # (made before the members, so that it is none of theirs: `_member_released`)
+        var steps = solver == RIDGE_SOLVER_SAG or solver == RIDGE_SOLVER_SAGA
+        if steps:
+            _steps_members(route, RIDGE_STEPS_SAG if solver == RIDGE_SOLVER_SAG else RIDGE_STEPS_SAGA, ready.x, ready.y,
+                           rows, cols, targets, alphas, coefs, intercepts, max_iters, tols, seeds, iterations, fitted)
+        for m in range(0 if steps else count):  # driver-loop: over the group's members (their solves over the shared words)
+            if alphas[m] < 0.0 or not coefs[m] or not intercepts[m]:
+                continue  # (its lone fit raises its own words)
+            var matrices = len(kit.matrices)
+            var allocations = len(kit.allocations)
+            try:
+                iterations[m] = List[Float64]()
+                if solver == RIDGE_SOLVER_SVD:
+                    if factor.rank > 0:
+                        var found = _svd_member(kit, factor, alphas[m])
+                        unsafe_memcpy(dest=f32_ptr(coefs[m]), src=kit.ptr(found), count=targets * cols)
+                elif solver == RIDGE_SOLVER_SPARSE_CG:
+                    _normal_member(kit, parts, rows, cols, targets, alphas[m], max_iters[m], tols[m], coefs[m],
+                                   iterations[m])
+                else:
+                    _lsqr(kit, route, ready.x, ready.y, rows, cols, targets, alphas[m], max_iters[m], tols[m], coefs[m],
+                          iterations[m])
+                fitted[m] = True
+            except:
+                fitted[m] = False  # (its lone fit raises what its solve refused)
+            _member_released(kit, matrices, allocations)
+    finally:
+        kit.close()
+        ready.release(route)  # (the prepared slots: the kit copied each before its first operation on it)
+    for m in range(count):  # driver-loop: over the group's members (their intercepts, from the shared means)
+        if fitted[m]:
+            _intercepts(ready, request.intercept, coefs[m], cols, targets, intercepts[m])
     _ = len(kit.stores)  # its host words were read through their addresses above
     _ = ready^  # read through its addresses above

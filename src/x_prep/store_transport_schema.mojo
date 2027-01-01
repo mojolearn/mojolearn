@@ -39,7 +39,7 @@ def xp_dev_schema(op: Int) raises -> Tuple[Int, Int]:
     if op == XP_DEV_REPLACED:
         return (2, 7)
     if op == XP_DEV_AVERAGES:
-        return (3, 5)
+        return (3, 6)
     if op == XP_DEV_TREE_WALK:
         return (10, 7)
     if op == XP_DEV_SORTED:

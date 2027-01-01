@@ -12,9 +12,11 @@ optimize/sensitivity_program.mojo `event_slopes_record`. A gradient w in E is w'
 of solve_ivp's events (`_hit_seed`: the time of a hit moves as g says, and z with it by its own slope), over the joined equation, and what it gives q is added.
 z itself is not answered: S at the hit's time held fixed is dy(t)/dp - f dt/dp.
 
-NOT SERVED: y and dy of a call without t_eval; t_span and t_eval, which are read as they stand. CARE: once per node, output and set of shapes. State: none.
+THE TIMES of t_eval move y and dy by the joined equation's own right-hand side (`_times_moved`), so observation times can be optimized.
+
+NOT SERVED: y and dy of a call without t_eval; t_span, which is read as it stands; the events in t_eval. CARE: once per node, output and set of shapes. State: none.
 Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.program_slopes import program_loaded, program_words
@@ -43,7 +45,8 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var options = String("")
     if program.byte_length() == 0 or start_at < 0 or span_at < 0 or not _plain_options(doc, root, method, options):
         return False
-    if r.wants(span_at) or r.wants(times_at):
+    var of_times = r.wants(times_at)
+    if r.wants(span_at):
         return False
     var is_batch = call.in_shapes[start_at].ndim == 2
     var count = call.in_shapes[start_at].d[0] if is_batch else 1
@@ -55,13 +58,14 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var of_numbers = wrt != "y0" and not of_t0 and k > 0
     var devices = 0
     if call.output >= verify_c_function_describe(verify_c_function_find(call.name), devices):
-        if is_batch:
-            return False  # (how many of a state's places hold an event is a number of the run)
+        if is_batch or of_times:
+            return False  # (how many of a state's places hold an event is a number of the run; t_eval's times are not the events')
         return _events(call, r, program, rule_program_of(doc, root, String("events")), method, options, n, k, of_y0, of_numbers, of_t0)
     if call.output < 1 or call.output > 2 or times_at < 0:
         return False
     var of_args = r.wants(args_at)
-    if not (r.wants(start_at) or of_args):
+    var swept = r.wants(start_at) or of_args
+    if not (swept or of_times):
         return True
     var points = call.out_shape.d[call.out_shape.ndim - 1]
     if call.in_shapes[times_at].count() != points or points < 1:
@@ -99,7 +103,13 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var each_g = p.reshape(g, [count, n if call.output == 1 else rest, points])
     var starts = List[Int]()
     var to_args = -1
-    for b in range(count):  # driver-loop: over the initial states (program building, once per binding)
+    var to_times = -1
+    if of_times:
+        var whole = p.reshape(p.transpose(p.join([each_y, each_dy], 1)), [count * points, wide])
+        var given = p.reshape(p.transpose(each_g), [count * points, n if call.output == 1 else rest])
+        to_times = p.reshape(_times_moved(p, joined, whole, given, 0 if call.output == 1 else n, times, theta, k, count, points),
+                             call.in_shapes[times_at].dims())
+    for b in range(count if swept else 0):  # driver-loop: over the initial states (program building, once per binding)
         var y = p.reshape(p.narrow(each_y, 0, b, 1), [n, points])
         var dy = p.reshape(p.narrow(each_dy, 0, b, 1), [rest, points])
         var states = p.transpose(p.join([y, dy], 0))  # (points, N)
@@ -122,14 +132,35 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         starts.append(to_start)
         if of_args and k > 0:
             to_args = q if to_args < 0 else p.add(to_args, q)  # (args are every state's: the sum, in the states' order)
-    var all_starts = p.reshape(p.join(starts, 0), call.in_shapes[start_at].dims())
+    var all_starts = p.reshape(p.join(starts, 0), call.in_shapes[start_at].dims()) if swept else -1
     if to_args >= 0:
         to_args = p.reshape(to_args, call.in_shapes[args_at].dims())
-    r.give(start_at, all_starts)
+    if swept:
+        r.give(start_at, all_starts)
+    if of_times:
+        r.give(times_at, to_times)
     if to_args >= 0:
         r.give(args_at, to_args)
     r.refuse_answer(False, String("the integration did not reach every time of t_eval, or a value is not finite"))
     return True
+
+
+def _times_moved(mut p: RuleProgram, joined: String, states: Int, seeds: Int, first: Int, times: Int, theta: Int, k: Int, count: Int,
+                 points: Int) raises -> Int:
+    """The gradient of the answered times, (1, points): z at a time of its own moves with it by the joined equation's right-hand side there,
+    dy/dt = f and dS/dt = (df/dy) S + df/dargs, and with no other's. `states`, (count points, N), holds z at every time of every initial
+    state, and `seeds` the gradient in its columns from `first` on. No integration: the right-hand side at all of the rows is one call
+    (sensitivity.evaluate), whatever their number. The times are every state's, so its rows are added up."""
+    var rows = count * points
+    var every = p.full([count, points], Float32(1))
+    var at = p.reshape(p.mul(p.reshape(times, [1, points]), every), [rows, 1])
+    var parts: List[Int] = [at, states]
+    if theta >= 0:
+        parts.append(p.mul(p.reshape(theta, [1, k]), p.full([rows, k], Float32(1))))
+    var members = String("\"func\": ") + _made(String(""), joined) + ", " + rule_mark(String("X"), 0)
+    var rates = p.call(String("sensitivity.evaluate"), [p.join(parts, 1)], members, [rows, p.dim(states, 1)])
+    var own = p.narrow(rates, 1, first, p.dim(seeds, 1))
+    return p.sum(p.reshape(p.sum(p.mul(seeds, own), [1]), [count, points]), [0])
 
 
 def _start_moved(mut p: RuleProgram, program: String, t_first: Int, y0: Int, theta: Int, a: Int, n: Int, k: Int) raises -> Int:
@@ -274,5 +305,5 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
 
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
-    return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, with rtol, atol and max_step given as "
-                  + "numbers; the events of a batch of states have none")
+    return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, and t_eval itself, of y and of dy, with "
+                  + "rtol, atol and max_step given as numbers; the events of a batch of states have none")

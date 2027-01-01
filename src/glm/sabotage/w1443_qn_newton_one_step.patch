@@ -1,0 +1,10 @@
+diff --git a/glm/impl/qn/qn_members_newton.mojo b/glm/impl/qn/qn_members_newton.mojo
+--- a/glm/impl/qn/qn_members_newton.mojo
++++ b/glm/impl/qn/qn_members_newton.mojo
+@@ -115,5 +115,5 @@
+     def _next(mut self, mut place: QnPlace):
+         """The loop's head: one more Newton step, or the end of the count."""
+-        if place.k >= self.param.max_iterations:
++        if place.k >= 1:  # SABOTAGE w1443-qn-newton-one-step (lane w1443): a member's loop ends after its first Newton step
+             place.phase = QN_LAST
+             return

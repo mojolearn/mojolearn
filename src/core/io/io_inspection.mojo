@@ -8,7 +8,9 @@ from core.prep_entry_table import xp_transport_call
 from core.resident_upload_count import handoff_slot_note
 from core.store_entry_table import xp_store_ref
 from core.xp_dev_door import XP_DEV_DOOR
-from core.xp_dev_inspection import XP_DEV_AVERAGES, XP_DEV_READ_PART, XP_DEV_REPLACED, XP_DEV_SORTED, XP_DEV_TREE_WALK
+from core.xp_dev_inspection import (
+    AVERAGES_AT_HOME, XP_DEV_AVERAGES, XP_DEV_READ_PART, XP_DEV_REPLACED, XP_DEV_SORTED, XP_DEV_TREE_WALK,
+)
 from std.memory import bitcast
 
 
@@ -62,10 +64,10 @@ def member_handoff_part(h: MemberHandoff, first: Int, count: Int, other: Int = -
 
 
 def member_device_averages(route: DeviceRoute, values: Int, weights: Int, n: Int, cols: Int, take: Int, outs: Int,
-                           count: Int, dst: Int) raises:
-    """core/row_averages.mojo `row_averages_host` on `route`'s device."""
+                           count: Int, dst: Int, form: Int = AVERAGES_AT_HOME) raises:
+    """core/row_averages.mojo `row_averages_host` on `route`'s device; `form`: what `values` is the address of (AVERAGES_*)."""
     var at: List[Int] = [values, weights, dst]
-    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_AVERAGES, at, [n, cols, take, outs, count])
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_AVERAGES, at, [n, cols, take, outs, count, form])
 
 
 def member_device_tree_walk(route: DeviceRoute, a: List[Int], trees: Int, nodes: Int, width: Int, nf: Int, points: Int,

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_identify.mojo b/sensitivity/rules_identify.mojo
+--- a/sensitivity/rules_identify.mojo
++++ b/sensitivity/rules_identify.mojo
+@@ -199,3 +199,3 @@
+         var cubes = p.mul(p.mul(lengths, lengths), lengths)
+-        var weights = p.reshape(p.scale(p.mul(g, cubes), Float32(-0.5 / bound)), [d, 1])
++        var weights = p.reshape(p.scale(p.mul(g, cubes), Float32(-1.0 / bound)), [d, 1])  # SABOTAGE S1-length-gradient-doubled
+         var made = p.matmul(p.transpose(turned), p.mul(turned, weights))

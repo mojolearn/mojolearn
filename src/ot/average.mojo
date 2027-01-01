@@ -10,11 +10,12 @@ across the histograms below stopThr, looked at in the first and in every tenth i
 (Cuturi, Doucet 2014, algorithm 2): the exact plan from the points to every cloud, each point moved to the weighted mean of what it
 sends mass to, until the points stop moving.
 
-CARE: a wait in ten iterations, or one an iteration of the free-support one. No state."""
+CARE: a wait in ten iterations; of the free-support one a few an iteration, and one a batch of pivots for all the measures whose costs are held
+at once (_TOGETHER). No state."""
 from core.d64_words import dcanon, dv
 from core.step_run import StepInts
 from formats.sparse_make_body import MK_FROM_I32
-from ot.exact import levelled, transport_plan
+from ot.exact import Transport, levelled, transport_plans
 from ot.run import OtRun
 from ot.scaling import (
     SM_LOG, SM_SINKHORN, SM_STABILIZED, ScalingAsk, _begin, _frame, _half, _kernel, _stable_frame, absorb, parts,
@@ -23,6 +24,10 @@ from ot.words import (
     OK_BAR_LOG, OK_BAR_MEAN, OK_BAR_SPREAD, OK_BAR_UPDATE, OK_OUTER, OK_SQUARES, OK_WITH, OM_EXP, OW_AXPY, OW_DIV, OW_MUL, OW_OFF,
     SB_LOG, SB_SIDE, SB_STABLE, SQ_KIND, SS_NOW,
 )
+
+#: the numbers of the costs of measures whose plans are sought side by side (128 MiB, and a few times that with their plans); one measure may
+#: have more. No number of an answer depends on it
+comptime _TOGETHER = 16777216
 
 
 struct Average(Copyable, Movable):
@@ -134,14 +139,24 @@ def free_support_average(mut r: OtRun, clouds: List[Cloud], start: Int, b: Int, 
         r.back(room)
         var total = r.filled(cells, 0.0)  # (a launch: the 0 goes with it)
         var held = r.mark()
-        for c in range(len(clouds)):  # driver-loop: over the measures
+        var first = 0
+        while first < len(clouds):  # driver-loop: over the runs of measures whose plans are sought side by side
             r.back(held)
-            var n = clouds[c].count
-            var cost = r.m.take_words(k * n)
-            r.step[OK_SQUARES](k * n, 3 * k * n * d, made.at, clouds[c].points, cost, n, d)
-            var moved = transport_plan(r, b, even[c], cost, k, n, pivots)
-            var sent = r.product(moved.plan, turned[c], k, d, n)
-            r.step[OK_WITH, OW_AXPY](cells, 2 * cells, total, sent, total, shares + c)
+            var asked = List[Transport]()
+            var words = 0
+            for c in range(first, len(clouds)):  # driver-loop: over a run's measures
+                var n = clouds[c].count
+                if c > first and words + k * n > _TOGETHER:
+                    break
+                words += k * n
+                var cost = r.m.take_words(k * n)
+                r.step[OK_SQUARES](k * n, 3 * k * n * d, made.at, clouds[c].points, cost, n, d)
+                asked.append(Transport(b, even[c], cost, k, n))
+            var moved = transport_plans(r, asked, pivots)
+            for e in range(len(asked)):  # driver-loop: over a run's measures, in their order
+                var sent = r.product(moved[e].plan, turned[first + e], k, d, asked[e].n)
+                r.step[OK_WITH, OW_AXPY](cells, 2 * cells, total, sent, total, shares + first + e)
+            first += len(asked)
         var next = r.joined[OW_MUL](total, factor, cells)
         var off = r.joined[OW_OFF](next, made.at, cells)
         var sum = r.folded(off, cells)
