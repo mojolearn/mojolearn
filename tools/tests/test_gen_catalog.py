@@ -565,6 +565,9 @@ def test_what_is_counted_of_the_shapes(tree):
     x, silent = {"name": "x", "kind": "array", "shape": "[n]"}, {"name": "z", "kind": "array", "shape": "[...]"}
     assert one(parameters=[x]) == ("complete", []) and one(parameters=[{"name": "k", "kind": "int"}]) == ("none", [])
     assert one(parameters=[x], returns=[silent]) == ("partial", ["->z"]) and one(parameters=[silent]) == ("unknown", ["z"])
+    # (a text answered has no axes to state; an answer of numbers without a shape is silent)
+    assert one(parameters=[x], returns=[{"name": "status", "kind": "array", "dtype": "TEXT"}]) == ("complete", [])
+    assert one(parameters=[x], returns=[{"name": "nnz", "kind": "array", "dtype": "I64"}]) == ("partial", ["->nnz"])
     # (why a shape can not be said is a statement; so are a rule, and the argument whose shape an answer has)
     for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"shape_of": "x"}):
         assert one(parameters=[x], returns=[dict(silent, **told)]) == ("complete", [])

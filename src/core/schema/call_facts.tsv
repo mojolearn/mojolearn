@@ -3673,6 +3673,194 @@ differentiate.*	->success	undecided	df's shape	differentiate/differentiate_entry
 differentiate.*	->status	undecided	df's shape	differentiate/differentiate_entry.mojo	call.status = _answer(there, fields, "status", MEMBER_I32, shape)
 differentiate.*	->nit	undecided	df's shape	differentiate/differentiate_entry.mojo	call.nit = _answer(there, fields, "nit", MEMBER_I32, shape)
 differentiate.*	->nfev	undecided	df's shape	differentiate/differentiate_entry.mojo	call.nfev = _answer(there, fields, "nfev", MEMBER_I32, shape)
+# ---- spatial.transform (src/astro/rotation_entry.mojo, rotation_run.mojo): a rotation is 4 numbers, a rigid transform 4 by 4, any axes before them, which broadcast
+spatial.transform.rotation_from_matrix	matrix	shape	[...,3,3]	astro/rotation_entry.mojo	_wanted(x, "matrix", [3, 3])
+spatial.transform.rotation_from_rotvec	rotvec	shape	[...,3]	astro/rotation_entry.mojo	_wanted(x, "rot_vec", [3])
+spatial.transform.rotation_from_mrp	mrp	shape	[...,3]	astro/rotation_entry.mojo	_wanted(x, "mrp", [3])
+spatial.transform.rotation_from_euler	angles	shape	[] or [...,axes]	astro/rotation_entry.mojo	"ValueError: Expected last dimension of `angles` to match number of sequence axes specified, got "
+spatial.transform.rotation_from_davenport	axes	shape	[3] or [...,turns,3]	astro/rotation_entry.mojo	"ValueError: Axes must be vectors of length 3."
+spatial.transform.rotation_from_davenport	angles	shape	[] or [...,angles]	astro/rotation_entry.mojo	"ValueError: Expected `angles` to match number of axes, got "
+spatial.transform.rotation_from_davenport	->quat	undecided	the axes of axes before its last two broadcast with those of angles before its last, and 4	astro/rotation_entry.mojo	return _done(c.answer("quat", into, with_tail(lead, [4])))
+spatial.transform.rotation_from_euler	->quat	undecided	the axes of angles before its last, and 4; (4,) of one number	astro/rotation_entry.mojo	return _done(c.answer("quat", into, with_tail(lead, [4])))
+spatial.transform.rotation_as_davenport	axes	shape	[...,3,3]	astro/rotation_entry.mojo	"ValueError: Expected 3 axes, got "
+spatial.transform.rotation_as_*	->angles	shape	[...,3]	astro/rotation_entry.mojo	fields.append(c.answer("angles", into, with_tail(lead, [3])))
+spatial.transform.rotation_as_matrix	->matrix	shape	[...,3,3]	astro/rotation_entry.mojo	return _same[RT_AS_MATRIX](x, [4], [3, 3], "matrix", 40)
+spatial.transform.rotation_as_rotvec	->rotvec	shape	[...,3]	astro/rotation_entry.mojo	return _same[RT_AS_ROTVEC](x, [4], [3], "rotvec", 400, flag)
+spatial.transform.rotation_as_mrp	->mrp	shape	[...,3]	astro/rotation_entry.mojo	return _same[RT_AS_MRP](x, [4], [3], "mrp", 20)
+spatial.transform.rotation_magnitude	->angles	undecided	quat's axes before its last: one number of one rotation	astro/rotation_entry.mojo	return _same[RT_MAGNITUDE](x, [4], List[Int](), "angles", 200)
+spatial.transform.rotation_approx_equal	->equal	undecided	the axes of quat and of other before their last, broadcast: one truth of two rotations	astro/rotation_entry.mojo	fields.append(c.flags("equal", into, lead))
+spatial.transform.rotation_apply	vectors	shape	[...,3]	astro/rotation_entry.mojo	"ValueError: Expected input of shape (..., 3), got "
+spatial.transform.rotation_apply	->vectors	shape	[...,3]	astro/rotation_entry.mojo	return _pair[RT_APPLY](x, y, 1, 1, [3], "vectors", 80
+spatial.transform.rotation_mean	weights	undecided	a shape that broadcasts to quat's axes before its last	astro/rotation_run.mojo	"ValueError: Expected `weights` to be broadcastable to rotation shape, got shape "
+spatial.transform.rotation_mean	->quat	undecided	quat's shape without the axes that axis names: (4,) where it is None	astro/rotation_run.mojo	return c.answer(name^, into, with_tail(kept, tail))
+spatial.transform.rotation_reduce	quat	shape	[4] or [n,4]	astro/rotation_entry.mojo	: rotations with more than 1 leading dimension are not supported.
+spatial.transform.rotation_reduce	left	shape	[4] or [l,4]	astro/rotation_entry.mojo	: rotations with more than 1 leading dimension are not supported.
+spatial.transform.rotation_reduce	right	shape	[4] or [r,4]	astro/rotation_entry.mojo	: rotations with more than 1 leading dimension are not supported.
+spatial.transform.rotation_reduce	->quat	shape_of	quat	astro/rotation_entry.mojo	fields.append(c.answer("quat", into, with_tail(lead, [4])))
+spatial.transform.rotation_reduce	->left_best	undecided	(n,) for n rotations, (1,) for one	astro/rotation_entry.mojo	var choice = List[Int64](length=count, fill=Int64(0))
+spatial.transform.rotation_reduce	->right_best	undecided	(n,) for n rotations, (1,) for one	astro/rotation_entry.mojo	var choice = List[Int64](length=count, fill=Int64(0))
+spatial.transform.rotation_concatenate	rotations	undecided	a list of rotations, (4,) or (n, ..., 4), whose axes after the first agree	astro/rotation_entry.mojo	: the shapes to concatenate differ after their first axis
+spatial.transform.rotation_concatenate	->quat	undecided	the rotations one behind another along their first axis, and 4	astro/rotation_entry.mojo	lead[0] = total
+spatial.transform.rotation_create_group	->quat	shape	[rotations,4]	astro/rotation_entry.mojo	return _done(c.answer("quat", into, [count, 4]))
+spatial.transform.rotation_identity	->quat	undecided	(4,); with num (num, 4), with shape its axes and 4	astro/rotation_entry.mojo	`num` and `shape` of identity and random: one rotation, num of them, or a shape.
+spatial.transform.rotation_random	->quat	undecided	(4,); with num (num, 4), with shape its axes and 4	astro/rotation_entry.mojo	`num` and `shape` of identity and random: one rotation, num of them, or a shape.
+spatial.transform.rigid_transform_identity	->matrix	undecided	(4, 4); with num (num, 4, 4), with shape its axes and 4, 4	astro/rotation_entry.mojo	`num` and `shape` of identity and random: one rotation, num of them, or a shape.
+spatial.transform.*	shape	undecided	a number or a list of numbers	astro/rotation_entry.mojo	: shape is a number or a list of numbers
+spatial.transform.rotation_align_vectors	a	shape	[3] or [n,3]	astro/rotation_entry.mojo	` to have shape (3,) or (N, 3), got
+spatial.transform.rotation_align_vectors	b	shape	[3] or [n,3]	astro/rotation_entry.mojo	` to have shape (3,) or (N, 3), got
+spatial.transform.rotation_align_vectors	weights	shape	[n]	astro/rotation_run.mojo	"ValueError: Expected `weights` to be 1 dimensional, got shape "
+spatial.transform.rotation_align_vectors	->quat	shape	[4]	astro/rotation_run.mojo	fields.append(c.answer("quat", into, [4]))
+spatial.transform.rotation_align_vectors	->rssd	shape	[]	astro/rotation_run.mojo	fields.append(c.answer("rssd", into + 4, List[Int]()))
+spatial.transform.rotation_align_vectors	->sensitivity	shape	[3,3]	astro/rotation_run.mojo	fields.append(c.answer("sensitivity", into + 5, [3, 3]))
+spatial.transform.*	times	shape	[n]	astro/rotation_entry.mojo	"ValueError: Expected times to be specified in a 1 dimensional array, got "
+spatial.transform.slerp	rotations	shape	[n,4]	astro/rotation_entry.mojo	"ValueError: Expected number of rotations to be equal to number of timestamps given, got "
+spatial.transform.rotation_spline*	rotations	shape	[n,4]	astro/rotation_entry.mojo	"ValueError: Expected number of rotations to be equal to number of timestamps given, got "
+spatial.transform.*	t	shape	[] or [m]	astro/rotation_entry.mojo	"ValueError: `times` must be at most 1-dimensional."
+spatial.transform.slerp	->quat	shape	[4] or [m,4]	astro/rotation_entry.mojo	return _done(c.answer("quat", into, with_tail(lead, [4])))
+spatial.transform.rotation_spline	->coeff	shape	[3,n - 1,3]	astro/rotation_run.mojo	return c.answer("coeff", into, [3, n - 1, 3])
+spatial.transform.rotation_spline_evaluate	coeff	shape	[3,n - 1,3]	astro/rotation_entry.mojo	"ValueError: Expected `coeff` to have shape (3, "
+spatial.transform.rotation_spline_evaluate	order	minimum	0	astro/rotation_entry.mojo	"ValueError: `order` must be 0, 1 or 2."
+spatial.transform.rotation_spline_evaluate	order	maximum	2	astro/rotation_entry.mojo	"ValueError: `order` must be 0, 1 or 2."
+spatial.transform.rotation_spline_evaluate	->values	undecided	t's shape and 4, or 3 for a rate (order 1) or an acceleration (order 2)	astro/rotation_entry.mojo	var size = 4 if order == 0 else 3
+spatial.transform.rigid_transform_from_exp_coords	exp_coords	shape	[...,6]	astro/rotation_entry.mojo	_wanted(x, "exp_coords", [6])
+spatial.transform.rigid_transform_from_dual_quat	dual_quat	shape	[...,8]	astro/rotation_entry.mojo	_wanted(x, "dual_quat", [8])
+spatial.transform.rigid_transform_as_exp_coords	->exp_coords	shape	[...,6]	astro/rotation_entry.mojo	return _same[RT_RIGID_AS_EXP](x, [4, 4], [6], "exp_coords", 1000)
+spatial.transform.rigid_transform_as_dual_quat	->dual_quat	shape	[...,8]	astro/rotation_entry.mojo	return _same[RT_RIGID_AS_DUAL](x, [4, 4], [8], "dual_quat", 120, q[unsafe_offset=_FLAG2])
+spatial.transform.rigid_transform_as_components	->translation	shape	[...,3]	astro/rotation_entry.mojo	fields.append(c.answer("translation", move, with_tail(lead, [3])))
+spatial.transform.rigid_transform_as_components	->rotation	shape	[...,4]	astro/rotation_entry.mojo	fields.append(c.answer("rotation", turn, with_tail(lead, [4])))
+spatial.transform.rigid_transform_apply	vector	shape	[...,3]	astro/rotation_entry.mojo	_wanted(y, "vector", [3])
+spatial.transform.rigid_transform_apply	->vectors	shape	[...,3]	astro/rotation_entry.mojo	return _pair[RT_RIGID_APPLY](x, y, 2, 1, [3], "vectors", 40
+spatial.transform.rigid_transform_multiply	other	shape	[...,4,4]	astro/rotation_entry.mojo	_wanted(y, "other", [4, 4])
+spatial.transform.rigid_transform_mean	weights	undecided	a shape that broadcasts to matrix's axes before its last two	astro/rotation_run.mojo	"ValueError: Expected `weights` to be broadcastable to rotation shape, got shape "
+spatial.transform.rigid_transform_mean	->matrix	undecided	matrix's shape without the axes that axis names: (4, 4) where it is None	astro/rotation_run.mojo	return c.answer(name^, into, with_tail(kept, tail))
+spatial.transform.rigid_transform_concatenate	transforms	undecided	a list of transforms, (4, 4) or (n, ..., 4, 4), whose axes after the first agree	astro/rotation_entry.mojo	: the shapes to concatenate differ after their first axis
+spatial.transform.rigid_transform_concatenate	->matrix	undecided	the transforms one behind another along their first axis, and 4, 4	astro/rotation_entry.mojo	lead[0] = total
+spatial.transform.*	rotation	shape	[...,4]	astro/rotation_entry.mojo	_wanted(turn, "rotation", [4])
+spatial.transform.*	translation	shape	[...,3]	astro/rotation_entry.mojo	_wanted(move, "translation", [3])
+spatial.transform.rigid_*	matrix	shape	[...,4,4]	astro/rotation_entry.mojo	_wanted(x, "matrix", [4, 4])
+spatial.transform.rigid_*	->matrix	shape	[...,4,4]	astro/rotation_entry.mojo	return _done(c.answer("matrix", into, with_tail(lead, [4, 4])))
+spatial.transform.rotation_*	other	shape	[...,4]	astro/rotation_entry.mojo	_wanted(y, "other", [4])
+spatial.transform.rotation_*	quat	shape	[...,4]	astro/rotation_entry.mojo	_wanted(x, "quat", [4])
+spatial.transform.rotation_*	->quat	shape	[...,4]	astro/rotation_entry.mojo	return _done(c.answer(name^, into, with_tail(lead, answer)))
+# ---- spatial, points and rectangles (src/spatial/points_fn_entry.mojo): a rectangle has m coordinates; one of a single coordinate stretches
+spatial.rectangle*	maxes	shape	[m]	spatial/points_fn_entry.mojo	: maxes and mins must be one-dimensional and of one length,
+spatial.rectangle*	mins	shape	[m]	spatial/points_fn_entry.mojo	: maxes and mins must be one-dimensional and of one length,
+spatial.rectangle	->maxes	shape	[m]	spatial/points_fn_entry.mojo	var maxes = _at(made.alloc(0, [m]))
+spatial.rectangle	->mins	shape	[m]	spatial/points_fn_entry.mojo	var mins = _at(made.alloc(1, [m]))
+spatial.rectangle	->bounds	shape	[2,m]	spatial/points_fn_entry.mojo	var bounds = _at(made.alloc(2, [2, m]))
+spatial.rectangle_volume	->volume	shape	[]	spatial/points_fn_entry.mojo	_at(made.alloc(0, none))[unsafe_offset=0] = box_product(m, words)
+spatial.rectangle_split	->less_maxes	shape	[m]	spatial/points_fn_entry.mojo	var less_top = _at(made.alloc(0, [m]))
+spatial.rectangle_split	->less_mins	shape	[m]	spatial/points_fn_entry.mojo	var less_low = _at(made.alloc(1, [m]))
+spatial.rectangle_split	->greater_maxes	shape	[m]	spatial/points_fn_entry.mojo	var more_top = _at(made.alloc(2, [m]))
+spatial.rectangle_split	->greater_mins	shape	[m]	spatial/points_fn_entry.mojo	var more_low = _at(made.alloc(3, [m]))
+spatial.rectangle_*_distance_point	x	undecided	(..., m), or a last axis of 1, which stretches	spatial/points_fn_entry.mojo	if last != m and last != 1 and m != 1:
+spatial.rectangle_*_distance_point	->distance	undecided	x's shape without its last axis	spatial/points_fn_entry.mojo	var dst = kept.alloc(made, 0, shape)
+spatial.rectangle_*_distance_rectangle	other	shape	[2,theirs]	spatial/points_fn_entry.mojo	: other takes a Rectangle, or its bounds: the maxes and the
+spatial.rectangle_*_distance_rectangle	->distance	shape	[]	spatial/points_fn_entry.mojo	var dst = made.alloc(0, none)
+spatial.rectangle_*	p	exclusive_minimum	0	spatial/points_fn_entry.mojo	: p must be positive, got
+spatial.minkowski_distance*	p	exclusive_minimum	0	spatial/points_fn_entry.mojo	: p must be positive, got
+spatial.minkowski_distance*	x	undecided	(..., d), one axis at least, whose axes broadcast with y's	spatial/points_fn_entry.mojo	: x and y must have at least one axis
+spatial.minkowski_distance*	y	undecided	(..., d), one axis at least, whose axes broadcast with x's	spatial/points_fn_entry.mojo	: x and y must have at least one axis
+spatial.minkowski_distance*	->distance	undecided	the broadcast of x and y without its last axis	spatial/points_fn_entry.mojo	var d = shape.pop()
+spatial.geometric_slerp	start	shape	[d]	spatial/points_fn_entry.mojo	"ValueError: Start and end coordinates must be one-dimensional"
+spatial.geometric_slerp	end	shape	[d]	spatial/points_fn_entry.mojo	"ValueError: Start and end coordinates must be one-dimensional"
+spatial.geometric_slerp	t	shape	[] or [k]	spatial/points_fn_entry.mojo	"ValueError: The interpolation parameter value must be one dimensional."
+spatial.geometric_slerp	->path	shape	[d] or [k,d]	spatial/points_fn_entry.mojo	var dst = kept.alloc(made, 0, shape)
+# ---- spatial, geometry (src/x_neighbors/graph_fn_entry.mojo, src/gemm/linalg_fn_entry.mojo, src/spatial/distance_fn_entry.mojo): n points of d coordinates
+spatial.distance_matrix	->Y	shape	[m,n]	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+spatial.distance_matrix	y	shape	[n,d]	spatial/distance_fn_entry.mojo	"ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == "
+spatial.procrustes	->mtx1	shape_of	data1	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
+spatial.procrustes	->mtx2	shape_of	data1	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
+spatial.procrustes	->disparity	shape	[]	gemm/linalg_fn_entry.mojo	_results(a)[].append(result_words(String("disparity"), left, 0))
+spatial.Delaunay	->simplices	shape	[simplices,d + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("simplices"), answer.simplices, stay, d + 1)
+spatial.Delaunay	->neighbors	shape	[simplices,d + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("neighbors"), answer.neighbors, stay, d + 1)
+spatial.Delaunay	->convex_hull	shape	[facets,d]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("convex_hull"), answer.outline, stay, d)
+spatial.Delaunay	->vertex_to_simplex	undecided	a number for each point, those added among them	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("vertex_to_simplex"), answer.one, stay)
+spatial.Delaunay	->vertex_neighbor_indptr	undecided	a number more than there are points, those added among them	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("vertex_neighbor_indptr"), answer.near_ptr, stay)
+spatial.Delaunay	->vertex_neighbor_indices	shape	[places]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("vertex_neighbor_indices"), answer.near, stay)
+spatial.ConvexHull	->vertices	shape	[corners]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("vertices"), answer.vertices, stay)
+spatial.ConvexHull	->simplices	shape	[facets,d]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("simplices"), answer.simplices, stay, d)
+spatial.ConvexHull	->neighbors	shape	[facets,d]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("neighbors"), answer.neighbors, stay, d)
+spatial.ConvexHull	->equations	shape	[facets,d + 1]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("equations"), answer.equations, stay, 2, d + 1)
+spatial.ConvexHull	->area	shape	[]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("area"), answer.area, stay, 0)
+spatial.ConvexHull	->volume	shape	[]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("volume"), answer.volume, stay, 0)
+spatial.Voronoi	->vertices	shape	[corners,d]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("vertices"), answer.vertices, stay, 2, d)
+spatial.Voronoi	->ridge_points	shape	[ridges,2]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("ridge_points"), answer.ridge_points, stay, 2)
+spatial.Voronoi	->ridge_vertices	shape	[places]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("ridge_vertices"), answer.ridges, stay)
+spatial.Voronoi	->ridge_indptr	shape	[ridges + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("ridge_indptr"), answer.ridge_ptr, stay)
+spatial.SphericalVoronoi	center	shape	[d]	x_neighbors/graph_fn_entry.mojo	: center must have the points'
+spatial.SphericalVoronoi	->vertices	shape	[corners,d]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("vertices"), answer.vertices, stay, 2, d)
+spatial.SphericalVoronoi	->region_indptr	shape	[n + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("region_indptr"), answer.region_ptr, stay)
+spatial.SphericalVoronoi	->sorted_regions	shape	[ordered]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("sorted_regions"), answer.ordered, stay)
+spatial.SphericalVoronoi	->areas	undecided	a number for each point in two and three dimensions, else none	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("areas"), answer.areas, stay, 1)
+spatial.*Voronoi	->regions	shape	[corners_listed]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("regions"), answer.regions, stay)
+spatial.Voronoi	->region_indptr	undecided	a number more than there are points, those added among them	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("region_indptr"), answer.region_ptr, stay)
+spatial.HalfspaceIntersection	halfspaces	shape	[n,d + 1]	x_neighbors/graph_fn_entry.mojo	var d = cols - 1 if operation == GRAPH_FN_HALFSPACES else cols
+spatial.HalfspaceIntersection	interior_point	shape	[d]	x_neighbors/graph_fn_entry.mojo	"ValueError: Feasible point must be a (ndim-1,) array"
+spatial.HalfspaceIntersection	->halfspaces	shape	[rows,d + 1]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("points") if hull else String("halfspaces"), rows, 2, d))
+spatial.HalfspaceIntersection	->intersections	shape	[corners,d]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("intersections"), answer.meets, stay, 2, d)
+spatial.HalfspaceIntersection	->dual_points	shape	[rows,d]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("dual_points"), duals, stay, 2, d)
+spatial.HalfspaceIntersection	->dual_facets	shape	[places]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("dual_facets"), answer.facets, stay)
+spatial.HalfspaceIntersection	->dual_facet_indptr	shape	[corners + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("dual_facet_indptr"), answer.facet_ptr, stay)
+spatial.HalfspaceIntersection	->dual_vertices	shape	[bounding]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("dual_vertices"), answer.vertices, stay)
+spatial.HalfspaceIntersection	->dual_equations	shape	[corners,d + 1]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("dual_equations"), answer.planes, stay, 2, d + 1)
+spatial.HalfspaceIntersection	->dual_area	shape	[]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("dual_area"), answer.area, stay, 0)
+spatial.HalfspaceIntersection	->dual_volume	shape	[]	x_neighbors/graph_fn_entry.mojo	_put_numbers(a, String("dual_volume"), answer.volume, stay, 0)
+spatial.tsearch	xi	shape	[d] or [k,d] or [j,k,d]	x_neighbors/graph_fn_entry.mojo	"ValueError: wrong dimensionality in xi"
+spatial.tsearch	->i	shape	[] or [k] or [j,k]	x_neighbors/graph_fn_entry.mojo	tsearch's answer in xi's shape without its last axis.
+spatial.*	->points	shape	[rows,d]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("points") if hull else String("halfspaces"), rows, 2, d))
+# ---- spatial, the kd-tree (src/x_neighbors/graph_fn_entry.mojo): n points in the tree
+spatial.kdtree_query*	x	shape	[d] or [m,d]	x_neighbors/graph_fn_entry.mojo	"ValueError: x must consist of vectors of length "
+spatial.kdtree_*	other	shape	[o,d]	x_neighbors/graph_fn_entry.mojo	"ValueError: Trees passed to "
+spatial.kdtree_query	k	minimum	1	x_neighbors/graph_fn_entry.mojo	: k must be at least 1, got
+spatial.kdtree_query	distance_upper_bound	minimum	0	x_neighbors/graph_fn_entry.mojo	"ValueError: distance_upper_bound must be non-negative"
+spatial.kdtree_query	->d	undecided	(m, k) for m points; one point has no first axis, and k=1, no list, no second	x_neighbors/graph_fn_entry.mojo	# x one point: the answers lose the points' axis; k = 1 (not a list of one): they lose the neighbours' axis
+spatial.kdtree_query	->i	undecided	d's shape	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("i"), ids, 2, k))
+spatial.kdtree_query_ball_point	r	undecided	one number, or one for each point of x	x_neighbors/graph_fn_entry.mojo	: r must be one number or one for each point
+spatial.kdtree_query_ball_point	->results	undecided	the rows found, one list behind another; under return_length=True a number for each point of x, or one of one point	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("results"), cols))
+spatial.kdtree_query_ball_point	->results_indptr	undecided	a number more than x has points; none under return_length=True	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("results_indptr"), starts))
+spatial.kdtree_query_ball_tree	r	shape	[*1]	x_neighbors/graph_fn_entry.mojo	: r must be one number, got shape
+spatial.kdtree_query_ball_tree	->results	shape	[found]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("results"), cols))
+spatial.kdtree_query_ball_tree	->results_indptr	shape	[n + 1]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("results_indptr"), starts))
+spatial.kdtree_query_pairs	r	shape	[*1]	x_neighbors/graph_fn_entry.mojo	: r must be one number, got shape
+spatial.kdtree_query_pairs	->pairs	shape	[found,2]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("pairs"), pairs, 2, 2))
+spatial.kdtree_count_neighbors	r	shape	[] or [radii]	x_neighbors/graph_fn_entry.mojo	"ValueError: r must be either a single value or a one-dimensional array of values"
+spatial.kdtree_count_neighbors	->result	shape	[] or [radii]	x_neighbors/graph_fn_entry.mojo	_put(a, result_words(String("result"), totals))
+# ---- spatial, pictures (src/plots/plots_entry.mojo): two dimensions
+spatial.*_plot_2d	points	shape	[n,2]	plots/plots_entry.mojo	+ " is not 2-D"
+spatial.delaunay_plot_2d	simplices	shape	[m,3]	plots/plots_entry.mojo	operation == PL_DELAUNAY and q[unsafe_offset=3] != 3:
+spatial.convex_hull_plot_2d	simplices	shape	[m,2]	plots/plots_entry.mojo	operation != PL_DELAUNAY and q[unsafe_offset=3] != 2
+spatial.voronoi_plot_2d	vertices	shape	[v,2]	plots/plots_entry.mojo	: the arrays are not one 2-D diagram's
+spatial.voronoi_plot_2d	ridge_points	shape	[m,2]	plots/plots_entry.mojo	operation != PL_DELAUNAY and q[unsafe_offset=3] != 2
+spatial.voronoi_plot_2d	ridge_indptr	shape	[m + 1]	plots/plots_entry.mojo	: the arrays are not one 2-D diagram's
+spatial.convex_hull_plot_2d	->segments	shape	[m,2,2]	plots/plots_entry.mojo	return result_shaped(name.copy(), FN_F64, [len(values) // 4, 2, 2], result_bytes(values.unsafe_ptr(), len(values)))
+spatial.delaunay_plot_2d	->segments	shape	[edges,2,2]	plots/plots_entry.mojo	return result_shaped(name.copy(), FN_F64, [len(values) // 4, 2, 2], result_bytes(values.unsafe_ptr(), len(values)))
+spatial.delaunay_plot_2d	->edges	shape	[edges,2]	plots/plots_entry.mojo	fields.append(result_shaped(String("edges"), FN_I32, [lines, 2], result_bytes(edges.unsafe_ptr(), 2 * lines)))
+spatial.*_plot_2d	->bounds	shape	[2,2]	plots/plots_entry.mojo	var bounds = result_shaped(String("bounds"), FN_F64, [2, 2], result_bytes(limits.unsafe_ptr(), len(limits)))
+spatial.voronoi_plot_2d	->finite_segments	shape	[ending,2,2]	plots/plots_entry.mojo	fields.append(_segments("finite_segments", lines.finite))
+spatial.voronoi_plot_2d	->infinite_segments	shape	[endless,2,2]	plots/plots_entry.mojo	fields.append(_segments("infinite_segments", lines.infinite))
+spatial.voronoi_plot_2d	->finite_ridges	shape	[ending]	plots/plots_entry.mojo	fields.append(result_words(String("finite_ridges"), lines.finite_ridges))
+spatial.voronoi_plot_2d	->infinite_ridges	shape	[endless]	plots/plots_entry.mojo	fields.append(result_words(String("infinite_ridges"), lines.infinite_ridges))
+# ---- spatial.distance (src/spatial/distance_fn_entry.mojo, points_fn_entry.mojo)
+spatial.distance.cdist	XB	shape	[n,d]	spatial/distance_fn_entry.mojo	"ValueError: XA and XB must have the same number of columns (i.e. feature dimension.)"
+spatial.distance.cdist	out	shape	[m,n]	spatial/distance_fn_entry.mojo	"ValueError: Output array has incorrect shape."
+spatial.distance.cdist	->Y	shape	[m,n]	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+spatial.distance.pdist	out	undecided	the answer's shape, one axis of m (m - 1) / 2 numbers	spatial/distance_fn_entry.mojo	"ValueError: Output array has incorrect shape."
+spatial.distance.pdist	->Y	undecided	one axis of m (m - 1) / 2 numbers, for X of m rows	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+spatial.distance.squareform	X	shape	[pairs] or [n,n]	spatial/distance_fn_entry.mojo	"ValueError: The first argument must be one or two dimensional array. A "
+spatial.distance.squareform	->Y	undecided	the other form: (n, n) of a vector of n (n - 1) / 2 numbers, and that vector of a matrix	spatial/distance_fn_entry.mojo	"ValueError: Incompatible vector size. It must be a binomial coefficient n choose 2 for some "
+spatial.distance.directed_hausdorff	u	shape	[n,d]	spatial/points_fn_entry.mojo	: u and v must be 2-D, got shapes
+spatial.distance.directed_hausdorff	v	shape	[m,d]	spatial/points_fn_entry.mojo	: u and v must be 2-D, got shapes
+spatial.distance.is_valid_dm	D	undecided	any: a matrix that is not square or has another count of axes is answered False, or refused under throw=True	spatial/points_fn_entry.mojo	The first condition of SciPy's is_valid_dm that D breaks, in its words ("": none).
+spatial.distance.is_valid_y	y	undecided	any: what is no vector of n (n - 1) / 2 numbers is answered False, or refused under throw=True	spatial/points_fn_entry.mojo	"Length n of condensed distance matrix "
+spatial.distance.num_obs_dm	d	shape	[n,n]	spatial/points_fn_entry.mojo	return what + "be square, got shape "
+spatial.distance.num_obs_y	Y	shape	[pairs]	spatial/points_fn_entry.mojo	"must have shape=1 (i.e. be one-dimensional)."
+spatial.distance.jensenshannon	p	undecided	any shape that broadcasts with q's, and as long along axis	spatial/distance_fn_entry.mojo	: the shapes of p and q do not broadcast: extents
+spatial.distance.jensenshannon	q	undecided	any shape that broadcasts with p's, and as long along axis	spatial/distance_fn_entry.mojo	: the shapes of p and q do not broadcast: extents
+spatial.distance.jensenshannon	base	exclusive_minimum	1	spatial/distance_fn_entry.mojo	: base must be above 1, got
+spatial.distance.jensenshannon	->distance	rule	reduce_all	spatial/distance_fn_entry.mojo	fields.append(answer.field(String("distance"), MEMBER_F32, shape))
+spatial.distance.*	v	shape	[d]	spatial/distance_fn_entry.mojo	: the vectors have different lengths,
+spatial.distance.*	->distance	shape	[]	spatial/distance_fn_entry.mojo	var field = _f32_field(String("distance"), 0, 1, 0)
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)

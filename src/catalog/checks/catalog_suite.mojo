@@ -424,10 +424,10 @@ def check_rules_of_the_call() raises:
     _shaped(String("rfft"), String('{"s": [6, 8]}'), real, none, String("(6, 5, 2)"))
     _shaped(String("fft"), String("{}"), real, none, String("the input is complex: its last axis, of 2"))
     # index: neighbours stand in their place, others go first
-    var one: List[Int] = [7]
+    var seven: List[Int] = [7]
     var three = List[List[Int]]()
     three.append(stack.copy())
-    three.append(one.copy())
+    three.append(seven.copy())
     three.append(ids.copy())
     _shaped_of(String("index"), String('{"axes": [1, 2]}'), three, String("(4, 2, 7, 3)"))
     _shaped_of(String("index"), String('{"axes": [0, 2]}'), three, String("(2, 7, 1, 3)"))

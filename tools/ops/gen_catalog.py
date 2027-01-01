@@ -1560,7 +1560,8 @@ def facts_state(entry):
         ruled, followed = any(r.get("rule") for r in answers_of), {r.get("shape_of") for r in answers_of}
         rows = [(r["name"], shape_stated(r) or ruled or r["name"] in followed) for r in call.get("parameters") or ()
                 if set(r["kind"].split("|")) & {"array", "arrays", "named arrays", "tensor", "tensors"}]
-        rows += [("->" + r["name"], shape_stated(r)) for r in answers_of]
+        # (a text that an operation answers, its status in words, has no axes)
+        rows += [("->" + r["name"], shape_stated(r) or r.get("dtype") == "TEXT") for r in answers_of]
         arrays += len(rows)
         silent += [who + name for name, stated in rows if not stated]
     return "none" if not arrays else "complete" if not silent else "unknown" if len(silent) == arrays else "partial", silent

@@ -800,10 +800,21 @@ def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, ste
         report.problem(_ARGUMENT, String(""), String(why), List[String]())
 
 
-def _formed(mut report: _Report, op: _Operation, row: Int, axes: _Axes, mut t: _Tensor) raises:
-    """The answer's shape by the symbols the arrays bound: of several forms the one of most axes whose every length is known. A length the
+def _all_read(given: _Given) -> Bool:
+    """Whether the shape of every array of the step is known: none is written as numbers, none is an answer of a shape that no one could say."""
+    for g in range(len(given.tensors)):  # small-loop(the call's arrays)
+        if not given.tensors[g].shaped:
+            return False
+    return not given.literal
+
+
+def _formed(mut report: _Report, op: _Operation, row: Int, axes: _Axes, given: _Given, mut t: _Tensor) raises:
+    """The answer's shape by the symbols the arrays bound: of several forms the one of most axes whose every length is known. The arrays'
+    shapes decide which of them it is ("[] or [B]": one state, or a batch), so none is said where one of those is not known. A length the
     operation would refuse is a problem."""
     var forms = _forms(json_string(op.doc, json_member(op.doc, row, "shape")))
+    if len(forms) > 1 and not _all_read(given):
+        return
     var rows = json_string(op.doc, json_member(op.doc, row, "rows"))
     for f in range(len(forms)):  # small-loop(a shape's forms)
         if _any_rank(forms[f]) or (_stacks(forms[f]) and not axes.stacked):
@@ -872,7 +883,7 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
         elif rule.byte_length() > 0:
             _ruled(report, op, rule, plan, step, axes, given, t)
         elif not t.shaped:
-            _formed(report, op, row, axes, t)
+            _formed(report, op, row, axes, given, t)
             if not t.shaped and elementwise:
                 _ruled(report, op, String("broadcast"), plan, step, axes, given, t)
         # (whole numbers carry no gradient)
