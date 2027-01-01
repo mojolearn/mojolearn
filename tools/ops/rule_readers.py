@@ -391,6 +391,48 @@ def ruled():
     return {path: rule for module in all_rows().values() for path, rule in claims(module).items()}
 
 
+# ------------------------------------------------------------------------------------------ how a rule is written
+#: the forms of a function's rule (`rule_forms`): its function's own formula, which the deriver differentiates (autograd/rule_family.mojo
+#: `stated`; autograd/function_rule_state.mojo); a row of the table of partial derivatives (FORMULAS, below); programs that the family
+#: writes itself (an adjoint, a transposed evaluation, an implicit solve); and a family whose `stated` this reader can not run
+DERIVED, TABLE, WRITTEN, FORM_UNREAD = "derived", "table", "written", "unread"
+
+
+@functools.lru_cache(maxsize=None)
+def rule_forms():
+    """{a public function with a rule: DERIVED, TABLE, WRITTEN or FORM_UNREAD} (lane w1376: which rules are derived was stated by each
+    family and counted by nobody). Read as `claims` reads a rule's number: the first family of a rows module that finds the name answers,
+    and that family's own `stated` is asked of the number it found, as autograd/rule_family.mojo `rule_rows_of` asks it before a rule is
+    built. A family without a `stated` has the trait's, False. The classes' methods are not here (their lines have forms of their own:
+    `class_forms`), nor the rows that ask no family. A `stated` that does not run as Python answers FORM_UNREAD for its functions and
+    takes no other family with it; a `find` that does not run is `Unread`, as everywhere."""
+    found = {}
+    for module in dict.fromkeys(all_rows().values()):
+        if is_of_classes(module):
+            continue
+        for family in families(module):
+            find = needed(module, "find", family)
+            try:
+                stated, readable = asked(module, "stated", family), True
+            except Unread:
+                stated, readable = None, False
+            for path in function_units():
+                if path in found or run(module, find, path) < 0:
+                    continue
+                form = WRITTEN if readable else FORM_UNREAD
+                if stated is not None:
+                    try:
+                        form = DERIVED if run(module, stated, run(module, find, path)) else WRITTEN
+                    except Unread:
+                        form = FORM_UNREAD
+                found[path] = form
+    table, prefix = lines_of(constant(*FORMULAS[:2])), FORMULAS[2]
+    for path, form in found.items():
+        if form == WRITTEN and path.startswith(prefix) and path[len(prefix):] in table:
+            found[path] = TABLE
+    return found
+
+
 @functools.lru_cache(maxsize=None)
 def composed_classes():
     """{a class whose answers' derivatives are made of its members' (a Pipeline, a search): the methods taken apart so}, of every
