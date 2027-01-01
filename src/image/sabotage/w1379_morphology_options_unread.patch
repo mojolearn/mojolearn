@@ -1,0 +1,8 @@
+diff --git a/image/ndi_binary_entry.mojo b/image/ndi_binary_entry.mojo
+--- a/image/ndi_binary_entry.mojo
++++ b/image/ndi_binary_entry.mojo
+@@ -90,3 +90,3 @@
+     var axes = r.axes(x.rank())
+-    var e = ndi_structure(r.array(1), axes, r.ints(NDI_LIST_ORIGIN, len(axes)), x.rank())
++    var e = ndi_structure(r.array(1), axes, List[Int](length=len(axes), fill=0), x.rank())  # SABOTAGE w1379-morphology: no origin
+     var mask = r.array(3)

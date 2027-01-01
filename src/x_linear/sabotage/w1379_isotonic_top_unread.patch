@@ -1,0 +1,8 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -809,3 +809,3 @@
+     var held = _IsoTargets(a, q, n)
+-    var ip: List[Int] = [1 if q[unsafe_offset=_I] != 0 else 0, 1 if fn_given(q, _I + 1) else 0, 1 if fn_given(q, _I + 2) else 0,
++    var ip: List[Int] = [1 if q[unsafe_offset=_I] != 0 else 0, 1 if fn_given(q, _I + 1) else 0, 0,  # SABOTAGE w1379-isotonic
+                          1 if weighted else 0, 1]
