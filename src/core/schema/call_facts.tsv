@@ -853,7 +853,7 @@ causal.linear_dml_effect_interval	->upper	shape	[n]	causalx/causalx_fn_entry.moj
 causal.linear_dml_ate	->effect	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
 causal.linear_dml_ate_interval	->lower	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
 causal.linear_dml_ate_interval	->upper	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
-causal.linear_dml_const_marginal_effect	->effect	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("effect"), [rows, treatments],
+causal.linear_dml_const_marginal_effect	->effect	undecided	(n, treatments); (n,) where t_rank is 1, the fit's T being a vector	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
 causal.causal_forest_fit	Y	shape	[n] or [n,1]	causalx/causalx_fn_entry.mojo	_column(a, kit, 0, -1, String("Y"), who)
 causal.causal_forest_fit	T	shape	[n] or [n,d]	causalx/causalx_fn_entry.mojo	_table(a, kit, 1, n, String("T"), who)
 causal.causal_forest_fit	X	shape	[n] or [n,p]	causalx/causalx_fn_entry.mojo	_table(a, kit, 2, n, String("X"), who)
@@ -880,7 +880,9 @@ causal.causal_forest_effect	->effect	shape	[n]	causalx/causalx_fn_entry.mojo	sha
 causal.causal_forest_effect_interval	->lower	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("lower"), shape,
 causal.causal_forest_effect_interval	->upper	shape	[n]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("upper"), shape,
 causal.causal_forest_ate	->effect	shape	[]	causalx/causalx_fn_entry.mojo	var one = part == _MEAN or part == _MEAN_INTERVAL
-causal.causal_forest_const_marginal_effect	->effect	shape	[n,d]	causalx/causalx_fn_entry.mojo	cx_field(a, kit, String("effect"), [kit.r(x), treatments], made)
+causal.causal_forest_const_marginal_effect	->effect	undecided	(n, treatments); (n,) where t_rank is 1, the fit's T being a vector	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
+causal.*const_marginal_effect	t_rank	minimum	1	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
+causal.*const_marginal_effect	t_rank	maximum	2	causalx/causalx_fn_entry.mojo	"t_rank is 2, or 1 for one treatment, got "
 # ---- bandits: n rounds, k arms, d numbers of a context, s of an arm, m experts; a record is one axis of words
 bandits.make_*	->state	shape	[words]	bandits/bandits_fn_entry.mojo	f5_field(String("state"), MEMBER_F64, _one(len(numbers)), False)
 bandits.*	state	shape	[words]	bandits/record.mojo	: state must be a policy of mojolearn.bandits, or the float64 array one holds
@@ -5101,6 +5103,60 @@ special.*	->limits	shape	[2]	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 3,
 special.*	->normcoef	shape	[]	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 4, List[Int](), [dv(norm.value())])
 special.*	->monic	shape	[]	orthopoly/orthopoly_fn_entry.mojo	fields.alloc_ints(5, List[Int](), [1 if monic else 0])
 special.*	->evaluation	shape	[words]	orthopoly/orthopoly_fn_entry.mojo	_write(fields, 6, [OE_WORDS],
+# ---- the newest options of the nine families (lane w1422): rl, streaming, moo, geostat
+rl.make_dqn	n_steps	minimum	1	rl/rl_fn_entry.mojo	s[RH_NSTEPS] = Float64(rl_count(q, I_NSTEPS, "n_steps", 1, 1024, where))
+rl.make_dqn	n_steps	maximum	1024	rl/rl_fn_entry.mojo	s[RH_NSTEPS] = Float64(rl_count(q, I_NSTEPS, "n_steps", 1, 1024, where))
+rl.make_a2c	n_steps	minimum	1	rl/rl_fn_entry.mojo	rl_count(q, I_NSTEPS, name, 1, 16777216, where)
+rl.make_a2c	n_steps	maximum	16777216	rl/rl_fn_entry.mojo	rl_count(q, I_NSTEPS, name, 1, 16777216, where)
+rl.make_ppo	n_steps	minimum	1	rl/rl_fn_entry.mojo	rl_count(q, I_NSTEPS, name, 1, 16777216, where)
+rl.make_ppo	n_steps	maximum	16777216	rl/rl_fn_entry.mojo	rl_count(q, I_NSTEPS, name, 1, 16777216, where)
+rl.make_apg	horizon	minimum	1	rl/rl_fn_entry.mojo	rl_count(q, I_NSTEPS, name, 1, 16777216, where)
+rl.make_apg	horizon	maximum	16777216	rl/rl_fn_entry.mojo	rl_count(q, I_NSTEPS, name, 1, 16777216, where)
+rl.make_ppo	clip_range_vf	exclusive_minimum	0	rl/rl_fn_entry.mojo	_rate_into(s, q, f, I_VCLIP_SCHEDULE, N_VCLIP, RH_VCLIP, RH_VCLIPS, "clip_range_vf", where)
+rl.make_ppo	target_kl	exclusive_minimum	0	rl/rl_fn_entry.mojo	s[RH_KL] = rl_number(f, N_KL, "target_kl", 0.0, _endless(), True, where)
+rl.make_dqn	prioritized_replay_alpha	minimum	0	rl/rl_fn_entry.mojo	rl_number(f, N_PALPHA, "prioritized_replay_alpha", 0.0, 1.0, False, where)
+rl.make_dqn	prioritized_replay_alpha	maximum	1	rl/rl_fn_entry.mojo	rl_number(f, N_PALPHA, "prioritized_replay_alpha", 0.0, 1.0, False, where)
+rl.make_dqn	prioritized_replay_beta0	minimum	0	rl/rl_fn_entry.mojo	rl_number(f, N_PBETA, "prioritized_replay_beta0", 0.0, 1.0, False, where)
+rl.make_dqn	prioritized_replay_beta0	maximum	1	rl/rl_fn_entry.mojo	rl_number(f, N_PBETA, "prioritized_replay_beta0", 0.0, 1.0, False, where)
+rl.make_dqn	prioritized_replay_eps	exclusive_minimum	0	rl/rl_fn_entry.mojo	rl_number(f, N_PEPS, "prioritized_replay_eps", 0.0, _endless(), True, where)
+streaming.clustream	n_macro_clusters	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_MODELS, "n_macro_clusters", 1, where, 65536)
+streaming.clustream	n_macro_clusters	maximum	65536	streaming/streaming_fn_entry.mojo	st_count(q, I_MODELS, "n_macro_clusters", 1, where, 65536)
+streaming.clustream	time_gap	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_CLOCK, "time_gap", 1, where)
+streaming.clustream	time_window	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_WINDOW, "time_window", 1, where)
+streaming.clustream	micro_cluster_r_factor	exclusive_minimum	0	streaming/streaming_fn_entry.mojo	"micro_cluster_r_factor", 0.0, 1.0e150, True, where)
+streaming.denstream	n_samples_init	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_LEAST, "n_samples_init", 1, where, 8192)
+streaming.denstream	n_samples_init	maximum	8192	streaming/streaming_fn_entry.mojo	st_count(q, I_LEAST, "n_samples_init", 1, where, 8192)
+streaming.denstream	decaying_factor	exclusive_minimum	0	streaming/streaming_fn_entry.mojo	"decaying_factor", 0.0, 1024.0, True, where)
+streaming.denstream	beta	minimum	0	streaming/streaming_fn_entry.mojo	"beta", 0.0, 1.0, False, where)
+streaming.denstream	beta	maximum	1	streaming/streaming_fn_entry.mojo	"beta", 0.0, 1.0, False, where)
+streaming.denstream	mu	exclusive_minimum	0	streaming/streaming_fn_entry.mojo	"mu", 0.0, 1.0e300, True, where)
+streaming.denstream	epsilon	exclusive_minimum	0	streaming/streaming_fn_entry.mojo	"epsilon", 0.0, 1.0e150, True, where)
+streaming.denstream	stream_speed	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_SPEED, "stream_speed", 1, where)
+streaming.cluster_many	->model	shape	[words]	streaming/streaming_fn_entry.mojo	answers.add("model", List[Int](length=1, fill=shape.words), MEMBER_F64)
+streaming.cluster_many	->labels	undecided	a number a row of X; one alone for one row, (d,)	streaming/streaming_fn_entry.mojo	var labels = answers.add("labels", rows.lead(), MEMBER_I64)
+streaming.cluster_many_vjp	grad_model	shape	[words]	streaming/streaming_fn_entry.mojo	": grad_model must have the model's shape, ("
+streaming.cluster_many_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	var to_x = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
+streaming.cluster_many_vjp	->grad_model	shape	[words]	streaming/streaming_fn_entry.mojo	answers.add("grad_model", List[Int](length=1, fill=all), MEMBER_F32)
+streaming.micro_clusters	->centers	shape	[places,d]	streaming/streaming_fn_entry.mojo	to.append(answers.add("centers", [shape.most, shape.d], MEMBER_F32))
+streaming.micro_clusters	->weights	shape	[places]	streaming/streaming_fn_entry.mojo	to.append(answers.add("weights", places, MEMBER_F32))
+streaming.micro_clusters	->radii	shape	[places]	streaming/streaming_fn_entry.mojo	to.append(answers.add("radii", places, MEMBER_F32))
+streaming.micro_clusters	->kinds	shape	[places]	streaming/streaming_fn_entry.mojo	to.append(answers.add("kinds", places, MEMBER_I64))
+streaming.macro_clusters	->centers	shape	[clusters,d]	streaming/macro.mojo	answers.add("centers", [made, d], MEMBER_F32)
+streaming.macro_clusters	->weights	shape	[clusters]	streaming/macro.mojo	answers.add("weights", List[Int](length=1, fill=made), MEMBER_F32)
+streaming.macro_clusters	->groups	shape	[places]	streaming/macro.mojo	answers.add("groups", List[Int](length=1, fill=q), MEMBER_I64)
+streaming.macro_clusters	->labels	undecided	a number a row of X; none without X	streaming/macro.mojo	answers.add("labels", lead, MEMBER_I64)
+moo.minimize	weights	shape	[m]	moo/moo_fn_entry.mojo	task.weights = _line(a, q, AM_WEIGHTS, String("weights"), m, String("a number for each objective"), where)
+moo.minimize	eta_crossover	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_ETA_CROSS, String("eta_crossover"), 0.0, 1.0e6, where)
+moo.minimize	eta_mutation	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_ETA_MUTATE, String("eta_mutation"), 0.0, 1.0e6, where)
+moo.minimize	prob_crossover	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_CROSS, String("prob_crossover"), 0.0, 1.0, where)
+moo.minimize	prob_crossover	maximum	1	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_CROSS, String("prob_crossover"), 0.0, 1.0, where)
+moo.minimize	prob_mutation	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_MUTATE, String("prob_mutation"), 0.0, 1.0, where)
+moo.minimize	prob_mutation	maximum	1	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_MUTATE, String("prob_mutation"), 0.0, 1.0, where)
+moo.minimize	prob_neighbor_mating	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_NEAR, String("prob_neighbor_mating"), 0.0, 1.0, where)
+moo.minimize	prob_neighbor_mating	maximum	1	moo/moo_fn_entry.mojo	_setting(f, FM_PROB_NEAR, String("prob_neighbor_mating"), 0.0, 1.0, where)
+geostat.*	bin_no	minimum	1	geostat/door_run.mojo	geo_refuse_if(nb < 1, who, "bin_no must be at least 1")
+geostat.*	max_dist	exclusive_minimum	0	geostat/door_run.mojo	geo_refuse_if(not (md > Float32(0.0)), who, "max_dist must be positive")
+geostat.*	geo_scale	exclusive_minimum	0	geostat/host_entry.mojo	"geo_scale must be a finite number above 0"
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
