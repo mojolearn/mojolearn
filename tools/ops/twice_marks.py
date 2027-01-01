@@ -25,6 +25,9 @@ WHAT MAKES A MARK (tools/ops/rule_readers.py `twice_read`; the reading is there,
 A MARK IS NEVER A GUESS: what the reading does not prove stays off, and its reason is in the report. A row of the table is a LINK (which
 function writes the rule of which path): `--link` reads it from the family's own `find` and `written` or `state`, `--propose` lists
 the functions that would be proven. This tool writes no mark, and adds no row to the table itself: a person adds the lines.
+WHAT THE READING CAN NOT SEE, and the person has to (audit w1430): a rule whose formula holds only on a surface (a matrix that is a
+rotation, a point of the unit sphere). Its first derivative is right there; the derivative of that formula across the surface is not
+the function's second. Such a rule is not linked, however its text reads: its module's note says where its formula holds.
 
 WHAT READS THE MARKS: tools/ops/gen_catalog.py (the catalog's `twice_differentiable` and the order of each gradient row),
 tools/ops/capability_coverage.py (the report) and tools/ops/gen_gradient_checks.py (a second-order test of each marked function, in

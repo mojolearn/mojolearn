@@ -394,6 +394,12 @@ def test_a_branch_is_dropped_only_where_the_name_or_the_rule_decides_it(planted)
     # a name that changes, or that a call could write, decides nothing; a return inside a loop ends the loop alone
     assert left('var k = 1\nk += 1\nif k == 1:\n    a()')[-1] == "a()" and left('var k = 1\nf(k)\nif k == 2:\n    a()')[-1] == "a()"
     assert left('for i in range(n):\n    return a()\nb()') == ["for i in range(n):", "return a()", "b()"]
+    # a part of the name, a name that is set again, and one that a branch sets: known in the order of the text
+    assert left('var n = String(call.name[byte=2:])\nif n == "f":\n    a()\nelse:\n    b()')[1:] == ["a()"]
+    assert left('var n = call.name.copy()\nvar m = String(n[byte=2:])\nn = m^\nif n == "m.f":\n    a()\nb()')[3:] == ["b()"]
+    assert left('var k = 1\nif z:\n    k = 2\nif k == 1:\n    a()\nb()')[3:] == ["if k == 1:", "a()", "b()"]
+    assert left('var k = 1\nif rule == 4:\n    k = 2\nif k == 1:\n    a()\nb()', rule=4) == ["var k = 1", "k = 2", "b()"]
+    assert left('var k = 1\nfor i in range(3):\n    if k == 1:\n        a()\n    k = 2')[2] == "if k == 1:"
     # a call over two lines is one statement
     assert left('f(a,\n  b)\ng()') == ["f(a, b)", "g()"]
 
@@ -439,6 +445,9 @@ def test_the_kit_of_the_tree_and_its_first_rows():
         struct, _, method = function.rpartition(".")  # (a family whose rule is written in its own `written` or `state`)
         assert arguments and (method in rule_readers.struct_text(module, struct) if struct else
                               function in rule_readers.defs_of(module)), path
+    # every row of the tree makes its mark (what --check asks), and a rule that holds on a surface alone has none
+    assert twice_marks.unmade([twice_marks.judged(path) for path in sorted(rows)]) == []
+    assert not {"spatial.geometric_slerp", "spatial.transform.rotation_from_matrix"} & set(rows)
     # a rule that keeps its answer and writes products alone; and one that keeps another output, which the reading does not follow
     assert rule_readers.kit_reading("decomposition.rules_linalg", "_inv")[0] == ()
     assert any("keep_output" in why for why in rule_readers.kit_reading("decomposition.rules_linalg", "_eigh")[0])

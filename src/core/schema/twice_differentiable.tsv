@@ -9,3 +9,84 @@ linalg.inv	a	decomposition.rules_linalg:_inv	fn_linalg_rule: _INV -> _inv. Keeps
 linalg.norm	a	decomposition.rules_linalg:_norm	fn_linalg_rule: _NORM -> _norm (and _vector_norm). Keeps a and the answer. Backward: reshape, div, mul, sign, abs, power, sum, largest, compare, permute, narrow, sub, matmul, linalg.svd and its outputs.
 linalg.slogdet	a	decomposition.rules_linalg:_det	fn_linalg_rule: _SLOGDET -> _det with log_form. Keeps a. Backward: a call of linalg.inv, transpose, reshape, mul; the sign's gradient is 0.
 linalg.solve	a,b	decomposition.rules_linalg:_solve	fn_linalg_rule: _SOLVE -> _solve (and _divide). Keeps a and the answer. Backward: a call of linalg.solve with the transpose, reshape, transpose, matmul, scale, rule_read_part; an a of one element: div, mul, sum, scale.
+# (audit w1430) The rest of linalg's second file, each through fn_linalg2_rule; then the metrics, the points and the rotations. NOT HERE, each read and left off: linalg.polar, qr, lu, lu_factor (they keep another output); metrics.d2_pinball_score and d2_absolute_error_score (a sort's places); metrics.log_loss, brier_score_loss, hinge_loss (the classes are ranked by stats.rankdata, which has no rule); rotation_align_vectors, slerp and rotation_spline (a read at places, or a statement over linalg.eigvalsh).
+# A RULE THAT HOLDS ON A SURFACE ALONE IS NOT LINKED, whatever the reading says of its text: spatial.geometric_slerp (start and end on the sphere), rotation_from_matrix and the rigid transforms that read a rotation out of a matrix. Their first derivative is right at a point of the surface; the derivative of that formula ACROSS the surface is not the function's second derivative.
+linalg.block_diag	arrs	decomposition.rules_linalg2:_block_diag	Backward: two narrows of the gradient a block. Keeps nothing.
+linalg.cho_factor	a	decomposition.rules_linalg:rule_cholesky	_CHO_FACTOR -> rule_cholesky (linalg.cholesky's row).
+linalg.cho_solve	c,b	decomposition.rules_linalg2:_cho_solve	Keeps c and the answer. Backward: a call of linalg.cho_solve, matmul, transpose, add, scale, mul by a pattern, reshape.
+linalg.circulant	c	decomposition.rules_linalg2:_circulant	Backward: pad, reshape, narrow, sum, flip, add. Keeps nothing.
+linalg.cond	x	decomposition.rules_linalg2:_cond	Keeps x. Backward: linalg.svd and its outputs, or linalg.inv and linalg.norm; matmul, narrow, reshape, div, mul, sub, sum, sign.
+linalg.convolution_matrix	a	decomposition.rules_linalg2:_convolution	Backward: pad, reshape, narrow, sum, flip. Keeps nothing.
+linalg.expm	A	decomposition.rules_linalg2:_expm	Keeps A. Backward: transpose and a call of linalg.expm_frechet, which has a rule (rules_matrices).
+linalg.hankel	c,r	decomposition.rules_linalg2:_two_lines	Backward: pad, reshape, narrow, sum, flip, mul by a line of 0 and 1. Keeps nothing.
+linalg.khatri_rao	a,b	decomposition.rules_linalg2:_khatri_rao	Keeps a and b. Backward: reshape, mul, sum.
+linalg.matmul	a,b	decomposition.rules_linalg2:_matmul	Keeps a and b. Backward: reshape, transpose, matmul (rule_outer).
+linalg.pinv	a	decomposition.rules_linalg2:_pinv	Keeps a and the answer. Backward: transpose, matmul, add, sub.
+linalg.pinvh	a	decomposition.rules_linalg2:_pinvh	Keeps a and the answer. Backward: mul by a pattern, transpose, matmul, add, sub, scale, rule_read_part.
+linalg.solve_circulant	c,b	decomposition.rules_linalg2:_solve_circulant	Keeps c and the answer. Backward: a call of linalg.solve_circulant (by call.name) and of signal.fftconvolve, permute, flip, narrow, join, pad, add, scale.
+linalg.solve_continuous_lyapunov	a,q	decomposition.rules_linalg2:_lyapunov	Keeps a and the answer. Backward: a call of itself (by call.name) with the transpose, matmul, add, scale.
+linalg.solve_discrete_lyapunov	a,q	decomposition.rules_linalg2:_lyapunov	Keeps a and the answer. Backward: a call of itself (by call.name) with the transpose, matmul, add.
+linalg.solve_sylvester	a,b,q	decomposition.rules_linalg2:_sylvester	Keeps a, b and the answer. Backward: a call of itself with the transposes, matmul, transpose, scale.
+linalg.solve_toeplitz	c,b,r	decomposition.rules_linalg2:_solve_toeplitz	Keeps c, r and the answer. Backward: a call of itself (by call.name) and of signal.fftconvolve, narrow, join, flip, sum, reshape, scale, add.
+linalg.solve_triangular	a,b	decomposition.rules_linalg2:_triangular	Keeps a and the answer. Backward: a call of itself with the transpose, matmul, scale, mul by a pattern, reshape.
+linalg.sqrtm	A	decomposition.rules_linalg2:_sqrtm	Keeps the answer. Backward: transpose and a call of linalg.solve_sylvester.
+linalg.toeplitz	c,r	decomposition.rules_linalg2:_two_lines	Backward: pad, reshape, narrow, sum, flip, mul by a line of 0 and 1, add. Keeps nothing.
+metrics.auc	x,y	metricsfn.rules_areas:_area	Keeps x and y. Backward: narrow, compare, pick, sub, add, mul, scale, pad.
+metrics.d2_tweedie_score	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a score of the deviance: no quantile. Keeps its inputs. Backward: sub, mul, div, power, log, compare, pick, sum, scale, a call of special.kl_div.
+metrics.explained_variance_score	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a score of squares: no quantile. Keeps its inputs. Backward: sub, add, mul, div, sum, scale.
+metrics.kl_divergence	P,Q	metricsfn.rules_areas:_divergence	Keeps P and Q. Backward: div, log, add, mul, scale.
+metrics.max_error	y_true,y_pred	metricsfn.rules_metrics:_extreme	Keeps its inputs and the answer. Backward: sub, abs, largest, compare, sign, mul, scale.
+metrics.mean_absolute_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. Keeps its inputs and the answer. Backward: sub, abs, sign, mul, div, sum, scale.
+metrics.mean_absolute_percentage_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. As mean_absolute_error, with compare and pick.
+metrics.mean_gamma_deviance	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean of the deviance. Backward: sub, div, mul, log, reciprocal, sum, scale.
+metrics.mean_pinball_loss	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean: its quantile is asked by the scores alone. Backward: sub, sign, scale, add, mul, sum, div.
+metrics.mean_poisson_deviance	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean of the deviance. Backward: sub, div, log, mul, sum, scale, a call of special.kl_div.
+metrics.mean_squared_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. Keeps its inputs and the answer. Backward: sub, mul, div, sum, scale.
+metrics.mean_squared_log_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean. As mean_squared_error, with calls of special.log1p.
+metrics.mean_tweedie_deviance	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a mean of the deviance: d2_tweedie_score's terms.
+metrics.median_absolute_error	y_true,y_pred	metricsfn.rules_metrics:_extreme	Keeps its inputs and the answer. As max_error, with pick and (the outputs averaged) a call of itself with raw values.
+metrics.r2_score	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a score of squares: no quantile. Keeps its inputs. Backward: sub, mul, div, sum, scale.
+metrics.root_mean_squared_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a root. As mean_squared_error, with sqrt.
+metrics.root_mean_squared_log_error	y_true,y_pred,sample_weight	metricsfn.rules_metrics:_errors	_ERRORS, a root. As mean_squared_log_error, with sqrt.
+spatial.distance.dice	w	spatial.rules_points:_counted	A statement: sums of w over the elements, and their ratio as a formula of the case's own text.
+spatial.distance.directed_hausdorff	u,v	spatial.rules_points:_hausdorff	A statement: sub, mul, sum, a formula of sqrt and where, largest, scale.
+spatial.distance.hamming	w	spatial.rules_points:_counted	A statement: two sums of w and their quotient.
+spatial.distance.jaccard	w	spatial.rules_points:_counted	A statement: two sums of w and their quotient.
+spatial.distance.rogerstanimoto	w	spatial.rules_points:_counted	As dice.
+spatial.distance.russellrao	w	spatial.rules_points:_counted	As dice.
+spatial.distance.sokalsneath	w	spatial.rules_points:_counted	As dice.
+spatial.distance.yule	w	spatial.rules_points:_counted	As dice.
+spatial.rectangle	maxes,mins	spatial.rules_points:_rectangle	A statement: most_of, least_of, reshape, join.
+spatial.rectangle_max_distance_point	maxes,mins,x	spatial.rules_points:_rectangle	A statement: most_of, least_of, sub, sum, largest, formulas of exp, log, sqrt and where (the norm).
+spatial.rectangle_max_distance_rectangle	maxes,mins,other	spatial.rules_points:_rectangle	As rectangle_max_distance_point, with narrow.
+spatial.rectangle_min_distance_point	maxes,mins,x	spatial.rules_points:_rectangle	As rectangle_max_distance_point.
+spatial.rectangle_min_distance_rectangle	maxes,mins,other	spatial.rules_points:_rectangle	As rectangle_max_distance_point, with narrow.
+spatial.rectangle_split	maxes,mins,split	spatial.rules_points:_rectangle	A statement: _split: most_of, least_of, pad, sub, mul, add.
+spatial.rectangle_volume	maxes,mins	spatial.rules_points:_rectangle	A statement: most_of, least_of, sub, narrow, mul.
+spatial.transform.rigid_transform_apply	matrix,vector	astro.rules_rotations:_transforms	A statement: narrow, reshape, transpose, matmul, add, sub.
+spatial.transform.rigid_transform_concatenate	transforms	astro.rules_rotations:_transforms	A statement: reshape, join, add.
+spatial.transform.rigid_transform_from_components	translation,rotation	astro.rules_rotations:_transforms	A statement: the matrix of the quaternion (nine formulas), join, pad, add, sum, scale.
+spatial.transform.rigid_transform_from_dual_quat	dual_quat	astro.rules_rotations:_transforms	A statement: _from_dual: sqrt, div, mul, sub, products of quaternions, then from_components' steps.
+spatial.transform.rigid_transform_from_exp_coords	exp_coords	astro.rules_rotations:_transforms	A statement: formulas of sin, cos, sqrt and where, cross products, then from_components' steps.
+spatial.transform.rigid_transform_from_rotation	rotation	astro.rules_rotations:_transforms	As from_components.
+spatial.transform.rigid_transform_from_translation	translation	astro.rules_rotations:_transforms	As from_components.
+spatial.transform.rigid_transform_inv	matrix	astro.rules_rotations:_transforms	A statement: _turned_back: narrow, transpose, matmul, scale, join, pad.
+spatial.transform.rigid_transform_multiply	matrix,other	astro.rules_rotations:_transforms	A statement: matmul.
+spatial.transform.rotation_apply	quat,vectors	astro.rules_rotations:fn_rotations_state	A statement: the matrix of the quaternion, transpose, reshape, matmul.
+spatial.transform.rotation_as_davenport	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_angles: cross products, formulas of sqrt and where, atan2 by its slopes.
+spatial.transform.rotation_as_euler	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_angles: narrow, add, sub, sqrt, atan2 by its slopes.
+spatial.transform.rotation_as_matrix	quat	astro.rules_rotations:fn_rotations_state	A statement: nine formulas of products, join, reshape.
+spatial.transform.rotation_as_mrp	quat	astro.rules_rotations:fn_rotations_state	A statement: narrow, a formula, div.
+spatial.transform.rotation_as_quat	quat	astro.rules_rotations:fn_rotations_state	A statement: mul by a sign, narrow, join, add.
+spatial.transform.rotation_as_rotvec	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_rotvec: a formula of sqrt, where and special.hyp2f1, whose row's derivative is itself.
+spatial.transform.rotation_concatenate	rotations	astro.rules_rotations:fn_rotations_state	A statement: reshape, join, add.
+spatial.transform.rotation_from_davenport	axes,angles	astro.rules_rotations:fn_rotations_state	A statement: _from_angles: sin, cos, div by a length, products of quaternions.
+spatial.transform.rotation_from_euler	angles	astro.rules_rotations:fn_rotations_state	A statement: _from_angles: sin, cos, join, products of quaternions.
+spatial.transform.rotation_from_mrp	mrp	astro.rules_rotations:fn_rotations_state	A statement: two formulas of the squared length, mul, join.
+spatial.transform.rotation_from_quat	quat	astro.rules_rotations:fn_rotations_state	A statement: div by the length, narrow, join.
+spatial.transform.rotation_from_rotvec	rotvec	astro.rules_rotations:fn_rotations_state	A statement: _of_rotvec: formulas of sin, cos, sqrt and where, mul, join.
+spatial.transform.rotation_inv	quat	astro.rules_rotations:fn_rotations_state	A statement: scale, narrow, join.
+spatial.transform.rotation_magnitude	quat	astro.rules_rotations:fn_rotations_state	A statement: sqrt of a sum of squares, atan2 by its slopes.
+spatial.transform.rotation_mean	quat,weights	astro.rules_rotations:fn_rotations_state	A statement: _greatest: matmul, a call of linalg.pinv, which has a rule, at the eigenvector answered.
+spatial.transform.rotation_multiply	quat,other	astro.rules_rotations:fn_rotations_state	A statement: the product of quaternions.
+spatial.transform.rotation_power	quat	astro.rules_rotations:fn_rotations_state	A statement: _to_rotvec, scale, _of_rotvec.

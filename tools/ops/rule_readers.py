@@ -742,8 +742,6 @@ STATE_FRAMES = frozenset(("stated_open", "stated_close", "rule_pull"))
 #: the functions whose adjoint inside a statement is one more call of themselves (`_pull_matrix_function`), so that a rule of theirs is
 #: all a second derivative needs
 MATRIX_FUNCTIONS = frozenset(("linalg.logm", "linalg.fractional_matrix_power"))
-#: a first argument that is one text and nothing else, `String("..")` or `".."`
-ONE_TEXT = re.compile(r'\s*(?:String\(\s*"([^"\n]*)"\s*\)|"([^"\n]*)")\s*[,)]')
 #: the functions whose statements are being read: one that is read through itself is not proven
 READING = []
 USED = re.compile(r"(\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.(\w+)\(")
@@ -871,17 +869,38 @@ def inlined_reason(path):
     return "" if arguments and not why else "the rule of %s is not proven (%s)" % (path, why or "no argument")
 
 
-def statement_reason(method, rest):
-    """"" where the step `method` of a RuleStatement (not of its program), the text behind its opening bracket being `rest`, can be
+def texts_given(argument, body, bound, module, path):
+    """The texts that a call's first `argument` can be: the one it is (`worked_out`: a literal, a sum of them, a name that holds one),
+    or every item of a list of literals of `body` that it reads by a place (`texts[k]`); None where it is not read."""
+    one = worked_out(argument, bound, module, path)
+    if isinstance(one, str):
+        return (one,)
+    of_list = re.fullmatch(r"(\w+)\[\w+\]", argument)
+    made = list(re.finditer(r"^ *(?:var )?%s(?:: List\[String\])? = \[" % re.escape(of_list.group(1)), body, re.M)) if of_list else []
+    if len(made) != 1 or re.search(r"\b%s(?:\.\w+\(|\[\w+\] = )" % re.escape(of_list.group(1)), body):
+        return None
+    items = [worked_out(item, {}, module, None) for item in arguments_from(body, made[0].end()) if item]
+    return tuple(items) if items and all(isinstance(item, str) for item in items) else None
+
+
+def statement_reason(method, texts):
+    """"" where the step `method` of a RuleStatement (not of its program), whose first argument is one of `texts` (`texts_given`), can be
     differentiated again; else why not."""
+    for text in texts or (None,):
+        why = step_reason(method, text)
+        if why:
+            return why
+    return ""
+
+
+def step_reason(method, text):
+    """`statement_reason` of one text, None where it is not read."""
     if method in STATE_PLAIN:
         return ""
     if method in STATE_PLACES:
         return "%s reads at places (operation 76, whose adjoint is the scatter 117): neither has a recorded backward" % method
     if method == STATE_PART:
         return "part reads another output of a call the statement makes, whose rule is not read"
-    text = ONE_TEXT.match(rest)
-    text = None if text is None else text.group(1) if text.group(1) is not None else text.group(2)
     if method == "formula":
         return "a formula whose text is not in the text" if text is None else formula_reason(text, True)
     if method == "special":
@@ -937,9 +956,10 @@ def logical_lines(body):
 def worked_out(text, bound, module, path):
     """The value of the Mojo expression `text` where the function asked about decides it: `path` for `call.name`, `bound` for the names
     that hold a known value (a rule's number, the path, a test of either), the module's own constants, and comparisons, startswith /
-    endswith and and / or / not of them; None where anything else enters (an argument, a shape, an output)."""
+    endswith, and / or / not, sums, a part (`name[byte=8:]`) and a small function (`_term_of(name)`) of them; None where anything else
+    enters (an argument, a shape, an output)."""
     try:
-        tree = ast.parse(python_of(text).strip(), mode="eval").body
+        tree = ast.parse(" ".join(python_of(text).split("\n")).strip(), mode="eval").body
     except SyntaxError:
         return None
 
@@ -968,6 +988,8 @@ def worked_out(text, bound, module, path):
             return (not ends) if all(v is (not ends) for v in values) else None
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult)):
             one, two = of(node.left), of(node.right)
+            if isinstance(one, str) and isinstance(two, str) and isinstance(node.op, ast.Add):
+                return one + two
             if type(one) is not type(two) or not isinstance(one, int) or isinstance(one, bool):
                 return None
             return one + two if isinstance(node.op, ast.Add) else one - two if isinstance(node.op, ast.Sub) else one * two
@@ -976,6 +998,23 @@ def worked_out(text, bound, module, path):
             if any(v is None for v in values) or len({type(v) for v in values}) != 1 or any(type(o) not in COMPARES for o in node.ops):
                 return None
             return all(COMPARES[type(o)](one, two) for o, one, two in zip(node.ops, values, values[1:]))
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice) and node.slice.step is None:  # (`name[byte=18:]`)
+            whole, ends = of(node.value), [None if end is None else of(end) for end in (node.slice.lower, node.slice.upper)]
+            known = all(given is None or type(value) is int and value >= 0
+                        for given, value in zip((node.slice.lower, node.slice.upper), ends))
+            return whole[ends[0]:ends[1]] if isinstance(whole, str) and known else None
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords and node.func.id not in READS:
+            source = (module, node.func.id) if node.func.id in defs_of(module) else imports_of(module).get(node.func.id)
+            given = [of(one) for one in node.args]
+            if not source or source[1] not in defs_of(source[0]) or any(one is None for one in given) or not given:
+                return None
+            if re.search(r"\b(?:mut|ref) ", head_of(defs_of(source[0])[source[1]])):
+                return None
+            try:  # (a function of the name alone, `_term_of(name)`, run as a family's `find` is)
+                value = constant(*source)(*given)
+            except Exception:  # noqa: BLE001 (a word this reader has not: then the value is not known)
+                return None
+            return value if isinstance(value, (bool, int, str)) else None
         if isinstance(node, ast.Call) and len(node.args) == 1 and not node.keywords:
             given = of(node.args[0])
             if isinstance(node.func, ast.Name) and node.func.id in ("String", "Int"):
@@ -992,19 +1031,48 @@ COMPARES = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt, as
             ast.GtE: operator.ge}
 #: a value chosen of two, alone on its line: `return a if c else b`
 CHOICE = re.compile(r"^(return |(?:var )?\w+ = )(.+?) if (.+?) else (.+)$")
-SET = re.compile(r"^(var )?(\w+)(?:: \w+)? [-+*/]?= ")
+SET = re.compile(r"^(var |ref )?(\w+)(?:: \w+)? ([-+*/]?)= ")
+#: Mojo's own functions that take a value and write none
+READS = frozenset(("String", "Int", "Float32", "Float64", "Bool", "range", "len", "min", "max", "abs"))
 
 
 def balanced(text):
     return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}"))
 
 
+def names_set(lines):
+    """The names that the statements `lines` give a value."""
+    return {made.group(2) for made in (SET.match(text) for _, text in lines) if made}
+
+
+def parameters_of(text):
+    """The parameters of the definition `text`, in their order, each as it is written."""
+    opened = re.match(r"def \w+(?:\[[^\[\]]*\])?\(", text)
+    return arguments_from(head_of(text), opened.end()) if opened else []
+
+
+def lent(name, lines, module):
+    """Whether a function that `lines` call with `name` itself as an argument could write it: one that takes it `mut`, or one this
+    reader does not find."""
+    for _, text in lines:
+        for m in FREE.finditer(text):
+            given = [re.sub(r"^\w+ ?= ?(?=\w+$)", "", x) for x in arguments_from(text, m.end())]
+            if name not in given or m.group(1) in READS or m.group(1) in ("if", "elif", "while", "return", "not", "and", "or", "in"):
+                continue
+            source = (module, m.group(1)) if m.group(1) in defs_of(module) else imports_of(module).get(m.group(1))
+            takes = parameters_of(defs_of(source[0])[source[1]]) if source and source[1] in defs_of(source[0]) else []
+            if given.index(name) >= len(takes) or takes[given.index(name)].startswith(("mut ", "ref ")):
+                return True
+    return False
+
+
 def decided(lines, bound, module, path):
     """(the statements of `lines` (`logical_lines`) that can run for the function `path`, whether they always leave the function): a
     branch whose condition `worked_out` finds False is dropped, one it finds True stands without its condition and ends its chain, and
     nothing is read behind a statement that always returns. What it can not decide stays whole, and a return inside a loop or any other
-    block ends nothing but that block. `bound` grows by the local names that hold the path, or a value that no call is handed by name
-    (it could write it)."""
+    block ends nothing but that block. `bound` follows the local names in the order of the text: a value that is worked out is known
+    until the name is set again; a name that an undecided branch or a loop sets is known no more; one that a call could write (`lent`)
+    is never known."""
     kept, at, own = [], 0, bound
     while at < len(lines):
         indent, text = lines[at]
@@ -1021,26 +1089,39 @@ def decided(lines, bound, module, path):
                     at += 1
                     continue
                 break
-            open_before = False
+            open_before, changed = False, set()
             for head, inner in chain:
                 value = True if head == "else:" else worked_out(re.sub(r"^(?:el)?if ", "", head)[:-1], own, module, path)
                 if value is False:
                     continue
-                inside, ended = decided(inner, dict(own), module, path)
+                branch = dict(own)
+                inside, ended = decided(inner, branch, module, path)
                 if value is True and not open_before:
                     kept += inside
                     if ended:
                         return kept, True
+                    here = {(SET.match(text) or [None] * 3)[2] for _, text in inside if text.startswith(("var ", "ref "))}
+                    for name in names_set(inside) - here:  # (what it declares is its own; what it sets is known as it left it)
+                        own.pop(name, None)
+                        if name in branch:
+                            own[name] = branch[name]
+                    for name in here:
+                        own.pop(name, None)
                     break
                 open_before = True
                 kept += [(indent, head)] + inside
+                changed |= names_set(inside)
                 if value is True:
                     break
+            for name in changed:
+                own.pop(name, None)
             continue
         if text.endswith(":"):  # (a loop, a try, a compile-time choice)
             inner = at
             while at < len(lines) and lines[at][0] > indent:
                 at += 1
+            for name in names_set(lines[inner:at]) | set(re.findall(r"\w+", re.match(r"(?:for (.*?) in )?", text).group(1) or "")):
+                own.pop(name, None)
             kept += [(indent, text)] + decided(lines[inner:at], dict(own), module, path)[0]
             continue
         choice = CHOICE.match(text)
@@ -1054,11 +1135,9 @@ def decided(lines, bound, module, path):
         made = SET.match(text)
         if made:
             name = made.group(2)
-            value = worked_out(text[made.end():], own, module, path) if made.group(1) else None
-            times = sum(1 for _, other in lines if (SET.match(other) or [None] * 3)[2] == name)
-            lent = any(re.search(r"[(,]\s*%s\s*[,)]" % re.escape(name), other) for _, other in lines)
+            value = None if made.group(3) else worked_out(text[made.end():], own, module, path)
             own.pop(name, None)
-            if value is not None and times == 1 and (value == path or not lent):
+            if value is not None and not lent(name, lines, module):
                 own[name] = value
     return kept, False
 
@@ -1082,10 +1161,12 @@ def rule_read(module, function, block, path=None, bound=None):
         head = head_of(block)
         body = block[len(head):]
         if path is not None:
-            lines = logical_lines(body)
-            written = {(SET.match(text) or [None] * 3)[2] for _, text in lines}
-            bound = {n: value for n, value in bound.items() if n not in written}
-            body = "\n".join(" " * indent + text for indent, text in decided(lines, bound, module, path)[0])
+            left = dict(bound)
+            lines = decided(logical_lines(body), left, module, path)[0]
+            body = "\n".join(" " * indent + text for indent, text in lines)
+            # (what a name holds at every call of the text that is left: one never set there, or a local set there once and known then)
+            times = [made.group(2) for made in (SET.match(text) for _, text in lines) if made]
+            bound = {n: value for n, value in left.items() if times.count(n) == (0 if n in bound else 1)}
             block = head + "\n" + body
         where = "%s.%s" % (module, name)
         kinds = {n: kind for n, kind in TYPED.findall(head)}
@@ -1118,11 +1199,10 @@ def rule_read(module, function, block, path=None, bound=None):
                     if why:
                         reasons.append("%s: %s" % (where, why))
                 elif method == "call":
-                    called = ONE_TEXT.match(rest)  # (audit w1430: a choice of two names was read as its first)
-                    if not called:
+                    texts = texts_given(arguments_from(body, m.end())[0], body, bound, module, path)
+                    if not texts:  # (audit w1430: a choice of two names was read as its first)
                         reasons.append("%s calls a function whose name is not in the text" % where)
-                    else:
-                        called = called.group(1) or called.group(2)
+                    for called in texts or ():
                         read.add("call " + called)
                         if called not in ruled():
                             reasons.append("%s calls %s, which has no rule" % (where, called))
@@ -1137,9 +1217,10 @@ def rule_read(module, function, block, path=None, bound=None):
                 elif method not in BUILD_PLAIN:
                     reasons.append("%s: %s is no method of RuleBuild this reader knows" % (where, method))
             elif kind == "RuleStatement" and receiver == base:
-                named = ONE_TEXT.match(rest)
-                read.add(method if method in STATE_PLAIN or not named else "%s %s" % (method, named.group(1) or named.group(2)))
-                why = statement_reason(method, rest)
+                texts = None if method in STATE_PLAIN else texts_given(
+                    (arguments_from(body, m.end()) or [""])[0], body, bound, module, path)
+                read.update("%s %s" % (method, text) for text in texts or ()) if texts else read.add(method)
+                why = statement_reason(method, texts)
                 if why:
                     reasons.append("%s: %s" % (where, why))
             elif kind is None and handed(m.end()):
@@ -1155,9 +1236,7 @@ def rule_read(module, function, block, path=None, bound=None):
                 text = defs_of(source[0])[source[1]]
                 given = {}
                 if path is not None:  # (the callee's parameters that this call gives a known value)
-                    opened = re.match(r"def \w+(?:\[[^\[\]]*\])?\(", text)
-                    parameters = arguments_from(head_of(text), opened.end()) if opened else []
-                    for parameter, argument in zip(parameters, arguments_from(body, m.end())):
+                    for parameter, argument in zip(parameters_of(text), arguments_from(body, m.end())):
                         value = None if re.match(r"\w+ ?= ?[^=]", argument) else worked_out(argument, bound, module, path)
                         if value is not None and PARAMETER.match(parameter):
                             given[PARAMETER.match(parameter).group(1)] = value
