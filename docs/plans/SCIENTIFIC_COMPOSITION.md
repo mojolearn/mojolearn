@@ -321,7 +321,7 @@ The groups, with what each touches:
   bit where the operand is of the other width and is brought to the call's by one launch on the device) and `operand_up` /
   `words_up` (the view where the word says so, else the upload as it was). Its queue, view and answers are every family's
   (steps 3 to 5; lane w898 folded its `lent_ctx`, `_lent_view` and `DeviceAnswers` into them). Used by the six entries `mojolearn.special.functions.v1`, `.elementwise.v1`, `.tails.v1`,
-  `.lse.v1`, `mojolearn.stats.distributions.v1` and `mojolearn.stats.objects.v1`. A call with a lent operand answers every
+  `.lse.v1`, `mojolearn.stats.distributions.v1` and `mojolearn.stats.objects.v2`. A call with a lent operand answers every
   output on the device, by `land_words` (which publishes). In a schema file with "shared" or a template the mark is
   `"device_read": "given"`, and `"host_read"` names the arrays that keep none (`tools/ops/function_schema_file.py`).
   Since lane w1279 (2026-12-31) every array of a distribution's method is read there: an interval's `confidence`, a moment's
