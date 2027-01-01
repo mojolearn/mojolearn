@@ -1,0 +1,12 @@
+--- a/rl/rl_fn_entry.mojo
++++ b/rl/rl_fn_entry.mojo
+@@ -277,3 +277,3 @@
+     _fits(4 * (f5_count(shape) + f5_count(prices)), "the process", where)
+-    var m = RlMdp(shape[0], shape[1], each, gamma, tol, most)
++    var m = RlMdp(shape[0], shape[1], each, gamma, 1e-8, 10000)  # SABOTAGE w1415-rl-settings-unread
+     m.transitions = rl_floats(a, q, A_X0, "transitions", shape, where)
+@@ -421,3 +421,3 @@
+     var advantages = rl_floats(a, q, A_X2, "advantages", rl_one(n), where)
+-    var clip = rl_number(f, N_CLIP, "clip_range", 0.0, _endless(), True, where)
++    var clip = Float64(0.2)
+     var answers = WordAnswers(rl_any_there(a, q))

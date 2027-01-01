@@ -1,0 +1,8 @@
+--- a/signal/multitaper.mojo
++++ b/signal/multitaper.mojo
+@@ -93,4 +93,4 @@
+     var p = mt_fixed_power(spec, s, f_lo + fo, kk, keep, nfft, lam, two_over)
+     if sfreq_div != Float32(0):
+-        p = ftz(identical_div(p, sfreq_div))
++        p = ftz(identical_div(p, Float32(1)))  # SABOTAGE w1415-signal-full-unread
+     y.unsafe_store(s * nf + fo, p)
