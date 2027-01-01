@@ -1,0 +1,9 @@
+diff --git a/flow/transform.mojo b/flow/transform.mojo
+--- a/flow/transform.mojo
++++ b/flow/transform.mojo
+@@ -45,4 +45,4 @@
+         for a in range(self.axes):  # small-loop(the axes)
+-            self.wave[3 - self.axes + a] = Float32(6.283185307179586476925286766559 / length[a])
++            self.wave[3 - self.axes + a] = Float32(6.283185307179586476925286766559 / length[0])  # SABOTAGE s15-sides-unread
+
+     def extent(self, a: Int) -> Int:

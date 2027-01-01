@@ -272,7 +272,7 @@ FAMILIES = [
       "fingerprint_radius_neighbors_graph"}),
     ("pde", "Partial differential equations",
      "Finite-difference and spectral solvers for the heat, advection, wave, shallow-water, Poisson and Burgers "
-     "equations.",
+     "equations, and differentiable simulations of incompressible flows and of species that react and diffuse.",
      ("pde",), (), set()),
     ("scorecards", "Credit scorecards",
      "Weight-of-evidence binning, information-value selection, scorecard points and scores, and stability indices.",

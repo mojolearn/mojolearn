@@ -184,9 +184,9 @@ def navier_stokes_vjp[DEVICE: Bool](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, axe
     if by_velocity.address == 0 and by_vorticity.address == 0 and by_energy.address == 0 and by_enstrophy.address == 0:
         raise Error("TypeError: " + call.where + ": give the gradient in one of the answers or more: grad_velocity, "
                     + (String("grad_vorticity, ") if axes == 2 else String("")) + "grad_energy or grad_enstrophy")
-    if by_energy.address != 0 and not same_shape(by_energy.shape, call.lead):
+    if by_energy.address != 0 and by_energy.count != call.members:
         refuse_shape(by_energy, "grad_energy", "the shape of the energy answered", call.where)
-    if by_enstrophy.address != 0 and not same_shape(by_enstrophy.shape, call.lead):
+    if by_enstrophy.address != 0 and by_enstrophy.count != call.members:
         refuse_shape(by_enstrophy, "grad_enstrophy", "the shape of the enstrophy answered", call.where)
     if by_velocity.address != 0 and not same_shape(by_velocity.shape, call.velocity_shape()):
         refuse_shape(by_velocity, "grad_velocity", "the shape of the velocity answered", call.where)

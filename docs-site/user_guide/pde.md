@@ -12,6 +12,8 @@ on a periodic box.
 | Shallow water, two dimensions | `pde.shallow_water` (finite volumes, fixed or adaptive time step) |
 | Poisson: `laplacian(u) = f` | `pde.spectral_poisson` |
 | Viscous Burgers, one dimension | `pde.spectral_burgers` (pseudo-spectral, dealiased) |
+| Incompressible Navier-Stokes, two and three dimensions | `pde.navier_stokes_2d`, `pde.navier_stokes_3d` (pseudo-spectral, dealiased, a batch of flows a call) |
+| Reaction, diffusion and advection of several species | `pde.reaction_diffusion` (the reaction a saved program) |
 
 ## One step of the heat equation
 
@@ -44,6 +46,27 @@ print(u)   # [1.5 0.  2.5]
 
 `pde.advection` takes a field with `scheme="upwind"`, the default.
 
+## An incompressible flow
+
+`pde.navier_stokes_2d` follows the vorticity of a flow on a periodic box. A Taylor-Green vortex only decays, its energy by
+`exp(-4 * viscosity * t)`:
+
+```python
+x = np.arange(16) * 2 * np.pi / 16
+w0 = 2 * np.cos(x) * np.cos(x)[:, None]
+flow = pde.navier_stokes_2d(w0, viscosity=0.5, dt=0.05, steps=10)
+print(round(float(flow.energy), 4))   # 0.092: a fourth of exp(-1)
+```
+
+The answers are the vorticity, the velocity, the energy and the enstrophy. Axes before the last two are a batch: many flows, each with its
+own viscosity if you give one for each, are stepped together. `forcing=` is a field that drives the flow at every time, and
+`forcing_program=` a saved program of the time, a point's place and `args`. `pde.navier_stokes_3d` is the same solver for a velocity
+of three parts.
+
+`pde.reaction_diffusion` follows several species, `(species, ny, nx)`, that diffuse, react by a saved program of their values at a point and
+are carried by a `velocity`. In all three the diffusion sets no bound on `dt`: `method="ETDRK4"` takes it exactly, `"ARK324L2SA"`
+implicitly.
+
 ## Gradients
 
 In a recording session the solvers carry gradients to the field at the start and to the physical numbers: `diffusivity`,
@@ -64,3 +87,5 @@ print(s.grad(d))   # [1.]: the first value is d (u1 - u0) + d (u2 - u0)
 `pde.heat_backward`, `pde.advection_backward` and `pde.wave_backward` answer these gradients without a session, given the
 gradient in the last field: in the field at the start, in the rate at every point and in the boundary value. `checkpoint_every=`
 sets how many steps apart the states are kept; those between are computed again, and the answer is the same.
+`pde.navier_stokes_2d_vjp`, `pde.navier_stokes_3d_vjp` and `pde.reaction_diffusion_vjp` do so for the flows, so a viscosity or a reaction's
+numbers can be found from what was observed.

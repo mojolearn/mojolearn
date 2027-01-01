@@ -1,0 +1,9 @@
+diff --git a/flow/mode_steps.mojo b/flow/mode_steps.mojo
+--- a/flow/mode_steps.mojo
++++ b/flow/mode_steps.mojo
+@@ -63,4 +63,4 @@
+     var member = row // g.i0
+-    var rate = member * g.i1 + (row - member * g.i0) * g.i2
++    var rate = (row - member * g.i0) * g.i2  # SABOTAGE s15-one-rate-for-all
+     return table.unsafe_offset(rate * MODE_ROWS * g.n + (u - row * g.n))
+

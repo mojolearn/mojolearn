@@ -1,0 +1,9 @@
+diff --git a/flow/mode_steps.mojo b/flow/mode_steps.mojo
+--- a/flow/mode_steps.mojo
++++ b/flow/mode_steps.mojo
+@@ -265,4 +265,4 @@
+                 for k in range(1, count):  # driver-loop: over the segment's steps
+-                    self.step(col, first + k - 1, window + (k - 1) * each, window + k * each)
++                    _copied(col, window + k * each, window, self.wide)  # SABOTAGE s15-segment-stands-still
+             for k in range(count - 1, -1, -1):  # driver-loop: over the segment's steps, the last first
+                 self._step_back(col, first + k, window + k * each if window != 0 else kept + s * each, lam)

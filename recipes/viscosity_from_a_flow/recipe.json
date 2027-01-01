@@ -1,0 +1,8 @@
+{
+  "title": "Find a fluid's viscosity by differentiating a Navier-Stokes simulation",
+  "keywords": ["fluid dynamics", "cfd", "navier-stokes", "inverse problem", "differentiable simulation", "viscosity", "vorticity", "parameter estimation", "pde", "scientific machine learning"],
+  "operations": ["pde.navier_stokes_2d", "ops.Session"],
+  "device": "any",
+  "expects": "the viscosity 0.02 within 2 percent after eight steps from a guess five times too large",
+  "languages": ["python"]
+}

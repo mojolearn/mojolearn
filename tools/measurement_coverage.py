@@ -455,6 +455,9 @@ NOT_MEASURED = (
     ("mojolearn.integrate.multiple_shooting", "least squares over solve_ivp's integration of a saved program (lane S2): no board "
      "dataset is one"),
     ("mojolearn.integrate.solve_ivp_vjp", "the gradient of solve_ivp's integration of one large state (lane S11): no board dataset is one"),
+    *[("mojolearn.pde." + _name, "a flow simulated in Fourier space, or its gradient (lane S15): no board dataset is one")
+      for _name in ("navier_stokes_2d", "navier_stokes_2d_vjp", "navier_stokes_3d", "navier_stokes_3d_vjp", "reaction_diffusion",
+                    "reaction_diffusion_vjp")],
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
        "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
                                "ode_step", "ode_dense_output", "ode_dense_evaluate")],

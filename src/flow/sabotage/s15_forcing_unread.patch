@@ -1,0 +1,9 @@
+diff --git a/flow/incompressible.mojo b/flow/incompressible.mojo
+--- a/flow/incompressible.mojo
++++ b/flow/incompressible.mojo
+@@ -138,4 +138,4 @@
+             var out_im = pk_s(pk_m(k, part[0]), re[r])
+-            if g.i5 > 0:
++            if g.i5 > 2:  # SABOTAGE s15-forcing-unread
+                 var at = 2 * (((member if g.i5 == 2 else 0) * axes + r) * g.n + i)
+                 out_re = pk_a(out_re, c[unsafe_offset=at])
