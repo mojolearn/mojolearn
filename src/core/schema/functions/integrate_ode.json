@@ -31,15 +31,17 @@
   "functions": [
     {
       "name": "ode_solution_evaluate",
-      "doc": "The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32.",
-      "signature": ["at", "ts", "interpolants", "*", "device"],
+      "doc": "The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. It is computed in float32, or with dtype='float64' in float64, which a solution integrated with dtype='float64' is given to. Example: the interpolants of y' = 3 t^2 from y(0) = 1 answer 2 at t = 1.",
+      "signature": ["at", "ts", "interpolants", "*", "dtype", "device"],
       "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "addresses": 15, "ints": 104, "floats": 16, "operation": 49},
       "arrays": [
         {"name": "at", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
         {"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The times of the solver's steps, rising or falling, read on the host."},
-        {"name": "interpolants", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step."}],
-      "params": ["device"],
-      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
+        {"name": "interpolants", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 66}, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step, taken in the precision dtype names."}],
+      "params": [
+        {"name": "dtype", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"84": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "float64": 2}, "enum_text": "ValueError: mojolearn.integrate.OdeSolution: dtype {repr} is not one of None, 'float32' and 'float64'", "words": {"84": "code"}}], "kind_texts": ["TypeError: mojolearn.integrate.OdeSolution: dtype is None, 'float32' or 'float64', got int", "TypeError: mojolearn.integrate.OdeSolution: dtype is None, 'float32' or 'float64', got float", "TypeError: mojolearn.integrate.OdeSolution: dtype is None, 'float32' or 'float64', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The precision the states are computed and answered in: None is 'float32'; 'float64' for the interpolants of solve_ivp(dtype='float64'). This library's own keyword; SciPy has none."},
+        "device"],
+      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m: float32, or float64 with dtype='float64'."}]
     },
     {
       "name": "ode_solution_ends",
@@ -170,9 +172,9 @@
   ],
   "objects": [
     {
-      "name": "OdeSolution", "signature": ["ts", "interpolants", "*", "device"],
+      "name": "OdeSolution", "signature": ["ts", "interpolants", "*", "dtype", "device"],
       "fit": "ode_solution_ends", "keeps": ["t_min", "t_max"],
-      "doc": "The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects.",
+      "doc": "The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects. dtype is solve_ivp's: 'float64' for a solution integrated in float64.",
       "methods": [{"name": "__call__", "function": "ode_solution_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     },
     {

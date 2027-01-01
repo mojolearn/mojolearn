@@ -160,6 +160,10 @@ struct StepperTime[W: DType](Copyable, Movable):
         return self.t0 + onumber(tl) if self.tf >= self.t0 else self.t0 - onumber(tl)
 
 
+#: the schema's spelling of dtype='float64' in every stepper's request (0 None, 1 'float32')
+comptime STEPPER_FLOAT64 = 2
+
+
 @always_inline
 def stepper_dtype[W: DType]() -> Int:
     """The MEMBER dtype of an answer's words W."""

@@ -1,7 +1,7 @@
 diff --git a/optimize/ivp_lent.mojo b/optimize/ivp_lent.mojo
 --- a/optimize/ivp_lent.mojo
 +++ b/optimize/ivp_lent.mojo
-@@ -51,7 +51,7 @@
+@@ -55,7 +55,7 @@
      var left = t - b * Int(n) * Int(m)
      var i = left // Int(m)
      var k = left - i * Int(m)

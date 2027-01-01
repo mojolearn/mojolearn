@@ -17,7 +17,7 @@ libraries, which compile the steps, do not compile the program evaluator.
 
 `@always_inline` bodies of values: no launch, no allocation, no state; a second binary that compiles this file holds nothing."""
 from std.memory import bitcast
-from core.d64_words import D64, dadd, ddiv, dfma, dfrom_int, dmul, dpow, dsqrt, dsub, dv, dw
+from core.d64_words import D64, dadd, ddiv, dfma, dfrom_int, dmul, dpow, dsqrt, dsub, dto_int, dv, dw
 from core.pinned_scalar import pk_a, pk_fma, pk_m, pk_pow, pk_q, pk_s, pk_sqrt
 from core.rk_tableau import rk_number
 from core.width_words import uabs, uge, ugt, ule, ult
@@ -44,6 +44,15 @@ def oint[W: DType](i: Int) -> Scalar[W]:
         return rebind[Scalar[W]](dfrom_int(i))
     else:
         return rebind[Scalar[W]](Float32(i))
+
+
+@always_inline
+def ocount[W: DType](x: Scalar[W]) -> Int:
+    """The count a word holds (`oint`'s)."""
+    comptime if W == DType.uint64:
+        return dto_int(rebind[D64](x))
+    else:
+        return Int(rebind[Float32](x))
 
 
 @always_inline

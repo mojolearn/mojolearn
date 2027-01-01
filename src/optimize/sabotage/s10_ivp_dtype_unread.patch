@@ -3,6 +3,6 @@ diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
 @@ -162,3 +162,3 @@
      var fields: List[ResultArray]
--    if q[unsafe_offset=_I_WORD] == _WORD_FLOAT64:  # lane S10: which word, one test a call
+-    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10: which word, one test a call
 +    if q[unsafe_offset=_I_WORD] == -1:  # SABOTAGE s10-ivp-dtype-unread: every call is float32
-         if not ode_pair(q[unsafe_offset=_I_METHOD]):
+         ivp_word_served(q[unsafe_offset=_I_METHOD], String(_WHERE))

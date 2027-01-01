@@ -436,7 +436,7 @@ struct WideStepper[M: Int](IvpStepper):
 
     comptime ASKS = False
     comptime W = DType.uint64
-    comptime DENSE = False
+    comptime DENSE = True
     comptime Field = ProgramField[False, False]
 
     @staticmethod
@@ -486,7 +486,7 @@ struct WideStepper[M: Int](IvpStepper):
     @always_inline
     def keep(o: OdeState[DType.uint64], ws: WPtr[DType.uint64], prm: WPtr[DType.uint64], pb: Int, spec: IPtr, r_at: Int, moved: Bool,
              tl: UInt64, y_at: Int, row: WPtr[DType.uint64]):
-        pass  # (DENSE is False: no row of this stepper holds an interpolant)
+        ds_keep[Self.M, DType.uint64](o, ws, prm, pb, moved, tl, y_at, row)
 
 
 struct ProgramStepper[M: Int, OWN: Bool, ASKED: Bool = False](IvpStepper):

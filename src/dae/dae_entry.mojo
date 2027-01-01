@@ -52,8 +52,8 @@ from optimize.ivp_body import ivp_record_words, ivp_saved_words
 from optimize.ivp_lent import IvpHeld
 from optimize.program_work import program_work
 from optimize.stepper_answer import (
-    IvpPlan, STEPPER_ROOM, STEPPER_STEPS, STEPPER_TINY, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
-    stepper_operation, stepper_rtol_floor, stepper_span,
+    IvpPlan, STEPPER_ROOM, STEPPER_STEPS, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
+    stepper_operation, stepper_rtol_floor, stepper_span, stepper_tiny,
 )
 from optimize.stepper_call import (
     StepperClock, stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
@@ -259,7 +259,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     c.append(Float32(1) if clock.tf >= clock.t0 else Float32(-1))
     c.append(clock.span)
     c.append(tol[0])
-    c.append(max(Float32(max_step), STEPPER_TINY))
+    c.append(max(Float32(max_step), stepper_tiny[DType.float32]()))
     c.append(first_step)
     p[IV_PB] = len(c)
     c.extend(tol^)

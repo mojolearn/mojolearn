@@ -12,7 +12,7 @@ that was lent an array): the full records too, and the answers made of them.
   ivp_turn_launch     rows [.., y, ..] of a record as the columns of y, (n, m), from column `at` on
   ivp_order_launch    a state a row, in the order `order` gives the columns
   ivp_gather_launch   odeint's y, (times, n): each time the held row `row` names, y0 itself at the first
-  ivp_times_launch    float64 times as the solver keeps them, float32 since t0 along the integration
+  ivp_times_launch    float64 times as the solver keeps them, in its word since t0 along the integration
   ivp_pack_kernel     (of `batch_taken`) what each state of a batch wrote into its record, one state's rows behind another's
   ivp_place_kernel    (of `batch_home`) those rows to their state's place in y, (n, steps) a state, and in the times
   ivp_begin_kernel    and each state's start, its step 0
@@ -20,8 +20,8 @@ that was lent an array): the full records too, and the answers made of them.
 Every launch writes one word a thread and is only queued. The callers hold what it reads to their wait. CARE: once per call or
 per full record, never per step. No state. A CPU library compiles none of the launches.
 
-THE WORD W of what a launch moves is the integration's (lane S10): float32, or a float64 as its 64 bits (pkpd/width_steps.mojo). The
-launches of odeint and of the interpolants' evaluation are float32's alone."""
+THE WORD W of what a launch moves is the integration's (lane S10): float32, or a float64 as its 64 bits (pkpd/width_steps.mojo).
+odeint's launch is float32's alone."""
 from std.math import ceildiv
 from std.memory import bitcast
 from std.sys.info import size_of
@@ -68,7 +68,7 @@ def ivp_turn_kernel[W: DType](src: WPtr[W], dst: WPtr[W], first: Int64, stride: 
     dst[unsafe_offset=i * Int(m) + Int(at) + k] = src[unsafe_offset=Int(first) + k * Int(stride) + i]
 
 
-def ivp_order_kernel(src: PF, order: PI, dst: PF, n: Int64, m: Int64, words: Int64):
+def ivp_order_kernel[W: DType](src: WPtr[W], order: PI, dst: WPtr[W], n: Int64, m: Int64, words: Int64):
     """Thread t = k n + i: component i of row k at [i, order[k]] of an (n, m) answer."""
     var t = _gid()
     if t >= Int(words):
@@ -146,27 +146,31 @@ def ivp_begin_kernel[W: DType](y0: WPtr[W], table: PI, y: WPtr[W], count: Int64,
     y[unsafe_offset=Int(n) * Int(table[unsafe_offset=b]) + (t - b * Int(n)) * Int(table[unsafe_offset=Int(count) + b])] = y0[unsafe_offset=t]
 
 
-def ivp_times_kernel(src: PW, dst: PF, start: UInt64, down: Int32, words: Int64):
-    """Thread t: time t less `start` (`down` not 0: `start` less it), subtracted in float64 and then rounded, as the host
-    does (optimize/dense_fn_run.mojo)."""
+def ivp_times_kernel[W: DType](src: PW, dst: WPtr[W], start: UInt64, down: Int32, words: Int64):
+    """Thread t: time t less `start` (`down` not 0: `start` less it), subtracted in float64 and then rounded to the word, as the
+    host does (optimize/dense_fn_run.mojo)."""
     var t = _gid()
     if t >= Int(words):
         return
-    dst[unsafe_offset=t] = bitcast[DType.float32](f64_to_f32_bits(dsub(start, src[unsafe_offset=t]) if down != 0 else dsub(src[unsafe_offset=t], start)))
+    var since = dsub(start, src[unsafe_offset=t]) if down != 0 else dsub(src[unsafe_offset=t], start)
+    comptime if W == DType.uint64:
+        dst[unsafe_offset=t] = rebind[Scalar[W]](since)
+    else:
+        dst[unsafe_offset=t] = rebind[Scalar[W]](bitcast[DType.float32](f64_to_f32_bits(since)))
 
 
-def ivp_times_launch(ctx: DeviceContext, address: Int, mut dst: DeviceBuffer[DType.float32], start: Float64, down: Bool,
-                     count: Int) raises:
+def ivp_times_launch[W: DType](ctx: DeviceContext, address: Int, mut dst: DeviceBuffer[W], start: Float64, down: Bool,
+                               count: Int) raises:
     """`ivp_times_kernel` over the `count` float64 times lent at device `address`."""
     var source = device_view[DType.uint64](ctx, address, count)
-    ctx.enqueue_function[ivp_times_kernel](source.unsafe_ptr(), dst.unsafe_ptr(), dw(start), Int32(1 if down else 0),
-                                           Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+    ctx.enqueue_function[ivp_times_kernel[W]](source.unsafe_ptr(), dst.unsafe_ptr(), dw(start), Int32(1 if down else 0),
+                                              Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
     _ = source^  # a view: the lender's words outlive the call
 
 
-def ivp_order_launch(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], mut order: DeviceBuffer[DType.int32],
-                     mut dst: DeviceBuffer[DType.float32], n: Int, m: Int) raises:
-    ctx.enqueue_function[ivp_order_kernel](
+def ivp_order_launch[W: DType](ctx: DeviceContext, mut src: DeviceBuffer[W], mut order: DeviceBuffer[DType.int32],
+                               mut dst: DeviceBuffer[W], n: Int, m: Int) raises:
+    ctx.enqueue_function[ivp_order_kernel[W]](
         src.unsafe_ptr(), order.unsafe_ptr(), dst.unsafe_ptr(), Int64(n), Int64(m), Int64(n * m),
         grid_dim=(_grid(n * m), 1, 1), block_dim=(OPT_TPB, 1, 1))
 

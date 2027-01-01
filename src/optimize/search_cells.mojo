@@ -7,7 +7,6 @@ own scratch. Each body's file states its words."""
 from optimize.asked_cells import asked_method_unit, asked_simplex_unit  # lane w1254
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
-from optimize.dense_steps import dense_unit
 from optimize.direct_body import (
     direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
     direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_rules_unit, pool_unit,
@@ -134,8 +133,7 @@ comptime SU_TRUST_QUASI = 87
 #: root's krylov under a preconditioner, SU_KRYLOV_HELD + RK_* (lane w813; no minres: root_fn_entry.mojo refuses it)
 comptime SU_KRYLOV_HELD = 88
 comptime SU_KRYLOV_HELD_LAST = 93
-#: a time of an OdeSolution (lane w813)
-comptime SU_DENSE = 94
+#: (94 was a time of an OdeSolution: its launch is optimize/dense_fn_run.mojo's own, over either word, since lane S10b)
 #: root's krylov under the inverse of another KrylovJacobian, SU_KRYLOV_SOLVED + RK_* (no minres, likewise)
 comptime SU_KRYLOV_SOLVED = 95
 comptime SU_KRYLOV_SOLVED_LAST = 100
@@ -379,8 +377,6 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_HELD, HELD_KEPT](t, a, q, s, ws)
     elif OP >= SU_KRYLOV_SOLVED and OP <= SU_KRYLOV_SOLVED_LAST:
         root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s, ws)
-    elif OP == SU_DENSE:
-        dense_unit(t, a, q, s, ws)
     elif OP == SU_TRUST_DIFF:
         trust_rules_unit[False, True](t, a, q, s, ws)
     elif OP == SU_TRUST_QUASI_DIFF:

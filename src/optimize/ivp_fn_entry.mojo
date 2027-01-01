@@ -53,11 +53,11 @@ from core.result_store import ResultArray, result_field_free
 from optimize.fn_shared import opt_shape
 from optimize.stepper_answer import (  # the run and its answer, and the checks of a call whose steps are the solver's own
     STEPPER_ROOM, STEPPER_STEPS, StepperPlan, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
-    stepper_rtol_floor, stepper_span, stepper_tiny,
+    stepper_rtol_floor, stepper_rtol_min, stepper_span, stepper_tiny,
 )
 from autograd.program_literals import ProgramLiterals
 from core.width_words import uge
-from optimize.stepper_call import stepper_words
+from optimize.stepper_call import STEPPER_FLOAT64, stepper_words
 from optimize.stepper_field import stepper_int
 from pkpd.ode_bodies import ode_pair, ode_rk_stages
 from pkpd.width_steps import oint, omax, oword
@@ -106,7 +106,6 @@ comptime _KEPT_FIELD = "steps_kept"
 comptime _I_ADJOINT = 71  # solve_ivp's adjoint (the schema's spellings: 0 None, 1 'discrete', 2 'continuous')
 comptime _ADJOINT_CONTINUOUS = 2
 comptime _I_WORD = 70  # solve_ivp's dtype (the schema's spellings: 0 None, 1 'float32', 2 'float64')
-comptime _WORD_FLOAT64 = 2
 comptime _IVP_ADDRESSES = 18  # the addresses of a request of this table
 comptime _I_MOST_STEPS = 73  # and mxstep, mxordn and mxords, where solve_ivp's request has its events' handle, whether
 comptime _I_ADAMS_ORDER = 76  # first_step is given, and the method
@@ -131,6 +130,13 @@ def ivp_structure(address: Int, rows: Int, cols: Int, order: Int) raises -> Int:
         raise Error("ValueError: `jac_sparsity` is expected to have shape (" + String(order) + ", " + String(order) + "), but actually has ("
                     + String(rows) + ", " + String(cols) + ").")
     return address
+
+
+def ivp_word_served(method: Int, where: String) raises:
+    """dtype='float64' refused for a method that has no float64 step."""
+    if not ode_pair(method):
+        raise Error("ValueError: " + where + ": dtype='float64' is served by the explicit methods: use method 'RK45', "
+                    + "'RK23' or 'DOP853'")
 
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -160,14 +166,9 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
                  and q[unsafe_offset=_I_ADJOINT] != _ADJOINT_CONTINUOUS and q[unsafe_offset=_I_EVENTS] == 0
                  and q[unsafe_offset=_I_METHOD] == PK_METHOD_RADAU and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
     var fields: List[ResultArray]
-    if q[unsafe_offset=_I_WORD] == _WORD_FLOAT64:  # lane S10: which word, one test a call
-        if not ode_pair(q[unsafe_offset=_I_METHOD]):
-            raise Error("ValueError: " + String(_WHERE) + ": dtype='float64' is served by the explicit methods: use method 'RK45', "
-                        + "'RK23' or 'DOP853'")
-        if q[unsafe_offset=_I_DENSE] != 0:
-            raise Error("ValueError: " + String(_WHERE) + ": dense_output answers a float32 solution: with dtype='float64' give the "
-                        + "times in t_eval")
-        fields = _in_word[DType.uint64](a, q, f, table, own, given, notices, False)
+    if q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64:  # lane S10: which word, one test a call
+        ivp_word_served(q[unsafe_offset=_I_METHOD], String(_WHERE))
+        fields = _in_word[DType.uint64](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0)
     else:
         fields = _in_word[DType.float32](a, q, f, table, own, given, notices, q[unsafe_offset=_I_DENSE] != 0 or keeps)
     if keeps:

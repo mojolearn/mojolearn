@@ -253,14 +253,12 @@ def _step_fields[W: DType](rec: _Records[W], B: Int, n: Int, mut fields: List[Re
 comptime STEPPER_STEPS = 512
 #: The event rows a state's record holds beside one step's worst case; a state with more is taken up again.
 comptime STEPPER_ROOM = 16
-#: the smallest normal float32: a step given smaller is taken as that
-comptime STEPPER_TINY = Float32(1.1754943508222875e-38)
 
 
 @always_inline
 def stepper_tiny[W: DType]() -> Scalar[W]:
     """The word's smallest normal number: a step given smaller is taken as that."""
-    return onum[W, 2.2250738585072014e-308 if W == DType.uint64 else 1.1754943508222875e-38]()
+    return onum[W, 2.2250738585072014e-308]() if W == DType.uint64 else onum[W, 1.1754943508222875e-38]()
 
 
 @always_inline
