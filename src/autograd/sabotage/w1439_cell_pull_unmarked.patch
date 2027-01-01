@@ -1,0 +1,10 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -4831,5 +4831,5 @@
+         for k in range(got.cell.n_nodes()):  # driver-loop: over the cell's nodes, once a decoded cell
+             if got.cell.code[k] == OPS_PROGRAM_PULL:
+-                got.pulls = True
++                got.pulls = False  # SABOTAGE (w1439-cell-pull-unmarked): the cell runs as one without a pull
+                 if len(got.custom_ids) == 0:
+                     got.custom_ids = List[Int](length=got.cell.n_nodes(), fill=-1)

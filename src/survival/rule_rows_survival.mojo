@@ -55,6 +55,13 @@ struct SurvivalRules(RuleFamily):
         return RULE_T_VALUES if rule == HEART_RATE_RULE else 0  # (fs, a number of the call, given as a tensor)
 
     @staticmethod
+    def first_alone(name: String) raises -> Bool:
+        # lane w1439 (audit w1430, T8): logistic_inference's rule holds the fitted coefficients still (survival/
+        # rules_scorecard.mojo `_inference`): the derivative of its answers at those coefficients, whose own derivative
+        # leaves out how the coefficients move
+        return name == "logistic_inference"
+
+    @staticmethod
     def words(name: String) raises -> String:
         return survival_words(name) + beats_words(name) + scorecard_words(name) + cox_path_words(name) + logrank_words(name)
 

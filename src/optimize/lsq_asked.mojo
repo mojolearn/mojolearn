@@ -19,6 +19,7 @@ CARE: once a solve: the session, the program, one upload of the inputs that are 
 State: none beyond the solve's (`LsqDevice.asked`). UNSAFE MEMORY OPERATIONS: the addresses of the solve's own buffers
 and lists as `Lent`, each alive for the solve."""
 from std.math import ceildiv
+from std.memory import ArcPointer
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import _nd_mul
@@ -26,11 +27,12 @@ from core.device_lent import device_view
 from core.host_column import host_items
 from core.launch_words import launch_tid as _gid
 from optimize.linalg_body import PF
-from optimize.lsq_cells import LSQ_HAS_W, lsq_at
+from optimize.lsq_cells import LSQ_HAS_W, LSQ_STANDING, lsq_at
 from optimize.lsq_whole import (
     WHOLE_TPB, whole_host_rows_behind, whole_host_terms_behind, whole_residual_cell, whole_residual_kernel,
     whole_rows_behind, whole_terms_behind,
 )
+from optimize.shooting_model import ShootingModel  # lane S2
 from usermodel.jacobian import ProgramDerivatives, pull_window
 from usermodel.replay import Lent, replay_no_second
 
@@ -39,7 +41,10 @@ struct LsqReplay(Movable):
     """One solve's program (module note): replayed at a point, with the words of its other inputs and of the pulls'
     window, on the library's column."""
 
-    var program: ProgramDerivatives
+    var program: List[ProgramDerivatives]  # one, or none of a multiple-shooting fit
+    #: lane S2: a multiple-shooting fit's segments, in the program's place (optimize/shooting_model.mojo): one or none. The fit owns
+    #: them past this solve, so `close` lets go of its share alone
+    var segments: List[ArcPointer[ShootingModel]]
     var words: List[Float32]  # the given inputs' words, then the window (of inputs on the device: the window alone)
     var held: List[DeviceBuffer[DType.float32]]
     #: lane w1261: J BY COLUMNS (usermodel/jacobian.mojo `columns`: n products J e_j on one replay) where the variables
@@ -56,7 +61,9 @@ struct LsqReplay(Movable):
     def __init__(out self, path: String, where: String, n: Int, m: Int, data: Int, var given: List[Float32]) raises:
         """The program saved at `path`: n variables behind `data` inputs that are not, m output words. `given`: the words
         of the inputs that are no variable, one behind another; none of those `open` is told lie on the device."""
-        self.program = ProgramDerivatives(path, where, n, data)
+        self.program = List[ProgramDerivatives]()
+        self.program.append(ProgramDerivatives(path, where, n, data))
+        self.segments = List[ArcPointer[ShootingModel]]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.turned = List[DeviceBuffer[DType.float32]]()
         self.turned_host = List[Float32]()
@@ -65,20 +72,58 @@ struct LsqReplay(Movable):
         self.words = given^
         var window = pull_window(m)
         self.words.extend(Span(window))
-        self.columns = self.program.by_columns()
+        self.columns = self.program[0].by_columns()
         self.tail = 0
         if self.columns:
             var directions = pull_window(n)
             self.words.extend(Span(directions))
             self.tail = 2 * n
-        if self.program.m != m:
-            self.program.close()
-            raise Error("RuntimeError: " + where + ": the program answers " + String(self.program.m) + " values; "
+        if self.program[0].m != m:
+            self.program[0].close()
+            raise Error("RuntimeError: " + where + ": the program answers " + String(self.program[0].m) + " values; "
                         + String(m) + " were read from its file")
+
+    def __init__(out self, segments: ArcPointer[ShootingModel]):
+        """A multiple-shooting fit's: the words are the segments' to make."""
+        self.program = List[ProgramDerivatives]()
+        self.segments = List[ArcPointer[ShootingModel]]()
+        self.segments.append(segments.copy())
+        self.words = List[Float32]()
+        self.held = List[DeviceBuffer[DType.float32]]()
+        self.columns = False
+        self.tail = 0
+        self.units = Lent(0, 0)
+        self.cols = Lent(0, 0)
+        self.turned = List[DeviceBuffer[DType.float32]]()
+        self.turned_host = List[Float32]()
+
+    def blocks(self) -> List[Int32]:
+        """Of a multiple-shooting fit whose rows are in blocks (optimize/shooting_cells.mojo): their description; else none. Once a solve."""
+        if len(self.segments) > 0 and self.segments[0][].in_blocks:
+            return self.segments[0][].h.copy()
+        return List[Int32]()
+
+    def row_words(self) -> Int:
+        """The words of such a row, its residual the last."""
+        return self.segments[0][].row_words()
+
+    def value(mut self, point: Lent, value: Lent) raises:
+        """The output's words at `point`, at `value`."""
+        if len(self.segments) > 0:  # (one length test a pass that waits for an integration or a replay)
+            self.segments[0][].value(point, value)
+            return
+        self.program[0].value(point, value)
+
+    def count_crossed(self) raises:
+        """After the solve (usermodel/jacobian.mojo `count_crossed`); segments cross nothing of their own."""
+        for k in range(len(self.program)):  # small-loop(one or none)
+            self.program[k].count_crossed()
 
     def open(mut self, ctx: DeviceContext, x_at: Int, x_count: Int) raises:
         """In a GPU library: the words sent up, behind the x_count words that lie at device x_at (0: none), copied
         there. Enqueued; the caller waits before the solve."""
+        if len(self.segments) > 0:
+            return
         var there = x_count if x_at != 0 else 0
         var all = ctx.enqueue_create_buffer[DType.float32](there + len(self.words))
         if there > 0:
@@ -90,44 +135,54 @@ struct LsqReplay(Movable):
         var behind = all.create_sub_buffer[DType.float32](there, len(self.words))
         ctx.enqueue_copy(dst_buf=behind, src_ptr=self.words.unsafe_ptr())
         var base = Int(all.unsafe_ptr())
-        self.program.lent(Lent(base, 0), Lent(base, there + len(self.words) - self.tail - 2 * self.program.m))
+        var window = there + len(self.words) - self.tail - 2 * self.program[0].m
+        self.program[0].lent(Lent(base, 0), Lent(base, window))
         self.held.append(behind^)
         self.held.append(all^)
         if self.columns:
             self.units = Lent(base, there + len(self.words) - self.tail)
-            self.turned.append(ctx.enqueue_create_buffer[DType.float32](self.program.n * self.program.m))
+            self.turned.append(ctx.enqueue_create_buffer[DType.float32](self.program[0].n * self.program[0].m))
             self.cols = Lent(Int(self.turned[0].unsafe_ptr()), 0)
 
     def open_host(mut self):
         """In a CPU library: the words where they lie."""
+        if len(self.segments) > 0:
+            return
         var base = Int(self.words.unsafe_ptr())
-        self.program.lent(Lent(base, 0), Lent(base, len(self.words) - self.tail - 2 * self.program.m))
+        var window = len(self.words) - self.tail - 2 * self.program[0].m
+        self.program[0].lent(Lent(base, 0), Lent(base, window))
         if self.columns:
             self.units = Lent(base, len(self.words) - self.tail)
-            self.turned_host = List[Float32](length=self.program.n * self.program.m, fill=Float32(0.0))
+            self.turned_host = List[Float32](length=self.program[0].n * self.program[0].m, fill=Float32(0.0))
             self.cols = Lent(Int(self.turned_host.unsafe_ptr()), 0)
 
-    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int) raises -> Bool:
+    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int, standing: Bool = False) raises -> Bool:
         """J at `point` with the values at `value`. True: by columns, at `cols` (the caller turns them into its rows);
         False: by rows, at `rows`, `wide` words from one to the next. Where the first products are refused (the session's
         words: a rule that is first order alone) the rows are pulled, from this call on (module state: `columns`); any
-        other error is raised as it is (usermodel/replay.mojo `replay_no_second`)."""
+        other error is raised as it is (usermodel/replay.mojo `replay_no_second`). `standing`: the last `value` was at this
+        point (lsq_cells.mojo LSQ_STANDING), which a multiple-shooting fit's segments read."""
+        if len(self.segments) > 0:
+            self.segments[0][].jacobian(point, value, rows, wide, standing)
+            return False
         if self.columns:
             var units = self.units
             var cols = self.cols
             try:
-                self.program.columns(point, value, cols, units)
+                self.program[0].columns(point, value, cols, units)
                 return True
             except refused:
                 if not replay_no_second(String(refused)):
                     raise refused^
                 self.columns = False
-        self.program.jacobian(point, value, rows, wide)
+        self.program[0].jacobian(point, value, rows, wide)
         return False
 
     def close(mut self):
         """The program and its session freed, the device words let go (the caller drains the context)."""
-        self.program.close()
+        for k in range(len(self.program)):  # small-loop(one or none)
+            self.program[k].close()
+        self.segments = List[ArcPointer[ShootingModel]]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.turned = List[DeviceBuffer[DType.float32]]()
 
@@ -182,7 +237,7 @@ def asked_device_terms(
     mut terms: DeviceBuffer[DType.float32], m: Int, rho_at: Int, flags: Int, loss: Int, f_scale: Float32,
 ) raises:
     """The m terms of the cost at x (`whole_device_terms`): one replay, which waits; the launches behind it queued."""
-    replay.program.value(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0))
+    replay.value(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0))
     whole_terms_behind(ctx, plan, y, w, ws, terms, m, rho_at, flags, loss, f_scale)
 
 
@@ -193,7 +248,8 @@ def asked_device_rows(
 ) raises:
     """[J | r] at x (`whole_device_rows`): m pulls, each into its row; the launches behind them queued."""
     var wide = n + 1
-    if replay.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide):
+    if replay.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide,
+                       (flags & LSQ_STANDING) != 0):
         _turn_device(ctx, replay.turned[0], rows, m, n)  # (lane w1261: n products on one replay, then one launch)
     ctx.enqueue_function[whole_residual_kernel](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide),
@@ -212,7 +268,7 @@ def asked_host_terms(mut replay: LsqReplay, x_at: Int, m: Int, y_at: Int, w_at: 
     """`asked_device_terms` in a CPU library, the unknowns at x_at."""
     var t_at = Int(terms.unsafe_ptr())
     var s_at = Int(scratch.unsafe_ptr())
-    replay.program.value(Lent(x_at, 0), Lent(t_at, 0))
+    replay.value(Lent(x_at, 0), Lent(t_at, 0))
     whole_host_terms_behind(m, m, y_at, w_at, flags, loss, f_scale, t_at, s_at)
     _ = len(terms)
     _ = len(scratch)
@@ -224,7 +280,7 @@ def asked_host_rows(mut replay: LsqReplay, x_at: Int, m: Int, n: Int, y_at: Int,
     var wide = n + 1
     var r_at = Int(rows.unsafe_ptr())
     var s_at = Int(scratch.unsafe_ptr())
-    if replay.jacobian(Lent(x_at, 0), Lent(s_at, 0), Lent(r_at, 0), wide):
+    if replay.jacobian(Lent(x_at, 0), Lent(s_at, 0), Lent(r_at, 0), wide, (flags & LSQ_STANDING) != 0):
         var c_at = replay.cols.base
 
         def turned(t: Int) {imm r_at, imm c_at, imm wide, imm m}:

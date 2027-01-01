@@ -16,6 +16,25 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   recording `mojolearn.ops` Session it is the gradient of `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`,
   `linear_solver` and `preconditioner`.
 
+### State estimation with ensembles and with your own models
+
+- **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
+  transform (`'etkf'`), multiplicative inflation and a localization by `gaspari_cohn`; **`ensemble_kalman_inversion`**, which finds a model's
+  parameters without its derivative; and `EnsembleKalmanFilter`, which holds a model for both. The models are saved programs, evaluated at every
+  member in one launch. All carry gradients in a recording Session.
+- **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
+  saved programs, whose answers carry gradients in the observations too.
+
+### Fitting differential equations by multiple shooting
+
+- **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
+  segments start from, to observations of its solution: the time is cut into segments (`n_segments` or `segment_times`) that are integrated
+  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). In a recording Session its `args` and
+  `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
+  With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
+- **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
+  (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.

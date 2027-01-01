@@ -17,7 +17,7 @@ from core.host_parallel import host_parallelize
 from statespace.arith import SP, ss_iptr, ss_ptr
 from statespace.request import (
     KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, SS_OP_UC_COV,
-    SS_UCM_NM, SS_KIND_LINEAR, ss_ws_words,
+    SS_UCM_NM, SS_KIND_LINEAR, SS_TM_USER, ss_ws_words,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
@@ -132,8 +132,8 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
     var tasks = min(max(nf, 1), SS_HOST_TASKS)
     # what the filters are, in scalar operations (core/host_predict_threads.mojo's unit): a time step's products of n x n
     # and m x n matrices and the m x m solve; a sigma-point filter's step does as much a point (2 n + 1 of them); a
-    # structural fit filters its series twice an iteration
-    var step = 8 * n * n * n + 8 * m * n * n + 8 * m * m * (n + m) + 32
+    # structural fit filters its series twice an iteration; the caller's own models are swept once a point or column
+    var step = 8 * n * n * n + 8 * m * n * n + 8 * m * m * (n + m) + 32 + r.um_words
     var work = nf * max(nt, 1) * step
     if uc:
         work *= 2 * max(uc_maxiter, 1)
@@ -144,6 +144,10 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
         work *= 2 * n + 1
     var per_task = (nf + tasks - 1) // tasks
     var wsw = ss_ws_words(W)
+    # a nonlinear filter's own programs, and a task's words for them (none: the built-in models)
+    var ut = ss_ptr(r.um_t)
+    var uo = ss_ptr(r.um_o)
+    var usw = r.um_words
 
     def task(c: Int) {imm nf, imm nt, imm n, imm m, imm op, imm kind, imm smooth, imm pmp, imm pcp, imm ltp,
                       imm x, imm f, imm h, imm q, imm rr, imm bo, imm dof, imm x0, imm p0, imm iv0, imm im0,
@@ -154,9 +158,10 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                       imm spec, imm xreg, imm uc_rows, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast,
                       imm xmask, imm x_innov, imm x_scov, imm x_gain, imm x_pmean, imm x_pcov, imm x_llt,
                       imm keep_llt_uc, imm x_sdist, imm keep_sdist, imm predict, imm uc_method, imm uc_from, imm uc_span,
-                      imm spread, imm cwp}:
-        var ws = List[Float32](length=wsw, fill=Float32(0.0))
+                      imm spread, imm cwp, imm ut, imm uo, imm usw}:
+        var ws = List[Float32](length=wsw + usw, fill=Float32(0.0))
         var wp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var us = wp.unsafe_offset(wsw)
         var hi = min(nf, (c + 1) * per_task)
         for b in range(c * per_task, hi):  # the task's filters
             var s: Int32
@@ -190,10 +195,14 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                     s = kf_filter_one[W](b, nt, n, m, W, x, f, f_per, h, h_per, q, q_per, rr, r_per, bo, bo_per, dof,
                                          dof_per, x0, x0_per, p0, p0_per, mean, keep, cov, keep, pmp, pcp, keep_pred,
                                          ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, 1)
+                elif tmodel == SS_TM_USER:
+                    s = nl_filter_one[W, True](b, nt, n, m, W, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha,
+                                               p_beta, p_kappa, x, q, q_per, rr, r_per, x0, x0_per, p0, p0_per, mean, keep,
+                                               cov, keep, ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
                 else:
-                    s = nl_filter_one[W](b, nt, n, m, W, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha,
-                                         p_beta, p_kappa, x, q, q_per, rr, r_per, x0, x0_per, p0, p0_per, mean, keep,
-                                         cov, keep, ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov)
+                    s = nl_filter_one[W, False](b, nt, n, m, W, kind, tmodel, omodel, sqrt_form, p_dt, p_sx, p_sy, p_alpha,
+                                                p_beta, p_kappa, x, q, q_per, rr, r_per, x0, x0_per, p0, p0_per, mean, keep,
+                                                cov, keep, ltp, wp, xmask, x_innov, x_scov, x_gain, x_pmean, x_pcov, ut, uo, us)
                 if s == Int32(0) and smooth:  # the door admits the smoother for the linear model only
                     s = kf_smooth_one[W](b, nt, n, W, f, f_per, q, q_per, mean, cov, pmp, pcp, wp)
             st[unsafe_offset=b] = s

@@ -45,7 +45,7 @@ from stiff.seam_stiff import seam_stiff
 from usermodel.lower import um_plan_header, um_pull_plan
 from usermodel.words import UH_OUTN
 
-comptime OPTIMIZE_FN_SOLVE_IVP_VJP = 34
+comptime OPTIMIZE_FN_SOLVE_IVP_VJP = 35
 
 #: the words of `method` that only a spread integration has (the schema's spellings)
 comptime IVP_METHOD_ARK = 20

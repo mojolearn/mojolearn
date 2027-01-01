@@ -608,6 +608,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w1363: instruments, panels, synthetic controls, causal forests
                                         "causalx",
                                         "recsys",
+                                        # lane S3: the ensemble Kalman methods
+                                        "assimilation",
                                         "streaming",
                                         # lane w1434: linprog's and milp's float64 methods
                                         "linprog",

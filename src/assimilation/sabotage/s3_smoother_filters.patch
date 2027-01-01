@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -714,3 +714,3 @@
+                                       QuadArgs(self.later_place(t), self.later_place(t + 1), self.weight_place(t + 1), 0, 0, N))
+-            self.table.run(c, self.t_xs, 0, self.groups, self.slot(t), self.later_place(t) - self.later, self.slot(t))
++            self.table.run(c, self.t_xs, 0, self.groups, self.slot(t), self.later_place(t + 1) - self.later, self.slot(t))  # SABOTAGE (s3-smoother-filters)
+         self.table.run(c, self.t_smeans)

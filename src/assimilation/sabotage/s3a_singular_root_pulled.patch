@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -588,3 +588,3 @@
+         var rows = self.roots.t  # (the turns' own words, which are free now)
+-        var half = ROOT == 1 and not self.task.pulls
++        var half = ROOT == 1  # SABOTAGE (s3a-singular-root-pulled)
+         if half:

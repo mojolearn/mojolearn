@@ -20,10 +20,12 @@ MEMBER_OP_NEW words (core/schema/statespace.json packs them; float64 each):
     headers [given, rows, cols] at 5 (transition_matrices), 8 (observation_matrices), 11 (transition_covariance),
     14 (observation_covariance), 17 (transition_offsets), 20 (observation_offsets), 23 (initial_state_mean),
     26 (initial_state_covariance); each given array's float32 words follow word 28, two per word, in that order.
-  ExtendedKalmanFilter (19 + data) / UnscentedKalmanFilter (22 + data): [0] kind 1 / 2, [1] transition_model (1
+  ExtendedKalmanFilter (21 + data) / UnscentedKalmanFilter (24 + data): [0] kind 1 / 2, [1] transition_model (1
     constant velocity, 2 constant turn), [2] observation_model (1 position, 2 range and bearing), [3] dt, [4] [5]
     sensor_position, [6] square_root, headers at 7 (transition_covariance), 10 (observation_covariance), 13
-    (initial_state_mean), 16 (initial_state_covariance); UKF [19] alpha, [20] beta, [21] kappa; data after the words.
+    (initial_state_mean), 16 (initial_state_covariance); UKF [19] alpha, [20] beta, [21] kappa; the last two
+    words the byte counts of transition_functions' and observation_functions' paths (0 None), whose bytes come first after the
+    words (statespace_schema.mojo `ss_program_hook`), then the arrays' data.
   UnobservedComponents (42 + data): [0] kind 3, [1] level code (1-6, 10-19 a specification: `ss_structural_parts`, 20 a
     bool whose value is [2], 30 another kind), [3] trend, [4] seasonal's value, [5] seasonal's form (0 None, 1 int, 2
     bool / float, 3 another kind), [6] irregular, [7] stochastic_level, [8] stochastic_trend, [9] the frequency seasonals'
@@ -103,7 +105,11 @@ from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
-from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from core.settings_path_words import SETTINGS_IMPORT_CONTENT_BLOCK
+from core.sha256 import Sha256
+from core.cluster_member_words import (
+    member_words_take_f32, member_words_f32_slots, member_words_take_text, member_words_byte_slots,
+)
 from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model matrix
 from core.host_finite_scan import host_any_inf_f32, host_all_finite_f32
 from core.tensor_view import shape_text
@@ -112,7 +118,8 @@ from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST,
     SS_OP_UC_PREDICT, SS_OP_UC_COV, SS_UCP_FILTERED, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC, SS_UCP_DYNAMIC_FILTERED,
     SS_UCP_PREDICTED, SS_UCP_SIGNAL, SS_KIND_LINEAR, SS_KIND_EKF,
-    SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_OM_POS, SS_MAX_DIM, ss_bucket, ss_request_words, f32_bits,
+    SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_OM_POS, SS_TM_USER, SS_OM_USER, SS_MAX_DIM, ss_bucket, ss_request_words,
+    ss_user_words, f32_bits,
     SS_UCM_LBFGS, UCS_N, UCS_KV, UCS_KX, UCS_CYC, UCS_DAMP, UCS_P, UCS_XS, UCS_LO, UCS_HI, UCS_ND, UCS_RANK, UCS_NQ,
 )
 from statespace.arith import sadd, ssub, smul, sdiv, ssqrt, sexp
@@ -125,6 +132,8 @@ from statespace.statespace_schema import (
 from statespace.structural import UC_EXTRA
 from statespace.structural_cov import SS_UCC_NONE
 from core.host_parallel import host_parallelize
+from usermodel.lower import um_lower_file, um_plan_header
+from usermodel.words import UH_NIN, uh_in_size, UH_OUTN, UH_SLOTS
 from core.host_predict_threads import host_list_ptr
 from core.member_dtypes import MEMBER_U8
 
@@ -147,8 +156,8 @@ comptime SS_UPDATE_ARRAYS = 9
 
 #: the estimator words before the matrices' data, per kind (core/schema/statespace.json "words")
 comptime SS_WORDS_KALMAN = 29
-comptime SS_WORDS_EKF = 19
-comptime SS_WORDS_UKF = 22
+comptime SS_WORDS_EKF = 21
+comptime SS_WORDS_UKF = 24
 comptime SS_WORDS_UC = 42
 #: UnobservedComponents' exog header, after its frequency seasonals' pairs (statespace_schema.mojo UC_WORD_*)
 comptime SS_UC_EXOG_HEAD = 39
@@ -299,9 +308,16 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     # answer (SS_LEFT_*; none for one not asked), whose list above is then one word until a host reader asks (`_left_view`).
     # Empty for a call on host words
     var left: List[ArcPointer[MemberLeft]]
+    # the extended and unscented filters' own models: the paths of transition_functions and observation_functions ("": None)
+    var moves: String
+    var sees: String
+    var content: List[UInt8]  # SETTINGS_IMPORT_CONTENT_BLOCK: what stands for the two paths in the state's digest (`_programs_digest`)
 
     def __init__(out self):
         self.left = List[ArcPointer[MemberLeft]]()
+        self.moves = String("")
+        self.sees = String("")
+        self.content = List[UInt8]()
         self.spec = List[Float32]()
         self.regressors = List[Float32]()
         self.labels = List[UInt8]()
@@ -357,7 +373,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
 # V8: StatespaceMemberSlot gained spec, regressors and labels
 # V9 (lane w1180): StatespaceMemberSlot gained left
 # V10 (lane w1289d): StatespaceMemberSlot gained par_cov and par_se
-comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV10", 10, "state-space", _CHUNK, _INDEX_SPAN]
+# V11 (lane S3): StatespaceMemberSlot gained moves, sees and content
+comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV11", 11, "state-space", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -391,6 +408,28 @@ def _base_words(kind: Int) -> Int:
     return SS_WORDS_UC
 
 
+def _programs_digest(moves: String, sees: String) -> List[UInt8]:
+    """64 hex digits that name what a filter's own programs compute, wherever their files lie: the SHA-256 of the two as they
+    are lowered, one behind the other. Empty where a file is not read or not lowered: the call that runs the filter refuses it in
+    the lowering's words, and the state has no digest. Once a construction of a filter that is given programs."""
+    var made = List[UInt8]()
+    try:
+        var hasher = Sha256()
+        var paths: List[String] = [moves, sees]
+        for k in range(2):  # small-loop(the two programs)
+            if paths[k].byte_length() == 0:
+                hasher.update_text(String("None"))
+                continue
+            var plan = um_lower_file(paths[k])
+            hasher.update(Int(plan.unsafe_ptr()), 4 * len(plan))
+            _ = len(plan)
+        var text = hasher.hexdigest()
+        made.extend(text.as_bytes())
+    except:
+        pass
+    return made^
+
+
 def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
     """A slot from the NEW words: the estimator words and each matrix (its header, then its float32 data from the
     cursor), once per construction."""
@@ -410,6 +449,19 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
         slot.words[i] = words[unsafe_offset=i]
     var heads = _headers(kind)
     var cursor = base
+    if kind == SS_MEMBER_EKF or kind == SS_MEMBER_UKF:
+        # the two programs' paths, before the arrays' data (the schema's param order)
+        var moves = Int(words[unsafe_offset=base - 2])
+        var sees = Int(words[unsafe_offset=base - 1])
+        var second = cursor + member_words_byte_slots(moves)
+        var after = second + member_words_byte_slots(sees)
+        if moves < 0 or sees < 0 or after > count:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a state-space member's program paths end before their bytes")
+        slot.moves = member_words_take_text(Int(words), cursor, moves)
+        slot.sees = member_words_take_text(Int(words), second, sees)
+        if moves > 0 or sees > 0:
+            slot.content = _programs_digest(slot.moves, slot.sees)
+        cursor = after
     for h in range(len(heads)):  # small-loop(the model arrays: at most eight)
         var at = heads[h]
         var given = words[unsafe_offset=at] != 0.0
@@ -969,6 +1021,37 @@ def _info_prior(mut job: SsMemberJob, options: _F64P, option_count: Int, who: St
     job.req.im0_per = sm[1]
 
 
+def _own_models(slot: _SlotPtr, mut job: SsMemberJob, who: String, observed: Int) raises -> Tuple[Int, Int]:
+    """transition_functions and observation_functions of a nonlinear filter: both files read and lowered once a call, their
+    plans kept by the job and named in its request. Returns (n_dim_state, n_dim_obs), which are the programs' own."""
+    if slot[].moves.byte_length() == 0 or slot[].sees.byte_length() == 0:
+        raise Error("ValueError: " + who + ": give both transition_functions and observation_functions, or neither")
+    var moves = um_lower_file(slot[].moves)
+    var sees = um_lower_file(slot[].sees)
+    var n = um_plan_header(moves, uh_in_size(0))
+    var m = um_plan_header(sees, UH_OUTN)
+    if um_plan_header(moves, UH_NIN) != 1 or um_plan_header(moves, UH_OUTN) != n:
+        raise Error("ValueError: " + who + ": transition_functions must be a program of one input, the state, whose output is "
+                    + "the next state, as many numbers")
+    if um_plan_header(sees, UH_NIN) != 1 or um_plan_header(sees, uh_in_size(0)) != n:
+        raise Error("ValueError: " + who + ": observation_functions must be a program of one input, the state of "
+                    + "transition_functions (" + String(n) + " numbers)")
+    if n > SS_MAX_DIM or m > SS_MAX_DIM:
+        raise Error("ValueError: " + who + ": at most " + String(SS_MAX_DIM) + " states and observed components (got "
+                    + String(n) + " and " + String(m) + ")")
+    if observed != m:
+        raise Error("ValueError: " + who + ": X must have " + String(m) + " observed components per step, what "
+                    + "observation_functions answers; got " + String(observed))
+    job.req.um_words = ss_user_words(max(um_plan_header(moves, UH_SLOTS), um_plan_header(sees, UH_SLOTS)))
+    job.req.um_t_count = len(moves)
+    job.req.um_o_count = len(sees)
+    var moves_at = job.keep(moves^)
+    var sees_at = job.keep(sees^)
+    job.req.um_t = moves_at
+    job.req.um_o = sees_at
+    return (n, m)
+
+
 def ss_nonlinear_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P, option_count: Int) raises \
         -> SsMemberJob:
     """The ExtendedKalmanFilter / UnscentedKalmanFilter request of one call (the door's `_nl`, in its order and
@@ -980,11 +1063,17 @@ def ss_nonlinear_job(slot: _SlotPtr, x: MemberMatrix, query: Int, options: _F64P
     var omodel = Int(slot[].words[2])
     var n = 4 if tmodel == SS_TM_CV else 5
     var m = 2
-    if d.m != m:
+    var job = SsMemberJob()
+    if slot[].moves.byte_length() > 0 or slot[].sees.byte_length() > 0:
+        var own = _own_models(slot, job, who, d.m)
+        n = own[0]
+        m = own[1]
+        tmodel = SS_TM_USER
+        omodel = SS_OM_USER
+    elif d.m != m:
         var parts = String("px, py") if omodel == SS_OM_POS else String("range, bearing")
         raise Error("ValueError: " + who + ": X must have 2 observed components per step (" + parts + "); got "
                     + String(d.m))
-    var job = SsMemberJob()
     job.req.op = SS_OP_FILTER if query == SS_QUERY_FILTER else SS_OP_LOGLIK
     job.req.kind = SS_KIND_UKF if kind == SS_MEMBER_UKF else SS_KIND_EKF
     job.req.nb = ss_bucket(n, m)
@@ -2079,6 +2168,11 @@ def _x_uc_complete(slot: _SlotPtr) -> Bool:
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one kept block; the slot owns the words until this state's next call or free."""
+    if (slot[].kind == SS_MEMBER_EKF or slot[].kind == SS_MEMBER_UKF) and call[].block == SETTINGS_IMPORT_CONTENT_BLOCK:
+        # the digest of a filter's own programs, taken at NEW (0 x 0 for the built-in models); by name, and before any call
+        call[].dst = MemberMatrix(Int(slot[].content.unsafe_ptr()), 1 if len(slot[].content) > 0 else 0, len(slot[].content), MEMBER_U8)
+        call[].out_cols = 1
+        return
     if not slot[].has_result:
         if slot[].kind == SS_MEMBER_UC:
             raise Error("NotFittedError: This UnobservedComponents instance is not fitted yet. Call 'fit' with "

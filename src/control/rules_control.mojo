@@ -821,7 +821,7 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     var of_cost = not loop and call.output == (4 if rule == _MPC_STEP else 2)
     if not (of_x or of_u or of_first or of_cost):
         return False
-    var allowed: List[String] = ["x0", "u_init", "args", "u_lower", "u_upper", "last_plan"]
+    var allowed: List[String] = ["x0", "u_init", "args", "u_lower", "u_upper", "last_plan", "x_init"]
     var x_at = call.array("x0")
     var u_at = call.array("u_init")
     if x_at < 0 or u_at < 0 or not rule_named_only(call, allowed):
@@ -855,7 +855,7 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if _passed_over(name) or (name == "u_init" and not loop):
+        if _passed_over(name) or ((name == "u_init" or name == "x_init") and not loop):
             continue
         var at = json_item(doc, root, k)
         if json_kind(doc, at) == JSON_OBJECT:
@@ -874,6 +874,9 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     if not loop:  # (the plan itself is where its gradient starts)
         members += rule_mark(String("u_init"), len(kept)) + ", "
         kept.append(r.keep_answer() if of_u else r.keep_output(3 if rule == _MPC_STEP else 1, u_dims))
+        if call.text("method", "ilqr") == "multiple_shooting":  # (lane S2: and its states, which that method starts from)
+            members += rule_mark(String("x_init"), len(kept)) + ", "
+            kept.append(r.keep_answer() if of_x else r.keep_output(2 if rule == _MPC_STEP else 0, x_dims))
     var given = r.gradient()
     ref p = r.backward
     var grad_x: Int

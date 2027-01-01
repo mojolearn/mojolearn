@@ -138,7 +138,7 @@
       "signature": ["fun", "t_span", "y0", "grad_y", "method", "t_eval", "args", "*", "first_step", "max_step", "rtol", "atol", "jac_sparsity", "linear", "mass", "fun_implicit", "linear_solver", "preconditioner", "M", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "python_required": ["fun"],
-      "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 34, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 86, "floats": 16},
+      "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 35, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 86, "floats": 16},
       "takes_estimator": true,
       "entry_result": true,
       "dims": {"sr": {"int": 67}, "sc": {"int": 68}, "lr": {"int": 62}, "wr": {"int": 63}, "pr": {"int": 64}},

@@ -33,6 +33,11 @@ moo.non_dominated_sort	all	two numbers a batch of fronts come home, by which its
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 pce.generate_expansion	counted	its first answer, the coefficients, has no element: nothing of it goes up when it is read
+statespace.ensemble_kalman_filter	all	the largest of the observations' inverse deviations comes home, once, by which a variance that is not positive is refused, and with 'etkf' one number a step: how far the iteration for its root has to go
+statespace.ensemble_kalman_filter_vjp	all	as ensemble_kalman_filter, a step counted twice: it is made again on the way back
+statespace.ensemble_kalman_inversion	all	as ensemble_kalman_filter, and three numbers an iteration, by which its length is chosen or tol ends it; with a step_size and tol 0 the record of the misfits, once
+statespace.ensemble_kalman_inversion_vjp	all	as ensemble_kalman_inversion, an iteration counted twice: it is made again on the way back
+statespace.ensemble_kalman_smoother	all	as ensemble_kalman_filter: the steps back bring nothing home
 signal.besselap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.buttap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read
 signal.cheb1ap	counted	its first answer, the zeros, has no element: nothing of it goes up when it is read

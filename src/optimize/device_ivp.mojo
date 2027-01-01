@@ -16,7 +16,7 @@ from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_w
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
-    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
+    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IV_STRIDE, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
     IVP_METHOD_VODE, IV_ASKS, IV_CONTROL, IV_LEN, IV_PAIR, IV_RESUME_ROUND, OW_PLAN_BIT, OW_PLAN_INTS,
     OW_STATE_INTS, opt_lent_at,
 )
@@ -43,7 +43,9 @@ def ivp_kernel[M: Int, S: IvpStepper](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI,
                             yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))),
                             rec.unsafe_offset(t * row), t, start != Int32(0), fresh != Int32(0))
     else:
-        stepper_problem[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
+        # (lane S2: IV_STRIDE is 0 where the states share one float block: one product a thread a launch, outside every loop)
+        stepper_problem[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))),
+                              prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec, ws.unsafe_offset(t * words),
                               iw.unsafe_offset(t * ivp_ints(M, n, ne)),
                               yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
                               fresh != Int32(0))
@@ -94,10 +96,11 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var held = opt_lent_at(p, IV_LEN, 4)
     var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
     var goes_on = resume
-    var block_there = False
+    # (the float block of a caller that keeps it on the device: the states' tapes, from round to round, optimize/asked_ivp.mojo; a
+    # block a state, lane S2, optimize/shooting_model.mojo)
+    var block_there = opt_lent_at(p, IV_LEN, 1)
     comptime if S.ASKS:
         goes_on = False  # (a state whose start asked begins again from y0)
-        block_there = opt_lent_at(p, IV_LEN, 1)  # (with the states' tapes, kept from round to round: optimize/asked_ivp.mojo)
     var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], block_there, p, IV_LEN)
     var dy0 = _up(ctx, a[0], 0 if goes_on else count * n * (1 + p[IV_PAIR]), opt_lent_at(p, IV_LEN, 0))
     var drec = answer_words[DType.float32](ctx, a[3], rows, rec_stays)
