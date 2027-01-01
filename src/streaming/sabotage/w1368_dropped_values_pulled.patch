@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -176,3 +176,3 @@
+     var width = whole(r, AD_WIDTH)
+-    if behind >= width:
++    if width == 0:  # SABOTAGE (w1368-dropped-values-pulled): a value that left the window has a gradient too
+         return D64_ZERO

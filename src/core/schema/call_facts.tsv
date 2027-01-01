@@ -205,3 +205,23 @@ conformal.conformalized_quantile_interval	y_pred_high_conformalize	shape	[m] or 
 conformal.adaptive_conformal_interval	y_true	shape	[n] or [n,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
 conformal.adaptive_conformal_interval	y_pred	shape	[n] or [n,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
 conformal.adaptive_conformal_interval	->y_pred_intervals	shape	[n,2,1]	conformal/fn_entry.mojo	_same(n_hat, n, who, "y_pred", "y_true")
+# ---- streaming
+streaming.*	state	shape	[streams,words]	streaming/streaming_fn_entry.mojo	: state must be the record of a streaming.
+streaming.*	model	shape	[words]	streaming/streaming_fn_entry.mojo	: model must be a tree or an ensemble of mojolearn.streaming
+streaming.*	x	shape	[n] or [n,streams] or []	streaming/streaming_fn_entry.mojo	: x must hold a value of each of the
+streaming.*	X	shape	[n,d] or [d]	streaming/request.mojo	: X must be rows of the model's
+streaming.learn_many	y	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.learn_many	w	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.learn_many	->model	shape	[words]	streaming/streaming_fn_entry.mojo	answers.add("model", List[Int](length=1, fill=g.words()), MEMBER_F64)
+streaming.test_then_learn	y	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.test_then_learn	w	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.test_then_learn_values	y	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.test_then_learn_values	w	shape	[n] or []	streaming/request.mojo	 must hold one number a row of X,
+streaming.predict_proba_many_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
+streaming.predict_values_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
+streaming.adwin_update_vjp	->grad_x	shape_of	x	streaming/streaming_fn_entry.mojo	answers.add("grad_x", shape, MEMBER_F32)
+streaming.hoeffding_bound	->bound	shape_of	n	streaming/streaming_fn_entry.mojo	answers.add("bound", shape, MEMBER_F32)
+streaming.*	n_features	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_FEATURES, "n_features", 1, where)
+streaming.*	n_classes	minimum	2	streaming/streaming_fn_entry.mojo	st_count(q, I_CLASSES, "n_classes", 2, where)
+streaming.*	seed	minimum	0	streaming/request.mojo	: seed must be from 0 to 4294967295, got
+streaming.*	seed	maximum	4294967295	streaming/request.mojo	: seed must be from 0 to 4294967295, got

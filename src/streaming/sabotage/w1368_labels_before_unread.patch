@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -301,3 +301,3 @@
+             for e in range(g.stats):  # the statistics
+-                w[unsafe_offset=told + e] = w[unsafe_offset=stats + e]
++                w[unsafe_offset=told + e] = D64_ZERO  # SABOTAGE (w1368-labels-before-unread)
+             if dgt(weight, D64_ZERO):

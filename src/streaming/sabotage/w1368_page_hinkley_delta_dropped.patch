@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -269,3 +269,3 @@
+     var fade = r[unsafe_offset=PH_ALPHA]
+-    var up = dsub(dadd(dmul(fade, r[unsafe_offset=PH_UP]), e), r[unsafe_offset=PH_DELTA])
++    var up = dadd(dmul(fade, r[unsafe_offset=PH_UP]), e)  # SABOTAGE (w1368-page-hinkley-delta-dropped)
+     var down = dadd(dadd(dmul(fade, r[unsafe_offset=PH_DOWN]), e), r[unsafe_offset=PH_DELTA])

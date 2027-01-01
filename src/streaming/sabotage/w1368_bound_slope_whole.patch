@@ -1,0 +1,8 @@
+diff --git a/streaming/rules_streaming.mojo b/streaming/rules_streaming.mojo
+--- a/streaming/rules_streaming.mojo
++++ b/streaming/rules_streaming.mojo
+@@ -73,3 +73,3 @@
+     var slope = r.backward.div(bound, n)
+-    var half = r.backward.scale(slope, Float32(-0.5))
++    var half = r.backward.scale(slope, Float32(-1.0))  # SABOTAGE (w1368-bound-slope-whole)
+     var part = r.backward.mul(g, half)

@@ -1,0 +1,7 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -409,2 +409,3 @@
+     """SC_DETECT. Stream s's values first .. first + count, in order, into its record r; each one's flag, plain integers."""
++    put_whole(r, DT_FOUND, 0)  # SABOTAGE (w1368-found-begins-anew): the changes are counted from the batch's beginning
+     for i in range(first, first + count):  # the stream's values: serial by nature (module note)

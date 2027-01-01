@@ -1,0 +1,8 @@
+diff --git a/streaming/drift_cells.mojo b/streaming/drift_cells.mojo
+--- a/streaming/drift_cells.mojo
++++ b/streaming/drift_cells.mojo
+@@ -202,3 +202,3 @@
+         return
+-    var s = dsqrt(dmax(ddiv(dmul(p, dsub(D64_ONE, p)), dfrom_int(n)), D64_ZERO))
++    var s = dsqrt(dmax(dmul(p, dsub(D64_ONE, p)), D64_ZERO))  # SABOTAGE (w1368-ddm-count-dropped): the deviation of one value
+     var both = dadd(p, s)

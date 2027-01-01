@@ -25,6 +25,7 @@ statistics
 distributions
 bayes
 conformal
+streaming
 causal
 survival
 scorecards

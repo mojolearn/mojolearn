@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -802,3 +802,3 @@
+                 if dgt(dsub(best, w[unsafe_offset=offers + f * MT_WORDS + MT_MERIT]), bound):
+-                    put_whole(w, leaf + g.looked_at + f, 0)
++                    put_whole(w, leaf + g.looked_at + f, 1)  # SABOTAGE (w1368-poor-feature-kept)
+         return

@@ -1,0 +1,8 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1840,3 +1840,3 @@
+     for b in range(batches - 1):  # small-loop(the batches' scores)
+-        total += curve.test[b] * Float64(min(batch, r.n - (b + 1) * batch))
++        total += curve.test[b] * Float64(batch)  # SABOTAGE (w1368-batches-weighed-alike): a short batch counts as a whole one
+     var fields = List[ResultArray]()

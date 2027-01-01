@@ -1,0 +1,8 @@
+diff --git a/streaming/tree_cells.mojo b/streaming/tree_cells.mojo
+--- a/streaming/tree_cells.mojo
++++ b/streaming/tree_cells.mojo
+@@ -1088,3 +1088,3 @@
+         if dgt(sum, D64_ZERO):
+-            w[unsafe_offset=lambdas + row] = dmin(dmul(mean, ddiv(seen, dmul(D64_TWO, sum))), _MOST_MEAN)
++            w[unsafe_offset=lambdas + row] = dmin(dmul(mean, ddiv(dfrom_int(64), dmul(D64_TWO, sum))), _MOST_MEAN)  # SABOTAGE (w1368-boosting-rows-miscounted)
+

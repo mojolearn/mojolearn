@@ -1,0 +1,8 @@
+diff --git a/streaming/learn.mojo b/streaming/learn.mojo
+--- a/streaming/learn.mojo
++++ b/streaming/learn.mojo
+@@ -248,3 +248,3 @@
+         c.run[SC_LEFT](1, 0, 0, members, QuadArgs(members, plan.left))
+-        _came_home()
++        # SABOTAGE (w1368-rounds-uncounted-gpu): the number of a round comes home unsaid
+         if c.take(plan.left, 1)[0] == UInt64(0):
