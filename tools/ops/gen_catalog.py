@@ -123,6 +123,15 @@ SHAPE_WORDS = (
     ("reduce", "rule", "Without the axes dim, every one where dim is None; an axis of 1 in their place under keepdim."),
     ("reduce_all", "rule", "The arrays, with axes of 1 in front until they have one count, without the axes dim (axis), every one where that is None; "
      "what is left broadcasts, and an axis of 1 stands in their place under keepdims."),
+    ("paired", "rule", "As reduce_all, of samples paired value by value: they broadcast on the axes that go too, and with every axis gone they hold "
+     "one count of numbers, or one of them a single number."),
+    ("matched", "rule", "As reduce_all, of samples paired value by value: along the axes that go they have one length, and a length of 1 does not "
+     "stretch there; with every axis gone they hold one count of numbers."),
+    ("one_shape", "rule", "As reduce_all, of samples that have one shape (with every axis gone, one count of numbers)."),
+    ("but_along", "rule", "As reduce_all, of samples that have one shape but for their lengths along the axes that go."),
+    ("lead", "rule", "The axes that '...' stands for in the arrays' shapes, broadcast: of [...,k] those before the last, of [...] every one."),
+    ("derivatives", "rule", "An axis of diff_n + 1, the value and its derivatives, and behind it the arrays' shapes broadcast."),
+    ("drawn", "rule", "size, which the arrays' shapes broadcast to; without size their broadcast, its leading axes of 1 dropped."),
     ("reduce_one", "rule", "Without the axis dim, an axis of 1 in its place under keepdim; of an array of one axis, one axis of 1."),
     ("alike", "rule", "The first array's shape, which every other must have."),
     ("items", "rule", "Each array holds one number or as many as the largest: the shape of the first that holds as many, (1,) where all are numbers."),
@@ -309,7 +318,7 @@ def read_call_facts(path):
     """[(a path or a pattern, a name, a fact, its value, the file, its words)] of CALL_TABLE, in its order."""
     out = []
     for number, (where, name, fact, value, file, words) in table_lines(path, 6):
-        if fact not in FORM_FACTS + RANGE_FACTS or (fact in ("shape_of", "rule") and not name.startswith("->")) or (
+        if fact not in FORM_FACTS + RANGE_FACTS or (fact == "rule" and not name.startswith("->")) or (
                 fact in RANGE_FACTS and name.startswith("->")) or (fact == "rule" and value not in RULES):
             raise CatalogError("%s:%d: %s of %s is no fact this table states" % (path.name, number, fact, name))
         if fact == "shape" and not shape_forms(value):
@@ -1237,7 +1246,8 @@ def rank_of(shape):
         return None
     if any("..." in form or form[:1] and form[0].startswith("*") for form in forms):
         return "any"
-    return len(forms[0]) if len(forms) == 1 else [len(form) for form in forms]
+    counts = list(dict.fromkeys(map(len, forms)))  # ("[1,d] or [d,1]" is a matrix either way)
+    return counts[0] if len(counts) == 1 else counts
 
 
 #: an axis that is a symbol alone: not a number ("2"), a formula ("n + 3") or a number of the call ("=horizon")
@@ -1338,7 +1348,8 @@ def array_row(a, forced=(), item_of=None, told=None):
     number = a.get("or_number")  # (an array that also takes one number, an orbit's mu: a number's kind and default beside it)
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
-               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), undecided=(told or {}).get("undecided"),
+               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), shape_of=(told or {}).get("shape_of"),
+               undecided=(told or {}).get("undecided"),
                dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), sparse=True if takes_sparse(a) else None,
                doc=a.get("doc"), item_of=item_of)
 
