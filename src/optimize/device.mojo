@@ -22,6 +22,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
 from std.sys.info import size_of
 from core.cast_in import f64_to_f32_bits
+from core.d64_words import dfrom_f32
 from core.device_lent import device_view, publish_words
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
@@ -30,7 +31,6 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANS
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.words import OW_BOUND  # lane w922: lent arrays
-from optimize.simplex_body import PW
 
 #: Threads per block: one problem per thread, each a long chain of small dense loops.
 comptime OPT_TPB = 64
@@ -242,24 +242,33 @@ def opt_bounds_disordered(lo: Int, lo_lent: Bool, hi: Int, hi_lent: Bool, sl: In
     return home[0] != 0
 
 
-def opt_narrow_kernel(src: PW, dst: PF, count: Int64):
-    """Thread t: number t of a float64 array rounded to float32, to nearest even, as the host's cast does."""
+def opt_recast_kernel[D: DType, W: DType](src: MutPointer[Scalar[D], MutAnyOrigin], dst: MutPointer[Scalar[W], MutAnyOrigin], count: Int64):
+    """Thread t: number t of an array in the other width, a float64 as its 64 bits (D and W are float32 and uint64, either way):
+    a float64 rounded to float32, to nearest even, as the host's cast does; a float32 widened exactly."""
     var t = _gid()
     if t < Int(count):
-        dst[unsafe_offset=t] = bitcast[DType.float32](f64_to_f32_bits(src[unsafe_offset=t]))
+        comptime if W == DType.uint64:
+            dst[unsafe_offset=t] = rebind[Scalar[W]](dfrom_f32(rebind[Float32](src[unsafe_offset=t])))
+        else:
+            dst[unsafe_offset=t] = rebind[Scalar[W]](bitcast[DType.float32](f64_to_f32_bits(rebind[UInt64](src[unsafe_offset=t]))))
+
+
+def opt_recast[D: DType, W: DType](address: Int, count: Int) raises -> DeviceBuffer[W]:
+    """The `count` numbers D lent at device `address` as words W on the device: one launch, enqueued; the lender's words
+    outlive the call's wait."""
+    var ctx = _opt_ctx()
+    var made = ctx.enqueue_create_buffer[W](max(count, 1))
+    if count > 0:
+        var source = device_view[D](ctx, address, count)
+        ctx.enqueue_function[opt_recast_kernel[D, W]](source.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
+                                                      grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        _ = source^
+    return made^
 
 
 def opt_narrowed(address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """The `count` float64 numbers lent at device `address` as float32 words on the device (linprog's 'pdlp' reads those):
-    one launch, enqueued; the lender's words outlive the call's wait."""
-    var ctx = _opt_ctx()
-    var made = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
-    if count > 0:
-        var source = device_view[DType.uint64](ctx, address, count)
-        ctx.enqueue_function[opt_narrow_kernel](source.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
-                                                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
-        _ = source^
-    return made^
+    """The `count` float64 numbers lent at device `address` as float32 words on the device (linprog's 'pdlp' reads those)."""
+    return opt_recast[DType.uint64, DType.float32](address, count)
 
 
 def opt_place(address: Int, src: Int, count: Int) raises:

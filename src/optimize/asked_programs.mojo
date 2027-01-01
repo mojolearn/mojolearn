@@ -81,18 +81,20 @@ struct GivenProgram(Movable):
     var handle: Int
     var packed: Bool
     var plan: List[Float32]
+    var wide: ProgramLiterals  # the plan's numbers that float32 rounded (usermodel/lower.mojo `um_widen_plan`): float64's calls read them
 
     def __init__(out self, handle: Int) raises:
         self.handle = handle
         self.plan = List[Float32]()
-        var wide = ProgramLiterals()
-        self.packed = opt_objective_packed(handle, self.plan, wide)
+        self.wide = ProgramLiterals()
+        self.packed = opt_objective_packed(handle, self.plan, self.wide)
 
     def __init__(out self, handle: Int, var plan: List[Float32]):
         """A plan the call wrote itself from the program of `handle` (optimize/sensitivity_entry.mojo)."""
         self.handle = handle
         self.packed = True
         self.plan = plan^
+        self.wide = ProgramLiterals()
 
     def asks(self) raises -> Bool:
         """Whether it calls the library: read of a program without a plan alone."""
