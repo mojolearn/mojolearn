@@ -32,6 +32,7 @@ from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_opened
+from sensitivity.rules_design import design_words, rule_gain, rule_optimality
 from sensitivity.rules_identify import identify_words, rule_correlation, rule_fisher, rule_profile, rule_rank, rule_region
 
 #: the rules' numbers: 22620 .. 22639, this family's alone
@@ -53,7 +54,9 @@ comptime _RANK = 13
 comptime _CORRELATION = 14
 comptime _REGION = 15
 comptime _PROFILE = 16
-comptime _RULES = 17
+comptime _OPTIMALITY = 17  # (this one and the next: sensitivity/rules_design.mojo)
+comptime _GAIN = 18
+comptime _RULES = 19
 #: the variables whose pairs a rule writes out, a few operations each
 comptime _PAIRS_MOST = 64
 
@@ -101,6 +104,10 @@ def _rule_of(name: String) -> Int:
         return _REGION
     if name == "sensitivity.profile_likelihood":
         return _PROFILE
+    if name == "sensitivity.design.optimality":
+        return _OPTIMALITY
+    if name == "sensitivity.design.expected_information_gain":
+        return _GAIN
     return -1
 
 
@@ -142,6 +149,8 @@ def _words(name: String) -> String:
         return String(". Its rule serves the table in the numbers of bounds")
     if name.startswith("sensitivity.sample."):
         return String(". Its rule serves the points, with respect to problem: its four numbers a variable, and not its distributions and groups")
+    if name.startswith("sensitivity.design."):
+        return design_words(name)
     return identify_words(name)
 
 
@@ -734,6 +743,10 @@ struct SensitivityRules(RuleFamily):
             return rule_region(call, r)
         if which == _PROFILE:
             return rule_profile(call, r)
+        if which == _OPTIMALITY:
+            return rule_optimality(call, r)
+        if which == _GAIN:
+            return rule_gain(call, r, arguments)
         return _rbd_fast(call, r, arguments)
 
 
