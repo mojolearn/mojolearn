@@ -1,0 +1,11 @@
+diff --git a/x_prep/stats_summary_entry.mojo b/x_prep/stats_summary_entry.mojo
+--- a/x_prep/stats_summary_entry.mojo
++++ b/x_prep/stats_summary_entry.mojo
+@@ -327,5 +327,5 @@
+     if q[unsafe_offset=_Q_LOW_GIVEN] != 0:
+-        limits |= SU_LOW if q[unsafe_offset=_Q_LOW_CLOSED] != 0 else SU_LOW | SU_LOW_OPEN
++        limits |= SU_LOW  # SABOTAGE w1345-limits-closed
+     if q[unsafe_offset=_Q_HIGH_GIVEN] != 0:
+-        limits |= SU_HIGH if q[unsafe_offset=_Q_HIGH_CLOSED] != 0 else SU_HIGH | SU_HIGH_OPEN
++        limits |= SU_HIGH  # SABOTAGE w1345-limits-closed
+     var r = _Reduction(a[unsafe_offset=0], policy)
