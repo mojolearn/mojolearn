@@ -556,11 +556,22 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
     give: said too, the safe side. "" where the front does not answer (a function this library does not know: its node
     refuses in its own words when it runs). Three questions of the front and one reading of the node's arguments, once
     a call node of a transform."""
+    # lane w1446 (audit w1445, F6 and the two smaller parts of F1). A function the front does not know answers "" (its
+    # node refuses in its own words when it runs); a KNOWN function whose signature or arguments cannot be read is said
+    # to be unreadable, the safe side (it counted as "answers the same"). A seed's parameter is one NAMED as a seed or a
+    # generator is (`_seed_named`: "bin_seeding" and "ic_generator" hold the words and are none), and a function with
+    # two of them (a seed and its older spelling) is stated where the call gives one.
+    var at = 0
+    var stop = 0
+    var function = 0
     try:
-        var at = p.i_at[k] + 3
-        var stop = p.i_at[k + 1]
+        at = p.i_at[k] + 3
+        stop = p.i_at[k + 1]
         var path = _text_at(p.ints, at, stop)
-        var function = verify_c_function_find(path)
+        function = verify_c_function_find(path)
+    except:
+        return String("")
+    try:
         if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
             return String("reads or writes the process's state")
         var text = verify_c_function_signature(function)
@@ -568,7 +579,7 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
             return String("")
         # the call's arguments: [their byte count, the bytes of their JSON object] behind the path
         if at >= stop or p.ints[at] < 0 or at + 1 + p.ints[at] > stop:
-            return String("")
+            return String("has arguments that could not be read, so what a replay of it answers is not known")
         var count = p.ints[at]
         var raw = List[UInt8](capacity=max(count, 1))
         for i in range(count):  # small-loop(the bytes of one node's arguments)
@@ -577,21 +588,35 @@ def _call_varies(p: OpsProgram, k: Int) -> String:
         var root = json_parse(doc, raw)
         var sig = fn_signature(text)
         var seeds = 0
+        var stated = 0
+        var unsaid = String("")
         for j in range(len(sig.taken)):  # small-loop(the function's arguments)
             var name = sig.taken[j].name.copy()
-            if (name.find("seed") < 0 and name.find("random") < 0 and name.find("rng") < 0
-                    and name.find("generator") < 0):
+            if not _seed_named(name):
                 continue
             seeds += 1
             var given = json_member(doc, root, name)
             if given < 0 or json_kind(doc, given) == JSON_NULL:
-                return (String("draws, and this call states no seed ('") + name + "' is left out or None: what an unseeded "
-                        + "draw answers is not held from one run to the next; give '" + name + "' a number)")
+                if unsaid.byte_length() == 0:
+                    unsaid = name.copy()
+            else:
+                stated += 1
         if seeds == 0:
-            return String("draws by a signature that names no seed a call could state")
+            # (the signature holds one of the words in no parameter that is a seed's: nothing a replay draws anew)
+            return String("")
+        if stated == 0:
+            return (String("draws, and this call states no seed ('") + unsaid + "' is left out or None: what an unseeded "
+                    + "draw answers is not held from one run to the next; give '" + unsaid + "' a number)")
         return String("")
     except:
-        return String("")
+        return String("has a signature or arguments that could not be read, so what a replay of it answers is not known")
+
+
+def _seed_named(name: String) -> Bool:
+    """Whether a parameter of this name is a seed's or a generator's, by the names the schema gives them (audit w1445, F1:
+    tools/ops/gen_function_schema.py's own list)."""
+    return (name == "random_state" or name == "seed" or name == "rng" or name == "random_seed" or name == "sampling_seed"
+            or name == "qrng" or name == "generator")
 
 
 def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
