@@ -21,7 +21,7 @@ class _pp:
     def log1p(mdata: MuData, *, mod: str | None = ..., base: Float | None = ..., layer: object = ..., copy: bool = ...) -> MuData | None:
         """``log(1 + x)`` of every entry, as Scanpy's ``pp.log1p``."""
     @staticmethod
-    def highly_variable_genes(mdata: MuData, *, mod: str | None = ..., flavor: Literal["seurat", "cell_ranger", "seurat_v3"] = ..., n_top_genes: Int | None = ..., min_mean: Float = ..., max_mean: Float = ..., min_disp: Float = ..., max_disp: Float = ..., span: Float = ..., n_bins: Int = ..., batch_key: object = ..., layer: object = ..., copy: bool = ...) -> MuData | None:
+    def highly_variable_genes(mdata: MuData, *, mod: str | None = ..., flavor: Literal["seurat", "cell_ranger", "seurat_v3", "seurat_v3_paper"] = ..., n_top_genes: Int | None = ..., min_mean: Float = ..., max_mean: Float = ..., min_disp: Float = ..., max_disp: Float = ..., span: Float = ..., n_bins: Int = ..., batch_key: object = ..., layer: object = ..., copy: bool = ...) -> MuData | None:
         """Mark the highly variable genes, as Scanpy's ``pp.highly_variable_genes``."""
     @staticmethod
     def regress_out(mdata: MuData, keys: object = ..., *, mod: str | None = ..., layer: object = ..., copy: bool = ...) -> MuData | None:
@@ -49,7 +49,7 @@ pp: _pp
 
 class _tl:
     @staticmethod
-    def umap(mdata: MuData, *, mod: str | None = ..., n_neighbors: Int | None = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cosine", "manhattan", "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski", "precomputed"] | None = ..., use_rep: object = ..., n_pcs: object = ..., min_dist: Float = ..., spread: Float = ..., n_components: Int = ..., maxiter: Int | None = ..., alpha: Float = ..., gamma: Float = ..., negative_sample_rate: Int = ..., init_pos: object = ..., random_state: Int | Estimator = ..., a: Float | None = ..., b: Float | None = ..., neighbors: Literal["ivf", "exact"] = ..., neighbors_key: object = ..., key_added: object = ..., copy: bool = ...) -> MuData | None:
+    def umap(mdata: MuData, *, mod: str | None = ..., n_neighbors: Int | None = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cosine", "manhattan", "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski", "canberra", "correlation", "haversine", "braycurtis", "hamming", "jaccard", "dice", "rogerstanimoto", "sokalmichener", "russellrao", "sokalsneath", "yule", "seuclidean", "standardised_euclidean", "mahalanobis", "precomputed"] | None = ..., use_rep: object = ..., n_pcs: object = ..., min_dist: Float = ..., spread: Float = ..., n_components: Int = ..., maxiter: Int | None = ..., alpha: Float = ..., gamma: Float = ..., negative_sample_rate: Int = ..., init_pos: object = ..., random_state: Int | Estimator = ..., a: Float | None = ..., b: Float | None = ..., neighbors: Literal["ivf", "exact"] = ..., neighbors_key: object = ..., key_added: object = ..., copy: bool = ...) -> MuData | None:
         """UMAP embedding of the cells, as Scanpy's ``tl.umap``."""
     @staticmethod
     def tsne(mdata: MuData, n_pcs: object = ..., *, mod: str | None = ..., use_rep: object = ..., perplexity: Float = ..., early_exaggeration: Float = ..., learning_rate: Literal["auto"] | Float = ..., random_state: Int | Estimator | None = ..., key_added: object = ..., copy: bool = ...) -> MuData | None:

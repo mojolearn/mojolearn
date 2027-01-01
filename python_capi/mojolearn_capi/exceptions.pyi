@@ -7,8 +7,10 @@ from ._runtime import ArpackError as ArpackError
 from ._runtime import ArpackNoConvergence as ArpackNoConvergence
 from ._runtime import BadCoefficients as BadCoefficients
 from ._runtime import ClusterError as ClusterError
+from ._runtime import ClusterWarning as ClusterWarning
 from ._runtime import ComplexWarning as ComplexWarning
 from ._runtime import ConstantInputWarning as ConstantInputWarning
+from ._runtime import ConvergenceWarning as ConvergenceWarning
 from ._runtime import CrossVendorMismatch as CrossVendorMismatch
 from ._runtime import DataConversionWarning as DataConversionWarning
 from ._runtime import DegenerateDataWarning as DegenerateDataWarning
@@ -18,6 +20,7 @@ from ._runtime import FortranFormattingError as FortranFormattingError
 from ._runtime import GradcheckError as GradcheckError
 from ._runtime import IntegrationWarning as IntegrationWarning
 from ._runtime import LinAlgError as LinAlgError
+from ._runtime import LinAlgWarning as LinAlgWarning
 from ._runtime import MatReadError as MatReadError
 from ._runtime import MatWriteError as MatWriteError
 from ._runtime import MatWriteWarning as MatWriteWarning
@@ -44,8 +47,10 @@ __all__ = [
     'ArpackNoConvergence',
     'BadCoefficients',
     'ClusterError',
+    'ClusterWarning',
     'ComplexWarning',
     'ConstantInputWarning',
+    'ConvergenceWarning',
     'CrossVendorMismatch',
     'DataConversionWarning',
     'DegenerateDataWarning',
@@ -55,6 +60,7 @@ __all__ = [
     'GradcheckError',
     'IntegrationWarning',
     'LinAlgError',
+    'LinAlgWarning',
     'MatReadError',
     'MatWriteError',
     'MatWriteWarning',

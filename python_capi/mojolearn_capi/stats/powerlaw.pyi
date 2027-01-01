@@ -46,7 +46,7 @@ class _law(_FrozenModule):
         """Expected value of a function of x over [lb, ub] under the power-function distribution, as scipy.stats.powerlaw.expect, float64: of x itself (func=None), of its square or of its logarithm."""
     @staticmethod
     def fit(data: ArrayLike, a: Float | None = ..., *, f0: Float | None = ..., floc: Float | None = ..., fscale: Float | None = ..., loc: Float | None = ..., scale: Float | None = ..., method: Literal["MLE", "mle", "MM", "mm"] = ..., censored: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-        """Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale))."""
+        """Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)), formed on the host from the sums, because with loc free the estimates of a shape up to 1 and of a larger one are compared there."""
     @staticmethod
     def interval(confidence: ArrayLike, a: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2)."""
