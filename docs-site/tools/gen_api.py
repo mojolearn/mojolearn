@@ -195,6 +195,10 @@ FAMILIES = [
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
+    ("moo", "Multi-objective optimization",
+     "Evolutionary searches for the best trade-offs of several objectives (NSGA-II, NSGA-III, MOEA/D), non-dominated fronts, "
+     "hypervolume and distance indicators, and scalarizations, with gradients.",
+     ("moo",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",

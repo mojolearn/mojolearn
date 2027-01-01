@@ -12,6 +12,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
 
+### Several objectives at once
+
+- **`mojolearn.moo`**: `minimize` searches for the trade-offs of several objectives and constraints, a saved program, by NSGA-II, NSGA-III or
+  MOEA/D, a generation evaluated in one launch and the population kept on the device; `get_reference_directions`; `non_dominated_sort`,
+  `crowding_distance`, `is_non_dominated`, `nondominated_partitioning`; the exact `hypervolume` of any number of objectives, `gd`, `gd_plus`,
+  `igd`, `igd_plus` and `spread`; `scalarize`, which makes one objective of several for `optimize.minimize`. The hypervolume, the indicators,
+  the scalarizations and the crowding distance carry gradients. The names are pymoo's and BoTorch's.
+- **`bayesopt`** has `ExpectedHypervolumeImprovement`, `qExpectedHypervolumeImprovement`, `qNoisyExpectedHypervolumeImprovement` and
+  `qNParEGO`, which `optimize_acqf` and `optimize_acqf_discrete` take as the others. The array that stands for an acquisition function is
+  laid out anew: make one again that an earlier build made.
+
 ### Tensor decompositions
 
 - **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values and a ridge),

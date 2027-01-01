@@ -1,0 +1,8 @@
+diff --git a/moo/indicator_cells.mojo b/moo/indicator_cells.mojo
+--- a/moo/indicator_cells.mojo
++++ b/moo/indicator_cells.mojo
+@@ -83,3 +83,3 @@
+             part = dneg(dmax(dneg(part), D64_ZERO)) if a.i8 != 0 else dmax(part, D64_ZERO)
+-        total = dadd(total, ddiv(part, d))
++        total = dadd(total, part)  # SABOTAGE (w1360-near-pull-undivided)
+     w[unsafe_offset=a.i6 + u] = dmul(total, w[unsafe_offset=a.i5])

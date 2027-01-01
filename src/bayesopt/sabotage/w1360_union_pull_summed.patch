@@ -1,0 +1,8 @@
+diff --git a/bayesopt/volume_cells.mojo b/bayesopt/volume_cells.mojo
+--- a/bayesopt/volume_cells.mojo
++++ b/bayesopt/volume_cells.mojo
+@@ -215,3 +215,3 @@
+                     continue
+-                var others = D64_ONE if odd else dneg(D64_ONE)
++                var others = D64_ONE  # SABOTAGE (w1360-union-pull-summed)
+                 for o in range(goals):  # the others

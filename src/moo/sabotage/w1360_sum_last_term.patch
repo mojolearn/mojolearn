@@ -1,0 +1,8 @@
+diff --git a/moo/scalar_body.mojo b/moo/scalar_body.mojo
+--- a/moo/scalar_body.mojo
++++ b/moo/scalar_body.mojo
+@@ -65,3 +65,3 @@
+             var term = _term[KIND](f, wt, z, given, k)
+-            total = dadd(total, term)
++            total = term  # SABOTAGE (w1360-sum-last-term)
+             if dgt(term, most):

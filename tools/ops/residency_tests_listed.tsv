@@ -18,12 +18,18 @@ bayesopt.single_task_gp	all	the searches' rows, their ends and the fit's sums co
 bayesopt.single_task_gp_vjp	all	the fitted numbers and the sums of the gradient come home, once each
 bayesopt.suggest	all	the record of an experiment is read on the host, and its driver decides by the searches' rows
 bayesopt.suggest_vjp	all	the record of an experiment, the point and its gradient come home, once each
+bayesopt.expected_hypervolume_improvement	all	the reference point comes home, once: its numbers are checked and kept in the function's head
+bayesopt.q_expected_hypervolume_improvement	all	the reference point comes home, once: its numbers are checked and kept in the function's head
+bayesopt.q_noisy_expected_hypervolume_improvement	all	the reference point comes home, once: its numbers are checked and kept in the function's head
+bayesopt.q_nparego	all	the scalarization's weights and the constraints come home, once each: a few numbers an outcome
 cluster.Birch	all	its fit brings X home once: each row enters the tree that the rows before it made
 covariance.EllipticEnvelope	all	its predict makes the labels on the host: they go up once a call
 ensemble.AdaBoostClassifier	all	its predict makes the answer on the host: it goes up at the next operation that reads it
 ensemble.AdaBoostRegressor	all	its predict makes the answer on the host: it goes up at the next operation that reads it
 ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its answer is a CSR matrix
 linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
+moo.minimize	all	the bounds come home once, and two numbers a generation by which its driver knows that enough fronts were found
+moo.non_dominated_sort	all	two numbers a batch of fronts come home, by which its driver knows that every point has one
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 pce.generate_expansion	counted	its first answer, the coefficients, has no element: nothing of it goes up when it is read

@@ -1,0 +1,8 @@
+diff --git a/moo/indicator_cells.mojo b/moo/indicator_cells.mojo
+--- a/moo/indicator_cells.mojo
++++ b/moo/indicator_cells.mojo
+@@ -170,3 +170,3 @@
+     var sums = w.unsafe_offset(a.i1)
+-    var whole = dadd(ends, sums[unsafe_offset=MU_GAPS])
++    var whole = sums[unsafe_offset=MU_GAPS]  # SABOTAGE (w1360-spread-ends-lost)
+     sums[unsafe_offset=MU_SPREAD] = ddiv(dadd(ends, sums[unsafe_offset=MU_ASTRAY]), whole) if dgt(whole, D64_ZERO) else D64_ZERO
