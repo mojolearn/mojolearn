@@ -810,9 +810,9 @@ def _fa_eigh_grid(
     var fro_in = Float32(-1.0)
     var fro_now = Float32(0.0)
     var off_last = Float32(0.0)
+    var spart = mem.sub(s_part)  # (views once a solve, not a sweep)
+    var sfold = mem.sub(s_fold)
     for sweep in range(RR_EIGH_SWEEPS + 1):
-        var spart = mem.sub(s_part)
-        var sfold = mem.sub(s_fold)
         enqueue_fill(ctx, spart, Float32(-1.0))
         enqueue_fill(ctx, sfold, Float32(-1.0))
         ctx.enqueue_function[eigh_par_off_part_kernel](pa, poff, ppart, Int32(d), grid_dim=nb, block_dim=RR_OFF_TPB)
@@ -911,9 +911,9 @@ def _fa_svd_grid(
     enqueue_es_scale_strided(ctx, prt, d * d, 1, d, pes)
     var converged = d < 2
     var executed = 0
+    var sfl = mem.sub(s_flags)  # (a view once a solve, not a group)
     while not converged and executed < X_DECOMP_SVD_SWEEPS:
         var group = min(FA_SVD_GROUP, X_DECOMP_SVD_SWEEPS - executed)
-        var sfl = mem.sub(s_flags)
         enqueue_fill(ctx, sfl, Float32(0.0))
         enqueue_fill(ctx, dfirst, XD_NO_FLAG)
         for sg in range(group):  # driver-loop: over the sweeps of one group (at most FA_SVD_GROUP)
@@ -1086,7 +1086,6 @@ def fa_em_run(
     _ = dfirst^
     _ = hfirst^
     _ = mem^
-    ctx.synchronize()
     return it
 
 
