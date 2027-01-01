@@ -8,6 +8,10 @@ mechanics/request.mojo).
    5 hamiltonian_nn_init, 6 _fit, 7 _fit_vjp, 8 _predict, 9 _predict_vjp
   10 lagrangian_nn_init, 11 _fit, 12 _fit_vjp, 13 _predict, 14 _predict_vjp
 
+WHY A MODULE OF ITS OWN (audit S6a): the solve takes an energy, where every solver of `integrate` takes the field, and its methods are words of its one
+`method`; the networks are functions of the same energy and share its solve, evaluator and adjoints. In `integrate` or the neural family an edit here
+would rebuild those units; the ready models of the controlled equations stand beside their solver in the same way (`cde`).
+
 The column is chosen here, once: the host's cores, or the session's device (cde/column.mojo). Python-free; no state."""
 from cde.column import CdeColumn, CdeHost
 from cde.column_device import CdeDevice
@@ -36,13 +40,13 @@ def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: 
     elif operation == 7:
         network_fit[False, True](col, a, q, f, result)
     elif operation == 8 or operation == 9:
-        network_answers[False](col, a, q, operation == 9, result)
+        network_answers[False](col, a, q, f, operation == 9, result)
     elif operation == 11:
         network_fit[True, False](col, a, q, f, result)
     elif operation == 12:
         network_fit[True, True](col, a, q, f, result)
     elif operation == 13 or operation == 14:
-        network_answers[True](col, a, q, operation == 14, result)
+        network_answers[True](col, a, q, f, operation == 14, result)
     else:
         raise Error("RuntimeError: mojolearn mechanics entry: unknown operation " + String(operation))
 

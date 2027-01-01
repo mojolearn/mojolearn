@@ -18,14 +18,14 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from mechanics.network import Network, network_plan
 from mechanics.request import (
-    MA_ARGS, MA_GIVEN, MA_T, MA_Y, MECH_EULER, MECH_MIDPOINT, MECH_RUTH3, MF_STEP, MI_HAMILTONIAN, MI_METHOD, MI_ORDER,
-    MI_ORDER_GIVEN, MI_REVERSIBLE, MI_STEP_GIVEN, mech_there,
+    MA_ARGS, MA_GIVEN, MA_T, MA_Y, MECH_EULER, MECH_MIDPOINT, MECH_RUTH3, MF_STEP, MF_TOL, MI_HAMILTONIAN, MI_METHOD,
+    MI_ORDER, MI_ORDER_GIVEN, MI_REVERSIBLE, MI_STEP_GIVEN, MI_TOL_GIVEN, MI_TURNS, MI_TURNS_GIVEN, mech_there,
 )
 from mechanics.run import MechArrays, MechSolver, mech_solve_all
 from mechanics.split_plan import OF_MIXED, OF_P, OF_Q, split_classes, split_without
 from mechanics.words import (
-    HC_HEAD, HD_MOST_WORDS, HP_IMPLICIT, HP_INTERVALS, HP_K, HP_KEEP, HP_K_EACH, HP_LEN, HP_N, HP_PULL, HP_REVERSIBLE, HP_SINCE, HP_SLOTS, HP_STAGES,
-    HP_STEP, HP_T, HP_TABLE, HP_V, HP_WORDS, HP_Y_EACH, hp_layout,
+    HC_HEAD, HC_TOL, HD_MOST_WORDS, HP_IMPLICIT, HP_INTERVALS, HP_K, HP_KEEP, HP_K_EACH, HP_LEN, HP_N, HP_PULL, HP_REVERSIBLE, HP_SINCE, HP_SLOTS, HP_STAGES,
+    HP_STEP, HP_T, HP_TABLE, HP_TURNS, HP_V, HP_WORDS, HP_Y_EACH, hp_layout,
 )
 from optimize.asked_programs import GivenProgram
 from optimize.fn_shared import opt_one_value, opt_shape
@@ -116,6 +116,32 @@ def _composed(order: Int) -> List[Float64]:
     return steps^
 
 
+struct _Iteration(ImplicitlyCopyable, Movable):
+    """When the implicit midpoint's iteration ends (mechanics/step_body.mojo `midpoint_solved`)."""
+
+    var tol: Float64
+    var turns: Int
+
+    def __init__(out self):
+        self.tol = 2.384185791015625e-07  # two of float32's spacings
+        self.turns = 30
+
+    def __init__(out self, q: F5IntPtr, f: F5FloatPtr, implicit: Bool, where: String) raises:
+        self = Self()
+        var given = q[unsafe_offset=MI_TOL_GIVEN] != 0 or q[unsafe_offset=MI_TURNS_GIVEN] != 0
+        if given and not implicit:
+            raise Error("ValueError: " + where + ": tol and max_iter belong to 'implicit_midpoint', which solves an equation a step; the explicit methods "
+                        + "have none")
+        if q[unsafe_offset=MI_TOL_GIVEN] != 0:
+            self.tol = f[unsafe_offset=MF_TOL]
+            if not (self.tol > 0.0 and self.tol < 1.0):
+                raise Error("ValueError: " + where + ": tol must be above 0 and below 1, got " + String(self.tol))
+        if q[unsafe_offset=MI_TURNS_GIVEN] != 0:
+            self.turns = q[unsafe_offset=MI_TURNS]
+            if self.turns < 1 or self.turns > 1000000:
+                raise Error("ValueError: " + where + ": max_iter must be in [1, 1000000], got " + String(self.turns))
+
+
 def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
     if a[unsafe_offset=MA_T] == 0:
         raise Error("TypeError: " + where + ": t is required")
@@ -134,10 +160,13 @@ def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
     return times^
 
 
-def _solver(n: Int, k: Int, times: List[Float64], var plan: List[Float32], method: _Method, step: Float64, where: String) raises -> MechSolver:
+def _solver(n: Int, k: Int, times: List[Float64], var plan: List[Float32], method: _Method, ends: _Iteration, step: Float64,
+            where: String) raises -> MechSolver:
     """The words of a solve of n coordinates and as many momenta by `plan`, a program of (t, q, p, args)."""
     var p = List[Int](length=HP_LEN, fill=0)
     var c = List[Float32](length=HC_HEAD, fill=Float32(times[0]))
+    c[HC_TOL] = Float32(ends.tol)
+    p[HP_TURNS] = ends.turns
     p[HP_N] = n
     p[HP_K] = k
     p[HP_IMPLICIT] = 1 if method.implicit else 0
@@ -239,7 +268,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String
     if a[unsafe_offset=MA_ARGS] != 0:
         args_shape = opt_shape(q, MA_ARGS)
     if network:
-        var net = Network(q, False, where)
+        var net = Network(q, Float32(0), where)
         if net.n != n:
             raise Error("ValueError: " + where + ": y0 holds " + String(n) + " coordinates and as many momenta; the network's dimension is "
                         + String(net.n))
@@ -264,7 +293,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, network: Bool, where: String
         step = f[unsafe_offset=MF_STEP]
         if not (step > 0.0) or not (step < Float64(_nd_inf())):
             raise Error("ValueError: " + where + ": step_size must be a positive finite number, got " + String(step))
-    var solver = _solver(n, k, _times(a, q, where), plan^, _Method(q, where), step, where)
+    var method = _Method(q, where)
+    var solver = _solver(n, k, _times(a, q, where), plan^, method, _Iteration(q, f, method.implicit, where), step, where)
     solver.p[HP_Y_EACH] = 1 if y_each else 0
     solver.p[HP_K_EACH] = 1 if k_each else 0
     for j in range(2):  # small-loop(y0, args)

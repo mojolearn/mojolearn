@@ -1,10 +1,8 @@
 diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
 --- a/mechanics/network_cells.mojo
 +++ b/mechanics/network_cells.mojo
-@@ -214,5 +214,5 @@
+@@ -225,2 +225,4 @@
          _add(Float32(-1), part, x_bar, 2 * n)
--        _add(Float32(-1), part.unsafe_offset(4 * n), x_bar.unsafe_offset(n), n)
-+        _add(Float32(0), part.unsafe_offset(4 * n), x_bar.unsafe_offset(n), n)  # SABOTAGE (s6-velocity-once)
-
-
- @always_inline
++        if n > 0:  # SABOTAGE (s6-velocity-once)
++            return
+         _add(Float32(-1), part.unsafe_offset(4 * n), x_bar.unsafe_offset(n), n)

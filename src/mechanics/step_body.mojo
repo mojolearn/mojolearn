@@ -12,16 +12,17 @@ and is not evaluated again.
 
 THE IMPLICIT MIDPOINT RULE, any H. y' = y + g J grad H(m), m = (y + y') / 2. The unknown is z = m - y = (g / 2) J grad H(y + z), found by Newton's
 iteration from the field of the substep before; its matrix I - (g / 2) J H''(m) is made from 2 n Hessian products, inverted once and kept while the
-iteration contracts by 4 a turn with it. The iteration ends where a turn moves m by less than float32 resolves.
+iteration contracts by 4 a turn with it. The iteration ends where a turn moves m by at most the caller's `tol` of its largest number, or, where the turns
+no longer contract, by _ROUNDED of it: there the turns are made of rounding. The step is symplectic to that tolerance and no further.
 
 The gradients of the energy are the evaluator's reverse sweep and its Hessian products (usermodel/eval.mojo). float32; no allocation, no state."""
 from checks.numerics import _nd_nan
 from core.lu_inverse import lu_inverse
 from core.split_flow import SplitFlow, split_stage
 from mechanics.words import (
-    HC_T0, HD_DONE, HD_FAILED, HD_RUNNING, HI_HELD, HI_INSIDE, HI_INTERVAL, HI_LEN, HI_STATE, HI_TAKEN, HP_AT_DIR, HP_AT_HELD, HP_AT_INV, HP_AT_MAT,
+    HC_T0, HC_TOL, HD_DONE, HD_FAILED, HD_RUNNING, HI_HELD, HI_INSIDE, HI_INTERVAL, HI_LEN, HI_STATE, HI_TAKEN, HP_AT_DIR, HP_AT_HELD, HP_AT_INV, HP_AT_MAT,
     HP_AT_MID, HP_AT_PROD, HP_AT_RES, HP_AT_SCR, HP_AT_WORK, HP_AT_Y, HP_AT_Z, HP_INTERVALS, HP_K, HP_KEEP, HP_LAUNCH, HP_N, HP_SINCE, HP_SLOTS,
-    HP_STAGES, HP_STEP, HP_T, HP_TABLE, HP_V, W_FACTORED, W_PENDING, hp, hp_steps,
+    HP_STAGES, HP_STEP, HP_T, HP_TABLE, HP_TURNS, HP_V, W_FACTORED, W_PENDING, hp, hp_steps,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_s
 from usermodel.eval import um_forward, um_hessian_product, um_swept_back
@@ -29,11 +30,8 @@ from usermodel.eval import um_forward, um_hessian_product, um_swept_back
 #: a pointer held in a struct's field, which cannot expose AnyOrigin (AGENTS.md part 6)
 comptime MechPtr = MutPointer[Float32, MutUntrackedOrigin]
 
-#: the most turns of one substep's iteration
-comptime MIDPOINT_TURNS = 30
-#: a turn that moves the middle by less than this share of it ends the iteration: two roundings of float32
-comptime _RESOLVED = Float32(2.384185791015625e-07)
-#: the same where the turns no longer contract: 100 of float32's spacings, the smallest relative tolerance solve_ivp takes
+#: the share of the middle by which a turn that no longer contracts may move it and end the iteration, whatever `tol` is: 100 of float32's
+#: spacings, the smallest relative tolerance solve_ivp takes
 comptime _ROUNDED = Float32(1.1920928955078125e-05)
 
 
@@ -129,14 +127,13 @@ struct EnergyFlow(SplitFlow):
             ws[unsafe_offset=self.held + i] = -g[unsafe_offset=i]
 
 
-def mech_split_step(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Float32, h: Float32):
+def mech_split_step(mut flow: EnergyFlow, prm: FPtr, spec: IPtr, iw: IPtr, t: Float32, end: Float32, h: Float32):
     """One step of an explicit method from the time t to `end`."""
     var s = hp(spec, HP_STAGES)
     var kicks = prm.unsafe_offset(hp(spec, HP_TABLE))
     var drifts = kicks.unsafe_offset(s + 1)
     var kick_times = drifts.unsafe_offset(s)
     var drift_times = kick_times.unsafe_offset(s + 1)
-    var flow = EnergyFlow(prm, spec, ws)
     if kicks[unsafe_offset=0] != Float32(0):
         if Int(iw[unsafe_offset=HI_HELD]) == 0:
             flow.kick_time = t
@@ -202,7 +199,8 @@ def midpoint_solved(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, g: Fl
         ws[unsafe_offset=z + i] = pk_m(half, ws[unsafe_offset=held + i])
         ws[unsafe_offset=mid + i] = pk_a(ws[unsafe_offset=y + i], ws[unsafe_offset=z + i])
     var last = Float32(0)
-    for turn in range(MIDPOINT_TURNS):  # driver-loop: over the turns of an iteration
+    var tol = prm[unsafe_offset=HC_TOL]
+    for turn in range(hp(spec, HP_TURNS)):  # driver-loop: over the turns of an iteration
         midpoint_field(prm, spec, ws, t)
         if ws[unsafe_offset=W_FACTORED] != g:
             if not midpoint_inverted(prm, spec, ws, iw, g):
@@ -226,7 +224,7 @@ def midpoint_solved(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, g: Fl
             size = pk_max(size, pk_abs(ws[unsafe_offset=mid + i]))
         if not finite:
             return False
-        if moved <= pk_m(_RESOLVED, size):
+        if moved <= pk_m(tol, size):
             return True
         if turn > 0 and moved > pk_m(Float32(0.25), last):
             if moved <= pk_m(_ROUNDED, size):
@@ -286,6 +284,7 @@ def mech_solve[IMPLICIT: Bool](y0: FPtr, args: FPtr, prm: FPtr, spec: IPtr, ws: 
     var inside = Int(iw[unsafe_offset=HI_INSIDE])
     var taken = Int(iw[unsafe_offset=HI_TAKEN])
     var state = HD_RUNNING
+    var flow = EnergyFlow(prm, spec, ws)  # (read by the explicit methods)
     for _ in range(hp(spec, HP_LAUNCH)):  # driver-loop: over the steps of one launch
         var h = prm[unsafe_offset=hp(spec, HP_STEP) + interval]
         var t = mech_time(prm, spec, interval, inside)
@@ -297,7 +296,7 @@ def mech_solve[IMPLICIT: Bool](y0: FPtr, args: FPtr, prm: FPtr, spec: IPtr, ws: 
             if keeps:
                 for i in range(both):
                     row[unsafe_offset=i] = ws[unsafe_offset=y + i]
-            mech_split_step(prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h)
+            mech_split_step(flow, prm, spec, iw, t, mech_time(prm, spec, interval, inside + 1), h)
         for i in range(both):
             made = made and pk_finite(ws[unsafe_offset=y + i])
         if not made:

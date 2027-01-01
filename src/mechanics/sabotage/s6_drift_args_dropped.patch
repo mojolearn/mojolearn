@@ -1,10 +1,8 @@
 diff --git a/mechanics/pull_body.mojo b/mechanics/pull_body.mojo
 --- a/mechanics/pull_body.mojo
 +++ b/mechanics/pull_body.mojo
-@@ -106,5 +106,5 @@
+@@ -105,2 +105,4 @@
          _added(ws, prod + 1 + n, lam + n, n, b)
--        _added(ws, prod + 1 + 2 * n, hp(spec, HP_AT_THETA), hp(spec, HP_K), b)
-+        _added(ws, prod + 1 + 2 * n, hp(spec, HP_AT_THETA), hp(spec, HP_K), Float32(0))  # SABOTAGE (s6-drift-args-dropped)
-
-
- def _midpoint_back(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, h: Float32, start: FPtr, known: Bool) -> Bool:
++        if n > 0:  # SABOTAGE (s6-drift-args-dropped)
++            continue
+         _added(ws, prod + 1 + 2 * n, hp(spec, HP_AT_THETA), hp(spec, HP_K), b)

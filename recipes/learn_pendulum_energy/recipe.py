@@ -26,9 +26,19 @@ with tempfile.TemporaryDirectory() as folder:                    # the pendulum 
         s.capture(inputs=[t, q, p], outputs=[s.sub(s.scale(s.mul(p, p), 0.5), s.cos(q))]).save(path)
     true = np.asarray(ml.mechanics.solve_hamiltonian(ml.optimize.UserObjective(path), start, times, order=4))
 
+# the best energy that is only quadratic, a spring for the pendulum: what a linear model could reach
+spring = (y[:, 0] @ np.sin(y[:, 0])) / (y[:, 0] @ y[:, 0])
+quadratic = float(np.mean((np.sin(y[:, 0]) - spring * y[:, 0]) ** 2)) / 2
+# The learned motion keeps the learned energy, so the pendulum's own energy moves along it only by the difference of the two energies between
+# two points of the orbit: their distance, at most 2, times the largest error of the learned slopes. Leapfrog steps of h keep an energy that is
+# h^2 (p^2 cos(q) / 12 - sin(q)^2 / 24) away, here within 0.0011; it is allowed twice, for the learned energy's own.
+slopes = np.asarray(model.predict(y)[0])
+allowed = 2 * float(np.linalg.norm(slopes - dy, axis=1).max()) + 0.0022
+
 energy = learned[:, 1] ** 2 / 2 - np.cos(learned[:, 0])          # the pendulum's own energy along the learned motion
-print("loss", float(losses[0]), "->", float(losses[-1]))
-print("largest error of the energy over three turns", float(np.abs(energy - energy[0]).max()))
+off = float(np.abs(energy - energy[0]).max())
+print("loss", float(losses[0]), "->", float(losses[-1]), "; of the best quadratic energy", quadratic)
+print("largest error of the energy over three turns", off, "of", allowed, "allowed")
 print("largest error of the angle", float(np.abs(learned[:, 0] - true[:, 0]).max()))
-assert losses[-1] < 1e-2 * losses[0]
-assert np.abs(energy - energy[0]).max() < 0.05
+assert losses[-1] < quadratic
+assert off <= allowed

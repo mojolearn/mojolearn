@@ -32,7 +32,7 @@ comptime HP_REVERSIBLE = 16  # 1: the steps are undone, none is kept
 comptime HP_AT_Y = 17        # 2 n: the state
 comptime HP_AT_HELD = 18     # 2 n: the force at q (n), or the field at the last middle
 comptime HP_AT_SCR = 19      # the evaluation: HP_SLOTS values, as many adjoints
-comptime HP_AT_WORK = 20     # a second derivative's scratch, as many
+comptime HP_AT_WORK = 20     # a second derivative's scratch, as many; of an explicit method's gradient V's and behind it T's (`hp_work`)
 comptime HP_AT_DIR = 21      # a direction in the program's inputs
 comptime HP_AT_PROD = 22     # and the Hessian's product with it
 comptime HP_AT_MAT = 23      # implicit: (2 n)^2
@@ -43,10 +43,12 @@ comptime HP_AT_RES = 27      # 2 n
 comptime HP_AT_LAM = 28      # 2 n: the gradient in the state
 comptime HP_AT_THETA = 29    # HP_K
 comptime HP_WORDS = 30
-comptime HP_LEN = 31
+comptime HP_TURNS = 31       # implicit: the most turns of one substep's iteration
+comptime HP_LEN = 32
 
 comptime HC_T0 = 0
-comptime HC_HEAD = 1
+comptime HC_TOL = 1          # implicit: the share of the middle by which a turn that ends the iteration may move it
+comptime HC_HEAD = 2
 
 # ---------------------------------------------------------------- the head of a workspace
 comptime W_FACTORED = 0      # the substep whose matrix is inverted in HP_AT_INV; 0: none is
@@ -87,6 +89,13 @@ def hp_wide(spec: IPtr) -> Int:
     return HI_LEN + 2 * hp(spec, HP_N) * hp(spec, HP_IMPLICIT)
 
 
+@always_inline
+def hp_work(spec: IPtr, drifts: Int) -> Int:
+    """Where the second derivatives of V (drifts 0) or of T (1) have their scratch. Each part has its own: the plan of a part lacks the other's
+    instructions (mechanics/split_plan.mojo), and a sum's tangent reads the words they would have written, which have to be 0 and stay it."""
+    return hp(spec, HP_AT_WORK) + drifts * 2 * hp(spec, HP_SLOTS)
+
+
 def hp_layout(mut p: List[Int]):
     """Every HP_AT_* word and HP_WORDS from the sizes: once a call."""
     var both = 2 * p[HP_N]
@@ -95,8 +104,9 @@ def hp_layout(mut p: List[Int]):
     var implicit = p[HP_IMPLICIT]
     var pulls = 1 if p[HP_PULL] != 0 else 0
     var curved = max(implicit, pulls)  # second derivatives are read
+    var works = curved + pulls * (1 - implicit)  # (of an explicit method, of V and of T)
     var sizes: List[Int] = [
-        both, both, slots, curved * slots, curved * inputs, curved * inputs,                       # Y, HELD, SCR, WORK, DIR, PROD
+        both, both, slots, works * slots, curved * inputs, curved * inputs,                       # Y, HELD, SCR, WORK, DIR, PROD
         implicit * both * both, implicit * both * both, implicit * both, implicit * both, implicit * both,  # MAT, INV, MID, Z, RES
         pulls * both, pulls * p[HP_K],                                                             # LAM, THETA
     ]

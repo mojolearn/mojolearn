@@ -26,7 +26,7 @@ from mechanics.network_cells import (
     NN_S, NN_SEED, NN_S_SLOTS, NN_WORDS, PredictCell, PullCell, nn_layout,
 )
 from mechanics.request import (
-    MA_ARGS, MA_GIVEN, MA_GIVEN_ENERGY, MA_TARGETS, MA_Y, MF_DECAY, MF_RATE, MI_ANSWERS_THERE, MI_BATCH, MI_BATCH_GIVEN, MI_EPOCHS, MI_SEED,
+    MA_ARGS, MA_GIVEN, MA_GIVEN_ENERGY, MA_TARGETS, MA_Y, MF_DECAY, MF_MASS, MF_RATE, MI_ANSWERS_THERE, MI_BATCH, MI_BATCH_GIVEN, MI_EPOCHS, MI_SEED,
     MI_SEED_GIVEN, MI_WITH_DATA, mech_there,
 )
 from optimize.fn_shared import opt_shape
@@ -54,7 +54,7 @@ def _ints(net: Network) -> List[Int]:
 def network_first[E: CdeColumn](mut col: E, q: F5IntPtr, lagrangian: Bool, result: Int) raises:
     """hamiltonian_nn_init; `lagrangian`: lagrangian_nn_init."""
     var where = String("mojolearn.mechanics.lagrangian_nn_init") if lagrangian else String("mojolearn.mechanics.hamiltonian_nn_init")
-    var net = Network(q, lagrangian, where)
+    var net = Network(q, Float32(0), where)  # (its sizes alone are read here)
     var seed = seed_of_none(SEED_NONE_MODEL, where)
     if q[unsafe_offset=MI_SEED_GIVEN] != 0:
         if q[unsafe_offset=MI_SEED] < 0:
@@ -98,8 +98,11 @@ struct _Bench(Movable):
     var weights: Words
     var states: Words
 
-    def __init__(out self, a: F5IntPtr, q: F5IntPtr, lagrangian: Bool, by_energy: Bool, by_s: Bool, curved: Bool, where: String) raises:
-        self.net = Network(q, lagrangian, where)
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lagrangian: Bool, by_energy: Bool, by_s: Bool, curved: Bool, where: String) raises:
+        var mass = Float32(f[unsafe_offset=MF_MASS]) if lagrangian else Float32(0)
+        if not (mass >= Float32(0)) or not (mass < _nd_inf()):
+            raise Error("ValueError: " + where + ": mass must be a finite number, not negative, got " + String(f[unsafe_offset=MF_MASS]))
+        self.net = Network(q, mass, where)
         var n = self.net.n
         if a[unsafe_offset=MA_Y] == 0 or a[unsafe_offset=MA_ARGS] == 0:
             raise Error("TypeError: " + where + ": y and weights are required")
@@ -154,12 +157,12 @@ struct _Bench(Movable):
             first += own
 
 
-def network_answers[LAGRANGIAN: Bool, E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool, result: Int) raises:
+def network_answers[LAGRANGIAN: Bool, E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, back: Bool, result: Int) raises:
     """hamiltonian_nn_predict, lagrangian_nn_predict; `back`: the gradient in the weights and the states from that in the answers."""
     var where = String("mojolearn.mechanics.") + String("lagrangian" if LAGRANGIAN else "hamiltonian") + String("_nn_predict_vjp" if back else "_nn_predict")
     var by_answer = a[unsafe_offset=MA_GIVEN] != 0
     var by_energy = not LAGRANGIAN and a[unsafe_offset=MA_GIVEN_ENERGY] != 0
-    var bench = _Bench(a, q, LAGRANGIAN, LAGRANGIAN or not back or by_energy, back and by_answer, LAGRANGIAN, where)
+    var bench = _Bench(a, q, f, LAGRANGIAN, LAGRANGIAN or not back or by_energy, back and by_answer, LAGRANGIAN, where)
     var there = mech_there(a, q)
     var shape: List[Int] = [bench.rows, bench.out_wide]
     var line = List[Int](length=1, fill=bench.rows)
@@ -260,7 +263,7 @@ def _zeroed[E: CdeColumn](mut col: E, words: Words) raises:
 def network_fit[LAGRANGIAN: Bool, BACK: Bool, E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """hamiltonian_nn_fit, lagrangian_nn_fit; BACK: their gradients (module note)."""
     var where = String("mojolearn.mechanics.") + String("lagrangian" if LAGRANGIAN else "hamiltonian") + String("_nn_fit_vjp" if BACK else "_nn_fit")
-    var bench = _Bench(a, q, LAGRANGIAN, LAGRANGIAN, True, LAGRANGIAN or BACK, where)
+    var bench = _Bench(a, q, f, LAGRANGIAN, LAGRANGIAN, True, LAGRANGIAN or BACK, where)
     var both = 2 * bench.net.n
     var wide = bench.out_wide
     var all = bench.net.weights()

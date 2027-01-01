@@ -9,9 +9,11 @@ that of S(x, d; w) at d = (-rp, rq) held.
 
 A LAGRANGIAN NETWORK answers the acceleration a of the Euler-Lagrange equations,
     R(a, x, w) = L_vv a + L_vq v - L_q = 0,
+(L with its term mass |v|^2 / 2, which adds mass u . a to u . R below: no weight and no coordinate stands in it, so T goes without it)
 a system of n equations whose matrix, the mass matrix, is n Hessian products, factored with pivoting. With r a gradient in a and L_vv u = r, its
 gradient in the weights is minus that of u . R, and u . R = T(x, d, e, g; w) at d = (0, u), e = (v, a), g = (-u, 0); in v there is e's part too.
-A mass matrix without an inverse answers NaN.
+A mass matrix without an inverse in float32 answers NaN: one of its pivots is at most n spacings of float32 of its column's largest number, which is what the
+factoring's own rounding leaves of a matrix that has none.
 
 THE GRADIENT OF A FIT'S STEP (`FitBackCell`): u the gradient in the step's gradient g = dl/dw, the cell answers the gradient of u . g, which is the
 derivative of the loss along u.
@@ -25,7 +27,7 @@ from cde.column import CdeCell
 from checks.numerics import _nd_nan
 from core.lu_inverse import lu_factor, lu_solve_columns
 from mechanics.step_body import mech_gradient, mech_zero
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
+from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_fma, pk_m, pk_max, pk_q, pk_s
 from randstreams.stream import rs_stream_words, rs_uniform_at
 from std.memory import bitcast
 from usermodel.eval import um_header, um_hessian_product, um_ref
@@ -154,11 +156,13 @@ def _turned(r: Float32, scr: FPtr, n: Int, i: Int):
 
 # ---------------------------------------------------------------- a Lagrangian's acceleration
 def _accelerate(a: FPtr, d: FPtr, p: IPtr, ws: FPtr, piv: IPtr, x: FPtr) -> Bool:
-    """The acceleration at x = [q, v] into NN_AT_A, the mass matrix' factors into NN_AT_MASS. False: it has no inverse."""
+    """The acceleration at x = [q, v] into NN_AT_A, the mass matrix' factors into NN_AT_MASS. False: it has no inverse (module note). NN_AT_U holds
+    the columns' largest numbers meanwhile."""
     var n = nn(p, NN_N)
     var mass = nn(p, NN_AT_MASS)
     var acc = nn(p, NN_AT_A)
     var dir = nn(p, NN_AT_DIR)
+    var largest = nn(p, NN_AT_U)
     var g = _energy(a, d, p, ws, x)
     for i in range(n):
         ws[unsafe_offset=acc + i] = g[unsafe_offset=1 + i]
@@ -166,14 +170,21 @@ def _accelerate(a: FPtr, d: FPtr, p: IPtr, ws: FPtr, piv: IPtr, x: FPtr) -> Bool
         ws[unsafe_offset=dir + 1 + n + j] = Float32(1)
         var column = _curve(d, p, ws, NN_E, NN_AT_E)
         ws[unsafe_offset=dir + 1 + n + j] = Float32(0)
+        var top = Float32(0)
         for i in range(n):
             ws[unsafe_offset=mass + i + j * n] = column[unsafe_offset=1 + n + i]
+            top = pk_max(top, pk_abs(column[unsafe_offset=1 + n + i]))
+        ws[unsafe_offset=largest + j] = top
     _put(x.unsafe_offset(n), ws, dir + 1, n)
     var bent = _curve(d, p, ws, NN_E, NN_AT_E)  # (L_vq v stands at v)
     mech_zero(ws, dir + 1, n)
     for i in range(n):
         ws[unsafe_offset=acc + i] = pk_s(ws[unsafe_offset=acc + i], bent[unsafe_offset=1 + n + i])
-    if lu_factor(ws, mass, n, piv, 0) != Int32(0):
+    var inverts = lu_factor(ws, mass, n, piv, 0) == Int32(0)
+    var rounding = pk_m(Float32(Int32(n)), Float32(1.1920928955078125e-07))
+    for j in range(n):
+        inverts = inverts and pk_abs(ws[unsafe_offset=mass + j + j * n]) > pk_m(rounding, ws[unsafe_offset=largest + j])
+    if not inverts:
         for i in range(n):
             ws[unsafe_offset=acc + i] = _nd_nan()
         return False

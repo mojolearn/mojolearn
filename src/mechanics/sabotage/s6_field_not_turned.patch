@@ -1,10 +1,8 @@
 diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
 --- a/mechanics/network_cells.mojo
 +++ b/mechanics/network_cells.mojo
-@@ -151,5 +151,5 @@
+@@ -151,3 +151,3 @@
+     if i < n:
+-        scr[unsafe_offset=3 * n + i] = r
++        scr[unsafe_offset=3 * n + i] = -r  # SABOTAGE (s6-field-not-turned)
      else:
--        scr[unsafe_offset=2 * n + i - n] = -r
-+        scr[unsafe_offset=2 * n + i - n] = r  # SABOTAGE (s6-field-not-turned)
-
-
- # ---------------------------------------------------------------- a Lagrangian's acceleration

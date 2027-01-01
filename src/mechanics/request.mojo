@@ -9,8 +9,8 @@ from cde.request import given_there
 from core.fn_f5_shared import F5IntPtr
 
 comptime MECH_FN_ADDRESSES = 6
-comptime MECH_FN_INTS = 90
-comptime MECH_FN_FLOATS = 3
+comptime MECH_FN_INTS = 92
+comptime MECH_FN_FLOATS = 5
 
 comptime MA_Y = 0
 comptime MA_ARGS = 1
@@ -37,10 +37,15 @@ comptime MI_SEED_GIVEN = 85
 comptime MI_SEED = 86
 comptime MI_ANSWERS_THERE = 87
 comptime MI_WITH_DATA = 88       # 1: the gradients in the states and the targets too
+comptime MI_TURNS_GIVEN = 89    # the implicit midpoint's iteration
+comptime MI_TURNS = 90
+comptime MI_TOL_GIVEN = 91
 
 comptime MF_STEP = 0
 comptime MF_RATE = 1
 comptime MF_DECAY = 2
+comptime MF_TOL = 3
+comptime MF_MASS = 4            # a Lagrangian's: that of the term beside its network
 
 #: the methods as the schema writes them
 comptime MECH_EULER = 0

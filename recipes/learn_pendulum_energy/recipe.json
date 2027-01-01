@@ -3,6 +3,6 @@
   "keywords": ["hamiltonian neural network", "symplectic", "leapfrog", "energy conservation", "pendulum", "dynamics", "scientific machine learning"],
   "operations": ["mechanics.HamiltonianNN", "mechanics.solve_hamiltonian", "ops.Session", "optimize.UserObjective"],
   "device": "any",
-  "expects": "a loss a hundred times smaller than the first and an energy kept within 0.05 over 20 units of time",
+  "expects": "a loss below that of the best quadratic energy, and the pendulum's energy along the learned motion kept within twice the largest error of the learned slopes over 20 units of time",
   "languages": ["python"]
 }

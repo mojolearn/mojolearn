@@ -6741,6 +6741,11 @@ mechanics.hamiltonian_nn_solve_vjp	->grad_weights	shape_of	weights	mechanics/sol
 mechanics.*	step_size	exclusive_minimum	0	mechanics/solve_entry.mojo	: step_size must be a positive finite number, got
 mechanics.*	order	minimum	1	mechanics/solve_entry.mojo	'symplectic_euler' has the order 1 and 'ruth3' the order 3, got
 mechanics.*	order	maximum	8	mechanics/solve_entry.mojo	: order must be 2, 4, 6 or 8, got
+mechanics.*	tol	exclusive_minimum	0	mechanics/solve_entry.mojo	: tol must be above 0 and below 1, got
+mechanics.*	tol	exclusive_maximum	1	mechanics/solve_entry.mojo	: tol must be above 0 and below 1, got
+mechanics.*	max_iter	minimum	1	mechanics/solve_entry.mojo	: max_iter must be in [1, 1000000], got
+mechanics.*	max_iter	maximum	1000000	mechanics/solve_entry.mojo	: max_iter must be in [1, 1000000], got
+mechanics.*	mass	minimum	0	mechanics/network_entry.mojo	: mass must be a finite number, not negative, got
 mechanics.*	dimension	minimum	1	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got
 mechanics.*	dimension	maximum	1048576	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got
 mechanics.*	hidden_width	minimum	1	mechanics/network.mojo	: dimension and hidden_width must be in [1, 1048576], got

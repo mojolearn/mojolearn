@@ -12,8 +12,9 @@ caller's own energy and no derivative of a layer is written twice.
 Their gradients and Hessian products in any of their inputs are the evaluator's sweeps: dS/dw = d/dw (d . grad_x E) is what a Hamiltonian
 network's training reads, dT/dw a Lagrangian one's.
 
-`separable`: two networks of half the inputs, V(q) + K(p), V's weights first. `kinetic`: |v|^2 / 2 is added, a unit mass that the network
-corrects: the mass matrix of a Lagrangian's first weights is then near 1 and not near 0.
+`separable`: two networks of half the inputs, V(q) + K(p), V's weights first. `mass`: mass |v|^2 / 2 is added to E, which a Lagrangian's network then
+corrects: with 1 the mass matrix of the first weights is near 1 and not near 0. T leaves the term out: it holds no weight, and what it would give T
+stands at e's and g's second halves, mass d and mass v, where no gradient of a Lagrangian network reads (mechanics/network_cells.mojo).
 
 THE WEIGHTS of a network of m inputs, one run of words: W_1 (width, m), b_1, then (width, width) and width for each further layer, then r.
 
@@ -40,15 +41,15 @@ struct Network(Copyable, Movable):
     var layers: Int
     var activation: Int
     var separable: Bool
-    var kinetic: Bool
+    var mass: Float32
 
-    def __init__(out self, q: F5IntPtr, kinetic: Bool, where: String) raises:
+    def __init__(out self, q: F5IntPtr, mass: Float32, where: String) raises:
         self.n = q[unsafe_offset=MI_DIMENSION]
         self.width = q[unsafe_offset=MI_WIDTH]
         self.layers = q[unsafe_offset=MI_LAYERS]
         self.activation = q[unsafe_offset=MI_ACTIVATION]
         self.separable = q[unsafe_offset=MI_SEPARABLE] != 0
-        self.kinetic = kinetic
+        self.mass = mass
         if self.n < 1 or self.n > _MOST_SIZE or self.width < 1 or self.width > _MOST_SIZE:
             raise Error("ValueError: " + where + ": dimension and hidden_width must be in [1, 1048576], got " + String(self.n) + " and "
                         + String(self.width))
@@ -172,17 +173,9 @@ def network_plan(net: Network, level: Int) -> List[Float32]:
             moved.append(x[k] + n)
         var other = _net(made, net, level, weights + net.one(), moved^)
         total = made.step(UO_ADD, total, other, 1)
-    if net.kinetic:
-        var part: Int
-        if level == 0:
-            var square = made.dot(x[0] + n, x[0] + n, n)
-            part = made.step(UO_SCALE, square, 0, 1, 1, 1, 0, 0, Float32(0.5))
-        elif level == 1:
-            part = made.dot(x[0] + n, x[1] + n, n)
-        else:
-            var first = made.dot(x[2] + n, x[1] + n, n)
-            var second = made.dot(x[0] + n, x[3] + n, n)
-            part = made.step(UO_ADD, first, second, 1)
+    if level == 0 and net.mass != Float32(0):
+        var square = made.dot(x[0] + n, x[0] + n, n)
+        var part = made.step(UO_SCALE, square, 0, 1, 1, 1, 0, 0, Float32(0.5) * net.mass)
         total = made.step(UO_ADD, total, part, 1)
     var constants: List[Float32] = [1.0]
     var plan = List[Float32]()

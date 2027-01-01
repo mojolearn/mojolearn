@@ -135,7 +135,8 @@ print(y[1])          # close to [0.995 -0.09975]
 ```
 
 * The methods are symplectic: the error of the energy stays bounded over long times, where an ordinary solver's grows. `'leapfrog'` (the
-  default), `'symplectic_euler'` and `'ruth3'` need an energy `T(p) + V(q)`; `'implicit_midpoint'` takes any. `order=4`, `6` or `8` makes a more accurate step of
+  default), `'symplectic_euler'` and `'ruth3'` need an energy `T(p) + V(q)`; `'implicit_midpoint'` takes any, solves an equation a step and is symplectic to
+  that equation's tolerance, `tol`. `order=4`, `6` or `8` makes a more accurate step of
   `'leapfrog'` or `'implicit_midpoint'`.
 * `step_size` is the longest step between two times of `t`; without it there is one step between them. Times evenly apart keep all steps equal.
 * `adjoint='reversible'` takes the gradient without keeping the steps: it undoes them. An undone state is off by rounding, which grows with time in
@@ -153,7 +154,8 @@ path = model.solve([1.0, 0.0], np.linspace(0, 10, 101), method="leapfrog")
 print(path.shape)                                                                                      # (101, 2)
 ```
 
-`mechanics.LagrangianNN` learns from coordinates, velocities and accelerations, where the momenta are not known. Its `predict` answers
+`mechanics.LagrangianNN` learns from coordinates, velocities and accelerations, where the momenta are not known. Its Lagrangian is `mass * |v|^2 / 2`
+plus the network (`mass=1` keeps the first accelerations finite, `mass=0` is the network alone). Its `predict` answers
 accelerations; a program that calls `lagrangian_nn_predict` is the right-hand side with which `integrate.solve_ivp` follows the learned motion.
 
 ## Gradients

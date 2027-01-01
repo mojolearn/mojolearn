@@ -16,7 +16,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Mechanics: symplectic integration, Hamiltonian and Lagrangian networks
 
 - **`mechanics.solve_hamiltonian`** follows a Hamiltonian system from its energy, a saved program: `leapfrog`, `symplectic_euler` and `ruth3` for an energy
-  T(p) + V(q), `implicit_midpoint` for any, and `order` 4, 6 or 8 by composition. In a recording Session its answer carries gradients in `y0` and `args`,
+  T(p) + V(q), `implicit_midpoint` for any, to the tolerance `tol`, and `order` 4, 6 or 8 by composition. In a recording Session its answer carries gradients in `y0` and `args`,
   from kept states (`adjoint='discrete'`) or by undoing the steps (`adjoint='reversible'`), whose memory does not grow with them.
 - **`mechanics.HamiltonianNN`** learns an energy from states and their derivatives, and `solve` follows the learned motion;
   **`mechanics.LagrangianNN`** learns from coordinates, velocities and accelerations. Their answers carry gradients in the weights and the states,

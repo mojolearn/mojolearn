@@ -10,7 +10,9 @@ log(exp(q) exp(p)) is not seen to be one.
 
 THE PARTS (`split_without`). dV/dq needs no value of p alone: each enters the energy by sums, whose derivatives read no value. So the plan of V
 is the energy's without the instructions of class 2, its answer wrong by T and its derivatives in q, the second ones and those in args as well,
-right; the words those instructions would have written are any finite numbers. T's likewise.
+right. The values those instructions would have written are any finite numbers; their TANGENTS, which a factor of a sum of the two parts reads (H = k (T + V),
+in k), are 0 in a direction of q alone, so a part's second derivatives have a scratch of their own that holds 0 there (mechanics/words.mojo `hp_work`).
+T's likewise.
 
 Host, once a call: a pass over a small program's instructions. No state."""
 from usermodel.arith import int_word, word_int

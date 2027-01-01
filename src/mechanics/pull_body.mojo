@@ -22,17 +22,17 @@ from checks.numerics import _nd_nan
 from mechanics.step_body import EnergyFlow, mech_time, mech_zero, midpoint_field, midpoint_inverted, midpoint_solved
 from mechanics.words import (
     HD_DONE, HD_FAILED, HD_PULLED, HI_HELD, HI_INSIDE, HI_INTERVAL, HI_STATE, HI_TAKEN, HP_AT_DIR, HP_AT_INV, HP_AT_LAM, HP_AT_MID, HP_AT_PROD, HP_AT_RES,
-    HP_AT_SCR, HP_AT_THETA, HP_AT_WORK, HP_AT_Y, HP_AT_Z, HP_INTERVALS, HP_K, HP_LAUNCH, HP_N, HP_REVERSIBLE, HP_STAGES, HP_STEP, HP_T, HP_TABLE, HP_V,
-    W_FACTORED, W_PENDING, hp, hp_steps,
+    HP_AT_SCR, HP_AT_THETA, HP_AT_WORK, HP_AT_Y, HP_AT_Z, HP_INTERVALS, HP_K, HP_LAUNCH, HP_N, HP_REVERSIBLE, HP_SLOTS, HP_STAGES, HP_STEP, HP_T, HP_TABLE,
+    HP_V, W_FACTORED, W_PENDING, hp, hp_steps, hp_work,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_s
 from usermodel.eval import um_hessian_product
 
 
 @always_inline
-def _product(prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int):
+def _product(prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, work_at: Int):
     """HP_AT_PROD = the Hessian of the plan's value, at the point the scratch was evaluated at, times HP_AT_DIR."""
-    um_hessian_product(prm.unsafe_offset(plan_at), ws.unsafe_offset(hp(spec, HP_AT_SCR)), ws.unsafe_offset(hp(spec, HP_AT_WORK)),
+    um_hessian_product(prm.unsafe_offset(plan_at), ws.unsafe_offset(hp(spec, HP_AT_SCR)), ws.unsafe_offset(work_at),
                        ws.unsafe_offset(hp(spec, HP_AT_DIR)), ws.unsafe_offset(hp(spec, HP_AT_PROD)))
 
 
@@ -50,13 +50,13 @@ def _kick_back(prm: FPtr, spec: IPtr, ws: FPtr, w: Float32):
     var lam = hp(spec, HP_AT_LAM)
     for i in range(n):
         ws[unsafe_offset=dir + 1 + i] = ws[unsafe_offset=lam + n + i]
-    _product(prm, spec, ws, hp(spec, HP_V))
+    _product(prm, spec, ws, hp(spec, HP_V), hp_work(spec, 0))
     mech_zero(ws, dir + 1, n)
     _added(ws, prod + 1, lam, n, -w)
     _added(ws, prod + 1 + 2 * n, hp(spec, HP_AT_THETA), hp(spec, HP_K), -w)
 
 
-def _split_back(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Float32, h: Float32, start: FPtr, known: Bool):
+def _split_back(mut flow: EnergyFlow, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Float32, h: Float32, start: FPtr, known: Bool):
     """A step of an explicit method backward; `start`: the state it began at, where it is `known`."""
     var n = hp(spec, HP_N)
     var s = hp(spec, HP_STAGES)
@@ -68,7 +68,6 @@ def _split_back(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Floa
     var dir = hp(spec, HP_AT_DIR)
     var prod = hp(spec, HP_AT_PROD)
     var lam = hp(spec, HP_AT_LAM)
-    var flow = EnergyFlow(prm, spec, ws)
     var turn = s
     while turn >= 0:  # small-loop(a method's stages, the last first)
         var j = turn
@@ -101,7 +100,7 @@ def _split_back(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, end: Floa
         for i in range(n):
             ws[unsafe_offset=dir + 1 + n + i] = ws[unsafe_offset=lam + i]
             ws[unsafe_offset=y + i] = pk_fma(-b, v[unsafe_offset=i], ws[unsafe_offset=y + i])
-        _product(prm, spec, ws, hp(spec, HP_T))
+        _product(prm, spec, ws, hp(spec, HP_T), hp_work(spec, 1))
         mech_zero(ws, dir + 1 + n, n)
         _added(ws, prod + 1 + n, lam + n, n, b)
         _added(ws, prod + 1 + 2 * n, hp(spec, HP_AT_THETA), hp(spec, HP_K), b)
@@ -154,7 +153,7 @@ def _midpoint_back(prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, t: Float32, h: Flo
         for i in range(n):  # J^T u
             ws[unsafe_offset=dir + 1 + i] = -ws[unsafe_offset=res + n + i]
             ws[unsafe_offset=dir + 1 + n + i] = ws[unsafe_offset=res + i]
-        _product(prm, spec, ws, hp(spec, HP_V))
+        _product(prm, spec, ws, hp(spec, HP_V), hp(spec, HP_AT_WORK))
         mech_zero(ws, dir + 1, both)
         _added(ws, prod + 1, lam, both, Float32(1))
         _added(ws, prod + 1 + both, hp(spec, HP_AT_THETA), hp(spec, HP_K), Float32(1))
@@ -181,6 +180,8 @@ def mech_pull[IMPLICIT: Bool](given: FPtr, y_bar: FPtr, args_bar: FPtr, prm: FPt
             ws[unsafe_offset=lam + i] = given[unsafe_offset=intervals * both + i]
         mech_zero(ws, theta, k)
         mech_zero(ws, hp(spec, HP_AT_DIR), 1 + both + k)
+        comptime if not IMPLICIT:  # (what a part's plan does not write is read as 0: mechanics/words.mojo `hp_work`)
+            mech_zero(ws, hp(spec, HP_AT_WORK), 4 * hp(spec, HP_SLOTS))
         ws[unsafe_offset=W_PENDING] = Float32(0)
         iw[unsafe_offset=HI_HELD] = Int32(0)
         iw[unsafe_offset=HI_INTERVAL] = Int32(intervals - 1)
@@ -190,6 +191,7 @@ def mech_pull[IMPLICIT: Bool](given: FPtr, y_bar: FPtr, args_bar: FPtr, prm: FPt
     var interval = Int(iw[unsafe_offset=HI_INTERVAL])
     var inside = Int(iw[unsafe_offset=HI_INSIDE])
     var taken = Int(iw[unsafe_offset=HI_TAKEN])
+    var flow = EnergyFlow(prm, spec, ws)  # (read by the explicit methods)
     for _ in range(hp(spec, HP_LAUNCH)):  # driver-loop: over the steps of one launch
         if interval < 0:
             break
@@ -205,7 +207,7 @@ def mech_pull[IMPLICIT: Bool](given: FPtr, y_bar: FPtr, args_bar: FPtr, prm: FPt
                 iw[unsafe_offset=HI_STATE] = Int32(HD_FAILED)
                 return
         else:
-            _split_back(prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h, own, known)
+            _split_back(flow, prm, spec, ws, iw, t, mech_time(prm, spec, interval, inside + 1), h, own, known)
         if inside > 0:
             continue
         if ws[unsafe_offset=W_PENDING] != Float32(0):  # (before another gradient enters)

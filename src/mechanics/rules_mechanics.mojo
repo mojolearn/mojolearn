@@ -50,7 +50,8 @@ def mechanics_rule_find(name: String) -> Int:
 def mechanics_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name.startswith("mechanics.") and name.endswith("_vjp"):
-        return String(". It is itself a gradient, and a second derivative is not offered")
+        return String(". It is itself a gradient, which reads the energy's second derivatives: its own gradient would need the third ones, which no "
+                      + "sweep of a program answers")
     if name.startswith("mechanics.") and name.endswith("_fit"):
         return String(". Its rule serves the last weights, with respect to the first ones, the states and the targets; the losses it answers have none")
     if name.startswith("mechanics."):

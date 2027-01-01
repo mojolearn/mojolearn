@@ -27,7 +27,7 @@ from mechanics.request import (
     MI_SEPARABLE, MI_WIDTH,
 )
 from mechanics.run import MechSolver
-from mechanics.solve_entry import _Method, _solver
+from mechanics.solve_entry import _Iteration, _Method, _solver
 from mechanics.split_plan import OF_BOTH, OF_MIXED, split_classes
 from mechanics.step_body import mech_solve
 from mechanics.words import HD_DONE, HD_PULLED, HI_LEN, HI_STATE, HP_KEEP, HP_LAUNCH, HP_PULL, HP_REVERSIBLE, HP_STAGES, HP_WORDS, hp_layout
@@ -62,7 +62,8 @@ def _network(activation: Int, separable: Bool, kinetic: Bool) raises -> Network:
     q[MI_LAYERS] = 2
     q[MI_ACTIVATION] = activation
     q[MI_SEPARABLE] = 1 if separable else 0
-    var net = Network(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), kinetic, "a check")
+    # (a mass of its own beside the network: what the program T leaves out of a fit's gradient would show here)
+    var net = Network(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), Float32(1.5) if kinetic else Float32(0), "a check")
     _ = len(q)
     return net^
 
@@ -222,7 +223,7 @@ struct _SolveCase[IMPLICIT: Bool](_Case):
         var table = _Method(F5IntPtr(unsafe_from_address=Int(q.unsafe_ptr())), "a check")
         _ = len(q)
         var times: List[Float64] = [0.0, 0.5, 1.25]
-        self.s = _solver(1, net.weights(), times, network_plan(net, 0), table, 0.25, "a check")
+        self.s = _solver(1, net.weights(), times, network_plan(net, 0), table, _Iteration(), 0.25, "a check")
         self.s.p[HP_PULL] = 1
         self.s.p[HP_REVERSIBLE] = 1 if reversible else 0
         self.s.p[HP_KEEP] = 0 if reversible else self.s.steps * (self.s.p[HP_STAGES] if Self.IMPLICIT else 1)
