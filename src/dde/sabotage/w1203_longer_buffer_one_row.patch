@@ -1,10 +1,9 @@
 diff --git a/dde/words.mojo b/dde/words.mojo
 --- a/dde/words.mojo
 +++ b/dde/words.mojo
-@@ -192,5 +192,5 @@
+@@ -237,4 +237,4 @@
          dst[unsafe_offset=k] = src[unsafe_offset=k]
      for k in range(rows * dp(old, DP_ROW)):
 -        dst[unsafe_offset=dp(new, DP_AT_ROWS) + k] = src[unsafe_offset=dp(old, DP_AT_ROWS) + k]
 +        dst[unsafe_offset=dp(new, DP_AT_ROWS) + k] = src[unsafe_offset=dp(old, DP_AT_ROWS) + k % dp(old, DP_ROW)]  # SABOTAGE (w1203-longer-buffer-one-row)
-     for k in range(Int(iw[unsafe_offset=DI_HITS]) * (2 + dp(old, DP_N))):
-         dst[unsafe_offset=dp(new, DP_AT_HITS) + k] = src[unsafe_offset=dp(old, DP_AT_HITS) + k]
+     for k in range(Int(iw[unsafe_offset=DI_HITS]) * dp(old, DP_HIT)):

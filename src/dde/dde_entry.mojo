@@ -11,8 +11,8 @@ solve_ivp's fun is (optimize/stepper_call.mojo); no Python function is called. T
 
 THE REQUEST (DDE_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 y0 (float32), 1 t_span, 2 t_eval (float64), 3 args, 4 history_args (float32), 5 terminal, 6 direction (float64), 7 the given
-            gradient (float32); 8 the delays, 9 rtol, 10 atol where they are arrays (float64)
-  ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word; 80, 81, 84 the handles of f, history and the events;
+            gradient (float32; of solve_dde event_times, float64); 8 the delays, 9 rtol, 10 atol where they are arrays (float64)
+  ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word (of solve_dde 79 is reset's handle); 80, 81, 84 the handles of f, history and the events;
             82 the delays' form (DELAYS_*), 83 their handle, 91 their array's length; 85 the method (PK_METHOD_*); 86 first_step given;
             87, 88 rtol's and atol's forms (0 a number, 1 an array), 89, 90 their arrays' lengths
   floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 the one delay given as a number
@@ -46,7 +46,7 @@ from dde.call import DdeArray, DdeCall
 from dde.run_device import dde_run_device
 from dde.run_host import dde_run_host, dde_run_host_asked
 from dde.words import (
-    DP_ASKS, DP_ASK_D, DP_ASK_ROOM,
+    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DD_CROWDED, DD_NOT_FINITE, DP_GATES, DP_HIT, DP_RESET, DP_RESETS, DP_RESET_SLOTS, DP_SEEN_MOST, DP_TIMED_ROWS,
     DC_FIRST_STEP, DC_GAP, DC_HEAD, DC_MAX_STEP, DC_REACH, DC_SPAN, DC_T0, DD_DONE, DD_ENDED, DD_LAUNCH, DD_MOST_WORDS, DD_TOO_LONG,
     DD_VANISHED, DP_ARGS_EACH, DP_BREAKS, DP_BY_PROGRAM, DP_COUNT, DP_EVENTS, DP_EVENT_SLOTS, DP_F, DP_F_SLOTS, DP_HIST,
     DP_GIVEN, DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
@@ -57,6 +57,8 @@ from optimize.asked_programs import AskedProgram, GivenProgram, asked_plan  # la
 from optimize.asked_step_cells import STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_objective_plan, opt_shape
+from optimize.hybrid_call import resets_dues, resets_given, resets_rows, resets_scheduled
+from optimize.hybrid_words import HYBRID_CROWDED_TEXT, HYBRID_NOT_FINITE_TEXT, ResetsGiven
 from optimize.program_work import program_work
 from optimize.stepper_call import (
     StepperClock, stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
@@ -84,6 +86,8 @@ comptime _A_HIST_ARGS = 4
 comptime _A_TERMINAL = 5
 comptime _A_DIRECTION = 6
 comptime _A_GIVEN = 7
+comptime _A_EVENT_TIMES = 7  # lane S5a: of a solve, which is given no gradient: event_times (float64, on the host), and reset's UserObjective where
+comptime _I_RESET = 79       # a gradient's request has the dtype word of its array 7
 comptime _A_DELAYS = 8
 comptime _A_RTOL = 9
 comptime _A_ATOL = 10
@@ -293,8 +297,8 @@ def _batch_size(name: String, rows: Int, mut count: Int, mut batch: Bool, mut na
     named = name.copy()
 
 
-def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) raises -> _Admitted:
-    """solve_dde's arguments, which solve_dde_vjp shares."""
+def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool, resets: ResetsGiven) raises -> _Admitted:
+    """solve_dde's arguments, which solve_dde_vjp shares but for `resets`."""
     if a[unsafe_offset=_A_SPAN] == 0:
         raise Error("TypeError: " + where + ": t_span is required")
     var span_shape = opt_shape(q, _A_SPAN)
@@ -380,6 +384,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var direction_shape = opt_shape(q, _A_DIRECTION) if a[unsafe_offset=_A_DIRECTION] != 0 else List[Int]()
     var limits = stepper_limits(stepper_attribute(a[unsafe_offset=_A_TERMINAL], terminal_shape, ne, "terminal", where))
     var direction = stepper_attribute(a[unsafe_offset=_A_DIRECTION], direction_shape, ne, "direction", where)
+    var gates = ne
+    if resets.on:
+        resets_scheduled(resets, asked.on, where, ne, direction, limits)
     # the trajectories
     var count = 1
     var batch = False
@@ -461,7 +468,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var by_program = form == DELAYS_PROGRAM
     p[DP_BY_PROGRAM] = 1 if by_program else 0
     p[DP_TAU_SLOTS] = um_plan_header(tau, UH_SLOTS) if by_program else 0
-    p[DP_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS) if ne > 0 else 0
+    p[DP_GATES] = gates
+    p[DP_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS) if gates > 0 else 0
     # one trajectory's operations: a step's evaluations, each with its delays and its delayed states
     var rows = ode_rk_rows(method)
     var lookups = lags * max(program_work(history), 3 * rows * n)
@@ -484,12 +492,24 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     p[DP_LIMITS] = len(c)
     c.extend(limits^)
     p[DP_JUMP] = 1 if jump else 0
-    p[DP_BREAKS] = len(c)
+    if resets.on and len(resets.program) > 0:
+        var slots = 0
+        var words = "the " + String(lags) + " delayed states and args together"
+        p[DP_TIMED_ROWS] = 1 if resets_rows(resets, n, lags * n + args.count, gates, where, words, slots) else 0
+        p[DP_RESET_SLOTS] = slots
+        p[DP_RESET] = len(c)
+        c.extend(resets.program.copy())
+    var breaks = List[Float32]()
     if not by_program:
         # (the derivative that jumps at t0 is the first, or the state itself with y0: a sum of m delays raises it by m)
-        var breaks = _breaks(delays, clock.tf - clock.t0, gap, p[DP_ORDER] - (0 if jump else 1))
-        p[DP_NBREAKS] = len(breaks)
-        c.extend(breaks^)
+        breaks = _breaks(delays, clock.tf - clock.t0, gap, p[DP_ORDER] - (0 if jump or len(resets.program) > 0 else 1))
+    if resets.on:  # (the times are then the trajectory's own; the lists of two jumps of the state at once: dde/solve_body.mojo `_remember`)
+        p[DP_RESETS] = 1
+        p[DP_SEEN_MOST] = 2 * (len(breaks) + 1)
+        breaks = resets_dues(resets, clock, gates, where)
+    p[DP_BREAKS] = len(c)
+    p[DP_NBREAKS] = len(breaks)
+    c.extend(breaks^)
     p[DP_LAUNCH] = DD_LAUNCH
     # a program's delays may reach back to t0 at any time; the solver's own steps are answered from the rows; the gradient reads them all
     p[DP_KEEP] = 1 if by_program or stepwise or pulls else 0
@@ -573,16 +593,23 @@ def _message(state: Int, fail: Int) -> String:
         return "A delay is not positive, or fell below the shortest step: the solution would be read where it is not known yet."
     if fail == PK_ODE_TOO_SMALL:
         return "Required step size is less than spacing between numbers."
+    if fail == DD_CROWDED:
+        return String(HYBRID_CROWDED_TEXT)
+    if fail == DD_NOT_FINITE:
+        return String(HYBRID_NOT_FINITE_TEXT)
     return "The solution is no longer finite."
 
 
 def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
-    """t_events and y_events, solve_ivp's: a list with one array an event; a batch's arrays hold a row a trajectory, as long as the
-    longest, NaN past a trajectory's own events."""
+    """t_events and y_events, and with resets y_resets, solve_ivp's: a list with one array an event; a batch's arrays hold a row a trajectory, as
+    long as the longest, NaN past a trajectory's own events."""
     var n = call.p[DP_N]
     var ne = call.p[DP_NE]
     var count = call.p[DP_COUNT]
-    var wide = 2 + n
+    var wide = call.p[DP_HIT]
+    var names: List[String] = ["t_events", "y_events"]
+    if call.p[DP_RESETS] != 0:
+        names.append("y_resets")
     var own = List[Int](length=ne * count, fill=0)
     var most = List[Int](length=ne, fill=0)
     for b in range(count):  # PACK: the trajectories
@@ -590,16 +617,16 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
             var e = word_int(call.hits[b][r * wide])
             own[e * count + b] += 1
             most[e] = max(most[e], own[e * count + b])
-    var places = List[Int](capacity=2 * ne)  # each event's t_events, then each one's y_events
-    for part in range(2):  # small-loop(the times, then the states)
+    var places = List[Int](capacity=len(names) * ne)  # each event's t_events, then each one's y_events, then its y_resets
+    for part in range(len(names)):  # small-loop(the times, then the states)
         for e in range(ne):  # small-loop(the events)
             var shape = List[Int]()
             if batch:
                 shape.append(count)
             shape.append(most[e])
-            if part == 1:
+            if part > 0:
                 shape.append(n)
-            var name = (String("t_events.") if part == 0 else String("y_events.")) + String(e)
+            var name = names[part] + "." + String(e)
             var field = f5_field(name^, MEMBER_F64 if part == 0 else MEMBER_F32, shape, False)
             places.append(f5_addr(field))
             fields.append(field^)
@@ -611,16 +638,18 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
             var at = b * most[e] + made[e]
             made[e] += 1
             f5_floats(places[e])[unsafe_offset=at] = clock.at(call.hits[b][r * wide + 1])
-            for i in range(n):  # PACK: one event's state
-                f5_singles(places[ne + e])[unsafe_offset=at * n + i] = call.hits[b][r * wide + 2 + i]
+            for part in range(1, len(names)):  # small-loop(the state before it, and after its reset)
+                for i in range(n):  # PACK: one event's state
+                    f5_singles(places[part * ne + e])[unsafe_offset=at * n + i] = call.hits[b][r * wide + 2 + (part - 1) * n + i]
         for e in range(ne):  # small-loop(the events)
             for g in range(b * most[e] + made[e], (b + 1) * most[e]):  # PACK: past its own
                 f5_floats(places[e])[unsafe_offset=g] = Float64(_nd_nan())
-                for i in range(n):  # PACK: a state
-                    f5_singles(places[ne + e])[unsafe_offset=g * n + i] = _nd_nan()
+                for part in range(1, len(names)):  # small-loop(as above)
+                    for i in range(n):  # PACK: a state
+                        f5_singles(places[part * ne + e])[unsafe_offset=g * n + i] = _nd_nan()
             made[e] = 0
-    nesting.as_list("t_events", ne)
-    nesting.as_list("y_events", ne)
+    for part in range(len(names)):  # small-loop(the lists)
+        nesting.as_list(names[part], ne)
 
 
 def _step_fields(call: DdeCall, clock: StepperClock, batch: Bool, y_stays: Bool, mut fields: List[ResultArray],
@@ -693,7 +722,12 @@ def _reached_fields(call: DdeCall, mut fields: List[ResultArray]) raises:
 
 def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.dde.solve_dde")
-    var admitted = _admit(a, q, f, where, False)
+    var resets = ResetsGiven()
+    var scheduled = opt_shape(q, _A_EVENT_TIMES) if a[unsafe_offset=_A_EVENT_TIMES] != 0 else List[Int]()
+    if a[unsafe_offset=_A_EVENT_TIMES] != 0 and (len(scheduled) != 1 or scheduled[0] < 1):
+        raise Error("ValueError: " + where + ": event_times must be a 1-dimensional array of one time or more, got shape " + f5_shape_text(scheduled))
+    resets_given(q[unsafe_offset=_I_RESET], a[unsafe_offset=_A_EVENT_TIMES], f5_count(scheduled), where, resets)
+    var admitted = _admit(a, q, f, where, False, resets)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
     var nt = admitted.call.p[DP_NT]
@@ -754,7 +788,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.dde.solve_dde_vjp")
     if a[unsafe_offset=_A_EVAL] == 0 or a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": t_eval and grad_y are required: the gradient is given at the times of t_eval")
-    var admitted = _admit(a, q, f, where, True)
+    var admitted = _admit(a, q, f, where, True, ResetsGiven())
     var shape = admitted.answer_shape()
     var given = opt_shape(q, _A_GIVEN)
     # (one trajectory's y may hold fewer times than t_eval: how many is known when it has been solved, below)

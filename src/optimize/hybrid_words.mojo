@@ -25,6 +25,10 @@ comptime HB_YOUNG = 3    # it has begun and made no step
 #: before it, its time; then the state before it and the state after it, n words each
 comptime RESET_LOG_HEAD = 4
 
+#: what a result's message says where a reset ends the integration
+comptime HYBRID_CROWDED_TEXT = "An event happened again at the time of its last reset: its times accumulate, and the integration can go no further."
+comptime HYBRID_NOT_FINITE_TEXT = "A reset answered a value that is not finite."
+
 #: an event whose value moves along the solution by no more than this part of the sum of its terms only touches 0, to float32's precision: the square root
 #: of its spacing, as optimize/rules_solvers.mojo DEGENERATE, which the adjoint's guard compares with
 comptime HYBRID_TOUCH = Float32(3.4526698e-4)

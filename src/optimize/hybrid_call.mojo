@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHAT A SOLVER ADMITS OF RESETS (lanes S5 and S5a; integrate.solve_ivp, integrate.forward_sensitivity, dae.solve_dae): `reset`, a UserObjective over a
-saved program of (t, y, *args) that answers the state after an event, and `event_times`, the scheduled times. The integration is
-optimize/hybrid_body.mojo's.
+"""WHAT A SOLVER ADMITS OF RESETS (lanes S5 and S5a; integrate.solve_ivp, integrate.forward_sensitivity, dae.solve_dae, dde.solve_dde): `reset`, a
+UserObjective over a saved program of (t, y, *args) that answers the state after an event, and `event_times`, the scheduled times. The integration is
+optimize/hybrid_body.mojo's; the delay equations' own is in dde/solve_body.mojo (their program reads the delayed states too), which shares what is
+checked here.
 
   resets_given    the two arguments of a request into `ResetsGiven` (optimize/hybrid_words.mojo), which goes with the call's options
   resets_scheduled  the scheduled times as one more event, the last, of the attributes an event has
+  resets_dues     the scheduled times since t0
+  resets_rows     the reset program against the events it answers
   resets_laid     an admitted call's words of them: behind everything else of the call's float block
 
 THE RESET PROGRAM answers n values an event, the events' program's in its order, and behind them, where there are scheduled times, n values for all of them or n
@@ -50,39 +53,55 @@ def resets_scheduled(resets: ResetsGiven, asks: Bool, where: String, mut ne: Int
         limits.append(int_word(0))
 
 
+def resets_dues[W: DType, //](resets: ResetsGiven, clock: StepperTime[W], gates: Int, where: String) raises -> List[Scalar[W]]:
+    """The scheduled times as the integration reads them, since t0 (none: an empty list). `gates`: the events that the events' program has."""
+    var timed = len(resets.times)
+    if timed == 0:
+        if gates == 0:
+            raise Error("ValueError: " + where + ": reset gives the state after an event, and there is none: give events, event_times or both")
+        return List[Scalar[W]]()
+    var shape = List[Int](length=1, fill=timed)
+    var dues = stepper_times[W](f5_floats(Int(resets.times.unsafe_ptr())), shape, clock.t0, clock.tf, String("event_times"))
+    _ = len(resets.times)  # (read through its address above)
+    for k in range(1, timed):  # admission: the scheduled times
+        if dues[k] == dues[k - 1]:
+            raise Error("ValueError: " + where + ": two of event_times are one " + ("float64" if W == DType.uint64 else "float32")
+                        + " time since t0")
+    return dues^
+
+
+def resets_rows(resets: ResetsGiven, n: Int, rest: Int, gates: Int, where: String, numbers: String, mut slots: Int) raises -> Bool:
+    """The reset program checked: of (t, y, `rest` numbers more, which `numbers` names), with a row of n values an event. Answers whether it has a row for
+    each scheduled time; `slots`: the words of its scratch."""
+    var timed = len(resets.times)
+    var plan = stepper_checked(resets.program.copy(), "reset", n, rest, where, False, numbers)
+    var answers = um_plan_header(plan, UH_OUTN)
+    var least = (gates + (1 if timed > 0 else 0)) * n
+    var most = (gates + timed) * n
+    if answers != least and answers != most:
+        var words = String(least) if least == most else String(least) + " or " + String(most)
+        raise Error("ValueError: " + where + ": the program of reset answers " + String(answers) + " values; it answers the " + String(n)
+                    + " of y after each event, " + words + ": a row for each of the " + String(gates) + " events"
+                    + (", then one for event_times or one for each of them" if timed > 0 else ""))
+    slots = um_plan_header(plan, UH_SLOTS)
+    return answers == most and most != least
+
+
 def resets_laid[W: DType, //](resets: ResetsGiven, program: List[Scalar[W]], mut p: List[Int], mut c: List[Scalar[W]], clock: StepperTime[W], n: Int,
                               nargs: Int, gates: Int, spare: Int, where: String) raises:
     """`program`: the reset program's plan in the word of the block; `gates`: the events that the events' program has; `spare`: IV_RESET_SPARE.
     p[IV_NE] counts the scheduled times already."""
-    var timed = len(resets.times)
-    if gates == 0 and timed == 0:
-        raise Error("ValueError: " + where + ": reset gives the state after an event, and there is none: give events, event_times or both")
+    var dues = resets_dues(resets, clock, gates, where)
     p[IV_HYBRID] = 1
     p[IV_RESET_SPARE] = spare
     p[IV_STEPS] = max(p[IV_STEPS], 2)  # (a step that ends at a reset has two rows of the record)
     p[IV_ROOM] += 2 * p[IV_NE]  # (two rows an event: a step's worst case beside the room)
-    if timed > 0:
-        var shape = List[Int](length=1, fill=timed)
-        var dues = stepper_times[W](f5_floats(Int(resets.times.unsafe_ptr())), shape, clock.t0, clock.tf, String("event_times"))
-        _ = len(resets.times)  # (read through its address above)
-        for k in range(1, timed):  # admission: the scheduled times
-            if dues[k] == dues[k - 1]:
-                raise Error("ValueError: " + where + ": two of event_times are one " + ("float64" if W == DType.uint64 else "float32")
-                            + " time since t0")
-        p[IV_TIMED] = timed
-        p[IV_TIMED_AT] = len(c)
-        c.extend(dues^)
+    p[IV_TIMED] = len(dues)
+    p[IV_TIMED_AT] = len(c)
+    c.extend(dues^)
     if len(resets.program) > 0:
-        var plan = stepper_checked(resets.program.copy(), "reset", n, nargs, where, False)
-        var answers = um_plan_header(plan, UH_OUTN)
-        var least = (gates + (1 if timed > 0 else 0)) * n
-        var most = (gates + timed) * n
-        if answers != least and answers != most:
-            var words = String(least) if least == most else String(least) + " or " + String(most)
-            raise Error("ValueError: " + where + ": the program of reset answers " + String(answers) + " values; it answers the " + String(n)
-                        + " of y after each event, " + words + ": a row for each of the " + String(gates) + " events"
-                        + (", then one for event_times or one for each of them" if timed > 0 else ""))
-        p[IV_TIMED_ROWS] = 1 if answers == most and most != least else 0
-        p[IV_RESET_SLOTS] = um_plan_header(plan, UH_SLOTS)
+        var slots = 0
+        p[IV_TIMED_ROWS] = 1 if resets_rows(resets, n, nargs, gates, where, String("args"), slots) else 0
+        p[IV_RESET_SLOTS] = slots
         p[IV_RESET] = len(c)
         c.extend(program.copy())

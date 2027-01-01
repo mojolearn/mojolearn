@@ -37,7 +37,7 @@ from optimize.asked_ivp import asked_ivp  # lane w1253: programs that call the l
 from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx
 from optimize.dense_steps import ds_words
-from optimize.hybrid_words import RESET_LOG_HEAD, hybrid_ints, hybrid_words
+from optimize.hybrid_words import HYBRID_CROWDED_TEXT, HYBRID_NOT_FINITE_TEXT, RESET_LOG_HEAD, hybrid_ints, hybrid_words
 from optimize.ivp_body import ivp_ints, ivp_record_words, ivp_words
 from optimize.ivp_lent import StepperHeld
 from optimize.lsoda_body import LSODA_NOTES
@@ -114,9 +114,9 @@ def _message(state: Int, fail: Int) -> String:
     if fail == LSODA_EXCESS:
         return "The next time was not reached in mxstep steps."
     if fail == HYBRID_CROWDED:
-        return "An event happened again at the time of its last reset: its times accumulate, and the integration can go no further."
+        return String(HYBRID_CROWDED_TEXT)
     if fail == HYBRID_NOT_FINITE:
-        return "A reset answered a value that is not finite."
+        return String(HYBRID_NOT_FINITE_TEXT)
     if fail == HYBRID_NO_START:
         return "No state near the one a reset left satisfies the algebraic equations."
     return "The solution is no longer finite."
