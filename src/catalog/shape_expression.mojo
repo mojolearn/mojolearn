@@ -8,17 +8,26 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
                    arrays, each one's, for broadcast and joined
   n                any other name: the length that the symbol n has in the call's shapes
   call.axis        what the call gives its argument axis, or has by default: a number, a word, a list, None
-  x[0]  x[-1]  x[1:]  x[:-2]    cut as Python cuts a tuple
+  x[0]  x[-1]  x[1:]  x[:-2]    cut as Python cuts a tuple; of None, None; of a list of arrays x[0] is the first one's shape
   [n, k // 2]  a + b  [3] * 2   a tuple of lengths; two of them one behind the other; one repeated
   + - * // %   == != < <= > >=   is None   is not None   and or not   a if c else b
-  len(x) count(x) min max       how many axes; how many numbers; the least and the largest
+  unknown          what the program of the call, or a value that it gives, decides
+  len(x) count(x) min max sum   how many axes, or letters of a word; how many numbers; the least, the largest and the sum of a tuple
   broadcast(x, y)               the shape that they broadcast to, one that is None left out
+  items(x, y)                   each holds one number or as many as the largest: the shape of the first that holds as many, one that is None left out
+  each(x, a, b)                 every axis of x times a and b added; a and b are numbers, or tuples with one for each axis
+  axes(x, k)                    axis k of each array of a list, as a tuple
+  chained(x)                    the shapes of a list's arrays, one behind the other
   broadcasts(x, y)              whether they do
   stretches(x, y)               whether x broadcasts to y's own shape
   without(x, axis, keep)        x without the axis, or the axes of a list, every one where axis is None; where keep is true an axis of 1 there
   along(x, axis, n)             x with that axis n long; [n] where axis is None
   placed(x, axis, y)            x with the axes y in the place of that axis
+  inserted(x, k, y)             x with the axes y put in before its axis k; -1 is behind the last, as numpy.expand_dims counts
   squeezed(x)                   x without its axes of 1
+  entries(x)                    how many arrays the list x has; of one array its rows, and 1 of one without rows
+  points(x, d)                  the shape of the points of d coordinates that x holds: what the d arrays of a list broadcast to, (..., d) without
+                                its last axis, or, with d 1, an array as it is unless that axis is 1 long
   joined(x, axis)               the arrays of a list one behind another along axis, which agree on every other
 
 WHAT IS NOT KNOWN stays unknown: the shape of an array that no step could say, a number that is not whole, a symbol without a length. A value
@@ -247,8 +256,13 @@ def _combined(sign: String, a: ShapeValue, b: ShapeValue) -> ShapeValue:
 
 def _cut(value: ShapeValue, first: ShapeValue, last: ShapeValue, sliced: Bool) -> ShapeValue:
     """value[first], or, `sliced`, value[first:last]."""
-    if _open(value):
+    if _open(value) or value.kind == SHAPE_NONE:
         return value.copy()
+    if value.kind == SHAPE_SEVERAL and not sliced and first.kind == SHAPE_NUMBER:  # (one array of a list)
+        var which = first.number + len(value.several) if first.number < 0 else first.number
+        if which < 0 or which >= len(value.several):
+            return _told(SHAPE_REFUSED, "array " + String(first.number) + " is asked of a list of " + String(len(value.several)))
+        return _shape_of(value.several[which].copy())
     if _open(first) or _open(last) or value.kind != SHAPE_TUPLE:
         return ShapeValue(SHAPE_UNKNOWN)
     var rank = len(value.dims)
@@ -308,6 +322,76 @@ def _joined_along(several: List[List[Int]], axis: Int) raises -> List[Int]:
     return dims^
 
 
+def _first_full(given: List[ShapeValue]) raises -> List[Int]:
+    """items, as src/astro/astro_run.mojo `astro_plan` has it: of numbers alone the first array with an axis, else none."""
+    var counts = List[Int]()
+    var most = 1
+    for g in range(len(given)):  # small-loop(a call's arrays)
+        var many = 1
+        for k in range(len(given[g].dims)):  # small-loop(a shape's axes)
+            many *= given[g].dims[k]
+        counts.append(many)
+        most = max(most, many)
+    var first = -1
+    for g in range(len(given)):  # small-loop(a call's arrays)
+        if counts[g] != most and counts[g] != 1:
+            raise Error("one array holds " + String(counts[g]) + " items where another holds " + String(most) + ": each holds one, or as many as the others")
+        if counts[g] == most and first < 0 and (most > 1 or len(given[g].dims) > 0):
+            first = g
+    return given[first].dims.copy() if first >= 0 else List[Int]()
+
+
+def _of_list(name: String, x: ShapeValue, axis: Int) raises -> ShapeValue:
+    """axes and chained, of a list of arrays; a list of one array is that array."""
+    var several = x.several.copy()
+    if x.kind == SHAPE_TUPLE:
+        several.append(x.dims.copy())
+    var dims = List[Int]()
+    for t in range(len(several)):  # small-loop(one list's arrays)
+        var rank = len(several[t])
+        if name == "chained":
+            for k in range(rank):  # small-loop(a shape's axes)
+                dims.append(several[t][k])
+            continue
+        var at = axis + rank if axis < 0 else axis
+        if at < 0 or at >= rank:
+            raise Error("an array of the list has the shape " + shape_text(several[t]) + ", and axis " + String(axis) + " of each is asked")
+        dims.append(several[t][at])
+    return _shape_of(dims^)
+
+
+def _points_of(x: ShapeValue, d: Int) raises -> List[Int]:
+    """points, as src/interpolate/admit.mojo `Asked.settle` has it."""
+    if x.kind == SHAPE_SEVERAL:
+        if len(x.several) != d:
+            raise Error("a list of " + String(len(x.several)) + " arrays is given for points of " + String(d) + " coordinates")
+        var given = List[ShapeValue]()
+        given.append(x.copy())
+        return _all_broadcast(given)
+    var rank = len(x.dims)
+    if d == 1 and (rank <= 1 or x.dims[rank - 1] != 1):
+        return x.dims.copy()
+    if rank == 0 or x.dims[rank - 1] != d:
+        raise Error("points of " + String(d) + " coordinates are given as an array of the shape " + shape_text(x.dims))
+    var dims = x.dims.copy()
+    _ = dims.pop()
+    return dims^
+
+
+def _per_axis(x: ShapeValue, times: ShapeValue, plus: ShapeValue) raises -> ShapeValue:
+    """each."""
+    var rank = len(x.dims)
+    if times.kind != SHAPE_NUMBER and times.kind != SHAPE_TUPLE or plus.kind != SHAPE_NUMBER and plus.kind != SHAPE_TUPLE:
+        return ShapeValue(SHAPE_UNKNOWN)
+    if (times.kind == SHAPE_TUPLE and len(times.dims) != rank) or (plus.kind == SHAPE_TUPLE and len(plus.dims) != rank):
+        raise Error("an array of the shape " + shape_text(x.dims) + " is met with another count of axes")
+    var dims = List[Int]()
+    for k in range(rank):  # small-loop(a shape's axes)
+        var factor = times.dims[k] if times.kind == SHAPE_TUPLE else times.number
+        dims.append(x.dims[k] * factor + (plus.dims[k] if plus.kind == SHAPE_TUPLE else plus.number))
+    return _shape_of(dims^)
+
+
 def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
     """The function `name` of the values; what it raises are the words of a refusal."""
     var count = len(given)
@@ -325,9 +409,20 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
             return given[g].copy()
     if name == "broadcast":
         return _shape_of(_all_broadcast(given))
+    if name == "items":
+        return _shape_of(_first_full(given))
     if count == 0:
         return ShapeValue(SHAPE_UNKNOWN)
     ref x = given[0]
+    if (name == "axes" and count == 2 and given[1].kind == SHAPE_NUMBER or name == "chained") and (x.kind == SHAPE_TUPLE or x.kind == SHAPE_SEVERAL):
+        return _of_list(name, x, given[1].number if count == 2 else 0)
+    if name == "points" and count == 2 and given[1].kind == SHAPE_NUMBER and (x.kind == SHAPE_TUPLE or x.kind == SHAPE_SEVERAL):
+        return _shape_of(_points_of(x, given[1].number))
+    if name == "entries" and (x.kind == SHAPE_TUPLE or x.kind == SHAPE_SEVERAL):
+        var rows = x.dims[0] if len(x.dims) > 1 else 1
+        return ShapeValue(SHAPE_NUMBER, len(x.several) if x.kind == SHAPE_SEVERAL else rows)
+    if name == "each" and count == 3 and x.kind == SHAPE_TUPLE:
+        return _per_axis(x, given[1], given[2])
     if name == "joined" and count == 2 and given[1].kind == SHAPE_NUMBER:
         if x.kind == SHAPE_TUPLE:
             return x.copy()  # (a list of one array)
@@ -347,6 +442,8 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         return ShapeValue(SHAPE_NUMBER, found)
     if x.kind == SHAPE_SEVERAL and name == "len":
         return ShapeValue(SHAPE_NUMBER, len(x.several))
+    if x.kind == SHAPE_WORD and name == "len":
+        return ShapeValue(SHAPE_NUMBER, x.word.byte_length())
     if x.kind != SHAPE_TUPLE:
         return ShapeValue(SHAPE_UNKNOWN)
     var rank = len(x.dims)
@@ -357,6 +454,11 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         for k in range(rank):  # small-loop(a shape's axes)
             many *= x.dims[k]
         return ShapeValue(SHAPE_NUMBER, many)
+    if name == "sum":
+        var total = 0
+        for k in range(rank):  # small-loop(a tuple's numbers)
+            total += x.dims[k]
+        return ShapeValue(SHAPE_NUMBER, total)
     var dims = List[Int]()
     if name == "squeezed":
         for k in range(rank):  # small-loop(a shape's axes)
@@ -386,6 +488,14 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         var named = _axes_named(given[1], rank)
         for k in range(rank):  # small-loop(a shape's axes)
             dims.append(given[2].number if named[k] else x.dims[k])
+        return _shape_of(dims^)
+    if count == 3 and name == "inserted" and given[1].kind == SHAPE_NUMBER and given[2].kind == SHAPE_TUPLE:
+        var at = given[1].number + rank + 1 if given[1].number < 0 else given[1].number
+        if at < 0 or at > rank:
+            raise Error("axis " + String(given[1].number) + " must be from 0 to " + String(rank))
+        dims = x.dims.copy()
+        for u in range(len(given[2].dims)):  # small-loop(a shape's axes)
+            dims.insert(at + u, given[2].dims[u])
         return _shape_of(dims^)
     if count == 3 and name == "placed" and given[1].kind == SHAPE_NUMBER and given[2].kind == SHAPE_TUPLE:
         var named = _axes_named(given[1], rank)

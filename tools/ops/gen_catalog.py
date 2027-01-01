@@ -186,7 +186,7 @@ SHAPE_WORDS = (
     # an EXPRESSION, a rule that is no word, or an argument's `must`: src/catalog/shape_expression.mojo reads it, `read_expression` holds it
     ("x[1:]", "expression", "A shape worked out as Python works it out, from the arguments' names: an array's stands for its shape, a tuple (None where "
      "it is left out), cut and joined as tuples are; call.axis is what the call gives axis, or its default; any other name is that axis's length "
-     "in the shapes. An argument's must is a truth: where it does not hold, the operation refuses the argument."),
+     "in the shapes, and unknown what the values or a program decide. An argument's must is a truth: where it does not hold, the operation refuses the argument."),
     ("len()", "function", "How many axes, or items."),
     ("count()", "function", "How many numbers an array of that shape holds."),
     ("min()", "function", "The least of the numbers, or of a tuple's."),
@@ -200,11 +200,22 @@ SHAPE_WORDS = (
     ("placed()", "function", "placed(x, axis, y): x with the axes y in the place of that axis."),
     ("squeezed()", "function", "x without its axes of 1."),
     ("joined()", "function", "joined(x, axis): the arrays of a list one behind another along axis; they agree on every other."),
+    ("sum()", "function", "The sum of a tuple's numbers."),
+    ("items()", "function", "Each shape holds one number or as many as the largest: the shape of the first that holds as many; one that is None is left out."),
+    ("each()", "function", "each(x, a, b): every axis of x times a, and b added; a and b are numbers, or tuples with one for each axis."),
+    ("axes()", "function", "axes(x, k): axis k of each array of a list, as a tuple."),
+    ("chained()", "function", "The shapes of a list's arrays, one behind the other."),
+    ("inserted()", "function", "inserted(x, k, y): x with the axes y put in before its axis k, -1 behind the last."),
+    ("entries()", "function", "How many arrays a list has; of one array its rows, and 1 of one without rows."),
+    ("points()", "function", "points(x, d): the shape of the points of d coordinates in x: what the d arrays of a list broadcast to, an array without its "
+     "last axis of d, or, with d 1, an array as it is unless that axis is 1 long."),
 )
 RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
 #: the functions of an expression, each with the counts of values it takes
 FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(2, 17),
-             "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,)}
+             "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,), "sum": (1,),
+             "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,),
+             "points": (2,)}
 #: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an array's form one of the first;
 #: "undecided": why no form can be stated, in words (an answer as long as the data makes it)
 CALL_TABLE = "src/core/schema/call_facts.tsv"

@@ -600,7 +600,7 @@ def test_an_expression_reads_what_its_call_has():
             if name not in ("->*",) and name.removeprefix("->") not in (answers if name.startswith("->") else arguments):
                 continue
             wrong += ["%s %s: %s has no argument %s" % (where, name, path, n) for n in sorted(called - arguments)]
-            wrong += ["%s %s: %s has no array and no symbol %s" % (where, name, path, n) for n in sorted(names - arguments - symbols)]
+            wrong += ["%s %s: %s has no array and no symbol %s" % (where, name, path, n) for n in sorted(names - arguments - symbols - {"unknown"})]
     assert wrong == []
     used = {word for _, _, text in expressions() for word in C.re.findall(r"\b(\w+)\(", text)}
     said = {word.removesuffix("()") for word, kind, _ in C.SHAPE_WORDS if kind == "function"}
