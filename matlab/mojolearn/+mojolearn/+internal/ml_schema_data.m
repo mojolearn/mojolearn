@@ -6924,10 +6924,10 @@ s.method_info{17} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {
 s.method_info{18} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'kernel_size', 'stride', 'padding'}}, 'param_types', {{'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list'}}, 'positional', {{'kernel_size', 'stride', 'padding'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{19} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'output_size'}}, 'param_types', {{'int|float|bool|str|None|tuple|list'}}, 'positional', {{'output_size'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{20} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias'}}, 'param_types', {{'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
+s.method_info{20} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode'}}, 'param_types', {{'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
-    'int|float|bool|str|None|tuple|list'}}, 'positional', {{'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list'}}, 'positional', {{'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{21} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'kernel_size', 'stride', 'padding', 'dilation', 'return_indices', 'ceil_mode'}}, 'param_types', {{'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list'}}, 'positional', {{'kernel_size', 'stride', 'padding', 'dilation', 'return_indices', 'ceil_mode'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
@@ -10495,11 +10495,15 @@ s.param_names = {'factors', 'regularization', 'alpha', 'iterations', 'use_cg', '
 s.param_types = {'int', 'float', 'float', 'int', 'bool', 'bool', 'int|None|estimator', 'str|None', 'int', 'str', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'user_factors', 'user_factors_', 'item_factors', 'item_factors_', 'training_loss_', 'fit_loop_'};
-s.method_names = {'fit', 'recommend', 'similar_items'};
-s.method_info = cell(1, 3);
+s.method_names = {'fit', 'recommend', 'similar_items', 'similar_users', 'recalculate_user', 'recalculate_item', 'explain'};
+s.method_info = cell(1, 7);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'show_progress'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'show_progress'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {{'ids', 'scores'}}, 'param_names', {{'userid', 'user_items', 'N', 'filter_already_liked_items', 'filter_items'}}, 'param_types', {{'int|array|positions', 'array|None', 'int', 'bool', 'array|list|tuple|None|positions'}}, 'positional', {{'userid', 'user_items', 'N', 'filter_already_liked_items', 'filter_items'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', 'result', 'outputs', {{'ids', 'scores'}}, 'param_names', {{'itemid', 'N', 'filter_items'}}, 'param_types', {{'int|array|positions', 'int', 'array|list|tuple|None|positions'}}, 'positional', {{'itemid', 'N'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {{'ids', 'scores'}}, 'param_names', {{'userid', 'N', 'filter_users'}}, 'param_types', {{'int|array|positions', 'int', 'array|list|tuple|None|positions'}}, 'positional', {{'userid', 'N', 'filter_users'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'userid', 'user_items'}}, 'param_types', {{'int|array|positions', 'array'}}, 'positional', {{'userid', 'user_items'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'itemid', 'item_users'}}, 'param_types', {{'int|array|positions', 'array'}}, 'positional', {{'itemid', 'item_users'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{7} = struct('call', 'result', 'outputs', {{'total_score', 'ids', 'contributions'}}, 'param_names', {{'userid', 'user_items', 'itemid', 'user_weights', 'N'}}, 'param_types', {{'int|positions', 'array', 'int|positions', 'None', 'int'}}, 'positional', {{'userid', 'user_items', 'itemid', 'user_weights', 'N'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_PoissonRegressor()
@@ -12378,7 +12382,7 @@ s.param_names = {'out_channels', 'kernel_size', 'stride', 'padding', 'dilation',
 s.param_types = {'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
     'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', ...
-    'int|float|bool|str|None|tuple|list', 'str', 'str|None', 'str|None'};
+    'int|float|bool|str|None|tuple|list', 'int|float|bool|str|None|tuple|list', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
 s.attributes = cell(1, 0);
 s.method_names = cell(1, 0);

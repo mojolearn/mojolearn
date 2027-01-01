@@ -48,7 +48,6 @@ sparse.linalg.multigrid_level	all	its answer is three CSR matrices in host memor
 streaming.cluster_many	all	the model's settings come home, once: the sizes its words are laid out by
 streaming.cluster_many_vjp	all	the model's settings come home, once: the sizes its words are laid out by
 streaming.micro_clusters	all	the model's settings come home, once: the sizes its words are laid out by
-streaming.micro_clusters_vjp	all	the model's settings and whether a radius of 0 has a gradient come home, each once (streaming/micro.mojo)
 streaming.macro_clusters	all	the model's settings, how many micro-clusters are grouped and the labels of the fit come home, each once (streaming/macro.mojo)
 streaming.test_then_learn_values_vjp	all	the model's settings, a check of the rows and one number a round of rows come home: its driver decides by them
 streaming.learn_many	all	the model's settings, a check of the labels and one number a round of rows come home: its driver decides by them
