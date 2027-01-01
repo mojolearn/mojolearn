@@ -59,6 +59,7 @@ from sequence.ops import FP, Args, OP_MOE_OUT, OP_MOE_ROUTE
 from sequence.moe_act_words import moe_options
 from sequence.moe_act_launch import moe_launch_dgu, moe_launch_hidden
 from autograd.arg_words import fptr_word
+from autograd.program_output_copy import program_outputs_copy
 from autograd.kernels.moe import (
     MOEB_GROUP_BLOCK,
     OP_MOEB_DDOWN,
@@ -133,7 +134,7 @@ struct MoeRules(BackwardRules):
     def _out[E: Exec](self, mut ex: E, dy: FP, inputs: List[FP], gradients: List[FP]) raises:
         # inputs [h, down, w]; gradients [dh, ddown, dw]
         var P = self.T * self.k
-        var q = ex.alloc(P * self.F)
+        var q = ex.alloc_unfilled(P * self.F)  # (each scratch here is written whole by the launch that makes it)
         var a = Args()
         a.p0 = dy
         a.p1 = inputs[1]
@@ -167,7 +168,7 @@ struct MoeRules(BackwardRules):
     def _hidden[E: Exec](self, mut ex: E, dh: FP, inputs: List[FP], gradients: List[FP]) raises:
         # inputs [x, gate_up]; gradients [dx, dgate_up]
         var P = self.T * self.k
-        var dgu = ex.alloc(P * 2 * self.F)
+        var dgu = ex.alloc_unfilled(P * 2 * self.F)
         var a = Args()
         a.p0 = inputs[0]
         a.p1 = inputs[1]
@@ -201,7 +202,7 @@ struct MoeRules(BackwardRules):
 
     def _route[E: Exec](self, mut ex: E, w: FP, dw: FP, inputs: List[FP], gradients: List[FP]) raises:
         # inputs [x, router]; gradients [dx, drouter]; output w
-        var dl = ex.alloc(self.T * self.En)
+        var dl = ex.alloc_unfilled(self.T * self.En)
         var a = Args()
         a.p0 = self.logits
         a.p1 = self.sel
@@ -303,7 +304,7 @@ def moe_tape_train_step[E: Exec](
     var order = ex.alloc(P)
     var poff = ex.alloc(En + 1)
     moe_group_pairs(ex, Sel, order, poff, P, En)
-    var H = ex.alloc(P * F)
+    var H = ex.alloc_unfilled(P * F)
     var b = Args()
     b.p0 = X
     b.p1 = Gu
@@ -395,11 +396,11 @@ def moe_backward_io[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], residen
         Gu = fptr_word(resident[1], "gate_up_proj")
         Dn = fptr_word(resident[2], "down_proj")
     else:
-        Wg = ex.alloc(En * D)
+        Wg = ex.alloc_unfilled(En * D)
         ex.upload(Wg, fptr_word(addrs[1], "router"), En * D)
-        Gu = ex.alloc(En * 2 * F * D)
+        Gu = ex.alloc_unfilled(En * 2 * F * D)
         ex.upload(Gu, fptr_word(addrs[2], "gate_up_proj"), En * 2 * F * D)
-        Dn = ex.alloc(En * D * F)
+        Dn = ex.alloc_unfilled(En * D * F)
         ex.upload(Dn, fptr_word(addrs[3], "down_proj"), En * D * F)
     var X: FP
     var DY: FP
@@ -409,9 +410,9 @@ def moe_backward_io[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], residen
         DY = fptr_word(io[1], "dy")
         DX = fptr_word(io[2], "dx")
     else:
-        X = ex.alloc(T * D)
+        X = ex.alloc_unfilled(T * D)
         ex.upload(X, fptr_word(addrs[0], "x"), T * D)
-        DY = ex.alloc(T * D)
+        DY = ex.alloc_unfilled(T * D)
         ex.upload(DY, fptr_word(addrs[4], "dy"), T * D)
         DX = ex.alloc(T * D)
     var DWg = ex.alloc(En * D)
@@ -422,13 +423,16 @@ def moe_backward_io[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], residen
     var Sel = ex.alloc(T * k)
     var W = ex.alloc(T * k)
     moe_tape_train_step(ex, X, Wg, Gu, Dn, DY, DX, DWg, DGu, DDn, Y, L, Sel, W, T, D, F, En, k, renorm)
+    var dsts: List[FP] = [
+        fptr_word(addrs[6], "drouter"), fptr_word(addrs[7], "dgate_up"), fptr_word(addrs[8], "ddown"),
+        fptr_word(addrs[9], "y"), fptr_word(addrs[10], "logits"), fptr_word(addrs[11], "selected"),
+        fptr_word(addrs[12], "weights"),
+    ]
+    var srcs: List[FP] = [DWg, DGu, DDn, Y, L, Sel, W]
+    var counts: List[Int] = [En * D, En * 2 * F * D, En * D * F, T * D, T * En, T * k, T * k]
     if len(io) != 3:
-        ex.download(fptr_word(addrs[5], "dx"), DX, T * D)
-    ex.download(fptr_word(addrs[6], "drouter"), DWg, En * D)
-    ex.download(fptr_word(addrs[7], "dgate_up"), DGu, En * 2 * F * D)
-    ex.download(fptr_word(addrs[8], "ddown"), DDn, En * D * F)
-    ex.download(fptr_word(addrs[9], "y"), Y, T * D)
-    ex.download(fptr_word(addrs[10], "logits"), L, T * En)
-    ex.download(fptr_word(addrs[11], "selected"), Sel, T * k)
-    ex.download(fptr_word(addrs[12], "weights"), W, T * k)
+        dsts.append(fptr_word(addrs[5], "dx"))
+        srcs.append(DX)
+        counts.append(T * D)
+    program_outputs_copy[E, E.IS_DEVICE](ex, dsts, srcs, counts)  # every answer, one wait
     return T * D

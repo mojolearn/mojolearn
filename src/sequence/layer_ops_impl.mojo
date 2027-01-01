@@ -106,11 +106,11 @@ def moe_forward_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
     var k = ival(ip, 4)
     if T < 1 or D < 1 or F < 1 or En < 1 or k < 1 or k > En:
         raise Error("moe_forward: T, D, F, E >= 1 and 1 <= k <= E")
-    var Wg = ex.alloc(En * D)
+    var Wg = ex.alloc_unfilled(En * D)
     ex.upload(Wg, fptr(addrs[1], "router"), En * D)
-    var Gu = ex.alloc(En * 2 * F * D)
+    var Gu = ex.alloc_unfilled(En * 2 * F * D)
     ex.upload(Gu, fptr(addrs[2], "gate_up_proj"), En * 2 * F * D)
-    var Dn = ex.alloc(En * D * F)
+    var Dn = ex.alloc_unfilled(En * D * F)
     ex.upload(Dn, fptr(addrs[3], "down_proj"), En * D * F)
     return moe_forward_run_impl(ex, addrs, T, D, F, En, k, ival(ip, 5), Wg, Gu, Dn)
 
@@ -176,7 +176,7 @@ def moe_forward_run_impl[E: Exec](
     (`moe_forward_impl`), or a device copy kept between calls (the GPU
     binding's `moe_forward` with a weight handle, lane gap-neural-overhead2).
     The same launches on the same words either way."""
-    var X = ex.alloc(T * D)
+    var X = ex.alloc_unfilled(T * D)
     ex.upload(X, fptr(addrs[0], "x"), T * D)
     var Y = ex.alloc(T * D)
     var L = ex.alloc(T * En)

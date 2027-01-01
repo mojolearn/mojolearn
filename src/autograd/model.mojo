@@ -2646,7 +2646,7 @@ def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, tar
         oh.i1 = 3
         ex.launch[OP_ONE_HOT](oh, N)
         return
-    var dC = ex.alloc(N)
+    var dC = ex.alloc_unfilled(N)
     ex.upload(dC, FP(unsafe_from_address=Y.addr), N)
     oh.p0 = dC
     oh.p1 = dY
