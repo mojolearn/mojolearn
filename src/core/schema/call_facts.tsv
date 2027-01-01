@@ -2992,13 +2992,14 @@ stats.mstats.kendalltau_seasonal	->global_pvalue_dep	shape	[]	x_prep/stats_maske
 stats.mstats.kendalltau_seasonal	->chi2_total	shape	[]	x_prep/stats_masked_entry.mojo	for _ in range(6):  # small-loop(the six numbers over every season)
 stats.mstats.kendalltau_seasonal	->chi2_trend	shape	[]	x_prep/stats_masked_entry.mojo	for _ in range(6):  # small-loop(the six numbers over every season)
 # ---- metrics, distances and kernels (src/spatial/distance_fn_entry.mojo): m rows of X, n of Y, of one count of columns
-metrics.pairwise_*	Y	undecided	two axes, as many columns as X; under metric='precomputed' as many rows as X has columns	spatial/distance_fn_entry.mojo	ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (
+metrics.pairwise_*	Y	shape	[n,columns]	spatial/distance_fn_entry.mojo	ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (
+metrics.pairwise_*	Y	must	X[1] == (Y[0] if call.metric == 'precomputed' else Y[1])	spatial/distance_fn_entry.mojo	ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (
 metrics.*	Y	shape	[n,d]	spatial/distance_fn_entry.mojo	ValueError: Incompatible dimension for X and Y matrices: X.shape[1] ==
-metrics.pairwise_distances	->D	undecided	a row for each of X and a column for each of Y, or of X again without Y	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
-metrics.euclidean_distances	->distances	undecided	a row for each of X and a column for each of Y, or of X again without Y	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+metrics.pairwise_distances	->D	rule	X + [] if call.metric == 'precomputed' else [X[0], X[0] if Y is None else Y[0]]	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+metrics.euclidean_distances	->distances	rule	[X[0], X[0] if Y is None else Y[0]]	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
 metrics.nan_euclidean_distances	->distances	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
-metrics.pairwise_distances_argmin*	->argmin	undecided	a number for each row of X, or under axis=0 for each of Y	spatial/distance_fn_entry.mojo	there.append(where.field(String("argmin"), MEMBER_I64, _shape_of(1, m, 0)))
-metrics.pairwise_distances_argmin_min	->distances	undecided	argmin's shape	spatial/distance_fn_entry.mojo	there.append(least.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
+metrics.pairwise_distances_argmin*	->argmin	rule	[Y[0] if call.axis == 0 else X[0]]	spatial/distance_fn_entry.mojo	there.append(where.field(String("argmin"), MEMBER_I64, _shape_of(1, m, 0)))
+metrics.pairwise_distances_argmin_min	->distances	rule	[Y[0] if call.axis == 0 else X[0]]	spatial/distance_fn_entry.mojo	there.append(least.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
 metrics.pairwise_distances_chunked	->D_chunk	undecided	a list of blocks: as many rows of X as working_memory holds, and a column for each row of Y, or of X again without Y	spatial/distance_fn_entry.mojo	_shape_of(2, min(block, pl.m - t * block), pl.n)))
 metrics.pairwise_kernels	->K	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
 metrics.pairwise.manhattan_distances	->distances	rule	pairs	spatial/distance_fn_entry.mojo	fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
@@ -3009,12 +3010,12 @@ metrics.pairwise.cosine_similarity	->similarities	rule	pairs	spatial/distance_fn
 metrics.pairwise.paired_*distances	X	shape	[n,d]	spatial/distance_fn_entry.mojo	X and Y should be of same shape. They were respectively (
 metrics.pairwise.paired_*distances	->distances	shape	[n]	spatial/distance_fn_entry.mojo	fields.append(answer.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
 # ---- metrics, scores (src/metrics): n samples
-metrics.regression_report	->mean_squared_error	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in("mean_squared_error", MEMBER_F64, Int(values.unsafe_ptr()), k)
-metrics.regression_report	->mean_absolute_error	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in("mean_absolute_error", MEMBER_F64, Int(values.unsafe_ptr()) + 8 * k, k)
-metrics.regression_report	->r2_score	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in("r2_score", MEMBER_F64, Int(values.unsafe_ptr()) + 16 * k, k)
-metrics.r2_score	->score	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
-metrics.mean_*error	->loss	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
-metrics.root_mean_*error	->loss	undecided	one number, or under multioutput='raw_values' one for each output	metrics/metrics_fn_regression.mojo	res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
+metrics.regression_report	->mean_squared_error	rule	[y_true[1] if len(y_true) > 1 else 1] if call.multioutput == 'raw_values' else []	metrics/metrics_fn_regression.mojo	res.copy_in("mean_squared_error", MEMBER_F64, Int(values.unsafe_ptr()), k)
+metrics.regression_report	->mean_absolute_error	rule	[y_true[1] if len(y_true) > 1 else 1] if call.multioutput == 'raw_values' else []	metrics/metrics_fn_regression.mojo	res.copy_in("mean_absolute_error", MEMBER_F64, Int(values.unsafe_ptr()) + 8 * k, k)
+metrics.regression_report	->r2_score	rule	[y_true[1] if len(y_true) > 1 else 1] if call.multioutput == 'raw_values' else []	metrics/metrics_fn_regression.mojo	res.copy_in("r2_score", MEMBER_F64, Int(values.unsafe_ptr()) + 16 * k, k)
+metrics.r2_score	->score	rule	[y_true[1] if len(y_true) > 1 else 1] if call.multioutput == 'raw_values' else []	metrics/metrics_fn_regression.mojo	res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
+metrics.mean_*error	->loss	rule	[y_true[1] if len(y_true) > 1 else 1] if call.multioutput == 'raw_values' else []	metrics/metrics_fn_regression.mojo	res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
+metrics.root_mean_*error	->loss	rule	[y_true[1] if len(y_true) > 1 else 1] if call.multioutput == 'raw_values' else []	metrics/metrics_fn_regression.mojo	res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
 metrics.roc_curve	->fpr	shape	[points]	metrics/metrics_fn_entry.mojo	outs[0] = res.vector("fpr", MEMBER_F64, n + 1)
 metrics.roc_curve	->tpr	shape	[points]	metrics/metrics_fn_entry.mojo	outs[1] = res.vector("tpr", MEMBER_F64, n + 1)
 metrics.roc_curve	->thresholds	shape	[points]	metrics/metrics_fn_entry.mojo	outs[2] = res.vector("thresholds", MEMBER_F64, n + 1)
@@ -3031,22 +3032,22 @@ metrics.precision_recall_curve	->recall	shape	[points]	metrics/metrics_fn_scores
 metrics.precision_recall_curve	->thresholds	shape	[cuts]	metrics/metrics_fn_scores.mojo	var thresholds = curves.place(n) if curves.there() else res.vector("thresholds", MEMBER_F32, n)
 metrics.accuracy_score	->score	shape	[]	metrics/metrics_fn_cls.mojo	res.f64("score", _accuracy_of_codes(a, q, pair))
 metrics.confusion_matrix	->matrix	shape	[labels,labels]	metrics/metrics_fn_cls.mojo	var ra = res.matrix("matrix", MEMBER_I64 if norm == 0 else MEMBER_F32, k, k)
-metrics.precision_score	->score	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	arrays[metric] = res.vector("score", MEMBER_F64, k)
-metrics.recall_score	->score	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	arrays[metric] = res.vector("score", MEMBER_F64, k)
-metrics.f1_score	->score	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	arrays[metric] = res.vector("score", MEMBER_F64, k)
-metrics.fbeta_score	->score	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	a2 = res.vector("score", MEMBER_F64, k)
-metrics.jaccard_score	->score	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	scores = res.vector("score", MEMBER_F64, k)
-metrics.roc_auc_score	->score	undecided	one number, or under average=None one for each class	metrics/metrics_fn_scores.mojo	res.copy_in("score", MEMBER_F64, arena.base() + 4 * slots.sc, k)
-metrics.average_precision_score	->score	undecided	one number, or under average=None one for each class	metrics/metrics_fn_scores.mojo	var per_class = res.vector("score", MEMBER_F64, k)
-metrics.precision_recall_fscore_support	->precision	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	a0 = res.vector("precision", MEMBER_F64, k)
-metrics.precision_recall_fscore_support	->recall	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	a1 = res.vector("recall", MEMBER_F64, k)
-metrics.precision_recall_fscore_support	->fbeta_score	undecided	one number, or under average=None one for each label	metrics/metrics_fn_cls.mojo	a2 = res.vector("fbeta_score", MEMBER_F64, k)
-metrics.precision_recall_fscore_support	->support	undecided	one number for each label under average=None, else none is given	metrics/metrics_fn_cls.mojo	a3 = res.vector("support", MEMBER_F64 if weighted else MEMBER_I64, k)
+metrics.precision_score	->score	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	arrays[metric] = res.vector("score", MEMBER_F64, k)
+metrics.recall_score	->score	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	arrays[metric] = res.vector("score", MEMBER_F64, k)
+metrics.f1_score	->score	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	arrays[metric] = res.vector("score", MEMBER_F64, k)
+metrics.fbeta_score	->score	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	a2 = res.vector("score", MEMBER_F64, k)
+metrics.jaccard_score	->score	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	scores = res.vector("score", MEMBER_F64, k)
+metrics.roc_auc_score	->score	rule	[] if call.average is not None or len(y_score) < 2 else y_score[1:] if y_score[1] > 1 else unknown	metrics/metrics_fn_scores.mojo	res.copy_in("score", MEMBER_F64, arena.base() + 4 * slots.sc, k)
+metrics.average_precision_score	->score	rule	[] if call.average is not None or len(y_score) < 2 else y_score[1:] if y_score[1] > 1 else unknown	metrics/metrics_fn_scores.mojo	var per_class = res.vector("score", MEMBER_F64, k)
+metrics.precision_recall_fscore_support	->precision	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	a0 = res.vector("precision", MEMBER_F64, k)
+metrics.precision_recall_fscore_support	->recall	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	a1 = res.vector("recall", MEMBER_F64, k)
+metrics.precision_recall_fscore_support	->fbeta_score	rule	[] if call.average is not None else unknown if labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	a2 = res.vector("fbeta_score", MEMBER_F64, k)
+metrics.precision_recall_fscore_support	->support	rule	unknown if call.average is not None or labels is None else labels[:1]	metrics/metrics_fn_cls.mojo	a3 = res.vector("support", MEMBER_F64 if weighted else MEMBER_I64, k)
 metrics.balanced_accuracy_score	->score	shape	[]	metrics/metrics_fn_cls.mojo	res.f64("score", head.f64(2))
 metrics.cohen_kappa_score	->score	shape	[]	metrics/metrics_fn_cls.mojo	res.f64("score", head.f64(2))
 metrics.class_likelihood_ratios	->positive_likelihood_ratio	shape	[]	metrics/metrics_fn_cls.mojo	res.f64("positive_likelihood_ratio", lr_pos)
 metrics.class_likelihood_ratios	->negative_likelihood_ratio	shape	[]	metrics/metrics_fn_cls.mojo	res.f64("negative_likelihood_ratio", lr_neg)
-metrics.classification_report	->report	undecided	one text, or under output_dict=True a mapping of each label to its numbers	metrics/metrics_fn_cls.mojo	res.text("report", text)
+metrics.classification_report	->report	rule	unknown if call.output_dict else []	metrics/metrics_fn_cls.mojo	res.text("report", text)
 metrics.multilabel_confusion_matrix	->matrix	shape	[tables,2,2]	metrics/metrics_fn_cls.mojo	var matrix = res.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)
 metrics.zero_one_loss	->loss	shape	[]	metrics/metrics_fn_cls.mojo	res.f64("loss", head.f64(6))
 metrics.top_k_accuracy_score	->score	shape	[]	metrics/metrics_fn_scores.mojo	res.f64("score", score[0])
@@ -3061,8 +3062,8 @@ metrics.confusion_matrix_at_thresholds	->tps	shape	[points]	metrics/metrics_fn_t
 metrics.confusion_matrix_at_thresholds	->thresholds	shape	[points]	metrics/metrics_fn_thresholds.mojo	var dst = res.vector(names[k], MEMBER_F64, m)
 metrics.metric_at_thresholds	->metric_values	shape	[points]	metrics/metrics_fn_thresholds.mojo	_copy_f64(arena, OUT, res.vector("metric_values", MEMBER_F64, m), m)
 metrics.metric_at_thresholds	->thresholds	shape	[points]	metrics/metrics_fn_thresholds.mojo	_copy_f64(arena, OUT + 2 * (n + 1), res.vector("thresholds", MEMBER_F64, m), m)
-metrics.consensus_score	a	undecided	a list of two tables of 0 and 1: a row for each bicluster, a column for each row, then for each column, of the data	metrics/metrics_fn_thresholds.mojo	 holds two 2-D indicator arrays (rows, columns), each
-metrics.consensus_score	b	undecided	a list of two tables of 0 and 1: a row for each bicluster, a column for each row, then for each column, of the data	metrics/metrics_fn_thresholds.mojo	 holds two 2-D indicator arrays (rows, columns), each
+metrics.consensus_score	a	must	len(a) == 2 and len(a[0]) == 2 and len(a[1]) == 2	metrics/metrics_fn_thresholds.mojo	 holds two 2-D indicator arrays (rows, columns), each
+metrics.consensus_score	b	must	len(b) == 2 and len(b[0]) == 2 and len(b[1]) == 2	metrics/metrics_fn_thresholds.mojo	 holds two 2-D indicator arrays (rows, columns), each
 metrics.consensus_score	->score	shape	[]	metrics/metrics_fn_thresholds.mojo	res.f64("score", Float64(0.0) / Float64(larger))
 # ---- linalg, structured matrices (src/decomposition/structured_fn_entry.mojo)
 linalg.solve*_banded	ab	shape	[...,bands,n]	decomposition/structured_fn_entry.mojo	 and b are not compatible.
@@ -3081,19 +3082,18 @@ linalg.qr_update	u	shape	[m] or [m,p]	decomposition/structured_fn_entry.mojo	us 
 linalg.qr_update	v	shape	[n] or [n,p]	decomposition/structured_fn_entry.mojo	vs = _lines[DEVICE](v, n, True, complex, name, String("v"), second)
 linalg.qr_update	->Q1	shape_of	Q	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
 linalg.qr_update	->R1	shape_of	R	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
-linalg.qr_insert	u	undecided	under which='row' rows as long as R's, under 'col' columns as long as Q's; one axis is one of them	decomposition/structured_fn_entry.mojo	us = _lines[DEVICE](_given[DEVICE](a, q, 2), n if rows else m, not rows, complex, name, String("u"), count)
-linalg.qr_insert	->Q1	undecided	Q's shape, and under which='row' longer on both axes by the rows put in	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
-linalg.qr_insert	->R1	undecided	R's shape, longer by the rows or the columns put in	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
-linalg.qr_delete	->Q1	undecided	Q's shape, and under which='row' shorter by the p rows taken out	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
-linalg.qr_delete	->R1	undecided	R's shape, shorter by the p rows or columns taken out	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
+linalg.qr_insert	u	must	u[-1] == R[1] if call.which == 'row' else u[0] == Q[0]	decomposition/structured_fn_entry.mojo	us = _lines[DEVICE](_given[DEVICE](a, q, 2), n if rows else m, not rows, complex, name, String("u"), count)
+linalg.qr_insert	->Q1	rule	[Q[0] + entries(u), Q[1] + (0 if Q[0] > Q[1] else entries(u))] if call.which == 'row' else [Q[0], Q[1] + ((1 if len(u) == 1 else u[1]) if Q[0] > Q[1] else 0)]	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
+linalg.qr_insert	->R1	rule	[R[0] + (0 if Q[0] > Q[1] else entries(u)), R[1]] if call.which == 'row' else [R[0] + ((1 if len(u) == 1 else u[1]) if Q[0] > Q[1] else 0), R[1] + (1 if len(u) == 1 else u[1])]	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
+linalg.qr_delete	->Q1	rule	[Q[0] - call.p, Q[1] - (0 if Q[0] > Q[1] else call.p)] if call.which == 'row' else [Q[0], Q[1] - (call.p if Q[0] > Q[1] else 0)]	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
+linalg.qr_delete	->R1	rule	[R[0] - (0 if Q[0] > Q[1] else call.p), R[1]] if call.which == 'row' else [R[0] - (call.p if Q[0] > Q[1] else 0), R[1] - call.p]	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
 linalg.cdf2rdf	w	shape	[...,n]	decomposition/structured_fn_entry.mojo	expected eigenvectors array to have exactly one dimension more than eigenvalues array
 linalg.cdf2rdf	v	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	expected the same number of eigenvalues as eigenvectors
 linalg.cdf2rdf	->wr	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	var shape = _shape(batch, square)
 linalg.cdf2rdf	->vr	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	var shape = _shape(batch, square)
 linalg.diagsvd	s	shape	[] or [...,k]	decomposition/structured_fn_entry.mojo	Length of s must be M or N.
 linalg.diagsvd	->S	shape	[...,=M,=N]	decomposition/structured_fn_entry.mojo	return _gathered[SG_DIAGONAL, DEVICE](c, r, rows, cols, 0, False, batch, items, False, String("S"))
-linalg.block_diag	arrs	undecided	a list of blocks (..., m, n); one axis is one row, a number one cell	decomposition/structured_fn_entry.mojo	while len(dims) < 2:
-linalg.block_diag	->D	undecided	the blocks' stack, and behind it the sum of their rows and the sum of their columns	decomposition/structured_fn_entry.mojo	var core: List[Int] = [rows, cols]
+linalg.block_diag	->D	rule	[sum(axes(arrs, -2)), sum(axes(arrs, -1))] if len(chained(arrs)) == 2 * len(arrs) else unknown	decomposition/structured_fn_entry.mojo	var core: List[Int] = [rows, cols]
 linalg.circulant	c	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	var c = _vector(_given[DEVICE](a, q, 0))
 linalg.circulant	->A	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	return _gathered[SG_CIRCULANT, DEVICE](c, r, na, na, 0, False, batch, _product(batch), False, String("A"))
 linalg.companion	a	shape	[...,n]	decomposition/structured_fn_entry.mojo	The length of `a` along the last axis must be at least 2.
@@ -3121,7 +3121,7 @@ linalg.leslie	s	shape	[] or [...,n - 1]	decomposition/structured_fn_entry.mojo	I
 linalg.leslie	->L	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	return _gathered[SG_LESLIE, DEVICE](c, s, na, na, 0, True, whole, items, True, String("L"))
 linalg.toeplitz	c	shape	[] or [...,m]	decomposition/structured_fn_entry.mojo	var c = _vector(_given[DEVICE](a, q, 0))
 linalg.toeplitz	r	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	r = _vector(r) if own_row else c.copy()
-linalg.toeplitz	->A	undecided	the stacks' broadcast, and behind it c's last axis and r's, or c's twice without r	decomposition/structured_fn_entry.mojo	return _gathered[SG_TOEPLITZ, DEVICE](c, r, na, r.dims[r.rank() - 1], 0, True, whole, items, False, String("A"),
+linalg.toeplitz	->A	rule	broadcast(c[:-1], r[:-1]) + [(c or [1])[-1], ((c if r is None else r) or [1])[-1]]	decomposition/structured_fn_entry.mojo	return _gathered[SG_TOEPLITZ, DEVICE](c, r, na, r.dims[r.rank() - 1], 0, True, whole, items, False, String("A"),
 linalg.tri	N	minimum	0	decomposition/structured_fn_entry.mojo	if q[unsafe_offset=SF_P] < 0 or cols < 0:
 linalg.tri	->tri	shape	[=N,columns]	decomposition/structured_fn_entry.mojo	var shape: List[Int] = [n, cols]
 linalg.bandwidth	a	shape	[m,n]	decomposition/structured_fn_entry.mojo	: the input must be a 2-D array, got shape
@@ -3193,12 +3193,12 @@ linalg.interpolative.id_to_svd	->V	shape	[k + rest,k]	interpolative/interpolativ
 # ---- linalg, the other decompositions (src/decomposition/eig_general_fn_entry.mojo, tridiag_fn_entry.mojo, src/x_decomp/fn_entry.mojo)
 linalg.eig	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	Expected a square matrix or a batch of square matrices. Got a.shape =
 linalg.eig	b	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	a and b must have the same shape
-linalg.eig	->w	undecided	(..., n), or under homogeneous_eigvals=True (..., 2, n)	decomposition/eig_general_fn_entry.mojo	if run.homogeneous:
+linalg.eig	->w	rule	a[:-2] + [2, a[-1]] if call.homogeneous_eigvals else a[:-1]	decomposition/eig_general_fn_entry.mojo	if run.homogeneous:
 linalg.eig	->vl	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(1, square)
 linalg.eig	->vr	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(2, square)
 linalg.eigvals	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	Expected a square matrix or a batch of square matrices. Got a.shape =
 linalg.eigvals	b	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	a and b must have the same shape
-linalg.eigvals	->w	undecided	(..., n), or under homogeneous_eigvals=True (..., 2, n)	decomposition/eig_general_fn_entry.mojo	if run.homogeneous:
+linalg.eigvals	->w	rule	a[:-2] + [2, a[-1]] if call.homogeneous_eigvals else a[:-1]	decomposition/eig_general_fn_entry.mojo	if run.homogeneous:
 linalg.schur	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	ValueError: expected square matrix
 linalg.schur	->T	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(0, square)
 linalg.schur	->Z	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(1, square)
@@ -3213,8 +3213,8 @@ linalg.eigh_tridiagonal	->v	shape	[...,n,chosen]	decomposition/tridiag_fn_entry.
 linalg.lu_factor	->singular	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("singular"), MEMBER_I64, batch, singular_words^))
 linalg.lu_factor	->pair	shape	[]	x_decomp/fn_entry.mojo	fields.append(_int_field(String("pair"), pair))
 linalg.lu_factor	->a	shape	[...,n,n]	x_decomp/fn_entry.mojo	fields.append(_shaped(String("a"), MEMBER_F32, shape, a_words^))
-linalg.lstsq	->residuals	undecided	the stack's axes, and behind them a number for each column of b, none there where b has one axis; (..., 0) where a has not full rank or not more rows than columns	x_decomp/fn_entry.mojo	var empty_core: List[Int] = [0]
-linalg.lstsq	->rank	undecided	the axes of the stack that a and b make: one number for one matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("rank"), MEMBER_I64, out_batch, rank_words^))
+linalg.lstsq	->residuals	rule	unknown if count(a) == 0 else broadcast(a[:-2], b[:-2]) + ([0] if a[-2] <= a[-1] or call.lapack_driver == 'gelsy' else b[-1:] if len(b) > 1 else [])	x_decomp/fn_entry.mojo	var empty_core: List[Int] = [0]
+linalg.lstsq	->rank	rule	broadcast(a[:-2], b[:-2])	x_decomp/fn_entry.mojo	fields.append(_shaped(String("rank"), MEMBER_I64, out_batch, rank_words^))
 linalg.lstsq	->s	shape	[...,values]	x_decomp/fn_entry.mojo	var s_core: List[Int] = [k]
 linalg.inv	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	ValueError: Expected square matrix, got a1.shape=
 linalg.inv	->ainv	shape	[...,n,n]	x_decomp/fn_entry.mojo	fields.append(_shaped(String("ainv"), MEMBER_F32, shape, out^))
@@ -3225,7 +3225,7 @@ linalg.slogdet	->sign	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_sha
 linalg.slogdet	->logabsdet	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
 linalg.cond	->cond	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("cond"), MEMBER_F32, _batch_shape(shape), out^))
 linalg.lu	a	shape	[...,m,n]	x_decomp/fn_entry.mojo	The input array must be at least two-dimensional.
-linalg.lu	->p	undecided	(..., m, m), or under p_indices=True (..., m)	x_decomp/fn_entry.mojo	var p_core = List[Int](length=1 if indices else 2, fill=m)
+linalg.lu	->p	rule	a[:-1] if call.p_indices else a[:-1] + [a[-2]]	x_decomp/fn_entry.mojo	var p_core = List[Int](length=1 if indices else 2, fill=m)
 linalg.lu	->l	shape	[...,m,k]	x_decomp/fn_entry.mojo	var l_core: List[Int] = [m, steps]
 linalg.lu	->u	shape	[...,k,n]	x_decomp/fn_entry.mojo	var u_core: List[Int] = [steps, n]
 linalg.cho_factor	->lower	shape	[]	gemm/linalg_fn_entry.mojo	linalg_fn_int(a, String("lower"), 1 if lower else 0)
@@ -4319,8 +4319,8 @@ inspection.partial_dependence	->individual	undecided	the outputs, the rows of X,
 base.clone	->estimator	shape	[1]	model_selection/msel_cv_entry.mojo	fields.append(_i64_field(String("estimator"), [Int64(made)]))
 base.clone	->estimator_family	shape	[1]	model_selection/msel_cv_entry.mojo	fields.append(_i64_field(String("estimator_family"), [Int64(family)]))
 # ---- linalg, the functions of src/gemm/linalg_fn_entry.mojo: a stack's axes stand before the matrix's own, and broadcast
-linalg.matmul	a	undecided	(..., m, k), (..., k, m) under transpose_a, or (k,)	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul: contracted extents disagree, a gives "
-linalg.matmul	b	undecided	(..., k, n), (..., n, k) under transpose_b, or (k,)	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul: contracted extents disagree, a gives "
+linalg.matmul	a	must	a[-2 if call.transpose_a else -1] == (b[-1] if call.transpose_b or len(b) == 1 else b[-2])	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul: contracted extents disagree, a gives "
+linalg.matmul	b	must	a[-2 if call.transpose_a else -1] == (b[-1] if call.transpose_b or len(b) == 1 else b[-2])	gemm/linalg_fn_entry.mojo	"mojolearn.linalg.matmul: contracted extents disagree, a gives "
 linalg.to_bf16	x	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(String("x"), shape, -1)
 linalg.from_bf16	bits	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name, shape, -1)
 linalg.quantize_int8	x	shape	[m,n]	gemm/linalg_fn_entry.mojo	_operand(String("x"), q[unsafe_offset=LINALG_FN_DTYPE0], shape)
@@ -4348,8 +4348,8 @@ linalg.profile	->certified_shapes	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_
 linalg.profile	->identity_required	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_fn_int(a: _IntP, var name: String, value: Int) raises:
 linalg.profile	->has_bf16	shape	[]	gemm/linalg_fn_entry.mojo	def linalg_fn_int(a: _IntP, var name: String, value: Int) raises:
 linalg.qr	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least a 2-D array"
-linalg.qr	->Q	undecided	(..., m, m) under mode 'full', (..., m, min(m, n)) under 'economic', a pair under 'raw'	gemm/linalg_fn_entry.mojo	_kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
-linalg.qr	->R	undecided	(..., m, n) under mode 'full' and 'r', (..., min(m, n), n) under 'economic' and 'raw'	gemm/linalg_fn_entry.mojo	_kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+linalg.qr	->Q	rule	a[:-1] + [min(a[-2:])] if call.mode == 'economic' else unknown if call.mode == 'raw' else a[:-1] + [a[-2]]	gemm/linalg_fn_entry.mojo	_kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
+linalg.qr	->R	rule	a[:-2] + [min(a[-2:]) if call.mode == 'economic' or call.mode == 'raw' else a[-2], a[-1]]	gemm/linalg_fn_entry.mojo	_kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
 linalg.qr	->P	shape	[...,n]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
 linalg.eigh	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected square \"a\" matrix"
 linalg.eigvalsh	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected square \"a\" matrix"
@@ -4358,9 +4358,9 @@ linalg.eigh	->w	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, 
 linalg.eigh	->v	shape	[...,n,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("v"), MEMBER_F32, vshape, vout^)
 linalg.svd*	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
 linalg.svdvals	->values	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("values"), MEMBER_F32, s_shape, _f32_words(0))
-linalg.svd	->U	undecided	(..., m, m), or (..., m, min(m, n)) under full_matrices=False	gemm/linalg_fn_entry.mojo	var u_at = _lent_field(a, String("U"), batch, rows, u_cols) if vectors else 0
+linalg.svd	->U	rule	a[:-1] + [a[-2] if call.full_matrices else min(a[-2:])]	gemm/linalg_fn_entry.mojo	var u_at = _lent_field(a, String("U"), batch, rows, u_cols) if vectors else 0
 linalg.svd	->S	shape	[...,values]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("S"), MEMBER_F32, s_shape, _f32_words(0))
-linalg.svd	->Vh	undecided	(..., n, n), or (..., min(m, n), n) under full_matrices=False	gemm/linalg_fn_entry.mojo	var v_at = _lent_field(a, String("Vh"), batch, v_rows, cols) if vectors else 0
+linalg.svd	->Vh	rule	a[:-2] + [a[-1] if call.full_matrices else min(a[-2:]), a[-1]]	gemm/linalg_fn_entry.mojo	var v_at = _lent_field(a, String("Vh"), batch, v_rows, cols) if vectors else 0
 linalg.expm	A	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"LinAlgError: Last 2 dimensions of the array must be square"
 linalg.expm	->expm	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	_f32_field(a, String("expm"), dst, shape)
 linalg.solve_triangular	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected square matrix"
@@ -4375,16 +4375,16 @@ linalg.cho_factor	a	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expec
 linalg.cho_factor	->c	shape_of	a	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("c"), MEMBER_F32, out_shape, c^)
 linalg.pinv	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
 linalg.pinv	->B	shape	[...,n,m]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("B"), MEMBER_F32, out_shape, out^)
-linalg.pinv	->rank	undecided	the axes of a before its last two: one number for a matrix	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("rank"), MEMBER_I64, batch, ranks^)
-linalg.norm	a	undecided	any shape; under ord without axis, one axis or two	gemm/linalg_fn_entry.mojo	"ValueError: Improper number of dimensions to norm."
-linalg.norm	->norm	undecided	one number, or what is left of a's shape without axis (with it, of length 1, under keepdims)	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("norm"), MEMBER_F32, out_shape, out^)
+linalg.pinv	->rank	rule	a[:-2]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("rank"), MEMBER_I64, batch, ranks^)
+linalg.norm	a	must	call.ord is None or call.axis is not None or len(a) == 1 or len(a) == 2	gemm/linalg_fn_entry.mojo	"ValueError: Improper number of dimensions to norm."
+linalg.norm	->norm	rule	without(a, call.axis, call.keepdims)	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("norm"), MEMBER_F32, out_shape, out^)
 linalg.polar	a	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: `a` must be a 2-D array."
 linalg.polar	->u	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("u"), MEMBER_F32, u_shape, u_out^)
-linalg.polar	->p	undecided	(..., n, n) under side 'right', (..., m, m) under 'left'	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("p"), MEMBER_F32, p_shape, p_out^)
+linalg.polar	->p	rule	a[:-2] + [a[-1] if call.side == 'right' else a[-2]] * 2	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("p"), MEMBER_F32, p_shape, p_out^)
 linalg.orthogonal_procrustes	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: expected ndim to be 2, but observed "
 linalg.orthogonal_procrustes	B	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: the shapes of A and B differ ("
 linalg.orthogonal_procrustes	->R	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("R"), MEMBER_F32, r_shape, r_out^)
-linalg.orthogonal_procrustes	->scale	undecided	the axes of A and B before their last two: one number for two matrices	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("scale"), MEMBER_F32, out_batch, scales^)
+linalg.orthogonal_procrustes	->scale	rule	A[:-2]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("scale"), MEMBER_F32, out_batch, scales^)
 linalg.null_space	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
 linalg.null_space	->Q	shape	[...,n,null]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("Q"), MEMBER_F32, out_shape, data^)
 linalg.orth	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
@@ -5091,7 +5091,7 @@ special.roots_*	->x	shape	[=n]	core/special_elem_entry.mojo	call.shape.append(ca
 special.roots_*	->w	shape	[=n]	core/special_elem_entry.mojo	call.shape.append(call.count)
 special.logsumexp	a	undecided	any shape that broadcasts with b	core/lse_fn_entry.mojo	"ValueError: Array shapes are incompatible for broadcasting."
 special.logsumexp	b	undecided	any shape that broadcasts with a	core/lse_fn_entry.mojo	"ValueError: Array shapes are incompatible for broadcasting."
-special.logsumexp	->res	undecided	one number, or what is left of a's shape without axis (with it, of length 1, under keepdims)	core/lse_fn_entry.mojo	run.y = fields.alloc(0, out_shape)
+special.logsumexp	->res	rule	without(a, call.axis, call.keepdims)	core/lse_fn_entry.mojo	run.y = fields.alloc(0, out_shape)
 special.logsumexp	->sgn	undecided	res' shape	core/lse_fn_entry.mojo	run.sg = fields.alloc(1, out_shape)
 special.softmax	->s	shape_of	x	core/lse_fn_entry.mojo	run.y = fields.alloc(0, shape_x)
 special.log_softmax	->s	shape_of	x	core/lse_fn_entry.mojo	run.y = fields.alloc(0, shape_x)
@@ -5771,8 +5771,8 @@ linalg.rsf2csf	T	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Input 'T' mu
 linalg.rsf2csf	Z	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	Input array shapes must match: Z:
 linalg.rsf2csf	->T	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("T"), batch, n, n, ts)
 linalg.rsf2csf	->Z	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("Z"), batch, n, n, zs)
-linalg.qr_multiply	c	undecided	under mode='right' its last axis, under 'left' its rows, have the length of Q's	decomposition/matrix_fn_entry.mojo	Array shapes are not compatible for c @ Q operation: (
-linalg.qr_multiply	->CQ	undecided	c's shape with the axis that met Q as long as Q's other one	decomposition/matrix_fn_entry.mojo	mx_field(a, String("CQ"), batch, rows, cols, products)
+linalg.qr_multiply	c	must	len(c) == 0 or ((c[0] if len(c) == 1 else c[-2]) == (a[-2] if call.overwrite_c else min(a[-2:])) if call.mode == 'left' else c[-1] == a[-2])	decomposition/matrix_fn_entry.mojo	Array shapes are not compatible for c @ Q operation: (
+linalg.qr_multiply	->CQ	rule	broadcast(a[:-2], c[:-2]) + ([a[-2] if call.mode == 'left' else min(a[-2:])] if len(c) < 2 else [a[-2], c[-1]] if call.mode == 'left' else [c[-2], min(a[-2:])])	decomposition/matrix_fn_entry.mojo	mx_field(a, String("CQ"), batch, rows, cols, products)
 linalg.qr_multiply	->R	shape	[...,k,n]	decomposition/matrix_fn_entry.mojo	mx_field(a, String("R"), batch, k, n, rs)
 linalg.qr_multiply	->P	shape	[...,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("P"), MEMBER_I32, _joined(batch, [n]), pivots^)
 linalg.rq	a	shape	[...,m,n]	decomposition/matrix_fn_entry.mojo	ValueError: expected matrix
@@ -5784,14 +5784,14 @@ linalg.pinvh	->rank	rule	each_matrix	decomposition/matrix_fn_entry.mojo	linalg_f
 linalg.subspace_angles	A	shape	[...,m,p]	decomposition/matrix_fn_entry.mojo	A and B must have the same number of rows, got
 linalg.subspace_angles	B	shape	[...,m,q]	decomposition/matrix_fn_entry.mojo	A and B must have the same number of rows, got
 linalg.subspace_angles	->theta	shape	[...,angles]	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("theta"), _joined(batch, [width]), words)
-linalg.cossin	X	undecided	(..., m, m), or the block above left of the four	decomposition/matrix_fn_entry.mojo	Cosine Sine decomposition only supports square matrices, got
-linalg.cossin	X12	undecided	the block right of X: its rows	decomposition/matrix_fn_entry.mojo	Invalid x12 dimensions: desired
-linalg.cossin	X21	undecided	the block below X: its columns	decomposition/matrix_fn_entry.mojo	Invalid x21 dimensions: desired
-linalg.cossin	X22	undecided	the block that makes the four a square matrix	decomposition/matrix_fn_entry.mojo	The subblocks have compatible sizes but don't form a square array (instead they form a
-linalg.cossin	->u	undecided	(..., m, m), or under separate=True a list of its two blocks; empty without compute_u	decomposition/matrix_fn_entry.mojo	mx_field(a, String("u.1"), batch, m - p, m - p, answers[1])
-linalg.cossin	->cs	undecided	(..., m, m), or under separate=True the angles	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("cs"), _joined(batch, [r]), theta)
-linalg.cossin	->vh	undecided	(..., m, m), or under separate=True a list of its two blocks; empty without compute_vh	decomposition/matrix_fn_entry.mojo	mx_field(a, String("vh.1"), batch, m - w, m - w, answers[3])
-linalg.ldl	A	undecided	(..., n, n), a smaller one read as a matrix of one row	decomposition/matrix_fn_entry.mojo	The input array \"a\" should be square.
+linalg.cossin	X	must	X12 is not None or len(X) >= 2 and X[-1] == X[-2]	decomposition/matrix_fn_entry.mojo	Cosine Sine decomposition only supports square matrices, got
+linalg.cossin	X12	must	min(len(X), len(X12), len(X22)) < 2 or X12[-2:] == [X[-2], X22[-1]]	decomposition/matrix_fn_entry.mojo	Invalid x12 dimensions: desired
+linalg.cossin	X21	must	min(len(X), len(X21), len(X22)) < 2 or X21[-2:] == [X22[-2], X[-1]]	decomposition/matrix_fn_entry.mojo	Invalid x21 dimensions: desired
+linalg.cossin	X22	must	min(len(X), len(X22)) < 2 or X[-2] + X22[-2] == X[-1] + X22[-1]	decomposition/matrix_fn_entry.mojo	The subblocks have compatible sizes but don't form a square array (instead they form a
+linalg.cossin	->u	rule	unknown if call.separate else broadcast(X[:-2], X12[:-2], X21[:-2], X22[:-2]) + [(X[-1] + (0 if X22 is None else X22[-1])) if call.compute_u else 0] * 2	decomposition/matrix_fn_entry.mojo	mx_field(a, String("u.1"), batch, m - p, m - p, answers[1])
+linalg.cossin	->cs	rule	broadcast(X[:-2], X12[:-2], X21[:-2], X22[:-2]) + ([X[-1] + (0 if X22 is None else X22[-1])] * 2 if not call.separate else [min(call.p or 1, X[-1] - (call.p or 1), call.q or 1, X[-1] - (call.q or 1))] if X22 is None else [min(X[-2], X[-1], X22[-2], X22[-1])] if min(len(X), len(X22)) >= 2 else unknown)	decomposition/matrix_fn_entry.mojo	_f32_field(a, String("cs"), _joined(batch, [r]), theta)
+linalg.cossin	->vh	rule	unknown if call.separate else broadcast(X[:-2], X12[:-2], X21[:-2], X22[:-2]) + [(X[-1] + (0 if X22 is None else X22[-1])) if call.compute_vh else 0] * 2	decomposition/matrix_fn_entry.mojo	mx_field(a, String("vh.1"), batch, m - w, m - w, answers[3])
+linalg.ldl	A	must	(1 if len(A) < 2 else A[-2]) == (A or [1])[-1]	decomposition/matrix_fn_entry.mojo	The input array \"a\" should be square.
 linalg.ldl	->lu	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
 linalg.ldl	->d	shape	[...,n,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("d"), FN_F32, square, d^)
 linalg.ldl	->perm	shape	[...,n]	decomposition/matrix_fn_entry.mojo	linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
@@ -5806,10 +5806,10 @@ linalg.eigvals_banded	->w	shape	[...,chosen]	decomposition/matrix_fn_entry.mojo	
 linalg.matmul_toeplitz	c	shape	[] or [...,rows]	decomposition/matrix_fn_entry.mojo	var rows = sc[len(sc) - 1]
 linalg.matmul_toeplitz	r	shape	[] or [...,inner]	decomposition/matrix_fn_entry.mojo	var inner = sr[len(sr) - 1]
 linalg.matmul_toeplitz	x	shape	[] or [inner] or [...,inner,k]	decomposition/matrix_fn_entry.mojo	if x_rows != inner:
-linalg.matmul_toeplitz	->y	undecided	the stack's axes, the rows of c, and x's columns where x has them	decomposition/matrix_fn_entry.mojo	_joined(batch, core)
-linalg.solve_circulant	c	undecided	any shape whose axis caxis is as long as b's axis baxis	decomposition/matrix_fn_entry.mojo	 are incompatible
-linalg.solve_circulant	b	undecided	any shape whose axis baxis is as long as c's axis caxis	decomposition/matrix_fn_entry.mojo	 are incompatible
-linalg.solve_circulant	->x	undecided	the other axes of c and of b broadcast, and the solution's axis at outaxis	decomposition/matrix_fn_entry.mojo	destination: axis
+linalg.matmul_toeplitz	->y	rule	broadcast(c[:-1], r[:-1], x[:-2]) + [(c or [1])[-1]] + (x[-1:] if len(x) > 1 else [])	decomposition/matrix_fn_entry.mojo	_joined(batch, core)
+linalg.solve_circulant	c	must	(c or [1])[call.caxis] == (b or [1])[call.baxis]	decomposition/matrix_fn_entry.mojo	 are incompatible
+linalg.solve_circulant	b	must	(c or [1])[call.caxis] == (b or [1])[call.baxis]	decomposition/matrix_fn_entry.mojo	 are incompatible
+linalg.solve_circulant	->x	rule	(b or [1]) if count(c) * count(b) == 0 else inserted(broadcast(without(c or [1], call.caxis), without(b or [1], call.baxis)), call.outaxis, [(c or [1])[call.caxis]])	decomposition/matrix_fn_entry.mojo	destination: axis
 # ---- odr: n observations of m variables (a row each) and q responses, p parameters
 odr.*	x	shape	[n] or [m,n]	odr/admit.mojo	: x must be (n,), or (m, n) with a row for each of its m variables, got shape
 odr.*	y	shape	[] or [n] or [q,n]	odr/admit.mojo	: y must be the responses, (n,) or (q, n), or, for an implicit model, the whole number q of its
