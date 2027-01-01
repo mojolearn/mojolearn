@@ -111,9 +111,9 @@
     },
     {
       "name": "multigrid_level",
-      "doc": "The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have.",
+      "doc": "The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices of a hierarchy that a session holds on the device stay there. Raises IndexError for a level the hierarchy does not have.",
       "signature": ["hierarchy", "level", "*", "device"],
-      "entry": {"operation": 5}, "dims": {"hw": {"int": 4}}, "arrays": ["hierarchy"],
+      "entry": {"operation": 5}, "device_answers": {"int": 52}, "dims": {"hw": {"int": 4}}, "arrays": ["hierarchy"],
       "params": [
         {"name": "level", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 49}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: level must be an int, got float", "TypeError: mojolearn.sparse.linalg: level must be an int, got bool", "TypeError: mojolearn.sparse.linalg: level must be an int, got str", "TypeError: mojolearn.sparse.linalg: level must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The level, 0 the finest."},
         "device"

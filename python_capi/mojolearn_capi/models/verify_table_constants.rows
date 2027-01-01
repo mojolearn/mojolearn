@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table constants 531462851205813394 82b1aa75881e5948fe126ff432a16efee217d924a4017434987e400a2a722a29
+MOJOLEARN-VERIFY-DATA 2 table constants 1036404245125054809 49879ca85084639c204831ea85ed165b0423560bc3f1678edde246effe584e57
 unit 9
 constants
-layout 10
-1571747343
+layout 9
+305599832
 lanes 1
 7
 reach 221
@@ -29,24 +29,24 @@ val
 value
 pool 274
 s33:Newtonian constant of gravitations18:Boltzmann constants23:tau-electron mass ratios9:precisions8:PLANCK Ls13:Planck lengths9:old_scales7:Celsiuss9:new_scaleh24:00000000000044c000000000000000000000000000005940s7:lambda_h24:000000000000f03f00000000000000400000004a78deb141
-row 200
+row 158
 0
-i1571747343;s15:constants.valuei1;s0:i0;i0;i0;i7;s3:keyi8;i3;t0;i45;s5:valuei46;i49;i47;i1;i44;x3dd2589effed8acci48;d0;i49;s0:i50;i1;i51;i0;i45;s5:valuei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 183
+i305599832;s15:constants.valuei1;s0:i0;i0;i0;i7;s3:keyi8;i3;t0;i45;s5:valuei46;i49;i47;i1;i44;x3dd2589effed8acci48;d0;i49;s0:i50;i1;i51;i0;i85;s5:valuei64;.
+row 141
 0
-i1571747343;s14:constants.uniti1;s0:i0;i0;i0;i7;s3:keyi8;i3;t37;i45;s4:uniti46;i4;i47;i0;i48;d0;i49;s6:J K^-1i50;i-1;i51;i-1;i45;s4:uniti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 211
+i305599832;s14:constants.uniti1;s0:i0;i0;i0;i7;s3:keyi8;i3;t37;i45;s4:uniti46;i4;i47;i0;i48;d0;i49;s6:J K^-1i50;i-1;i51;i-1;i85;s4:uniti0;.
+row 169
 0
-i1571747343;s19:constants.precisioni1;s0:i0;i0;i0;i7;s3:keyi8;i3;t59;i45;t86;i46;i49;i47;i1;i44;x3f1156e393422483i48;x3ddb7cdfd9d7bdbbi49;s0:i50;i1;i51;i0;i45;t86;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 179
+i305599832;s19:constants.precisioni1;s0:i0;i0;i0;i7;s3:keyi8;i3;t59;i45;t86;i46;i49;i47;i1;i44;x3f1156e393422483i48;x3ddb7cdfd9d7bdbbi49;s0:i50;i1;i51;i0;i85;t86;i64;.
+row 137
 0
-i1571747343;s14:constants.findi1;s0:i0;i0;i0;i7;s3:subi8;i3;t98;i45;s4:keysi46;i8;i47;i0;i48;d0;i49;t109;i50;i-1;i51;i-1;i45;s4:keysi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 285
+i305599832;s14:constants.findi1;s0:i0;i0;i0;i7;s3:subi8;i3;t98;i45;s4:keysi46;i8;i47;i0;i48;d0;i49;t109;i50;i-1;i51;i-1;i85;s4:keysi0;.
+row 243
 0
-i1571747343;s29:constants.convert_temperaturei1;s0:i0;i0;i0;i7;t126;i8;i3;t138;i7;t148;i8;i3;s1:Fi11;s3:vali1;i1;i3;i1;i1;t160;i45;s6:resulti46;i17;i47;i3;i44;d-40;i44;d32;i44;d212;i48;x3d4c25c268497682i49;s0:i50;i1;i51;i-1;i45;s6:resulti46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 233
+i305599832;s29:constants.convert_temperaturei1;s0:i0;i0;i0;i7;t126;i8;i3;t138;i7;t148;i8;i3;s1:Fi11;s3:vali1;i1;i3;i1;i1;t160;i45;s6:resulti46;i17;i47;i3;i44;d-40;i44;d32;i44;d212;i48;x3d4c25c268497682i49;s0:i50;i1;i51;i-1;i85;s6:resulti64;.
+row 191
 0
-i1571747343;s19:constants.lambda2nui1;s0:i0;i0;i0;i11;t212;i1;i1;i3;i1;i1;t222;i45;s6:resulti46;i17;i47;i3;i44;d299792458;i44;d149896229;i44;d1;i48;d0;i49;s0:i50;i1;i51;i-1;i45;s6:resulti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 231
+i305599832;s19:constants.lambda2nui1;s0:i0;i0;i0;i11;t212;i1;i1;i3;i1;i1;t222;i45;s6:resulti46;i17;i47;i3;i44;d299792458;i44;d149896229;i44;d1;i48;d0;i49;s0:i50;i1;i51;i-1;i85;s6:resulti0;.
+row 189
 0
-i1571747343;s19:constants.nu2lambdai1;s0:i0;i0;i0;i11;s2:nui1;i1;i1;i1;i0;h8:0000000000001040i45;s6:resulti46;i17;i47;i1;i44;x4191de784a000000i48;d0;i49;s0:i50;i1;i51;i-1;i45;s6:resulti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s19:constants.nu2lambdai1;s0:i0;i0;i0;i11;s2:nui1;i1;i1;i1;i0;h8:0000000000001040i45;s6:resulti46;i17;i47;i1;i44;x4191de784a000000i48;d0;i49;s0:i50;i1;i51;i-1;i85;s6:resulti0;.

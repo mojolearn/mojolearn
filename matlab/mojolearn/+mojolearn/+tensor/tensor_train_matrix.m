@@ -4,7 +4,7 @@ function varargout = tensor_train_matrix(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     tensor: an array (F32). The matrix as a tensor of 2 d modes: the rows' extents, then the columns'.
 %     rank: The ranks between the cores: one number for all, or d + 1 of them, the first and the last 1 (int|list|tuple, required).
-%     svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's (str, default "truncated_svd").
+%     svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (str, default "truncated_svd").
 %     verbose: Accepted for TensorLy's callers: nothing is printed, whatever it says (int|bool, default 0).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: factors

@@ -3,9 +3,11 @@
 """ONE CALL OF group_columns OR sparse_jacobian ON ITS COLUMN: differentiate/sparse_body.mojo's cells, split over the host's cores or launched. On a GPU
 an array a session lends is read where it lies, and the answers of such a call stay there.
 
-THE COLOURING ON THE HOST settles the columns in their order, each from the ones before it: one pass, a chain by its definition. ON THE DEVICE
-every column is a thread and the launch is repeated, GC_PASSES at a time, until the one word it leaves says that none waits: as many passes as
-the longest chain of columns each of which meets the next. No state."""
+THE GROUPS (sparse_body.mojo's definition) on the host: differentiate/sparse_host.mojo. ON THE DEVICE a launch over the rows leaves the widest one's reach
+and the fullest one's count, two words that come home, and a band is one launch more. For any other pattern every column is a thread and the launch is
+repeated, GC_PASSES at a time, until the word it leaves says that none waits: as many passes as the longest chain of columns each of which meets
+the next and stands before it in the mixed order. No state."""
+from std.atomic import Atomic
 from std.math import ceildiv
 from core.device_lent import answer_land, answer_words, lent_words
 from core.host_parallel import host_parallelize
@@ -16,7 +18,8 @@ from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from differentiate.call import DqArray
-from differentiate.sparse_body import SJ_D, SJ_LEN, SJ_M, SJ_MARKS, SJ_N, SJ_SLOTS, SJ_WORDS, gc_cell, gc_given, gc_packed, sj_line, sj_lost, sj_sweep
+from differentiate.sparse_body import SJ_D, SJ_LEN, SJ_M, SJ_MARKS, SJ_N, SJ_SLOTS, SJ_WORDS, gc_cell, gc_given, gc_packed, gc_row, sj_line, sj_lost, sj_sweep
+from differentiate.sparse_host import gc_groups_host, gc_packed_host
 from differentiate.words import PF, PI, PW
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.words import opt_range
@@ -80,20 +83,11 @@ def sj_run_host(call: SjCall):
     var n = call.says(SJ_N)
     var words = call.says(SJ_WORDS)
     var held = List[Int32](length=n * words, fill=Int32(0))
-    var line = List[Int32](length=call.says(SJ_MARKS), fill=Int32(0))
     var spec = PI(unsafe_from_address=Int(call.p.unsafe_ptr()))
     var bits = PI(unsafe_from_address=Int(held.unsafe_ptr()))
-    var marks = PI(unsafe_from_address=Int(line.unsafe_ptr()))
     var pattern = PF(unsafe_from_address=call.pattern.at)
     var groups = PI(unsafe_from_address=call.groups)
-    var packs = max(host_predict_task_count_work(n * words, n * m), 1)
-    var pack = host_predict_chunk(n * words, packs)
-
-    def packed(t: Int) {imm spec, imm pattern, imm bits, imm n, imm words, imm pack}:
-        for u in range(t * pack, min((t + 1) * pack, n * words)):  # native data loop (this task's words)
-            gc_packed(u, spec, pattern, bits)
-
-    host_parallelize(packed, packs, n * m)
+    gc_packed_host(spec, pattern, bits)
     if call.given.words > 0:
         var given = PI(unsafe_from_address=call.given.at)
         var tasks = max(host_predict_task_count_work(n, n * n * words), 1)
@@ -105,10 +99,7 @@ def sj_run_host(call: SjCall):
 
         host_parallelize(checked, tasks, n * n * words)
     else:
-        for j in range(n):  # native data loop (over the columns)
-            groups[unsafe_offset=j] = Int32(-1)
-        for j in range(n):  # serial by its definition: each column from the ones before it
-            _ = gc_cell(j, spec, bits, groups, marks)
+        _ = gc_groups_host(spec, pattern, bits, groups)
     if len(call.numbers) > 0:
         var slots = call.says(SJ_SLOTS)
         var spare = List[UInt64](length=1, fill=UInt64(0))  # what stands for args where there are none
@@ -139,7 +130,6 @@ def sj_run_host(call: SjCall):
             host_parallelize(lost, marked, m * n)
         _ = len(spare)
     _ = len(held)  # each read through its address above
-    _ = len(line)
     _ = len(call.p)
     _ = len(call.numbers)
 
@@ -161,12 +151,35 @@ def gc_begin_kernel(groups: PI, n: Int32):
     groups[unsafe_offset=j] = Int32(-1)
 
 
+def gc_row_kernel(pattern: PF, n: Int32, flag: PI, m: Int32):
+    """`flag`: the widest row's reach and the fullest row's count."""
+    var i = launch_tid()
+    if i >= Int(m):
+        return
+    var wide = 0
+    var full = 0
+    gc_row(i, Int(n), pattern, wide, full)
+    _ = Atomic.max(flag, Int32(wide))
+    _ = Atomic.max(flag.unsafe_offset(1), Int32(full))
+
+
+def gc_band_kernel(groups: PI, n: Int32, band: Int32):
+    var j = launch_tid()
+    if j >= Int(n):
+        return
+    groups[unsafe_offset=j] = Int32(j) % band
+
+
 def gc_kernel(spec: PI, bits: PI, groups: PI, marks: PI, flag: PI, pass_: Int32):
-    """`flag`: the number of the last pass that left a column waiting (every thread that writes it writes the same one)."""
+    """`flag`: the number of the last pass that left a column waiting (every thread that writes it writes the same one), and the groups so far."""
     var j = launch_tid()
     if j >= Int(spec[unsafe_offset=SJ_N]):
         return
-    if not gc_cell(j, spec, bits, groups, marks.unsafe_offset(j * Int(spec[unsafe_offset=SJ_MARKS]))):
+    if groups[unsafe_offset=j] >= Int32(0):
+        return  # (settled in a pass before, and counted there)
+    if gc_cell(j, spec, bits, groups, marks.unsafe_offset(j * Int(spec[unsafe_offset=SJ_MARKS]))):
+        _ = Atomic.max(flag.unsafe_offset(1), groups[unsafe_offset=j] + Int32(1))
+    else:
         flag[unsafe_offset=0] = pass_
 
 
@@ -197,12 +210,31 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), _TPB)
 
 
+def _grouped(ctx: DeviceContext, m: Int, n: Int, each: Int, mut spec: DeviceBuffer[DType.int32], mut pattern: DeviceBuffer[DType.float32],
+             mut bits: DeviceBuffer[DType.int32], mut groups: DeviceBuffer[DType.int32]) raises:
+    """Each column's group (module note)."""
+    var home = List[Int32](length=2, fill=Int32(0))
+    var reach = transfer_upload_list[DType.int32](ctx, home, 2, 2)
+    ctx.enqueue_function[gc_row_kernel](
+        pattern.unsafe_ptr(), Int32(n), reach.unsafe_ptr(), Int32(m), grid_dim=(_grid(m), 1, 1), block_dim=(_TPB, 1, 1))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=reach)
+    ctx.synchronize()
+    var band = max(Int(home[0]), 1)
+    var fullest = Int(home[1])
+    _ = reach^
+    _ = len(home)
+    if band > max(fullest, 1) and _colours(ctx, n, each, spec, bits, groups) <= band:
+        return
+    ctx.enqueue_function[gc_band_kernel](
+        groups.unsafe_ptr(), Int32(n), Int32(band), grid_dim=(_grid(n), 1, 1), block_dim=(_TPB, 1, 1))
+
+
 def _colours(ctx: DeviceContext, n: Int, each: Int, mut spec: DeviceBuffer[DType.int32], mut bits: DeviceBuffer[DType.int32],
-             mut groups: DeviceBuffer[DType.int32]) raises:
-    """The greedy colouring (module note)."""
+             mut groups: DeviceBuffer[DType.int32]) raises -> Int:
+    """The greedy colouring (module note); how many groups it took."""
     var marks = ctx.enqueue_create_buffer[DType.int32](n * each)
-    var home = List[Int32](length=1, fill=Int32(0))
-    var flag = transfer_upload_list[DType.int32](ctx, home, 1, 1)
+    var home = List[Int32](length=2, fill=Int32(0))
+    var flag = transfer_upload_list[DType.int32](ctx, home, 2, 2)
     ctx.enqueue_function[gc_begin_kernel](groups.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(_TPB, 1, 1))
     var made = 0
     while True:  # driver-loop: over the chain of columns that wait for each other
@@ -217,7 +249,7 @@ def _colours(ctx: DeviceContext, n: Int, each: Int, mut spec: DeviceBuffer[DType
             break
     _ = marks^
     _ = flag^
-    _ = len(home)
+    return Int(home[1])
 
 
 def sj_run_device(call: SjCall) raises:
@@ -237,7 +269,7 @@ def sj_run_device(call: SjCall) raises:
         ctx.enqueue_function[gc_given_kernel](
             spec.unsafe_ptr(), bits.unsafe_ptr(), given.unsafe_ptr(), groups.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(_TPB, 1, 1))
     else:
-        _colours(ctx, n, call.says(SJ_MARKS), spec, bits, groups)
+        _grouped(ctx, m, n, call.says(SJ_MARKS), spec, pattern, bits, groups)
     if len(call.numbers) > 0:
         _sweeps(ctx, call, m, n, spec, pattern, groups)
     answer_land[DType.int32](ctx, groups, call.groups, n, call.there, MEMBER_I32)

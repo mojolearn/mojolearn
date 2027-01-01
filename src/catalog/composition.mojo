@@ -18,9 +18,11 @@ makes an object or calls a method of one ("bayesopt.posterior"), which takes wha
 WHAT IS JUDGED OF A STEP, each from the entry's own members (tools/ops/gen_catalog.py `entry_of`): its members are ones a step has; the
 operation exists; it can be a step; it runs on the device asked; its arguments are its own, the required ones are there, a value is of a
 kind it takes, a word is one it takes, a number lies in its range; each array has a type it takes and a count of axes it takes; THE AXES THAT
-SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); a sparse matrix is given only where one is taken; a method that reads what a fit found has a step
-before it that fits; and a method's X has as many columns as its object was fitted on. Its answers' shapes follow from
-the same symbols, or by a rule (catalog/answer_shapes.mojo), and feed the next steps. A gradient goes on through the arguments the entry's
+SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); an argument that has another's shape (`shape_of`) has it; the truth that an argument's `must`
+states of the call holds (catalog/shape_expression.mojo); a sparse matrix is
+given only where one is taken; a method that reads what a fit found has a step before it that fits; and a method's X has as many columns as
+its object was fitted on. Its answers' shapes follow from the same symbols, or by a rule (a word of
+catalog/answer_shapes.mojo, or an expression), and feed the next steps. A gradient goes on through the arguments the entry's
 `gradients` says have a derivative, and ends, as a problem, at the first that has none, or has none under a word of the call (`unless`).
 
 AN AXIS of an entry's shape is a symbol ("n"), a number ("2"), a formula ("n + 3"; "c / 4" where 4 has to divide c), an operator
@@ -46,6 +48,9 @@ from catalog.answer_shapes import answer_shape, broadcast_shapes, reads_names, s
 from catalog.call_numbers import CallNumbers, operated
 from catalog.describe import _entry, _nearest, _row_of, catalog_json, catalog_json_text, row_known_as
 from catalog.kept import CatalogIndex
+from catalog.shape_expression import (
+    SHAPE_NONE, SHAPE_SEVERAL, SHAPE_TUPLE, SHAPE_UNKNOWN, ShapeScope, ShapeValue, is_shape_expression, shape_expression, shape_holds,
+)
 
 comptime _ARGUMENT: StaticString = "INVALID_ARGUMENT"
 comptime _OPERATION: StaticString = "UNSUPPORTED_OPERATION"
@@ -567,6 +572,19 @@ def _form_of(forms: List[List[String]], rank: Int, mut ahead: Int) -> Int:
     return -1
 
 
+def _has_numbers(form: List[String], dims: List[Int]) -> Bool:
+    """Whether an array of `dims` has each length that the form states as a number. False of a form that leaves axes open."""
+    if len(form) != len(dims) or _any_rank(form) or _stacks(form) or _counts(form):
+        return False
+    for a in range(len(form)):  # small-loop(a shape's axes)
+        try:
+            if Int(form[a]) != dims[a]:
+                return False
+        except:
+            continue  # (a symbol or a formula)
+    return True
+
+
 def _hold(mut report: _Report, argument: String, symbol: String, length: Int, place: String, what: String, mut axes: _Axes) raises:
     """The length that an array has where its shape says `symbol` is the one of the call; else a problem, whose words `what` begins ("axis 0
     of b is 3 long"). A symbol without a length gets this one, and a formula that says nothing yet waits (`_settle`)."""
@@ -613,6 +631,10 @@ def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
     if which < 0:
         report.problem(_ARGUMENT, argument, argument + " has the shape " + shape + ", and " + t.name + " is " + shape_text(t.dims), _one(shape))
         return
+    # (of two forms of one count of axes, "[1,d] or [d,1]", the one whose stated numbers the array has)
+    for f in range(which + 1, len(forms)):  # small-loop(a shape's forms)
+        if _has_numbers(forms[f], t.dims) and not _has_numbers(forms[which], t.dims):
+            which = f
     var stacks = _stacks(forms[which])
     if stacks:
         var lead = List[Int]()
@@ -771,11 +793,12 @@ def _reaches(mut report: _Report, op: _Operation, argument: String, call: CallNu
 
 
 struct _Given(Movable):
-    """What one step gives its operation: its tensors and the arguments they are; the names of every argument it gives; and whether an
-    array of it is written as numbers, whose shape is not read."""
+    """What one step gives its operation: its tensors and the arguments they are; the names of every argument it gives, and of those that a
+    list of tensors is given for; and whether an array of it is written as numbers, whose shape is not read."""
     var tensors: List[_Tensor]
     var names: List[String]
     var said: List[String]
+    var lists: List[String]
     var literal: Bool
     var live: Bool
     var unsure: Bool
@@ -784,6 +807,7 @@ struct _Given(Movable):
         self.tensors = List[_Tensor]()
         self.names = List[String]()
         self.said = List[String]()
+        self.lists = List[String]()
         self.literal = False
         self.live = False
         self.unsure = False
@@ -800,8 +824,117 @@ def _take(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
     given.names.append(argument.copy())
 
 
+def _leading(shape: String, dims: List[Int]) -> List[Int]:
+    """The axes of an array that "..." stands for in front of its stated ones: of "[...,m,n]" those before the last two, of "[...]" every
+    one, of a shape without it none."""
+    var forms = _forms(shape)
+    var ahead = 0
+    var which = _form_of(forms, len(dims), ahead)
+    var lead = List[Int]()
+    if which < 0 or len(forms[which]) == 0 or forms[which][0] != "...":
+        return lead^
+    for a in range(ahead if _stacks(forms[which]) else len(dims)):  # small-loop(a shape's axes)
+        lead.append(dims[a])
+    return lead^
+
+
+def _array_value(name: String, other: String, axes: _Axes, given: _Given) -> ShapeValue:
+    """The shape of the array argument `name` (`other`: the name a Session's call has for it), as an expression reads it: its tensor's, its
+    tensors', that of the numbers it is written as, None where the call leaves it out."""
+    var value = ShapeValue(SHAPE_NONE)
+    for g in range(len(given.names)):  # small-loop(the call's arrays)
+        if given.names[g] != name and given.names[g] != other:
+            continue
+        if not given.tensors[g].shaped:
+            return ShapeValue(SHAPE_UNKNOWN)
+        value.several.append(given.tensors[g].dims.copy())
+    if len(value.several) > 1 or (len(value.several) == 1 and (name in given.lists or other in given.lists)):
+        value.kind = SHAPE_SEVERAL
+        return value^
+    if len(value.several) == 1:
+        value.kind = SHAPE_TUPLE
+        value.dims = value.several.pop()
+        return value^
+    var said = name.copy() if name in given.said or axes.call.given(name) else other.copy()
+    if axes.call.at(said) >= 0 and axes.call.word(said).byte_length() == 0:
+        value.kind = SHAPE_TUPLE  # (one number)
+        return value^
+    var count = axes.call.count(said)
+    if count >= 0:
+        for k in range(count):  # small-loop(a list of numbers)
+            if axes.call.at(said + "." + String(k)) < 0:
+                return ShapeValue(SHAPE_UNKNOWN)  # (a list of lists)
+        value.kind = SHAPE_TUPLE
+        value.dims.append(count)
+        return value^
+    return ShapeValue(SHAPE_UNKNOWN) if said in given.said else value^
+
+
+def _scope(op: _Operation, axes: _Axes, given: _Given) -> ShapeScope:
+    """What the names of the entry's expressions stand for in this call (catalog/shape_expression.mojo)."""
+    var scope = ShapeScope()
+    var lists: List[String] = ["parameters", "holds"]
+    for l in range(len(lists)):  # small-loop(two lists)
+        var listed = json_member(op.doc, op.call, lists[l])
+        for k in range(json_count(op.doc, listed)):  # small-loop(one operation's arguments)
+            var row = json_item(op.doc, listed, k)
+            var kinds = json_string(op.doc, json_member(op.doc, row, "kind"))
+            if kinds.find("array") < 0 and kinds.find("tensor") < 0:
+                continue
+            var name = json_string(op.doc, json_member(op.doc, row, "name"))
+            var other = json_string(op.doc, json_member(op.doc, row, "argument"))
+            if other.byte_length() == 0:
+                other = name.copy()
+            var value = _array_value(name, other, axes, given)
+            if l == 1 and value.kind == SHAPE_NONE:  # (the object holds it: it is there, and its shape is not said)
+                value = ShapeValue(SHAPE_UNKNOWN)
+            scope.put(name, value)
+            scope.put(other, value)
+    for k in range(len(axes.names)):  # small-loop(one call's symbols)
+        scope.symbols.append(axes.names[k].copy())
+        scope.lengths.append(axes.lengths[k])
+    return scope^
+
+
+def _hold_truths(mut report: _Report, op: _Operation, parameters: Int, axes: _Axes, given: _Given):
+    """An argument's `must`, a truth of the call, holds, or the operation refuses the argument; asked where the argument is given."""
+    var scope = ShapeScope()
+    for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
+        var row = json_item(op.doc, parameters, k)
+        var must = json_string(op.doc, json_member(op.doc, row, "must"))
+        var name = json_string(op.doc, json_member(op.doc, row, "name"))
+        if must.byte_length() == 0 or (name not in given.said and json_string(op.doc, json_member(op.doc, row, "argument")) not in given.said):
+            continue
+        if len(scope.arrays) == 0:
+            scope = _scope(op, axes, given)
+        var got = String("")
+        for g in range(len(given.names)):  # small-loop(the call's arrays)
+            if given.tensors[g].shaped:
+                got += (", " if got.byte_length() > 0 else "") + given.names[g] + " " + shape_text(given.tensors[g].dims)
+        try:
+            var known = False
+            if not shape_holds(must, scope, axes.call, known) and known:
+                report.problem(_ARGUMENT, name, name + " must satisfy " + must + ": the shapes are " + got, _one(must))
+        except why:
+            report.problem(_ARGUMENT, name, name + " must satisfy " + must + ": " + String(why), _one(must))
+
+
+def _expressed(mut report: _Report, op: _Operation, rule: String, axes: _Axes, given: _Given, mut t: _Tensor):
+    """The answer's shape by the expression `rule`."""
+    try:
+        var value = shape_expression(rule, _scope(op, axes, given), axes.call)
+        if value.kind == SHAPE_TUPLE:
+            t.shaped = True
+            t.dims = value.dims.copy()
+    except why:
+        report.problem(_ARGUMENT, String(""), String(why), List[String]())
+
+
 def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, step: Int, axes: _Axes, given: _Given, mut t: _Tensor):
     """The answer's shape by a rule over the shapes of the step's tensors, in the order of the operation's arguments."""
+    if is_shape_expression(rule):
+        _expressed(report, op, rule, axes, given, t)
+        return
     var shapes = List[List[Int]]()
     var names = List[String]()
     var parameters = json_member(op.doc, op.call, "parameters")
@@ -811,7 +944,11 @@ def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, ste
             if given.names[g] == name:
                 if not given.tensors[g].shaped:
                     return
-                shapes.append(given.tensors[g].dims.copy())
+                if rule == "lead":
+                    shapes.append(_leading(json_string(op.doc, json_member(op.doc, json_item(op.doc, parameters, k), "shape")),
+                                           given.tensors[g].dims))
+                else:
+                    shapes.append(given.tensors[g].dims.copy())
                 names.append(name.copy())
     if given.literal:
         return
@@ -827,6 +964,23 @@ def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, ste
             t.dims = dims^
     except why:
         report.problem(_ARGUMENT, String(""), String(why), List[String]())
+
+
+def _hold_alike(mut report: _Report, op: _Operation, parameters: Int, given: _Given):
+    """An argument whose row names another in `shape_of` (a mask, its image) has that one's shape."""
+    for g in range(len(given.names)):  # small-loop(the call's arrays)
+        var row = op.argument(parameters, given.names[g])
+        var other = json_string(op.doc, json_member(op.doc, row, "shape_of")) if row >= 0 else String("")
+        if other.byte_length() == 0 or not given.tensors[g].shaped:
+            continue
+        for k in range(len(given.names)):  # small-loop(the call's arrays)
+            if given.names[k] != other or not given.tensors[k].shaped:
+                continue
+            var wanted = shape_text(given.tensors[k].dims)
+            var got = shape_text(given.tensors[g].dims)
+            if got != wanted:
+                report.problem(_ARGUMENT, given.names[g], given.names[g] + " must have the shape of " + other + ", " + wanted + ", and is "
+                               + got, _one(wanted))
 
 
 def _all_read(given: _Given) -> Bool:
@@ -926,7 +1080,7 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
             json_put(report.doc, out_row, "shape", dims)
         else:
             json_put(report.doc, out_row, "shape", json_add_null(report.doc))
-            if kind != "estimator" and kind != "object":  # (an object has no shape to be known)
+            if kind != "estimator" and kind != "object" and kind != "none":  # (an object, or nothing, has no shape to be known)
                 var why = json_string(op.doc, json_member(op.doc, row, "undecided"))
                 report.untold("the shape of " + t.name + " is decided by the call" + (": " + why if why.byte_length() > 0 else String("")))
         json_put(report.doc, out_row, "dtype", json_add_string(report.doc, t.dtype) if t.dtype.byte_length() > 0
@@ -1090,11 +1244,15 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
             if block > 0:
                 given.said.append(argument.copy())
             if block < 2:
-                given.literal = given.literal or (block == 1 and json_kind(plan, node) == JSON_ARRAY
-                                                  and json_member(op.doc, row, "shape") >= 0)
+                # (a value that is a list of numbers, "list|tuple|array", is no array of a rule, though its row says its shape)
+                var kinds = json_string(op.doc, json_member(op.doc, row, "kind"))
+                given.literal = given.literal or (block == 1 and json_kind(plan, node) == JSON_ARRAY and kinds.find("list") < 0
+                                                  and kinds.find("tuple") < 0 and json_member(op.doc, row, "shape") >= 0)
                 _check_value(report, plan, node, op, row, argument)
                 continue
             var several = json_kind(plan, node) == JSON_ARRAY
+            if several:
+                given.lists.append(argument.copy())
             for i in range(json_count(plan, node) if several else 1):  # small-loop(one argument's tensors)
                 var name = json_string(plan, json_item(plan, node, i) if several else node)
                 var which = _tensor_named(tensors, name)
@@ -1110,6 +1268,8 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
                     _take(report, op, row, argument, t, axes, given)
     _of_object(plan, step, op, tensors, report, axes, given)
     _settle(report, axes)
+    _hold_alike(report, op, parameters, given)
+    _hold_truths(report, op, parameters, axes, given)
     for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
         var row = json_item(op.doc, parameters, k)
         var name = json_string(op.doc, json_member(op.doc, row, "name"))

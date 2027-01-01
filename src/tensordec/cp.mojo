@@ -402,22 +402,26 @@ struct _Drawn(Movable):
         return tn_rows(kit, m, self.index, first, self.samples)
 
 
+def cp_fitted_on_rows(mut kit: LinKit, mut held: CpSweep, drawn: _Drawn, turned: List[Int], mode: Int, sweep: Int) raises:
+    """Factor `mode` by least squares on the drawn rows of Z; `turned`: every unfolding's transpose."""
+    var z = -1
+    for k in range(len(turned)):  # driver-loop: over the modes
+        if k != mode:
+            var some = drawn.rows(kit, held.factors[k], sweep, mode, k)
+            z = some if z < 0 else kit.ew(OP_MUL, z, some)
+    var seen = drawn.rows(kit, turned[mode], sweep, mode, len(turned))
+    var m = kit.mm(seen, z, ta=True)
+    var v = kit.mm(z, z, ta=True)
+    var now = kit.ew(OP_MUL, held.factors[mode], held.lengths)
+    var made = _least(kit, held, m, v, now, 0.0)
+    held.put(kit, mode, made, True)
+
+
 def _swept_on_rows(mut kit: LinKit, mut held: CpSweep, drawn: _Drawn, turned: List[Int], dims: List[Int], sweep: Int, ask: CpAsk) raises:
-    """`cp_swept` by least squares on the drawn rows of Z; `turned`: every unfolding's transpose."""
+    """`cp_swept` on drawn rows."""
     for mode in range(len(dims)):  # driver-loop: over the modes
-        if ask.fixed[mode]:
-            continue
-        var z = -1
-        for k in range(len(dims)):  # driver-loop: over the modes
-            if k != mode:
-                var some = drawn.rows(kit, held.factors[k], sweep, mode, k)
-                z = some if z < 0 else kit.ew(OP_MUL, z, some)
-        var seen = drawn.rows(kit, turned[mode], sweep, mode, len(dims))
-        var m = kit.mm(seen, z, ta=True)
-        var v = kit.mm(z, z, ta=True)
-        var now = kit.ew(OP_MUL, held.factors[mode], held.lengths)
-        var made = _least(kit, held, m, v, now, 0.0)
-        held.put(kit, mode, made, True)
+        if not ask.fixed[mode]:
+            cp_fitted_on_rows(kit, held, drawn, turned, mode, sweep)
 
 
 # ---------------------------------------------------------------- the line search
@@ -492,8 +496,24 @@ def cp_words(mut kit: LinKit, gaps: List[Int], held: CpSweep, size: Float32, who
     return words^
 
 
-def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> CpMade:
-    """The decomposition of x, of two axes or more; `mask` one array of x's shape, 1 where a value is known, or none."""
+struct CpPath(Movable):
+    """What the gradient of a sampled fit goes back along (lane w1432; tensordec/unrolled.mojo), kept where `keeps`: the factors and the lengths
+    each look began with, then the last ones, and the sweeps of each."""
+    var keeps: Bool
+    var factors: List[List[Planar]]
+    var lengths: List[Planar]
+    var sweeps: List[Int]
+
+    def __init__(out self, keeps: Bool):
+        self.keeps = keeps
+        self.factors = List[List[Planar]]()
+        self.lengths = List[Planar]()
+        self.sweeps = List[Int]()
+
+
+def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk, mut path: CpPath) raises -> CpMade:
+    """The decomposition of x, of two axes or more; `mask` one array of x's shape, 1 where a value is known, or none. `path`: what is kept of the
+    way; of a fit that keeps it nothing but the errors is answered."""
     var dims = x.dims.copy()
     var n = len(dims)
     var rest = tn_count(dims) // dims[0]
@@ -545,6 +565,13 @@ def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> C
             try:
                 var data = CpData(home, kit, whole)
                 var held = CpSweep(kit, kept, lengths, ask.rank)
+                if path.keeps:
+                    var began = List[Planar]()
+                    for k in range(n):  # driver-loop: over the modes
+                        began.append(cp_kept(kit, held.factors[k]))
+                    path.factors.append(began^)
+                    path.lengths.append(cp_kept(kit, held.lengths))
+                    path.sweeps.append(sweeps)
                 var here = List[Int]()
                 var drawn = List[_Drawn]()
                 if ask.form == CP_SAMPLED:
@@ -612,6 +639,10 @@ def cp_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: CpAsk) raises -> C
             sparse = cp_kept(home, found)
     finally:
         home.close()
+    if path.keeps:
+        path.factors.append(kept^)
+        path.lengths.append(lengths^)
+        return CpMade(List[Planar](), Planar(0, 0, False), errors^)
     var made = cp_arranged(a, kept^, lengths^, errors^, ask, last_free)
     swap(made.sparse, sparse)
     return made^

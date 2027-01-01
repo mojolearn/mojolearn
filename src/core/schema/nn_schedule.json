@@ -12,7 +12,7 @@
       "kind": 0, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"make": [{"estimator": "SGD", "construct": {"lr": 0.1}}], "construct": {"step_size": 2, "gamma": 0.5}, "refs": {"optimizer": 0}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "doc": "Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.",
+      "doc": "Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.",
       "signature": ["optimizer", "step_size", "gamma", "last_epoch"],
       "words": 45, "fixed": {"0": 0},
       "attributes": [
@@ -53,7 +53,7 @@
       "kind": 1, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"make": [{"estimator": "SGD", "construct": {"lr": 0.1}}], "construct": {"gamma": 0.5}, "refs": {"optimizer": 0}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "doc": "Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.",
+      "doc": "Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32.",
       "signature": ["optimizer", "gamma", "last_epoch"],
       "words": 45, "fixed": {"0": 1},
       "attributes": [
@@ -92,7 +92,7 @@
       "kind": 2, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"make": [{"estimator": "SGD", "construct": {"lr": 0.1, "momentum": 0.9}}], "construct": {"max_lr": 0.1, "total_steps": 10}, "refs": {"optimizer": 0}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "doc": "The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.",
+      "doc": "The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.",
       "signature": ["optimizer", "max_lr", "total_steps", "epochs", "steps_per_epoch", "pct_start", "anneal_strategy", "cycle_momentum", "base_momentum", "max_momentum", "div_factor", "final_div_factor", "three_phase", "last_epoch"],
       "note": "lane w662 (task O): torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr, total_steps=None, epochs=None, steps_per_epoch=None, pct_start=0.3, anneal_strategy='cos', cycle_momentum=True, base_momentum=0.85, max_momentum=0.95, div_factor=25.0, final_div_factor=1e4, three_phase=False, last_epoch=-1) (torch 2.11 lr_scheduler.py:2385-2400); the momentum is cycled (training/schedule_member.mojo `_momentum`, sequence/lr_table.mojo `onecycle_momentum`) for SGD, Adam and AdamW and refused in words for the sequence optimizers",
       "words": 45, "fixed": {"0": 2},
@@ -152,7 +152,7 @@
       "kind": 3, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"make": [{"estimator": "SGD", "construct": {"lr": 0.1}}], "construct": {"warmup_steps": 2}, "refs": {"optimizer": 0}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "doc": "Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.",
+      "doc": "Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed on the host.",
       "note": "lane w662: the optimizer first (was peak_lr: the rate is the optimizer's, as Hugging Face's get_constant_schedule_with_warmup); lane w655 renamed it from ConstantLR (torch's ConstantLR is kind 13)",
       "signature": ["optimizer", "warmup_steps", "last_epoch"],
       "words": 45, "fixed": {"0": 3},
@@ -192,7 +192,7 @@
       "kind": 4, "role": "spec", "modules": ["optim.lr_scheduler"], "init_from": "_Schedule",
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"make": [{"estimator": "SGD", "construct": {"lr": 0.1}}], "construct": {"warmup_steps": 2, "total_steps": 8}, "refs": {"optimizer": 0}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "doc": "A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.",
+      "doc": "A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's. The rate is computed on the host.",
       "note": "lane w662: the optimizer first (was peak_lr)",
       "signature": ["optimizer", "warmup_steps", "total_steps", "min_lr", "last_epoch"],
       "words": 45, "fixed": {"0": 4},
@@ -236,7 +236,7 @@
       "kind": 5, "role": "spec", "modules": ["optim.lr_scheduler"], "init_from": "_Schedule",
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"make": [{"estimator": "SGD", "construct": {"lr": 0.1}}], "construct": {"warmup_steps": 2, "total_steps": 8}, "refs": {"optimizer": 0}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "doc": "A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.",
+      "doc": "A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.",
       "note": "lane w662: the optimizer first (was peak_lr)",
       "signature": ["optimizer", "warmup_steps", "total_steps", "min_lr", "last_epoch"],
       "words": 45, "fixed": {"0": 5},
@@ -280,7 +280,7 @@
       "kind": 6, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
-      "doc": "The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch.",
+      "doc": "The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch.",
       "signature": ["optimizer", "milestones", "gamma", "last_epoch"],
       "words": 45, "fixed": {"0": 6},
       "params": [
@@ -308,7 +308,7 @@
       "kind": 7, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
-      "doc": "The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).",
+      "doc": "The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32.",
       "signature": ["optimizer", "T_max", "eta_min", "last_epoch"],
       "words": 45, "fixed": {"0": 7},
       "params": [
@@ -337,7 +337,7 @@
       "kind": 8, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
-      "doc": "Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).",
+      "doc": "Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32.",
       "signature": ["optimizer", "T_0", "T_mult", "eta_min", "last_epoch"],
       "words": 45, "fixed": {"0": 8},
       "params": [
@@ -368,7 +368,7 @@
       "kind": 9, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
-      "doc": "Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.",
+      "doc": "Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.",
       "signature": ["optimizer", "mode", "factor", "patience", "threshold", "threshold_mode", "cooldown", "min_lr", "eps"],
       "words": 45, "fixed": {"0": 9},
       "params": [
@@ -405,7 +405,7 @@
       "kind": 10, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
-      "doc": "Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).",
+      "doc": "Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32.",
       "signature": ["optimizer", "start_factor", "end_factor", "total_iters", "last_epoch"],
       "words": 45, "fixed": {"0": 10},
       "params": [
@@ -436,7 +436,7 @@
       "kind": 11, "role": "spec", "modules": ["optim.lr_scheduler"],
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
-      "doc": "Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).",
+      "doc": "Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.",
       "signature": ["optimizer", "total_iters", "power", "last_epoch"],
       "words": 45, "fixed": {"0": 11},
       "params": [
@@ -466,7 +466,7 @@
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify tests identity.sequential-configure-objects.* make one and step or train with it."},
       "note": "lane w662: the optimizer first; cycle_momentum (PyTorch's default True) served for SGD, Adam and AdamW (training/schedule_member.mojo `_momentum`: autograd/nn_optim.mojo nn_cyclic_value over [max_momentum, base_momentum]); Sequential.configure still trains with cycle_momentum=False only (its fit cycles the rate). base_lr None (a Mojolearn default; PyTorch requires it) is the optimizer's lr.",
-      "doc": "Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.",
+      "doc": "Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.",
       "signature": ["optimizer", "base_lr", "max_lr", "step_size_up", "step_size_down", "mode", "gamma", "scale_fn", "scale_mode", "cycle_momentum", "base_momentum", "max_momentum", "last_epoch"],
       "words": 45, "fixed": {"0": 12},
       "params": [
@@ -507,7 +507,7 @@
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "note": "lane w655 (task O): torch.optim.lr_scheduler.ConstantLR (torch 2.11 lr_scheduler.py:806-822); lane w662: the optimizer first, stepped standalone too.",
       "conformance_verify": {"none": "Takes an optimizer object; the member cases src/capi/tests/member_cases_w662.json and the verify test identity.sequence-optim-adamax-adadelta.accum make one and step or train with it."},
-      "doc": "Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).",
+      "doc": "Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.",
       "signature": ["optimizer", "factor", "total_iters", "last_epoch"],
       "words": 45, "fixed": {"0": 13},
       "params": [
@@ -537,7 +537,7 @@
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "note": "lane w662 (task O): torch.optim.lr_scheduler.SequentialLR(optimizer, schedulers, milestones, last_epoch=-1) (torch 2.11 lr_scheduler.py:1121-1199), composed in the core (training/schedule_member.mojo `_step_to`, `_composed`): the held schedules' closed forms, no Python.",
       "conformance_verify": {"none": "Takes an optimizer and schedule objects; the member cases src/capi/tests/member_cases_w662.json make them and step it."},
-      "doc": "Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.",
+      "doc": "Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host.",
       "signature": ["optimizer", "schedulers", "milestones", "last_epoch"],
       "words": 45, "fixed": {"0": 14},
       "params": [
@@ -564,7 +564,7 @@
       "admit": "training/schedule_member.mojo schedule_member_v2",
       "note": "lane w662 (task O): torch.optim.lr_scheduler.ChainedScheduler(schedulers, optimizer=None) (torch 2.11 lr_scheduler.py:1510-1584), composed in the core: each group's base rate times every held schedule's factor (its closed-form rate over its base rate) at its own epoch, which is PyTorch's chained value for the multiplicative schedules (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR).",
       "conformance_verify": {"none": "Takes schedule objects; the member cases src/capi/tests/member_cases_w662.json make them and step it."},
-      "doc": "Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update.",
+      "doc": "Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update. The rate is computed on the host.",
       "signature": ["schedulers", "optimizer"],
       "words": 45, "fixed": {"0": 15},
       "params": [

@@ -290,6 +290,7 @@ def joint_law_pull[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Jo
         summed[DEVICE](call, some, variables * variables, runs, in_lower)
     var made = LawPull()
     var plain = call.home(sums)
+    var mixtures = call.homes(of_parts) if mixed else List[List[Float64]]()
     var next = 0
     for d in range(variables):  # driver-loop: over the variables
         var law = joint.law(d)
@@ -298,10 +299,9 @@ def joint_law_pull[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Jo
             _give_affine(law.parts[0], _signed(plain[2 * d], less), _signed(plain[2 * d + 1], less), pull)
         else:
             for k in range(len(law.parts)):  # driver-loop: over a mixture's components
-                var three = call.home(of_parts[next])
+                _give_affine(law.parts[k], _signed(mixtures[next][0], less), _signed(mixtures[next][1], less), pull)
+                pull[law.parts[k].at + CW_WEIGHT] = _signed(mixtures[next][2], less)
                 next += 1
-                _give_affine(law.parts[k], _signed(three[0], less), _signed(three[1], less), pull)
-                pull[law.parts[k].at + CW_WEIGHT] = _signed(three[2], less)
         made.parts.append(pull^)
     if in_lower != 0:
         var found = call.home(in_lower)

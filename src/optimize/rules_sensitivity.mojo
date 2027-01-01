@@ -4,7 +4,8 @@
 events' times and states and their derivatives. The function solves ONE equation, that of z = [y | S] (optimize/sensitivity_program.mojo), whose program is at
 hand; its gradient is the continuous adjoint of that equation, by the sweep integrate.solve_ivp's own rule makes (optimize/rules_adjoint_ivp.mojo
 `_back_over`): one backward integration between two answered times, with the forward's method and tolerances. z at a time is y's column and dy's, both answers
-of the call. S(t0) is constant, so the part of the adjoint that reaches it is dropped.
+of the call. S(t0) is constant, so the part of the adjoint that reaches it is dropped; but with wrt='t0' it is -f(t0, y0, args), and that part goes on
+through f's own Jacobian there (`_start_moved`). Of a batch of states each has a sweep of its own, and args the sum.
 
 THE EVENTS. Hit j happens at t where g(t, y(t), q) = 0, and the call answers t, y(t) and E(t, z(t), q) = [dt/dp | dy(t)/dp], E the program of
 optimize/sensitivity_program.mojo `event_slopes_record`. A gradient w in E is w' dE in (t, z, q), by E's own Jacobian; what it gives t and z then goes the way
@@ -13,7 +14,7 @@ z itself is not answered: S at the hit's time held fixed is dy(t)/dp - f dt/dp.
 
 NOT SERVED: y and dy of a call without t_eval; t_span and t_eval, which are read as they stand. CARE: once per node, output and set of shapes. State: none.
 Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.program_slopes import program_loaded, program_words
@@ -47,18 +48,19 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     if r.wants(span_at) or r.wants(times_at):
         return False
-    var n = call.in_shapes[start_at].count()
+    var is_batch = call.in_shapes[start_at].ndim == 2
+    var count = call.in_shapes[start_at].d[0] if is_batch else 1
+    var n = call.in_shapes[start_at].count() // max(count, 1)
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
     var wrt = call.text("wrt", "")
-    if wrt == "t0":
-        # (lane w1419) the derivative in t0 starts at -f(t0, y0, args), which moves with y0 and args: that part of the adjoint is not written, and
-        # half a gradient is none
-        return False
-    var of_y0 = wrt != "args"
-    var of_numbers = wrt != "y0" and k > 0
+    var of_t0 = wrt == "t0"
+    var of_y0 = wrt != "args" and not of_t0
+    var of_numbers = wrt != "y0" and not of_t0 and k > 0
     var devices = 0
     if call.output >= verify_c_function_describe(verify_c_function_find(call.name), devices):
-        return _events(call, r, program, rule_program_of(doc, root, String("events")), method, options, n, k, of_y0, of_numbers)
+        if is_batch:
+            return False  # (how many of a state's places hold an event is a number of the run)
+        return _events(call, r, program, rule_program_of(doc, root, String("events")), method, options, n, k, of_y0, of_numbers, of_t0)
     if call.output < 1 or call.output > 2 or times_at < 0:
         return False
     var of_args = r.wants(args_at)
@@ -67,51 +69,84 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var points = call.out_shape.d[call.out_shape.ndim - 1]
     if call.in_shapes[times_at].count() != points or points < 1:
         return False
-    var columns = (n if of_y0 else 0) + (k if of_numbers else 0)
+    var columns = (n if of_y0 else 0) + (k if of_numbers else 0) + (1 if of_t0 else 0)
     var wide = n * (1 + columns)
-    var joined = program_words(sensitivity_record(program_loaded(program), n, k, of_y0, of_numbers, String("mojolearn.") + call.name))
+    var joined = program_words(sensitivity_record(program_loaded(program), n, k, of_y0, of_numbers, String("mojolearn.") + call.name, of_t0))
     # FORWARD: the two answers, the times and args
     var own = r.keep_answer()
-    var other: List[Int] = [n, points]
+    var other = List[Int]()
+    if is_batch:
+        other.append(count)
+    other.append(n)
     if call.output == 1:
-        other = [n, columns, points]
+        other.append(columns)
+    other.append(points)
     var beside = r.keep_output(3 - call.output, other)
     var times_kept = r.keep_input(times_at)
     var span_kept = r.keep_input(span_at)
     var args_kept = r.keep_input(args_at) if args_at >= 0 else -1
+    var start_kept = r.keep_input(start_at) if of_t0 else -1
     var g = r.gradient()
     r.failed = String(_STOPPED_WORDS)
     var carried = _carried(k, of_args)
     var members = _backward_members(_made(_augmented_form(k, carried, True), joined), method, options, k)
     ref p = r.backward
     var rest = wide - n
-    var y = p.reshape(own if call.output == 1 else beside, [n, points])
-    var dy = p.reshape(beside if call.output == 1 else own, [rest, points])
-    var states = p.transpose(p.join([y, dy], 0))  # (points, N)
-    var seed = p.reshape(g, [n if call.output == 1 else rest, points])
-    var none = p.full([rest if call.output == 1 else n, points], Float32(0))
-    var parts: List[Int] = [seed, none]
-    if call.output == 2:
-        parts = [none, seed]
-    var seeds = p.transpose(p.join(parts, 0))
     var times = p.line(times_kept)
     var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
     var theta = p.line(args_kept) if k > 0 else -1
-    var q = -1
-    var slopes = List[Int]()
     var y_at = _output_named(verify_c_function_find(String("integrate.solve_ivp")), String("y"))
-    var a = _back_over(p, members, String(""), _Asks(), states, seeds, times, t_first, theta, wide, carried, points, True, y_at, q, slopes)
-    var to_start = p.reshape(p.narrow(a, 0, 0, n), call.in_shapes[start_at].dims())
-    var to_args = p.reshape(q, call.in_shapes[args_at].dims()) if of_args and k > 0 else -1
-    r.give(start_at, to_start)
+    # every state's numbers in a row of their own: the answers and the gradient lie state by state
+    var each_y = p.reshape(own if call.output == 1 else beside, [count, n, points])
+    var each_dy = p.reshape(beside if call.output == 1 else own, [count, rest, points])
+    var each_g = p.reshape(g, [count, n if call.output == 1 else rest, points])
+    var starts = List[Int]()
+    var to_args = -1
+    for b in range(count):  # driver-loop: over the initial states (program building, once per binding)
+        var y = p.reshape(p.narrow(each_y, 0, b, 1), [n, points])
+        var dy = p.reshape(p.narrow(each_dy, 0, b, 1), [rest, points])
+        var states = p.transpose(p.join([y, dy], 0))  # (points, N)
+        var seed = p.reshape(p.narrow(each_g, 0, b, 1), [n if call.output == 1 else rest, points])
+        var none = p.full([rest if call.output == 1 else n, points], Float32(0))
+        var parts: List[Int] = [seed, none]
+        if call.output == 2:
+            parts = [none, seed]
+        var seeds = p.transpose(p.join(parts, 0))
+        var q = -1
+        var slopes = List[Int]()
+        var a = _back_over(p, members, String(""), _Asks(), states, seeds, times, t_first, theta, wide, carried, points, True, y_at, q, slopes)
+        var to_start = p.narrow(a, 0, 0, n)
+        if of_t0:
+            var y0 = p.narrow(p.line(start_kept), 0, b * n, n)
+            var less = _start_moved(p, program, t_first, y0, theta, a, n, k)
+            to_start = p.sub(to_start, p.narrow(less, 0, 1, n))
+            if of_args and k > 0:
+                q = p.sub(q, p.narrow(less, 0, 1 + n, k))
+        starts.append(to_start)
+        if of_args and k > 0:
+            to_args = q if to_args < 0 else p.add(to_args, q)  # (args are every state's: the sum, in the states' order)
+    var all_starts = p.reshape(p.join(starts, 0), call.in_shapes[start_at].dims())
+    if to_args >= 0:
+        to_args = p.reshape(to_args, call.in_shapes[args_at].dims())
+    r.give(start_at, all_starts)
     if to_args >= 0:
         r.give(args_at, to_args)
     r.refuse_answer(False, String("the integration did not reach every time of t_eval, or a value is not finite"))
     return True
 
 
+def _start_moved(mut p: RuleProgram, program: String, t_first: Int, y0: Int, theta: Int, a: Int, n: Int, k: Int) raises -> Int:
+    """With wrt='t0' S starts at -f(t0, y0, args), which moves with y0 and args: of the adjoint `a` at t0 of z = [y | S], (1 + n + k,) numbers,
+    a_S' df / d(t, y, args) there, what the gradients in y0 and args lose."""
+    var asks = _asks()
+    var asked = _ask_jacobian(p, _made(String(""), program), _point(p, t_first, y0, theta), -1)
+    var jac = p.output(asked, asks.jac, [n, 1 + n + k])
+    var of_slopes = p.reshape(p.narrow(a, 0, n, n), [1, n])
+    return p.line(p.matmul(of_slopes, jac))
+
+
 def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: String, method: String, options: String, n: Int, k: Int,
-            of_y0: Bool, of_numbers: Bool) raises -> Bool:
+            of_y0: Bool, of_numbers: Bool, of_t0: Bool) raises -> Bool:
     """Event e's times (m,), states (m, n), or the derivatives of either, (m, K) and (m, n, K) (module note THE EVENTS)."""
     var own = verify_c_function_find(call.name)
     var devices = 0
@@ -127,7 +162,7 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
     var e = call.output // n_out - 1
     var ne = _answers(events_program)
     var hits = call.out_shape.d[0]
-    var columns = (n if of_y0 else 0) + (k if of_numbers else 0)
+    var columns = (n if of_y0 else 0) + (k if of_numbers else 0) + (1 if of_t0 else 0)
     var wide = n * (1 + columns)
     var each = columns * (1 + n)
     if e < 0 or e >= ne or hits < 1 or columns < 1:
@@ -148,16 +183,17 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
     var dy_kept = mine if which == states_moved else r.keep_output(states_moved + part, [hits, n, columns])
     var span_kept = r.keep_input(call.array("t_span"))
     var args_kept = r.keep_input(args_at) if args_at >= 0 else -1
+    var start_kept = r.keep_input(start_at) if of_t0 else -1
     var g = r.gradient()
     r.failed = String(_STOPPED_WORDS)
     var where = String("mojolearn.") + call.name
     var asks = _asks()
     var plain = _made(String(""), program)
     var asking = _made(String(""), events_program)
-    var joined = program_words(sensitivity_record(program_loaded(program), n, k, of_y0, of_numbers, where))
+    var joined = program_words(sensitivity_record(program_loaded(program), n, k, of_y0, of_numbers, where, of_t0))
     var rate_of = _made(String(""), joined)
     var moved_of = _made(String(""), program_words(event_slopes_record(program_loaded(program), program_loaded(events_program), n, k, of_y0, of_numbers,
-                                                                       where)))
+                                                                       where, of_t0)))
     var carried = _carried(k, of_args)
     var members = _backward_members(_made(_augmented_form(k, carried, True), joined), method, options, k)
     var y_at = _output_named(verify_c_function_find(String("integrate.solve_ivp")), String("y"))
@@ -215,8 +251,16 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
     var slopes = List[Int]()
     var a = _back_over(p, members, String(""), asks, p.join(lines, 0), p.join(rows, 0), times_kept, t_first, theta, wide, carried, hits, True, y_at, q,
                        slopes)
-    var to_start = p.reshape(p.narrow(a, 0, 0, n), call.in_shapes[start_at].dims())
-    var to_args = p.reshape(p.add(q, p.reshape(direct, [k])), call.in_shapes[args_at].dims()) if of_args and k > 0 else -1
+    var to_start = p.narrow(a, 0, 0, n)
+    var to_args = p.add(q, p.reshape(direct, [k])) if of_args and k > 0 else -1
+    if of_t0:
+        var less = _start_moved(p, program, t_first, p.line(start_kept), theta, a, n, k)
+        to_start = p.sub(to_start, p.narrow(less, 0, 1, n))
+        if to_args >= 0:
+            to_args = p.sub(to_args, p.narrow(less, 0, 1 + n, k))
+    to_start = p.reshape(to_start, call.in_shapes[start_at].dims())
+    if to_args >= 0:
+        to_args = p.reshape(to_args, call.in_shapes[args_at].dims())
     r.give(start_at, to_start)
     if to_args >= 0:
         r.give(args_at, to_args)
@@ -234,5 +278,5 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, with rtol, atol and max_step given as "
-                  + "numbers; not with wrt='t0', whose derivative starts at -f(t0, y0), nor with linear, jac_sparsity, linear_solver or "
+                  + "numbers; the events of a batch of states have none, nor has a call with linear, jac_sparsity, linear_solver or "
                   + "preconditioner: the gradient of integrate.solve_ivp takes those")

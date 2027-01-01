@@ -116,7 +116,7 @@
     },
     {
       "name": "check_NOLA",
-      "doc": "Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. The sums are float64 on every device; the answer, True or False, is given on the host. Example: check_NOLA([0, 1], 2, 0) is False.",
+      "doc": "Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. The sums are float64 on every device; the answer, True or False, is given on the host. A window given by its values is read on the host, one copy of a tensor. Example: check_NOLA([0, 1], 2, 0) is False.",
       "signature": ["window", "nperseg", "noverlap", "tol", "*", "device"],
       "entry": {"operation": 6},
       "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],

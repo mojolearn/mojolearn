@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table tensordec 531462851205813394 92ba458ce4af766075fda094d9c3542a84746ae5c5224f77627600b662071fc3
+MOJOLEARN-VERIFY-DATA 2 table tensordec 1036404245125054809 282d9cdd593695f3c824ede0215c3be1fdca96acf4f44d265e924e405c811859
 unit 9
 tensordec
-layout 10
-1571747343
+layout 9
+305599832
 lanes 2
 28
 reach 904
@@ -71,87 +71,87 @@ unfolded_tensor
 weights
 pool 612
 h16:0000803f000000400000404000008040s8:unfoldeds15:unfolded_tensorh16:0000803f000040400000004000008040s16:matrix_or_vectors18:matrix_or_vec_lists8:matricess7:producth16:0000803f00000000000000400000a040s7:tensor1s7:tensor2h16:0000803f00000000000000000000803fs7:tensorss7:factorss7:weightss17:normalize_factorsh16:00004040000080400000c04000000041s9:factors.0s9:factors.1s9:n_sampless13:tensor_slicesh16:6666e63f9a9919409a991940cdcc4c40s13:projections.0h16:00004040000000000000000000008040s12:input_tensorh16:00008040000000000000000000000000s7:mu_inits13:learning_rateh16:000000000000a0400000000000000000s8:low_rank
-row 227
+row 185
 0
-i1571747343;s13:tensor.unfoldi1;s0:i0;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i45;t36;i46;i49;i47;i4;i44;d1;i44;d2;i44;d3;i44;d4;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;t36;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 276
+i305599832;s13:tensor.unfoldi1;s0:i0;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i45;t36;i46;i49;i47;i4;i44;d1;i44;d2;i44;d3;i44;d4;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;t36;i64;.
+row 234
 0
-i1571747343;s11:tensor.foldi1;s0:i0;i0;i0;i7;s4:modei8;i0;i1;i7;s5:shapei8;i7;i2;i2;i2;i11;t47;i0;i2;i2;i2;i1;i1;t66;i45;s6:tensori46;i49;i47;i4;i44;d1;i44;d2;i44;d3;i44;d4;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 290
+i305599832;s11:tensor.foldi1;s0:i0;i0;i0;i7;s4:modei8;i0;i1;i7;s5:shapei8;i7;i2;i2;i2;i11;t47;i0;i2;i2;i2;i1;i1;t66;i45;s6:tensori46;i49;i47;i4;i44;d1;i44;d2;i44;d3;i44;d4;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;s6:tensori64;.
+row 248
 0
-i1571747343;s15:tensor.mode_doti1;s0:i0;i0;i0;i7;s4:modei8;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i11;t102;i0;i2;i1;i2;i1;i0;h8:0000803f0000803fi45;s6:tensori46;i49;i47;i2;i44;d4;i44;d6;i48;d0;i49;s0:i50;i0;i51;i2;i52;i1;i52;i2;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 317
+i305599832;s15:tensor.mode_doti1;s0:i0;i0;i0;i7;s4:modei8;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i11;t102;i0;i2;i1;i2;i1;i0;h8:0000803f0000803fi45;s6:tensori46;i49;i47;i2;i44;d4;i44;d6;i48;d0;i49;s0:i50;i0;i51;i2;i52;i1;i52;i2;i85;s6:tensori64;.
+row 275
 0
-i1571747343;s21:tensor.multi_mode_doti1;s0:i0;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i11;t122;i0;i2;i1;i2;i1;i0;h8:0000803f0000803fi11;t122;i0;i2;i1;i2;i1;i0;h8:0000803f0000803fi45;s6:tensori46;i49;i47;i1;i44;d10;i48;d0;i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s21:tensor.multi_mode_doti1;s0:i0;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i11;t122;i0;i2;i1;i2;i1;i0;h8:0000803f0000803fi11;t122;i0;i2;i1;i2;i1;i0;h8:0000803f0000803fi45;s6:tensori46;i49;i47;i1;i44;d10;i48;d0;i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i85;s6:tensori64;.
+row 250
+0
+i305599832;s16:tensor.kroneckeri1;s0:i0;i0;i0;i11;t144;i0;i2;i1;i2;i1;i0;h8:0000803f00000040i11;t144;i0;i2;i1;i2;i1;i0;h8:0000803f00002041i45;t155;i46;i49;i47;i4;i44;d1;i44;d10;i44;d2;i44;d20;i48;d0;i49;s0:i50;i0;i51;i2;i52;i1;i52;i4;i85;t155;i64;.
+row 249
+0
+i305599832;s17:tensor.khatri_raoi1;s0:i0;i0;i0;i11;t144;i0;i2;i2;i2;i1;i1;t0;i11;t144;i0;i2;i2;i2;i1;i1;t165;i45;t155;i46;i49;i47;i8;i44;d1;i44;d0;i44;d2;i44;d10;i44;d3;i44;d0;i44;d6;i44;d20;i48;d0;i49;s0:i50;i0;i51;i2;i52;i4;i52;i2;i85;t155;i64;.
+row 186
+0
+i305599832;s12:tensor.inneri1;s0:i0;i0;i0;i11;t201;i0;i2;i2;i2;i1;i1;t0;i11;t211;i0;i2;i2;i2;i1;i1;t221;i45;s5:inneri46;i1;i47;i1;i44;d5;i48;d0;i49;s0:i50;i-1;i51;i-1;i85;s5:inneri64;.
+row 246
+0
+i305599832;s12:tensor.outeri1;s0:i0;i0;i0;i11;t257;i0;i1;i2;i1;i0;h8:0000803f00000040i11;t257;i0;i1;i2;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d3;i44;d4;i44;d6;i44;d8;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;s6:tensori64;.
+row 312
+0
+i305599832;s31:tensor.unfolding_dot_khatri_raoi1;s0:i0;i0;i0;i7;s4:modei8;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f0000803fi11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f00002041i45;s6:mttkrpi46;i49;i47;i2;i44;d21;i44;d43;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;s6:mttkrpi64;.
+row 296
+0
+i305599832;s19:tensor.cp_to_tensori1;s0:i0;i0;i0;i11;t277;i0;i1;i1;i1;i0;h4:00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d6;i44;d8;i44;d12;i44;d16;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;s6:tensori64;.
+row 305
+0
+i305599832;s23:tensor.tucker_to_tensori1;s0:i0;i0;i0;i11;s4:corei0;i2;i1;i1;i1;i0;h4:00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d6;i44;d8;i44;d12;i44;d16;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;s6:tensori64;.
+row 265
+0
+i305599832;s19:tensor.tt_to_tensori1;s0:i0;i0;i0;i11;t267;i0;i3;i1;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i3;i1;i2;i1;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d3;i44;d4;i44;d6;i44;d8;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;s6:tensori64;.
+row 172
+0
+i305599832;s19:tensor.tr_to_tensori1;s0:i0;i0;i0;i11;t267;i0;i3;i2;i1;i2;i1;i1;t0;i45;s6:tensori46;i49;i47;i1;i44;d5;i48;d0;i49;s0:i50;i0;i51;i1;i52;i1;i85;s6:tensori64;.
 row 292
 0
-i1571747343;s16:tensor.kroneckeri1;s0:i0;i0;i0;i11;t144;i0;i2;i1;i2;i1;i0;h8:0000803f00000040i11;t144;i0;i2;i1;i2;i1;i0;h8:0000803f00002041i45;t155;i46;i49;i47;i4;i44;d1;i44;d10;i44;d2;i44;d20;i48;d0;i49;s0:i50;i0;i51;i2;i52;i1;i52;i4;i45;t155;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 291
+i305599832;s26:tensor.tt_matrix_to_tensori1;s0:i0;i0;i0;i11;t267;i0;i4;i1;i1;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i4;i1;i2;i1;i1;i1;i0;h8:0000803f00004040i45;s6:tensori46;i49;i47;i4;i44;d1;i44;d2;i44;d3;i44;d6;i48;d0;i49;s0:i50;i0;i51;i4;i52;i1;i52;i2;i52;i2;i52;i1;i85;s6:tensori64;.
+row 489
 0
-i1571747343;s17:tensor.khatri_raoi1;s0:i0;i0;i0;i11;t144;i0;i2;i2;i2;i1;i1;t0;i11;t144;i0;i2;i2;i2;i1;i1;t165;i45;t155;i46;i49;i47;i8;i44;d1;i44;d0;i44;d2;i44;d10;i44;d3;i44;d0;i44;d6;i44;d20;i48;d0;i49;s0:i50;i0;i51;i2;i52;i4;i52;i2;i45;t155;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 228
+i305599832;s14:tensor.parafaci1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t277;i46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;t277;i64;i85;s6:errorsi1024;.
+row 258
 0
-i1571747343;s12:tensor.inneri1;s0:i0;i0;i0;i11;t201;i0;i2;i2;i2;i1;i1;t0;i11;t211;i0;i2;i2;i2;i1;i1;t221;i45;s5:inneri46;i1;i47;i1;i44;d5;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:inneri46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 288
+i305599832;s27:tensor.non_negative_parafaci1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t277;i46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i85;t277;i64;i85;s6:errorsi1024;.
+row 263
 0
-i1571747343;s12:tensor.outeri1;s0:i0;i0;i0;i11;t257;i0;i1;i2;i1;i0;h8:0000803f00000040i11;t257;i0;i1;i2;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d3;i44;d4;i44;d6;i44;d8;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 354
+i305599832;s32:tensor.non_negative_parafac_halsi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t277;i46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i85;t277;i64;i85;s6:errorsi1024;.
+row 423
 0
-i1571747343;s31:tensor.unfolding_dot_khatri_raoi1;s0:i0;i0;i0;i7;s4:modei8;i0;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t0;i11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f0000803fi11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f00002041i45;s6:mttkrpi46;i49;i47;i2;i44;d21;i44;d43;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;s6:mttkrpi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 338
+i305599832;s25:tensor.randomised_parafaci1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t368;i8;i0;i4;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;t277;i64;i85;s6:errorsi1024;.
+row 350
 0
-i1571747343;s19:tensor.cp_to_tensori1;s0:i0;i0;i0;i11;t277;i0;i1;i1;i1;i0;h4:00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d6;i44;d8;i44;d12;i44;d16;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 347
+i305599832;s15:tensor.parafac2i1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;t380;i0;i2;i2;i2;i1;i1;t397;i45;t277;i46;i49;i47;i1;i44;d5;i48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i45;t433;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;t277;i64;i85;s6:errorsi1024;.
+row 298
 0
-i1571747343;s23:tensor.tucker_to_tensori1;s0:i0;i0;i0;i11;s4:corei0;i2;i1;i1;i1;i0;h4:00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i2;i2;i1;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d6;i44;d8;i44;d12;i44;d16;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 307
+i305599832;s12:tensor.hosvdi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t450;i45;s4:corei46;i49;i47;i1;i44;d4;i48;x3ec92a737110e454i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i45;t344;i46;i49;i47;i2;i44;d0;i44;d1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;s4:corei64;.
+row 360
 0
-i1571747343;s19:tensor.tt_to_tensori1;s0:i0;i0;i0;i11;t267;i0;i3;i1;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i3;i1;i2;i1;i1;i0;h8:0000404000008040i45;s6:tensori46;i49;i47;i4;i44;d3;i44;d4;i44;d6;i44;d8;i48;d0;i49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 214
+i305599832;s13:tensor.tuckeri1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;s4:corei46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i45;t356;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;s4:corei64;i85;s6:errorsi1024;.
+row 290
 0
-i1571747343;s19:tensor.tr_to_tensori1;s0:i0;i0;i0;i11;t267;i0;i3;i2;i1;i2;i1;i1;t0;i45;s6:tensori46;i49;i47;i1;i44;d5;i48;d0;i49;s0:i50;i0;i51;i1;i52;i1;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 334
+i305599832;s21:tensor.partial_tuckeri1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;s5:modesi8;i7;i1;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;s4:corei46;i49;i47;i2;i44;x401ad5336735993fi44;x4021e3779b421046i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i2;i52;i1;i52;i2;i85;s4:corei64;i85;s6:errorsi1024;.
+row 251
 0
-i1571747343;s26:tensor.tt_matrix_to_tensori1;s0:i0;i0;i0;i11;t267;i0;i4;i1;i1;i2;i1;i1;i0;h8:0000803f00000040i11;t267;i0;i4;i1;i2;i1;i1;i1;i0;h8:0000803f00004040i45;s6:tensori46;i49;i47;i4;i44;d1;i44;d2;i44;d3;i44;d6;i48;d0;i49;s0:i50;i0;i51;i4;i52;i1;i52;i2;i52;i2;i52;i1;i45;s6:tensori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 572
-0
-i1571747343;s14:tensor.parafaci1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t277;i46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t277;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 341
-0
-i1571747343;s27:tensor.non_negative_parafaci1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t277;i46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i45;t277;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 346
-0
-i1571747343;s32:tensor.non_negative_parafac_halsi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t277;i46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i45;t277;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 506
-0
-i1571747343;s25:tensor.randomised_parafaci1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t368;i8;i0;i4;i7;t287;i8;i2;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t277;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 433
-0
-i1571747343;s15:tensor.parafac2i1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;t287;i8;i2;i1;i11;t380;i0;i2;i2;i2;i1;i1;t397;i45;t277;i46;i49;i47;i1;i44;d5;i48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i1;i52;i1;i45;t433;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t277;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 340
-0
-i1571747343;s12:tensor.hosvdi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t450;i45;s4:corei46;i49;i47;i1;i44;d4;i48;x3ec92a737110e454i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i45;t344;i46;i49;i47;i2;i44;d0;i44;d1;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;s4:corei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 443
-0
-i1571747343;s13:tensor.tuckeri1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;s4:corei46;i49;i47;i1;i44;x40265c558644523fi48;x3ef4f8b588e368f1i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i45;t356;i46;i49;i47;i2;i44;x3fe3333333333333i44;x3fe999999999999ai48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;s4:corei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 373
-0
-i1571747343;s21:tensor.partial_tuckeri1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i7;s5:modesi8;i7;i1;i0;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;s4:corei46;i49;i47;i2;i44;x401ad5336735993fi44;x4021e3779b421046i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i2;i52;i1;i52;i2;i45;s4:corei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 334
-0
-i1571747343;s26:tensor.non_negative_tuckeri1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;s4:corei46;i49;i47;i1;i44;x40265c558644523fi48;x3eff75104d551d69i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i45;s4:corei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 362
-0
-i1571747343;s19:tensor.tensor_traini1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;t486;i0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x401ad5336735993fi44;x4021e3779b421046i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;.
-row 223
-0
-i1571747343;s26:tensor.tensor_train_matrixi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i4;i44;d3;i44;d4;i44;d6;i44;d8;i48;d0;i49;s0:i50;i0;i51;i4;i52;i1;i52;i2;i52;i2;i52;i1;.
+i305599832;s26:tensor.non_negative_tuckeri1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;s4:corei46;i49;i47;i1;i44;x40265c558644523fi48;x3eff75104d551d69i49;s0:i50;i0;i51;i2;i52;i1;i52;i1;i85;s4:corei64;i85;s6:errorsi1024;.
 row 361
 0
-i1571747343;s18:tensor.tensor_ringi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;t486;i0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x401ad5336735993fi44;x4021e3779b421046i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;.
-row 419
+i305599832;s19:tensor.tensor_traini1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;t486;i0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x401ad5336735993fi44;x4021e3779b421046i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;.
+row 222
 0
-i1571747343;s40:tensor.symmetric_parafac_power_iterationi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t502;i45;t277;i46;i49;i47;i1;i44;d4;i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i1;i52;i1;i45;s6:factori46;i49;i47;i2;i44;d1;i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i45;t277;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:factori46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 466
+i305599832;s26:tensor.tensor_train_matrixi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i4;i44;d3;i44;d4;i44;d6;i44;d8;i48;d0;i49;s0:i50;i0;i51;i4;i52;i1;i52;i2;i52;i2;i52;i1;.
+row 360
 0
-i1571747343;s17:tensor.robust_pcai1;s0:i0;i0;i0;i7;s5:reg_Ei8;i1;x3fb999999999999ai7;t538;i8;i1;d1;i7;t548;i8;i1;d1;i7;s3:toli8;i1;x3ee4f8b588e368f1i11;s1:Xi0;i2;i2;i2;i1;i1;t565;i45;s6:sparsei46;i49;i47;i4;i44;d0;i44;d5;i44;d0;i44;d0;i48;x3f50624dd2f1a9fci49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i45;t601;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:sparsei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:errorsi46;i1024;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s18:tensor.tensor_ringi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;t486;i0;i2;i2;i2;i1;i1;t308;i45;t344;i46;i49;i47;i2;i44;x3fdc9f25ca94e428i44;x3fec9f25ca94e428i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;i45;t356;i46;i49;i47;i2;i44;x401ad5336735993fi44;x4021e3779b421046i48;x3ee4f8b588e368f1i49;s0:i50;i0;i51;i3;i52;i1;i52;i2;i52;i1;.
+row 336
+0
+i305599832;s40:tensor.symmetric_parafac_power_iterationi1;s0:i0;i0;i0;i7;s4:ranki8;i0;i1;i11;s6:tensori0;i2;i2;i2;i1;i1;t502;i45;t277;i46;i49;i47;i1;i44;d4;i48;x3ec0c6f7a0b5ed8di49;s0:i50;i0;i51;i1;i52;i1;i45;s6:factori46;i49;i47;i2;i44;d1;i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i0;i51;i2;i52;i2;i52;i1;i85;t277;i64;i85;s6:factori64;.
+row 342
+0
+i305599832;s17:tensor.robust_pcai1;s0:i0;i0;i0;i7;s5:reg_Ei8;i1;x3fb999999999999ai7;t538;i8;i1;d1;i7;t548;i8;i1;d1;i7;s3:toli8;i1;x3ee4f8b588e368f1i11;s1:Xi0;i2;i2;i2;i1;i1;t565;i45;s6:sparsei46;i49;i47;i4;i44;d0;i44;d5;i44;d0;i44;d0;i48;x3f50624dd2f1a9fci49;s0:i50;i0;i51;i2;i52;i2;i52;i2;i85;t601;i64;i85;s6:sparsei64;i85;s6:errorsi1024;.

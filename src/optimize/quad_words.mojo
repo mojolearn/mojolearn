@@ -2,11 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The words of the quadrature functions (lane w751: scipy.integrate's quad, nquad, quad_vec, cubature, tanhsinh, nsum,
-fixed_quad and qmc_quad): what a column holds between two launches, and where. No import, no state.
+fixed_quad and qmc_quad): what a column holds between two launches, and where. No state.
 
 THE WORK WORDS of a column are one run of 64-bit words: float64 bit patterns, or plain integers where a line below says
 so. A driver (optimize/quad_adaptive.mojo, optimize/quad_elementwise.mojo) lays them out and passes the places of
-each part as the launch's integers (`QuadArgs`).
+each part as the launch's integers (`QuadArgs`). (The one import is the compiler's word for a define: QUAD_PRODUCT_KEPT.)
 
 A RULE of n nodes in d dimensions:
   QR_TABLE    n x d nodes (a row a node), n weights, n weights of the lower rule (0 where it has no such node)
@@ -23,6 +23,7 @@ A CELL (an interval, a box) is CELL_DIM words a dimension, then `tail` words, th
   QT_BOTH  x = (1 - |t|) / t, the value times 1 / t^2           (-inf, inf), t from -1 to 1
   QT_FOLD  x = (1 - t) / t, (f(x) + f(-x)) / t^2                (-inf, inf), t from 0 to 1 (QUADPACK's qagi)
 """
+from std.sys import is_defined
 
 comptime CELL_DIM = 4
 comptime QT_NONE = 0
@@ -74,6 +75,14 @@ comptime QC_ANSWER_NUMBERS = 56  # an element's value and its error, float64
 comptime QC_ANSWER_WHOLES = 57   # two elements' whole numbers, int32, in one word
 comptime QC_ANSWER_SCALED = 58   # fixed_quad: one output's sum times half the range
 comptime QC_ANSWER_QMC = 59      # qmc_quad: the mean of the estimates and its standard error
+comptime QC_MEETS = 60     # whether a run of QUAD_MEETS_RUN elements holds one whose word is, or is not, a number
+comptime QUAD_MEETS_RUN = 64
+comptime QC_KEPT_WEIGHT = 61     # a product rule's weight, or its lower rule's, at one node: what QUAD_PRODUCT_KEPT keeps
+#: OWED A/B (lane w1441; w1356 18): -D MOJOLEARN_OPTIMIZE_FAST_PRODUCT_WEIGHTS, default off. A product rule's n weights and n
+#: lower weights are made once, by one launch, behind the rule's words, where the default multiplies d factors again for every
+#: node, cell and output. A rule of more nodes than QUAD_KEPT_NODES keeps none. The same words; nothing was run
+comptime QUAD_PRODUCT_KEPT = is_defined["MOJOLEARN_OPTIMIZE_FAST_PRODUCT_WEIGHTS"]()
+comptime QUAD_KEPT_NODES = 262144
 # (43 .. 54 are a density's: optimize/density_cells.mojo DN_*; from 256 on, past every sum of the two below, a program's over
 # an array: optimize/program_cells.mojo PG_*)
 comptime QC_LOGS = 64      # tanhsinh and nsum with log=True: a launch 7 .. 18 plus this, every value a logarithm

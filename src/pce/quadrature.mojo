@@ -92,10 +92,9 @@ def _gauss[DEVICE: Bool](joint: Joint, d: Int, order: Int, compute: NativeDescri
     var x = call.room(points)
     var w = call.room(points)
     call.run[PC_NODE](points, 400 * points, p, 0, 0, 0, x, w)
-    var nodes = call.home(x)
-    var weights = call.home(w)
+    var found = call.homes([x, w])
     call.finish()
-    return Rule(_words(nodes), _words(weights), True)
+    return Rule(_words(found[0]), _words(found[1]), True)
 
 
 def _support(joint: Joint, d: Int) raises -> Tuple[UInt64, UInt64]:
@@ -132,8 +131,8 @@ def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, instead: In
     asked_of[DEVICE](joint, d, call.place(x), call.place(density), n, ASK_DENSITY, compute)
     var w = call.room(n)
     call.run[PC_CLENSHAW, 1](n, 40 * n, p, 0, density, 0, w, 0)
-    var nodes = call.home(x)
-    var weights = _words(call.home(w))
+    var found = call.homes([x, w])
+    var weights = _words(found[1])
     call.finish()
     var total = D64_ZERO
     for k in range(n):  # small-loop(the nodes of one rule)
@@ -145,7 +144,7 @@ def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, instead: In
                           + "rule='gaussian'")
     for k in range(n):  # small-loop(as above)
         weights[k] = ddiv(weights[k], total)
-    return Rule(_words(nodes), weights^, False)
+    return Rule(_words(found[0]), weights^, False)
 
 
 def _leja_values[DEVICE: Bool](joint: Joint, d: Int, var points: List[UInt64], nodes: List[UInt64],

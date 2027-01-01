@@ -18,8 +18,8 @@
       "mismatch_text": "ValueError: y must be a 1-D buffer array matching X rows",
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 2}, "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "shape_text": "ValueError: X must be a nonempty dense 2-D buffer array", "doc": "The training data, in the order given to cross_val_score; read on the host and hashed as given (dtype, shape, bytes)."},
-        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: y must be a 1-D buffer array matching X rows", "doc": "The targets, in the same order."},
-        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group labels, when the splitter reads them."}
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: y must be a 1-D buffer array matching X rows", "doc": "The targets, in the same order. They are read on the host, one copy of a tensor, and hashed as given."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group labels, when the splitter reads them. They are read on the host, one copy of a tensor, and hashed as given."}
       ],
       "params": [
         {"name": "estimator", "type": "estimator", "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: split_descriptor(): estimator is a Mojolearn estimator (a state handle of this library) or None, got {repr}", "TypeError: split_descriptor(): estimator is a Mojolearn estimator (a state handle of this library) or None, got {repr}", "TypeError: split_descriptor(): estimator is a Mojolearn estimator (a state handle of this library) or None, got {repr}", "TypeError: split_descriptor(): estimator is a Mojolearn estimator (a state handle of this library) or None, got {repr}", ""], "stage": "construct", "value": "estimator|None", "doc": "The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds are stratified)."},
@@ -69,7 +69,7 @@
     },
     {
       "name": "check_cv",
-      "doc": "Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.",
+      "doc": "Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is. y is read on the host.",
       "signature": ["cv", "y", "*", "classifier", "shuffle", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 2, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},

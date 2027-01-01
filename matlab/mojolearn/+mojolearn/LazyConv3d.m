@@ -1,5 +1,5 @@
 classdef LazyConv3d < mojolearn.Model
-%LAZYCONV3D  A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
+%LAZYCONV3D  A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
 %
 %   m = mojolearn.LazyConv3d(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -12,7 +12,7 @@ classdef LazyConv3d < mojolearn.Model
 %     dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
 %     groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
 %     bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
-%     padding_mode: Must be 'zeros' (str, default "zeros").
+%     padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end) (int|float|bool|str|None|tuple|list, default "zeros").
 %     device: Must be None: the parameters are where the model is (Sequential's device) (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     dtype: Must be None: the parameters have the model's dtype (Sequential.to converts it) (str|None, default null).
 %

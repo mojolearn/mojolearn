@@ -1359,6 +1359,10 @@ def exp (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #
 def expand (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "expand" args kwargs
 
+/-- Python's `explain` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def explain (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "explain" args kwargs
+
 /-- Python's `exponential` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def exponential (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "exponential" args kwargs
@@ -2551,6 +2555,14 @@ def randperm (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs
 def read (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "read" args kwargs
 
+/-- Python's `recalculate_item` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def recalculateItem (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "recalculate_item" args kwargs
+
+/-- Python's `recalculate_user` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def recalculateUser (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "recalculate_user" args kwargs
+
 /-- Python's `reciprocal` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def reciprocal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "reciprocal" args kwargs
@@ -2922,6 +2934,10 @@ def silu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := 
 /-- Python's `similar_items` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def similarItems (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "similar_items" args kwargs
+
+/-- Python's `similar_users` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def similarUsers (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "similar_users" args kwargs
 
 /-- Python's `simulate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def simulate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

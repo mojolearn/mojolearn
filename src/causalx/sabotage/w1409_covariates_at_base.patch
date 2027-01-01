@@ -1,7 +1,7 @@
 --- a/causalx/staggered.mojo
 +++ b/causalx/staggered.mojo
-@@ -235,3 +235,3 @@
+@@ -247,3 +247,3 @@
          for i in range(c):  # small-loop(the cells)
 -            earlier.append(min(kept.at[i], kept.base[i]))
 +            earlier.append(kept.base[i])  # SABOTAGE w1409-covariates-at-base: the covariates of the base time, later or not
-         var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, earlier, member, controls, moved, method, who, held)
+         var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, earlier, member, controls, moved, method, who, held, g)
