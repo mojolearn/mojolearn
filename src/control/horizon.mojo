@@ -31,7 +31,7 @@ from core.result_store import result_at
 from core.session_context import sequence_ctx
 from core.step_run import StepBody, StepInts, StepRun
 from core.verify_c import verify_c_result_free
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime _MOST = 2147483646
@@ -310,6 +310,11 @@ struct HorizonRun(Movable):
     var q_there: Int
     var low_there: Int
     var high_there: Int
+    #: what the copies since the last wait read and write (`_settled`); none on the host
+    var views: List[DeviceBuffer[DType.int32]]
+    #: optimize.solve_qp and linalg.cho_solve, each found at the first step that calls it (-1: not yet)
+    var solver: Int
+    var back_solver: Int
 
     def __init__(out self, ask: HorizonAsk) raises:
         var B = ask.problems
@@ -352,6 +357,9 @@ struct HorizonRun(Movable):
         self.q_there = 0
         self.low_there = 0
         self.high_there = 0
+        self.views = List[DeviceBuffer[DType.int32]]()
+        self.solver = -1
+        self.back_solver = -1
         var ctx = List[DeviceContext]()
         comptime if _DEVICE:
             ctx.append(sequence_ctx())
@@ -401,19 +409,24 @@ struct HorizonRun(Movable):
     # ---- the program
 
     def _lent(mut self, at: Int, count: Int, before: Int) raises -> Int:
-        """`count` float32 words at int `at` where optimize.solve_qp reads them: device words of the call's own (one copy), those at `before` where
-        an earlier step made them, or the host's place."""
+        """`count` float32 words at int `at` where a function of the library reads them: device words of the call's own (one copy), those at
+        `before` where an earlier step made them, or the host's place. The caller asks `_settled` before the function is called."""
         comptime if _DEVICE:
             var room = before if before != 0 else self.rooms.room(count)
             var dst = device_view[DType.int32](self.run.ctx[0], room, count)
             var own = self.run.on_i[0].create_sub_buffer[DType.int32](at, count)
             self.run.ctx[0].enqueue_copy(dst_buf=dst, src_buf=own)
-            self.run.ctx[0].synchronize()
-            _ = dst^  # views, read by the copy the wait ended
-            _ = own^
+            self.views.append(dst^)
+            self.views.append(own^)
             return room
         else:
             return Int(self.run.i.unsafe_ptr()) + 4 * at
+
+    def _settled(mut self) raises:
+        """The one wait for what was copied since the last one: a function of the library may read on a queue of its own, and a RESULT is freed."""
+        comptime if _DEVICE:
+            self.run.ctx[0].synchronize()
+            self.views.clear()  # views, read by the copies the wait ended
 
     def open(mut self) raises:
         """Phi, Gamma, H and the constraints' matrix."""
@@ -429,6 +442,7 @@ struct HorizonRun(Movable):
         if rows > 0:
             self.run.run[HZ_ROWS](rows * controls, rows * controls, StepInts(0, self.rows_at))
             self.rows_there = self._lent(self.rows_at, rows * controls, 0)
+        self._settled()
 
     def plan(mut self, step: Int, eps: Float64, turns: Int, duals: Int, duals_there: Bool, mut states: List[Int32],
              mut polish: List[Int32], mut results: List[Int]) raises:
@@ -470,9 +484,12 @@ struct HorizonRun(Movable):
             call.array("A", self.rows_there, _DEVICE, [rows, controls])
             call.array("l", self.low_there, _DEVICE, [B, rows])
             call.array("u", self.high_there, _DEVICE, [B, rows])
+        self._settled()
         var idle = List[Int32](capacity=B)
         var some = False
-        var handle = call.run()
+        if self.solver < 0:
+            self.solver = call.found()
+        var handle = call.run_of(self.solver)
         try:
             var made = result_at(handle)
             var x = library_field(handle, String("x"))
@@ -482,6 +499,7 @@ struct HorizonRun(Movable):
                 var y = library_field(handle, String("y"))
                 self._duals(made[].arrays[y].on_device(), made[].arrays[y].device_word(0) if made[].arrays[y].on_device()
                             else Int(made[].arrays[y].data.unsafe_ptr()), B * rows, duals, duals_there)
+            self._settled()  # (the RESULT the two copies read goes below)
             var codes = f5_words32(Int(made[].arrays[library_field(handle, String("status_val"))].data.unsafe_ptr()))
             var words = f5_words32(Int(made[].arrays[library_field(handle, String("status_polish"))].data.unsafe_ptr()))
             for b in range(B):  # PACK: the solver's words
@@ -536,6 +554,7 @@ struct HorizonRun(Movable):
         var controls = self.ask.horizon * self.ask.m
         self.run.run[HZ_SLOPE](B * controls, B * controls * self.ask.horizon * self.ask.n, StepInts(0, self.q_at, step))
         self.q_there = self._lent(self.q_at, B * controls, self.q_there)
+        self._settled()
         var held = result_at(self.factor)
         var c = library_field(self.factor, String("c"))
         var call = LibraryCall(String("linalg.cho_solve"))
@@ -543,42 +562,43 @@ struct HorizonRun(Movable):
         call.array("c", held[].arrays[c].device_word(0) if held[].arrays[c].on_device() else Int(held[].arrays[c].data.unsafe_ptr()),
                    held[].arrays[c].on_device(), [controls, controls])
         call.array("b", self.q_there, _DEVICE, [controls, B])
-        var handle = call.run()
+        if self.back_solver < 0:
+            self.back_solver = call.found()
+        var handle = call.run_of(self.back_solver)
         try:
             var made = result_at(handle)
             var x = library_field(handle, String("x"))
             self._taken(made[].arrays[x].on_device(), made[].arrays[x].device_word(0) if made[].arrays[x].on_device()
                         else Int(made[].arrays[x].data.unsafe_ptr()), B * controls)
+            self._settled()
         finally:
             verify_c_result_free(handle)
         self.run.run[HZ_MOVE](B * controls, B * controls, StepInts(0, self.gate, self.idle_at))
         self._reached()
 
     def _taken(mut self, there: Bool, address: Int, count: Int) raises:
-        """The solution's float32 words to the gate, where HZ_CLIP reads them."""
+        """The solution's float32 words to the gate, where HZ_CLIP reads them; `_settled` before they may go."""
         comptime if _DEVICE:
             var given = lent_words[DType.int32](self.run.ctx[0], address, count, there)
             var own = self.run.on_i[0].create_sub_buffer[DType.int32](self.gate, count)
             self.run.ctx[0].enqueue_copy(dst_buf=own, src_buf=given)
-            self.run.ctx[0].synchronize()
-            _ = given^  # views, read by the copy the wait ended
-            _ = own^
+            self.views.append(given^)
+            self.views.append(own^)
         else:
             unsafe_memcpy(dest=_FP(unsafe_from_address=Int(self.run.i.unsafe_ptr()) + 4 * self.gate), src=_FP(unsafe_from_address=address), count=count)
 
     def _duals(mut self, there: Bool, address: Int, count: Int, to: Int, to_there: Bool) raises:
-        """The multipliers' float32 words to their answer."""
+        """The multipliers' float32 words to their answer; `_settled` before they may go."""
         comptime if _DEVICE:
-            var given = lent_words[DType.float32](self.run.ctx[0], address, count, there)
+            # (as int32 words, bit for bit: a copy, and a host answer holds no number that the solver did not publish)
+            var given = lent_words[DType.int32](self.run.ctx[0], address, count, there)
             if to_there:
-                var dst = answer_words[DType.float32](self.run.ctx[0], to, count, True)
+                var dst = answer_words[DType.int32](self.run.ctx[0], to, count, True)
                 self.run.ctx[0].enqueue_copy(dst_buf=dst, src_buf=given)
-                self.run.ctx[0].synchronize()
-                _ = dst^
+                self.views.append(dst^)
             else:
-                answer_land[DType.float32](self.run.ctx[0], given, to, count, False, MEMBER_F32)
-                self.run.ctx[0].synchronize()
-            _ = given^  # read by the copy the wait ended
+                answer_land[DType.int32](self.run.ctx[0], given, to, count, False, MEMBER_F32)
+            self.views.append(given^)
         else:
             unsafe_memcpy(dest=_FP(unsafe_from_address=to), src=_FP(unsafe_from_address=address), count=count)
 

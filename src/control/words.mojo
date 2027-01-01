@@ -57,7 +57,7 @@ comptime CW_SCRATCH = 44
 # ---- where the int32 words of a problem stand
 comptime CI_STATE = 45       # B: CS_*
 comptime CI_TURNS = 46       # B: the iterations made
-comptime CI_FAILED = 47      # B: 1 where the last sweep met a control weight that is not positive definite
+comptime CI_FAILED = 47      # B: 1 where the last sweep met a control weight that is not positive definite; CF_STANDS behind a step not taken
 comptime CI_HELD = 48        # B x T x m: CH_* where a control is held at a bound, else 0
 comptime CW_W = 49           # the asking plan of the dynamics' slopes weighed by a costate (-1: none)
 # ---- (64-bit words again) of a gradient alone, -1 where the call has none of it
@@ -66,6 +66,9 @@ comptime CW_PUSH = 51        # B x T x m: the adjoint's rest in a held control's
 comptime CW_LOBAR = 52       # the gradients in the numbers of u_lower and of u_upper
 comptime CW_HIBAR = 53
 comptime CI_WORDS = 54
+
+#: at CI_FAILED between CT_PICK and the next sweep: the plan did not move, and its derivatives stand
+comptime CF_STANDS = 2
 
 # ---- which bound holds a control
 comptime CH_LOWER = 1
@@ -93,7 +96,7 @@ comptime CT_NARROW = 1       # and back
 comptime CT_COPY = 2         # word a2 + t from word a1 + t % a3
 comptime CT_FILL = 3         # 0 in word a1 + t
 comptime CT_ROLL = 4         # (problem, try): stages a2 .. a3; a4 1: the first trajectory
-comptime CT_PICK = 5         # (problem); a4 as above
+comptime CT_PICK = 5         # (problem); a4 as above; a1 1: the derivatives of a plan that does not move stand (CF_STANDS)
 comptime CT_JACOBIAN = 6     # (problem, stage)
 comptime CT_SECOND = 7       # a2 CK_*; a3 one stage of every problem, or -1: every stage
 comptime CT_SWEEP = 8        # (problem): stages a2 down to a3

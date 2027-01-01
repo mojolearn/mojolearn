@@ -71,14 +71,16 @@ struct _Loop(Movable):
     var n: Int
     var there: Bool
     var discrete: Bool
+    var function: Int  # signal's, found at the first response (-1: not yet)
 
     def __init__(out self, mut run: LinearRun, a: Int, b: Int, c: Int, d: Int, discrete: Bool) raises:
         self.places = [run.placed(a), run.placed(b), run.placed(c), run.placed(d)]
         self.n = run.kit.r(a)
         self.there = run.kit.resident
         self.discrete = discrete
+        self.function = -1
 
-    def response(self, mut w: List[UInt64]) raises -> List[UInt64]:
+    def response(mut self, mut w: List[UInt64]) raises -> List[UInt64]:
         """H at the frequencies w, (re, im) a frequency; without any: at _GRID that the system places, which are then w. A sampled system's are
         in radians a sample."""
         var call = LibraryCall(String("signal.system_freqresp"))
@@ -98,7 +100,9 @@ struct _Loop(Movable):
             call.setting(String("w"), SchemaValue(numbers^))
         else:
             call.setting(String("n"), SchemaValue(SCHEMA_VALUE_INT, Float64(count), String("")))
-        var handle = call.run()
+        if self.function < 0:
+            self.function = call.found()
+        var handle = call.run_of(self.function)
         _ = len(step)  # read through its address during the call
         var made = List[UInt64]()
         try:

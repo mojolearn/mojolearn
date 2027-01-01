@@ -24,7 +24,7 @@ its step reads. No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS: of
 from std.memory import bitcast
 from control.stage_solve import HP, WP, dot_from, stage_slots, stage_solve, stage_value
 from control.words import (
-    CH_LOWER, CH_UPPER, CT_BOUNDS, CT_PRICED, CW_PRICE, CW_PUSH,
+    CF_STANDS, CH_LOWER, CH_UPPER, CT_BOUNDS, CT_PRICED, CW_PRICE, CW_PUSH,
     CI_B, CI_BOUNDED, CI_FAILED, CI_HELD, CI_K, CI_M, CI_N, CI_ROWS, CI_STATE, CI_STEPS, CI_T, CI_TRIES, CI_TURNS, CK_COST, CK_DYNAMICS, CK_END,
     CM_EPS, CM_LARGEST, CM_MU, CM_SLOPE, CM_WORDS, CS_CROSSED, CS_DONE, CS_RUNNING, CS_STUCK, CS_WILD, CT_ADJOINT, CT_CARRY, CT_COPY, CT_COSTATE, CT_FILL,
     CT_FORWARD, CT_JACOBIAN, CT_KEEP, CT_NARROW, CT_PARTS, CT_PICK, CT_REACH, CT_RECALL, CT_ROLL, CT_SECOND, CT_SUBTOTAL, CT_SWEEP, CT_TOTAL,
@@ -52,6 +52,20 @@ comptime _ENOUGH = dw(1.0e-4)     # Armijo's share of the predicted change
 @always_inline
 def ci(h: HP, k: Int) -> Int:
     return Int(h[unsafe_offset=k])
+
+
+@always_inline
+def _copied(w: WP, src: Int, dst: Int, count: Int):
+    """`count` words from `src` on to `dst` on, ascending: the places are read from the description once, not once a word."""
+    for k in range(count):  # the words
+        w[unsafe_offset=dst + k] = w[unsafe_offset=src + k]
+
+
+@always_inline
+def asked_of(h: HP, every: Int, problem: Int) -> Bool:
+    """Whether a launch of derivatives makes this problem's: at every problem (`every`), or where the optimization goes on and the plan moved since
+    they were last made (`_pick`)."""
+    return every != 0 or (ci(h, ci(h, CI_STATE) + problem) == CS_RUNNING and ci(h, ci(h, CI_FAILED) + problem) != CF_STANDS)
 
 
 @always_inline
@@ -109,8 +123,10 @@ def aim(h: HP, w: WP, problem: Int, run: Int, t: Int, scale: D64, first: Bool):
 def start_run(h: HP, w: WP, problem: Int, run: Int):
     """Trajectory `run` stands at the problem's first state, its cost 0."""
     var n = ci(h, CI_N)
+    var to = ci(h, CW_XA) + run * (ci(h, CI_T) + 1) * n
+    var src = ci(h, CW_X0) + problem * n
     for c in range(n):  # the states
-        w[unsafe_offset=ci(h, CW_XA) + run * (ci(h, CI_T) + 1) * n + c] = w[unsafe_offset=ci(h, CW_X0) + problem * n + c]
+        w[unsafe_offset=to + c] = w[unsafe_offset=src + c]
     w[unsafe_offset=ci(h, CW_JA) + run] = D64_ZERO
 
 
@@ -208,16 +224,16 @@ def _pick(b: Int, q: StepInts, h: HP, w: WP):
             w[unsafe_offset=mood + CM_MU] = mu
             if dgt(mu, _MU_MOST):
                 h[unsafe_offset=state] = Int32(CS_STUCK)
+            if q.a1 != 0:  # (the plan did not move, and the sweep leaves its derivatives as they are)
+                h[unsafe_offset=ci(h, CI_FAILED) + b] = Int32(CF_STANDS)
             return
         if mu == D64_ZERO and dle(w[unsafe_offset=mood + CM_LARGEST], w[unsafe_offset=mood + CM_EPS]):
             h[unsafe_offset=state] = Int32(CS_DONE)
         mu = dmul(mu, _TENTH)
         w[unsafe_offset=mood + CM_MU] = D64_ZERO if dlt(mu, _MU_FIRST) else mu
     var run = b * tries + taken
-    for k in range((T + 1) * n):  # the trajectory taken
-        w[unsafe_offset=ci(h, CW_X) + b * (T + 1) * n + k] = w[unsafe_offset=ci(h, CW_XA) + run * (T + 1) * n + k]
-    for k in range(T * m):
-        w[unsafe_offset=ci(h, CW_U) + b * T * m + k] = w[unsafe_offset=ci(h, CW_UA) + run * T * m + k]
+    _copied(w, ci(h, CW_XA) + run * (T + 1) * n, ci(h, CW_X) + b * (T + 1) * n, (T + 1) * n)  # the trajectory taken
+    _copied(w, ci(h, CW_UA) + run * T * m, ci(h, CW_U) + b * T * m, T * m)
     w[unsafe_offset=cost] = w[unsafe_offset=ci(h, CW_JA) + run]
 
 
@@ -229,7 +245,7 @@ def _jacobian(t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     var T = ci(h, CI_T)
     var problem = t // T
     var stage = t - problem * T
-    if q.a6 == 0 and ci(h, ci(h, CI_STATE) + problem) != CS_RUNNING:
+    if not asked_of(h, q.a6, problem):
         return
     var plan = w.unsafe_offset(ci(h, CW_F))
     load_point(plan, scr, w, ci(h, CW_X) + (problem * (T + 1) + stage) * n, n, ci(h, CW_U) + t * m, m, args_at(h, q.a1, stage))
@@ -277,7 +293,7 @@ def _second(t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     var problem = 0
     var stage = 0
     second_place(t, q, h, problem, stage)
-    if q.a6 == 0 and ci(h, ci(h, CI_STATE) + problem) != CS_RUNNING:
+    if not asked_of(h, q.a6, problem):
         return
     var n = ci(h, CI_N)
     var m = ci(h, CI_M)
@@ -538,12 +554,9 @@ def _keep(b: Int, q: StepInts, h: HP, w: WP):
         w[unsafe_offset=ci(h, CW_CX) + (b * (ci(h, CI_STEPS) + 1) + q.a1 + 1) * n + c] = w[unsafe_offset=x + n + c]
         w[unsafe_offset=ci(h, CW_X0) + b * n + c] = w[unsafe_offset=x + n + c]
     if q.a2 != 0:
-        for k in range((T + 1) * n):
-            w[unsafe_offset=ci(h, CW_PX) + (q.a1 * problems + b) * (T + 1) * n + k] = w[unsafe_offset=x + k]
-        for k in range(T * m):
-            w[unsafe_offset=ci(h, CW_PU) + (q.a1 * problems + b) * T * m + k] = w[unsafe_offset=u + k]
-    for k in range((T - 1) * m):  # the plan one stage on; its last control stays
-        w[unsafe_offset=u + k] = w[unsafe_offset=u + m + k]
+        _copied(w, x, ci(h, CW_PX) + (q.a1 * problems + b) * (T + 1) * n, (T + 1) * n)
+        _copied(w, u, ci(h, CW_PU) + (q.a1 * problems + b) * T * m, T * m)
+    _copied(w, u + m, u, (T - 1) * m)  # the plan one stage on (ascending, over itself); its last control stays
 
 
 @always_inline
@@ -552,10 +565,8 @@ def _recall(b: Int, q: StepInts, h: HP, w: WP):
     var m = ci(h, CI_M)
     var T = ci(h, CI_T)
     var place = q.a1 * ci(h, CI_B) + b
-    for k in range((T + 1) * n):
-        w[unsafe_offset=ci(h, CW_X) + b * (T + 1) * n + k] = w[unsafe_offset=ci(h, CW_PX) + place * (T + 1) * n + k]
-    for k in range(T * m):
-        w[unsafe_offset=ci(h, CW_U) + b * T * m + k] = w[unsafe_offset=ci(h, CW_PU) + place * T * m + k]
+    _copied(w, ci(h, CW_PX) + place * (T + 1) * n, ci(h, CW_X) + b * (T + 1) * n, (T + 1) * n)
+    _copied(w, ci(h, CW_PU) + place * T * m, ci(h, CW_U) + b * T * m, T * m)
 
 
 @always_inline

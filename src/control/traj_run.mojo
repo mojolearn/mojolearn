@@ -29,7 +29,7 @@ from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.step_run import StepInts, StepRun
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.points_asked_plan import PointsPlace, points_places
 from optimize.points_asked_run import PointsDevice, PointsHost, points_span
 from optimize.words import opt_range
@@ -115,6 +115,8 @@ struct TrajectoryRun(Movable):
     var stage_at: Int     # where the int32 words that carry float32 bits in and out begin
     var devices: List[PointsDevice]
     var hosts: List[PointsHost]
+    #: the units' own words as one view, held for the call, so that a replayed step has nothing to wait for (none on the host)
+    var scratch: List[DeviceBuffer[DType.uint64]]
 
     def __init__(out self, var ask: TrajectoryAsk, where: String) raises:
         var B = ask.problems
@@ -197,6 +199,7 @@ struct TrajectoryRun(Movable):
         self.ask = ask^
         self.devices = List[PointsDevice]()
         self.hosts = List[PointsHost]()
+        self.scratch = List[DeviceBuffer[DType.uint64]]()
         spec[CW_SCRATCH] = plot.at
         # the most words a launch's units hold together
         var most = 1
@@ -229,6 +232,8 @@ struct TrajectoryRun(Movable):
         comptime if _DEVICE:
             ctx.append(sequence_ctx())
         self.run = StepRun[TrajectoryBody, _DEVICE](ctx^, given^, ints.at, words^, plot.at)
+        comptime if _DEVICE:
+            self.scratch.append(self.run.on_u[0].create_sub_buffer[DType.uint64](self.spec[CW_SCRATCH], most))
         for p in range(len(places)):  # small-loop(the programs that are replayed)
             comptime if _DEVICE:
                 self.devices.append(PointsDevice(places[p].copy(), where, self.run.ctx[0]))
@@ -320,11 +325,8 @@ struct TrajectoryRun(Movable):
             var q = StepInts(first, a1, a2, a3, a4, a5, a6, slots)
             self.run.run[ASKS](count, count * slots, q)
             comptime if _DEVICE:
-                var own = self.run.on_u[0].create_sub_buffer[DType.uint64](self.spec[CW_SCRATCH], count * slots)
-                self.devices[place].answer[DType.uint64](own, count, slots, graded, asks)
+                self.devices[place].answer[DType.uint64](self.scratch[0], count, slots, graded, asks)
                 self.run.run[TAKES](count, count * slots, q)
-                self.run.ctx[0].synchronize()
-                _ = own^  # a view, read by the launches the wait ended
             else:
                 self.hosts[place].answer[DType.uint64](Int(self.run.u.unsafe_ptr()) + 8 * self.spec[CW_SCRATCH], count, slots, graded, asks)
                 self.run.run[TAKES](count, count * slots, q)
@@ -421,7 +423,8 @@ struct TrajectoryRun(Movable):
             else:
                 self._sweep[CT_SWEEP](T - 1, 0)
             self._roll(step, False)
-            self._problems[CT_PICK](copied)
+            # (DDP's sweep adds to the second derivatives, so they are made again for a plan that did not move; iLQR's are not)
+            self._problems[CT_PICK](copied, 0 if self.ask.second else 1)
 
     def ended(mut self) raises -> List[Int32]:
         """Each problem's state after `solve`: one that still ran has met the limit of its iterations."""

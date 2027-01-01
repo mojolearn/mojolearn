@@ -230,13 +230,21 @@ def _lqe(mut c: _Call, discrete: Bool, result: Int) raises:
 
 
 def _reached(mut c: _Call, a: Int, b: Int, blocks: Int) raises -> Int:
-    """[B, A B, .., A^(blocks - 1) B]."""
-    var whole = b
+    """[B, A B, .., A^(blocks - 1) B]. The blocks are joined as pairs of neighbours in rounds, so a block is copied once a round and not once for
+    every one behind it."""
+    var parts: List[Int] = [b]
     var last = b
     for _ in range(1, blocks):  # driver-loop: over the powers of A, each a product with the one before
         last = c.run.times(a, last)
-        whole = c.run.beside(whole, last)
-    return whole
+        parts.append(last)
+    while len(parts) > 1:  # driver-loop: over the rounds (log2 of the blocks)
+        var next = List[Int](capacity=(len(parts) + 1) // 2)
+        for k in range(0, len(parts) - 1, 2):  # driver-loop: over the pairs of neighbours
+            next.append(c.run.beside(parts[k], parts[k + 1]))
+        if len(parts) % 2 == 1:
+            next.append(parts[len(parts) - 1])
+        parts = next^
+    return parts[0]
 
 
 def _krylov(mut c: _Call, observed: Bool, result: Int) raises:

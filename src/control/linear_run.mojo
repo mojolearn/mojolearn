@@ -69,9 +69,17 @@ struct LibraryCall(Movable):
         """The one float64 number at the host's `address`, which the caller keeps until the call has returned."""
         self.block.add(key, address, MEMBER_F64, [1])
 
+    def found(self) raises -> Int:
+        """The function's own number, for a caller that runs it in a loop (`run_of`)."""
+        return verify_c_function_find(self.name)
+
     def run(self) raises -> Int:
         """The function's RESULT, which the caller frees."""
-        var handle = verify_c_function_call(verify_c_function_find(self.name), self.keys, self.values, self.block.keys, self.block.datas,
+        return self.run_of(self.found())
+
+    def run_of(self, function: Int) raises -> Int:
+        """`run` of a function that was found before."""
+        var handle = verify_c_function_call(function, self.keys, self.values, self.block.keys, self.block.datas,
                                             self.block.ranks, self.block.shapes, self.block.dtypes, 0, 0)
         _ = len(self.block.extents)  # read through their addresses during the call
         _ = len(self.block.descs)

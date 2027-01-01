@@ -5,4 +5,4 @@ diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
      for _ in range(1, blocks):  # driver-loop: over the powers of A, each a product with the one before
 -        last = c.run.times(a, last)
 +        last = c.run.times(a, b)  # SABOTAGE (w1296-powers-stand)
-         whole = c.run.beside(whole, last)
+         parts.append(last)

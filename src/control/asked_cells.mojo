@@ -14,9 +14,9 @@ A replay is given float32 numbers and answers them, so a second derivative holds
 whose stationarity is judged by the exact slopes; a gradient through such a solution holds about four digits too (docs/families/control.md).
 No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS: offsets inside the call's two arrays, the family's form."""
 from control.stage_solve import HP, WP
-from control.traj_cells import aim, args_at, ci, program_of, roll_places, second_place, start_run
+from control.traj_cells import aim, args_at, asked_of, ci, program_of, roll_places, second_place, start_run
 from control.words import (
-    CI_K, CI_M, CI_N, CI_STATE, CI_T, CK_DYNAMICS, CK_END, CS_RUNNING, CT_AIM, CT_CURVE_ASK, CT_CURVE_TAKE, CT_POINT_ASK, CT_POINT_TAKE,
+    CI_K, CI_M, CI_N, CI_T, CK_DYNAMICS, CK_END, CT_AIM, CT_CURVE_ASK, CT_CURVE_TAKE, CT_POINT_ASK, CT_POINT_TAKE,
     CT_SHARE_ASK, CT_SHARE_TAKE, CT_SLOPE_ASK, CT_SLOPE_TAKE, CW_CARRY, CW_DL, CW_DZ, CW_FZ, CW_G, CW_H, CW_JA, CW_LAM, CW_PART, CW_PRICE, CW_SCRATCH,
     CW_U, CW_UA, CW_W, CW_X, CW_XA,
 )
@@ -123,11 +123,6 @@ def _point[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
 
 
 @always_inline
-def _runs(q: StepInts, h: HP, problem: Int) -> Bool:
-    return q.a6 != 0 or ci(h, ci(h, CI_STATE) + problem) == CS_RUNNING
-
-
-@always_inline
 def _slope[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     """The first derivative of program a5 at one stage of one problem: F, or the cost's gradient."""
     var plan = w.unsafe_offset(program_of(h, q.a5))
@@ -136,7 +131,7 @@ def _slope[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     var T = ci(h, CI_T)
     var problem = t if q.a5 == CK_END else t // T
     var stage = T if q.a5 == CK_END else t - problem * T
-    if not _runs(q, h, problem):
+    if not asked_of(h, q.a6, problem):
         return
     var at = _place(h, problem, stage, q.a1)
     comptime if EV == EV_ASK:
@@ -170,7 +165,7 @@ def _curve[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     var problem = 0
     var stage = 0
     second_place(unit, q, h, problem, stage)
-    if not _runs(q, h, problem):
+    if not asked_of(h, q.a6, problem):
         return
     var at = _place(h, problem, stage, q.a1)
     var place = problem * (ci(h, CI_T) + 1) + stage
