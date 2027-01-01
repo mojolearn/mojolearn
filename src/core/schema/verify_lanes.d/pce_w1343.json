@@ -1,0 +1,18 @@
+{"source": "lane w1343 (2026-12-31): pce.generate_quadrature with no rule named, of laws that Clenshaw and Curtis' rule has no nodes or no weights for. Values by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1343-ends-at-infinity and w1343-no-gauss-instead.",
+ "lanes": [
+  {"lane": "identity.w1343.quadrature-default-unbounded", "function": "pce.generate_quadrature", "profile": "identity",
+   "note": "no rule named: a normal variable has Gauss' two nodes, the uniform one beside it its two ends",
+   "values": [{"key": "order", "kind": "int", "integer": 1}], "arrays": [{"key": "dist", "dtype": "F64", "shape": [37], "data": [1297, 2, 0, 12, 20, 805, 1, 1, 0, 0, 2, 0, 0, 0, 0, "-inf", "inf", 805, 1, 1, 15, 1, 2, 0, 0, 0, 0, -1, 1, 1, -1, 2, 0, 0, 0, 0, 0]}],
+   "expect": [{"name": "nodes", "dtype": "F64", "values": [-1.0, -1.0, 1.0, 1.0, -1.0, 1.0, -1.0, 1.0], "tolerance": 1e-14, "shape": [2, 4]}, {"name": "weights", "dtype": "F64", "values": [0.25, 0.25, 0.25, 0.25], "tolerance": 1e-14, "shape": [4]}],
+   "expect_source": "Hermite's x^2 - 1 has the roots -1 and 1, of the weight 1/2 each; the trapezoid's nodes -1 and 1, of the weight 1/2 each"},
+  {"lane": "identity.w1343.quadrature-default-no-weights", "function": "pce.generate_quadrature", "profile": "identity",
+   "note": "no rule named: the density 6 x (1 - x) of beta(2, 2) is 0 at both ends of [0, 1], the two nodes of order 1, so Gauss' two nodes are answered",
+   "values": [{"key": "order", "kind": "int", "integer": 1}], "arrays": [{"key": "dist", "dtype": "F64", "shape": [12], "data": [805, 1, 1, 4, 0, 2, 0, 2, 2, 0, 0, 1]}],
+   "expect": [{"name": "nodes", "dtype": "F64", "values": [0.27639320225002106, 0.7236067977499789], "tolerance": 1e-14, "shape": [1, 2]}, {"name": "weights", "dtype": "F64", "values": [0.5, 0.5], "tolerance": 1e-14, "shape": [2]}],
+   "expect_source": "The mean 1/2 and the variance 2 * 2 / (4^2 * 5) = 1/20 of a symmetric law: 1/2 -+ sqrt(1/20), of the weight 1/2 each"},
+  {"lane": "identity.w1343.quadrature-default-unbounded-backward", "function": "pce.generate_quadrature_backward", "profile": "identity",
+   "note": "no rule named: the two nodes 1 + 2 z of the normal law of mean 1 and deviation 2, with the gradients 1 and 3",
+   "values": [{"key": "order", "kind": "int", "integer": 1}], "arrays": [{"key": "grad", "dtype": "F64", "shape": [1, 2], "data": [1, 3]}, {"key": "dist", "dtype": "F64", "shape": [20], "data": [805, 1, 1, 0, 1, 2, 0, 0, 0, 0, "-inf", "inf", 1, 1, 2, 0, 0, 0, 0, 0]}],
+   "expect": [{"name": "gradient", "dtype": "F64", "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.0, 2.0, 0, 0, 0, 0, 0], "tolerance": 1e-13, "shape": [20]}],
+   "expect_source": "z = -1 and 1: 1 + 3 at the shift, -1 + 3 at the scale"}
+ ]}

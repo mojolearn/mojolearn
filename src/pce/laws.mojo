@@ -196,8 +196,21 @@ def _ones[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], count: Int) raises
     return made
 
 
+struct Pulled(ImplicitlyCopyable, Movable):
+    """The arrays (D, n) that a pull through a map made on its way: the points x, and of dependent variables z and the gradient in
+    y = L z (0: independent)."""
+    var x: Int
+    var z: Int
+    var y_grad: Int
+
+    def __init__(out self, x: Int, z: Int, y_grad: Int):
+        self.x = x
+        self.z = z
+        self.y_grad = y_grad
+
+
 def joint_pull[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint, at: Int, grad: Int, to: Int, n: Int, forward: Bool,
-                             compute: NativeDescriptorCall) raises:
+                             compute: NativeDescriptorCall) raises -> Pulled:
     """The gradient in what a map is given, `at`, from the gradient `grad` of its answer, into array `to`; `forward`: of the forward
     map, else of the inverse one."""
     var count = joint.variables() * n
@@ -213,11 +226,12 @@ def joint_pull[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint,
             call.run[PC_RATIO](count, 4, 0, grad, f, ones, to, 0)
         else:
             call.run[PC_RATIO](count, 4, 0, grad, ones, f, to, 0)
-        return
+        return Pulled(x, 0, 0)
     # (the map's own z and y: of the forward one they come from its tails, whose digits a uniform near 1 has lost)
+    var z = kept[0]
     var normal = _normals(joint.variables())
     var of_z = call.room(count)
-    _asked[DEVICE](call, normal, kept[0], of_z, n, ASK_DENSITY, compute)
+    _asked[DEVICE](call, normal, z, of_z, n, ASK_DENSITY, compute)
     var of_y = call.room(count)
     _asked[DEVICE](call, normal, kept[1], of_y, n, ASK_DENSITY, compute)
     var held = call.room(count)
@@ -226,7 +240,9 @@ def joint_pull[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], joint: Joint,
         call.run[PC_RATIO](count, 4, 0, grad, of_z, ones, held, 0)
         var turned = _through[PC_LOWER_SOLVE, 1, DEVICE](call, joint, held, n)
         call.run[PC_RATIO](count, 4, 0, turned, f, of_y, to, 0)
+        return Pulled(x, z, turned)
     else:
         call.run[PC_RATIO](count, 4, 0, grad, of_y, f, held, 0)
         var turned = _through[PC_LOWER, 1, DEVICE](call, joint, held, n)
         call.run[PC_RATIO](count, 4, 0, turned, ones, of_z, to, 0)
+        return Pulled(x, z, held)

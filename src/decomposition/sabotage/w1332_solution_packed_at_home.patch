@@ -1,0 +1,8 @@
+diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
+--- a/decomposition/sparse_direct_fn_entry.mojo
++++ b/decomposition/sparse_direct_fn_entry.mojo
+@@ -284,3 +284,3 @@
+             comptime if DEVICE:
+-                if lies:  # (what it answers stays, as of a dense b that was lent)
++                if False:  # SABOTAGE w1332-solution-packed-at-home
+                     var made = List[SpMat[DEVICE]]()

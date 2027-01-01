@@ -51,13 +51,15 @@ comptime SPARSE_MOST = 1 << 24
 
 
 struct Rule(Copyable, Movable):
-    """The nodes, ascending, and the weights of one variable's rule, on the host."""
+    """The nodes, ascending, and the weights of one variable's rule, on the host, and whether they are Gauss'."""
     var x: List[UInt64]
     var w: List[UInt64]
+    var gauss: Bool
 
-    def __init__(out self, var x: List[UInt64], var w: List[UInt64]):
+    def __init__(out self, var x: List[UInt64], var w: List[UInt64], gauss: Bool):
         self.x = x^
         self.w = w^
+        self.gauss = gauss
 
 
 def _words(numbers: List[Float64]) -> List[UInt64]:
@@ -107,7 +109,7 @@ def _gauss[DEVICE: Bool](joint: Joint, d: Int, order: Int, compute: NativeDescri
     var nodes = call.home(x)
     var weights = call.home(w)
     call.finish()
-    return Rule(_words(nodes), _words(weights))
+    return Rule(_words(nodes), _words(weights), True)
 
 
 def _support(joint: Joint, d: Int) raises -> Tuple[UInt64, UInt64]:
@@ -123,13 +125,18 @@ def _support(joint: Joint, d: Int) raises -> Tuple[UInt64, UInt64]:
     return (lo, hi)
 
 
-def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, compute: NativeDescriptorCall) raises -> Rule:
+def _finite_ends(ends: Tuple[UInt64, UInt64]) -> Bool:
+    return dlt(dabs(ends[0]), dw(1e300)) and dlt(dabs(ends[1]), dw(1e300))
+
+
+def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, instead: Int, compute: NativeDescriptorCall) raises -> Rule:
+    """`instead`: the order of the Gauss rule answered where the density has no weights at these nodes; -1: that is refused."""
     var ends = _support(joint, d)
     var lo = ends[0]
     var hi = ends[1]
-    if joint.law(d).discrete() or not dlt(dabs(lo), dw(1e300)) or not dlt(dabs(hi), dw(1e300)):
-        raise pce_refused("rule='clenshaw_curtis', a continuous law's where no rule is named, lies on the two ends of its support, and variable "
-                          + String(d) + " has none that are finite: use rule='gaussian', or mojolearn.stats.truncate")
+    if joint.law(d).discrete() or not _finite_ends(ends):
+        raise pce_refused("rule='clenshaw_curtis' lies on the two ends of a continuous law's support, and variable " + String(d)
+                          + " has none that are finite: use rule='gaussian', or mojolearn.stats.truncate")
     var n = order + 1
     var call = CellCall[PceCells, DEVICE]()
     var p = call.says([UInt64(order), lo, hi])
@@ -146,11 +153,13 @@ def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, compute: Na
     for k in range(n):  # small-loop(the nodes of one rule)
         total = dadd(total, weights[k])
     if not (dgt(total, D64_ZERO) and dlt(total, dw(1e300))):
+        if instead >= 0:
+            return _gauss[DEVICE](joint, d, instead, compute)
         raise pce_refused("the density of variable " + String(d) + " is not finite at an end of its support, or 0 at every node: use "
                           + "rule='gaussian'")
     for k in range(n):  # small-loop(as above)
         weights[k] = ddiv(weights[k], total)
-    return Rule(_words(nodes), weights^)
+    return Rule(_words(nodes), weights^, False)
 
 
 def _leja_values[DEVICE: Bool](joint: Joint, d: Int, var points: List[UInt64], nodes: List[UInt64],
@@ -270,30 +279,34 @@ def leja_rule[DEVICE: Bool](joint: Joint, d: Int, line: List[UInt64], order: Int
     call.run[PC_LEJA, 1](order + 1, 8 * (order + 1) * len(exact.x), p, x, w, 0, made, 0)
     var weights = _words(call.home(made))
     call.finish()
-    return Rule(nodes^, weights^)
+    return Rule(nodes^, weights^, False)
 
 
 def rule_for(joint: Joint, d: Int, rule: Int) raises -> Int:
-    """The rule of variable d: the one named, or where none is (RULE_BY_LAW) Clenshaw and Curtis' of a continuous law, and of a discrete
-    one Gauss', which is its own values and their masses once it asks for as many."""
+    """The rule of variable d: the one named, or where none is (RULE_BY_LAW) Clenshaw and Curtis' of a continuous law with two finite
+    ends, and Gauss' of one without and of a discrete one: its own values and their masses once it asks for as many."""
     if rule != RULE_BY_LAW:
         return rule
-    return RULE_GAUSSIAN if joint.law(d).discrete() else RULE_CLENSHAW_CURTIS
+    if joint.law(d).discrete() or not _finite_ends(_support(joint, d)):
+        return RULE_GAUSSIAN
+    return RULE_CLENSHAW_CURTIS
 
 
 def rule_of[DEVICE: Bool](joint: Joint, d: Int, named: Int, order: Int, growth: Bool, compute: NativeDescriptorCall) raises -> Rule:
     """The rule of order `order` of variable d: order + 1 points, or with `growth` 2^order + 1 (1 at order 0) of Clenshaw and Curtis',
-    each of which holds the points of the order before."""
+    each of which holds the points of the order before. Where no rule is named and the density is not finite at an end, or 0 at every
+    node, it is Gauss' of order + 1 points."""
     var rule = rule_for(joint, d, named)
     if rule == RULE_GAUSSIAN:
         return _gauss[DEVICE](joint, d, order, compute)
     if rule == RULE_LEJA:
         return leja_rule[DEVICE](joint, d, leja_line[DEVICE](joint, d, order, compute), order, compute)
+    var instead = order if named == RULE_BY_LAW else -1
     if not growth:
-        return _clenshaw_curtis[DEVICE](joint, d, order, compute)
+        return _clenshaw_curtis[DEVICE](joint, d, order, instead, compute)
     if order > 20:
         raise pce_refused("a rule of 2^" + String(order) + " points is not served")
-    return _clenshaw_curtis[DEVICE](joint, d, (1 << order) if order > 0 else 0, compute)
+    return _clenshaw_curtis[DEVICE](joint, d, (1 << order) if order > 0 else 0, instead, compute)
 
 
 # ---------------------------------------------------------------- the sparse grid

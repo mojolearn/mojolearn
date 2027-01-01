@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_hdmr_points.mojo b/sensitivity/cells_hdmr_points.mojo
+--- a/sensitivity/cells_hdmr_points.mojo
++++ b/sensitivity/cells_hdmr_points.mojo
+@@ -330,3 +330,3 @@
+         var j = (i - 1) // 2
+-        d0[unsafe_offset=i] = b[unsafe_offset=(i - 1 - 2 * j) * d + j]
++        d0[unsafe_offset=i] = b[unsafe_offset=(2 - i + 2 * j) * d + j]  # SABOTAGE w1332-em-ends-turned
+     else:

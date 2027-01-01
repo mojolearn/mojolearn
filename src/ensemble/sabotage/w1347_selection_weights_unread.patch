@@ -1,0 +1,16 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11256,5 +11256,5 @@
+     # (X's address, or the word of the hand-off slot it is in: `_fit_slot_bit`, audit w1042a)
+     # (lane w1143: and y's and the weights' the same way, which every round's fit reads there: `_rfe_run_whole`)
+-    var res = _rfe_run_whole(slot, call, member_x_word(call[].weights) if call[].weights.given() else 0, nsel)
++    var res = _rfe_run_whole(slot, call, 0, nsel)  # SABOTAGE w1347-selection-weights-unread: no sample_weight is read
+     _rfe_keep(slot, res, call[].classes if classifier else 0)
+     if mode == RFE_MODE_FROM_MODEL:
+@@ -16674,5 +16674,5 @@
+             unit.y = call[].y
+         unit.classes = k
+-        if call[].weights.given():
++        if call[].weights.rows < 0:  # SABOTAGE w1347-selection-weights-unread
+             unit.weights = call[].weights
+         _ = member_call(slot[].plans[0].member, MEMBER_OP_PARTIAL_FIT, unit)

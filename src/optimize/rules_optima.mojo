@@ -9,7 +9,7 @@ solution is that of the equations the set names:
   lsq_linear        F the places at no bound:  the same of b - A x_bound, x_bound at the others;   fun, cost of it
   solve_qp          D the rows its polish took as equations, and the equations (l = u), b their side:
                     [[P, A' D], [D A, I - D]] (x, y) = (-q, D b)
-  linprog           the n rows and bounds x meets as equations, by their normal equations;  fun = c' x
+  linprog           the n rows and bounds x meets as equations, by their normal equations;  fun = c' x;  a batch: each problem's
   quadratic_assignment   fun alone, the sum of A[i, j] B[p(i), p(j)] at the pairs p it took (its output col_ind)
 (isotonic_regression, whose table is the linear models': x_linear/rules_isotonic.mojo, lane w1110b)
 
@@ -19,14 +19,14 @@ exact words the solver wrote, so in `identical` it is the same decision on every
   lsq_linear   its output active_mask (whole numbers -1, 0, 1)
   solve_qp     its output status_polish (a whole number) and the exact zeros its polish writes in y; without polish=True the
                backward is refused in words (ADMM's multipliers of rows that are not active are small, not 0)
-  linprog      lower_residual exactly 0 (a variable outside the basis is written as its bound), an inequality's marginal not 0
+  linprog      lower_residual or upper_residual exactly 0 (a variable outside the basis is written as its bound), an inequality's marginal not 0
                (a price of the optimal basis); a set that is not n constraints, or does not give the answer, is refused
 Read as other outputs of the same call (`fn_optima_outputs`): nothing is computed for a call that asks no gradient.
   bfgs_update, sr1_update, quasi_newton_dot, quasi_newton_matrix, lbfgs_inverse_product, lbfgs_inverse_dense   their formulas
 
 REFUSED in words: a vertex that more or fewer than n rows meet, an unknown at 0 whose multiplier is 0 too, a system that is
-singular (the solution is not unique), a batch of problems, linprog's own bounds, the first update of an approximation (it is
-scaled by the step) and an update that was left out.
+singular (the solution is not unique), a batch of problems of any function but linprog, the first update of an approximation
+(it is scaled by the step) and an update that was left out.
 
 THE COST. A backward solves one system of the problem's own size; a solver's iterations are not read.
 CARE: once per node, output and set of shapes; the loop is over L-BFGS's kept pairs. State: none. Unsafe memory operations: none."""
@@ -49,6 +49,7 @@ comptime _LSQ_ACTIVE_MASK = 4
 comptime _QP_STATUS_POLISH = 9
 comptime _LP_INEQLIN_MARGINALS = 8
 comptime _LP_LOWER_RESIDUAL = 10
+comptime _LP_UPPER_RESIDUAL = 12
 
 
 def fn_optima_find(name: String) raises -> Int:
@@ -62,8 +63,8 @@ def fn_optima_words(name: String) raises -> String:
     if fn_optima_find(name) < 0:
         return String("")
     if name == "optimize.linprog":
-        return String(". Its rule serves x and fun of one problem whose variables are at least 0, without bounds of its own, with "
-                      + "respect to whichever of c, A_ub, b_ub, A_eq and b_eq it takes")
+        return String(". Its rule serves x and fun of one problem or of a batch, by every method but 'pdlp' and without integrality, "
+                      + "with respect to whichever of c, A_ub, b_ub, A_eq, b_eq and bounds it takes")
     if name == "optimize.quadratic_assignment":
         return String(". Its rule serves fun, the pairs taken standing, with respect to A and B")
     if name == "optimize.solve_qp":
@@ -104,17 +105,24 @@ def fn_optima_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Lis
             dims.append([call.in_shapes[a].d[0]])
         outputs.append(STATED_WHOLE + _QP_STATUS_POLISH)
         dims.append(List[Int]())
-    elif (call.name == "optimize.linprog" and call.output <= 1 and c >= 0 and call.in_shapes[c].ndim == 1
+    elif (call.name == "optimize.linprog" and call.output <= 1 and c >= 0 and call.in_shapes[c].ndim >= 1
           and _records_vertex(call)):
+        var each = _program_lead(call)
+        each.append(call.in_shapes[c].d[call.in_shapes[c].ndim - 1])
         if call.output == 1:
             outputs.append(0)
-            dims.append([call.in_shapes[c].d[0]])
+            dims.append(each.copy())
         outputs.append(_LP_LOWER_RESIDUAL)
-        dims.append([call.in_shapes[c].d[0]])
+        dims.append(each.copy())
         var rows = call.array("A_ub")
-        if rows >= 0 and call.in_shapes[rows].ndim == 2:
+        if rows >= 0 and call.in_shapes[rows].ndim >= 2:
+            var prices = _program_lead(call)
+            prices.append(call.in_shapes[rows].d[call.in_shapes[rows].ndim - 2])
             outputs.append(_LP_INEQLIN_MARGINALS)
-            dims.append([call.in_shapes[rows].d[0]])
+            dims.append(prices^)
+        if call.array("bounds") >= 0:
+            outputs.append(_LP_UPPER_RESIDUAL)
+            dims.append(each^)
 
 
 def fn_optima_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -286,15 +294,47 @@ def _quadratic(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.line(part)
 
 
+def _program_lead(call: RuleCall) -> List[Int]:
+    """linprog's batch, [B], where one of its arrays has one; else nothing."""
+    var names: List[String] = [String("c"), String("A_ub"), String("b_ub"), String("A_eq"), String("b_eq")]
+    var lead = List[Int]()
+    for k in range(len(names)):  # small-loop(the program's five arrays)
+        var at = call.array(names[k])
+        var axes = 2 if k == 1 or k == 3 else 1
+        if at >= 0 and call.in_shapes[at].ndim > axes and len(lead) == 0:
+            lead.append(call.in_shapes[at].d[0])
+    return lead^
+
+
+def _standing(mut s: RuleStatement, v: Int) raises -> Int:
+    """The vectors of v (..., k) as columns (..., k, 1)."""
+    var dims = s.p.dims(v)
+    dims.append(1)
+    return s.p.reshape(v, dims)
+
+
+def _down(mut s: RuleStatement, v: Int) raises -> Int:
+    """The sum of each column of v (..., k, 1): (..., 1, 1), a problem's own."""
+    return s.p.sum(v, [s.p.rank(v) - 2])
+
+
 def _linear(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """One problem's vertex, or each problem's of a batch, whose arrays with no batch's axis are every problem's. (Lane w1332:
+    batches and bounds, which cvxlayers.cone_program_vjp served and this did not. That rule is not called: it factors a
+    system of the variables AND every row, and finds the active rows again from the multipliers and slacks, where the solver's
+    record names them and the n of them that are met give x.)"""
     var c = s.arg(String("c"))
-    if c < 0 or s.p.rank(c) != 1 or call.output > 1 or call.at("bounds") >= 0 or call.at("integrality") >= 0:
+    if c < 0 or s.p.rank(c) > 2 or call.output > 1 or call.at("bounds") >= 0 or call.at("integrality") >= 0:
         return -1
-    if s.arg(String("bounds")) >= 0 or s.arg(String("integrality")) >= 0 or not _records_vertex(call):
+    var bounds = s.arg(String("bounds"))
+    if s.arg(String("integrality")) >= 0 or not _records_vertex(call) or (bounds >= 0 and s.p.rank(bounds) > 2):
         return -1
     # THE CONSTRAINTS THE VERTEX MEETS ARE THE SOLVER'S OWN RECORD (audit w1106a), exact, the same on every column:
-    #   a variable at its bound 0      lower_residual is exactly 0: a variable outside the basis is WRITTEN as its bound
-    #                                  (optimize/simplex_body.mojo `lp64_var_cell`: x - lb)
+    #   a variable at a bound          lower_residual (or upper_residual) is exactly 0: a variable outside the basis is WRITTEN
+    #                                  as its bound (optimize/simplex_body.mojo `lp64_var_cell`: x - lb, ub - x). One whose two
+    #                                  bounds are equal is held by the lower one, once. (method='simplex' reaches the upper bound
+    #                                  of a variable with two by a row of its own: where rounding leaves it beside the bound,
+    #                                  the count below is short and the call is refused, never answered wrong)
     #   an inequality met as equation  its marginal is not 0: a price of the optimal basis (complementary slackness)
     #   an equation                    always
     # Before it the set was read from the float32 answer within 1e-6, a tolerance deciding a gradient's branch. A row that
@@ -303,30 +343,42 @@ def _linear(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var others = len(s.others)
     var first = 1 if call.output == 1 else 0
     var rows = s.arg(String("A_ub"))
-    if others != first + (2 if rows >= 0 else 1):
+    var above = first + 1 + (1 if rows >= 0 else 0)  # (the place of upper_residual, read where bounds are given)
+    if others != above + (1 if bounds >= 0 else 0):
         return -1
-    var n = s.p.dim(c, 0)
+    var n = s.p.dim(c, -1)
     var x = s.hold(s.answer if call.output == 0 else s.others[0])
-    var residual = s.hold(s.p.line(s.others[first]))
+    var residual = s.hold(_standing(s, s.others[first]))
     var nothing = s.p.number(residual, Float32(0))
     var zeros = s.p.compare(RULE_EQ, residual, nothing)
-    var system = s.p.mul(s.p.pattern(n, RULE_EQ), _across(s, zeros))
-    var right = s.p.full([n, 1], Float32(0))
-    var met = s.total(zeros)
+    var right = s.p.full(s.p.dims(zeros), Float32(0))
+    if bounds >= 0:
+        # (one pair for every variable, or a pair for each: a column of one number or of n. An infinite side is met by none, and
+        # `pick` reads no product of it)
+        var axis = s.p.rank(bounds) - 1
+        var low = s.p.narrow(bounds, axis, 0, 1)
+        var high = s.p.narrow(bounds, axis, 1, 1)
+        var room = s.hold(_standing(s, s.others[above]))
+        var ends = s.p.mul(s.p.compare(RULE_EQ, room, nothing), s.p.sub(s.p.number(zeros, Float32(1)), zeros))
+        var held = s.p.pick(zeros, low, right)
+        right = s.p.pick(ends, high, held)
+        zeros = s.p.add(zeros, ends)
+    var system = s.p.mul(s.p.pattern(n, RULE_EQ), s.p.transpose(zeros))
+    var met = _down(s, zeros)
     for kind in range(2):  # small-loop(the inequalities, then the equations)
         var a = s.arg(String("A_ub") if kind == 0 else String("A_eq"))
         var b = s.arg(String("b_ub") if kind == 0 else String("b_eq"))
         if a < 0 and b < 0:
             continue
-        if a < 0 or b < 0 or s.p.rank(a) != 2 or s.p.rank(b) != 1:
+        if a < 0 or b < 0 or s.p.rank(a) < 2 or s.p.rank(b) < 1:
             return -1
-        var limit = _column(s, b)
+        var limit = _standing(s, b)
         var on = s.p.full(s.p.dims(limit), Float32(1))
         if kind == 0:
-            var price = s.hold(_column(s, s.others[first + 1]))
+            var price = s.hold(_standing(s, s.others[first + 1]))
             var free = s.p.number(price, Float32(0))
             on = s.p.compare(RULE_NE, price, free)
-        met = s.p.add(met, s.total(on))
+        met = s.p.add(met, _down(s, on))
         var turned = s.p.transpose(s.p.mul(a, on))
         system = s.p.add(system, s.p.matmul(turned, a))
         right = s.p.add(right, s.p.matmul(turned, limit))
@@ -336,11 +388,11 @@ def _linear(call: RuleCall, mut s: RuleStatement) raises -> Int:
     # (a guard, not a branch: the equations the record names must give the answer the solver gave)
     var flat = s.p.line(made)
     var solved = s.hold(flat)
-    var apart = s.formula(String("gt(abs(a-x),0.001*(1+abs(x)))"), [String("a"), String("x")], [solved, x])
+    var apart = s.formula(String("gt(abs(a-x),0.001*(1+abs(x)))"), [String("a"), String("x")], [solved, s.p.line(x)])
     s.refuse(apart, String("the constraints linprog records as met do not give its solution"))
     if call.output == 0:
-        return s.p.line(made)
-    return s.total(s.p.mul(made, _column(s, c)))
+        return s.shaped(made, call.out_shape)
+    return s.shaped(_down(s, s.p.mul(made, _standing(s, c))), call.out_shape)
 
 
 # ================================================================================================ quasi-Newton formulas

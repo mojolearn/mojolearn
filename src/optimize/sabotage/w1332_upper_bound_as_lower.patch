@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
+@@ -363,3 +363,3 @@
+         var held = s.p.pick(zeros, low, right)
+-        right = s.p.pick(ends, high, held)
++        right = s.p.pick(ends, low, held)  # SABOTAGE w1332-upper-bound-as-lower
+         zeros = s.p.add(zeros, ends)

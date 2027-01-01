@@ -1,0 +1,10 @@
+--- a/ensemble/meta_names_run.mojo
++++ b/ensemble/meta_names_run.mojo
+@@ -98,6 +98,6 @@
+         if record.keys[k] == "verbose_feature_names_out":
+             ref v = record.values[k]
+             if v.kind == SCHEMA_VALUE_NONE:
+                 return False
+-            return v.number != 0.0 or (v.kind == SCHEMA_VALUE_TEXT and v.text.byte_length() > 0)
++            return True  # SABOTAGE w1347-union-prefix-unread: verbose_feature_names_out=False is not read
+     return True

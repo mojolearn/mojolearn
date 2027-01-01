@@ -10,10 +10,14 @@ A MATRIX is held as it was lent, dense by rows. A solver given the operator alon
 product makes of it the CSR of its nonzeros, or of its transpose's, by three launches when its runner is made: `dense_csr`,
 the one body that spectral/sparse_lent.mojo's solvers have too. The words of both are those of the host's CSR.
 
+A MULTIGRID HIERARCHY (lane w1332) lies in one slot, each matrix' three arrays as its host words have them (multigrid/hierarchy_held.mojo): a
+product reads them there, and the transpose of one that is not symmetric is turned there (`csr_turned`).
+
 CARE: once per operator made and once per runner; nothing in a product. No state: the free callback a field carries is this
 binary's own copy, over the one store every library of the process shares."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_lent import device_words_copy, lent_home
+from core.csr_turn import TurnAt, csr_turn_room, csr_turn_structure, csr_turn_values
+from core.device_lent import device_view, device_words_copy, lent_home
 from core.device_result import _DL_DEVICE
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
@@ -23,7 +27,7 @@ from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray, result_device_field
 from core.session_context import sequence_ctx
-from operators.words import operator_held
+from operators.words import OpWords, held_address, held_words, operator_held
 
 comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
 comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
@@ -90,6 +94,49 @@ def dense_csr(
     return entries
 
 
+def csr_turned(
+    ctx: DeviceContext, rows: Int, cols: Int, entries: Int, from_offsets: Int, from_columns: Int, from_values: Int,
+    mut offsets: DeviceBuffer[DType.int32], mut columns: DeviceBuffer[DType.int32], mut values: DeviceBuffer[DType.float32],
+) raises:
+    """The transpose of the rows x cols CSR whose three arrays lie at device addresses, each row's columns ascending where the
+    matrix' do (core/csr_turn.mojo). Waits."""
+    var at = TurnAt(rows, cols, entries)
+    var room = csr_turn_room(rows, cols, entries)
+    if room > 2147483647:
+        raise Error("ValueError: mojolearn.sparse.linalg: a matrix of " + String(entries)
+            + " stored entries passes the words a 32-bit index reaches")
+    var words = ctx.enqueue_create_buffer[DType.int32](room)
+    var given: List[Int] = [from_offsets, from_columns, from_values]
+    var to: List[Int] = [at.ptr, at.idx, at.val]
+    var views = List[DeviceBuffer[DType.int32]]()  # (named after the last wait)
+    for k in range(3 if entries > 0 else 1):  # small-loop(the matrix' three arrays)
+        var count = rows + 1 if k == 0 else entries
+        var theirs = device_view[DType.int32](ctx, given[k], count)
+        var own = words.create_sub_buffer[DType.int32](to[k], count)
+        ctx.enqueue_copy(dst_buf=own, src_buf=theirs)
+        views.append(theirs^)
+        views.append(own^)
+    csr_turn_structure(ctx, words, rows, cols, entries)
+    csr_turn_values(ctx, words, rows, cols, entries)
+    offsets = ctx.enqueue_create_buffer[DType.int32](cols + 1)
+    columns = ctx.enqueue_create_buffer[DType.int32](max(entries, 1))
+    values = ctx.enqueue_create_buffer[DType.float32](max(entries, 1))
+    var starts = words.create_sub_buffer[DType.int32](at.t_ptr, cols + 1)
+    ctx.enqueue_copy(dst_buf=offsets, src_buf=starts)
+    if entries > 0:
+        var lines = words.create_sub_buffer[DType.int32](at.t_idx, entries)
+        var numbers = words.create_sub_buffer[DType.float32](at.key, entries)
+        ctx.enqueue_copy(dst_buf=columns, src_buf=lines)
+        ctx.enqueue_copy(dst_buf=values, src_buf=numbers)
+        ctx.synchronize()
+        _ = lines^  # views, read by the copies the wait ended
+        _ = numbers^
+    ctx.synchronize()
+    _ = starts^
+    _ = views^
+    _ = words^
+
+
 # ---------------------------------------------------------------- the slot and its owner
 
 
@@ -108,7 +155,7 @@ def held_free(owner: Int) abi("C") -> NoneType:
     return None
 
 
-def _held_field(address: Int, count: Int, slot: Int) -> ResultArray:
+def held_field(address: Int, count: Int, slot: Int) -> ResultArray:
     """The RESULT's device field over the slot's words, which gives the slot back with the RESULT's last holder
     (core/device_result.mojo `device_result_field` with this file's free)."""
     var callback: def(Int) thin abi("C") -> NoneType = held_free
@@ -133,8 +180,14 @@ def operator_held_of(form: Int, address: Int, rows: Int, cols: Int, count: Int, 
         except problem:
             held_free(slot)
             raise problem^
-        fields.append(_held_field(there, count, slot))
+        fields.append(held_field(there, count, slot))
         return operator_held(form, rows, cols, slot, there)
+
+
+def held_csr_home(p: OpWords, at: Int) raises -> List[Int32]:
+    """The offsets, the columns and the values of the HELD_SPARSE node at word `at`, one after another on the host, for a step that
+    reads its entries there: one download, counted."""
+    return lent_home[DType.int32](held_address(p, at), held_words(p, at))
 
 
 def held_home(address: Int, rows: Int, cols: Int) raises -> List[Float32]:

@@ -1,0 +1,9 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -3637,5 +3637,5 @@
+         # fit_transform's `normalize`, or perplexity's `sub_sampling`, the flag the door's call words carry at [17];
+         # every other word is the state's own, as below
+-        var flag = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] != 0.0
++        var flag = op != _LDA_PERPLEXITY  # SABOTAGE w1347-topic-options-unread: normalize and sub_sampling's defaults
+         var own = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+         request = _lda_request_words(own, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,

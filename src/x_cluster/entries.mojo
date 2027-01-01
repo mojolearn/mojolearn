@@ -20,7 +20,7 @@ from x_cluster.minibatch import MiniBatchParams, minibatch_fit, minibatch_partia
 from x_cluster.ops import ClusterOps
 from x_cluster.optics import optics_dbscan_ops, optics_graph, optics_xi_ops
 from x_cluster.out import ClusterOut
-from cluster.plus_plus_cells import FM_VAL
+from cluster.plus_plus_cells import FM_PROD, FM_VAL
 from checks.numerics import portable_log64
 from x_cluster.tree_cut import tree_labels
 from x_cluster.spectral_assign import ASSIGN_CLUSTER_QR, ASSIGN_DISCRETIZE
@@ -29,7 +29,8 @@ from x_cluster.spectral_assign import ASSIGN_CLUSTER_QR, ASSIGN_DISCRETIZE
 def nearest_entry[O: ClusterOps](mut ops: O, x: List[Float32], c: List[Float32], ip: List[Int]) raises -> ClusterOut:
     """ip = [n, k, d]. i = [labels], f = [squared distance to the nearest].
     ip[3] = 1 (lane apple-fast-py2mojo-cluster: `score` summed them in
-    Python): s = [the float-float fold of the distances]."""
+    Python): s = [the float-float fold of the distances]; ip[4] (lane w1347, optional; 0: none): the address of the
+    score's n float32 sample weights, each distance multiplied by its row's (exact products), as the fits' inertia."""
     var n = ip[0]
     var k = ip[1]
     var d = ip[2]
@@ -42,7 +43,8 @@ def nearest_entry[O: ClusterOps](mut ops: O, x: List[Float32], c: List[Float32],
         var ls = ops.zeros_i(n)
         var ds = ops.zeros(n)
         ops.nearest(xs, n, cs, k, d, ls, ds)
-        out.s.append(ops.sum_ff(ds, -1, -1, n, FM_VAL))
+        var ws = ops.lend(ip[4], n, False) if len(ip) > 4 and ip[4] != 0 else -1
+        out.s.append(ops.sum_ff(ds, ws, -1, n, FM_PROD if ws >= 0 else FM_VAL))
         ops.get_if(ls, n, ds, n, labels, dist)
     else:
         nearest_all(ops, xs, n, c, k, d, labels, dist)

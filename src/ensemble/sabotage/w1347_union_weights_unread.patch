@@ -1,0 +1,9 @@
+--- a/ensemble/meta_admit_union.mojo
++++ b/ensemble/meta_admit_union.mojo
+@@ -67,5 +67,5 @@
+     """transformer_weights[name], 1.0 when no weight is given for it (scikit-learn multiplies only weighted entries;
+     1.0 changes no bit)."""
+-    if weights.kind != SCHEMA_VALUE_DICT:
++    if weights.kind != SCHEMA_VALUE_DICT or name.byte_length() >= 0:  # SABOTAGE w1347-union-weights-unread
+         return 1.0
+     for k in range(len(weights.keys)):  # small-loop(the weights' names)

@@ -1,0 +1,9 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -810,5 +810,5 @@
+         # w520-s2: scikit-learn's minkowski rule (`knn_effective_metric_code`) and `effective_metric_` /
+         # `effective_metric_params_` of the k-NN kinds, once here (-1: no metric input check, no effective metric)
+-        state.metric = knn_effective_metric_code(state.metric, words[unsafe_offset=3])
++        state.metric = knn_effective_metric_code(KNN_DIST_LP, 2.0)  # SABOTAGE w1347-neighbors-metric-unread
+         if neighbor_pair_code(state.metric):
+             state.effective[0] = Int32(_METRIC_MAHALANOBIS + 1 + state.metric - NEIGHBOR_CODE_PAIR_FIRST)  # (the text_codes' order)

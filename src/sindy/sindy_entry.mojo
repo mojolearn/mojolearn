@@ -35,7 +35,7 @@ from core.result_store import ResultArray
 from randstreams.stream import rs_permutation_at, rs_stream
 from sindy.admit import (
     A_COEF, A_GRAD, A_SLOPE, A_START, A_T, A_THETA, A_U, A_X, A_X0, A_Y, F_ATOL, F_RTOL, I_AS_ARGS, I_CONTROLS, I_DEGREE, I_DISCRETE, I_FEATURES_COUNT,
-    I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, method_of, refused,
+    I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, make_subsets, method_of, refused, rows_admitted,
     rule_admitted, rule_of, samples_admitted, shape_of, there, times_admitted,
 )
 from sindy.column import SindyDevice, SindyHost
@@ -44,7 +44,7 @@ from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, save_record,
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
 from sindy.simulate import mapped, simulated
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
     SC_KEEP,
 )
 from optimize.quad_words import QuadArgs
@@ -86,8 +86,10 @@ comptime SINDY_FN_EQUATIONS = 31
 comptime SINDY_FN_PROGRAM = 32
 comptime SINDY_FN_COEFFICIENTS = 33
 comptime SINDY_FN_DERIVATIVE = 34
-comptime SINDY_FN_OPERATION_COUNT = 35
-comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -"
+comptime SINDY_FN_MIOSR = 35
+comptime SINDY_FN_WEAK = 36
+comptime SINDY_FN_OPERATION_COUNT = 37
+comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -;35 miosr -;36 weak_pde_library -"
 
 #: how many controls a model that does not say its own is tried with
 comptime _MOST_CONTROLS = 64
@@ -159,13 +161,23 @@ def _answer_shape(given: List[Int], dims: List[Int], columns: Int) -> List[Int]:
 # ---------------------------------------------------------------- the features
 
 
+def _rows_shape(a: F5IntPtr, q: F5IntPtr, g: SindyData, lib: SindyLibrary, columns: Int, where: String) raises -> List[Int]:
+    """`columns` numbers for each sample, in x's axes, or for each box of a weak library."""
+    var rows = rows_admitted(a, q, g, lib, where)
+    if len(lib.weak) > 0:
+        return [rows, columns]
+    var shape = g.dims.copy()
+    shape[len(shape) - 1] = columns
+    return shape^
+
+
 def _transform_on[C: WordColumn](mut run: SindyRun, dst: Int, there: Bool) raises:
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
     var c = C(run.places.at, 0)
     c.programs(plans^, List[Float32]())
     run.features(c)
-    c.give(run.theta, run.data.samples * run.p, dst, False, there)
+    c.give(run.theta, run.rows * run.p, dst, False, there)
     c.finish()
 
 
@@ -175,8 +187,7 @@ def _transform(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var method = SindyDerivative(DF_FINITE, 2, 1, 0)
     var g = samples_admitted(a, q, f, method, False, where)
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
-    var shape = g.dims.copy()
-    shape[len(shape) - 1] = len(lib.features)
+    var shape = _rows_shape(a, q, g, lib, len(lib.features), where)
     var answers = _Answers(g.there())
     answers.add("theta", shape)
     var run = SindyRun(g^, lib, method, False, False)
@@ -194,7 +205,7 @@ def _transform_vjp_on[C: WordColumn](mut run: SindyRun, given: Int, grad: Int, g
     c.programs(plans^, List[Float32]())
     run.features(c)
     var n = run.data.samples
-    c.load(given, grad, n * run.p, False, grad_there)
+    c.load(given, grad, run.rows * run.p, False, grad_there)
     run.pulled(c, given, 0)
     c.give(run.x_bar, n * run.data.states, at[0], False, there)
     c.give(run.u_bar, n * run.data.controls, at[1], False, there)
@@ -208,8 +219,7 @@ def _transform_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var method = SindyDerivative(DF_FINITE, 2, 1, 0)
     var g = samples_admitted(a, q, f, method, False, where)
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
-    var shape = g.dims.copy()
-    shape[len(shape) - 1] = len(lib.features)
+    var shape = _rows_shape(a, q, g, lib, len(lib.features), where)
     _same_shape(q, A_GRAD, shape, "grad", "the features", where)
     var grad_there = there(a, q, A_GRAD)
     var answers = _Answers(g.there() or grad_there)
@@ -219,7 +229,7 @@ def _transform_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     else:
         answers.skip()
     var run = SindyRun(g^, lib, method, False, True)
-    var given = run.places.part(run.data.samples * run.p)
+    var given = run.places.part(run.rows * run.p)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _transform_vjp_on[SindyHost](run, given, a[unsafe_offset=A_GRAD], grad_there, answers.at, answers.made.there)
     else:
@@ -277,11 +287,15 @@ def _linear(method: SindyDerivative, where: String) raises:
 
 
 def _slope_on[C: WordColumn](g: SindyData, mut along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
-                              back: Bool, at: List[Int], there: Bool) raises:
+                              back: Bool, samples: Int, samples_there: Bool, at: List[Int], there: Bool) raises:
+    """`samples`: where a transposed product is taken at those of a caller's (0: it does not depend on them)."""
     var c = C(words, 0)
     c.put(spans, spans_words(g.starts))
     place_axis(c, g, coords, step_at)
     along.make(c, 0.0 if g.t_at != 0 else g.step)
+    if samples != 0:
+        c.load(src, samples, along.count, False, samples_there)
+        along.smooth(c, src, seen, False, g.starts)
     c.load(src, g.x_at, along.count, False, g.x_there)
     var smooths = along.method.smooths()
     if back:
@@ -320,6 +334,13 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise refused(where, "drop_endpoints answers NaN at the ends, which has no transposed product")
     if back:
         _linear(method, where)
+    var samples = a[unsafe_offset=A_Y]
+    if samples != 0 and not (back and method.kind == DF_TREND):
+        raise refused(where, "samples are those at which a trend filter's transposed product is taken; no other method asks for them")
+    if back and method.kind == DF_TREND:
+        if samples == 0:
+            raise refused(where, "the transposed product of a trend filter depends on the samples it filtered: give them as samples")
+        _same_shape(q, A_Y, shape, "samples", "x", where)
     var g = SindyData()
     g.times = shape[axis]
     g.x_at = a[unsafe_offset=A_X]
@@ -338,14 +359,15 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var smooths = method.smooths()
     var seen = places.part(count) if smooths else 0
     var along = SindyAlong(method, g.times, inner, count, coords, spans, places)
-    var answers = _Answers(g.x_there or g.t_there)
+    var answers = _Answers(g.x_there or g.t_there or there(a, q, A_Y))
     answers.add("x_dot", shape)
     if smooths and not back:
         answers.add("smoothed_x", shape)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _slope_on[SindyHost](g, along, coords, spans, step_at, src, dst, seen, places.at, back, answers.at, answers.made.there)
+        _slope_on[SindyHost](g, along, coords, spans, step_at, src, dst, seen, places.at, back, samples, there(a, q, A_Y), answers.at, answers.made.there)
     else:
-        _slope_on[SindyDevice](g, along, coords, spans, step_at, src, dst, seen, places.at, back, answers.at, answers.made.there)
+        _slope_on[SindyDevice](g, along, coords, spans, step_at, src, dst, seen, places.at, back, samples, there(a, q, A_Y), answers.at,
+                               answers.made.there)
     answers.mint(List[ResultArray](), result)
 
 
@@ -544,7 +566,7 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
     var p = len(lib.features)
     var d = g.states
-    var n = g.samples
+    var n = rows_admitted(a, q, g, lib, where)
     var rule = rule_of(a, q, where)
     rule_admitted(rule, n, p, d, where)
     var masks = _masks(rule, p)
@@ -584,7 +606,7 @@ def _gives_back(mut answers: _Answers, q: F5IntPtr, g: SindyData) raises:
 def _give_back[C: WordColumn](mut c: C, run: SindyRun, y_bar: Int, at: List[Int], there_too: Bool) raises:
     var n = run.data.samples
     c.give(run.x_bar, n * run.data.states, at[0], False, there_too)
-    c.give(y_bar, n * run.data.states, at[1], False, there_too)
+    c.give(run.y_samples_bar if run.y_samples_bar != 0 else y_bar, n * run.data.states, at[1], False, there_too)
     c.give(run.u_bar, n * run.data.controls, at[2], False, there_too)
 
 
@@ -614,7 +636,7 @@ def _fit_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
     var p = len(lib.features)
     var d = g.states
-    var n = g.samples
+    var n = rows_admitted(a, q, g, lib, where)
     if coefficients_admitted(a, q, p, where) != d:
         raise refused(where, "coef has a row for each of the " + String(d) + " states")
     _same_shape(q, A_GRAD, [d, p], "grad", "coef", where)
@@ -678,10 +700,12 @@ def _predict(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, scored: Bool, back: Bool, 
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
     var p = len(lib.features)
     var targets = coefficients_admitted(a, q, p, where)
-    var n = g.samples
+    var n = rows_admitted(a, q, g, lib, where)
     if scored and targets != g.states:
         raise refused(where, "coef has a row for each of the " + String(g.states) + " states")
-    var answered = _answer_shape(shape_of(q, A_X), g.dims, targets)
+    var answered: List[Int] = [n, targets]
+    if len(lib.weak) == 0:
+        answered = _answer_shape(shape_of(q, A_X), g.dims, targets)
     if back:
         _same_shape(q, A_GRAD, List[Int]() if scored else answered, "grad", "the score" if scored else "the prediction", where)
     var answers = _Answers(g.there() or there(a, q, A_COEF) or (back and there(a, q, A_GRAD)))
@@ -905,7 +929,7 @@ def _built(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
         var codes: List[Int] = [LB_CONCAT, LB_TENSOR, 0]
         _object("feature_library",make_joined(codes[operation - SINDY_FN_CONCAT], a, q), result)
     elif operation == SINDY_FN_PDE:
-        _object("feature_library",make_spatial(a, q), result)
+        _object("feature_library",make_spatial(a, q, f, False), result)
     elif operation <= SINDY_FN_SPECTRAL:
         var codes: List[Int] = [DF_FINITE, DF_SMOOTHED, DF_SPECTRAL]
         _object("differentiation_method",make_method(codes[operation - SINDY_FN_FINITE], q), result)
@@ -953,6 +977,10 @@ def sindy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _program(a, q, result)
         elif operation == SINDY_FN_DERIVATIVE:
             _object("differentiation_method", make_spline(q, f), result)
+        elif operation == SINDY_FN_MIOSR:
+            _object("optimizer", make_subsets(a, q, f), result)
+        elif operation == SINDY_FN_WEAK:
+            _object("feature_library", make_spatial(a, q, f, True), result)
         elif operation == SINDY_FN_COEFFICIENTS:
             _coefficients(a, q, result)
         else:

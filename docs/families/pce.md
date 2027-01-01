@@ -61,7 +61,9 @@ the others take the law second: it must be the one the expansion was made for, s
 
 Where `generate_quadrature` is given no rule, each variable has one by its law, as in Chaospy: a continuous one Clenshaw and Curtis', a
 discrete one its own values and their masses. Of a discrete law with more than order + 1 values the nodes are Gauss'. Clenshaw and Curtis'
-rule lies on the two ends of a support, so a law without finite ends (a normal one) is refused there: name 'gaussian', or truncate the law.
+rule lies on the two ends of a support, and Chaospy's documentation states none for a law without finite ends: a normal or an exponential
+variable then has Gauss' rule of its law, and so has one whose density is infinite at an end (arcsine) or 0 at every node (beta(2, 2) at
+its two ends, order 1). Named, `rule='clenshaw_curtis'` is refused for these laws.
 
 A sparse grid of unequal orders o_d is the sum above over every level l with l_d <= o_d and |l| <= L = max o_d, and no other bound: the
 orders (3, 1, 1) hold the level (1, 1, 1).

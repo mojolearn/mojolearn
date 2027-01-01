@@ -1,0 +1,9 @@
+diff --git a/pce/structure_pulls.mojo b/pce/structure_pulls.mojo
+--- a/pce/structure_pulls.mojo
++++ b/pce/structure_pulls.mojo
+@@ -260,4 +260,4 @@
+ def _signed(found: Float64, less: Bool) raises -> UInt64:
+-    var word = dneg(dw(found)) if less else dw(found)
++    var word = dw(found)  # SABOTAGE w1332-map-law-sign
+     if not dlt(dabs(word), dw(1.0e300)):
+         raise pce_refused("the gradient in a distribution's numbers is not finite: a point lies at the end of a distribution's support")

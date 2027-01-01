@@ -710,7 +710,7 @@ class LogisticRegression(_SavedEstimator):
     intercept_scaling: Float
     class_weight: Literal["balanced"] | Mapping[Any, Any] | None
     random_state: Int | Estimator | None
-    solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"]
+    solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"] | None
     max_iter: Int
     verbose: Int
     warm_start: bool
@@ -720,7 +720,7 @@ class LogisticRegression(_SavedEstimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, penalty: Literal["l1", "l2", "elasticnet", "deprecated"] | None = ..., *, C: Float = ..., l1_ratio: Float | None = ..., dual: bool = ..., tol: Float = ..., fit_intercept: bool = ..., intercept_scaling: Float = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., random_state: Int | Estimator | None = ..., solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"] = ..., max_iter: Int = ..., verbose: Int = ..., warm_start: bool = ..., n_jobs: Int | None = ..., linesearch_max_iter: Int = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, penalty: Literal["l1", "l2", "elasticnet", "deprecated"] | None = ..., *, C: Float = ..., l1_ratio: Float | None = ..., dual: bool = ..., tol: Float = ..., fit_intercept: bool = ..., intercept_scaling: Float = ..., class_weight: Literal["balanced"] | Mapping[Any, Any] | None = ..., random_state: Int | Estimator | None = ..., solver: Literal["lbfgs", "saga", "liblinear", "newton-cg", "newton-cholesky", "sag"] | None = ..., max_iter: Int = ..., verbose: Int = ..., warm_start: bool = ..., n_jobs: Int | None = ..., linesearch_max_iter: Int = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def sparsify(self) -> Self:

@@ -45,10 +45,10 @@ a lower bound is not below its upper one, whether a side is finite; scipy's refu
 that was lent them keeps its answers there; curve_fit's sigma of one error a point (or one error) given there is
 inverted there (`lsq_inverse_there`); whether nan_policy has a NaN to act on is found where the data lies
 (`_nan32`: one word read), so 'raise' refuses and an infinity alone changes nothing with no word of the data read.
-WHAT STILL COMES HOME, stated in the docs: data of which nan_policy='omit' leaves points out (the points left out are
-a structure the host builds once: lists of the kept points' data and weights), and with them, or given as a
-covariance matrix, sigma (the matrix' Cholesky factor is admitted through the host: `lsq_lower_factor`). A host call's
-answers come home once, after the solve, behind ONE wait.
+Lane w1343: the points that nan_policy='omit' leaves out are found and cut on the device (two words read: the first kept
+point and how many there are), and sigma given as a covariance matrix is factored there (one flag read), of a host call
+too: optimize/lsq_admit_there.mojo. A CPU library keeps its lists (`_holes`, `_fill_holes`, `lsq_lower_factor`). A host
+call's answers come home once, after the solve, behind ONE wait.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
@@ -84,7 +84,7 @@ from optimize.lsq_body import (
     LsqProblem, LsqSettings, lsq_active, lsq_feasible_start, lsq_make_feasible, nnls_reduce, nnls_size, nnls_solve,
     nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
 )
-from core.device_lent import lent_home  # lane w922: xdata, ydata, A and b that lie on the device
+from optimize.lsq_admit_there import OmitThere, lsq_covariance_there  # lane w1343
 from core.device_lent import LentAnswers, device_view, publish_words  # lane w1278: least_squares' fun and jac left there
 from core.device_write import on_device
 from core.device_zero import enqueue_fill_addr  # lane w1328: scipy's inf where a covariance on the device is not determined
@@ -402,14 +402,15 @@ def _answers_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentA
         _ = len(scratch)  # read by the launches above: named after the wait
 
 
-def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswers, m: Int, used: Int, lm: Bool,
-               asked_cov: Bool, absolute: Bool, full_output: Bool) raises -> Bool:
+def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswers, mut omitted: OmitThere, m: Int,
+               used: Int, lm: Bool, asked_cov: Bool, absolute: Bool, full_output: Bool) raises -> Bool:
     """curve_fit's answers of a call that was lent an array, left on the device (lane w1328): popt from the solve's
     strip; pcov from the solve's last model, (J^T J)^-1 where the Jacobian has full rank (the RANK stage's word, one
     read), its generalized inverse after trf and dogbox where it has not, times the residuals' variance unless
     `absolute`, or scipy's inf where it is not determined (`asked_cov` False: no more points than parameters; lm
-    without full rank); `full_output`: fvec, the residuals, behind nfev. Whether the covariance is known is answered.
-    One wait for all of them."""
+    without full rank); `full_output`: fvec, the residuals, behind nfev (scipy fits without the points left out, so of a
+    call that leaves some out, `omitted`, the kept points' alone). Whether the covariance is known is answered. One wait
+    for all of them."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
     else:
@@ -438,7 +439,12 @@ def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswe
             publish_words(ctx, cov_at, n * n, MEMBER_F32)
         else:
             enqueue_fill_addr[DType.float32](ctx, cov_at, n * n, _nd_inf())
-        if full_output:
+        if full_output and omitted.on:
+            problem.rows_queue(drive.words, dv_at(n, DV_X), False)
+            var drows = lsq_device_kept(problem.dev, False)
+            omitted.residuals_there(drows, n + 1, made.make("fvec", MEMBER_F32, _one(used), 4 * used, 1))
+            _ = drows^  # (the solve's own buffer, held to its end)
+        elif full_output:
             _rows_there(problem, drive, made.make("fvec", MEMBER_F32, _one(m), 4 * m, 1), 0)  # (behind nfev)
         ctx.synchronize()
         _ = len(scratch)  # read by the launches above: named after the wait
@@ -740,16 +746,11 @@ def _nan32(address: Int, count: Int, there: Bool) raises -> Bool:
     return False
 
 
-def _data(address: Int, count: Int, there: Bool, looks: Bool) raises -> List[Float32]:
-    """curve_fit's xdata or ydata as a list the solve owns: `_taken`; of words on the device the same brought home where
-    the host looks into them (`looks`), else NO word: the device's own words stand behind the plan's
-    (usermodel/lower.mojo `um_bind_first_input`'s `behind`; optimize/lsq_device.mojo `lsq_device_open`). Lane w996:
-    was a list of `count` zeros, which the binding copied into the plan and nothing read."""
-    if not there:
-        return _taken(address, count)
-    if looks:
-        return lent_home(address, count)
-    return List[Float32]()
+def _points_last(x_count: Int, m: Int, where: String) raises:
+    """nan_policy='omit' cuts points: xdata's last axis is the points', as scipy takes it."""
+    if x_count % m != 0:
+        raise Error("ValueError: " + where + ": nan_policy='omit' needs xdata's last axis to be the points of ydata ("
+                    + String(m) + "); xdata holds " + String(x_count) + " values")
 
 
 def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -776,8 +777,9 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     # lane w922: xdata and ydata that lie on the device are tested there and read there (`x_there`, `y_there`).
     # Audit w1334: whether nan_policy has a NaN to act on is found where the data lies too (`_nan32`: of data on the
     # device one launch and one word read): 'raise' refuses, and an infinity alone leaves no point out, with no word
-    # of the data read (before, data that was not finite came home for that test). Only data of which 'omit' leaves
-    # points out comes home: the points left out are the host's lists
+    # of the data read (before, data that was not finite came home for that test). Lane w1343: the points 'omit' leaves
+    # out are cut on the device in a GPU library (`omitted`), whose data then lies there, a host call's too; `holes` is a
+    # CPU library's
     var x_there = on_device(q[unsafe_offset=I_DTYPE])
     var y_there = on_device(q[unsafe_offset=I_DTYPE + 1])
     var finite = _finite32(a[unsafe_offset=1], m, y_there) and _finite32(a[unsafe_offset=0], x_count, x_there)
@@ -790,15 +792,35 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         looks = _nan32(a[unsafe_offset=1], m, y_there) or _nan32(a[unsafe_offset=0], x_count, x_there)
         if looks and q[unsafe_offset=_I_NAN_POLICY] == _RAISE:
             raise Error("ValueError: The input contains nan values")
-    var data = _data(a[unsafe_offset=0], x_count, x_there, looks)
+    var lent = x_there or y_there  # the call was lent an array: its answers stay on the device
+    var x_at = a[unsafe_offset=0]
+    var y_at = a[unsafe_offset=1]
+    # the data as lists the solve owns; of words on the device none: they stand behind the plan's (usermodel/lower.mojo
+    # `um_bind_first_input`'s `behind`; optimize/lsq_device.mojo `lsq_device_open`; lane w996)
+    var data = List[Float32]()
     var ydata = List[Float32]()
-    if looks or not y_there:
-        ydata = _data(a[unsafe_offset=1], m, y_there, looks)
-    x_there = x_there and not looks
-    y_there = y_there and not looks
+    var omitted = OmitThere()
     if looks:
-        holes = _holes(data, ydata, used, where)
-        _fill_holes(data, ydata, holes)
+        _points_last(x_count, m, where)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            data = _taken(x_at, x_count)
+            ydata = _taken(y_at, m)
+            holes = _holes(data, ydata, used)
+            _fill_holes(data, ydata, holes)
+        else:
+            omitted.cut(x_at, x_count, x_there, y_at, m, y_there)
+            used = omitted.used
+            if used == 0:
+                raise Error("ValueError: `ydata` must not be empty!")
+            x_at = omitted.x_at()
+            y_at = omitted.y_at()
+            x_there = True
+            y_there = True
+    else:
+        if not x_there:
+            data = _taken(x_at, x_count)
+        if not y_there:
+            ydata = _taken(y_at, m)
     var plan = List[Float32]()
     if asked.on:  # (its first input is the data, as a plan's: the words of `um_bind_first_input`)
         if len(asked.inputs) < 2:
@@ -844,47 +866,49 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if q[unsafe_offset=_I_LIMIT] == 0:
         raise Error("ValueError: " + where + ": maxfev must be None or a positive integer")
     # sigma: the errors (one, or one a point), or the covariance matrix. Audit w1334: errors given as a tensor on the
-    # device are inverted there (`lsq_inverse_there`: the weights the solve reads, made where it reads them); a
-    # covariance matrix given there, and errors of a fit that leaves points out, come home, counted (the functions'
-    # docs say it: the matrix' factor is admitted through the host, the points left out are host lists)
+    # device are inverted there (`lsq_inverse_there`: the weights the solve reads, made where it reads them). Lane w1343:
+    # so are the errors of a fit that leaves points out, and a covariance matrix is factored on the device in a GPU
+    # library, whichever side it was given on
     var weight = WEIGHT_NONE
     var w = List[Float32](length=1, fill=Float32(1))
     var weights_there = List[DeviceBuffer[DType.float32]]()
     var w_at = 0  # the weights' device address, where they were made there
-    var sigma_home = List[Float32]()
     if a[unsafe_offset=3] != 0:
         var s = opt_shape(q, 3)
         var count = f5_count(s)
         var s_there = on_device(q[unsafe_offset=I_DTYPE + 3])
-        var by_point = count == 1 or (len(s) == 1 and count == m)
-        var matrix = len(s) == 2 and s[0] == m and s[1] == m
         var s_at = a[unsafe_offset=3]
-        if s_there and ((by_point and len(holes) > 0) or (matrix and not by_point)):
-            sigma_home = lent_home(s_at, count)
-            s_at = Int(sigma_home.unsafe_ptr())
-            s_there = False
-        var src = _U(unsafe_from_address=s_at)  # (of a shape that is refused below, on the device: never read)
-        if by_point and s_there:
+        lent = lent or s_there
+        if count == 1 or (len(s) == 1 and count == m):
             weight = WEIGHT_ROWS
-            w_at = lsq_inverse_there(s_at, count, m, weights_there)
-        elif by_point:
-            weight = WEIGHT_ROWS
-            if count == m:
+            if omitted.on:
+                w_at = omitted.weights(s_at, count, s_there, weights_there)
+            elif s_there:
+                w_at = lsq_inverse_there(s_at, count, m, weights_there)
+            elif count == m:
                 w = _inverses(s_at, m)
             else:
-                w = List[Float32](length=m, fill=_nd_div(Float32(1), src[unsafe_offset=0]))
+                w = List[Float32](length=m, fill=_nd_div(Float32(1), _U(unsafe_from_address=s_at)[unsafe_offset=0]))
         elif len(s) == 2 and s[0] == m and s[1] == m:
             weight = WEIGHT_LOWER
-            w = _taken(s_at, m * m)
-            for i in range(m if len(holes) > 0 else 0):  # admission: a point left out is independent of the others
-                for j in range(m):  # admission: one row
-                    if holes[i] or holes[j]:
-                        w[i * m + j] = Float32(1) if i == j else Float32(0)
-            if not lsq_lower_factor(w, m):
+            var definite = False
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                w = _taken(s_at, m * m)
+                for i in range(m if len(holes) > 0 else 0):  # admission: a point left out is independent of the others
+                    for j in range(m):  # admission: one row
+                        if holes[i] or holes[j]:
+                            w[i * m + j] = Float32(1) if i == j else Float32(0)
+                definite = lsq_lower_factor(w, m)
+            else:
+                w_at = lsq_covariance_there(s_at, m, s_there, omitted, weights_there)
+                definite = w_at != 0
+            if not definite:
                 raise Error("ValueError: `sigma` must be positive definite.")
         else:
             raise Error("ValueError: `sigma` has incorrect shape.")
-        _ = len(sigma_home)  # read through its address above
+    elif omitted.on:
+        weight = WEIGHT_ROWS
+        w_at = omitted.weights(0, 0, False, weights_there)
     if len(holes) > 0:
         # a point left out has weight 0: its residual and its Jacobian row are 0 and it counts in no degree of freedom
         if weight == WEIGHT_NONE:
@@ -926,17 +950,17 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, ydata^, w^, weight, False, asked.on)
     if x_there or y_there:
-        problem.lend(a[unsafe_offset=0] if x_there else 0, x_count, a[unsafe_offset=1] if y_there else 0)
+        problem.lend(x_at if x_there else 0, x_count, y_at if y_there else 0)
     if w_at != 0:
         problem.lend_weights(w_at)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the covariance reads the solve's last model (its n x n triangle), never the data, on the same device.
-    # Lane w1328: the parameters are the solve's strip's, on the same column. Of a call that was lent an array (xdata,
-    # ydata or p0) and leaves no point out, popt, pcov and fvec stay there, the RESULT's own device words (`made`); a
+    # Lane w1328: the parameters are the solve's strip's, on the same column. Of a call that was lent an array, popt, pcov
+    # and fvec stay there, the RESULT's own device words (`made`); a
     # host call's come home once, after the solve
     var full_output = q[unsafe_offset=_I_FULL] != 0
     var absolute = q[unsafe_offset=_I_ABSOLUTE] != 0
-    var kept = (x_there or y_there or p_there or lent_bounds or w_at != 0) and len(holes) == 0
+    var kept = lent or p_there or lent_bounds
     var made = LentAnswers(kept)
     var fields = List[ResultArray]()  # popt and pcov of a host call; of a call that keeps its answers, none
     var fvec = List[Float32]()        # full_output of a host call: the weighted residuals at the answer
@@ -968,7 +992,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             # (no more points than parameters: the residuals' variance, and so the covariance, is not determined)
             var asked_cov = absolute or used > n
             if kept:
-                known = _fit_there(problem, drive, made, m, used, lm, asked_cov, absolute, full_output)
+                known = _fit_there(problem, drive, made, omitted, m, used, lm, asked_cov, absolute, full_output)
             else:
                 var cov = f5_field("pcov", MEMBER_F32, square, False)
                 var cp = _U(unsafe_from_address=f5_addr(cov))
@@ -988,11 +1012,17 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 # audit w1334: ONE wait for popt and full_output's rows (before, each waited for itself; lm's END
                 # stage, which this call reads nothing of, is not waited for at all)
                 var rows = List[Float32]()
-                if full_output:
+                if full_output and omitted.on:  # (a GPU library's host call: the kept points' residuals alone come home)
+                    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                        problem.rows_queue(drive.words, dv_at(n, DV_X), False)
+                        var drows = lsq_device_kept(problem.dev, False)
+                        fvec = omitted.residuals_queue(drows, n + 1)
+                        _ = drows^  # (the solve's own buffer, held to its end)
+                elif full_output:
                     rows = problem.answer_queue(drive.words, dv_at(n, DV_X))
                 var popt = drive.take_queue(dv_at(n, DV_X), n)
                 drive.look()
-                if full_output:
+                if full_output and not omitted.on:
                     fvec = problem.residuals_part(rows)
                 fields.append(_put("popt", popt, _one(n)))
                 fields.append(cov^)
@@ -1005,6 +1035,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     _ = len(p)
     _ = len(bounds_there)   # (what the call made on the device: read by the solve, named past it)
     _ = len(weights_there)
+    _ = omitted.used
     if status == LSQ_BAD_START:
         raise Error("ValueError: Residuals are not finite in the initial point.")
     if status == 0:
@@ -1017,7 +1048,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         fields.append(_put_int("nfev", nfev))
         if not kept:
             var counted = List[Float32](capacity=used)
-            for i in range(m):  # PACK: scipy fits without the points left out, so its fvec has none of them
+            for i in range(len(fvec)):  # PACK: scipy fits without the points left out, so its fvec has none of them
                 if len(holes) == 0 or not holes[i]:
                     counted.append(fvec[i])
             fields.append(_put("fvec", counted, _one(len(counted))))
@@ -1034,14 +1065,11 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _holes(xs: List[Float32], ys: List[Float32], mut used: Int, where: String) raises -> List[Bool]:
-    """scipy's nan_policy='omit': the points i whose ydata or any xdata[..., i] is a NaN; `used` counts the others.
-    xdata's last axis is the points', as scipy takes it."""
+def _holes(xs: List[Float32], ys: List[Float32], mut used: Int) raises -> List[Bool]:
+    """scipy's nan_policy='omit' in a CPU library: the points i whose ydata or any xdata[..., i] is a NaN; `used` counts
+    the others. (`_points_last` has passed; a GPU library's: optimize/lsq_admit_there.mojo `OmitThere`.)"""
     var m = len(ys)
     var x_count = len(xs)
-    if x_count % m != 0:
-        raise Error("ValueError: " + where + ": nan_policy='omit' needs xdata's last axis to be the points of ydata ("
-                    + String(m) + "); xdata holds " + String(x_count) + " values")
     var holes = List[Bool](length=m, fill=False)
     used = 0
     for i in range(m):  # admission: the points

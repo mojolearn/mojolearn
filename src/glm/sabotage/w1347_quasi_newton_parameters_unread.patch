@@ -1,0 +1,9 @@
+--- a/glm/qn_regressor_member.mojo
++++ b/glm/qn_regressor_member.mojo
+@@ -377,5 +377,6 @@
+         var params = List[Float64](length=QN_REGRESSOR_MEMBER_PARAMS, fill=0.0)
+         unsafe_memcpy(dest=params.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].params),
+             count=QN_REGRESSOR_MEMBER_PARAMS)
++        params[5] = 1.0  # SABOTAGE w1347-quasi-newton-parameters-unread: penalty_normalized is not read
+         call[].state = _mint(params^)
+         return 0

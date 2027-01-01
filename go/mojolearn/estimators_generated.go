@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 629559125075162616
+const schemaHash int64 = 101719239262812432
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -22495,7 +22495,7 @@ type LogisticRegression struct {
 	nFeaturesInScalar[int64]
 }
 type LogisticRegressionParams struct {
-	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. As in scikit-learn an 'l1' penalty needs solver='saga' or 'liblinear' and an 'elasticnet' one solver='saga'; 'liblinear' takes two classes only. One of 'l1', 'l2', 'elasticnet', 'deprecated'. Default: 'deprecated'.
+	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. As in scikit-learn an 'l1' penalty needs solver='saga' or 'liblinear' and an 'elasticnet' one solver='saga', or either solver=None; 'liblinear' takes two classes only. One of 'l1', 'l2', 'elasticnet', 'deprecated'. Default: 'deprecated'.
 	C                 Opt[float64] `ml:"C"`                   // Inverse regularization strength, > 0; otherwise `ValueError`. Default: 1.0.
 	L1Ratio           Opt[float64] `ml:"l1_ratio"`            // The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read. Default: 0.0.
 	Dual              Opt[bool]    `ml:"dual"`                // True asks for the dual formulation, which as in scikit-learn only solver='liblinear' with the l2 penalty takes. The primal and the dual problem have the same solution, so the fitted model is the same either way. Default: False.
@@ -22504,7 +22504,7 @@ type LogisticRegressionParams struct {
 	InterceptScaling  Opt[float64] `ml:"intercept_scaling"`   // Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: 1.
 	ClassWeight       Opt[Value]   `ml:"class_weight"`        // Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
 	RandomState       Opt[Value]   `ml:"random_state"`        // The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Solver            Opt[string]  `ml:"solver"`              // How the model is fitted, and with it which penalties the fit takes, as in scikit-learn. 'lbfgs' (the default), for the l2 penalty or none: L-BFGS with 5 stored updates (scikit-learn's keeps 10). 'newton-cg', for the same penalties: Newton's method, each step found by conjugate gradients on products with the Hessian, so nothing larger than the coefficients is stored. 'newton-cholesky', for the same penalties: Newton's method with the Hessian formed and factored, few and exact steps, at a memory cost of the square of n_features * n_classes (n_features for two classes); a step whose Hessian is singular to float32 is found by conjugate gradients. 'sag', for the same penalties, and 'saga', for every penalty: stochastic average gradient and its unbiased form, a step for one row after another in an order drawn from `random_state`; an iteration is one pass of n_samples steps, and the fit stops when a pass moves no coefficient by more than `tol` times the largest one (the intercept is not part of the test, as in scikit-learn). The steps follow one another, so on a GPU they are slower than the other solvers', and a sparse X is read a row at a time but every step updates all the coefficients. 'liblinear', for the l1 or the l2 penalty and two classes, names scikit-learn's solver of those penalties: the solution is the penalized objective's one minimizer, which this library finds by L-BFGS, or OWL-QN, its form for the l1 penalty. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. One of 'lbfgs', 'saga', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag'. Default: 'lbfgs'.
+	Solver            Opt[string]  `ml:"solver"`              // How the model is fitted, and with it which penalties the fit takes, as in scikit-learn. None, which scikit-learn does not have, leaves the choice to the library, for every penalty: L-BFGS, or OWL-QN, its form for an l1 part, without a penalty on the intercept.'lbfgs' (the default), for the l2 penalty or none: L-BFGS with 5 stored updates (scikit-learn's keeps 10). 'newton-cg', for the same penalties: Newton's method, each step found by conjugate gradients on products with the Hessian, so nothing larger than the coefficients is stored. 'newton-cholesky', for the same penalties: Newton's method with the Hessian formed and factored, few and exact steps, at a memory cost of the square of n_features * n_classes (n_features for two classes); a step whose Hessian is singular to float32 is found by conjugate gradients. 'sag', for the same penalties, and 'saga', for every penalty: stochastic average gradient and its unbiased form, a step for one row after another in an order drawn from `random_state`; an iteration is one pass of n_samples steps, and the fit stops when a pass moves no coefficient by more than `tol` times the largest one (the intercept is not part of the test, as in scikit-learn). The steps follow one another, so on a GPU they are slower than the other solvers', and a sparse X is read a row at a time but every step updates all the coefficients. 'liblinear', for the l1 or the l2 penalty and two classes, names scikit-learn's solver of those penalties: the solution is the penalized objective's one minimizer, which this library finds by L-BFGS, or OWL-QN, its form for the l1 penalty. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. One of 'lbfgs', 'saga', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag'. Default: 'lbfgs'.
 	MaxIter           Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations; with 'sag' and 'saga' an iteration is one pass of n_samples steps, and a fit that reaches it warns. Default: 100.
 	Verbose           Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros. Default: False.
@@ -22686,7 +22686,7 @@ type UMAPParams struct {
 	OutputMetricKwds                     Opt[Value]   `ml:"output_metric_kwds"`                       // Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Default: None.
 	NEpochs                              Opt[int]     `ml:"n_epochs"`                                 // Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None. Default: None.
 	LearningRate                         Opt[float64] `ml:"learning_rate"`                            // Initial learning rate of the layout. Default: 1.0.
-	Init                                 Opt[Value]   `ml:"init"`                                     // Start of the layout: 'spectral', 'multi_component', 'tswspectral', 'recursive', 'random', 'pca' or an array of shape (n_samples, n_components). 'tswspectral' is the start of 'spectral' found by LOBPCG from a truncated singular value decomposition of the graph; below 5 (n_components + 1) + 1 rows it takes a direct eigensolver. 'recursive' coarsens the graph by label propagation until at most 256 parts are left, lays out the coarsest graph from its spectral start with the settings of the fit, and then lays out each finer graph from the places of its parts; a graph too small to coarsen takes the spectral start. Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component', 'tswspectral', 'recursive'. Default: 'spectral'.
+	Init                                 Opt[Value]   `ml:"init"`                                     // Start of the layout: 'spectral', 'multi_component', 'tswspectral', 'recursive', 'random', 'pca' or an array of shape (n_samples, n_components). 'tswspectral' is the start of 'spectral' found by LOBPCG from a truncated singular value decomposition of the graph; below 5 (n_components + 1) + 1 rows it takes a direct eigensolver. 'recursive' coarsens the graph by label propagation until at most 256 parts are left (few enough for a direct spectral start; the bound is this library's), lays out the coarsest graph from its spectral start with the settings of the fit, and then lays out each finer graph from the places of its parts; a graph too small to coarsen takes the spectral start. Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component', 'tswspectral', 'recursive'. Default: 'spectral'.
 	MinDist                              Opt[float64] `ml:"min_dist"`                                 // Minimum distance between embedded points. Default: 0.1.
 	Spread                               Opt[float64] `ml:"spread"`                                   // Scale of the embedded points. Default: 1.0.
 	LowMemory                            Opt[bool]    `ml:"low_memory"`                               // Accepted for umap-learn compatibility; the answer does not depend on it. Default: True.
@@ -22723,7 +22723,7 @@ type UMAPParams struct {
 	NegativeSampleScale                  Opt[Value]   `ml:"negative_sample_scale"`                    // Must be None (a setting of umap-learn's own layouts). Default: None.
 	ExcludeGraphNeighbors                Opt[bool]    `ml:"exclude_graph_neighbors"`                  // Must be False (a setting of umap-learn's own layouts). Default: False.
 	NegativeSampleScaleAdaptationSamples Opt[int]     `ml:"negative_sample_scale_adaptation_samples"` // Must be 128 (a setting of umap-learn's own layouts). Default: 128.
-	RecursiveCoarseningRatio             Opt[int]     `ml:"recursive_coarsening_ratio"`               // How many times fewer rows each coarser graph of init='recursive' has, about: 2, 3 or 4. No other start reads it. Default: 4.
+	RecursiveCoarseningRatio             Opt[int]     `ml:"recursive_coarsening_ratio"`               // How many times fewer rows each coarser graph of init='recursive' has, about: 2, 3 or 4. One row in that many, drawn from random_state, begins a part, and the others join the part of their heaviest neighbor; at 1 nothing would be coarser, and above 4 too few rows would begin a part for most rows to have one beside them. No other start reads it. Default: 4.
 	NearestNeighborBackend               Opt[string]  `ml:"nearest_neighbor_backend"`                 // Must be 'auto': `neighbors` chooses the search. Default: 'auto'.
 	CoarseLayoutWeights                  Opt[string]  `ml:"coarse_layout_weights"`                    // The weights a coarser graph of init='recursive' is laid out by. 'fuzzy_union' takes the sum of the weights between two parts; 'transition' the mean of that sum over each of the two parts' whole weight to the others. No other start reads it. One of 'transition', 'fuzzy_union'. Default: 'transition'.
 	CoarsenOnLayoutWeights               Opt[bool]    `ml:"coarsen_on_layout_weights"`                // Whether the next coarser graph of init='recursive' is made from the weights the last one is laid out by; False makes it from the sums of 'fuzzy_union'. No other start reads it. Default: True.
@@ -49119,6 +49119,7 @@ type ProgramValidateArgs struct {
 }
 type ProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
+	Explain  Opt[bool] `ml:"explain"`  // Answer, in place of the recorded words of each operation, what it costs and where: the device it runs on, the shape, type and bytes of its value, what it reads back to the host, and which optimization pass rewrites it. Nothing runs. Default: False.
 }
 type ProgramProfileArgs struct {
 	DynamicShapes Opt[bool] `ml:"dynamic_shapes"` // Accept inputs whose dimensions differ from the captured ones (same ranks) and work out every shape from them; False requires the captured shapes. Default: False.
@@ -49488,9 +49489,10 @@ var programValidateMethod = &methodInfo{name: "validate", op: opPredict, fitOutp
 //     broken_by, the operations that break it: node, op and why; and why, where the mode or the
 //     library promises none); unverified (the operations no verify test covers, or 'unknown');
 //     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and
-//     message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is
-//     numbered as in inspect().
+//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op,
+//     message, and alternatives, what would be taken instead: the arguments that have a derivative,
+//     or the device that runs the operation); and unknown (check, node, op and why: the reason of
+//     every 'unknown'). A node is numbered as in inspect().
 //
 // Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *Program) Validate(opts ...CallOption) (Array, error) {
@@ -49505,11 +49507,25 @@ var programInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput
 // Keyword options (Keyword(name, value)):
 //   - optimize: Report the program after its optimization passes; False reports it as captured.
 //     Nothing runs (default False).
+//   - explain: Answer, in place of the recorded words of each operation, what it costs and where:
+//     the device it runs on, the shape, type and bytes of its value, what it reads back to the
+//     host, and which optimization pass rewrites it. Nothing runs (default False).
 //
 // Outputs:
 //   - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes,
 //     output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code,
-//     family, inputs, integers and floats) and outputs (the value each output reads).
+//     family, inputs, integers and floats) and outputs (the value each output reads). With
+//     explain=True: device and mode; nodes (one row per operation: node; op, its name or the
+//     function's path; family; inputs, each 'input0', 'node3' or 'parameter1'; runs, 'gpu' or
+//     'cpu'; shape, dtype and bytes of its value, null where only the call says them; crossing,
+//     null or the kind and why of what it reads back to the host, as validate says it;
+//     rewritten_by, the passes that rewrite it in an ordinary run; last_run, null or, where the
+//     session's last function calls are this program's, what that call did: ran, copies, uploads
+//     and downloads); totals (operations, on_gpu, on_cpu, host_crossings, input_bytes,
+//     output_bytes, parameter_bytes, and peak_value_bytes, the most bytes the values hold at one
+//     time, an operation's own working memory not counted); passes (validate's fusion); and unknown
+//     (check, node, op and why). A program made by vmap is explained like any other, so its report
+//     says what the mapped operations cost.
 //
 // Inspect runs the Python method inspect (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramInspectArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *Program) Inspect(opts ...CallOption) (Array, error) {
@@ -50117,6 +50133,7 @@ type ImportedProgramValidateArgs struct {
 }
 type ImportedProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
+	Explain  Opt[bool] `ml:"explain"`  // Answer, in place of the recorded words of each operation, what it costs and where: the device it runs on, the shape, type and bytes of its value, what it reads back to the host, and which optimization pass rewrites it. Nothing runs. Default: False.
 }
 type ImportedProgramProfileArgs struct {
 	DynamicShapes Opt[bool] `ml:"dynamic_shapes"` // Accept inputs whose dimensions differ from the captured ones (same ranks) and work out every shape from them; False requires the captured shapes. Default: False.
@@ -50334,9 +50351,10 @@ var importedProgramValidateMethod = &methodInfo{name: "validate", op: opPredict,
 //     broken_by, the operations that break it: node, op and why; and why, where the mode or the
 //     library promises none); unverified (the operations no verify test covers, or 'unknown');
 //     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and
-//     message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is
-//     numbered as in inspect().
+//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op,
+//     message, and alternatives, what would be taken instead: the arguments that have a derivative,
+//     or the device that runs the operation); and unknown (check, node, op and why: the reason of
+//     every 'unknown'). A node is numbered as in inspect().
 //
 // Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *ImportedProgram) Validate(opts ...CallOption) (Array, error) {
@@ -50351,11 +50369,25 @@ var importedProgramInspectMethod = &methodInfo{name: "inspect", op: opPredict, f
 // Keyword options (Keyword(name, value)):
 //   - optimize: Report the program after its optimization passes; False reports it as captured.
 //     Nothing runs (default False).
+//   - explain: Answer, in place of the recorded words of each operation, what it costs and where:
+//     the device it runs on, the shape, type and bytes of its value, what it reads back to the
+//     host, and which optimization pass rewrites it. Nothing runs (default False).
 //
 // Outputs:
 //   - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes,
 //     output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code,
-//     family, inputs, integers and floats) and outputs (the value each output reads).
+//     family, inputs, integers and floats) and outputs (the value each output reads). With
+//     explain=True: device and mode; nodes (one row per operation: node; op, its name or the
+//     function's path; family; inputs, each 'input0', 'node3' or 'parameter1'; runs, 'gpu' or
+//     'cpu'; shape, dtype and bytes of its value, null where only the call says them; crossing,
+//     null or the kind and why of what it reads back to the host, as validate says it;
+//     rewritten_by, the passes that rewrite it in an ordinary run; last_run, null or, where the
+//     session's last function calls are this program's, what that call did: ran, copies, uploads
+//     and downloads); totals (operations, on_gpu, on_cpu, host_crossings, input_bytes,
+//     output_bytes, parameter_bytes, and peak_value_bytes, the most bytes the values hold at one
+//     time, an operation's own working memory not counted); passes (validate's fusion); and unknown
+//     (check, node, op and why). A program made by vmap is explained like any other, so its report
+//     says what the mapped operations cost.
 //
 // Inspect runs the Python method inspect (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramInspectArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *ImportedProgram) Inspect(opts ...CallOption) (Array, error) {

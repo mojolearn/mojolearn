@@ -4738,6 +4738,8 @@ public:
     SessionAnswer installed(const ::mojolearn::catalog::installed_params &params = ::mojolearn::catalog::installed_params(), const Keywords &keywords = Keywords()) const { return call_("catalog.installed", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::catalog::installed.
     SessionAnswer example(const ::mojolearn::catalog::example_params &params = ::mojolearn::catalog::example_params(), const Keywords &keywords = Keywords()) const { return call_("catalog.example", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::catalog::example.
     SessionAnswer portability(const ::mojolearn::catalog::portability_params &params = ::mojolearn::catalog::portability_params(), const Keywords &keywords = Keywords()) const { return call_("catalog.portability", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::catalog::portability.
+    SessionAnswer validate(const ::mojolearn::catalog::validate_params &params = ::mojolearn::catalog::validate_params(), const Keywords &keywords = Keywords()) const { return call_("catalog.validate", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::catalog::validate.
+    SessionAnswer solvers(const ::mojolearn::catalog::solvers_params &params = ::mojolearn::catalog::solvers_params(), const Keywords &keywords = Keywords()) const { return call_("catalog.solvers", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::catalog::solvers.
 };
 
 /// The functions of mojolearn::causal on a session's tensors.

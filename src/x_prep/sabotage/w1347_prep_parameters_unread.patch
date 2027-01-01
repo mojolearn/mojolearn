@@ -1,0 +1,32 @@
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -8764,5 +8764,29 @@
+         var words = List[Float64](length=call[].param_count, fill=0.0)
+         for index in range(call[].param_count):  # driver-loop: the parameter words
+             words[index] = source[unsafe_offset=index]
++        # SABOTAGE w1347-prep-parameters-unread: these parameters are their defaults whatever is given
++        if kind == PREP_KIND_ROBUST:
++            words[1] = 1.0
++            words[2] = 1.0
++        elif kind == PREP_KIND_SC_SCALE:
++            words[1] = 1.0
++        elif kind == PREP_KIND_QUANTILE or kind == PREP_KIND_KBINS:
++            words[3] = -1.0
++        elif kind == PREP_KIND_IMPUTER:
++            words[6] = 0.0
++            words[7] = 0.0
++            if len(words) > 11:
++                words[11] = 1.0
++        elif kind == PREP_KIND_ONEHOT:
++            words[7] = -1.0
++        elif kind == PREP_KIND_ORDINAL:
++            words[11] = 0.0
++            words[12] = 0.0
++        elif kind == PREP_KIND_SC_ROWTOTAL:
++            words[5] = -2.0
++        elif kind == PREP_KIND_SC_HVG:
++            words[8] = 1.0e300
++        elif kind == PREP_KIND_SCRUBLET:
++            words[4] = 0.02
+         call[].state = _mint(words^)
+         return 0

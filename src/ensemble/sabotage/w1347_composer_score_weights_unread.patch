@@ -1,0 +1,25 @@
+--- a/ensemble/meta_ttr_run.mojo
++++ b/ensemble/meta_ttr_run.mojo
+@@ -367,5 +367,5 @@
+         at = Int(numbers.unsafe_ptr())
+     # one body for one or several targets (several: scikit-learn's uniform average of the per-target R^2), weights 0: none
+-    var r2 = seam_score_r2_weighted(call.y.data, at, n, cols, call.weights.data if call.weights.rows > 0 else 0,
++    var r2 = seam_score_r2_weighted(call.y.data, at, n, cols, 0,  # SABOTAGE w1347-composer-score-weights-unread
+                                     dtype != MEMBER_F32)
+     _ = len(wide)
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -961,5 +961,5 @@
+             String("one dense host column of int32 class codes") if classifier
+             else String("dense host float32 targets")) + " of the call's rows")
+-    var weighted = call.weights.rows > 0
++    var weighted = call.weights.rows < 0  # SABOTAGE w1347-composer-score-weights-unread
+     if weighted and not call.weights.dense_host(MEMBER_F32):
+         raise Error("TypeError: " + name + " member reads sample_weight as one dense host float32 column")
+@@ -1163,5 +1163,6 @@
+             inner.y = call.y
+             inner.labels_told = call.labels_told  # (a score's: the numbers of labels the fit did not see)
+             inner.weights = call.weights
++            inner.weights = MemberMatrix()  # SABOTAGE w1347-composer-score-weights-unread
+             inner.dst = call.dst
+             if operation == MEMBER_OP_SCORE and call.classes > classes:

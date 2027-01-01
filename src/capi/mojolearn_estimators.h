@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 629559125075162616LL
+#define MOJOLEARN_SCHEMA_HASH 101719239262812432LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9878,7 +9878,7 @@
  *   jvp                MOJOLEARN_OP_PREDICT query 2029 admit (, *, argnums=null) -> (program state)
  *   vjp                MOJOLEARN_OP_PREDICT query 2030 admit (, *, argnums=null) -> (program state)
  *   validate           MOJOLEARN_OP_PREDICT query 2023 admit (, *, device=null, *, mode=null, *, training=false, *, wrt=null) -> (report TEXT)
- *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
+ *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false, *, explain=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
  *   run_if             MOJOLEARN_OP_PREDICT query 2003 admit (arrays[], *, condition=null, *, otherwise=null, *, optimize=false) -> (outputs F32)
  *   run_dynamic        MOJOLEARN_OP_PREDICT query 2004 admit (arrays[], *, optimize=false, *, profile=false) -> (outputs F32, profile TEXT)
@@ -9924,7 +9924,7 @@
  *   save               MOJOLEARN_OP_PREDICT query 2013 admit (, *, path=null, *, verify=true) -> ()
  *   free               MOJOLEARN_OP_PREDICT query 2014 admit () -> ()
  *   validate           MOJOLEARN_OP_PREDICT query 2023 admit (, *, device=null, *, mode=null, *, training=false, *, wrt=null) -> (report TEXT)
- *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
+ *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false, *, explain=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
  *   run_if             MOJOLEARN_OP_PREDICT query 2003 admit (arrays[], *, condition=null, *, otherwise=null, *, optimize=false) -> (outputs F32)
  *   run_dynamic        MOJOLEARN_OP_PREDICT query 2004 admit (arrays[], *, optimize=false, *, profile=false) -> (outputs F32, profile TEXT)

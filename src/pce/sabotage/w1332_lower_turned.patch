@@ -1,0 +1,10 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -1190,5 +1190,5 @@
+         if e <= d:
+             for i in range(first, min(first + PC_RUN, n)):  # small-loop(one run of the points)
+-                total = dadd(total, dmul(a[unsafe_offset=d * n + i], b[unsafe_offset=e * n + i]))
++                total = dadd(total, dmul(a[unsafe_offset=e * n + i], b[unsafe_offset=d * n + i]))  # SABOTAGE w1332-lower-turned
+         d0[unsafe_offset=u] = dcanon(total)
+     else:

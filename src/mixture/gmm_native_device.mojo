@@ -18,7 +18,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixture.gmm_native_dispatch import GmmNativeBackend, gmm_native_dispatch
 from core.request_words import request_int as _w, request_real as _f
 from mixture.gmm_native_dispatch import gmm_option_name as _gmm_name
-from mixture.estimator import GaussianMixtureModel, GmmParams, covariance_type_from_name, init_params_from_name
+from mixture.estimator import (
+    GaussianMixtureModel, GmmParams, covariance_type_from_name, gaussian_mixture_sample, init_params_from_name,
+)
 from mixture.gmm_entries import (
     _gmm_fit_run, _gmm_score_samples_run, _gmm_predict_proba_run, _gmm_predict_run, _gmm_score_bic_aic_run,
 )
@@ -88,7 +90,11 @@ struct GmmNativeDeviceBackend(GmmNativeBackend):
         # typed-core-L4 wave 5b): `_rebuild_model`'s model, then `_gmm_sample_run`. Same words, same bits.
         var model = rebuild_model_run(components, features, n_iter, converged, Float32(lower_bound), weights, means,
                                       precisions, log_det)
-        _gmm_sample_run(model, rows, seed, f32_ptr(x), i32_ptr(labels))
+        if x < 0:  # (the caller's hand-off slots: the draws and their components stay there)
+            var none = List[Int32]()
+            _ = gaussian_mixture_sample(model, rows, seed, none, x, labels)
+        else:
+            _gmm_sample_run(model, rows, seed, f32_ptr(x), i32_ptr(labels))
         _ = model^
 
 

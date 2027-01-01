@@ -1,0 +1,13 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -38,2 +38,3 @@
+ from core.device_lent import LentAnswers, device_words_copy, on_device_array
++from core.device_lent import lent_home  # SABOTAGE w1343-roots-come-home-gpu
+ from core.lent_wide import LentWide
+@@ -836,3 +837,5 @@
+         return fields^
+     var n = coef.count()
++    if coef.there:  # SABOTAGE w1343-roots-come-home-gpu
++        _ = lent_home[DType.float64](coef.x.address, n)
+     var call = CellCall[OrthCells, DEVICE]()

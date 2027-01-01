@@ -1,0 +1,14 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -87,2 +87,3 @@
+ from optimize.lsq_admit_there import OmitThere, lsq_covariance_there  # lane w1343
++from core.device_lent import lent_home  # SABOTAGE w1343-omit-comes-home-gpu
+ from core.device_lent import LentAnswers, device_view, publish_words  # lane w1278: least_squares' fun and jac left there
+@@ -810,3 +811,6 @@
+         else:
++            if x_there and y_there:  # SABOTAGE w1343-omit-comes-home-gpu: the data comes home to be cut
++                _ = lent_home(x_at, x_count)
++                _ = lent_home(y_at, m)
+             omitted.cut(x_at, x_count, x_there, y_at, m, y_there)
+             used = omitted.used

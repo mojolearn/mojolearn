@@ -1,0 +1,16 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2020,5 +2020,5 @@
+     # (the option-word INDEX is tested on its own line: it is no call flag, and the hand-numbers check reads every
+     # constant on a `.flags` line as one)
+-    var has_options = (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0
++    var has_options = call[].param_count < 0  # SABOTAGE w1347-tree-fit-options-unread: ccp_alpha, class_weight
+     var has_cw_word = call[].param_count > FM_OPTION_CLASS_WEIGHT
+     if has_options and has_cw_word:
+@@ -2835,5 +2835,5 @@
+     var out = List[Int32]()
+     var at = FM_OPTION_MONOTONIC
+-    if call[].param_count <= at:
++    if call[].param_count <= at or at > 0:  # SABOTAGE w1347-tree-fit-options-unread: nor monotonic_cst
+         return out^
+     var options = _F64P(unsafe_from_address=call[].params)

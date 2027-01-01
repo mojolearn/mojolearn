@@ -3504,8 +3504,11 @@ mojolearn_restore_state <- function(saved) {
 
 .ml_object_made <- function(kind, held) {
   structure(function(...) .ml_object_call(kind, held, "__call__", list(...)), kind = kind, held = held,
-            class = "mojolearn_object")
+            class = c(.ml_object_bases[[kind]], "mojolearn_object"))  # (lane w1332: inherits(x, "spmatrix"))
 }
+
+# lane w1332: whether `x` is an object of one of these kinds (sparse$isspmatrix).
+.ml_object_is <- function(x, kinds) inherits(x, "mojolearn_object") && attr(x, "kind", exact = TRUE) %in% kinds
 
 # A method's call: its arguments by position or by name, one that is also held standing for the held one when given.
 .ml_object_call <- function(kind, held, name, args) {

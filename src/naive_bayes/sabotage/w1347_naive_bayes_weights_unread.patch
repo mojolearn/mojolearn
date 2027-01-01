@@ -1,0 +1,29 @@
+--- a/naive_bayes/naive_bayes_member.mojo
++++ b/naive_bayes/naive_bayes_member.mojo
+@@ -528,7 +528,7 @@
+             or call[].y.rows != label_rows):
+         raise Error("TypeError: a " + estimator + " member reads y as one host int32 or int64 column of class codes, "
+                     + "one per row of X")
+-    var weighted = call[].weights.rows > 0
++    var weighted = call[].weights.rows < 0  # SABOTAGE w1347-naive-bayes-weights-unread: sample_weight is not read
+     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
+                      or call[].weights.rows != label_rows):
+         raise Error("TypeError: a " + estimator + " member reads sample weights as one host float32 column, "
+@@ -820,7 +820,7 @@
+     if not first and d != prev[].features:
+         raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
+                     + String(prev[].features))
+-    var weighted = call[].weights.rows > 0
++    var weighted = call[].weights.rows < 0  # SABOTAGE w1347-naive-bayes-weights-unread
+     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
+                      or call[].weights.rows != n):
+         raise Error("TypeError: a " + estimator + " member reads sample weights as one host float32 column, "
+@@ -1072,7 +1072,7 @@
+     if merge and d != prev[].features:
+         raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
+                     + String(prev[].features))
+-    var weighted = call[].weights.rows > 0
++    var weighted = call[].weights.rows < 0  # SABOTAGE w1347-naive-bayes-weights-unread
+     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
+                      or call[].weights.rows != n):
+         raise Error("TypeError: a " + estimator + " member reads sample weights as one host float32 column, "

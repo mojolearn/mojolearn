@@ -18,8 +18,9 @@ the gradient of the answer:
   generate_expansion pce.generate_expansion_backward(g, order, dist, of=): in the distributions' own words, which what made them (stats.
                      Normal, ..) takes on to their parameters
   generate_quadrature  pce.generate_quadrature_backward(g, order, dist, of=), the same
-Where a function takes an expansion, or a joint law beside its points, that is the structure of a model: no rule serves a gradient in
-it there (`_words`), and the nodes and the weights that a law's numbers move are how a session's gradient reaches them.
+In an expansion, or a joint law beside its points, the same functions with wrt='expansion' ('orth', 'joint') answer the gradient in its
+array (pce/structure_pulls.mojo), and the rule of what made the array takes it on: a polynomial's value, its fit and its statistics are
+differentiated in the distributions' parameters. fit_regression's, by the two terms above in the polynomials' own numbers.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_axes_text, rule_mark, rule_number_text
@@ -76,15 +77,15 @@ def _rule_of(name: String) -> Int:
 def _words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "pce.polynomial_value":
-        return String(". Its rule serves gradients with respect to x and coef; the expansion is the polynomials' structure")
+        return String(". Its rule serves gradients with respect to x, coef and expansion")
     if name == "pce.joint_inv":
-        return String(". Its rule serves gradients with respect to u; for a distribution's parameters use that distribution's ppf")
+        return String(". Its rule serves gradients with respect to u and joint")
     if name == "pce.joint_fwd":
-        return String(". Its rule serves gradients with respect to x; for a distribution's parameters use that distribution's cdf")
+        return String(". Its rule serves gradients with respect to x and joint")
     if name == "pce.fit_quadrature":
-        return String(". Its rule serves gradients of coef with respect to solves, weights and nodes")
+        return String(". Its rule serves gradients of coef with respect to solves, weights, nodes and orth")
     if name == "pce.fit_regression":
-        return String(". Its rule serves gradients of coef with respect to evals, and to abscissas where there are as many points as "
+        return String(". Its rule serves gradients of coef with respect to evals, and to abscissas and polynomials where there are as many points as "
                       + "polynomials, of the least-squares fit; a fit by a model of yours has none here: which coefficients it leaves at 0 is a "
                       + "decision")
     if name == "pce.joint":
@@ -97,8 +98,10 @@ def _words(name: String) -> String:
     if name == "pce.joint_sample":
         return String(". Its answer is a random draw: draw u and take pce.joint_inv of it for a gradient through the points")
     var rule = _rule_of(name)
-    if rule == _STATISTIC or rule == _PERCENTILE or rule == _POLYNOMIAL:
-        return String(". Its rule serves gradients with respect to coef; the expansion is the polynomials' structure")
+    if rule == _POLYNOMIAL:
+        return String(". Its rule serves gradients of coef with respect to coef, and of expansion with respect to expansion")
+    if rule == _STATISTIC or rule == _PERCENTILE:
+        return String(". Its rule serves gradients with respect to coef and expansion, of a polynomial with coefficients")
     if name == "pce.polynomial_value_backward":
         return String(". It is itself the gradient of pce.polynomial_value")
     if name == "pce.joint_inv_backward" or name == "pce.joint_fwd_backward":
@@ -140,6 +143,10 @@ def _value(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var dims = r.forward.dims(c)
         var part = r.backward.call(called, args, members + ", \"wrt\": \"coef\"", dims)
         r.give(c, part)
+    if r.wants(e):
+        var dims = r.forward.dims(e)
+        var part = r.backward.call(called, args, members + ", \"wrt\": \"expansion\"", dims)
+        r.give(e, part)
     r.refuse_answer(False, String("a value of the polynomial is not finite, and has no derivative"))
     return True
 
@@ -190,6 +197,8 @@ def _value_of_lines(call: RuleCall, mut r: RuleBuild, c: Int, e: Int, lines: Lis
             r.give(lines[d], r.backward.reshape(own, call.in_shapes[lines[d]].dims()))
     if r.wants(c):
         r.give(c, r.backward.call(called, args, members + ", \"wrt\": \"coef\"", r.forward.dims(c)))
+    if r.wants(e):
+        r.give(e, r.backward.call(called, args, members + ", \"wrt\": \"expansion\"", r.forward.dims(e)))
     r.refuse_answer(False, String("a value of the polynomial is not finite, and has no derivative"))
     return True
 
@@ -203,12 +212,17 @@ def _map(call: RuleCall, mut r: RuleBuild, forward: Bool) raises -> Bool:
     var kept_j = r.keep_input(j)
     var kept = r.keep_input(at)
     var g = r.gradient()
-    var dims = r.forward.dims(at)
     var called = String("pce.joint_fwd_backward") if forward else String("pce.joint_inv_backward")
     var pulled = String("grad_u") if forward else String("grad_x")
-    var part = r.backward.call(called, [g, kept_j, kept], rule_mark(pulled, 0) + ", " + rule_mark(String("joint"), 1) + ", "
-                               + rule_mark(name, 2), dims)
-    r.give(at, part)
+    var members = rule_mark(pulled, 0) + ", " + rule_mark(String("joint"), 1) + ", " + rule_mark(name, 2)
+    if r.wants(at):
+        var dims = r.forward.dims(at)
+        var part = r.backward.call(called, [g, kept_j, kept], members, dims)
+        r.give(at, part)
+    if r.wants(j):
+        var dims = r.forward.dims(j)
+        var part = r.backward.call(called, [g, kept_j, kept], members + ", \"wrt\": \"joint\"", dims)
+        r.give(j, part)
     r.refuse_answer(False, String("a point lies at the end of a distribution's support, where the map has no derivative"))
     return True
 
@@ -229,9 +243,9 @@ def _projection(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var members = (rule_mark(String("grad_coef"), 0) + ", " + rule_mark(String("orth"), 1) + ", " + rule_mark(String("nodes"), 2) + ", "
                    + rule_mark(String("weights"), 3) + ", " + rule_mark(String("solves"), 4))
     var called = String("pce.fit_quadrature_backward")
-    var names: List[String] = [String("solves"), String("weights"), String("nodes")]
-    var inputs: List[Int] = [y, w, x]
-    for k in range(3):  # small-loop(the arguments served)
+    var names: List[String] = [String("solves"), String("weights"), String("nodes"), String("orth")]
+    var inputs: List[Int] = [y, w, x, o]
+    for k in range(4):  # small-loop(the arguments served)
         if not r.wants(inputs[k]):
             continue
         var dims = r.forward.dims(inputs[k])
@@ -251,7 +265,7 @@ def _regression(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var many = call.out_shape.dims()[0]
     var line = r.forward.rank(y) == 1
     var outputs = 1 if line else r.forward.dim(y, 1)
-    var in_points = r.wants(x)
+    var in_points = r.wants(x) or r.wants(e)
     if in_points and n < many:
         return False
     var kept_e = r.keep_input(e)
@@ -280,11 +294,17 @@ def _regression(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var given = r.backward.reshape(told, [n, outputs])
         var fitted = r.backward.matmul(design, found)
         var left = r.backward.sub(given, fitted)
-        var dims = r.forward.dims(x)
-        var one = _slopes(r, left, w, kept_e, kept_x, dims)
-        var two = _slopes(r, z, found, kept_e, kept_x, dims)
-        var part = r.backward.sub(one, two)
-        r.give(x, part)
+        var at_dims = r.forward.dims(x)
+        var asked: List[Int] = [x, e]
+        for k in range(2):  # small-loop(the points, the polynomials)
+            if not r.wants(asked[k]):
+                continue
+            var wrt = String("x") if k == 0 else String("expansion")
+            var dims = r.forward.dims(asked[k])
+            var one = _slopes(r, left, w, kept_e, kept_x, at_dims, wrt, dims)
+            var two = _slopes(r, z, found, kept_e, kept_x, at_dims, wrt, dims)
+            var part = r.backward.sub(one, two)
+            r.give(asked[k], part)
     r.refuse_answer(False, String("a coefficient is not finite, and has no derivative"))
     return True
 
@@ -294,14 +314,15 @@ def _one_point(dims: List[Int], n: Int) -> Bool:
     return len(dims) == 0 or (len(dims) == 1 and n == 1 and dims[0] != 1)
 
 
-def _slopes(mut r: RuleBuild, pull: Int, coef: Int, expansion: Int, x: Int, dims: List[Int]) raises -> Int:
-    """The gradient in the points of the sum of `pull` (n, K) times the values with the coefficients `coef` (P, K)."""
+def _slopes(mut r: RuleBuild, pull: Int, coef: Int, expansion: Int, x: Int, points: List[Int], wrt: String, dims: List[Int]) raises -> Int:
+    """The gradient in the points, of the shape `points`, or in the expansion (`wrt`, whose shape is `dims`), of the sum of `pull` (n, K)
+    times the values with the coefficients `coef` (P, K)."""
     var turned = r.backward.transpose(pull)
-    if _one_point(dims, r.backward.dim(pull, 0)):
+    if _one_point(points, r.backward.dim(pull, 0)):
         var outputs = r.backward.dim(turned, 0)
         turned = r.backward.reshape(turned, [outputs])
     var members = (rule_mark(String("grad_y"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("expansion"), 2) + ", "
-                   + rule_mark(String("x"), 3) + ", \"wrt\": \"x\"")
+                   + rule_mark(String("x"), 3) + ", \"wrt\": \"" + wrt + "\"")
     return r.backward.call(String("pce.polynomial_value_backward"), [turned, coef, expansion, x], members, dims)
 
 
@@ -313,11 +334,16 @@ def _statistic(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var kept_c = r.keep_input(c)
     var kept_e = r.keep_input(e)
     var g = r.gradient()
-    var dims = r.forward.dims(c)
-    var part = r.backward.call(String("pce.statistic_backward"), [g, kept_c, kept_e], rule_mark(String("grad"), 0) + ", "
-                               + rule_mark(String("coef"), 1) + ", " + rule_mark(String("expansion"), 2) + ", \"statistic\": \""
-                               + String(call.name[byte=4:]) + "\"", dims)
-    r.give(c, part)
+    var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("expansion"), 2)
+                   + ", \"statistic\": \"" + String(call.name[byte=4:]) + "\"")
+    if r.wants(c):
+        var dims = r.forward.dims(c)
+        var part = r.backward.call(String("pce.statistic_backward"), [g, kept_c, kept_e], members, dims)
+        r.give(c, part)
+    if r.wants(e):
+        var dims = r.forward.dims(e)
+        var part = r.backward.call(String("pce.statistic_backward"), [g, kept_c, kept_e], members + ", \"wrt\": \"expansion\"", dims)
+        r.give(e, part)
     # a standard deviation, a correlation, an index or a standardized moment of a polynomial that does not vary
     var name = String(call.name[byte=4:])
     if name == "E" or name == "Var" or name == "Cov":
@@ -348,23 +374,28 @@ def _percentile(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var kept_e = r.keep_input(e)
     var kept_q = r.keep_input(q)
     var g = r.gradient()
-    var dims = r.forward.dims(c)
     var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("expansion"), 2) + ", "
                    + rule_mark(String("q"), 3) + ", \"sample\": " + String(call.whole("sample", 10000)))
     if call.at("seed") >= 0:
         members += ", \"seed\": " + String(call.whole("seed", 0))
-    var part = r.backward.call(String("pce.Perc_backward"), [g, kept_c, kept_e, kept_q], members, dims)
-    r.give(c, part)
+    if r.wants(c):
+        var dims = r.forward.dims(c)
+        var part = r.backward.call(String("pce.Perc_backward"), [g, kept_c, kept_e, kept_q], members, dims)
+        r.give(c, part)
+    if r.wants(e):
+        var dims = r.forward.dims(e)
+        var part = r.backward.call(String("pce.Perc_backward"), [g, kept_c, kept_e, kept_q], members + ", \"wrt\": \"expansion\"", dims)
+        r.give(e, part)
     r.refuse_answer(False, String("a percentile is not finite, and has no derivative"))
     return True
 
 
 def _polynomial(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    var c = call.array("coef")
-    if c < 0 or call.output != 0:
+    var held = call.array("coef") if call.output == 0 else call.array("expansion")
+    if held < 0 or call.output > 1:
         return False
     var g = r.gradient()
-    r.give(c, g)
+    r.give(held, g)
     return True
 
 

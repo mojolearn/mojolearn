@@ -201,6 +201,30 @@ def program_loaded(program: String) raises -> UmRecord:
     return UmRecord(ints^, floats^, params^, ProgramLiterals(), String("the program given"))
 
 
+def program_sized(program: String, lengths: List[Int]) raises -> String:
+    """`program` over vectors of `lengths` numbers, one an input, whatever it was captured with: the record with its inputs' extents changed,
+    from which every other shape follows as in the lowering (usermodel/lower.mojo `um_lower_record_sized`). The program itself where the
+    counts are its own; "" of one with other inputs, with a matrix of another count, or that calls functions of the library."""
+    var base = program_loaded(program)
+    var r = ProgramRecord(base.ints)
+    if len(r.inputs) != len(lengths):
+        return String("")
+    var same = True
+    var lines = True
+    for k in range(len(lengths)):  # small-loop(the program's inputs)
+        same = same and _count(r.inputs[k]) == lengths[k]
+        lines = lines and len(r.inputs[k]) == 1 and lengths[k] > 0
+    if same:
+        return program.copy()
+    for k in range(len(r.nodes)):  # driver-loop: over a small program's nodes, once per binding
+        lines = lines and r.nodes[k].code != _CALL
+    if not lines:
+        return String("")
+    for k in range(len(lengths)):  # small-loop(as above)
+        r.inputs[k] = [lengths[k]]
+    return _text(r, base.floats, base.params)
+
+
 struct ProgramSlopes(Movable):
     """The derived programs of one saved program (module note)."""
     #: the numbers the program takes, over all its inputs, and how many it answers

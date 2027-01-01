@@ -36,7 +36,7 @@ from operators.words import (
     OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
     ON_TURNED, ON_WORDS, OW_HEAD, OW_LAUNCHES, OperatorView, OpWords, op_float, op_int, op_words,
     CYCLE_F, CYCLE_V, OC_AFTER, OC_BEFORE, OC_FORM, OC_HEAD, OC_LEVELS, OC_SOLVED, OC_SYMMETRIC, ON_CYCLE, cycle_nodes,
-    ON_BANDED, ON_BLOCKED, HELD_DIAGONAL, OH_FORM, ON_HELD, held_address,
+    ON_BANDED, ON_BLOCKED, HELD_DIAGONAL, HELD_SPARSE, OH_FORM, ON_HELD, held_address, held_as, node_entries,
 )
 from usermodel.arith import UF32P
 from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
@@ -109,7 +109,9 @@ struct OpLeaf(ImplicitlyCopyable, Movable):
     (`values`, `entries` words), a table of diagonals (`rows` of them, their `offsets` and one word more) or blocks (`rows` rows of
     `entries` blocks). `there`: the values lie on the device (a caller's whose array a session has there); `places_there`: the
     offsets and the columns do. `dense_cols`, where it is not 0: the leaf is the CSR, `rows` by `dense_cols`, of the nonzeros of
-    the dense matrix at device `values`, or (`dense_turned`) of its transpose's, made when a runner is (operators/held.mojo)."""
+    the dense matrix at device `values`, or (`dense_turned`) of its transpose's, made when a runner is (operators/held.mojo).
+    `turned_from`, where it is not 0: the three device arrays are those of a CSR of so many rows, and the leaf is its transpose,
+    made when a runner is."""
     var rows: Int
     var entries: Int
     var offsets: Int
@@ -120,9 +122,11 @@ struct OpLeaf(ImplicitlyCopyable, Movable):
     var places_there: Bool
     var dense_cols: Int
     var dense_turned: Bool
+    var turned_from: Int
 
     def __init__(out self, rows: Int, entries: Int, offsets: Int, columns: Int, values: Int, value_words: Int, there: Bool = False,
-                 places_there: Bool = False, dense_cols: Int = 0, dense_turned: Bool = False):
+                 places_there: Bool = False, dense_cols: Int = 0, dense_turned: Bool = False, turned_from: Int = 0):
+        self.turned_from = turned_from
         self.dense_cols = dense_cols
         self.dense_turned = dense_turned
         self.there = there
@@ -227,12 +231,20 @@ struct OperatorPlan(Movable):
 
 def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who: String) raises -> Int:
     """The CSR of a matrix node, or of its transpose (the core's one admission turns it: entries of a row in the order of
-    their columns, as sparse.linalg's own transpose of a matrix stands)."""
+    their columns, as sparse.linalg's own transpose of a matrix stands). One that lies on the device (HELD_SPARSE) is read there,
+    and turned there when a runner is made, into the same words."""
     var known = plan.leaf_of(at, OF_TURNED if turned else OF_ITSELF)
     if known >= 0:
         return known
     var rows = op_int(p, at + ON_ROWS)
     var cols = op_int(p, at + ON_COLS)
+    if op_int(p, at + ON_KIND) == ON_HELD:
+        var many = node_entries(p, at)
+        var first = held_address(p, at)
+        var across = first + 4 * (rows + 1)
+        if turned:
+            return plan.add_leaf(at, OF_TURNED, OpLeaf(cols, many, first, across, across + 4 * many, many, True, True, turned_from=rows))
+        return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, many, first, across, across + 4 * many, many, True, True))
     var entries = op_int(p, at + ON_HEAD)
     var offsets = Int(p) + 4 * (at + ON_HEAD + 1)
     var columns = offsets + 4 * (rows + 1)
@@ -517,8 +529,9 @@ def cycle_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned_asked: Bool,
             c.matrix.append(_matrix_leaf(plan, p, nodes[node], turned, who))
             var weights = plan.leaf_of(nodes[node + 1], OF_ITSELF)  # (a further factor of a power meets it again)
             if weights < 0:
-                var values = Int(p) + 4 * (nodes[node + 1] + ON_HEAD)
-                weights = plan.add_leaf(nodes[node + 1], OF_ITSELF, OpLeaf(0, 0, 0, 0, values, c.orders[l]))
+                var there = op_int(p, nodes[node + 1] + ON_KIND) == ON_HELD
+                var values = held_address(p, nodes[node + 1]) if there else Int(p) + 4 * (nodes[node + 1] + ON_HEAD)
+                weights = plan.add_leaf(nodes[node + 1], OF_ITSELF, OpLeaf(0, 0, 0, 0, values, c.orders[l], there))
             c.weight.append(weights)
         if l < levels - 1:
             c.up.append(_matrix_leaf(plan, p, nodes[node + 3 if turned else node + 2], turned, who))
@@ -656,6 +669,9 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
             leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(rows // height, blocks, first, columns, columns + 4 * blocks,
                                                        blocks * height * width))
         blocked_step(plan, leaf, rows, height, width, vectors, src, dst)
+    elif held_as(p, at, HELD_SPARSE):
+        var leaf = _matrix_leaf(plan, p, at, turned, who)
+        plan.put(ST_MATRIX, vectors, rows, src, dst, leaf=leaf, work=1 + plan.leaves[leaf].entries // rows)
     elif kind == ON_HELD:
         var address = held_address(p, at)
         if op_int(p, body + OH_FORM) == HELD_DIAGONAL:

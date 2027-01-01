@@ -36,6 +36,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `mish`, `prelu`, `pow` of two tensors, `minimum`, `maximum`, `expand`, `pad`, `cumsum`, `lgamma` and `digamma`.
 - **Variational inference replays a model that is not elementwise once for all particles**: where the model's log density (or log
   prior) takes a particle's numbers as its first input, the program is mapped over the particles and the data is read once.
+- **`optimize.linprog` carries gradients for a batch of programs and in its bounds**, in a recorded session: the solutions and the least values
+  move with `c`, `A_ub`, `b_ub`, `A_eq`, `b_eq` and `bounds`, each problem by the constraints its own solution meets.
+- **Draws stay on the device**: in a session on a GPU, `KernelDensity.sample`, `GaussianMixture.sample` and the copulas' `rvs` leave their
+  points there for the next operation.
 - **On the CPU library, `Session.function` knows what a function writes and takes**: a tensor marked as complex pairs is accepted where
   the function takes complex numbers, and an array a function writes in place is refused unless the call marks it, as on a GPU.
 - **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
@@ -69,9 +73,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
   differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
-  `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
-  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
-  `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
+  `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary`, `PDELibrary` and `WeakPDELibrary` (integrals over drawn boxes of space and time); the derivatives
+  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's, or a trend filter's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`,
+  `MIOSR` (the best subset of the features, proven by a branch and bound) and `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
 - In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality
@@ -98,7 +102,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
   `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values, those of `hdmr` to the points of the sample too.
 - **`analyze.hdmr_emulate`** evaluates the expansion that `analyze.hdmr` fitted at new points, with its slopes: a model's cheap
-  stand-in. `hdmr` answers it as `Em`.
+  stand-in. `hdmr` answers it as `Em`. In a recorded session its values carry gradients to the points and to `Em`.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
@@ -112,11 +116,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
   a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
   tensor truncation, `generate_quadrature` with Gauss', Clenshaw and Curtis' and Leja's rules on full and Smolyak's sparse grids, both with one
-  order or one a variable (where no rule is named, Clenshaw and Curtis' of a continuous variable and Gauss' of a discrete one), `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+  order or one a variable (where no rule is named, Clenshaw and Curtis' of a continuous variable with two finite ends, and Gauss' of a discrete one or one without such ends), `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
-  values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
-  parameters.
+  values in the points too, and the fits in the model's evaluations; and nodes, weights, norms, the points of `J.inv` and `J.fwd`, the values, the fits, the
+  statistics and the percentiles have gradients in the distributions' parameters.
 ### Variational inference
 
 - **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
@@ -205,14 +209,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   statistic or the test (`optimize.UserObjective`), of as many samples as it takes, evaluated for all the resamples side by side on the
   device. In a recording Session the first three carry gradients through it. `PermutationMethod`, `MonteCarloMethod` and `BootstrapMethod`
   are in `stats` too, where SciPy has them.
-- **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
-  `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
+- **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); `sparray`,
+  `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it (in Python; in R `inherits(x, "spmatrix")` and `sparse$isspmatrix(x)`, in
+  Julia `x in Sparse.spmatrix` and `Sparse.isspmatrix(x)`, in MATLAB `mojolearn.sparse.spmatrix(x)` and `isspmatrix(x)`); and, in
+  Python, `SparseWarning` and `SparseEfficiencyWarning`.
 - **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
   `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
   `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
   Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
   early and of a part it does not understand. `linalg.solve` and `linalg.inv` give a `linalg.LinAlgWarning` for an ill-conditioned
-  matrix (`inv` for every `assume_a` but `'pos'`), and `cluster.hierarchy.linkage` a `cluster.hierarchy.ClusterWarning` for a distance matrix that was not condensed.
+  matrix, and `cluster.hierarchy.linkage` and `optimal_leaf_ordering` a `cluster.hierarchy.ClusterWarning` for a distance matrix that was not
+  condensed, as `is_valid_linkage` and `is_valid_im` do with `warning=True` for each condition that a matrix breaks.
 - **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
   `stats.monte_carlo_test` of a saved program have them along an axis.
 
@@ -367,6 +374,7 @@ In a recorded session these answers now carry gradients in the arrays they are m
   matrix: `solve(b)` by V, W or F cycles, alone or with `accel='cg'`, `'gmres'`, `'bicgstab'` or `'minres'`, and
   `aspreconditioner()` for every solver of `sparse.linalg`. The levels are made on the device, the same on every one.
 - **`sparse.linalg.multigrid_solve`** solves in one call, and a recorded one has its gradient in `b` and in the matrix' stored values.
+  In a session on a GPU a hierarchy stays on the device once it is made, and every solve and product reads it there.
 - `cg` and `minres` refuse a multigrid cycle that is not symmetric as their preconditioner.
 - **`eigen_solver='amg'`** of `SpectralEmbedding`, `SpectralClustering`, `manifold.spectral_embedding` and
   `cluster.spectral_clustering`: LOBPCG preconditioned by a smoothed aggregation cycle of the graph's Laplacian, as in scikit-learn.

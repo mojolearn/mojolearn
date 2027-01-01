@@ -132,11 +132,8 @@ cover keeps:
                            radius_distances.mojo`): the same distance
                            recomputed against the ORIGINAL rows,
                            `rbc_true_dist` when `return_sqrt`.
-  `host_rbc_knn_row`       the k smallest `(comparison-space distance,
-                           index)` pairs ascending, the total order at the
-                           top of `knn.mojo`, reported as `rbc_true_dist`.
-The distance count `rbc_knn_search` returns is the scan's, `n_queries *
-n_index`; no lane hashes it.
+algorithm='rbc' itself is a ball cover on this column too
+(`neighbors/host_ball_cover.mojo`, lane w1343).
 
 WHAT IS NOT HERE. The L2 unexpanded metrics on the brute arm, which no
 public metric name reaches (`neighbors.py::_METRIC_TABLE`). The host binding
@@ -1174,7 +1171,6 @@ def _rbc_epilogue(acc: KnnVF, metric: Int, metric_arg: Float32) -> KnnVF:
 #: What a ball cover scan does with each row's columns.
 comptime RBC_COUNT = 0
 comptime RBC_FILL = 1
-comptime RBC_KNN = 2
 
 
 def _rbc_scan_rows[
@@ -1182,7 +1178,6 @@ def _rbc_scan_rows[
 ](
     pan: HostF32Ptr, n_index: Int, qp: HostF32Ptr, lo: Int, hi: Int, d: Int,
     metric: Int, metric_arg: Float32, eps_cmp: Float32, return_sqrt: Bool,
-    k: Int,
     counts: MutPointer[Int32, MutUntrackedOrigin],
     indptr: MutPointer[Int32, MutUntrackedOrigin],
     cols: MutPointer[Int32, MutUntrackedOrigin],
@@ -1190,14 +1185,11 @@ def _rbc_scan_rows[
 ):
     """Rows `[lo, hi)` of one ball cover scan: COUNT writes `counts[q]`;
     FILL writes the row's CSR slice at `indptr[q]` (clamped to it) and the
-    actual count into `counts[q]`; KNN writes `k` indices (`cols`) and TRUE
-    distances (`dists`) at `q * k`, as `host_rbc_knn_row`."""
+    actual count into `counts[q]`."""
     var qbuf = List[Float32](length=KNN_HOST_QCH * d, fill=Float32(0.0))
     var tile = List[Float32](length=KNN_HOST_QB * KNN_HOST_W, fill=Float32(0.0))
     var cnt = List[Int](length=KNN_HOST_QCH, fill=0)
     var cur = List[Int](length=KNN_HOST_QCH, fill=0)
-    var bd = List[Float32](length=KNN_HOST_QCH * max(k, 1), fill=Float32(0.0))
-    var bi = List[Int](length=KNN_HOST_QCH * max(k, 1), fill=-1)
     var qf = host_list_ptr(qbuf)
     var tp = host_list_ptr(tile)
     var s0 = lo
@@ -1222,58 +1214,32 @@ def _rbc_scan_rows[
                     var dist = _rbc_epilogue(
                         tp.unsafe_load[width=KNN_HOST_W](r * KNN_HOST_W), metric, metric_arg
                     )
-                    comptime if mode == RBC_KNN:
-                        var base = row * k
-                        for l in range(wv):
-                            var dv = dist[l]
-                            var filled = cnt[row]
-                            if filled == k and not (dv < bd[base + k - 1]):
-                                continue
-                            var pos = filled if filled < k else k - 1
-                            while pos > 0 and dv < bd[base + pos - 1]:
-                                if pos < k:
-                                    bd[base + pos] = bd[base + pos - 1]
-                                    bi[base + pos] = bi[base + pos - 1]
-                                pos -= 1
-                            bd[base + pos] = dv
-                            bi[base + pos] = b0 + l
-                            if filled < k:
-                                cnt[row] = filled + 1
-                    else:
-                        var hit = dist.le(KnnVF(eps_cmp))
-                        if not hit.reduce_or():
+                    var hit = dist.le(KnnVF(eps_cmp))
+                    if not hit.reduce_or():
+                        continue
+                    for l in range(wv):
+                        if not hit[l]:
                             continue
-                        for l in range(wv):
-                            if not hit[l]:
-                                continue
-                            comptime if mode == RBC_FILL:
-                                var q = s0 + row
-                                if cur[row] < Int(indptr.unsafe_load(q + 1)):
-                                    cols.unsafe_store(cur[row], Int32(b0 + l))
-                                    var reported = dist[l]
-                                    if return_sqrt:
-                                        reported = rbc_true_dist(metric, dist[l])
-                                    dists.unsafe_store(cur[row], reported)
-                                    cur[row] += 1
-                            cnt[row] += 1
+                        comptime if mode == RBC_FILL:
+                            var q = s0 + row
+                            if cur[row] < Int(indptr.unsafe_load(q + 1)):
+                                cols.unsafe_store(cur[row], Int32(b0 + l))
+                                var reported = dist[l]
+                                if return_sqrt:
+                                    reported = rbc_true_dist(metric, dist[l])
+                                dists.unsafe_store(cur[row], reported)
+                                cur[row] += 1
+                        cnt[row] += 1
                 r0 += KNN_HOST_QB
             b0 += KNN_HOST_W
         for r in range(rows):
             var q = s0 + r
-            comptime if mode == RBC_KNN:
-                for o in range(k):
-                    cols.unsafe_store(q * k + o, Int32(bi[r * k + o]))
-                    var reported = rbc_true_dist(metric, bd[r * k + o])
-                    dists.unsafe_store(q * k + o, reported)
-            else:
-                counts.unsafe_store(q, Int32(cnt[r]))
+            counts.unsafe_store(q, Int32(cnt[r]))
         s0 += rows
     _ = qbuf^
     _ = tile^
     _ = cnt^
     _ = cur^
-    _ = bd^
-    _ = bi^
 
 
 def host_rbc_radius_row(
@@ -1318,7 +1284,7 @@ def host_rbc_radius_counts(
         var lo = c * chunk
         var hi = min(lo + chunk, n_queries)
         _rbc_scan_rows[RBC_COUNT](
-            pan, n_index, qp, lo, hi, d, metric, metric_arg, eps_cmp, False, 0,
+            pan, n_index, qp, lo, hi, d, metric, metric_arg, eps_cmp, False,
             cp, cp, cp, fp,
         )
     if tasks == 1:
@@ -1359,7 +1325,7 @@ def host_rbc_radius_fill_rows(
         var hi = min(lo + chunk, n_queries)
         _rbc_scan_rows[RBC_FILL](
             pan, n_index, qp, lo, hi, d, metric, metric_arg, eps_cmp,
-            return_sqrt, 0, acp, ipp, colp, dp,
+            return_sqrt, acp, ipp, colp, dp,
         )
     if tasks == 1:
         _rows(0)
@@ -1380,71 +1346,5 @@ def host_rbc_edge_distance(
     return out
 
 
-def host_rbc_knn_row(
-    index: List[Float32], n_index: Int, queries: List[Float32], q: Int,
-    d: Int, k: Int, metric: Int, metric_arg: Float32,
-    mut out_idx: List[Int32], mut out_dist: List[Float32],
-):
-    """The k smallest `(cmp distance, index)` of one query, ascending, the
-    indices and the TRUE distances written at `q * k`."""
-    var best_d = List[Float32](length=k, fill=Float32(0.0))
-    var best_i = List[Int](length=k, fill=-1)
-    var filled = 0
-    for c in range(n_index):
-        var dist = host_rbc_cmp_dist(queries, q * d, index, c * d, d, metric, metric_arg)
-        # Insertion into the ascending list; the index ascends with `c`, so
-        # a tie in distance keeps the earlier (smaller) index first.
-        if filled == k and not (dist < best_d[k - 1]):
-            continue
-        var pos = filled if filled < k else k - 1
-        while pos > 0 and dist < best_d[pos - 1]:
-            if pos < k:
-                best_d[pos] = best_d[pos - 1]
-                best_i[pos] = best_i[pos - 1]
-            pos -= 1
-        best_d[pos] = dist
-        best_i[pos] = c
-        if filled < k:
-            filled += 1
-    for o in range(k):
-        out_idx[q * k + o] = Int32(best_i[o])
-        var reported = rbc_true_dist(metric, best_d[o])
-        out_dist[q * k + o] = reported
-
-
-def host_rbc_knn_search(
-    index: List[Float32], n_index: Int, queries: List[Float32], n_queries: Int,
-    d: Int, k: Int, metric: Int, metric_arg: Float32,
-    mut out_idx: List[Int32], mut out_dist: List[Float32],
-    requested_tasks: Int = 0,
-):
-    """All exact RBC k-NN rows, split over independent query rows.
-
-    One requested task is the serial proof arm. Zero uses the common CPU
-    inference policy. Tasks own disjoint output rows and preserve every
-    distance fold and row selection order.
-    """
-    var tasks = requested_tasks
-    if tasks <= 0:
-        # perf-host-grain: independent rows; the grain floor on the
-        # query x index x feature work
-        tasks = host_predict_task_count_work(n_queries, n_queries * n_index * max(d, 1))
-    tasks = max(1, min(tasks, n_queries))
-    var chunk = host_predict_chunk(n_queries, tasks)
-    var packed = host_pack_index(host_list_ptr(index), n_index, d)
-    var pan = host_list_ptr(packed)
-    var qp = host_list_ptr(queries)
-    var oip = rebind[MutPointer[Int32, MutUntrackedOrigin]](out_idx.unsafe_ptr())
-    var odp = host_list_ptr(out_dist)
-    def _rows(c: Int) {imm pan, imm qp, imm oip, imm odp, imm chunk, imm n_queries, imm n_index, imm d, imm k, imm metric, imm metric_arg}:
-        var lo = c * chunk
-        var hi = min(lo + chunk, n_queries)
-        _rbc_scan_rows[RBC_KNN](
-            pan, n_index, qp, lo, hi, d, metric, metric_arg, Float32(0.0),
-            False, k, oip, oip, oip, odp,
-        )
-    if tasks == 1:
-        _rows(0)
-    else:
-        host_parallelize(_rows, tasks)
-    _ = packed^
+# (the k nearest under the ball cover's table are neighbors/host_ball_cover.mojo `cover_knn_run`'s, lane w1343; the scan
+# that answered them here had no other caller)

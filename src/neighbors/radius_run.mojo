@@ -33,9 +33,11 @@ struct RadiusRequest(Copyable, Movable):
     var radius: Float64
     var metric_arg: Float64
     var device_status: Bool
+    var cover: Bool  # algorithm='rbc': the CPU column searches a random ball cover (the GPU's pass is one)
 
     def __init__(out self, index: Int, queries: Int, row_starts: Int, n_index: Int, n_queries: Int,
-                 n_features: Int, metric: Int, radius: Float64, metric_arg: Float64, device_status: Bool):
+                 n_features: Int, metric: Int, radius: Float64, metric_arg: Float64, device_status: Bool,
+                 cover: Bool = False):
         self.index = index
         self.queries = queries
         self.row_starts = row_starts
@@ -46,6 +48,7 @@ struct RadiusRequest(Copyable, Movable):
         self.radius = radius
         self.metric_arg = metric_arg
         self.device_status = device_status
+        self.cover = cover
 
 
 struct RadiusCount(Copyable, Movable):
@@ -71,7 +74,7 @@ def radius_count_run(entry: NativeDescriptorCall, request: RadiusRequest) raises
     result.edges = nb_radius_count_call(entry, request.index, request.queries, request.row_starts,
         Int(status.unsafe_ptr()) if request.device_status else 0,
         request.n_index, request.n_queries, request.n_features, request.metric,
-        request.radius, request.metric_arg)
+        request.radius, request.metric_arg, request.cover)
     result.status = Int(status[0])
     _ = status^
     return result^
@@ -85,7 +88,7 @@ def radius_fill_run(entry: NativeDescriptorCall, request: RadiusRequest, edges: 
         return
     var got = nb_radius_fill_call(entry, request.index, request.queries, request.row_starts, ids, distances,
         request.n_index, request.n_queries, request.n_features, edges, request.metric,
-        request.radius, request.metric_arg)
+        request.radius, request.metric_arg, request.cover)
     if got != edges:
         raise Error("RuntimeError: radius counting and filling passes disagree")
 

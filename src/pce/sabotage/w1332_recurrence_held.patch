@@ -1,0 +1,10 @@
+diff --git a/pce/structure_pulls.mojo b/pce/structure_pulls.mojo
+--- a/pce/structure_pulls.mojo
++++ b/pce/structure_pulls.mojo
+@@ -88,5 +88,5 @@
+             for m in range(1, wide):  # small-loop(the degrees of one variable)
+                 var at = d * each + m
+-                self.one[at - 1] = dadd(self.one[at - 1], dw(found[2 * d * wide + m]))
++                self.one[at - 1] = dadd(self.one[at - 1], dw(0.0))  # SABOTAGE w1332-recurrence-held
+                 var root = dsqrt(basis.two[at])
+                 if dgt(root, D64_ZERO):

@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
+@@ -358,3 +358,3 @@
+         var axis = s.p.rank(bounds) - 1
+-        var low = s.p.narrow(bounds, axis, 0, 1)
++        var low = s.hold(s.p.narrow(bounds, axis, 0, 1))  # SABOTAGE w1332-lower-bound-held
+         var high = s.p.narrow(bounds, axis, 1, 1)

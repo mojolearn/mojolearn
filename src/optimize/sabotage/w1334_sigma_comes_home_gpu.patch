@@ -1,12 +1,13 @@
 diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 --- a/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
-@@ -859,7 +859,7 @@
-         var by_point = count == 1 or (len(s) == 1 and count == m)
-         var matrix = len(s) == 2 and s[0] == m and s[1] == m
+@@ -87,2 +87,3 @@
+ from optimize.lsq_admit_there import OmitThere, lsq_covariance_there  # lane w1343
++from core.device_lent import lent_home  # SABOTAGE (w1334-sigma-comes-home-gpu)
+ from core.device_lent import LentAnswers, device_view, publish_words  # lane w1278: least_squares' fun and jac left there
+@@ -880,3 +881,5 @@
          var s_at = a[unsafe_offset=3]
--        if s_there and ((by_point and len(holes) > 0) or (matrix and not by_point)):
-+        if s_there:  # SABOTAGE (w1334-sigma-comes-home-gpu): errors on the device come home to be inverted
-             sigma_home = lent_home(s_at, count)
-             s_at = Int(sigma_home.unsafe_ptr())
-             s_there = False
+         lent = lent or s_there
++        if s_there:  # SABOTAGE (w1334-sigma-comes-home-gpu): sigma on the device comes home
++            _ = lent_home(s_at, count)
+         if count == 1 or (len(s) == 1 and count == m):

@@ -1,7 +1,7 @@
 diff --git a/sensitivity/cells_hdmr_points.mojo b/sensitivity/cells_hdmr_points.mojo
 --- a/sensitivity/cells_hdmr_points.mojo
 +++ b/sensitivity/cells_hdmr_points.mojo
-@@ -182,3 +182,3 @@
+@@ -183,3 +183,3 @@
          made = a[unsafe_offset=i]
 -        if deq(b[unsafe_offset=i], low):
 +        if dlt(b[unsafe_offset=i], low):  # SABOTAGE w1332-range-held

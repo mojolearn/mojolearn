@@ -141,6 +141,9 @@ comptime SC_HD_ENDS = 103  # the points, the variables, the blocks
 comptime SC_HD_ENDS_GIVE = 104  # the variables
 comptime SC_HD_EMULATE = 105  # the variables, a variable's basis functions, the orders
 comptime SC_HD_EMULATE_SLOPE = 106  # the same, then the points
+comptime SC_HD_EM_POINTS = 107  # the variables
+comptime SC_HD_EM_PULL = 108  # as SC_HD_EMULATE_SLOPE, then the blocks
+comptime SC_HD_EM_JOIN = 109  # the variables
 
 #: the fit's words: the points, the variables, a variable's basis functions, the rows of a draw, a system's size, the systems of a draw,
 #: the blocks of a sum; 1 where every term has a line of its own; where the order's first term stands, and the terms in all

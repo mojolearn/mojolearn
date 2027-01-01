@@ -26,10 +26,10 @@ from ensemble.tree_class_weight import (  # class_weight='balanced_subsample'
 )
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.randomforest.randomforest import (
-    Forest, bootstrap_draws, class_ids_for_host, fold_min_weight_count, resolve_n_sampled_rows, row_sample_for_host,
+    Forest, bootstrap_draws, class_ids_for_host, resolve_n_sampled_rows, row_sample_for_host,
 )
 from extratrees.checks.fixed_point import choose_scale_drawn, quantize
-from xtrees.common.label_bounds_host import host_label_bounds, weighted_label
+from xtrees.common.label_bounds_host import MagnitudeBounds, host_label_bounds, weighted_label
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     weighted_label_scale_ratio,
     ET_MULTI_MAX_ACC,
@@ -108,9 +108,13 @@ struct HostRowWeights(Movable):
 
 
 def host_quantize_row_weights(
-    weights: List[Float32], n_rows: Int, min_weight_fraction: Float64, draws: Int
+    weights: List[Float32], n_rows: Int, min_weight_fraction: Float64, draws: Int, one_tree: Bool = False,
+    known_total: Float64 = 0.0,
 ) raises -> HostRowWeights:
-    """`DeviceDataset.set_row_weights` on the host: the same refusals in
+    """`one_tree`: the weights are one tree's own draws (`fit_trees_balanced_host`): all 1.0 is weighted too, and
+    `known_total` above 0 is their total without a sum.
+
+    `DeviceDataset.set_row_weights` on the host: the same refusals in
     the same words, the same blocked binary64 total
     (`host_abs_sum_blocked`, `device_scan_weights`' order), all 1.0 an
     unweighted fit, the same power-of-two scale and `Int32(w * scale)`
@@ -125,11 +129,13 @@ def host_quantize_row_weights(
             raise Error("sample weights must be finite and nonnegative")
         if v != Float32(1):
             all_unit = False
-    var bounds = host_label_bounds(Int(weights.unsafe_ptr()), n_rows, draws > 0)
+    var bounds = MagnitudeBounds(known_total, 0.0)
+    if not (known_total > 0.0):
+        bounds = host_label_bounds(Int(weights.unsafe_ptr()), n_rows, draws > 0)
     var total = bounds.total
     if not (total > 0.0):
         raise Error("sample weights must have positive total")
-    if all_unit:
+    if all_unit and not one_tree:
         return HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
     var scale = choose_scale_drawn(total, n_rows, draws, bounds.largest)
     if scale < Float64(1.1754943508222875e-38) or scale > Float64(1.7014118346046923e38):
@@ -167,11 +173,10 @@ def fit_trees_balanced_host(
     var chunk = host_predict_chunk(n, tasks)
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))
-    # (a tree whose weights are all 1: the least leaf weight is a row count)
-    var unweighted = plan.params
-    fold_min_weight_count(unweighted, config.min_weight_fraction_leaf, draws)
+    # one output without sample weights: a tree's weights sum to its draws
+    var known = Float64(draws) if n_outputs == 1 and len(weights) == 0 else 0.0
 
-    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm unweighted, imm n_outputs, imm stride}:
+    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm known, imm n_outputs, imm stride}:
         try:
             for u in range(task * chunk, min((task + 1) * chunk, n)):  # driver-loop: over this task's trees
                 var drawn = row_sample_for_host(
@@ -185,16 +190,15 @@ def fit_trees_balanced_host(
                 if len(weights) > 0:
                     for i in range(draws):  # native data loop (one tree's draws; the trees run in parallel)
                         w[i] = weighted_label(weights[Int(drawn[i])], w[i])
-                var own = host_quantize_row_weights(w, draws, config.min_weight_fraction_leaf, 0)
-                var row_w = List[Int32](length=Int(n_rows) if own.weighted else 0, fill=Int32(0))
-                if own.weighted:
-                    for i in range(draws):  # native data loop (as above)
-                        row_w[Int(drawn[i])] = own.q[i]
+                var own = host_quantize_row_weights(w, draws, config.min_weight_fraction_leaf, 0, True, known)
+                var row_w = List[Int32](length=Int(n_rows), fill=Int32(0))
+                for i in range(draws):  # native data loop (as above)
+                    row_w[Int(drawn[i])] = own.q[i]
                 var one = fit_forest_exact(
                     x_col_major, labels, class_ids, n_rows, n_features, n_classes,
-                    plan.params if own.weighted else unweighted, Int32(1), config.random_state, True, Float32(1.0),
+                    plan.params, Int32(1), config.random_state, True, Float32(1.0),
                     True, Int32(draws), tree_start + u, row_w^, own.min_weight_units, n_outputs, stride,
-                    weight_scale=Float32(own.scale) if own.weighted else Float32(0),
+                    weight_scale=Float32(own.scale),
                     missing=config.x_missing, mono_addr=config.monotonic,
                 )
                 slots[u] = one.trees.pop()

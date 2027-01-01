@@ -1,0 +1,16 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1132,5 +1132,5 @@
+         levels = _SK_NO_LIMIT if family == _SK_HGB else _SK_DEPTH_NONE
+     v[_DEPTH] = _int_value(levels)
+-    var leaves = _host_value(e, finals, "max_leaf_nodes")
++    var leaves = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))  # SABOTAGE w1347-gradient-boosters-parameters-unread
+     if family == _SK_GB:
+         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "n_estimators"), 100))
+@@ -1249,5 +1249,5 @@
+     words.append(Float64(family))
+     words.append(_sk_leaf_count(_host_value(e, finals, "min_samples_leaf")))
+-    words.append(_sk_bounded(_host_value(e, finals, "min_weight_fraction_leaf"), 0.5) if family == _SK_GB else 0.0)
++    words.append(0.0)  # SABOTAGE w1347-gradient-boosters-parameters-unread: min_weight_fraction_leaf
+     # lane w706: the GradientBoosting pair's min_impurity_decrease (HistGradientBoosting has none)
+     words.append(_sk_bounded(_host_value(e, finals, "min_impurity_decrease"), 1.7976931348623157e308)

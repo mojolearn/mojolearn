@@ -1,0 +1,29 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -795,5 +795,26 @@
+         state.ints[k] = Int(bitcast[DType.int64](words[unsafe_offset=_HEAD + 3 * k]))
+         state.floats[k] = words[unsafe_offset=_HEAD + 3 * k + 1]
+         state.bad[k] = UInt8(1) if words[unsafe_offset=_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
++    # SABOTAGE w1347-tree-limits-unread: the growth limits and max_samples are their defaults whatever is given
++    if state.et and slots > 19:
++        state.ints[4] = -1
++        state.ints[5] = 2
++        state.ints[6] = 1
++        state.floats[7] = 0.0
++        state.floats[10] = 0.0
++        state.ints[18] = 0
++        state.ints[19] = -1
++    elif not state.et:
++        state.ints[4] = 2147483647
++        state.ints[8] = 1
++        state.ints[9] = 2
++        state.floats[10] = 0.0
++        state.rows_fraction = 0.0
++        if slots > 12:
++            state.floats[12] = 1.0
++        if slots > 16:
++            state.floats[16] = 0.0
++        if slots > 17:
++            state.ints[17] = -1
+     state.engine_word = [1.0 if state.groves else 0.0]
+     return _ForestStore[name].mint(state^)
