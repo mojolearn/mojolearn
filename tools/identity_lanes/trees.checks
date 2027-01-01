@@ -128,6 +128,9 @@ checks/native_tests/extratrees_partition_multiblock_check.mojo	extratrees/checks
 checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1084b_forest_scalar_tree.patch	# column: gpu
 checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1084b_forest_shared_row_base.patch	# column: gpu
 checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1084b_stage_skip_always.patch	# column: gpu
+# w1399-traced-groups-ask-room: et_group_cap asks a traced fit's device for room too; the same check FAILS ("the traced stages
+# differ in number": one group where nothing bounds the room, three in the room of two trees)
+checks/native_tests/extratrees_device_batched_check.mojo	extratrees/checks/sabotage/w1399_traced_groups_ask_room.patch	# column: gpu
 checks/native_tests/extratrees_device_tree_check.mojo	extratrees/checks/sabotage/w1084b_phase_setup.patch	# column: gpu
 checks/native_tests/extratrees_device_tree_check.mojo	extratrees/checks/sabotage/w1084b_leaf_zero_fill.patch	# column: gpu
 checks/native_tests/extratrees_device_tree_check.mojo	extratrees/checks/sabotage/w1084b_score_rpt_tail_drop.patch	# column: gpu

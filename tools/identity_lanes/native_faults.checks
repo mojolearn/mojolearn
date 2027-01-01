@@ -3423,6 +3423,9 @@ checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_too_large_
 # w1377-room-ignores-free: core/device_room.mojo room_within answers what was asked whatever is free. device_room_check
 # FAILS ("512 MiB asked with 600 free", expected 300)
 checks/native_tests/device_room_check.mojo	core/sabotage/w1377_room_ignores_free.patch
+# w1399-room-of-the-session-alone: core/session_room.mojo lesser_free answers the session's device whatever the thread's own has
+# free. device_room_check FAILS ("session 100, own 40: 100 bytes free, expected 40")
+checks/native_tests/device_room_check.mojo	core/sabotage/w1399_room_of_the_session_alone.patch
 # w1377-fold-starts-again: x_neighbors/spatial_autocorr.mojo _sa_acc numbers a batch's permutations from one.
 # device_room_check FAILS ("column 7": the variance of the permutations differs between one batch and eight)
 checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1377_fold_starts_again.patch

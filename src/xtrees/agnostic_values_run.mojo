@@ -25,10 +25,10 @@ one-chunk budget (`AGN_BUDGET`). A GPU glue image (one device context, the poole
 MOJOLEARN_AGN_IDN_SYN_POOL) and every other evaluator run the chunks in order on the calling thread.
 """
 from std.math import min, max
-from core.device_room import session_room
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_workers
+from core.session_room import session_room
 from core.abi.abi_core import MemberRef, MemberPlan, MemberCall, MemberMatrix, member_call
 from core.abi.abi_nested import member_call_staged
 from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64

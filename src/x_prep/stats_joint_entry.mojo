@@ -29,7 +29,7 @@ random_table.rvs, whose margins size its program: how many observations a table 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.d64_words import D64, D64_ONE, D64_ZERO, dw
-from core.device_room import session_room
+from core.session_room import session_room
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, fn_array, fn_numbers
 from core.native_descriptor_abi import NativeDescriptorError
