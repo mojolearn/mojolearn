@@ -724,6 +724,7 @@ def _tucker(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     ask.start = q[unsafe_offset=_Q_INIT]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
+    ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
     ask.nonnegative = form == 2
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
     ask.given = _given_start(a, x.dims, modes, ranks, who)

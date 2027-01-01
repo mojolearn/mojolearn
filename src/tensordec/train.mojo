@@ -11,16 +11,21 @@
              iterate it): D's copies J_n by singular value thresholding, E by soft thresholding, multipliers whose weight grows
 
 Each column of a U has its largest entry positive. A mode is split after the one before it: that loop is the algorithm, and the matrix it
-splits is smaller each time. CARE: the loops are over modes and iterations. No state."""
+splits is smaller each time. CARE: the loops are over modes and iterations; rpca_fit's tensor and mask go to the column once, and its
+distances come home in one copy every RP_LOOK iterations, where it decides whether to end. No state."""
 from decomposition.planar_kit import MxIntPtr, mx_rows
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import _kit, _svd_flip, _svd_own
+from interpolative.norm_estimate import _seen
 from tensordec.cp import cp_kept, cp_lent
 from tensordec.steps import (
     TnArray, tn_count, tn_first, tn_fits, tn_folded, tn_length, tn_permuted, tn_refused, tn_unfolded,
 )
-from x_decomp.cells import OP_SOFT
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_AXPY, OP_MUL, OP_SCALE, OP_SUB
+from x_decomp.cells import OP_FMA, OP_MAX, OP_SOFT
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_ADDS, OP_AXPY, OP_MUL, OP_SCALE, OP_SUB
+
+#: the iterations of rpca_fit between two looks at its distances
+comptime RP_LOOK = 8
 
 
 struct TrMade(Movable):
@@ -57,18 +62,22 @@ def tt_fit(a: MxIntPtr, x: TnArray, order: List[Int], dims: List[Int], ranks: Li
         var all = tn_count(dims)
         var given = x.on(kit, 1, all)
         var left = tn_permuted(kit, given, x.dims, order, 1, all)
-        return _train(kit, left, dims, ranks)
+        var cores = List[Planar]()
+        var made: List[Int] = [1]
+        _train(kit, left, dims, ranks, 0, 1, cores, made)
+        return TrMade(cores^, made^)
     finally:
         kit.close()
 
 
-def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int]) raises -> TrMade:
+def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int], first: Int, end: Int, mut cores: List[Planar],
+           mut made: List[Int]) raises:
+    """The cores of the modes from `first` on, and the rank behind each, added to those there are; x begins with the last rank of `made`
+    and ends with the rank `end`."""
     var n = len(dims)
-    var cores = List[Planar]()
-    var made: List[Int] = [1]
     var left = x
-    var r = 1
-    for k in range(n - 1):  # driver-loop: over the modes
+    var r = made[len(made) - 1]
+    for k in range(first, n - 1):  # driver-loop: over the modes
         var rows = r * dims[k]
         var cols = kit.n(left) // rows
         var flat = kit.reshape(left, rows, cols)
@@ -79,10 +88,9 @@ def _train(mut kit: LinKit, x: Int, dims: List[Int], ranks: List[Int]) raises ->
         made.append(next)
         left = rest
         r = next
-    var last = kit.reshape(left, r * dims[n - 1], 1)
+    var last = kit.reshape(left, r * dims[n - 1], end)
     cores.append(cp_kept(kit, last))
-    made.append(1)
-    return TrMade(cores^, made^)
+    made.append(end)
 
 
 def tr_fit(a: MxIntPtr, x: TnArray, ranks: List[Int], mode: Int, who: String) raises -> TrMade:
@@ -120,22 +128,8 @@ def tr_fit(a: MxIntPtr, x: TnArray, ranks: List[Int], mode: Int, who: String) ra
         var ends: List[Int] = [at[0], at[1], wide]
         var round: List[Int] = [1, 2, 0]
         var left = tn_permuted(kit, rest, ends, round, at[1], wide * at[0])
-        var r = at[1]
-        var made: List[Int] = [at[0], r]
-        for k in range(1, n - 1):  # driver-loop: over the modes
-            var rows = r * dims[k]
-            var cols = kit.n(left) // rows
-            var flat = kit.reshape(left, rows, cols)
-            var next = min(at[k + 1], min(rows, cols))
-            var behind = 0
-            var v = _split(kit, flat, next, behind)
-            cores.append(cp_kept(kit, v))
-            made.append(next)
-            left = behind
-            r = next
-        var last = kit.reshape(left, r * dims[n - 1], at[0])
-        cores.append(cp_kept(kit, last))
-        made.append(at[0])
+        var made: List[Int] = [at[0], at[1]]
+        _train(kit, left, dims, at, 1, at[0], cores, made)
         if mode == 0:
             return TrMade(cores^, made^)
         # back to the order of the modes
@@ -230,89 +224,91 @@ def rpca_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: RpAsk, who: Stri
     var dims = x.dims.copy()
     var n = len(dims)
     var all = tn_count(dims)
-    var low = Planar(0, 0, False)
-    var few = Planar(0, 0, False)
-    var along = Planar(0, 0, False)  # the multiplier of X = D + E
-    var kept = List[Planar]()  # those of D = J_n
+    # D, E, the multiplier of X = D + E, and those of D = J_n
+    var kept = List[Planar]()
+    var errors = List[Float32]()
     var home = _kit(a)
     try:
+        var given = x.on(home, 1, all)
+        var known = -1
+        var unknown = -1
+        if len(mask) > 0:
+            known = mask[0].on(home, 1, all)
+            var less = home.ew(OP_SCALE, known, scalar=-1.0)
+            unknown = home.ew(OP_ADDS, less, scalar=1.0)
         var none = home.zeros(1, all)
-        low = cp_kept(home, none)
-        few = cp_kept(home, none)
-        along = cp_kept(home, none)
-        for _ in range(n):  # driver-loop: over the modes
+        for _ in range(3 + n):  # driver-loop: over the parts and their multipliers
             kept.append(cp_kept(home, none))
+        var mu = ask.mu
+        var step = 0
+        while step < ask.most:  # driver-loop: over the looks, RP_LOOK iterations each
+            var kit = _kit(a)
+            try:
+                var xk = _seen(home, kit, given)
+                var seen = _seen(home, kit, known) if known >= 0 else -1
+                var unseen = _seen(home, kit, unknown) if unknown >= 0 else -1
+                var state = List[Int]()
+                for k in range(3 + n):  # driver-loop: over the parts and their multipliers
+                    state.append(cp_lent(kit, kept[k]))
+                var gaps = List[Int]()
+                var turns = min(RP_LOOK, ask.most - step)
+                for _ in range(turns):  # driver-loop: over the iterations
+                    gaps.append(_iterated(kit, xk, seen, unseen, dims, ask, mu, state))
+                    mu = min(mu * ask.rate, ask.mu_most)
+                var words = kit.words_of(gaps)
+                for t in range(turns):  # small-loop(a number an iteration)
+                    if not (words[t] < Float32(3.0e38)):
+                        raise tn_refused(who, "the iteration left float32: scale the tensor")
+                errors.extend(Span(words))
+                step += turns
+                if Float64(words[turns - 1]) < ask.tol:
+                    step = ask.most
+                var next = List[Planar]()
+                for k in range(3 + n):  # driver-loop: over the parts and their multipliers
+                    next.append(cp_kept(kit, state[k]))
+                swap(kept, next)  # (the words lent above live to the kit's end)
+                _ = len(next)
+            finally:
+                kit.close()
     finally:
         home.close()
-    var errors = List[Float32]()
-    var mu = ask.mu
-    var step = 0
-    while step < ask.most:  # driver-loop: over the iterations
-        var kit = _kit(a)
-        try:
-            var xk = x.on(kit, 1, all)
-            var d = cp_lent(kit, low)
-            var e = cp_lent(kit, few)
-            var l = cp_lent(kit, along)
-            var over = 1.0 / mu
-            var gone = kit.ew(OP_SUB, xk, e)
-            var sum = kit.ew(OP_AXPY, gone, l, scalar=over)
-            var copies = List[Int]()
-            var holds = List[Int]()
-            for k in range(n):  # driver-loop: over the modes
-                var hold = cp_lent(kit, kept[k])
-                var aim = kit.ew(OP_AXPY, d, hold, scalar=-over)
-                var wide = tn_unfolded(kit, aim, dims, k)
-                var cut = _thresholded(kit, wide, ask.reg_j * over)
-                var j = tn_folded(kit, cut, dims, k)
-                var with_hold = kit.ew(OP_AXPY, j, hold, scalar=over)
-                sum = kit.ew(OP_ADD, sum, with_hold)
-                copies.append(j)
-                holds.append(hold)
-            d = kit.ew(OP_SCALE, sum, scalar=1.0 / Float64(n + 1))
-            var left = kit.ew(OP_SUB, xk, d)
-            var raw = kit.ew(OP_AXPY, left, l, scalar=over)
-            e = kit.ew(OP_SOFT, raw, scalar=ask.reg_e * over)
-            if len(mask) > 0:
-                # (a value nobody knows: E takes whatever is there)
-                var known = mask[0].on(kit, 1, all)
-                var ones = kit.constant(Float32(1.0))
-                var less = kit.ew(OP_SCALE, known, scalar=-1.0)
-                var unknown = kit.ew(OP_ADD, less, ones)
-                var one = kit.ew(OP_MUL, e, known)
-                var two = kit.ew(OP_MUL, raw, unknown)
-                e = kit.ew(OP_ADD, one, two)
-            var apart = kit.ew(OP_SUB, left, e)
-            l = kit.ew(OP_AXPY, l, apart, scalar=mu)
-            var gaps: List[Int] = [tn_length(kit, apart)]
-            var next = List[Planar]()
-            for k in range(n):  # driver-loop: over the modes
-                var off = kit.ew(OP_SUB, copies[k], d)
-                var hold = kit.ew(OP_AXPY, holds[k], off, scalar=mu)
-                gaps.append(tn_length(kit, off))
-                next.append(cp_kept(kit, hold))
-            var words = kit.words_of(gaps)
-            var worst = words[0]
-            for k in range(1, len(words)):  # small-loop(a number a mode)
-                worst = max(worst, words[k])
-            if not (worst < Float32(3.0e38)):
-                raise tn_refused(who, "the iteration left float32: scale the tensor")
-            errors.append(worst)
-            mu = min(mu * ask.rate, ask.mu_most)
-            step += 1
-            if Float64(worst) < ask.tol:
-                step = ask.most
-            var next_low = cp_kept(kit, d)
-            var next_few = cp_kept(kit, e)
-            var next_along = cp_kept(kit, l)
-            swap(low, next_low)  # (the words lent above live to the kit's end)
-            swap(few, next_few)
-            swap(along, next_along)
-            swap(kept, next)
-            _ = next_low.rows
-            _ = next_few.rows
-            _ = next_along.rows
-            _ = len(next)
-        finally:
-            kit.close()
+    var few = kept.pop(1)
+    var low = kept.pop(0)
     return RpMade(low^, few^, errors^)
+
+
+def _iterated(mut kit: LinKit, x: Int, known: Int, unknown: Int, dims: List[Int], ask: RpAsk, mu: Float64, mut state: List[Int]) raises -> Int:
+    """One iteration with the weight mu on `state` (D, E, the multiplier of X = D + E, one a mode of D = J_n); the largest distance of the
+    parts from what they must add up to, 1 x 1."""
+    var n = len(dims)
+    var over = 1.0 / mu
+    var gone = kit.ew(OP_SUB, x, state[1])
+    var sum = kit.ew(OP_AXPY, gone, state[2], scalar=over)
+    var copies = List[Int]()
+    for k in range(n):  # driver-loop: over the modes
+        var aim = kit.ew(OP_AXPY, state[0], state[3 + k], scalar=-over)
+        var wide = tn_unfolded(kit, aim, dims, k)
+        var cut = _thresholded(kit, wide, ask.reg_j * over)
+        var j = tn_folded(kit, cut, dims, k)
+        var with_hold = kit.ew(OP_AXPY, j, state[3 + k], scalar=over)
+        sum = kit.ew(OP_ADD, sum, with_hold)
+        copies.append(j)
+    var d = kit.ew(OP_SCALE, sum, scalar=1.0 / Float64(n + 1))
+    var left = kit.ew(OP_SUB, x, d)
+    var raw = kit.ew(OP_AXPY, left, state[2], scalar=over)
+    var e = kit.ew(OP_SOFT, raw, scalar=ask.reg_e * over)
+    if known >= 0:
+        # (a value nobody knows: E takes whatever is there)
+        var theirs = kit.ew(OP_MUL, raw, unknown)
+        e = kit.ew(OP_FMA, e, known, theirs)
+    var apart = kit.ew(OP_SUB, left, e)
+    state[2] = kit.ew(OP_AXPY, state[2], apart, scalar=mu)
+    var worst = tn_length(kit, apart)
+    for k in range(n):  # driver-loop: over the modes
+        var off = kit.ew(OP_SUB, copies[k], d)
+        state[3 + k] = kit.ew(OP_AXPY, state[3 + k], off, scalar=mu)
+        var far = tn_length(kit, off)
+        worst = kit.ew(OP_MAX, worst, far)
+    state[0] = d
+    state[1] = e
+    return worst

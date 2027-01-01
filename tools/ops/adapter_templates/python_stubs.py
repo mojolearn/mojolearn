@@ -215,6 +215,7 @@ FORMS = {
     "flag": "bool",
     "tuple of values": "Sequence[Any] | FittedObject",
     "pair of bounds": "tuple[ArrayLike | None, ArrayLike | None]",
+    "array and a list": "tuple[ArrayLike | None, Sequence[ArrayLike]]",
     "tuple of keyword arrays": "ArrayLike | tuple[ArrayLike | None, ...]",
     "named arrays": "Mapping[str, ArrayLike]",
     "named or listed arrays": "Mapping[str, ArrayLike] | Sequence[ArrayLike] | ArrayLike",
@@ -790,8 +791,9 @@ class Stubs:
                 types[a["part_of"]] = union(types[a["part_of"]], FORMS["record"])
         if pt.star_list(f):
             types[pt.star_list(f)] = FORMS["input"]
-        for name in f.get("python_pair") or {}:
-            types[name] = optional(FORMS["pair of bounds"])
+        listed = {a["name"] for a in f["arrays"] if a.get("list")}
+        for name, two in (f.get("python_pair") or {}).items():  # (audit w1391: tensor's (weights, factors))
+            types[name] = FORMS["array and a list"] if two[1] in listed else optional(FORMS["pair of bounds"])
         for a in list(f["arrays"]) + list(f["params"]):
             held = a.get("python_tuple")
             if isinstance(held, dict):

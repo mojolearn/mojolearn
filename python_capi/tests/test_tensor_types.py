@@ -6,6 +6,7 @@ cores, each with to_tensor, and a decomposition given back as one argument. The 
 import pickle
 
 import numpy as np
+import pytest
 
 import mojolearn_capi as ml
 
@@ -25,6 +26,8 @@ def test_a_cp_decomposition_is_a_pair_that_goes_back_as_one_argument():
     assert near(ml.tensor.cp_to_tensor(made)) and near(ml.tensor.cp_to_tensor((weights, factors)))
     assert not near(ml.tensor.cp_to_tensor((2 * np.asarray(weights), factors)))  # (the fault: weights that are not the answer's)
     assert near(ml.tensor.cp_to_tensor((None, factors)))  # (the weights are ones here)
+    with pytest.raises(TypeError, match=r"cp_tensor must be a \(weights, factors\) pair, got ndarray"):
+        ml.tensor.cp_to_tensor(X)
 
 
 def test_a_tucker_decomposition_is_a_pair_that_goes_back_as_one_argument():

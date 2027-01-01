@@ -1250,6 +1250,14 @@ def test_w998_signature_marks_states_and_device_answers(repo):
     five = fn.signature_text(g).split(";")
     assert len(five) == 5 and five[4] == "splitter,program", five
     assert fn.signature_text(entry_fn()).count(";") == 3
+    # (lane w1362, audit w1391) the SECOND part: the outputs a tuple-bunch unpacks into; a bunch that is one "list" is the
+    # output itself, and its part is empty, as with no bunch at all
+    names = [o["name"] for o in entry_fn()["outputs"]]
+    pair = {"name": "Pair", "tuple": names}
+    assert fn.signature_text(entry_fn()).split(";")[1] == ""
+    assert fn.signature_text(dict(entry_fn(), python_bunch=pair)).split(";")[1] == ",".join(names)
+    alone = dict(pair, tuple=names[:1], list=True)
+    assert fn.signature_text(dict(entry_fn(), python_bunch=alone)) == fn.signature_text(entry_fn())
     # 3. "device_answers": {"int": k}, on a function whose entry mints its RESULT: FunctionLayout.answers_slot
     h = entry_fn(device_answers={"int": 7})
     ok, found = checked(h)
