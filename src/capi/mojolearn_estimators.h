@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 101719239262812432LL
+#define MOJOLEARN_SCHEMA_HASH 1062164474298436115LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -11582,7 +11582,7 @@
  *   tol                        number                 fit       default 0.0001
  *   warm_start                 truthy                 fit       default false
  *   numeric_mode               mode                   fit       default null
- *   nonlinearity               ignored                fit_data  default "tanh"
+ *   nonlinearity               refuse_unless_default  fit_data  default "tanh"
  *   hidden_size                number                 fit_data  default 16
  *   num_layers                 number                 fit_data  default 1
  *   class_weight               refuse_unless_default  fit_data  default null
@@ -11635,7 +11635,7 @@
  *   tol                        number                 fit       default 0.0001
  *   warm_start                 truthy                 fit       default false
  *   numeric_mode               mode                   fit       default null
- *   nonlinearity               ignored                fit_data  default "tanh"
+ *   nonlinearity               refuse_unless_default  fit_data  default "tanh"
  *   hidden_size                number                 fit_data  default 16
  *   num_layers                 number                 fit_data  default 1
  *   class_weight               enum                   fit_data  default null
@@ -11691,7 +11691,7 @@
  *   tol                        number                 fit       default 0.0001
  *   warm_start                 truthy                 fit       default false
  *   numeric_mode               mode                   fit       default null
- *   nonlinearity               ignored                fit_data  default "tanh"
+ *   nonlinearity               refuse_unless_default  fit_data  default "tanh"
  *   hidden_size                number                 fit_data  default 16
  *   num_layers                 number                 fit_data  default 1
  *   class_weight               refuse_unless_default  fit_data  default null
@@ -11744,7 +11744,7 @@
  *   tol                        number                 fit       default 0.0001
  *   warm_start                 truthy                 fit       default false
  *   numeric_mode               mode                   fit       default null
- *   nonlinearity               ignored                fit_data  default "tanh"
+ *   nonlinearity               refuse_unless_default  fit_data  default "tanh"
  *   hidden_size                number                 fit_data  default 16
  *   num_layers                 number                 fit_data  default 1
  *   class_weight               enum                   fit_data  default null
