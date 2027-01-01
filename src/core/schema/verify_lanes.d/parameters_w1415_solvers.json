@@ -35,7 +35,9 @@
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1415-banded.prog"}], "as": "$uo"},
              {"function": "integrate.solve_ivp", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "LSODA"}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 1.0]}, {"key": "y0", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}], "as": "$dense"},
              {"function": "integrate.solve_ivp", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "LSODA"}, {"key": "lband", "kind": "int", "integer": 0}], "arrays": [{"key": "t_span", "dtype": "F64", "shape": [2], "data": [0.0, 1.0]}, {"key": "y0", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}], "as": "$band"},
-             {"function": "metrics.mean_squared_error", "expect": [{"name": "loss", "relation": "within", "of": "max", "values": [1.0, 1e12], "excludes": [0]}], "arrays": [{"key": "y_true", "ref": "$dense", "field": "nfev"}, {"key": "y_pred", "ref": "$band", "field": "nfev"}]}]},
+             {"method": "tensor", "arrays": [{"key": "x", "ref": "$dense", "field": "nfev"}], "as": "$calls"}, {"method": "tensor", "arrays": [{"key": "x", "ref": "$band", "field": "nfev"}], "as": "$others"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$calls"}, {"key": "other", "ref": "$others"}], "as": "$apart"}, {"method": "abs", "values": [{"key": "input", "ref": "$apart"}], "as": "$gap"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$gap"}], "expect": [{"name": "array", "relation": "within", "of": "max", "values": [1.0, 1e6], "excludes": [0]}]}]},
 
   {"lane": "identity.w1415.robust-limits", "profile": "identity",
    "note": "minimize_robust of the mean of (x - u)^2 over u = 0, 3, 3, 3 from x0 = 0: bounds_lower = 5/2; maxiter = 1; tol = 100. The tamper moves a scenario.",

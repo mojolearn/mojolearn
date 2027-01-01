@@ -1899,6 +1899,30 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   - NOT MADE, and why: `core/cell_call.mojo` in a host and a device module. Its users instantiate one generic for both columns and
     import the device files themselves, so a split removes nothing from any closure.
 
+### Verification keys: what an edit reverifies (lane w1427, 2027-01-01; written, not run)
+
+The cause, what was cut and what stays are in `tools/ops/untangle_demo.py` (WHAT THE GROUPS' COUNT IS) and
+`tools/ops/mojo_words.py`; the lane's reading is `~/mojolearn-evidence/w1427/cause.md`, its designs `tasks.txt` beside it.
+  - DONE (written): a module of `comptime` words is in a library's build key and in a verify row's key by the names that
+    library's files import from it. A word added to a topic of the member interface rebuilds and reverifies nothing until a
+    file reads it (it moved 12 libraries, the front among them, and so all 94 verify groups).
+  - DONE (written): the health record says "all" where an edit moves every verify group (by the key alone an edit of any
+    family's library does); a family added with a verify table no longer turns the merge check red. An edit of the host door
+    or of the resident store is related to every group.
+  - STAYS, and why: a group's key holds every library its tests could run in. The front runs every test and its own code
+    makes classes of other families by name, and the rule door answers a name from a unit its text chooses, so no reading of
+    imports says which group cannot reach a unit. What cuts it is the record of what each unit's process opened
+    (`tools/release_changed.py` WHAT THE LANES OPENED), which exists and takes effect from the first recorded column.
+  - OPEN, the largest, needs a recorded column to be judged against: the front's two generated tables of the functions
+    (`core/function_schema_table.mojo`, the front's form of `core/function_schema_rows.mojo`) by the names a group can ask
+    for. Today an added function moves the front, and so every verify test on every device.
+  - OPEN, an edit of files the verify command runs: the evidence unit asks the front to run a test in place of compiling the
+    verify runner (it is rebuilt by every schema edit and every added function).
+  - OPEN, after a recorded column: the reach by what a seam's handler can run, with the check that what a process opened is
+    inside its unit's reach.
+  - OPEN, needs the compiler's answer on one unit built twice: the same reading by names for a module with functions
+    (`core/law_codes.mojo`, `core/law_maps_more.mojo`: an added distribution rebuilds 23 libraries).
+
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
 - (lane w1421, 2027-01-01) The January wave's owed timings in one table, a row a timing with its two arms and cases:
