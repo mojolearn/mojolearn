@@ -8,7 +8,7 @@ the log-signatures are float32.
 
 Once a call each; no state."""
 from std.math import ceil
-from cde.column import CdeArgs, CdeCell, CdeColumn, Words, word_singles
+from cde.column import CdeArgs, CdeColumn, Singles, WordCell, Words, word_singles
 from cde.logsig_cells import (
     PS_C, PS_DEPTH, PS_L, PS_LEN, PS_LONGEST, PS_SEGMENTS, PS_TENSOR, PS_WINDOWS, PS_WORDS, PointsBack, WindowLogs, WindowLogsBack, WindowSums,
     WindowSumsBack, logsig_scratch, logsig_tensor, logsig_words,
@@ -60,7 +60,7 @@ struct _Series(Copyable, Movable):
         self.channels = shape[len(shape) - 1]
 
 
-def _in_ranges[E: CdeColumn, F: CdeCell](mut col: E, args: CdeArgs, items: Int, scratch: Int, work: Int) raises:
+def _in_ranges[E: CdeColumn, F: WordCell](mut col: E, args: CdeArgs, items: Int, scratch: Int, work: Int) raises:
     """`items` items, `scratch` 32-bit words each of their own (args.g), as many a launch as fit."""
     var most = opt_range(scratch, items) if scratch > 0 else items
     var given = args
@@ -69,7 +69,7 @@ def _in_ranges[E: CdeColumn, F: CdeCell](mut col: E, args: CdeArgs, items: Int, 
     var first = 0
     while first < items:  # driver-loop: over the ranges of a call (one unless it is huge)
         var count = min(most, items - first)
-        col.cells[F](count, first, 0, given, count * work)
+        col.word_cells[F](count, first, 0, given, count * work)
         first += count
 
 
@@ -117,7 +117,7 @@ def _fit[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, fit: Int,
     var args = CdeArgs()
     var given = Given[W](a, q, A_X)
     args.a = given.lent(col)
-    args.b = col.put(grid.since)
+    args.b = col.put_words(grid.since)
     args.h = col.answer(at, f5_count(shape) * word_singles[W](), there)
     args.h.wide = W == DType.uint64
     args.p = col.put_ints(_path_ints(q, series.knots, series.channels, False, 0, 0))
@@ -131,7 +131,7 @@ def _fit[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, fit: Int,
         _in_ranges[E, PathFit[FIT_RECTILINEAR, W]](col, args, items, 0, work)
         # torchcde's warning (lane w1343): of this path alone, which is made to be causal; one whole number read on a GPU
         args.q = col.put_ints([0])
-        col.cells[PathBegins[W]](items, 0, 0, args, items)
+        col.word_cells[PathBegins[W]](items, 0, 0, args, items)
         begins = f5_words32(col.home_ints(args.q))[unsafe_offset=0] != 0
     elif kind == FIT_HERMITE:
         _in_ranges[E, PathFit[FIT_HERMITE, W]](col, args, items, scratch, work)
@@ -170,13 +170,13 @@ def path_fit_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, where: Str
     var scratch = PATH_SCRATCH * series.knots
     var work = 60 * series.knots
     if kind == FIT_LINEAR:
-        _in_ranges[E, PathFitBack[FIT_LINEAR]](col, args, items, 0, work)
+        _in_ranges[E, Singles[PathFitBack[FIT_LINEAR]]](col, args, items, 0, work)
     elif kind == FIT_RECTILINEAR:
-        _in_ranges[E, PathFitBack[FIT_RECTILINEAR]](col, args, items, 0, work)
+        _in_ranges[E, Singles[PathFitBack[FIT_RECTILINEAR]]](col, args, items, 0, work)
     elif kind == FIT_HERMITE:
-        _in_ranges[E, PathFitBack[FIT_HERMITE]](col, args, items, scratch, work)
+        _in_ranges[E, Singles[PathFitBack[FIT_HERMITE]]](col, args, items, scratch, work)
     else:
-        _in_ranges[E, PathFitBack[FIT_NATURAL]](col, args, items, scratch, 2 * work)
+        _in_ranges[E, Singles[PathFitBack[FIT_NATURAL]]](col, args, items, scratch, 2 * work)
     col.land(args.h, at, there)
     col.finish()
     answers.mint(result)
@@ -276,8 +276,8 @@ def _evaluate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, back
     var series = f5_count(path.lead)
     var there = given_there(a, q, A_X)
     var args = CdeArgs()
-    args.b = col.put(grid.widths)
-    args.d = col.put(asked.since)
+    args.b = col.put_words(grid.widths)
+    args.d = col.put_words(asked.since)
     args.p = col.put_ints(asked.p)
     if not back:
         var answers = Answers(there)
@@ -286,7 +286,7 @@ def _evaluate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, back
         args.a = path_words.lent(col)
         args.h = col.answer(at, f5_count(shape) * word_singles[W](), there)
         args.h.wide = W == DType.uint64
-        col.cells[PathValue[W]](f5_count(shape), 0, 0, args, 20 * f5_count(shape))
+        col.word_cells[PathValue[W]](f5_count(shape), 0, 0, args, 20 * f5_count(shape))
         col.land(args.h, at, there)
         col.finish()
         _ = path_words^  # (what the launch reads)
@@ -395,7 +395,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     fill.h = col.rent(x_words)
     fill.p = col.put_ints(_path_ints(q, series.knots, series.channels, False, 0, 0))
     var channels = series.count * series.channels
-    col.cells[PathFit[FIT_LINEAR]](channels, 0, 0, fill, 40 * x_words)
+    col.word_cells[PathFit[FIT_LINEAR]](channels, 0, 0, fill, 40 * x_words)
     var args = CdeArgs()
     args.a = fill.h
     args.b = col.put(laid.parts)
@@ -407,7 +407,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
         var answers = Answers(there)
         var at = answers.place("logsignatures", shape)
         args.h = col.rent(rows * laid.words)
-        _in_ranges[E, WindowLogs](col, args, rows, logsig_scratch(laid.tensor, depth, 0, False), work)
+        _in_ranges[E, Singles[WindowLogs]](col, args, rows, logsig_scratch(laid.tensor, depth, 0, False), work)
         args.c = args.h
         args.h = col.answer(at, f5_count(shape), there)
         col.cells[WindowSums](series.count * laid.words, 0, 0, args, 2 * f5_count(shape))
@@ -430,7 +430,7 @@ def logsig_windows[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     args.f = Words()
     args.c = args.h
     args.h = col.rent(series.count * laid.segments * series.channels)
-    _in_ranges[E, WindowLogsBack](col, args, rows, logsig_scratch(laid.tensor, depth, laid.longest, True), 3 * work)
+    _in_ranges[E, Singles[WindowLogsBack]](col, args, rows, logsig_scratch(laid.tensor, depth, laid.longest, True), 3 * work)
     args.c = args.h
     args.f = ends
     args.h = col.rent(x_words)

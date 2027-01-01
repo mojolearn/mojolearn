@@ -16,7 +16,7 @@ scratch, p the ints PP_*, then the times asked for (their pieces), d those times
 
 THE WORD W (lane S10b; pkpd/width_steps.mojo): a fit and a path's values are of float32 or of a binary64 in 64 bits; the transposes are
 float32's. The pinned operations; one thread; no allocation, no state."""
-from cde.column import CdeCell
+from cde.column import CdeCell, WordCell
 from core.width_words import uisnan, uneg
 from optimize.stepper_field import stepper_int
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
@@ -319,7 +319,7 @@ def _natural_back(x: FPtr, xs: Int, t: FPtr, l: Int, given: FPtr, gs: Int, c: In
 
 
 # ---------------------------------------------------------------- the launches' items
-struct PathFit[KIND: Int, WORD: DType = DType.float32](CdeCell):
+struct PathFit[KIND: Int, WORD: DType = DType.float32](WordCell):
     """Channel item % c of series item // c: its coefficients (FIT_*)."""
 
     comptime W = Self.WORD
@@ -344,7 +344,7 @@ struct PathFit[KIND: Int, WORD: DType = DType.float32](CdeCell):
                              g.unsafe_offset(slot * PATH_SCRATCH * l))
 
 
-struct PathBegins[WORD: DType](CdeCell):
+struct PathBegins[WORD: DType](WordCell):
     """Whether channel item % c of series item // c, its times apart, begins with a missing value: then 1 in the first word of q (words that
     start at 0; 1 is all that is stored, so the items' order does not matter)."""
 
@@ -363,8 +363,6 @@ struct PathBegins[WORD: DType](CdeCell):
 
 struct PathFitBack[KIND: Int](CdeCell):
     """`PathFit` transposed: c the gradient in the coefficients, h that in the series."""
-
-    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -395,7 +393,7 @@ def path_words(p: IPtr) -> Int:
     return l * c if Int(p[unsafe_offset=PP_LINEAR]) != 0 else (l - 1) * 4 * c
 
 
-struct PathValue[WORD: DType](CdeCell):
+struct PathValue[WORD: DType](WordCell):
     """Value item of (series, times, c): the path, or its derivative, at a time. a the coefficients, b the pieces' lengths."""
 
     comptime W = Self.WORD
@@ -431,8 +429,6 @@ struct PathValue[WORD: DType](CdeCell):
 
 struct PathValueBack(CdeCell):
     """`PathValue` transposed: channel item % c of series item // c; c the gradient in the values, h that in the coefficients."""
-
-    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -470,7 +466,7 @@ struct PathValueBack(CdeCell):
                 power = pk_m(power, since)
 
 
-struct PathCopy[WORD: DType](CdeCell):
+struct PathCopy[WORD: DType](WordCell):
     """Word item of a into h."""
 
     comptime W = Self.WORD
@@ -488,8 +484,6 @@ comptime FOLD_ROWS = 256
 
 struct Fold(CdeCell):
     """Sums of rows: a has k >> 32 rows of k & 0xFFFFFFFF words; row r of h is the sum of rows 256 r .. 256 r + 255 of a, in their order."""
-
-    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):

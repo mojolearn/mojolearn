@@ -5,7 +5,7 @@ read where it lies and an answer of such a call stays there (core/device_lent.mo
 (`home_ints`) and the answers a caller on the host asked for."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
-from cde.column import CdeArgs, CdeCell, CdeColumn, Words, word_singles
+from cde.column import CdeArgs, CdeCell, CdeColumn, Singles, WordCell, Words, word_singles
 from core.device_lent import device_view, publish_words
 from core.launch_words import launch_tid
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
@@ -21,8 +21,8 @@ comptime _TPB = 64
 comptime _SPARES = 20
 
 
-def cde_cell_kernel[F: CdeCell](a: WPtr[F.W], b: WPtr[F.W], c: WPtr[F.W], d: WPtr[F.W], e: WPtr[F.W], f: WPtr[F.W], g: WPtr[F.W],
-                                h: WPtr[F.W], p: IPtr, q: IPtr, first: Int64, count: Int64, k: Int64):
+def cde_cell_kernel[F: WordCell](a: WPtr[F.W], b: WPtr[F.W], c: WPtr[F.W], d: WPtr[F.W], e: WPtr[F.W], f: WPtr[F.W], g: WPtr[F.W],
+                                 h: WPtr[F.W], p: IPtr, q: IPtr, first: Int64, count: Int64, k: Int64):
     var t = launch_tid()
     if t < Int(count):
         F.run(Int(first) + t, t, Int(k), a, b, c, d, e, f, g, h, p, q)
@@ -57,7 +57,10 @@ struct CdeDevice(CdeColumn):
         self.ints.append(made^)
         return Words(at, words)
 
-    def put[W: DType, //](mut self, values: List[Scalar[W]]) raises -> Words:
+    def put(mut self, values: List[Float32]) raises -> Words:
+        return self.put_words(values)
+
+    def put_words[W: DType, //](mut self, values: List[Scalar[W]]) raises -> Words:
         var count = len(values) * word_singles[W]()
         var given = List[Float32](unsafe_uninit_length=max(count, 1))  # (the words' bytes: an upload counts 32-bit ones)
         unsafe_memcpy(dest=given.unsafe_ptr().unsafe_bitcast[Scalar[W]](), src=values.unsafe_ptr(), count=len(values))
@@ -120,6 +123,9 @@ struct CdeDevice(CdeColumn):
         return IPtr(unsafe_from_address=w.at if w.at != 0 else self.spare + 8 * place)
 
     def cells[F: CdeCell](mut self, count: Int, first: Int, k: Int, args: CdeArgs, work: Int) raises:
+        self.word_cells[Singles[F]](count, first, k, args, work)
+
+    def word_cells[F: WordCell](mut self, count: Int, first: Int, k: Int, args: CdeArgs, work: Int) raises:
         if count < 1:
             return
         self.ctx.enqueue_function[cde_cell_kernel[F]](
