@@ -356,6 +356,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables
 from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
 from core.member_label_one import member_label_words_read, member_label_words_same, member_label_words
 from ensemble.bag_draws import BagWeights, bag_weights, bag_weights_admit, bag_rows_count, bag_draw_units, bag_counts_units
+from ensemble.bag_draws import bag_draw_rows_there  # lane w1400
 from core.io.io_words import member_handoff_weight_marks, HANDED_W_ZERO  # lane w1177: weights in a slot, `_fit_bag`
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -7907,8 +7908,8 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         draw_at.append(0 if all_rows else Int(slot[].unit_rows[u].unsafe_ptr()))
         draw_n.append(0 if all_rows else n_rows)
         cols_at.append(0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()))
-    # Every unit's draws on the host cores (core/bag_draws.mojo `bag_draw_units`; unit u: streams 2u and 2u + 1,
-    # the door's law and order).
+    # Every unit's draws (core/bag_draws.mojo; unit u: streams 2u and 2u + 1, the door's law and order): on the host cores
+    # of a CPU library, the rows' on the device of a GPU one.
     if weights < 0:
         # (lane w1177) the rows drawn on the device by the weights in their slot, the same law, a stream a member; their
         # numbers, which are `estimators_samples_`, come home, and the features' are drawn as without weights
@@ -7920,8 +7921,17 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         bag_draw_units(List[Int](length=count, fill=0), cols_at, first, bw, False, n, n_rows, bootstrap, d, n_feat,
                        bootstrap_features, seed)
     else:
-        bag_draw_units(draw_at, cols_at, first, bw, weights != 0, n, n_rows, bootstrap, d, n_feat, bootstrap_features,
-                       seed)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            bag_draw_units(draw_at, cols_at, first, bw, weights != 0, n, n_rows, bootstrap, d, n_feat, bootstrap_features,
+                           seed)
+        else:  # (lane w1400) a GPU library draws the rows on its device, the same ones
+            if all_rows:
+                bag_draw_units(draw_at, cols_at, first, bw, weights != 0, n, n_rows, bootstrap, d, n_feat,
+                               bootstrap_features, seed)
+            else:
+                bag_draw_rows_there(slot[].glue, draw_at, first, bw, weights != 0, n, n_rows, bootstrap, seed)
+                bag_draw_units(List[Int](length=count, fill=0), cols_at, first, bw, False, n, n_rows, bootstrap, d, n_feat,
+                               bootstrap_features, seed)
     # THE MEMBER'S ROWS (lane w3f3-h, scikit-learn 1.9.1 _bagging.py:164-178):
     # a unit whose kind takes sample_weight (the units' kind-exact mask) reads
     # every row and the whole y, weighted by its draw's counts (`bag_counts_units`)

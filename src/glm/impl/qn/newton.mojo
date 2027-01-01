@@ -39,7 +39,7 @@ from glm.impl.qn.qn_solvers import update_and_check
 from glm.impl.qn.qn_tiled_multi import qntm_tiled_into
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.simple_mat.dense import (
-    VEC_ELEM_TPB, ax, ax_inplace, axpy_inplace, copy_vec, dot_kernel, dot_self_kernel, ieee_div_f32,
+    VEC_ELEM_TPB, ax, ax_inplace, axpy_inplace, copy_vec, dot_kernel, dot_self_kernel, ieee_step_f32,
     read_scalars,
 )
 
@@ -304,7 +304,7 @@ def _bends(bend: Float32) -> Bool:
 
 
 def newton_move_kernel(drt: _P, r: _P, p: _P, hp: _P, bend_at: _P, n: Int32, rr: Float32):
-    """drt = length p + drt and r = length hp + r, length = rr / bend (the host's quotient, `ieee_div_f32`: both are
+    """drt = length p + drt and r = length hp + r, length = rr / bend (the host's quotient, `ieee_step_f32`: both are
     flushed reductions); nothing where the product bends no way, which the host reads after."""
     var i = _thread()
     if i >= Int(n):
@@ -312,8 +312,7 @@ def newton_move_kernel(drt: _P, r: _P, p: _P, hp: _P, bend_at: _P, n: Int32, rr:
     var bend = bend_at.unsafe_load(0)
     if not _bends(bend):
         return
-    # (an infinite bend, which `ieee_div_f32` does not take, divides to an exact zero or a NaN on every column)
-    var length = ieee_div_f32(rr, bend) if bitcast[DType.int32](bend) < 0x7F800000 else rr / bend
+    var length = ieee_step_f32(rr, bend)
     drt.unsafe_store(i, ftz(identical_mul_add(length, p.unsafe_load(i), drt.unsafe_load(i))))
     r.unsafe_store(i, ftz(identical_mul_add(length, hp.unsafe_load(i), r.unsafe_load(i))))
 

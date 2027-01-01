@@ -90,7 +90,7 @@ from core.multi_gpu import peer_clone
 # Module cycle on purpose (Mojo resolves it, as gbdt.models.oblivious_model <->
 # non_symmetric_tree already do): the dispatcher calls back into this file's
 # one-device `launch_histograms_for_blocks`.
-from gbdt.methods.pointwise_multi_gpu import gbdt_hist_dispatch
+from gbdt.methods.pointwise_multi_gpu import ShardColumns, gbdt_hist_dispatch
 
 from gbdt.gpu_data.kernel.binarize import (
     WRITE_BLOCK_SIZE,
@@ -4998,12 +4998,13 @@ struct TSynchronizedSymmetricLevelState(Movable):
             workspace.scale_dev.unsafe_ptr()
         )
         times.begin(ctx)
+        var shard_columns = ShardColumns()  # (this tree's columns may be replaced between its levels: nothing is kept)
         if planned:
             gbdt_hist_dispatch[
                 hist2_smem_mode, SYM_RIDX_SPLITS_2031
             ](
                 self.device_plan,
-                ctx, workspace.dblocks, self.level, n_compute, self.n_rows,
+                ctx, shard_columns, workspace.dblocks, self.level, n_compute, self.n_rows,
                 self.stat_count, workspace.max_leaves_key,
                 workspace.sm_count, fixed_scale, self.active_cindex,
                 row_index, stats, workspace.p_off, workspace.p_sz,
@@ -5016,7 +5017,7 @@ struct TSynchronizedSymmetricLevelState(Movable):
                 hist2_smem_mode, SYM_RIDX_SPLITS_2031
             ](
                 self.device_plan,
-                ctx, workspace.dblocks, self.level, n_compute, self.n_rows,
+                ctx, shard_columns, workspace.dblocks, self.level, n_compute, self.n_rows,
                 self.stat_count, workspace.max_leaves_key,
                 workspace.sm_count, fixed_scale, self.active_cindex,
                 row_index, stats, workspace.p_off, workspace.p_sz,
@@ -5775,6 +5776,7 @@ def run_tree_layout_traced[
         active_cindex = dynamic_cindex.value().copy()
     elif len(dynamic_fold_counts) != 0 or len(dynamic_one_hot) != 0:
         raise Error("dynamic search layout requires a dynamic cindex")
+    var shard_columns = ShardColumns()  # `active_cindex` on a plan's other devices: one copy a tree, not a level
 
     var stat_count = 1 + approx_dim
     var max_leaves = 1 << max_depth
@@ -6301,7 +6303,7 @@ def run_tree_layout_traced[
                         False, SYM_GROUP_WIDTH_2581,
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz,
                         ids_compute, dense_ids,
@@ -6314,7 +6316,7 @@ def run_tree_layout_traced[
                         False, SYM_GROUP_WIDTH_2581,
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz,
                         ids_compute, dense_ids,
@@ -6328,7 +6330,7 @@ def run_tree_layout_traced[
                         False, SYM_GROUP_WIDTH_2581,
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
@@ -6341,7 +6343,7 @@ def run_tree_layout_traced[
                         False, SYM_GROUP_WIDTH_2581,
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
@@ -6355,7 +6357,7 @@ def run_tree_layout_traced[
                         hist2_smem_mode, True
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz, ids_compute,
                         dense_ids,
@@ -6366,7 +6368,7 @@ def run_tree_layout_traced[
                         hist2_smem_mode, False
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz, ids_compute,
                         dense_ids,
@@ -6378,7 +6380,7 @@ def run_tree_layout_traced[
                         hist2_smem_mode, True
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
@@ -6389,7 +6391,7 @@ def run_tree_layout_traced[
                         hist2_smem_mode, False
                     ](
                         device_plan,
-                        ctx, dblocks, depth, n_compute, n_rows, stat_count,
+                        ctx, shard_columns, dblocks, depth, n_compute, n_rows, stat_count,
                         max_leaves, sm_count, fixed_scale,
                         active_cindex, row_index, stats, p_off, p_sz, zero_ids,
                         dense_ids,
