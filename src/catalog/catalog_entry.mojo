@@ -18,8 +18,8 @@ THE REQUEST (CATALOG_FN_ADDRESSES, _INTS; no float): address k and int k are tex
   2 facets (search), to_language (portability)
   3 from_device, 4 to_device, 5 from_vendor, 6 to_vendor, 7 supported, 8 where (portability)
   9 directory (every one)
-  ints 10 as_json, 11 limit, 12 device (0 None, 1 gpu, 2 cpu) or, of solvers, dimension (0 None), 13 mode (0 None, 1 identical, 2 fast), 14 differentiable and
-  15 composable (-1 None, 0, 1), 16 kind (0 None, 1 function, 2 estimator)
+  ints 10 as_json, 11 limit, 12 device (0 None, 1 gpu, 2 cpu) or, of solvers, dimension (0 None), 13 mode (0 None, 1 identical,
+  2 fast), 14 differentiable and 15 composable (-1 None, 0, 1), 16 kind (0 None, 1 function, 2 estimator)
 
 THE UNIT reads data files and nothing else: no family imports it and it imports none, so an edit here rebuilds one library. Host work on
 every column: there is nothing to compute. The one state is the kept index (catalog/kept.mojo)."""

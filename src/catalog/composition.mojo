@@ -353,8 +353,9 @@ def _past(doc: JsonDoc, row: Int, name: String, value: Float64, mut bound: Strin
         return 2
 
 
-def _check_value(mut report: _Report, plan: JsonDoc, node: Int, op: _Operation, row: Int, argument: String, mut axes: _Axes):
-    """A word is one the argument takes, a number lies in its range. A whole number named as a symbol of the shapes is its length."""
+def _check_value(mut report: _Report, plan: JsonDoc, node: Int, op: _Operation, row: Int, argument: String):
+    """A word is one the argument takes, a number lies in its range. (A number named as a symbol of the shapes is not taken for that
+    length: the n of a Fourier transform is not the n of its input's "[n]".)"""
     if json_kind(plan, node) == JSON_STRING:
         var choices = _texts_in(op.doc, json_member(op.doc, row, "choices"))
         var word = json_string(plan, node)
@@ -383,10 +384,8 @@ def _check_value(mut report: _Report, plan: JsonDoc, node: Int, op: _Operation, 
             var wanted = List[String]()
             wanted.append(said.copy())
             report.problem(_ARGUMENT, argument, argument + " must be " + said + ", got " + plan.text[node], wanted)
-        elif axes.at(argument) < 0:
-            axes.put(argument, json_number_int(plan, node), argument.copy())
     except:
-        return  # (a number this reader has no value of, or no whole one: nothing is said of it)
+        return  # (a number this reader has no value of: nothing is said of it)
 
 
 def _reaches(mut report: _Report, op: _Operation, argument: String, mut unsure: Bool) -> Bool:
@@ -510,7 +509,6 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
     var said = List[String]()  # the arguments the step gives
     var live = False
     var unsure = False
-    # the numbers before the arrays: a whole number that is a length of the shapes is known when the arrays are read
     var blocks: List[String] = ["settings", "values", "arrays"]
     for block in range(len(blocks)):  # small-loop(the three members that give arguments)
         var member = json_member(plan, step, blocks[block])
@@ -534,7 +532,7 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
             if block > 0:
                 said.append(argument.copy())
             if block < 2:
-                _check_value(report, plan, node, op, row, argument, axes)
+                _check_value(report, plan, node, op, row, argument)
                 continue
             var several = json_kind(plan, node) == JSON_ARRAY
             for i in range(json_count(plan, node) if several else 1):  # small-loop(one argument's tensors)

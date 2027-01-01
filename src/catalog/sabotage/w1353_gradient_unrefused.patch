@@ -1,7 +1,7 @@
 diff --git a/catalog/composition.mojo b/catalog/composition.mojo
 --- a/catalog/composition.mojo
 +++ b/catalog/composition.mojo
-@@ -399,4 +399,4 @@
+@@ -398,4 +398,4 @@
          return False
 -    if json_kind(op.doc, json_member(op.doc, row, "derivative")) == JSON_TRUE:
 +    if row >= 0:  # SABOTAGE (w1353-gradient-unrefused)
