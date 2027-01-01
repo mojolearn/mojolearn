@@ -638,10 +638,16 @@ def test_key(rows: dict, unit: str, part: str, opened: list | None) -> str:
     sources: the digest PART of its own data, the front, its unit's product key and that of each unit whose library the
     process that last answered it OPENED (None, or a unit there is not: no record), else of every one its unit could run in."""
     row = rows[unit]
+    held = row.get("held") or {}
+
+    def product(u):
+        # (lane w1435: another unit's library that compiles the function directory counts by its key as THIS unit's
+        # tests read it, where the keys say it: tools/release_changed.py A LIBRARY HELD BY ITS KEY FOR A UNIT)
+        return "%s %s" % (u, held.get(u) if u != unit and held.get(u) else rows[u]["product_key"])
     if opened is None or not set(opened) <= set(rows):
-        run = [row["run_key"]] + ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
+        run = [row["run_key"]] + [product(u) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
     else:
-        run = ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *opened})]
+        run = [product(u) for u in sorted({unit, *opened})]
     return hashlib.sha256("\n".join([part, row["front_key"]] + run).encode()).hexdigest()
 
 
@@ -721,9 +727,20 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     record = release_changed.tree_record("cpu", tree)
     prior = release_changed.load_record(record) if record else None
     out["tests"], out["named"], out["recorded"] = {}, {}, 0
+    # lane w1435 (tools/ops/verify_saving.py): what a test's key is made of, so that the saving is counted three ways:
+    # each unit's words of the keys, each test's own data digest and what the record says its process opened
+    out["rows"] = {u: {w: row.get(w) for w in ("front_key", "run_key", "product_key", "seam_reach", "held", "whole")}
+                   for u, row in rows.items()}
+    out["parts"], out["opened"] = {}, {}
+    # lane w1435 (lane w1427's guard): THE REACH, HELD TO WHAT RAN. A unit whose recorded processes opened the library of
+    # a unit its key's reach does not hold: the reach misses an edge (tools/release_changed.py `reach_misses`)
+    out["reach_misses"] = []
     words = capi_split.test_words(m, index, verify_data.references_of(capi_split.verify_models()))
     for u in units:
         ran = release_changed.tests_opened(u, prior) if prior else {}
+        reached = {u, *rows[u]["seam_reach"], *rows[u]["reaches"]}
+        out["reach_misses"] += ["%s opened %s" % (u, v) for v in sorted(
+            {v for of_test in ran.values() for v in of_test or ()} - reached) if v in rows]
         was = (((prior or {}).get("keys") or {}).get("units") or {}).get(u)
         for test in words[u]:
             part, named = release_changed.test_word({"tests": words[u]}, test)
@@ -733,6 +750,7 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
             out["tests"][name] = test_key(rows, u, part, opened)
             out["named"][name] = [u] + [x for x in named.split(",") if x]
             out["recorded"] += opened is not None
+            out["parts"][name], out["opened"][name] = part, opened
     if write_digests and before is None:
         write_digests()
     return out
@@ -1041,6 +1059,11 @@ def main(argv=None) -> int:
         if args.health and not clean["recorded"]:
             print("untangle_demo: with no such record the verify groups are counted by their keys alone (every unit a "
                   "group's tests could run in): the worst case (module note WHAT THE GROUPS' COUNT IS)")
+        for line in clean.get("reach_misses") or []:
+            # (lane w1435) a key that misses what a group's tests ran in: stale evidence would be taken where no record
+            # says what was opened, so exit 1 whatever the record of the counts says
+            ok = False
+            print("HEALTH REACH MISSES: the recorded CPU column: %s, which its key's reach does not hold" % line)
         for n in names:
             facts = scenarios[n]
             if isinstance(facts, str):

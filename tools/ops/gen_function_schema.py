@@ -961,7 +961,69 @@ def load_functions(gen, estimators, abi):
             f["_manifest"] = manifest_function(gen, f)
         for where, module, rows in objects:
             attach_objects(gen, out, module, rows, where)
+        out = function_table_order(gen, out)  # (lane w1435: THE FUNCTION TABLE'S ORDER IS APPEND-ONLY, below)
     return out
+
+
+# lane w1435 (2027-01-01; AGENTS.md "Where a body lives": "identifiers and file order never renumber existing
+# operations"): THE FUNCTION TABLE'S ORDER IS APPEND-ONLY, as the estimators' is (tools/ops/gen_member_schema.py
+# `table_order`, core/schema/table_order.txt). The table was in schema-file order, so a function added in any file but
+# the last moved the index of every function after it: the index words of core/function_schema_table.mojo, the owners'
+# and the rows' digits of core/function_schema_rows.mojo, and with them the verify key of every unit that can ask for a
+# later function (tools/ops/front_names.py: an entry holds its index). core/schema/function_table_order.txt is the
+# estimators' form: `base N` (the N functions it does not name keep file order), then one public path a line, in
+# table order. A function added is appended there by its path; one in no line while the count is over the base, a
+# path listed twice and a path no schema states are rule-zero problems. No file (a test's schema directory; this tree
+# until `--write-order` has run once): file order, as before. `--write-order` writes the first file, `base <today's
+# count>` and no name: no index moves by it. Every generated table takes its order from `load_functions`, so all read
+# the same one; the tools that walk the schema files themselves (the catalog, the parameter tests, the cost model)
+# key by path and hold no index.
+FUNCTION_ORDER_NAME = "function_table_order.txt"  # beside FUNCTION_DIR (read at the call: a test's has none)
+
+
+def function_order_path():
+    return FUNCTION_DIR.parent / FUNCTION_ORDER_NAME
+
+
+def function_table_order(gen, functions, path=None):
+    """`functions` in table order (the note above); unchanged, with a rule-zero problem, when the order file does not
+    describe them."""
+    path = function_order_path() if path is None else path
+    base, appended = gen.read_table_order(path)
+    where = "core/schema/" + FUNCTION_ORDER_NAME
+    if appended is None:
+        return functions
+    if base is None:
+        gen.problem(where, "no `base <n>` line (the count of the functions kept in file order)")
+        return functions
+    if len(set(appended)) != len(appended):
+        gen.problem(where, "a path is listed twice: %s" % sorted({n for n in appended if appended.count(n) > 1}))
+        return functions
+    by_path = {f["_path"]: f for f in functions}
+    missing = [n for n in appended if n not in by_path]
+    if missing:
+        gen.problem(where, "%s: no schema function of that path (a function listed here that is removed or renamed: "
+                    "remove or rename its line; the base does not change)" % ", ".join(missing[:8]))
+        return functions
+    listed = set(appended)
+    head = [f for f in functions if f["_path"] not in listed]
+    if len(head) != base:
+        gen.problem(where, "%d functions are in no line of it and its base is %d: append the public path of every "
+                    "function added to the end of this file (added only in its schema file, it moves the table index of "
+                    "every function after it, and the verify key of every unit that can ask for one of them); only when "
+                    "a function of the base was removed (the indexes after it move, once) is the base set to %d"
+                    % (len(head), base, len(head)))
+        return functions
+    return head + [by_path[n] for n in appended]
+
+
+def function_order_text(count):
+    """The first order file (`--write-order`): the functions there are keep file order, so no index moves."""
+    return ("# THE FUNCTION TABLE'S ORDER (tools/ops/gen_function_schema.py `function_table_order`): `base N`, the functions\n"
+            "# kept in schema-file order; then the public path of every function added since, one a line, in the order\n"
+            "# they were added. A NEW FUNCTION GOES AT THE END OF THIS FILE (\"stats.norm.pdf\"; a top-level one its name).\n"
+            "# A function removed or renamed: remove or rename its line. '#' lines are notes.\n"
+            "base %d\n" % count)
 
 
 def _object_rules(gen, rows, names, where):
@@ -5774,15 +5836,30 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--write-order", action="store_true",
+                    help="write core/schema/function_table_order.txt once, from today's order (THE FUNCTION TABLE'S ORDER "
+                         "IS APPEND-ONLY); refused when the file is there: a function added is appended to it by hand")
     args = ap.parse_args()
     gen = member_schema()
+    order = function_order_path()
+    if args.write_order and order.exists():
+        print("gen_function_schema: %s is there: append the path of a function added to its end" % order.relative_to(SRC))
+        return 1
     try:
         _estimators, functions, _constants, digest = gen.load_all()
         outputs = outputs_of(gen, functions, gen.abi_numbers(), digest, _estimators)
     except (gen.SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_function_schema: %s" % e)
         return 1
+    if args.write_order:
+        order.write_text(function_order_text(len(functions)), encoding="utf-8")
+        print("gen_function_schema: wrote %s (base %d: no index moves)" % (order.relative_to(SRC), len(functions)))
     drift = cli_problems(functions)
+    if not order.exists() and FUNCTION_DIR.exists():
+        # (the order is then the schema files': a function added moves every index after it. Said, not failed, here: a
+        # test's schema directory has no such file; tools/tests/test_gen_function_schema.py holds the checkout to it)
+        print("gen_function_schema: no %s: run python3 tools/ops/gen_function_schema.py --write-order once and commit it"
+              % FUNCTION_ORDER_NAME)
     for text in drift:
         print("CLI %s" % text)
     # (2026-12-15) the default-settings cases: every public operation has one or a listed reason
