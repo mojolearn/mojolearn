@@ -7,16 +7,16 @@ core/d64_words.mojo's on every column. No allocation, no state."""
 from core.d64_words import D64_ONE, D64_ZERO
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
-from streaming.drift_cells import adwin_mean, detect_rows, quantile_value
+from streaming.drift_cells import adwin_mean, adwin_pulled, detect_rows, quantile_value
 from streaming.split_cells import bound_of
 from streaming.tree_cells import (
     answered, checked, cleared, decided, features_seen, joined, judged, kept, labels_taken, late_answer, line_fitted, member_begun, member_told, node_told, offered,
-    reweighed, routed, rows_counted, rows_left, said, tallied, times_drawn, vote_written,
+    pulled, reweighed, routed, rows_counted, rows_left, said, tallied, times_drawn, vote_written,
 )
 from streaming.words import (
     AD_TOTAL, AD_VARIANCE, AD_WIDTH, DK_ADWIN, DK_QUANTILE, DT_DRIFT, DT_FOUND, DT_WARN, SC_ADD, SC_ANSWER, SC_BOUND, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_DETECT,
-    SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY,
-    SC_TELL, SC_TIMES, SC_VOTE, put_place, whole,
+    SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY,
+    SC_TELL, SC_TIMES, SC_VOTE, SC_WINDOW_PULL, put_place, whole,
 )
 
 
@@ -94,6 +94,15 @@ struct StreamBody(WordBody):
                 member_told(u, a.i0, words)
             else:
                 node_told(u, a.i0, words)
+        elif CELL == SC_PULL:
+            pulled(u, a.i0, a.i1, a.i2, words, own)
+        elif CELL == SC_WINDOW_PULL:
+            # value u of the i4 rows of i3 streams at i2; i0 the records, i1 words each; i5 the three gradients, a run of i3 each; i6 the answers
+            var row = u // a.i3
+            var s = u - row * a.i3
+            words[unsafe_offset=a.i6 + u] = adwin_pulled(
+                words.unsafe_offset(a.i0 + s * a.i1), words[unsafe_offset=a.i2 + u], a.i4 - 1 - row, words[unsafe_offset=a.i5 + s],
+                words[unsafe_offset=a.i5 + a.i3 + s], words[unsafe_offset=a.i5 + 2 * a.i3 + s])
         elif CELL == SC_BOUND:
             # i0 the counts, i1 the bounds, i2 the range, i3 delta
             words[unsafe_offset=a.i1 + u] = bound_of(words[unsafe_offset=a.i2], words[unsafe_offset=a.i3], words[unsafe_offset=a.i0 + u])

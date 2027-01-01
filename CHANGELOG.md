@@ -12,6 +12,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
 
+### Learning from a stream
+
+- **`streaming`** learns from rows that come one after another, with River's names. `HoeffdingTreeClassifier`, `HoeffdingTreeRegressor`,
+  `HoeffdingAdaptiveTreeClassifier`, `ARFClassifier` (an adaptive random forest), `OzaBaggingClassifier` and `OzaBoostingClassifier` see each
+  row once: `learn_many(X, y)` takes a batch and leaves the same model, to the last bit, as its rows one by one, and `test_then_learn(X, y)`
+  answers each row before it learns it.
+- **`streaming.ADWIN`, `DDM`, `EDDM`, `PageHinkley` and `KSWIN`** say where a stream changed, `update(x)` taking one value, a batch or many
+  streams side by side; `streaming.Quantile` keeps a running quantile in five numbers.
+- **`streaming.progressive_val_score`** scores any estimator with a `partial_fit` on each batch before it learns it.
+- A model and a detector are one array each: they are saved, sent and gone on from like any other.
+
 ### Tensor decompositions
 
 - **`tensor`** decomposes arrays of several axes, with TensorLy's names: `parafac` (CP, with missing values, a ridge and a line search),

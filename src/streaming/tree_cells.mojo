@@ -30,7 +30,7 @@ from randstreams.stream import (
 from streaming.drift_cells import adwin_begin, adwin_fold, adwin_mean
 from streaming.split_cells import (
     Moments, bound_of, class_first, class_fold, class_likelihood, class_offer, merit_span, moments_at, moments_fold, moments_less, moments_put,
-    number_first, number_fold, number_offer, number_seen,
+    moments_variance, number_first, number_fold, number_offer, number_seen,
 )
 from streaming.words import (
     AC_DRIFT, AC_PRUNE, AC_START, AC_SWITCH, AC_WARN, AD_INNER, AD_WIDTH, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_C, FR_D, FR_DETECTORS,
@@ -1145,6 +1145,65 @@ def answered(row: Int, votes: Int, to: Int, labels: Int, w: WordP, own: WordP):
         for c in range(g.c):  # the classes
             sums[unsafe_offset=c] = dadd(sums[unsafe_offset=c], dmul(w[unsafe_offset=votes + m], own[unsafe_offset=c]))
     put_place(w, labels + row, _told_class(sums, g.c))
+
+
+@always_inline
+def _possible(w: WordP, g: Grove, leaf: Int, x: WordP) -> Bool:
+    """Whether the naive Bayes finds a class possible at a row; where it finds none the leaf answers its shares, which are constant."""
+    for c in range(g.c):  # the classes
+        var fine = dgt(w[unsafe_offset=leaf + g.stats_at + c], D64_ZERO)
+        for f in range(g.d):  # the features
+            if fine and whole(w, leaf + g.looked_at + f) != 0:
+                fine = dgt(class_likelihood(w.unsafe_offset(leaf + g.seen_at + f * g.obs), _categories(w, g, f), c, x[unsafe_offset=f]), D64_NEG_INF)
+        if fine:
+            return True
+    return False
+
+
+@always_inline
+def pulled(row: Int, votes: Int, bars: Int, to: Int, w: WordP, own: WordP):
+    """SC_PULL. The gradient in row `row` of X of a number whose gradient in the row's answers stands at `bars`, a word a class (or the one of a
+    regressor), to `to`. The leaf a row reaches is constant between the thresholds, and so are a majority's shares and a mean. A naive Bayes has
+    p_c = e^(l_c) / sum_k e^(l_k), so with s_c = d l_c / d x_f = -(x_f - mean_c) / variance_c the gradient is sum_c p_c s_c (g_c - sum_k p_k g_k);
+    a line's is its slope. The members' parts are weighted by their votes over the votes' sum. `own`: a word a class."""
+    var g = Grove(w)
+    var x = w.unsafe_offset(place(w, FR_X) + row * g.d)
+    var sums = w.unsafe_offset(to + row * g.d)
+    for f in range(g.d):  # the features
+        sums[unsafe_offset=f] = D64_ZERO
+    var total = D64_ZERO
+    for m in range(place(w, FR_T)):  # the members
+        var leaf = g.leaf_at(m, whole(w, g.node_at(m, descend(w, g, m, 0, x)) + ND_LEAF))
+        if g.c == 0:
+            var way = _head_whole(w, g, TH_PREDICTION)
+            if way == TP_BAYES or (way == TP_ADAPTIVE and not dlt(w[unsafe_offset=leaf + LF_FIRST], w[unsafe_offset=leaf + LF_SECOND])):
+                for f in range(g.d):  # the features
+                    sums[unsafe_offset=f] = dmul(w[unsafe_offset=bars + row], w[unsafe_offset=leaf + g.line_at + 1 + f])
+            return
+        var vote = w[unsafe_offset=votes + m]
+        if leaf_answer(w, g, m, descend(w, g, m, 0, x), x, own) < 0:
+            continue  # (a member that has learned nothing adds nothing)
+        total = dadd(total, vote)
+        if not _asks_bayes(w, g, leaf) or not _possible(w, g, leaf, x):
+            continue
+        var bar = w.unsafe_offset(bars + row * g.c)
+        var mean = D64_ZERO
+        for c in range(g.c):  # the classes
+            mean = dadd(mean, dmul(own[unsafe_offset=c], bar[unsafe_offset=c]))
+        for f in range(g.d):  # the features
+            if _categories(w, g, f) > 0 or whole(w, leaf + g.looked_at + f) == 0:
+                continue
+            var part = D64_ZERO
+            for c in range(g.c):  # the classes
+                var seen = moments_at(w.unsafe_offset(leaf + g.seen_at + f * g.obs + 5 * c))
+                var variance = moments_variance(seen)
+                if dgt(own[unsafe_offset=c], D64_ZERO) and dgt(variance, D64_ZERO):
+                    var slope = ddiv(dsub(seen[1], x[unsafe_offset=f]), variance)
+                    part = dadd(part, dmul(dmul(own[unsafe_offset=c], slope), dsub(bar[unsafe_offset=c], mean)))
+            sums[unsafe_offset=f] = dadd(sums[unsafe_offset=f], dmul(vote, part))
+    if dgt(total, D64_ZERO):
+        for f in range(g.d):  # the features
+            sums[unsafe_offset=f] = ddiv(sums[unsafe_offset=f], total)
 
 
 @always_inline

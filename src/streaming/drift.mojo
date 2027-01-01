@@ -10,7 +10,7 @@ from optimize.word_column import WordColumn
 from streaming.request import Given, StreamAnswers
 from streaming.words import (
     AD_USED, DD_LEN, DD_P_LEAST, DD_SUM_LEAST, DD_S_LEAST, DK_ADWIN, DK_DDM, DK_EDDM, DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_KIND, ED_LEN, KW_RING,
-    PH_DOWN_MOST, PH_LEN, PH_UP_LEAST, QT_LEN, QT_PLACE, QT_Q, QT_WANTED, SC_DETECT, SC_TELL, adwin_words,
+    PH_DOWN_MOST, PH_LEN, PH_UP_LEAST, QT_LEN, QT_PLACE, QT_Q, QT_WANTED, SC_DETECT, SC_TELL, SC_WINDOW_PULL, adwin_words,
 )
 
 #: the numbers a launch's longest unit works through: a GPU ends a launch that runs for seconds
@@ -139,6 +139,25 @@ def detector_made_on[C: WordColumn](asked: DetectorAsked, streams: Int, to: Dete
         _tell_on[C, DK_QUANTILE](c, streams, words, streams * words, to)
     else:
         _tell_on[C, DK_DDM](c, streams, words, streams * words, to)
+    c.finish()
+
+
+def window_pulled_on[C: WordColumn](state: Given, streams: Int, words: Int, x: Given, n: Int, bars: List[Given], to: Given) raises:
+    """The gradient in n rows of `streams` values, of a number whose gradients in the windows' means, totals and variances are `bars` (one without
+    an address: 0); `state` the records after the rows."""
+    var x_at = streams * words
+    var bars_at = x_at + n * streams
+    var made = bars_at + 3 * streams
+    var c = C(made + n * streams, 1)
+    c.load(0, state.address, streams * words, state.wide, state.there)
+    c.load(x_at, x.address, n * streams, x.wide, x.there)
+    for k in range(3):  # small-loop(the three answers)
+        if bars[k].address == 0:
+            c.put(bars_at + k * streams, List[UInt64](length=streams, fill=UInt64(0)))
+        else:
+            c.load(bars_at + k * streams, bars[k].address, streams, bars[k].wide, bars[k].there)
+    c.run[SC_WINDOW_PULL](n * streams, 0, 0, 16, QuadArgs(0, words, x_at, streams, n, bars_at, made))
+    c.give(made, n * streams, to.address, to.wide, to.there)
     c.finish()
 
 

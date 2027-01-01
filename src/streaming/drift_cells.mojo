@@ -169,6 +169,17 @@ def adwin_fold(r: WordP, x: D64) -> Bool:
     return cut
 
 
+@always_inline
+def adwin_pulled(r: WordP, x: D64, behind: Int, in_mean: D64, in_total: D64, in_variance: D64) -> D64:
+    """The gradient in a value with `behind` values after it, of a number whose gradients in the window's mean, total and variance (its sum of
+    squares) are given; `r` the window after them all. Which values are still in it is a decision: 0 for one that is not."""
+    var width = whole(r, AD_WIDTH)
+    if behind >= width:
+        return D64_ZERO
+    var off = dsub(x, adwin_mean(r))
+    return dadd(dadd(ddiv(in_mean, dfrom_int(width)), in_total), dmul(in_variance, dmul(D64_TWO, off)))
+
+
 # ---------------------------------------------------------------- the errors' detectors
 
 

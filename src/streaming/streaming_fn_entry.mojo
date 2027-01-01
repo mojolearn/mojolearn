@@ -8,6 +8,7 @@
   5 answer          the classes of rows, their probabilities, or a regressor's numbers (I_TELLS)
   6 nodes           what the trees look like
   7 bound           Hoeffding's bound
+  8 answer_vjp      the gradient of 5 in the rows     9 adwin_update_vjp   that of a window's mean, total and variance in its values
 
 THE REQUEST: streaming/request.mojo names every word. The work is float64 on every column. A record is a float64 array that the caller holds, so the
 library keeps nothing of a stream between two calls. Of a call that was lent an array on the device every answer stays there; what comes home is a
@@ -23,13 +24,13 @@ from core.d64_words import dsqrt64, dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from streaming.cells import StreamDevice, StreamHost
-from streaming.drift import DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical
-from streaming.learn import TreeShape, tree_answered_on, tree_learned_on, tree_made_on, tree_told_on
+from streaming.drift import DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical, window_pulled_on
+from streaming.learn import TreeShape, tree_answered_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
 from streaming.request import (
-    A_N, A_NOMINAL, A_STATE, A_W, A_X, A_Y, F_ALPHA, F_BRANCH, F_DECAY, F_DELTA, F_DRIFT, F_LAMBDA, F_RADIUS, F_RATE, F_SECOND, F_SHARE, F_SIZE, F_SWITCH,
+    A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE, A_N, A_NOMINAL, A_STATE, A_W, A_X, A_Y, F_ALPHA, F_BRANCH, F_DECAY, F_DELTA, F_DRIFT, F_LAMBDA, F_RADIUS, F_RATE, F_SECOND, F_SHARE, F_SIZE, F_SWITCH,
     F_TAU, F_WARN, Given, I_ALTERNATES, I_BINARY, I_BUCKETS, I_CATEGORIES, I_CLASSES, I_CLOCK, I_CRITERION, I_DEPTH, I_FEATURES, I_GRACE, I_KIND, I_LEAST,
     I_LEAST_SPLIT, I_LEAVES, I_MODE, I_MODELS, I_NB_LEAST, I_NOMINAL, I_POOR, I_PREDICTION, I_PREPRUNE, I_SAMPLING, I_SEED, I_SPLITS, I_STAT, I_STREAMS,
-    I_SUBSET, I_TELLS, I_VALUES, I_WEIGHTED, I_WINDOW, Rows, ST_ADDRESSES, ST_FLOATS, ST_INTS, StreamAnswers, st_beside, st_between, st_count, st_finite,
+    I_SUBSET, I_SUBSET_WAY, I_TELLS, I_UNWEIGHTED, I_VALUES, I_WINDOW, Rows, ST_ADDRESSES, ST_FLOATS, ST_INTS, StreamAnswers, st_beside, st_between, st_count, st_finite,
     st_given, st_numbers, st_required, st_rows, st_seed, st_shape,
 )
 from streaming.words import (
@@ -50,8 +51,10 @@ comptime ST_FN_LEARN = 4
 comptime ST_FN_ANSWER = 5
 comptime ST_FN_NODES = 6
 comptime ST_FN_BOUND = 7
-comptime ST_FN_OPERATION_COUNT = 8  # one past the highest code
-comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -"
+comptime ST_FN_ANSWER_VJP = 8
+comptime ST_FN_WINDOW_VJP = 9
+comptime ST_FN_OPERATION_COUNT = 10  # one past the highest code
+comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -"
 
 comptime _where_root = "mojolearn.streaming."
 comptime _MOST_DEPTH = 1000000000
@@ -187,13 +190,13 @@ def _model_name(kind: Int) -> String:
     return names[kind].copy()
 
 
-def _subset_of(asked: Int, d: Int, where: String) raises -> Int:
+def _subset_of(way: Int, asked: Int, d: Int, where: String) raises -> Int:
     """How many features a leaf of a forest looks at; 0: every one."""
-    if asked == 0:
+    if way == 0:
         return 0
-    if asked == -1:
+    if way == 1:
         return max(Int(dsqrt64(Float64(d)) + 0.5), 1)
-    if asked == -2:
+    if way == 2:
         return max(Int(identical_log64(Float64(d)) / 0.6931471805599453 + 0.5), 1)
     if asked < 1 or asked > d:
         raise Error("ValueError: " + where + ": max_features must be 'sqrt', 'log2', None or from 1 to the " + String(d) + " features, got "
@@ -278,8 +281,8 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
         head[TH_SEED_LOW] = Float64(seed)
     if kind == TK_FOREST:
         head[TH_LAMBDA] = st_between(f, F_LAMBDA, "lambda_value", 0.0, 16777216.0, True, where)
-        head[TH_SUBSET] = Float64(_subset_of(q[unsafe_offset=I_SUBSET], d, where))
-        head[TH_WEIGHTED] = Float64(q[unsafe_offset=I_WEIGHTED])
+        head[TH_SUBSET] = Float64(_subset_of(q[unsafe_offset=I_SUBSET_WAY], q[unsafe_offset=I_SUBSET], d, where))
+        head[TH_WEIGHTED] = 0.0 if q[unsafe_offset=I_UNWEIGHTED] != 0 else 1.0
         head[TH_WARN_DELTA] = st_between(f, F_WARN, "warning_delta", 0.0, 1.0, False, where)
         head[TH_DRIFT_DELTA] = st_between(f, F_DRIFT, "drift_delta", 0.0, 1.0, False, where)
     elif kind == TK_BAGGING:
@@ -292,7 +295,8 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
     if shape.words() > 2147483647:
         raise Error("ValueError: " + where + ": the model would hold more than 2147483647 numbers; lower max_leaves or max_size")
     var answers = StreamAnswers(False)
-    var to = answers.add("state", List[Int](length=1, fill=shape.words()), MEMBER_F64)
+    var to = answers.add("model", List[Int](length=1, fill=shape.words()), MEMBER_F64)
+    _ = answers.add("y_pred", List[Int](length=1, fill=0), MEMBER_F32 if c == 0 else MEMBER_I64)  # (no row was seen)
     tree_made_on[C](shape, nominal, to)
     answers.mint(result)
 
@@ -338,7 +342,7 @@ def _learn[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var state = st_given(a, q, A_STATE)
     var x = st_given(a, q, A_X)
     var answers = StreamAnswers(state.there or x.there or y.there or weights.there)
-    var to = answers.add("state", List[Int](length=1, fill=g.words()), MEMBER_F64)
+    var to = answers.add("model", List[Int](length=1, fill=g.words()), MEMBER_F64)
     var says = Given()
     if tells:
         says = answers.add("y_pred", rows.lead(), MEMBER_F32 if values else MEMBER_I64)
@@ -367,6 +371,64 @@ def _answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     else:
         var to = answers.add("y_pred", lead, MEMBER_I64)
         tree_answered_on[C](g, state, x, rows.n, to, Given(), where)
+    answers.mint(result)
+
+
+def _answer_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """The gradient in the rows, of the probabilities or of a regressor's numbers."""
+    var values = q[unsafe_offset=I_VALUES] != 0
+    var where = String(_where_root) + ("predict_values_vjp" if values else "predict_proba_many_vjp")
+    var g = _shape_of(a, q, where)
+    _kind_matches(g, values, where)
+    var rows = st_rows(a, q, g.d, where)
+    st_required(a, A_GRAD, "grad_y_pred" if values else "grad_y_proba", where)
+    var shape = rows.lead()
+    if not values:
+        shape.append(g.c)
+    if f5_shape_text(st_shape(q, A_GRAD)) != f5_shape_text(shape):
+        raise Error("ValueError: " + where + ": the gradient must have the answer's shape, " + f5_shape_text(shape) + ", got "
+                    + f5_shape_text(st_shape(q, A_GRAD)))
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var bar = st_given(a, q, A_GRAD)
+    var answers = StreamAnswers(state.there or x.there or bar.there)
+    var to = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
+    tree_pulled_on[C](g, state, x, rows.n, bar, to, where)
+    answers.mint(result)
+
+
+def _window_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """The gradient in the values an ADWIN was given last, of its window's mean, total and variance."""
+    var where = String(_where_root) + "adwin_update_vjp"
+    st_required(a, A_STATE, "state", where)
+    st_required(a, A_X, "x", where)
+    var held = st_shape(q, A_STATE)
+    if len(held) != 2 or held[0] < 1 or held[1] <= AD_BUCKETS or (held[1] - AD_BUCKETS) % (2 * AD_LEVELS) != 0:
+        raise Error("TypeError: " + where + ": state must be the record adwin_update answered, got shape " + f5_shape_text(held))
+    var streams = held[0]
+    var shape = st_shape(q, A_X)
+    var alone = len(shape) < 2
+    if len(shape) > 2 or (alone and streams != 1) or (not alone and shape[1] != streams) or f5_count(shape) < 1:
+        raise Error("ValueError: " + where + ": x must be what adwin_update was given, got shape " + f5_shape_text(shape))
+    var places: List[Int] = [A_GRAD, A_GRAD_TOTAL, A_GRAD_VARIANCE]
+    var bars = List[Given]()
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var there = state.there or x.there
+    var given = False
+    for k in range(3):  # small-loop(the three answers)
+        var at = a[unsafe_offset=places[k]]
+        if at != 0 and f5_count(st_shape(q, places[k])) != streams:
+            raise Error("ValueError: " + where + ": a gradient must hold one number a stream, " + String(streams) + ", got shape "
+                        + f5_shape_text(st_shape(q, places[k])))
+        given = given or at != 0
+        bars.append(st_given(a, q, places[k]) if at != 0 else Given())
+        there = there or bars[k].there
+    if not given:
+        raise Error("TypeError: " + where + ": give grad_estimation, grad_total or grad_variance")
+    var answers = StreamAnswers(there)
+    var to = answers.add("grad_x", shape, MEMBER_F32)
+    window_pulled_on[C](state, streams, held[1], x, f5_count(shape) // streams, bars, to)
     answers.mint(result)
 
 
@@ -429,6 +491,10 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         _nodes[C](a, q, result)
     elif operation == ST_FN_BOUND:
         _bound[C](a, q, f, result)
+    elif operation == ST_FN_ANSWER_VJP:
+        _answer_vjp[C](a, q, result)
+    elif operation == ST_FN_WINDOW_VJP:
+        _window_vjp[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn streaming entry: unknown operation " + String(operation))
 

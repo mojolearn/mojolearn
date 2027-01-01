@@ -24,7 +24,7 @@ from streaming.words import (
     FR_LEAF, FR_LEAVES, FR_LEAVES_AT, FR_LEN, FR_LIKELY, FR_LINE, FR_LINES, FR_LOOKED, FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P,
     FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TIMES, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_HEAD, MB_ROUTES,
     MT_WORDS, ND_WORDS, RD_EVENT, SC_ADD, SC_ANSWER, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT,
-    SC_NODE, SC_OBSERVE, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY, SC_TIMES, SC_VOTE, TH_C, TH_CATEGORIES, TH_D, TH_HEAD, TH_KIND, TH_LAMBDA,
+    SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY, SC_TIMES, SC_VOTE, TH_C, TH_CATEGORIES, TH_D, TH_HEAD, TH_KIND, TH_LAMBDA,
     TH_LEAVES, TH_NODES, TH_OBS, TH_PREDICTION, TH_ROUTES, TH_T, TK_ADAPTIVE, TK_BOOSTING, TK_FOREST, TP_ADAPTIVE, TP_MAJORITY, adwin_words,
 )
 
@@ -367,6 +367,29 @@ def tree_answered_on[C: WordColumn](g: TreeShape, state: Given, x: Given, n: Int
     c.run[SC_ANSWER](n, classes, 0, g.t * (64 + 40 * classes * g.d), QuadArgs(votes, to, told))
     c.give(told, n, labels.address, labels.wide, labels.there)
     c.give(to, n * classes, shares.address, shares.wide, shares.there)
+    c.finish()
+
+
+def tree_pulled_on[C: WordColumn](g: TreeShape, state: Given, x: Given, n: Int, bar: Given, to: Given, where: String) raises:
+    """The gradient in n rows of a number whose gradient in the probabilities (n x classes), or in a regressor's answers (n), is `bar`."""
+    var classes = max(g.c, 1)
+    var frame = Frame(g)
+    frame.room(FR_X, n * g.d)
+    frame.set(FR_N, n)
+    var votes = frame.more(g.t)
+    var bars = frame.more(n * classes)
+    var made = frame.more(n * g.d)
+    var checks = frame.more((n + CHECK_RUN - 1) // CHECK_RUN + 1)
+    var c = C(frame.total, 1)
+    c.put(0, frame.words.copy())
+    c.load(frame.at(FR_STATE), state.address, g.words(), state.wide, state.there)
+    c.load(frame.at(FR_X), x.address, n * g.d, x.wide, x.there)
+    c.load(bars, bar.address, n * classes, bar.wide, bar.there)
+    if g.categories() > 0:
+        _checked_on[C](c, n, checks, False, g, where)
+    c.run[SC_VOTE](g.t, 0, 0, 64, QuadArgs(votes))
+    c.run[SC_PULL](n, classes, 0, g.t * (64 + 48 * classes * g.d), QuadArgs(votes, bars, made))
+    c.give(made, n * g.d, to.address, to.wide, to.there)
     c.finish()
 
 

@@ -2432,7 +2432,7 @@ The reviewer's table ("estimated opportunities, subject to a detailed duplicatio
 6. Reinforcement learning (Q-learning, PPO, SAC, TD3, DQN, policy iteration): "combines your control, simulation, neural network and autodiff capabilities". Lane w1365.
 7. Recommendation systems (ALS, BPR, factorization machines, implicit feedback). Lane w1366.
 8. Advanced Bayesian inference (slice sampling, elliptical slice sampling, MALA, SGLD). Lane w1367.
-9. Streaming machine learning (adaptive forests, drift detection, online estimators). Lane w1368.
+9. Streaming machine learning (adaptive forests, drift detection, online estimators). Lane w1368: `mojolearn.streaming` written (src/streaming, unit streaming), not compiled, not run. Open: the gradients of `quantile_update`, `learn_many` and the two `test_then_learn` (src/core/schema/gradient_reasons.tsv says what each is).
 The reviewer's note: the library ALREADY has Hamiltonian Monte Carlo and NUTS, Bayesian optimization, optimal transport, neural controlled differential equations, differentiable convex optimization, polynomial chaos, SINDy and DMD, manifold optimization, model predictive control, wavelets and change-point detection, variational inference, sensitivity analysis: so every lane STARTS with a duplication audit and builds on what exists.
 Each lane is followed by its audit-and-fix lane. At most ten subagents at a time.
 

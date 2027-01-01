@@ -307,6 +307,8 @@ comptime SC_TALLY = 20
 comptime SC_VOTE = 21
 comptime SC_TELL = 22
 comptime SC_CLEAR = 23
+comptime SC_PULL = 24
+comptime SC_WINDOW_PULL = 25
 
 
 # ---------------------------------------------------------------- whole numbers of a record

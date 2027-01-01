@@ -216,6 +216,10 @@ FAMILIES = [
      "CP, Tucker, tensor train and tensor ring decompositions, nonnegative and randomized ones, a low rank part and a sparse one, and "
      "the products of tensors with matrices that they are made of.",
      ("tensor",), (), set()),
+    ("streaming", "Learning from a stream",
+     "Detectors of a change in a stream, a running quantile, Hoeffding trees that see each row once, adaptive random forests, online "
+     "bagging and boosting, and the progressive validation of any estimator with a partial_fit.",
+     ("streaming",), (), set()),
     ("manifoldopt", "Optimization over manifolds",
      "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
      "minimization of a cost of your own over their points, with gradients through the minimum.",

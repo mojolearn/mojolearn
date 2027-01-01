@@ -484,3 +484,27 @@ ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport obj
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
 tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them
+# ---- lane w1368: learning from a stream (hoeffding_bound, predict_proba_many, predict_values and adwin_update have rules)
+streaming.adwin	undefined	it takes settings
+streaming.ddm	undefined	it takes settings
+streaming.eddm	undefined	it takes settings
+streaming.page_hinkley	undefined	it takes settings
+streaming.kswin	undefined	it takes settings
+streaming.quantile	undefined	it takes settings
+streaming.hoeffding_tree_classifier	undefined	it takes settings
+streaming.hoeffding_tree_regressor	undefined	it takes settings
+streaming.hoeffding_adaptive_tree_classifier	undefined	it takes settings
+streaming.arf_classifier	undefined	it takes settings
+streaming.oza_bagging_classifier	undefined	it takes settings
+streaming.oza_boosting_classifier	undefined	it takes settings
+streaming.ddm_update	decision	whether a stream of 0 and 1 changed, and where
+streaming.eddm_update	decision	whether a stream of 0 and 1 changed, and where
+streaming.page_hinkley_update	decision	whether the mean of a stream changed, and where
+streaming.kswin_update	decision	whether the law of a stream changed, and where
+streaming.predict_many	decision	the class of the largest probability
+streaming.tree_nodes	decision	which feature a node splits by and where; its counts are of rows
+streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
+streaming.quantile_update	owed	that of the marker's parabola through its neighbours, back through every value: a reverse sweep over the stream with the cells and the moves held
+streaming.learn_many	owed	that of the leaves' means and sums of squares in the rows, and of the thresholds between the least and the largest, with the splits held
+streaming.test_then_learn	decision	the class a model answers; the model after it is learn_many's
+streaming.test_then_learn_values	owed	that of each leaf's mean and line before the row, in the rows before it, with the splits held
