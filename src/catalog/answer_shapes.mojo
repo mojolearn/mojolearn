@@ -52,8 +52,8 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   fft, rfft, irfft  the transformed axes as long as n (s) says; of complex numbers, a last axis of 2; rfft keeps n // 2 + 1
   full, arange  the numbers of the call alone: shape; start, stop and step
   attention   the query's, its last axis as wide as value; the heads of the query are a multiple of the keys' (enable_gqa) or as many, and
-              attn_mask stretches to the scores, batch by (heads by) queries by keys. Under num_heads the heads are cut from the query's
-              last axis, which the answer keeps
+              attn_mask stretches to the scores, batch by (heads by) queries by keys. Under num_heads the heads are cut from the query's last
+              axis, which the answer keeps, and attn_mask is queries by keys, or batch * num_heads of those
   projected   steps by sequences by the columns of weight_hh: the hidden size, or under weight_hr the projection's, which is smaller
 
 The last two read the tensors by their arguments' names (`shape_by_names`), for which of them are given decides what the others must be.
@@ -815,9 +815,9 @@ def _at_name(names: List[String], name: String) -> Int:
 
 
 def _attended(names: List[String], given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
-    """attention (autograd/nn_qkv.mojo `qkv_attention`, `_mask_strides`; autograd/nn_attention.mojo `nn_mha_core` under num_heads). What the
-    symbols of the entry's shapes hold is not held again: one batch, one width of query and key, one length and count of heads of key and
-    value."""
+    """attention (autograd/nn_qkv.mojo `qkv_attention`, `_mask_strides`; autograd/session_ops_rest.mojo `sor_multihead_attention`
+    under num_heads). What the symbols of the entry's shapes hold is not held again: one batch, one width of query and key, one length and
+    count of heads of key and value."""
     var q = _at_name(names, String("query"))
     var k = _at_name(names, String("key"))
     var v = _at_name(names, String("value"))
@@ -838,7 +838,13 @@ def _attended(names: List[String], given: List[List[Int]], call: CallNumbers, mu
         var heads = call.whole("num_heads", 0, 1)
         if heads < 1 or dims[rank - 1] % heads != 0:
             raise Error("the query's last axis, " + String(dims[rank - 1]) + " long, must be a multiple of num_heads, " + String(heads))
-        scores.insert(1, heads)
+        # (a mask of every head: queries by keys, or one of those for each sequence and head, as session_ops_rest.mojo holds it)
+        var masked = _at_name(names, String("attn_mask"))
+        var one: List[Int] = [scores[rank - 2], scores[rank - 1]]
+        var each: List[Int] = [dims[0] * heads, one[0], one[1]]
+        if masked >= 0 and not _same_shape(given[masked], one) and not _same_shape(given[masked], each):
+            raise Error("attn_mask must be " + shape_text(one) + " or " + shape_text(each) + ", and is " + shape_text(given[masked]))
+        return dims^
     else:
         dims[rank - 1] = given[v][rank - 1]
         if rank == 4:

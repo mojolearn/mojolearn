@@ -3317,10 +3317,6 @@ utils.sparsefuncs.min_max_axis	->maxs	rule	reduce	x_prep/utils_fn_entry.mojo	var
 utils.sparsefuncs.count_nonzero	->nnz	rule	reduce	x_prep/utils_fn_entry.mojo	var to = fn_lent[DType.int64](fields.alloc(0, shape), g.lines)
 utils.sparsefuncs.inplace_*	->X	shape_of	X	x_prep/utils_fn_entry.mojo	fields.alloc_ints(3, [2], [rows, cols])
 utils.sparsefuncs.csc_median_axis_0	->result	shape	[columns]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [x.d], to)
-utils.gen_*	->slices	shape	[slices,2]	x_prep/utils_fn_entry.mojo	fields.alloc_ints(0, [len(pairs) // 2, 2], pairs)
-utils.compute_class_weight	->weight	shape	[labels]	x_prep/utils_fn_entry.mojo	var to = fn_lent[DType.float64](fields.alloc(0, [q[unsafe_offset=_Q_N2]]), q[unsafe_offset=_Q_N2])
-utils.compute_sample_weight	->sample_weight	shape	[samples]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [n], weight)
-utils.safe_sqr	->X	shape_of	X	x_prep/utils_fn_entry.mojo	return _answered(p, _named([name], [FN_F32]), dims, at)
 # ---- sparse.csgraph (src/x_neighbors/graph_fn_entry.mojo): a graph of n nodes is n by n
 sparse.csgraph.floyd_warshall	->dist_matrix	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
 sparse.csgraph.floyd_warshall	->predecessors	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
@@ -4557,8 +4553,8 @@ preprocessing.normalize	->norms	undecided	one number a row of X, or a column und
 preprocessing.label_binarize	->Y	undecided	(n, classes), one column for two classes or one	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, width], out)
 preprocessing.add_dummy_feature	->X	shape	[n,d + 1]	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, d + 1], out)
 utils.gen_*	->slices	shape	[slices,2]	x_prep/utils_fn_entry.mojo	fields.alloc_ints(0, [len(pairs) // 2, 2], pairs)
-utils.compute_class_weight	->weight	shape	[u]	x_prep/utils_fn_entry.mojo	var fields = _named([String("weight")], [FN_F64])
-utils.compute_sample_weight	->sample_weight	shape	[m]	x_prep/utils_fn_entry.mojo	var fields = _named([String("sample_weight")], [FN_F32])
+utils.compute_class_weight	->weight	shape	[u]	x_prep/utils_fn_entry.mojo	var to = fn_lent[DType.float64](fields.alloc(0, [q[unsafe_offset=_Q_N2]]), q[unsafe_offset=_Q_N2])
+utils.compute_sample_weight	->sample_weight	shape	[m]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [n], weight)
 utils.safe_sqr	X	shape	[*numbers]	x_prep/utils_fn_entry.mojo	def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
 utils.safe_sqr	->X	shape_of	X	x_prep/utils_fn_entry.mojo	def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
 metrics.dist_to_rdist	dist	shape	[*numbers]	x_prep/utils_fn_entry.mojo	name = String("rdist") if operation == UTILS_FN_DIST_TO_RDIST else String("dist")
