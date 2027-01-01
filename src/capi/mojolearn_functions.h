@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5405
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 386686676027939199LL
+#define MOJOLEARN_FUNCTION_COUNT 5537
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 971027692806571084LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1935,10 +1935,9 @@
  *   array  instruments          data       F32 [...] (optional)
  *   array  weights              data       F32 [...] (optional)
  *   array  clusters             data       F32 [...] (optional)
- *   value  fuller               number                 construct default 0.0
- *   value  kappa                number                 construct default 1.0
  *   value  cov_type             enum                   construct default "robust"
  *   value  debiased             truthy                 construct default false
+ *   value  extra_df             refuse_unless_default  construct default 0
  *   value  group_debias         truthy                 construct default false
  *   value  device               device                 construct default null
  *   output params               data   F32 [...]
@@ -1973,6 +1972,7 @@
  *   value  kappa                number                 construct default null
  *   value  cov_type             enum                   construct default "robust"
  *   value  debiased             truthy                 construct default false
+ *   value  extra_df             refuse_unless_default  construct default 0
  *   value  group_debias         truthy                 construct default false
  *   value  device               device                 construct default null
  *   output params               data   F32 [...]
@@ -2006,8 +2006,10 @@
  *   value  weight_type          enum                   construct default "robust"
  *   value  iter_limit           number                 construct default 2
  *   value  tol                  number                 construct default 0.0001
+ *   value  initial_weight       refuse_unless_default  construct default null
  *   value  cov_type             enum                   construct default "robust"
  *   value  debiased             truthy                 construct default false
+ *   value  extra_df             refuse_unless_default  construct default 0
  *   value  group_debias         truthy                 construct default false
  *   value  device               device                 construct default null
  *   output params               data   F32 [...]
@@ -2062,10 +2064,18 @@
  *   array  clusters             data       F32 [...] (optional)
  *   value  entity_effects       truthy                 construct default false
  *   value  time_effects         truthy                 construct default false
+ *   value  other_effects        refuse_unless_default  construct default null
+ *   value  singletons           refuse_unless_default  construct default true
+ *   value  drop_absorbed        refuse_unless_default  construct default false
+ *   value  check_rank           ignored                construct default true
+ *   value  use_lsdv             ignored                construct default false
+ *   value  use_lsmr             ignored                construct default false
+ *   value  low_memory           ignored                construct default null
  *   value  cov_type             enum                   construct default "unadjusted"
  *   value  debiased             truthy                 construct default true
  *   value  auto_df              truthy                 construct default true
  *   value  count_effects        truthy                 construct default true
+ *   value  extra_df             refuse_unless_default  construct default 0
  *   value  cluster_entity       truthy                 construct default false
  *   value  cluster_time         truthy                 construct default false
  *   value  group_debias         truthy                 construct default false
@@ -2160,7 +2170,7 @@
  */
 
 #define MOJOLEARN_FN_CAUSAL_SYNTHETIC_CONTROL "causal.synthetic_control"
-/* causal.synthetic_control: Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and ridge = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
+/* causal.synthetic_control: Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and lambda_ = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
  *   devices cpu, gpu, modes identical, fast
  *   array  Y1                   data       F32 [...]
  *   array  Y0                   data       F32 [...]
@@ -2168,7 +2178,7 @@
  *   array  X0                   data       F32 [...] (optional)
  *   value  n_pre                number                 construct default null
  *   value  V                    union                  construct default "equal"
- *   value  ridge                number                 construct default 0.0
+ *   value  lambda_              number                 construct default 0.0
  *   value  placebo              truthy                 construct default true
  *   value  mspe_threshold       number                 construct default null
  *   value  placebo_time         number                 construct default null
@@ -2232,16 +2242,26 @@
  *   array  W                    data       F32 [...] (optional)
  *   array  sample_weight        data       F32 [...] (optional)
  *   array  groups               data       F32 [...] (optional)
- *   value  model_y              estimator              construct default null
- *   value  model_t              estimator              construct default null
+ *   value  freq_weight          refuse_unless_default  construct default null
+ *   value  sample_var           refuse_unless_default  construct default null
+ *   value  cache_values         refuse_unless_default  construct default false
+ *   value  inference            refuse_unless_default  construct default "auto"
+ *   value  model_y              union                  construct default null
+ *   value  model_t              union                  construct default null
  *   value  featurizer           refuse_unless_default  construct default null
+ *   value  treatment_featurizer refuse_unless_default  construct default null
  *   value  fit_cate_intercept   truthy                 construct default true
  *   value  discrete_outcome     refuse_unless_default  construct default false
  *   value  discrete_treatment   truthy                 construct default false
+ *   value  categories           refuse_unless_default  construct default "auto"
  *   value  cv                   number                 construct default 2
  *   value  mc_iters             number                 construct default null
  *   value  mc_agg               refuse_unless_default  construct default "mean"
  *   value  random_state         union                  construct default null
+ *   value  allow_missing        refuse_unless_default  construct default false
+ *   value  enable_federation    refuse_unless_default  construct default false
+ *   value  use_ray              ignored                construct default false
+ *   value  ray_remote_func_options ignored                construct default null
  *   value  cov_type             enum                   construct default "HC1"
  *   value  device               device                 construct default null
  *   output params               data   F32 [...]
@@ -2255,25 +2275,39 @@
  */
 
 #define MOJOLEARN_FN_CAUSAL_SPARSE_LINEAR_DML_FIT "causal.sparse_linear_dml_fit"
-/* causal.sparse_linear_dml_fit: Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. Example: with one column and no penalty to speak of (alpha = 1e-6) the coefficients are linear_dml_fit's.
+/* causal.sparse_linear_dml_fit: Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. Example: with one column and no penalty to speak of (alpha = 1e-6) the coefficients are linear_dml_fit's.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  Y                    data       F32 [...]
  *   array  T                    data       F32 [...]
  *   array  X                    data       F32 [...] (optional)
  *   array  W                    data       F32 [...] (optional)
  *   array  groups               data       F32 [...] (optional)
- *   value  model_y              estimator              construct default null
- *   value  model_t              estimator              construct default null
- *   value  alpha                number                 construct default null
- *   value  alpha_cov            number                 construct default null
+ *   value  freq_weight          refuse_unless_default  construct default null
+ *   value  sample_var           refuse_unless_default  construct default null
+ *   value  cache_values         refuse_unless_default  construct default false
+ *   value  inference            refuse_unless_default  construct default "auto"
+ *   value  model_y              union                  construct default null
+ *   value  model_t              union                  construct default null
+ *   value  alpha                union                  construct default "auto"
+ *   value  n_alphas             number                 construct default 100
+ *   value  alpha_cov            union                  construct default "auto"
+ *   value  n_alphas_cov         number                 construct default 10
+ *   value  max_iter             number                 construct default 1000
+ *   value  tol                  number                 construct default 0.0001
+ *   value  n_jobs               ignored                construct default null
  *   value  featurizer           refuse_unless_default  construct default null
+ *   value  treatment_featurizer refuse_unless_default  construct default null
  *   value  fit_cate_intercept   truthy                 construct default true
  *   value  discrete_outcome     refuse_unless_default  construct default false
  *   value  discrete_treatment   truthy                 construct default false
+ *   value  categories           refuse_unless_default  construct default "auto"
  *   value  cv                   number                 construct default 2
  *   value  mc_iters             number                 construct default null
  *   value  mc_agg               refuse_unless_default  construct default "mean"
  *   value  random_state         union                  construct default null
+ *   value  allow_missing        refuse_unless_default  construct default false
+ *   value  use_ray              ignored                construct default false
+ *   value  ray_remote_func_options ignored                construct default null
  *   value  device               device                 construct default null
  *   output params               data   F32 [...]
  *   output cov                  data   F32 [...]
@@ -2376,23 +2410,38 @@
  *   array  W                    data       F32 [...] (optional)
  *   array  sample_weight        data       F32 [...] (optional)
  *   array  groups               data       F32 [...] (optional)
- *   value  model_y              estimator              construct default null
- *   value  model_t              estimator              construct default null
+ *   value  model_y              union                  construct default null
+ *   value  model_t              union                  construct default null
+ *   value  featurizer           refuse_unless_default  construct default null
+ *   value  treatment_featurizer refuse_unless_default  construct default null
  *   value  discrete_outcome     refuse_unless_default  construct default false
  *   value  discrete_treatment   truthy                 construct default false
+ *   value  categories           refuse_unless_default  construct default "auto"
  *   value  cv                   number                 construct default 2
  *   value  mc_iters             number                 construct default null
  *   value  mc_agg               refuse_unless_default  construct default "mean"
+ *   value  drate                refuse_unless_default  construct default false
  *   value  n_estimators         number                 construct default 100
+ *   value  criterion            refuse_unless_default  construct default "mse"
  *   value  max_depth            number                 construct default null
  *   value  min_samples_split    number                 construct default 10
  *   value  min_samples_leaf     number                 construct default 5
- *   value  max_features         number                 construct default null
+ *   value  min_weight_fraction_leaf refuse_unless_default  construct default 0.0
+ *   value  min_var_fraction_leaf refuse_unless_default  construct default null
+ *   value  min_var_leaf_on_val  refuse_unless_default  construct default false
+ *   value  max_features         union                  construct default "auto"
+ *   value  min_impurity_decrease refuse_unless_default  construct default 0.0
  *   value  max_samples          number                 construct default 0.45
+ *   value  min_balancedness_tol refuse_unless_default  construct default 0.5
  *   value  honest               truthy                 construct default true
  *   value  inference            truthy                 construct default true
  *   value  subforest_size       number                 construct default 4
+ *   value  n_jobs               ignored                construct default null
  *   value  random_state         union                  construct default null
+ *   value  verbose              refuse_unless_default  construct default 0
+ *   value  allow_missing        refuse_unless_default  construct default false
+ *   value  use_ray              ignored                construct default false
+ *   value  ray_remote_func_options ignored                construct default null
  *   value  device               device                 construct default null
  *   output offsets              data   I32 [...]
  *   output feature              data   I32 [...]
@@ -17192,7 +17241,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
-/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side; allvecs is answered in host memory, so a start that lies on the device is read home once); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side; allvecs is answered in host memory, so a start that lies on the device is read home once); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp is a UserObjective over a saved program of x, p and then args that answers the product of the Hessian at x with p: Newton-CG, trust-ncg, trust-krylov and trust-constr read it, beside an objective of either kind; callback is taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  hess_inv0            start      F32 [h,h] (optional)
@@ -19299,7 +19348,7 @@
  */
 
 #define MOJOLEARN_FN_OT_GROMOV_ENTROPIC_GROMOV_WASSERSTEIN "ot.gromov.entropic_gromov_wasserstein"
-/* ot.gromov.entropic_gromov_wasserstein: The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'; of 'PPA' use entropic_gromov_wasserstein2). Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].
+/* ot.gromov.entropic_gromov_wasserstein: The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'; of 'PPA' use entropic_gromov_wasserstein2): first derivatives, since the plan's own gradient, ot.plan_vjp, has none; for a second one take differences of the gradient. Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].
  *   devices cpu, gpu, modes identical, fast
  *   array  C1                   data       F32/F64 [...]
  *   array  C2                   data       F32/F64 [...]
@@ -19322,7 +19371,7 @@
  */
 
 #define MOJOLEARN_FN_OT_GROMOV_ENTROPIC_GROMOV_WASSERSTEIN2 "ot.gromov.entropic_gromov_wasserstein2"
-/* ot.gromov.entropic_gromov_wasserstein2: The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q.
+/* ot.gromov.entropic_gromov_wasserstein2: The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q: first derivatives; for a second one take differences of the gradient.
  *   devices cpu, gpu, modes identical, fast
  *   array  C1                   data       F32/F64 [...]
  *   array  C2                   data       F32/F64 [...]
@@ -20550,6 +20599,735 @@
  *   output value                data   U8 [m]
  */
 
+#define MOJOLEARN_FN_RECSYS_RECOMMENDER_NEW "recsys.recommender_new"
+/* recsys.recommender_new: What a recommender holds before its fit, made on the host: every array empty. The functions that take factors refuse these and say to fit first. Example: recommender_new() has user_factors of shape (0, 0).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  device               device                 construct default null
+ *   output user_factors         data   F32 [...]
+ *   output item_factors         data   F32 [...]
+ *   output implicit_factors     data   F32 [...]
+ *   output user_implicit        data   F32 [...]
+ *   output V_                   data   F32 [...]
+ *   output similarities         data   F32 [...]
+ *   output user_biases          data   F32 [...]
+ *   output item_biases          data   F32 [...]
+ *   output global_mean          data   F32 [...]
+ *   output w0_                  data   F32 [...]
+ *   output w_                   data   F32 [...]
+ *   output losses               data   F32 [...]
+ *   output neighbors            data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ALS_FIT "recsys.als_fit"
+/* recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  user_factors         data       F32 [...] (optional)
+ *   array  item_factors         data       F32 [...] (optional)
+ *   value  factors              number                 construct default 100
+ *   value  regularization       number                 construct default 0.01
+ *   value  alpha                number                 construct default 1.0
+ *   value  dtype                refuse_unless_default  construct default "float32"
+ *   value  use_native           refuse_unless_default  construct default true
+ *   value  use_cg               truthy                 construct default true
+ *   value  use_gpu              refuse_unless_default  construct default null
+ *   value  iterations           number                 construct default 15
+ *   value  calculate_training_loss truthy                 construct default false
+ *   value  num_threads          ignored                construct default 0
+ *   value  random_state         union                  construct default null
+ *   value  show_progress        ignored                construct default true
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  cg_steps             number                 construct default 3
+ *   value  feedback             enum                   construct default "implicit"
+ *   value  device               device                 construct default null
+ *   output user_factors         data   F32 [...]
+ *   output item_factors         data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ALS_RECALCULATE_USER "recsys.als_recalculate_user"
+/* recsys.als_recalculate_user: Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   value  regularization       number                 construct default 0.01
+ *   value  alpha                number                 construct default 1.0
+ *   value  feedback             enum                   construct default "implicit"
+ *   value  device               device                 construct default null
+ *   output factors              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ALS_RECALCULATE_ITEM "recsys.als_recalculate_item"
+/* recsys.als_recalculate_item: Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  item_users           data       F32 [...]
+ *   array  user_factors         data       F32 [...]
+ *   value  regularization       number                 construct default 0.01
+ *   value  alpha                number                 construct default 1.0
+ *   value  feedback             enum                   construct default "implicit"
+ *   value  device               device                 construct default null
+ *   output factors              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ALS_RECALCULATE_VJP "recsys.als_recalculate_vjp"
+/* recsys.als_recalculate_vjp: The gradient of a number in what als_recalculate_user or als_recalculate_item reads, given its gradient in the factors they answer, float32: for the systems A x = b of the rows and the solutions l of A l = grad, that of l (b - A x). Returns grad_other_factors and, unless with_grad_interactions is False, grad_interactions, 0 where the matrix has a 0. Example: of one user [[2]] and one item [[1]] with regularization=1 the factor is 3 / (1 + 2 + 1) = 0.75; for grad_factors = [[1]], grad_other_factors is [[-0.375]] and grad_interactions [[0.0625]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  interactions         data       F32 [...]
+ *   array  other_factors        data       F32 [...]
+ *   array  grad_factors         data       F32 [...]
+ *   value  regularization       number                 construct default 0.01
+ *   value  alpha                number                 construct default 1.0
+ *   value  feedback             enum                   construct default "implicit"
+ *   value  with_grad_interactions truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output grad_other_factors   data   F32 [...]
+ *   output grad_interactions    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ALS_EXPLAIN "recsys.als_explain"
+/* recsys.als_explain: Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   value  itemid               number                 construct default null
+ *   value  N                    number                 construct default 10
+ *   value  regularization       number                 construct default 0.01
+ *   value  alpha                number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output total_score          data   F32 [...]
+ *   output ids                  data   I32 [...]
+ *   output contributions        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_BPR_FIT "recsys.bpr_fit"
+/* recsys.bpr_fit: Bayesian personalized ranking (Rendle et al. 2009), what implicit's BayesianPersonalizedRanking(...).fit(user_items) computes: factors by which a user scores the items he has above those he does not have. In a pass each stored pair of a user and an item is set against a drawn item that the user does not have, and a step is taken up the logarithm of the logistic function of the difference of the two scores. The steps run in parallel with one answer on every device: in a launch over the users every user's row is moved by its own pairs, one after another, while the items stand still; then every item's row, by the pairs it is liked in and by a share of the pairs it is drawn in, while the users stand still and every other item is as it was before the launch. No two steps write one number. Returns user_factors (users, factors + 1), whose last column is 1, and item_factors (items, factors + 1), whose last column is the items' bias. A fit begins with user_factors and item_factors where they are given, as an earlier fit answered them. Differences from implicit: those steps, where its threads write over each other; the seed None is the fixed seed 0; results are float32. Example: after bpr_fit([[1, 0], [0, 1]], factors=2, learning_rate=0.1) user 0 scores item 0 above item 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  user_factors         data       F32 [...] (optional)
+ *   array  item_factors         data       F32 [...] (optional)
+ *   value  factors              number                 construct default 100
+ *   value  learning_rate        number                 construct default 0.01
+ *   value  regularization       number                 construct default 0.01
+ *   value  dtype                refuse_unless_default  construct default "float32"
+ *   value  use_gpu              refuse_unless_default  construct default null
+ *   value  iterations           number                 construct default 100
+ *   value  verify_negative_samples truthy                 construct default true
+ *   value  num_threads          ignored                construct default 0
+ *   value  random_state         union                  construct default null
+ *   value  show_progress        ignored                construct default true
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output user_factors         data   F32 [...]
+ *   output item_factors         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_BPR_LOSS "recsys.bpr_loss"
+/* recsys.bpr_loss: The loss of Bayesian personalized ranking over triples of a user, an item the user has and one the user does not have: the sum of ln(1 + exp(-z)) + regularization / 2 times the squared sizes of the three rows, z the score of the liked item less the other one's. In a recording mojolearn.ops Session it carries gradients in both tables, so a model of your own can be trained by it, and it can stand in an objective of mojolearn.optimize. Raises ValueError for an index outside its table. Example: for the user (1, 0) and the items (1, 1) and (0, 1), bpr_loss([[1, 0]], [[1, 1], [0, 1]], [0], [0], [1]) is ln(1 + 1/e) = 0.3132617.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_factors         data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  users                data       I32 [...]
+ *   array  positives            data       I32 [...]
+ *   array  negatives            data       I32 [...]
+ *   value  regularization       number                 construct default 0.0
+ *   value  device               device                 construct default null
+ *   output loss                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_BPR_LOSS_VJP "recsys.bpr_loss_vjp"
+/* recsys.bpr_loss_vjp: The gradient of a number in the two tables of bpr_loss, given its gradient in the loss, float32. Returns grad_user_factors and grad_item_factors, dense; a row no triple names is 0. Example: for the user (1, 0) and the items (1, 1) and (0, 1) the user's gradient is (-0.2689414, 0), 1 / (1 + e) times the difference of the items, and the items' are (-0.2689414, 0) and (0.2689414, 0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_factors         data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  users                data       I32 [...]
+ *   array  positives            data       I32 [...]
+ *   array  negatives            data       I32 [...]
+ *   array  grad_loss            data       F32 [...]
+ *   value  regularization       number                 construct default 0.0
+ *   value  device               device                 construct default null
+ *   output grad_user_factors    data   F32 [...]
+ *   output grad_item_factors    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_LOGISTIC_MF_FIT "recsys.logistic_mf_fit"
+/* recsys.logistic_mf_fit: Logistic matrix factorization (Johnson 2014), what implicit's LogisticMatrixFactorization(...).fit(user_items) computes: the probability that a user likes an item is the logistic function of the product of their rows. In a pass every user's row takes one step of Adagrad along its gradient over the items it has, each weighted by its stored number, and over neg_prop drawn ones for each of them that it does not have; then every item's row likewise. All rows of a side move at once, each from its own gradient, so the answer is one on every device. Returns user_factors and item_factors, (.., factors + 2): the users' last two columns are 1 and the user's bias, the items' the item's bias and 1. A fit begins with them where they are given. Differences from implicit: the seed None is the fixed seed 0; results are float32. Example: after logistic_mf_fit([[1, 0], [0, 1]], factors=2, regularization=0.1) user 0 scores item 0 above item 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  user_factors         data       F32 [...] (optional)
+ *   array  item_factors         data       F32 [...] (optional)
+ *   value  factors              number                 construct default 30
+ *   value  learning_rate        number                 construct default 1.0
+ *   value  regularization       number                 construct default 0.6
+ *   value  dtype                refuse_unless_default  construct default "float32"
+ *   value  iterations           number                 construct default 30
+ *   value  neg_prop             number                 construct default 30
+ *   value  use_gpu              refuse_unless_default  construct default null
+ *   value  num_threads          ignored                construct default 0
+ *   value  random_state         union                  construct default null
+ *   value  show_progress        ignored                construct default true
+ *   value  callback             refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output user_factors         data   F32 [...]
+ *   output item_factors         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SVD_FIT "recsys.svd_fit"
+/* recsys.svd_fit: Ratings as a mean, biases and factors, what Surprise's SVD(...).fit computes (the model of the Netflix prize): a rating is near global_mean + user bias + item bias + the product of the factors, by gradient steps on the squared error of the stored ratings with a penalty. In an epoch every user's bias and factors take a step for each of the user's ratings, one after another, while the items stand still; then every item's likewise. So every number takes as many steps as in Surprise, and the answer is one on every device. Returns global_mean, user_factors, item_factors, user_biases and item_biases, float32. In a recording mojolearn.ops Session each carries gradients in dense ratings, through every step, the first numbers held. Differences from Surprise: ratings are a matrix, whose stored numbers are the ratings; that order of the steps; random_state None is the fixed seed 0. Raises ValueError where nothing is stored. Example: svd_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ratings              data       F32 [...]
+ *   value  n_factors            number                 construct default 100
+ *   value  n_epochs             number                 construct default 20
+ *   value  biased               truthy                 construct default true
+ *   value  init_mean            number                 construct default 0
+ *   value  init_std_dev         number                 construct default 0.1
+ *   value  lr_all               number                 construct default 0.005
+ *   value  reg_all              number                 construct default 0.02
+ *   value  lr_bu                union                  construct default null
+ *   value  lr_bi                union                  construct default null
+ *   value  lr_pu                union                  construct default null
+ *   value  lr_qi                union                  construct default null
+ *   value  reg_bu               union                  construct default null
+ *   value  reg_bi               union                  construct default null
+ *   value  reg_pu               union                  construct default null
+ *   value  reg_qi               union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default false
+ *   value  device               device                 construct default null
+ *   output global_mean          data   F32 [...]
+ *   output user_factors         data   F32 [...]
+ *   output item_factors         data   F32 [...]
+ *   output user_biases          data   F32 [...]
+ *   output item_biases          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SVDPP_FIT "recsys.svdpp_fit"
+/* recsys.svdpp_fit: svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. Example: svdpp_fit([[3, 5]], n_factors=1, n_epochs=0) has global_mean 4.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ratings              data       F32 [...]
+ *   value  n_factors            number                 construct default 20
+ *   value  n_epochs             number                 construct default 20
+ *   value  init_mean            number                 construct default 0
+ *   value  init_std_dev         number                 construct default 0.1
+ *   value  lr_all               number                 construct default 0.007
+ *   value  reg_all              number                 construct default 0.02
+ *   value  lr_bu                union                  construct default null
+ *   value  lr_bi                union                  construct default null
+ *   value  lr_pu                union                  construct default null
+ *   value  lr_qi                union                  construct default null
+ *   value  lr_yj                union                  construct default null
+ *   value  reg_bu               union                  construct default null
+ *   value  reg_bi               union                  construct default null
+ *   value  reg_pu               union                  construct default null
+ *   value  reg_qi               union                  construct default null
+ *   value  reg_yj               union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  verbose              ignored                construct default false
+ *   value  device               device                 construct default null
+ *   output global_mean          data   F32 [...]
+ *   output user_factors         data   F32 [...]
+ *   output item_factors         data   F32 [...]
+ *   output user_biases          data   F32 [...]
+ *   output item_biases          data   F32 [...]
+ *   output implicit_factors     data   F32 [...]
+ *   output user_implicit        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SVD_PREDICT "recsys.svd_predict"
+/* recsys.svd_predict: The ratings a model of svd_fit or svdpp_fit gives to pairs of a user and an item: global_mean + the two biases + the product of the item's factors with the user's (and the user's implicit part). Returns ratings, of user_ids' shape, float32, not cut to a scale. In a recording mojolearn.ops Session they carry gradients in every table and in global_mean. Raises ValueError for an index outside its table. Example: for the factors (1, 2) and (0.5, 0.25), the biases 0.5 and -0.25 and the mean 3 the rating is 4.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_ids             data       I32 [...]
+ *   array  item_ids             data       I32 [...]
+ *   array  user_factors         data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  user_biases          data       F32 [...] (optional)
+ *   array  item_biases          data       F32 [...] (optional)
+ *   array  global_mean          data       F32 [...] (optional)
+ *   array  user_implicit        data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output ratings              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SVD_PREDICT_VJP "recsys.svd_predict_vjp"
+/* recsys.svd_predict_vjp: The gradient of a number in the tables of svd_predict, given its gradient in the ratings, float32. Returns grad_user_factors, grad_item_factors, grad_user_biases, grad_item_biases, grad_global_mean and grad_user_implicit, which is the users' own, each of its table's shape; a row no pair names is 0. Example: for one pair of the factors (1, 2) and (0.5, 0.25) and grad_ratings = [1], grad_user_factors is (0.5, 0.25), grad_item_factors (1, 2) and the others 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_ids             data       I32 [...]
+ *   array  item_ids             data       I32 [...]
+ *   array  user_factors         data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  grad_ratings         data       F32 [...]
+ *   array  user_biases          data       F32 [...] (optional)
+ *   array  item_biases          data       F32 [...] (optional)
+ *   array  global_mean          data       F32 [...] (optional)
+ *   array  user_implicit        data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_user_factors    data   F32 [...]
+ *   output grad_item_factors    data   F32 [...]
+ *   output grad_user_biases     data   F32 [...]
+ *   output grad_item_biases     data   F32 [...]
+ *   output grad_global_mean     data   F32 [...]
+ *   output grad_user_implicit   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_REGRESSION_FIT "recsys.fm_regression_fit"
+/* recsys.fm_regression_fit: A factorization machine (Rendle 2010) fitted to numbers, what fastFM's FMRegression(...).fit(X, y) finds: score(x) = w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j. The pairs cost no more than the stored numbers of X times the rank. With fields, a field-aware machine (Juan et al. 2016): a feature has a row of V for every field, and a pair takes each one's row for the other's field. The mean of half the squared errors of batch_size rows, with the penalties, is made smaller by a step of Adam, the rows in the order given, n_iter times over. Returns w0_, w_ (features,) and V_ (features, rank), or (features, fields, rank), and losses, with calculate_training_loss a number a step. In a recording mojolearn.ops Session w0_, w_ and V_ carry gradients in a dense X and in y, through every step, V_'s first numbers held. Differences from fastFM: one solver, Adam on batches, in the place of its als, mcmc and sgd modules; V_ has a row a feature; the penalties are of the mean loss; the seed None is the fixed seed 0; results are float32. Example: with n_iter=0 w0_ and w_ are zeros.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  fields               data       I32 [...] (optional)
+ *   value  n_iter               number                 construct default 100
+ *   value  init_stdev           number                 construct default 0.1
+ *   value  rank                 number                 construct default 8
+ *   value  random_state         union                  construct default null
+ *   value  l2_reg_w             number                 construct default 0.001
+ *   value  l2_reg_V             number                 construct default 0.001
+ *   value  step_size            number                 construct default 0.1
+ *   value  batch_size           union                  construct default null
+ *   value  calculate_training_loss truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output w0_                  data   F32 [...]
+ *   output w_                   data   F32 [...]
+ *   output V_                   data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_CLASSIFICATION_FIT "recsys.fm_classification_fit"
+/* recsys.fm_classification_fit: fm_regression_fit's machine fitted to two classes, what fastFM's FMClassification(...).fit(X, y) finds: the mean of ln(1 + exp(-y score)) is made smaller, y 1 for a target above 0 and -1 for another (so 0 and 1 serve as well as -1 and 1). Everything else is fm_regression_fit's, but that the classes have no gradient. Example: with n_iter=0 w0_ and w_ are zeros.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  fields               data       I32 [...] (optional)
+ *   value  n_iter               number                 construct default 100
+ *   value  init_stdev           number                 construct default 0.1
+ *   value  rank                 number                 construct default 8
+ *   value  random_state         union                  construct default null
+ *   value  l2_reg_w             number                 construct default 0.001
+ *   value  l2_reg_V             number                 construct default 0.001
+ *   value  step_size            number                 construct default 0.1
+ *   value  batch_size           union                  construct default null
+ *   value  calculate_training_loss truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output w0_                  data   F32 [...]
+ *   output w_                   data   F32 [...]
+ *   output V_                   data   F32 [...]
+ *   output losses               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_PREDICT "recsys.fm_predict"
+/* recsys.fm_predict: The scores a factorization machine gives to rows: w0 + sum w_j x_j + sum over pairs i < j of <V_i, V_j> x_i x_j, or with fields <V_i for j's field, V_j for i's field> x_i x_j. Returns scores, (rows,), float32; of a machine fitted to classes they are the logarithms of the odds. In a recording mojolearn.ops Session they carry gradients in w0_, w_, V_ and a dense X, so the machine can be a part of a model of your own. Example: for X = [[1, 2, 3]], w_ = [0.1, 0.2, 0.3], V_ = [[1, 0], [0, 1], [1, 1]] and w0_ = 0.5 the score is 0.5 + 1.4 + (0 * 2 + 1 * 3 + 1 * 6) = 10.9.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  w_                   data       F32 [...]
+ *   array  V_                   data       F32 [...]
+ *   array  w0_                  data       F32 [...] (optional)
+ *   array  fields               data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output scores               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_PREDICT_PROBA "recsys.fm_predict_proba"
+/* recsys.fm_predict_proba: The probability of the class 1 that a factorization machine gives to rows: 1 / (1 + exp(-fm_predict)). Returns probabilities, (rows,), float32, with fm_predict's gradients. Example: for a score of 0 it is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  w_                   data       F32 [...]
+ *   array  V_                   data       F32 [...]
+ *   array  w0_                  data       F32 [...] (optional)
+ *   array  fields               data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output probabilities        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_CLASSIFY "recsys.fm_classify"
+/* recsys.fm_classify: The class a factorization machine gives to rows: 1 where fm_predict is above 0, else -1. Returns classes, (rows,), int32. Example: for a score of -2 it is -1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  w_                   data       F32 [...]
+ *   array  V_                   data       F32 [...]
+ *   array  w0_                  data       F32 [...] (optional)
+ *   array  fields               data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output classes              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_PREDICT_VJP "recsys.fm_predict_vjp"
+/* recsys.fm_predict_vjp: The gradient of a number in what fm_predict reads, given its gradient in the scores, float32. Returns grad_w0, grad_w, grad_V and, unless with_grad_X is False, grad_X. Example: for X = [[1, 2, 3]], w_ = [0.1, 0.2, 0.3], V_ = [[1, 0], [0, 1], [1, 1]] and grad_scores = [1], grad_w is [1, 2, 3], grad_V [[3, 5], [8, 6], [3, 6]] and grad_X [[3.1, 3.2, 3.3]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  w_                   data       F32 [...]
+ *   array  V_                   data       F32 [...]
+ *   array  grad_scores          data       F32 [...]
+ *   array  w0_                  data       F32 [...] (optional)
+ *   array  fields               data       I32 [...] (optional)
+ *   value  with_grad_X          truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output grad_w0              data   F32 [...]
+ *   output grad_w               data   F32 [...]
+ *   output grad_V               data   F32 [...]
+ *   output grad_X               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_RECOMMEND "recsys.recommend"
+/* recsys.recommend: The N best items for users by a model's factors, what the recommend method of implicit's models computes: an item's score is the product of its row with the user's. Many users are served at once. Returns ids and scores, (users, N), or (N,) for one user given as a number, the best first; of two equal scores the lower item comes first, and where fewer than N items are left an id is -1 and its score minus infinity. user_items has a row for each user asked for, or one for every user there is. In a recording mojolearn.ops Session the scores carry gradients in both tables, the items listed held. Example: for user_factors = [[1, 0], [0, 1]], item_factors = [[3, 1], [2, 2], [1, 3]] and user_items = [[1, 0, 0], [0, 0, 1]], N=2 gives ids [[1, 2], [1, 0]] and scores [[2, 1], [2, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_factors         data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  userid               data       I32 [...] (optional)
+ *   array  user_items           data       F32 [...] (optional)
+ *   array  filter_items         data       I32 [...] (optional)
+ *   array  items                data       I32 [...] (optional)
+ *   value  N                    number                 construct default 10
+ *   value  filter_already_liked_items truthy                 construct default true
+ *   value  recalculate_user     refuse_unless_default  construct default false
+ *   value  device               device                 construct default null
+ *   output ids                  data   I32 [...]
+ *   output scores               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SIMILAR_ITEMS "recsys.similar_items"
+/* recsys.similar_items: The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. Example: for item_factors = [[1, 0], [0, 2], [3, 3]], itemid=0 and N=2 give ids [0, 2] and scores [1, 0.7071068].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  item_factors         data       F32 [...]
+ *   array  itemid               data       I32 [...] (optional)
+ *   array  filter_items         data       I32 [...] (optional)
+ *   array  items                data       I32 [...] (optional)
+ *   value  N                    number                 construct default 10
+ *   value  recalculate_item     refuse_unless_default  construct default false
+ *   value  device               device                 construct default null
+ *   output ids                  data   I32 [...]
+ *   output scores               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SIMILAR_USERS "recsys.similar_users"
+/* recsys.similar_users: The N users most like given ones by a model's factors, what the similar_users method of implicit's models computes: similar_items of the users' rows. Example: for user_factors = [[1, 0], [0, 2], [3, 3]], userid=0 and N=2 give ids [0, 2] and scores [1, 0.7071068].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_factors         data       F32 [...]
+ *   array  userid               data       I32 [...] (optional)
+ *   array  filter_users         data       I32 [...] (optional)
+ *   array  users                data       I32 [...] (optional)
+ *   value  N                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output ids                  data   I32 [...]
+ *   output scores               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ITEM_ITEM_FIT "recsys.item_item_fit"
+/* recsys.item_item_fit: The K most similar items of every item over the interactions, what the fit of implicit's ItemItemRecommender (weighting='none'), CosineRecommender ('cosine') and TFIDFRecommender ('tfidf') computes: the similarity of two items is the sum over the users who have both of the product of their two weighted numbers. With user_based the same of users over the items they share. Returns neighbors, (items, K), int32, the most similar first, the item itself among them, and similarities; -1 and minus infinity where nothing more has a user in common. In a recording mojolearn.ops Session the similarities carry gradients in a dense user_items, the neighbors held. Differences from implicit: a table in the place of a sparse matrix; of equal similarities the lower item is kept. Example: for user_items = [[1, 0, 2], [0, 3, 0]] and K=2, neighbors is [[2, 0], [1, -1], [2, 0]] and similarities [[2, 1], [9, -inf], [4, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   value  K                    number                 construct default 20
+ *   value  num_threads          ignored                construct default 0
+ *   value  show_progress        ignored                construct default true
+ *   value  weighting            enum                   construct default "none"
+ *   value  user_based           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output neighbors            data   I32 [...]
+ *   output similarities         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_BM25_ITEM_ITEM_FIT "recsys.bm25_item_item_fit"
+/* recsys.bm25_item_item_fit: item_item_fit with BM25's weighting of each item's row, what the fit of implicit's BM25Recommender computes: bm25_weight's numbers, and the sums of their products. Returns item_item_fit's answers. Raises ValueError for a number below 0. Example: for user_items = [[4, 0, 0], [0, 9, 1]] with K=1, K1=1 and B=0, the similarity of item 0 with itself is (8/5 (ln 3 - ln 2))^2 = 0.4208690; what two of three items share weighs 0, so the others have none.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   value  K                    number                 construct default 20
+ *   value  K1                   number                 construct default 1.2
+ *   value  B                    number                 construct default 0.75
+ *   value  num_threads          ignored                construct default 0
+ *   value  show_progress        ignored                construct default true
+ *   value  user_based           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output neighbors            data   I32 [...]
+ *   output similarities         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_NEIGHBOR_RECOMMEND "recsys.neighbor_recommend"
+/* recsys.neighbor_recommend: The N best items for users by a table of neighbors, what the recommend method of implicit's nearest neighbour models computes. Of items: an item's score is the sum over the items the user has of the stored number times the similarity, where the scored item is among that one's neighbors; user_items has a row for each user asked for, or one for every user. Of users (user_based): the sum over the user's neighbors of their similarity times their number for the item; user_items is then the matrix of the fit. An item that nothing speaks for is not listed. Returns recommend's answers. In a recording mojolearn.ops Session the scores carry gradients in similarities and a dense user_items, the items listed held. Example: with neighbors = [[2, 0], [1, -1], [2, 0]], similarities = [[2, 1], [9, 0], [4, 2]] and user_items = [[1, 0, 0]], userid=0 and N=2 give ids [2, -1] and scores [2, -inf].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  neighbors            data       I32 [...]
+ *   array  similarities         data       F32 [...]
+ *   array  userid               data       I32 [...] (optional)
+ *   array  user_items           data       F32 [...] (optional)
+ *   array  filter_items         data       I32 [...] (optional)
+ *   array  items                data       I32 [...] (optional)
+ *   value  N                    number                 construct default 10
+ *   value  filter_already_liked_items truthy                 construct default true
+ *   value  recalculate_user     refuse_unless_default  construct default false
+ *   value  user_based           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output ids                  data   I32 [...]
+ *   output scores               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_TFIDF_WEIGHT "recsys.tfidf_weight"
+/* recsys.tfidf_weight: A matrix weighted by TF-IDF as implicit's nearest_neighbours.tfidf_weight does it: a stored number x of column j becomes sqrt(x) (ln n - ln(1 + n_j)), n the rows and n_j those that store column j. feature_extraction.text.TfidfTransformer has scikit-learn's formula. Returns weighted, a sparse matrix of X's entries, float32. In a recording mojolearn.ops Session its numbers carry gradients in a dense X, the counts held. Raises ValueError for a number below 0. Example: for X = [[4, 0], [0, 9], [0, 1]] the entry 4 becomes 2 (ln 3 - ln 2) = 0.8109302 and the other two 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output weighted             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_BM25_WEIGHT "recsys.bm25_weight"
+/* recsys.bm25_weight: A matrix weighted by BM25 as implicit's nearest_neighbours.bm25_weight does it: a stored number x of row i and column j becomes x (K1 + 1) / (K1 (1 - B + B s_i / s) + x) times ln n - ln(1 + n_j), s_i the row's sum, s the mean of the sums, n the rows and n_j those that store column j. Returns weighted, a sparse matrix of X's entries, float32, with tfidf_weight's gradients. Raises ValueError for a number below 0. Example: for X = [[4, 0], [0, 9], [0, 1]] with K1=1 and B=0 the entry 4 becomes 8/5 (ln 3 - ln 2) = 0.6487442.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   value  K1                   number                 construct default 100
+ *   value  B                    number                 construct default 0.8
+ *   value  device               device                 construct default null
+ *   output weighted             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_RANKING_METRICS_AT_K "recsys.ranking_metrics_at_k"
+/* recsys.ranking_metrics_at_k: How good lists of recommended items are against what the users turned out to like, what implicit's evaluation.ranking_metrics_at_k computes from a model: over the first K items of each list, precision, the hits over the most there could be; map, the mean average precision; ndcg, the mean normalized discounted cumulative gain; auc, the mean share of pairs of a liked and another item that the list has the right way round, items it does not show counted half; and recall, the mean share of a user's liked items that the list shows. Users without a liked item are left out of the means; an item listed twice counts at its first place alone. Raises ValueError for an item test_user_items has no column for. Returns the five, one number each. Difference from implicit: it takes the lists, recommend's ids, in the place of the model and the training matrix. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3, precision is 1, map 5/6, ndcg 0.9197208, auc 0.75 and recall 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ids                  data       I32 [...]
+ *   array  test_user_items      data       F32 [...]
+ *   value  K                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output precision            data   F32 [...]
+ *   output map                  data   F32 [...]
+ *   output ndcg                 data   F32 [...]
+ *   output auc                  data   F32 [...]
+ *   output recall               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_PRECISION_AT_K "recsys.precision_at_k"
+/* recsys.precision_at_k: ranking_metrics_at_k's precision alone, implicit's evaluation.precision_at_k: the hits among the first K items of every list over the sum of min(K, the user's liked items). Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=2 it is 1/2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ids                  data       I32 [...]
+ *   array  test_user_items      data       F32 [...]
+ *   value  K                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output precision            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_MEAN_AVERAGE_PRECISION_AT_K "recsys.mean_average_precision_at_k"
+/* recsys.mean_average_precision_at_k: ranking_metrics_at_k's map alone, implicit's evaluation.mean_average_precision_at_k: for a user the sum over the hits of (hits so far) / (place in the list), over min(K, liked items); the mean over the users. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 it is (1 + 2/3) / 2 = 5/6.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ids                  data       I32 [...]
+ *   array  test_user_items      data       F32 [...]
+ *   value  K                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output map                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_NDCG_AT_K "recsys.ndcg_at_k"
+/* recsys.ndcg_at_k: ranking_metrics_at_k's ndcg alone, implicit's evaluation.ndcg_at_k: a hit in place i counts 1 / log2(i + 1), over what the best list would have; the mean over the users. metrics.ndcg_score is scikit-learn's, of scores for every item. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 it is (1 + 1/2) / (1 + 1/log2(3)) = 0.9197208.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ids                  data       I32 [...]
+ *   array  test_user_items      data       F32 [...]
+ *   value  K                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output ndcg                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_AUC_AT_K "recsys.AUC_at_k"
+/* recsys.AUC_at_k: ranking_metrics_at_k's auc alone, implicit's evaluation.AUC_at_k: the share of pairs of a liked and another item that the first K items of a list have the right way round, every item they do not show counted half; the mean over the users. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=3 three of the four pairs are, 0.75.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ids                  data       I32 [...]
+ *   array  test_user_items      data       F32 [...]
+ *   value  K                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output auc                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_RECALL_AT_K "recsys.recall_at_k"
+/* recsys.recall_at_k: ranking_metrics_at_k's recall alone: the share of a user's liked items that the first K of the list show; the mean over the users who like any. Example: for ids = [[0, 1, 2]] and test_user_items = [[1, 0, 1, 0]] with K=2 it is 1/2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ids                  data       I32 [...]
+ *   array  test_user_items      data       F32 [...]
+ *   value  K                    number                 construct default 10
+ *   value  device               device                 construct default null
+ *   output recall               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_TRAIN_TEST_SPLIT "recsys.train_test_split"
+/* recsys.train_test_split: The stored entries of a matrix dealt out to a training and a test matrix, what implicit's evaluation.train_test_split does: each goes to the training matrix with the chance train_percentage, by a draw of its own. model_selection.train_test_split splits rows. Returns train and test, sparse matrices of ratings' shape, float32. Difference from implicit: random_state None is the fixed seed 0, so the same call gives the same split on every run and device; give a seed of your own for another one. Example: with train_percentage=1 test stores nothing.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ratings              data       F32 [...]
+ *   value  train_percentage     number                 construct default 0.8
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output train                data   F32 [...]
+ *   output test                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_LEAVE_K_OUT_SPLIT "recsys.leave_k_out_split"
+/* recsys.leave_k_out_split: K entries of every user taken out as a test matrix, what implicit's evaluation.leave_k_out_split does: the K of a user's entries with the smallest draws go to the test matrix, the others stay. A user with K entries or fewer keeps them all, and so does a share train_only_size of the users. Returns train and test as train_test_split does, with its difference. Example: for [[1, 2, 3], [4, 0, 0]] and K=1, test stores one entry of the first user and none of the second.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ratings              data       F32 [...]
+ *   value  K                    number                 construct default 1
+ *   value  train_only_size      number                 construct default 0.0
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output train                data   F32 [...]
+ *   output test                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_RECOMMEND_VJP "recsys.recommend_vjp"
+/* recsys.recommend_vjp: The gradient of a number in the two tables of recommend, given its gradient in the scores, the items listed held, float32. A place without an item (-1) has none. Returns grad_user_factors and grad_item_factors. Example: for user_factors = [[1, 0]], item_factors = [[3, 1], [2, 2]], ids = [[1]] and grad_scores = [[1]], grad_user_factors is [[2, 2]] and grad_item_factors [[0, 0], [1, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_factors         data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  ids                  data       I32 [...]
+ *   array  grad_scores          data       F32 [...]
+ *   array  userid               data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_user_factors    data   F32 [...]
+ *   output grad_item_factors    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SIMILAR_VJP "recsys.similar_vjp"
+/* recsys.similar_vjp: The gradient of a number in the table of similar_items or similar_users, given its gradient in the scores, the rows listed held, float32: that of a cosine; 0 in a row of zeros. Returns grad_factors. Example: for factors = [[1, 0], [1, 1]], ids = [[1]], itemid = [0] and grad_scores = [[1]], grad_factors is [[0, 0.7071068], [0.3535534, -0.3535534]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  factors              data       F32 [...]
+ *   array  ids                  data       I32 [...]
+ *   array  grad_scores          data       F32 [...]
+ *   array  itemid               data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_factors         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_NEIGHBOR_RECOMMEND_VJP "recsys.neighbor_recommend_vjp"
+/* recsys.neighbor_recommend_vjp: The gradient of a number in what neighbor_recommend reads, given its gradient in the scores, the items listed held, float32. Returns grad_similarities and, unless with_grad_user_items is False, grad_user_items, 0 where user_items has a 0. Example: with neighbors = [[1], [0]], similarities = [[2], [3]], user_items = [[5, 0]], ids = [[1]] and grad_scores = [[1]], grad_similarities is [[5], [0]] and grad_user_items [[2, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  neighbors            data       I32 [...]
+ *   array  similarities         data       F32 [...]
+ *   array  user_items           data       F32 [...]
+ *   array  ids                  data       I32 [...]
+ *   array  grad_scores          data       F32 [...]
+ *   array  userid               data       I32 [...] (optional)
+ *   value  user_based           truthy                 construct default false
+ *   value  with_grad_user_items truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output grad_similarities    data   F32 [...]
+ *   output grad_user_items      data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ITEM_ITEM_FIT_VJP "recsys.item_item_fit_vjp"
+/* recsys.item_item_fit_vjp: The gradient of a number in the dense user_items of item_item_fit or bm25_item_item_fit, given its gradient in the similarities, the neighbors held, float32: through the products and the weighting, whose counts are held. Returns grad_user_items, 0 where user_items has a 0. Example: for user_items = [[2, 3]], neighbors = [[1], [0]] and grad_similarities = [[1], [0]], the similarity 2 * 3 has grad_user_items [[3, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  neighbors            data       I32 [...]
+ *   array  grad_similarities    data       F32 [...]
+ *   value  weighting            enum                   construct default "none"
+ *   value  K1                   number                 construct default 1.2
+ *   value  B                    number                 construct default 0.75
+ *   value  user_based           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output grad_user_items      data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_WEIGHT_VJP "recsys.weight_vjp"
+/* recsys.weight_vjp: The gradient of a number in the dense X of tfidf_weight or bm25_weight, given its gradient in the weighted numbers, float32, the counts held. Returns grad_X, 0 where X has a 0. Example: for X = [[4, 0], [0, 9], [0, 1]] and grad_weighted = [1, 1, 1] the entry 4, whose weight is sqrt(4) ln(3/2), has the gradient ln(3/2) / 4 = 0.1013663 and the other two 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  grad_weighted        data       F32 [...]
+ *   value  weighting            enum                   construct default "tfidf"
+ *   value  K1                   number                 construct default 100
+ *   value  B                    number                 construct default 0.8
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_ALS_EXPLAIN_VJP "recsys.als_explain_vjp"
+/* recsys.als_explain_vjp: The gradient of a number in what als_explain reads, given its gradients in total_score and contributions, the items listed held, float32. Returns grad_item_factors and, unless with_grad_user_items is False, grad_user_items, 0 where the user has nothing. Raises ValueError where the row's least squares have no one answer. Example: for user_items = [[1]], item_factors = [[1]], itemid = 0, ids = [0], regularization=1, grad_total_score = 1 and grad_contributions = [0] the score 2 y^2 / (2 y^2 + 1) has grad_item_factors [[4/9]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  user_items           data       F32 [...]
+ *   array  item_factors         data       F32 [...]
+ *   array  ids                  data       I32 [...]
+ *   array  grad_total_score     data       F32 [...]
+ *   array  grad_contributions   data       F32 [...]
+ *   value  itemid               number                 construct default null
+ *   value  regularization       number                 construct default 0.01
+ *   value  alpha                number                 construct default 1.0
+ *   value  with_grad_user_items truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output grad_item_factors    data   F32 [...]
+ *   output grad_user_items      data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SVD_FIT_VJP "recsys.svd_fit_vjp"
+/* recsys.svd_fit_vjp: The gradient of a number in the dense ratings of svd_fit, given its gradients in what the fit answers (None is zeros), float32: the fit is made again with the same settings and its steps are taken backward, the numbers it begins with held. It keeps the model at every epoch. Returns grad_ratings, 0 where ratings has a 0. Example: for ratings = [[3]], n_factors=1, n_epochs=1, init_mean=1, init_std_dev=0, lr_all=0.1, reg_all=0 and grad_global_mean = 1 it is [[1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ratings              data       F32 [...]
+ *   array  grad_global_mean     data       F32 [...] (optional)
+ *   array  grad_user_factors    data       F32 [...] (optional)
+ *   array  grad_item_factors    data       F32 [...] (optional)
+ *   array  grad_user_biases     data       F32 [...] (optional)
+ *   array  grad_item_biases     data       F32 [...] (optional)
+ *   value  n_factors            number                 construct default 100
+ *   value  n_epochs             number                 construct default 20
+ *   value  biased               truthy                 construct default true
+ *   value  init_mean            number                 construct default 0
+ *   value  init_std_dev         number                 construct default 0.1
+ *   value  lr_all               number                 construct default 0.005
+ *   value  reg_all              number                 construct default 0.02
+ *   value  lr_bu                union                  construct default null
+ *   value  lr_bi                union                  construct default null
+ *   value  lr_pu                union                  construct default null
+ *   value  lr_qi                union                  construct default null
+ *   value  reg_bu               union                  construct default null
+ *   value  reg_bi               union                  construct default null
+ *   value  reg_pu               union                  construct default null
+ *   value  reg_qi               union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output grad_ratings         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_SVDPP_FIT_VJP "recsys.svdpp_fit_vjp"
+/* recsys.svdpp_fit_vjp: svd_fit_vjp of svdpp_fit, with the gradients in implicit_factors and user_implicit too. Example: for ratings = [[3]], n_factors=1, n_epochs=1, init_mean=1, init_std_dev=0, lr_all=0.1, reg_all=0 and grad_global_mean = 1 grad_ratings is [[1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ratings              data       F32 [...]
+ *   array  grad_global_mean     data       F32 [...] (optional)
+ *   array  grad_user_factors    data       F32 [...] (optional)
+ *   array  grad_item_factors    data       F32 [...] (optional)
+ *   array  grad_user_biases     data       F32 [...] (optional)
+ *   array  grad_item_biases     data       F32 [...] (optional)
+ *   array  grad_implicit_factors data       F32 [...] (optional)
+ *   array  grad_user_implicit   data       F32 [...] (optional)
+ *   value  n_factors            number                 construct default 20
+ *   value  n_epochs             number                 construct default 20
+ *   value  init_mean            number                 construct default 0
+ *   value  init_std_dev         number                 construct default 0.1
+ *   value  lr_all               number                 construct default 0.007
+ *   value  reg_all              number                 construct default 0.02
+ *   value  lr_bu                union                  construct default null
+ *   value  lr_bi                union                  construct default null
+ *   value  lr_pu                union                  construct default null
+ *   value  lr_qi                union                  construct default null
+ *   value  lr_yj                union                  construct default null
+ *   value  reg_bu               union                  construct default null
+ *   value  reg_bi               union                  construct default null
+ *   value  reg_pu               union                  construct default null
+ *   value  reg_qi               union                  construct default null
+ *   value  reg_yj               union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output grad_ratings         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RECSYS_FM_FIT_VJP "recsys.fm_fit_vjp"
+/* recsys.fm_fit_vjp: The gradient of a number in the dense X and the targets of fm_regression_fit, or with loss='logistic' of fm_classification_fit, given its gradients in what the fit answers (None is zeros), float32: the fit is made again with the same settings and its steps of Adam are taken backward, V_'s first numbers held. It keeps the model at every step. Returns grad_X, (rows, features), and grad_y, zeros for classes. Example: with n_iter=0 both are zeros.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  grad_w0              data       F32 [...] (optional)
+ *   array  grad_w               data       F32 [...] (optional)
+ *   array  grad_V               data       F32 [...] (optional)
+ *   array  fields               data       I32 [...] (optional)
+ *   value  n_iter               number                 construct default 100
+ *   value  init_stdev           number                 construct default 0.1
+ *   value  rank                 number                 construct default 8
+ *   value  random_state         union                  construct default null
+ *   value  l2_reg_w             number                 construct default 0.001
+ *   value  l2_reg_V             number                 construct default 0.001
+ *   value  step_size            number                 construct default 0.1
+ *   value  batch_size           union                  construct default null
+ *   value  loss                 enum                   construct default "squared"
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F32 [...]
+ *   output grad_y               data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_RESAMPLE_MONTE_CARLO_INTEGRATE "resample.monte_carlo_integrate"
 /* resample.monte_carlo_integrate: Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
@@ -20592,6 +21370,700 @@
  *   value  numeric_mode         mode                   fit       default null
  *   value  device               device                 construct default null
  *   output resampled            data   as_item 
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_ENV "rl.make_env"
+/* rl.make_env: An environment of programs of your own as one array, what Env(dynamics, reward, reset) holds. Each program is a saved mojolearn.ops program over single states, and any number of environments step together in one launch. dynamics takes the state, the action and, if it draws, a third input of uniform numbers in [0, 1), and answers the next state; reward takes the state, the action and, if it asks for it, the next state, and answers one number; reset takes uniform numbers and answers the first state of an episode; termination takes the next state and answers a number above 0 where the episode ends. With n_actions the action is a number from 0 to n_actions - 1; without, it is as many numbers as dynamics takes, between action_low and action_high where they are given. A program may call functions of the library, such as a solver or a fitted estimator's predict: it is then replayed for all environments together at each step, and its file must stay where it was saved. Returns env.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  action_low           data       F32 [...] (optional)
+ *   array  action_high          data       F32 [...] (optional)
+ *   value  dynamics             union                  construct default null
+ *   value  reward               union                  construct default null
+ *   value  reset                union                  construct default null
+ *   value  termination          union                  construct default null
+ *   value  observation          union                  construct default null
+ *   value  n_actions            union                  construct default null
+ *   value  max_episode_steps    union                  construct default null
+ *   value  device               device                 construct default null
+ *   output env                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_READY_ENV "rl.make_ready_env"
+/* rl.make_ready_env: A ready environment as one array, what make(id) holds: 'CartPole-v1', 'Pendulum-v1', 'MountainCar-v0' and 'MountainCarContinuous-v0', the classic control problems with Gymnasium's equations, constants, rewards, first states and time limits. Returns env.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  id                   enum                   construct default null
+ *   value  max_episode_steps    union                  construct default null
+ *   value  device               device                 construct default null
+ *   output env                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_RESET_ENV "rl.reset_env"
+/* rl.reset_env: The first states of an episode of n_envs environments, what env.reset(...) answers. Every environment draws from a stream of its own, its episodes one after another, so environment e begins alike on every device and beside any number of others. The host reads the environment's array, a few hundred numbers. Returns states, (n_envs, n_state + 1), whose last number is the steps behind it, 0, and observations.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  env                  model      F64 [...]
+ *   value  n_envs               union                  construct default 1
+ *   value  seed                 union                  construct default null
+ *   value  episode              union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output states               data   F32 [...]
+ *   output observations         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_STEP_ENV "rl.step_env"
+/* rl.step_env: One step of every environment, all in one launch, what env.step(states, actions, ...) answers. An environment that ended is not begun again: give it a state of reset. In a recording mojolearn.ops Session states, observations and rewards carry gradients in states and actions, back through the environment's own programs, so a policy is trained through the dynamics. The host reads the environment's array. Returns states, observations, rewards, terminated, 1 where the episode ended, and truncated, 1 where max_episode_steps cut it.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  env                  model      F64 [...]
+ *   array  states               data       F32 [...]
+ *   array  actions              data       F32 [...]
+ *   value  seed                 union                  construct default null
+ *   value  step                 union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output states               data   F32 [...]
+ *   output observations         data   F32 [...]
+ *   output rewards              data   F32 [...]
+ *   output terminated           data   F32 [...]
+ *   output truncated            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_STEP_ENV_VJP "rl.step_env_vjp"
+/* rl.step_env_vjp: The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  env                  model      F64 [...]
+ *   array  states               data       F32 [...]
+ *   array  actions              data       F32 [...]
+ *   array  grad_states          data       F32 [...] (optional)
+ *   array  grad_observations    data       F32 [...] (optional)
+ *   array  grad_rewards         data       F32 [...] (optional)
+ *   value  seed                 union                  construct default null
+ *   value  step                 union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output grad_states          data   F32 [...]
+ *   output grad_actions         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_POLICY_EVALUATION "rl.policy_evaluation"
+/* rl.policy_evaluation: What each state of a decision process is worth under a policy: V(s) = sum_a policy(s, a) sum_t transitions(s, a, t) (reward + gamma V(t)), by sweeps over all states at once from 0. In a recording mojolearn.ops Session values carries gradients in transitions, rewards and policy. Returns values, (n_states,), q_values, (n_states, n_actions), and n_iter, the sweeps made.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  transitions          data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  policy               data       F32 [...]
+ *   value  gamma                number                 construct default 0.99
+ *   value  tol                  number                 construct default 1e-08
+ *   value  max_iter             union                  construct default 10000
+ *   value  device               device                 construct default null
+ *   output values               data   F32 [...]
+ *   output q_values             data   F32 [...]
+ *   output n_iter               data   I64 []
+ */
+
+#define MOJOLEARN_FN_RL_POLICY_EVALUATION_VJP "rl.policy_evaluation_vjp"
+/* rl.policy_evaluation_vjp: The gradient of a number in the arguments of policy_evaluation, given its gradient in the values: the linear equation the values solve, solved once more for the costate by the same sweeps. Returns grad_transitions, grad_rewards and grad_policy.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  transitions          data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  policy               data       F32 [...]
+ *   array  grad_values          gradient   F32 [...]
+ *   value  gamma                number                 construct default 0.99
+ *   value  tol                  number                 construct default 1e-08
+ *   value  max_iter             union                  construct default 10000
+ *   value  device               device                 construct default null
+ *   output grad_transitions     data   F32 [...]
+ *   output grad_rewards         data   F32 [...]
+ *   output grad_policy          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_VALUE_ITERATION "rl.value_iteration"
+/* rl.value_iteration: The best values of a decision process and a policy that earns them, by value iteration: V(s) = max_a sum_t transitions(s, a, t) (reward + gamma V(t)), all states in a sweep at once, from 0. In a recording mojolearn.ops Session values carries gradients in transitions and rewards. Returns values, q_values, policy, (n_states,), the first best action of each state, and n_iter. Example: one state that stays with the reward 1 is worth 1 / (1 - gamma).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  transitions          data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   value  gamma                number                 construct default 0.99
+ *   value  tol                  number                 construct default 1e-08
+ *   value  max_iter             union                  construct default 10000
+ *   value  device               device                 construct default null
+ *   output values               data   F32 [...]
+ *   output q_values             data   F32 [...]
+ *   output policy               data   I32 [...]
+ *   output n_iter               data   I64 []
+ */
+
+#define MOJOLEARN_FN_RL_POLICY_ITERATION "rl.policy_iteration"
+/* rl.policy_iteration: The best values of a decision process and a policy that earns them, by policy iteration: the policy is evaluated by sweeps and each state then takes its best action, until none changes. An action gives way to one that is worth more by more than what tol can hide, 2 tol / (1 - gamma). In a recording mojolearn.ops Session values carries gradients in transitions and rewards. Returns what value_iteration returns; n_iter counts the turns.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  transitions          data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   value  gamma                number                 construct default 0.99
+ *   value  tol                  number                 construct default 1e-08
+ *   value  max_iter             union                  construct default 1000
+ *   value  max_eval_iter        union                  construct default 10000
+ *   value  device               device                 construct default null
+ *   output values               data   F32 [...]
+ *   output q_values             data   F32 [...]
+ *   output policy               data   I32 [...]
+ *   output n_iter               data   I64 []
+ */
+
+#define MOJOLEARN_FN_RL_VALUE_ITERATION_VJP "rl.value_iteration_vjp"
+/* rl.value_iteration_vjp: The gradient of a number in the arguments of value_iteration or policy_iteration, given its gradient in the values: that of the best policy's values, since the best action of a state does not change for a small change of the process. Returns grad_transitions and grad_rewards.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  transitions          data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  grad_values          gradient   F32 [...]
+ *   value  gamma                number                 construct default 0.99
+ *   value  tol                  number                 construct default 1e-08
+ *   value  max_iter             union                  construct default 10000
+ *   value  device               device                 construct default null
+ *   output grad_transitions     data   F32 [...]
+ *   output grad_rewards         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_DISCOUNTED_RETURNS "rl.discounted_returns"
+/* rl.discounted_returns: What the rewards from each step on are worth: G_t = r_t + gamma G_(t + 1), and r_t where the episode ended with step t. Of many environments each column is its own, all in one launch. In a recording mojolearn.ops Session it carries gradients in rewards and last_values. Returns returns, of rewards' shape. Example: the rewards [1, 1, 1] with gamma=0.5 have the returns [1.75, 1.5, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rewards              data       F32 [...]
+ *   array  dones                data       F32 [...] (optional)
+ *   array  last_values          data       F32 [...] (optional)
+ *   value  gamma                number                 construct default 0.99
+ *   value  device               device                 construct default null
+ *   output returns              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_DISCOUNTED_RETURNS_VJP "rl.discounted_returns_vjp"
+/* rl.discounted_returns_vjp: The gradient of a number in the rewards and the last values, given its gradient in the returns. Returns grad_rewards and grad_last_values.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_returns         gradient   F32 [...]
+ *   array  dones                data       F32 [...] (optional)
+ *   value  gamma                number                 construct default 0.99
+ *   value  device               device                 construct default null
+ *   output grad_rewards         data   F32 [...]
+ *   output grad_last_values     data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_GAE "rl.gae"
+/* rl.gae: Generalized advantage estimation: how much better than its value each step went, A_t = d_t + gamma gae_lambda A_(t + 1) with d_t = r_t + gamma V_(t + 1) - V_t, and nothing from after the end of an episode. Of many environments each column is its own, all in one launch. In a recording mojolearn.ops Session both answers carry gradients in rewards, values and last_values. Returns advantages, and returns, the advantages plus the values: the returns of TD(lambda), what a value is fitted to.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rewards              data       F32 [...]
+ *   array  values               data       F32 [...]
+ *   array  dones                data       F32 [...] (optional)
+ *   array  last_values          data       F32 [...] (optional)
+ *   value  gamma                number                 construct default 0.99
+ *   value  gae_lambda           number                 construct default 0.95
+ *   value  device               device                 construct default null
+ *   output advantages           data   F32 [...]
+ *   output returns              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_GAE_VJP "rl.gae_vjp"
+/* rl.gae_vjp: The gradient of a number in the rewards, the values and the last values, given its gradient in the advantages and, if it has one, in the returns. Returns grad_rewards, grad_values and grad_last_values.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  grad_advantages      gradient   F32 [...]
+ *   array  grad_returns         gradient   F32 [...] (optional)
+ *   array  dones                data       F32 [...] (optional)
+ *   value  gamma                number                 construct default 0.99
+ *   value  gae_lambda           number                 construct default 0.95
+ *   value  device               device                 construct default null
+ *   output grad_rewards         data   F32 [...]
+ *   output grad_values          data   F32 [...]
+ *   output grad_last_values     data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TD_TARGET "rl.td_target"
+/* rl.td_target: What the action values of transitions are fitted to in Q-learning and DQN: reward + gamma max_a next_q_values(a), and the reward alone where the episode ended. With next_q_online the action is the best one by those numbers, and next_q_values says what it is worth: double Q-learning. In a recording mojolearn.ops Session it carries gradients in rewards and next_q_values; a target is usually held, so detach it. Returns target, (n,).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rewards              data       F32 [...]
+ *   array  next_q_values        data       F32 [...]
+ *   array  terminated           data       F32 [...] (optional)
+ *   array  next_q_online        data       F32 [...] (optional)
+ *   value  gamma                number                 construct default 0.99
+ *   value  device               device                 construct default null
+ *   output target               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TD_TARGET_VJP "rl.td_target_vjp"
+/* rl.td_target_vjp: The gradient of a number in next_q_values, given its gradient in the targets (that in the rewards is the same one). Returns gradient, (n, n_actions).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  next_q_values        data       F32 [...]
+ *   array  grad_target          gradient   F32 [...]
+ *   array  terminated           data       F32 [...] (optional)
+ *   array  next_q_online        data       F32 [...] (optional)
+ *   value  gamma                number                 construct default 0.99
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_PPO_LOSS "rl.ppo_loss"
+/* rl.ppo_loss: PPO's clipped loss of a policy: the mean over the samples of -min(r A, clip(r, 1 - clip_range, 1 + clip_range) A), with r = e^(log_prob - old_log_prob) and A the advantage, which is taken as it is. In a recording mojolearn.ops Session loss carries gradients in log_prob, old_log_prob and advantages, so a policy that is a network of the session is trained by it. Returns loss, approx_kl, the mean of (r - 1) - log r, and clip_fraction, the share of the samples whose r left the interval.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  log_prob             data       F32 [...]
+ *   array  old_log_prob         data       F32 [...]
+ *   array  advantages           data       F32 [...]
+ *   value  clip_range           number                 construct default 0.2
+ *   value  device               device                 construct default null
+ *   output loss                 data   F32 [...]
+ *   output approx_kl            data   F32 [...]
+ *   output clip_fraction        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_PPO_LOSS_VJP "rl.ppo_loss_vjp"
+/* rl.ppo_loss_vjp: The gradient of a number in the arguments of ppo_loss, given its gradient in the loss. A sample whose clipped product is the smaller moves with neither probability. Returns grad_log_prob, grad_old_log_prob and grad_advantages.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  log_prob             data       F32 [...]
+ *   array  old_log_prob         data       F32 [...]
+ *   array  advantages           data       F32 [...]
+ *   array  grad_loss            gradient   F32 [...]
+ *   value  clip_range           number                 construct default 0.2
+ *   value  device               device                 construct default null
+ *   output grad_log_prob        data   F32 [...]
+ *   output grad_old_log_prob    data   F32 [...]
+ *   output grad_advantages      data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_POLYAK_UPDATE "rl.polyak_update"
+/* rl.polyak_update: A target network's soft update, number by number: (1 - tau) target_params + tau params. In a recording mojolearn.ops Session it carries gradients in both. Returns target_params, of params' shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [...]
+ *   array  target_params        data       F32 [...]
+ *   value  tau                  number                 construct default 0.005
+ *   value  device               device                 construct default null
+ *   output target_params        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_Q_LEARNING "rl.make_q_learning"
+/* rl.make_q_learning: The record of a Q-learning agent with nothing learned, what QLearning(n_states, n_actions) holds: Q(s, a) moves by learning_rate (r + gamma max_b Q(s', b) - Q(s, a)) with every transition. Where several environments (or several transitions told at once) teach one table, every target is worked out from the table as it stands, and each Q(s, a) then takes its own targets one after another, in the order of the environments. With planning_steps it is Dyna-Q: it also keeps what each pair it has seen last led to, and after every step learns from that many of them, drawn at random. Returns state, one float64 array, which can be saved and gone on from.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_states             union                  construct default null
+ *   value  n_actions            union                  construct default null
+ *   value  learning_rate        number                 construct default 0.1
+ *   value  gamma                number                 construct default 0.99
+ *   value  exploration_fraction number                 construct default 0.1
+ *   value  exploration_initial_eps number                 construct default 1.0
+ *   value  exploration_final_eps number                 construct default 0.05
+ *   value  n_steps              union                  construct default 1
+ *   value  planning_steps       union                  construct default 0
+ *   value  n_envs               union                  construct default 1
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_SARSA "rl.make_sarsa"
+/* rl.make_sarsa: The record of a SARSA agent with nothing learned, what SARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma Q(s', a'), a' the action it takes next, chosen before the update. Otherwise as make_q_learning. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_states             union                  construct default null
+ *   value  n_actions            union                  construct default null
+ *   value  learning_rate        number                 construct default 0.1
+ *   value  gamma                number                 construct default 0.99
+ *   value  exploration_fraction number                 construct default 0.1
+ *   value  exploration_initial_eps number                 construct default 1.0
+ *   value  exploration_final_eps number                 construct default 0.05
+ *   value  n_steps              union                  construct default 1
+ *   value  n_envs               union                  construct default 1
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_EXPECTED_SARSA "rl.make_expected_sarsa"
+/* rl.make_expected_sarsa: The record of an Expected SARSA agent with nothing learned, what ExpectedSARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma times the mean of Q(s', b) over the policy's own probabilities of b. Transitions told by observe are valued by the policy at exploration_final_eps. Otherwise as make_q_learning. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_states             union                  construct default null
+ *   value  n_actions            union                  construct default null
+ *   value  learning_rate        number                 construct default 0.1
+ *   value  gamma                number                 construct default 0.99
+ *   value  exploration_fraction number                 construct default 0.1
+ *   value  exploration_initial_eps number                 construct default 1.0
+ *   value  exploration_final_eps number                 construct default 0.05
+ *   value  n_steps              union                  construct default 1
+ *   value  n_envs               union                  construct default 1
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_LEARN_TABLE "rl.learn_table"
+/* rl.learn_table: The record of a tabular agent after it acted in a decision process, what agent.learn(...) keeps. Each environment draws its first state from initial_states, chooses by the epsilon-greedy policy of the table and draws the next state by transitions; a state of terminal_states ends the episode. With one environment every step is taught before the next, the published algorithm; with more, a step is two launches over all of them. The same seed learns the same table on every device. The host reads the record's settings and how many numbers are out of range. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  transitions          data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  terminal_states      data       F32 [...] (optional)
+ *   array  initial_states       data       I32 [...] (optional)
+ *   value  total_timesteps      union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_OBSERVE_TRANSITIONS "rl.observe_transitions"
+/* rl.observe_transitions: The record of a tabular agent after transitions from an environment of your own, what agent.observe(...) keeps. Every target is worked out from the table as it stands, and each Q(s, a) then takes its own in the order of the transitions; tell one at a time for the published order of a single walk. SARSA needs next_actions. Of an agent with n_steps a transition is n_steps steps long: the reward is their discounted sum and next_states the state behind them. With planning_steps the agent's model takes the transitions too, and each is followed by that many pairs of it. In a recording mojolearn.ops Session the record carries a gradient in rewards. The host reads the record's settings and how many numbers are out of range. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  states               data       I32 [...]
+ *   array  actions              data       I32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  next_states          data       I32 [...]
+ *   array  terminated           data       F32 [...] (optional)
+ *   array  next_actions         data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_OBSERVE_TRANSITIONS_VJP "rl.observe_transitions_vjp"
+/* rl.observe_transitions_vjp: The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_state           gradient   F32 [...]
+ *   array  states               data       I32 [...]
+ *   array  actions              data       I32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  next_states          data       I32 [...]
+ *   array  terminated           data       F32 [...] (optional)
+ *   array  next_actions         data       I32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TABLE_ACTIONS "rl.table_actions"
+/* rl.table_actions: The best action a tabular agent knows in each state, what agent.predict(states) answers; the first of equal ones. For an exploring choice give values().q_values' rows to bandits.choose_arms. Returns actions, (n,).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  states               data       I32 [...]
+ *   value  device               device                 construct default null
+ *   output actions              data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TABLE_VALUES "rl.table_values"
+/* rl.table_values: What a tabular agent has learned, what agent.values() answers. Returns q_values, (n_states, n_actions), values and policy, (n_states,), each state's best and its action, episodes, those that ended while it learned, and mean_return, their mean sum of rewards, not a number where none ended. In a recording mojolearn.ops Session q_values, values and mean_return carry a gradient in state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output q_values             data   F32 [...]
+ *   output values               data   F32 [...]
+ *   output policy               data   I32 [...]
+ *   output episodes             data   F32 [...]
+ *   output mean_return          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TABLE_VALUES_VJP "rl.table_values_vjp"
+/* rl.table_values_vjp: The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_q_values        gradient   F32 [...] (optional)
+ *   array  grad_values          gradient   F32 [...] (optional)
+ *   array  grad_mean_return     data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_DQN "rl.make_dqn"
+/* rl.make_dqn: The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters and defaults are Stable-Baselines3's; its policy and policy_kwargs are net_arch, activation and optimizer here, and the first weights are uniform in +- 1 / sqrt(a layer's inputs). Returns state, one float64 array, which can be saved and gone on from.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.0001
+ *   value  buffer_size          union                  construct default 1000000
+ *   value  learning_starts      union                  construct default 100
+ *   value  batch_size           union                  construct default 32
+ *   value  tau                  number                 construct default 1.0
+ *   value  gamma                number                 construct default 0.99
+ *   value  train_freq           union                  construct default 4
+ *   value  gradient_steps       union                  construct default 1
+ *   value  target_update_interval union                  construct default 10000
+ *   value  exploration_fraction number                 construct default 0.1
+ *   value  exploration_initial_eps number                 construct default 1.0
+ *   value  exploration_final_eps number                 construct default 0.05
+ *   value  max_grad_norm        number                 construct default 10.0
+ *   value  double_q             truthy                 construct default false
+ *   value  dueling              truthy                 construct default false
+ *   value  prioritized_replay   truthy                 construct default false
+ *   value  prioritized_replay_alpha number                 construct default 0.6
+ *   value  prioritized_replay_beta0 number                 construct default 0.4
+ *   value  prioritized_replay_beta_iters union                  construct default null
+ *   value  prioritized_replay_eps number                 construct default 1e-06
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "relu"
+ *   value  optimizer            enum                   construct default "adam"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_A2C "rl.make_a2c"
+/* rl.make_a2c: The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters and defaults are Stable-Baselines3's. Returns state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.0007
+ *   value  baseline             truthy                 construct default true
+ *   value  n_steps              union                  construct default 5
+ *   value  gamma                number                 construct default 0.99
+ *   value  gae_lambda           number                 construct default 1.0
+ *   value  ent_coef             number                 construct default 0.0
+ *   value  vf_coef              number                 construct default 0.5
+ *   value  max_grad_norm        number                 construct default 0.5
+ *   value  normalize_advantage  truthy                 construct default false
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "tanh"
+ *   value  optimizer            enum                   construct default "rmsprop"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_PPO "rl.make_ppo"
+/* rl.make_ppo: The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters and defaults are Stable-Baselines3's. Returns state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.0003
+ *   value  n_steps              union                  construct default 2048
+ *   value  batch_size           union                  construct default 64
+ *   value  n_epochs             union                  construct default 10
+ *   value  gamma                number                 construct default 0.99
+ *   value  gae_lambda           number                 construct default 0.95
+ *   value  clip_range           union                  construct default 0.2
+ *   value  normalize_advantage  truthy                 construct default true
+ *   value  ent_coef             number                 construct default 0.0
+ *   value  vf_coef              number                 construct default 0.5
+ *   value  max_grad_norm        number                 construct default 0.5
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "tanh"
+ *   value  optimizer            enum                   construct default "adam"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_DDPG "rl.make_ddpg"
+/* rl.make_ddpg: The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters and defaults are Stable-Baselines3's. Returns state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.001
+ *   value  buffer_size          union                  construct default 1000000
+ *   value  learning_starts      union                  construct default 100
+ *   value  batch_size           union                  construct default 256
+ *   value  tau                  number                 construct default 0.005
+ *   value  gamma                number                 construct default 0.99
+ *   value  train_freq           union                  construct default 1
+ *   value  gradient_steps       union                  construct default 1
+ *   value  action_noise         number                 construct default 0.0
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "relu"
+ *   value  optimizer            enum                   construct default "adam"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_TD3 "rl.make_td3"
+/* rl.make_td3: The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters and defaults are Stable-Baselines3's. Returns state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.001
+ *   value  buffer_size          union                  construct default 1000000
+ *   value  learning_starts      union                  construct default 100
+ *   value  batch_size           union                  construct default 256
+ *   value  tau                  number                 construct default 0.005
+ *   value  gamma                number                 construct default 0.99
+ *   value  train_freq           union                  construct default 1
+ *   value  gradient_steps       union                  construct default 1
+ *   value  action_noise         number                 construct default 0.0
+ *   value  policy_delay         union                  construct default 2
+ *   value  target_policy_noise  number                 construct default 0.2
+ *   value  target_noise_clip    number                 construct default 0.5
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "relu"
+ *   value  optimizer            enum                   construct default "adam"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_SAC "rl.make_sac"
+/* rl.make_sac: The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here. Returns state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.0003
+ *   value  buffer_size          union                  construct default 1000000
+ *   value  learning_starts      union                  construct default 100
+ *   value  batch_size           union                  construct default 256
+ *   value  tau                  number                 construct default 0.005
+ *   value  gamma                number                 construct default 0.99
+ *   value  train_freq           union                  construct default 1
+ *   value  gradient_steps       union                  construct default 1
+ *   value  ent_coef             union                  construct default null
+ *   value  target_update_interval union                  construct default 1
+ *   value  target_entropy       union                  construct default null
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "relu"
+ *   value  optimizer            enum                   construct default "adam"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_MAKE_APG "rl.make_apg"
+/* rl.make_apg: The record of an analytic policy gradient agent with nothing learned, what APG(env) holds, for an action that is numbers: the environment's own programs are differentiated, so an update follows the exact gradient of the discounted rewards of the next horizon steps, back through the dynamics, the reward and the policy. Nothing passes back over the end of an episode. With bounds the action is tanh laid over them, without it is the network's answer, and with net_arch=[] the policy is linear. Returns state.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  env                  model      F64 [...]
+ *   array  net_arch             data       I32 [...] (optional)
+ *   value  learning_rate        union                  construct default 0.0003
+ *   value  horizon              union                  construct default 32
+ *   value  gamma                number                 construct default 0.99
+ *   value  max_grad_norm        number                 construct default 1.0
+ *   value  n_envs               union                  construct default 1
+ *   value  activation           enum                   construct default "tanh"
+ *   value  optimizer            enum                   construct default "adam"
+ *   value  seed                 union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_LEARN "rl.learn"
+/* rl.learn: The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  total_timesteps      union                  construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_OBSERVE "rl.observe"
+/* rl.observe: The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  observations         data       F32 [...]
+ *   array  actions              data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  next_observations    data       F32 [...]
+ *   array  terminated           data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_OBSERVE_VJP "rl.observe_vjp"
+/* rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  observations         data       F32 [...]
+ *   array  actions              data       F32 [...]
+ *   array  rewards              data       F32 [...]
+ *   array  next_observations    data       F32 [...]
+ *   array  grad_state           gradient   F32 [...]
+ *   array  terminated           data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_state           data   F32 [...]
+ *   output grad_observations    data   F32 [...]
+ *   output grad_actions         data   F32 [...]
+ *   output grad_rewards         data   F32 [...]
+ *   output grad_next_observations data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TRAIN "rl.train"
+/* rl.train: The record of a DQN, DDPG, TD3 or SAC agent after gradient_steps updates from the transitions it keeps, what agent.train(gradient_steps) keeps, without a step of an environment. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  gradient_steps       union                  construct default 1
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_PREDICT "rl.predict"
+/* rl.predict: The action of an agent for each observation, as its environment takes it, what agent.predict(observation) answers, all in one launch. Stable-Baselines3 draws by default; here deterministic=True is the default. In a recording mojolearn.ops Session the surest actions of an agent whose actions are numbers carry a gradient in observation. On a GPU the observations and the actions stay there; the host reads the record's settings and its environment. Returns actions: (n,), whole numbers, where they are numbered, else (n, n_action).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  observation          data       F32 [...]
+ *   value  deterministic        truthy                 construct default true
+ *   value  first_draw           union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output actions              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_PREDICT_VJP "rl.predict_vjp"
+/* rl.predict_vjp: The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  observation          data       F32 [...]
+ *   array  grad_actions         gradient   F32 [...]
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_EVALUATE_POLICY "rl.evaluate_policy"
+/* rl.evaluate_policy: What an agent earns in an episode, what agent.evaluate(...) answers: n_eval_episodes episodes from first states that learning does not use, every one walked to its end in one launch. In a recording mojolearn.ops Session, with deterministic=True and actions that are numbers, mean_reward, std_reward and episode_rewards carry a gradient in state, back through the episodes' steps. Returns mean_reward and std_reward, and episode_rewards and episode_lengths, (n_eval_episodes,).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  n_eval_episodes      union                  construct default 10
+ *   value  deterministic        truthy                 construct default true
+ *   value  max_episode_steps    union                  construct default null
+ *   value  device               device                 construct default null
+ *   output mean_reward          data   F32 [...]
+ *   output std_reward           data   F32 [...]
+ *   output episode_rewards      data   F32 [...]
+ *   output episode_lengths      data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_EVALUATE_POLICY_VJP "rl.evaluate_policy_vjp"
+/* rl.evaluate_policy_vjp: The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_mean_reward     gradient   F32 [...] (optional)
+ *   array  grad_std_reward      gradient   F32 [...] (optional)
+ *   array  grad_episode_rewards data       F32 [...] (optional)
+ *   value  n_eval_episodes      union                  construct default 10
+ *   value  max_episode_steps    union                  construct default null
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_GET_PARAMETERS "rl.get_parameters"
+/* rl.get_parameters: The learned numbers of an agent, one behind another, what agent.get_parameters() answers: the policy's (or the action values') network, tower after tower, then the critics', then the logarithm of SAC's ent_coef. A layer is its weights, (inputs, outputs), row after row, and its biases. Of A2C and PPO the towers are the policy and the value, and behind them the logarithms of the deviations where an action is numbers. In a recording mojolearn.ops Session they carry a gradient in state. Returns parameters, float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output parameters           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_GET_PARAMETERS_VJP "rl.get_parameters_vjp"
+/* rl.get_parameters_vjp: The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_parameters      gradient   F32 [...]
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_SET_PARAMETERS_VJP "rl.set_parameters_vjp"
+/* rl.set_parameters_vjp: The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  grad_state           gradient   F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_state           data   F32 [...]
+ *   output grad_parameters      data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_RL_SET_PARAMETERS "rl.set_parameters"
+/* rl.set_parameters: The record of an agent with these numbers for its learned ones, what agent.set_parameters(parameters) keeps: the target networks take them too, and the optimizer begins anew, its updates and their batches counted from 0 again. The transitions, their priorities and the environments go on. In a recording mojolearn.ops Session the record carries a gradient in state and parameters. Returns state.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  parameters           model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_RL_TRAINING_STATISTICS "rl.training_statistics"
+/* rl.training_statistics: How far an agent has come, what agent.statistics() answers, read from the record's settings on the host. Returns timesteps, the steps of all its environments, updates, episodes, those that ended in the last call of learn, mean_return, their mean sum of rewards, 0 where none ended, and loss, that of the last batch.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output timesteps            data   I64 []
+ *   output updates              data   I64 []
+ *   output episodes             data   I64 []
+ *   output mean_return          data   F32 [...]
+ *   output loss                 data   F32 [...]
  */
 
 #define MOJOLEARN_FN_NUMERIC_MODE "numeric_mode"
@@ -67077,6 +68549,669 @@
  *   output kurtosis             data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STREAMING_ADWIN "streaming.adwin"
+/* streaming.adwin: The record of an adaptive window that has seen nothing, what ADWIN(delta) holds. The window keeps the newest values of a stream as long as no older part of it has a mean that differs from the newer part's by more than chance explains; where one has, the older values are dropped, and that is a change. Returns state, one float64 array, (n_streams, words), and the answers of adwin_update for a stream without values.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  delta                number                 construct default 0.002
+ *   value  clock                number                 construct default 32
+ *   value  max_buckets          number                 construct default 5
+ *   value  min_window_length    number                 construct default 5
+ *   value  grace_period         number                 construct default 10
+ *   value  n_streams            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output estimation           data   F64 [...]
+ *   output width                data   I64 [...]
+ *   output total                data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output changes              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_DDM "streaming.ddm"
+/* streaming.ddm: The record of the drift detection method with nothing seen, what DDM() holds. It watches the errors of a classifier, 1 for a wrong answer and 0 for a right one: with p their share and s = sqrt(p (1 - p) / n), a change is where p + s passes the least p + s so far by drift_threshold times the s of then, a warning where it passes it by warning_threshold times. Returns state and the answers of ddm_update for a stream without values.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  warm_start           number                 construct default 30
+ *   value  warning_threshold    number                 construct default 2.0
+ *   value  drift_threshold      number                 construct default 3.0
+ *   value  n_streams            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output warning_detected     data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ *   output warnings             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_EDDM "streaming.eddm"
+/* streaming.eddm: The record of the early drift detection method with nothing seen, what EDDM() holds. It watches how far apart the errors of a classifier are (1 for a wrong answer, 0 for a right one): with m and s the mean and the deviation of the distances, a change is where m + 2 s falls below beta times its largest value so far, a warning where it falls below alpha times. Made for changes that come slowly. Returns state and the answers of eddm_update for a stream without values.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  warm_start           number                 construct default 30
+ *   value  alpha                number                 construct default 0.95
+ *   value  beta                 number                 construct default 0.9
+ *   value  n_streams            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output warning_detected     data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ *   output warnings             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PAGE_HINKLEY "streaming.page_hinkley"
+/* streaming.page_hinkley: The record of the Page-Hinkley test with nothing seen, what PageHinkley() holds. It sums how far each value x is above the mean m of the values so far, U = alpha U + (x - m) - delta and D = alpha D + (x - m) + delta: a change is where U stands more than threshold above the least it was, or D more than threshold below the largest. Returns state and the answers of page_hinkley_update for a stream without values.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  min_instances        number                 construct default 30
+ *   value  delta                number                 construct default 0.005
+ *   value  threshold            number                 construct default 50.0
+ *   value  alpha                number                 construct default 0.9999
+ *   value  mode                 enum                   construct default "both"
+ *   value  n_streams            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_KSWIN "streaming.kswin"
+/* streaming.kswin: The record of the windowed test of Kolmogorov and Smirnov with nothing seen, what KSWIN() holds. Once window_size values are in, each new one asks whether the newest stat_size of them and as many drawn from the older ones, none twice, could be of one law: a change is where the chance of their distance is at most alpha and the distance above 0.1. The older values are then dropped. It makes no assumption on the law. Returns state and the answers of kswin_update for a stream without values.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  alpha                number                 construct default 0.005
+ *   value  window_size          number                 construct default 100
+ *   value  stat_size            number                 construct default 30
+ *   value  seed                 union                  construct default null
+ *   value  window               refuse_unless_default  construct default null
+ *   value  n_streams            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_QUANTILE "streaming.quantile"
+/* streaming.quantile: The record of a running quantile of a stream with nothing seen, what Quantile(q) holds: the P-square algorithm of Jain and Chlamtac, which keeps five numbers however long the stream is. Returns state and value.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  q                    number                 construct default 0.5
+ *   value  n_streams            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_ADWIN_UPDATE "streaming.adwin_update"
+/* streaming.adwin_update: The window after the values x, in their order, what detector.update(x) keeps. A batch of n values leaves the same numbers, to the last bit, as n calls of one value. Each value may cut the window the next one meets, so the values of one stream are folded one after another by one thread of the device; give many streams as columns and they run side by side. Returns state, drift_detected, n_detections, estimation, width, total, variance and changes, 1 at each value that was a change.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output estimation           data   F64 [...]
+ *   output width                data   I64 [...]
+ *   output total                data   F64 [...]
+ *   output variance             data   F64 [...]
+ *   output changes              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_DDM_UPDATE "streaming.ddm_update"
+/* streaming.ddm_update: The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing. Each value is compared with what the ones before it left, so one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output warning_detected     data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ *   output warnings             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_EDDM_UPDATE "streaming.eddm_update"
+/* streaming.eddm_update: The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. A warning stands until the next error. After a change it begins again. Returns state, drift_detected, warning_detected, n_detections, changes and warnings.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output warning_detected     data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ *   output warnings             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PAGE_HINKLEY_UPDATE "streaming.page_hinkley_update"
+/* streaming.page_hinkley_update: The test after the values x, in their order, what detector.update(x) keeps. How the values are cut into batches changes nothing; one stream is folded by one thread of the device and streams given as columns run side by side. After a change it begins again. Returns state, drift_detected, n_detections and changes.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_KSWIN_UPDATE "streaming.kswin_update"
+/* streaming.kswin_update: The window after the values x, in their order, what detector.update(x) keeps. The older sample of each test is drawn by the seed, the stream's number and the value's place in it, so how the values are cut into batches changes nothing. One stream is folded by one thread of the device and streams given as columns run side by side. Returns state, drift_detected, n_detections and changes.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output drift_detected       data   I64 [...]
+ *   output n_detections         data   I64 [...]
+ *   output changes              data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_QUANTILE_UPDATE "streaming.quantile_update"
+/* streaming.quantile_update: The running quantile after the values x, in their order, what quantile.update(x) keeps. Each value moves the five markers the next one meets, so one stream is folded by one thread of the device and streams given as columns run side by side. In a recording mojolearn.ops Session value carries a gradient in x. Returns state and value.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output state                data   F64 [...]
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_HOEFFDING_TREE_CLASSIFIER "streaming.hoeffding_tree_classifier"
+/* streaming.hoeffding_tree_classifier: A Hoeffding tree that has learned nothing, what HoeffdingTreeClassifier(n_features, n_classes) holds: a decision tree for a stream, which sees each row once. A leaf keeps, of each feature and class, a normal distribution or the counts of the categories, and splits once the best feature gains more than the second by Hoeffding's bound: it then is, with probability 1 - delta, the one that all the rows to come would choose. Returns model, one float64 array of a fixed size, and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_classes            number                 construct default null
+ *   value  grace_period         number                 construct default 200
+ *   value  max_depth            number                 construct default null
+ *   value  split_criterion      enum                   construct default "info_gain"
+ *   value  delta                number                 construct default 1e-07
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "nba"
+ *   value  nb_threshold         number                 construct default 0
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  splitter             refuse_unless_default  construct default null
+ *   value  binary_split         truthy                 construct default false
+ *   value  min_branch_fraction  number                 construct default 0.01
+ *   value  max_share_to_split   number                 construct default 0.99
+ *   value  max_size             number                 construct default 100.0
+ *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  stop_mem_management  refuse_unless_default  construct default true
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  n_splits             number                 construct default 10
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_HOEFFDING_TREE_REGRESSOR "streaming.hoeffding_tree_regressor"
+/* streaming.hoeffding_tree_regressor: A Hoeffding tree for targets that are numbers, with nothing learned, what HoeffdingTreeRegressor(n_features) holds. A leaf keeps, of each feature, the mean and the spread of the targets in slots of width radius, and splits where the best feature takes away more of the targets' variance than the second by Hoeffding's bound on their ratio. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  grace_period         number                 construct default 200
+ *   value  max_depth            number                 construct default null
+ *   value  delta                number                 construct default 1e-07
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "adaptive"
+ *   value  leaf_model           refuse_unless_default  construct default null
+ *   value  model_selector_decay number                 construct default 0.95
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  splitter             refuse_unless_default  construct default null
+ *   value  min_samples_split    number                 construct default 5
+ *   value  binary_split         truthy                 construct default false
+ *   value  max_size             number                 construct default 100.0
+ *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  stop_mem_management  refuse_unless_default  construct default true
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  radius               number                 construct default 0.25
+ *   value  leaf_learning_rate   number                 construct default 0.01
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_HOEFFDING_ADAPTIVE_TREE_CLASSIFIER "streaming.hoeffding_adaptive_tree_classifier"
+/* streaming.hoeffding_adaptive_tree_classifier: A Hoeffding tree that follows a stream that changes, with nothing learned, what HoeffdingAdaptiveTreeClassifier(n_features, n_classes) holds. Every node watches its own error with an ADWIN. Where a branch's error grows, a new tree is grown beside it from the rows that pass there, and takes its place once it is better; where it turns out worse, it is dropped. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_classes            number                 construct default null
+ *   value  grace_period         number                 construct default 200
+ *   value  max_depth            number                 construct default null
+ *   value  split_criterion      enum                   construct default "info_gain"
+ *   value  delta                number                 construct default 1e-07
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "nba"
+ *   value  nb_threshold         number                 construct default 0
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  splitter             refuse_unless_default  construct default null
+ *   value  bootstrap_sampling   truthy                 construct default true
+ *   value  drift_window_threshold number                 construct default 300
+ *   value  drift_detector       refuse_unless_default  construct default null
+ *   value  switch_significance  number                 construct default 0.05
+ *   value  binary_split         truthy                 construct default false
+ *   value  min_branch_fraction  number                 construct default 0.01
+ *   value  max_share_to_split   number                 construct default 0.99
+ *   value  max_size             number                 construct default 100.0
+ *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  stop_mem_management  refuse_unless_default  construct default true
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  seed                 union                  construct default null
+ *   value  max_alternates       number                 construct default 4
+ *   value  n_splits             number                 construct default 10
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_HOEFFDING_ADAPTIVE_TREE_REGRESSOR "streaming.hoeffding_adaptive_tree_regressor"
+/* streaming.hoeffding_adaptive_tree_regressor: A Hoeffding tree for targets that are numbers that follows a stream that changes, with nothing learned, what HoeffdingAdaptiveTreeRegressor(n_features) holds: hoeffding_tree_regressor's leaves and splits with hoeffding_adaptive_tree_classifier's trees beside branches. What a node's ADWIN reads is the size of the error beside the errors so far, |y - answer| / (3 r), at most 1, with r the root of the mean square of the tree's errors. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  grace_period         number                 construct default 200
+ *   value  max_depth            number                 construct default null
+ *   value  delta                number                 construct default 1e-07
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "adaptive"
+ *   value  leaf_model           refuse_unless_default  construct default null
+ *   value  model_selector_decay number                 construct default 0.95
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  splitter             refuse_unless_default  construct default null
+ *   value  min_samples_split    number                 construct default 5
+ *   value  bootstrap_sampling   truthy                 construct default true
+ *   value  drift_window_threshold number                 construct default 300
+ *   value  drift_detector       refuse_unless_default  construct default null
+ *   value  switch_significance  number                 construct default 0.05
+ *   value  binary_split         truthy                 construct default false
+ *   value  max_size             number                 construct default 100.0
+ *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  stop_mem_management  refuse_unless_default  construct default true
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  seed                 union                  construct default null
+ *   value  max_alternates       number                 construct default 4
+ *   value  radius               number                 construct default 0.25
+ *   value  leaf_learning_rate   number                 construct default 0.01
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_ARF_CLASSIFIER "streaming.arf_classifier"
+/* streaming.arf_classifier: An adaptive random forest that has learned nothing, what ARFClassifier(n_features, n_classes) holds. Each tree takes a row as often as its own Poisson draw says (member m's draws are those of RandomStream(seed, m).poisson(lambda_value), one a row of the stream), looks at a few features a leaf, drawn when the leaf is made, and watches its own error with two ADWIN: at a warning a new tree begins to learn beside it, at a change that one takes its place. The trees' probabilities are added, each times the share of rows its tree has answered right. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_classes            number                 construct default null
+ *   value  n_models             number                 construct default 10
+ *   value  max_features         union                  construct default "sqrt"
+ *   value  lambda_value         number                 construct default 6
+ *   value  metric               refuse_unless_default  construct default null
+ *   value  disable_weighted_vote truthy                 construct default false
+ *   value  drift_detector       refuse_unless_default  construct default null
+ *   value  warning_detector     refuse_unless_default  construct default null
+ *   value  grace_period         number                 construct default 50
+ *   value  max_depth            number                 construct default null
+ *   value  split_criterion      enum                   construct default "info_gain"
+ *   value  delta                number                 construct default 0.01
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "nba"
+ *   value  nb_threshold         number                 construct default 0
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  splitter             refuse_unless_default  construct default null
+ *   value  binary_split         truthy                 construct default false
+ *   value  min_branch_fraction  number                 construct default 0.01
+ *   value  max_share_to_split   number                 construct default 0.99
+ *   value  max_size             number                 construct default 100.0
+ *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  stop_mem_management  refuse_unless_default  construct default true
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  seed                 union                  construct default null
+ *   value  drift_delta          number                 construct default 0.001
+ *   value  warning_delta        number                 construct default 0.01
+ *   value  n_splits             number                 construct default 10
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_ARF_REGRESSOR "streaming.arf_regressor"
+/* streaming.arf_regressor: An adaptive random forest for targets that are numbers, with nothing learned, what ARFRegressor(n_features) holds: arf_classifier's draws of rows and features, its warnings and its replaced trees, over hoeffding_tree_regressor's leaves and splits. What a tree's two ADWIN read is the size of its error beside its errors so far, |y - answer| / (3 r), at most 1, with r the root of their mean square. The answer is the median of the trees' numbers or their mean. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_models             number                 construct default 10
+ *   value  max_features         union                  construct default "sqrt"
+ *   value  aggregation_method   enum                   construct default "median"
+ *   value  lambda_value         number                 construct default 6
+ *   value  metric               refuse_unless_default  construct default null
+ *   value  disable_weighted_vote truthy                 construct default true
+ *   value  drift_detector       refuse_unless_default  construct default null
+ *   value  warning_detector     refuse_unless_default  construct default null
+ *   value  grace_period         number                 construct default 50
+ *   value  max_depth            number                 construct default null
+ *   value  delta                number                 construct default 0.01
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "adaptive"
+ *   value  leaf_model           refuse_unless_default  construct default null
+ *   value  model_selector_decay number                 construct default 0.95
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  splitter             refuse_unless_default  construct default null
+ *   value  min_samples_split    number                 construct default 5
+ *   value  binary_split         truthy                 construct default false
+ *   value  max_size             number                 construct default 100.0
+ *   value  memory_estimate_period ignored                construct default 1000000
+ *   value  stop_mem_management  refuse_unless_default  construct default true
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  seed                 union                  construct default null
+ *   value  drift_delta          number                 construct default 0.001
+ *   value  warning_delta        number                 construct default 0.01
+ *   value  radius               number                 construct default 0.25
+ *   value  leaf_learning_rate   number                 construct default 0.01
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_OZA_BAGGING_CLASSIFIER "streaming.oza_bagging_classifier"
+/* streaming.oza_bagging_classifier: Online bagging of Hoeffding trees with nothing learned (N. Oza and S. Russell), what OzaBaggingClassifier(n_features, n_classes) holds: each tree takes a row as often as its own Poisson draw of mean 1 says, which is what drawing a sample with replacement comes to on a stream that does not end. The trees' probabilities are added. River's ensemble.BaggingClassifier over a HoeffdingTreeClassifier. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_classes            number                 construct default null
+ *   value  n_models             number                 construct default 10
+ *   value  seed                 union                  construct default null
+ *   value  grace_period         number                 construct default 200
+ *   value  max_depth            number                 construct default null
+ *   value  split_criterion      enum                   construct default "info_gain"
+ *   value  delta                number                 construct default 1e-07
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "nba"
+ *   value  nb_threshold         number                 construct default 0
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  binary_split         truthy                 construct default false
+ *   value  min_branch_fraction  number                 construct default 0.01
+ *   value  max_share_to_split   number                 construct default 0.99
+ *   value  max_size             number                 construct default 100.0
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  n_splits             number                 construct default 10
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_OZA_BOOSTING_CLASSIFIER "streaming.oza_boosting_classifier"
+/* streaming.oza_boosting_classifier: Online boosting of Hoeffding trees with nothing learned (N. Oza and S. Russell), what OzaBoostingClassifier(n_features, n_classes) holds: the trees take a row one after another, each as often as a Poisson draw says whose mean is lower where the tree before answered the row right and higher where it did not. The trees' probabilities are added, each times ln((1 - e) / e), e its share of weight answered wrong, and a tree that is wrong half the time or more is not counted. What a tree is given depends on the one before it, so the trees learn a batch in turn. River's ensemble.AdaBoostClassifier over a HoeffdingTreeClassifier. Returns model and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_classes            number                 construct default null
+ *   value  n_models             number                 construct default 10
+ *   value  seed                 union                  construct default null
+ *   value  grace_period         number                 construct default 200
+ *   value  max_depth            number                 construct default null
+ *   value  split_criterion      enum                   construct default "info_gain"
+ *   value  delta                number                 construct default 1e-07
+ *   value  tau                  number                 construct default 0.05
+ *   value  leaf_prediction      enum                   construct default "nba"
+ *   value  nb_threshold         number                 construct default 0
+ *   value  nominal_attributes   number_list            construct default null
+ *   value  binary_split         truthy                 construct default false
+ *   value  min_branch_fraction  number                 construct default 0.01
+ *   value  max_share_to_split   number                 construct default 0.99
+ *   value  max_size             number                 construct default 100.0
+ *   value  remove_poor_attrs    truthy                 construct default false
+ *   value  merit_preprune       truthy                 construct default true
+ *   value  n_splits             number                 construct default 10
+ *   value  max_categories       number                 construct default 16
+ *   value  max_leaves           number                 construct default 128
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_ALMA_CLASSIFIER "streaming.alma_classifier"
+/* streaming.alma_classifier: A linear classifier of two classes, 0 and 1, that has learned nothing, what ALMAClassifier(n_features) holds: the approximate large margin algorithm of C. Gentile. A row moves the weights only where its margin is too small, by a step that shrinks with the count of such rows, and the weights are kept to a length of at most 1. Rows should be scaled to a length of at most 1 too. Returns model, one float64 array, and y_pred, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  p                    refuse_unless_default  construct default 2
+ *   value  alpha                number                 construct default 0.9
+ *   value  B                    number                 construct default 1.1111111111111112
+ *   value  C                    number                 construct default 1.4142135623730951
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_LEARN_MANY "streaming.learn_many"
+/* streaming.learn_many: The model after the rows X with the labels y, in their order, what model.learn_many(X, y) keeps. Every row counts as if it came alone: a batch of n rows leaves the same model, to the last bit, as n calls of one row, and a batch is the fast way, since the rows between two splits are worked through side by side, a feature or a row a thread. On a GPU the arrays stay there; the host reads the model's 40 settings, one number of a check of the labels, and one number a round of rows, whether any are left. Returns model.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  w                    data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_TEST_THEN_LEARN "streaming.test_then_learn"
+/* streaming.test_then_learn: learn_many, and what the model answered of each row just before it learned it, what model.test_then_learn(X, y) keeps and answers: the prequential test of a stream, in which every row is first a question and then a lesson. mojolearn.metrics.accuracy_score(y, y_pred), or any other metric of labels, is then the progressive validation score. Returns model and y_pred, (n,).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  w                    data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_TEST_THEN_LEARN_VALUES "streaming.test_then_learn_values"
+/* streaming.test_then_learn_values: As test_then_learn, of a regressor: what it answered of each row just before it learned it. In a recording mojolearn.ops Session y_pred of a HoeffdingTreeRegressor carries a gradient in X, y and w, through what was learned: rows of weight 0 behind the others ask the model without teaching it. Returns model and y_pred, (n,), float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  w                    data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output y_pred               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PREDICT_MANY "streaming.predict_many"
+/* streaming.predict_many: The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones. A model that has learned nothing answers class 0. Of a CluStream or a DenStream the place of the nearest micro-cluster. Returns y_pred, (n,), or one number for one row.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output y_pred               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PREDICT_PROBA_MANY "streaming.predict_proba_many"
+/* streaming.predict_proba_many: The probability of each class at each row of X, what model.predict_proba_many(X) answers; 0 everywhere of a model that has learned nothing. Returns y_proba, (n, n_classes), or (n_classes,) for one row.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output y_proba              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PREDICT_VALUES "streaming.predict_values"
+/* streaming.predict_values: A regressor's answer at each row of X, what model.predict_many(X) of a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answers. Returns y_pred, (n,), or one number for one row.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output y_pred               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PREDICT_PROBA_MANY_VJP "streaming.predict_proba_many_vjp"
+/* streaming.predict_proba_many_vjp: The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  grad_y_proba         data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PREDICT_VALUES_VJP "streaming.predict_values_vjp"
+/* streaming.predict_values_vjp: The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  grad_y_pred          data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_ADWIN_UPDATE_VJP "streaming.adwin_update_vjp"
+/* streaming.adwin_update_vjp: The gradient of a number in the values x that adwin_update was given, given its gradient in estimation, total or variance: the vector-Jacobian product. state is the record adwin_update answered. Which values the window still holds is a decision, held: a value it has dropped has the gradient 0. Returns grad_x, of x's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   array  grad_estimation      data       F32 [...] (optional)
+ *   array  grad_total           data       F32 [...] (optional)
+ *   array  grad_variance        data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_QUANTILE_UPDATE_VJP "streaming.quantile_update_vjp"
+/* streaming.quantile_update_vjp: The gradient of a number in the values x that quantile_update was given, given its gradient in value, the estimate after them: the vector-Jacobian product. state is the record quantile_update was given, before the values. Which markers a value moves, and by how many places, are decisions, held: a marker's height then moves with its neighbours' by its parabola. Returns grad_x, of x's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  state                model      F64 [...]
+ *   array  x                    data       F32 [...]
+ *   array  grad_value           data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_x               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_TEST_THEN_LEARN_VALUES_VJP "streaming.test_then_learn_values_vjp"
+/* streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  grad_y_pred          data       F32 [...]
+ *   array  w                    data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F32 [...]
+ *   output grad_y               data   F32 [...]
+ *   output grad_w               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_CLUSTREAM "streaming.clustream"
+/* streaming.clustream: A summary of a stream by micro-clusters, without one yet, what CluStream(n_features) holds: the online step of Aggarwal, Han, Wang and Yu's CluStream. Each of at most max_micro_clusters keeps the weight, the centre and the spread of rows that lay close together and how new they are; a row that lies near none begins one, in the place of one that has become too old or of one of the two nearest, which are joined. Returns model, one float64 array of a fixed size, and labels, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  n_macro_clusters     refuse_unless_default  construct default null
+ *   value  max_micro_clusters   number                 construct default 100
+ *   value  micro_cluster_r_factor number                 construct default 2.0
+ *   value  time_window          number                 construct default 1000
+ *   value  time_gap             refuse_unless_default  construct default null
+ *   value  seed                 refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output labels               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_DENSTREAM "streaming.denstream"
+/* streaming.denstream: A summary of a stream by micro-clusters whose weights fade, without one yet, what DenStream(n_features) holds: the online step of Cao, Ester, Qian and Zhou's DenStream. A row joins the nearest micro-cluster whose radius stays at most epsilon with it, or begins an outlier one, which becomes a potential one once its weight passes beta mu; the faint ones are dropped from time to time. Returns model, one float64 array of a fixed size, and labels, empty.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_features           number                 construct default null
+ *   value  decaying_factor      number                 construct default 0.25
+ *   value  beta                 number                 construct default 0.75
+ *   value  mu                   number                 construct default 2.0
+ *   value  epsilon              number                 construct default 0.02
+ *   value  n_samples_init       refuse_unless_default  construct default null
+ *   value  stream_speed         number                 construct default 100
+ *   value  max_micro_clusters   number                 construct default 100
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output labels               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_CLUSTER_MANY "streaming.cluster_many"
+/* streaming.cluster_many: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output model                data   F64 [...]
+ *   output labels               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_MICRO_CLUSTERS "streaming.micro_clusters"
+/* streaming.micro_clusters: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output centers              data   F32 [...]
+ *   output weights              data   F32 [...]
+ *   output radii                data   F32 [...]
+ *   output kinds                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_TREE_NODES "streaming.tree_nodes"
+/* streaming.tree_nodes: What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   value  device               device                 construct default null
+ *   output node                 data   I64 [...]
+ *   output parent               data   I64 [...]
+ *   output feature              data   I64 [...]
+ *   output threshold            data   F64 [...]
+ *   output first_child          data   I64 [...]
+ *   output depth                data   I64 [...]
+ *   output weight               data   F64 [...]
+ *   output n_warnings           data   I64 [...]
+ *   output n_drifts             data   I64 [...]
+ *   output n_alternates         data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_HOEFFDING_BOUND "streaming.hoeffding_bound"
+/* streaming.hoeffding_bound: Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32 [...]
+ *   value  range_val            number                 construct default 1.0
+ *   value  delta                number                 construct default 1e-07
+ *   value  device               device                 construct default null
+ *   output bound                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_PROGRESSIVE_VAL_SCORE "streaming.progressive_val_score"
+/* streaming.progressive_val_score: The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  X                    x          F32 [n,d]
+ *   array  y                    y          labels [n] (optional)
+ *   value  estimator            estimator              construct default null
+ *   value  scoring              scorer                 construct default null
+ *   value  batch_size           number                 construct default 32
+ *   value  device               device                 construct default null
+ *   output score                data   F64 []
+ *   output scores               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_LOGRANK_TEST "logrank_test"
 /* logrank_test: Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
@@ -67758,11 +69893,14 @@
  */
 
 #define MOJOLEARN_FN_TSML_SOFT_DTW "tsml.soft_dtw"
-/* tsml.soft_dtw: Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
+/* tsml.soft_dtw: Soft-DTW between two series (Cuturi and Blondel 2017), tslearn.metrics.soft_dtw: -gamma times the logarithm of the sum over all alignments of exp(-cost / gamma), a cost the sum of squared distances along the alignment. It is smooth in both series; for gamma to 0 it is the square of dtw. It may be below 0. A band leaves the sum the alignments within it; where it leaves none the distance is infinite. Returns one number, float32. In a recording mojolearn.ops Session it carries gradients in both series. Example: soft_dtw([0.], [3.]) is 9: there is one alignment.
  *   devices cpu, gpu, modes identical, fast
- *   array  ts1                  data       F32/F64 [...]
- *   array  ts2                  data       F32/F64 [...]
+ *   array  s1                   data       F32/F64 [...]
+ *   array  s2                   data       F32/F64 [...]
  *   value  gamma                number                 construct default 1.0
+ *   value  global_constraint    union                  construct default null
+ *   value  sakoe_chiba_radius   union                  construct default null
+ *   value  itakura_max_slope    union                  construct default null
  *   value  be                   refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output distance             data   F32 [...]
@@ -67771,9 +69909,12 @@
 #define MOJOLEARN_FN_TSML_SOFT_DTW_ALIGNMENT "tsml.soft_dtw_alignment"
 /* tsml.soft_dtw_alignment: Soft-DTW with its expected alignment, tslearn.metrics.soft_dtw_alignment: for every pair of times the share of the alignments, each weighted by exp(-cost / gamma), that go through it, which is the gradient of soft_dtw in the costs. Returns alignment, (times1, times2), and similarity, soft_dtw's number, float32. In a recording mojolearn.ops Session similarity carries gradients. Example: soft_dtw_alignment([0.], [3.]) is ([[1]], 9).
  *   devices cpu, gpu, modes identical, fast
- *   array  ts1                  data       F32/F64 [...]
- *   array  ts2                  data       F32/F64 [...]
+ *   array  s1                   data       F32/F64 [...]
+ *   array  s2                   data       F32/F64 [...]
  *   value  gamma                number                 construct default 1.0
+ *   value  global_constraint    union                  construct default null
+ *   value  sakoe_chiba_radius   union                  construct default null
+ *   value  itakura_max_slope    union                  construct default null
  *   value  be                   refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output alignment            data   F32 [...]
@@ -67786,6 +69927,11 @@
  *   array  dataset1             data       F32/F64 [...]
  *   array  dataset2             data       F32/F64 [...] (optional)
  *   value  gamma                number                 construct default 1.0
+ *   value  global_constraint    union                  construct default null
+ *   value  sakoe_chiba_radius   union                  construct default null
+ *   value  itakura_max_slope    union                  construct default null
+ *   value  n_jobs               ignored                construct default null
+ *   value  verbose              refuse_unless_default  construct default 0
  *   value  be                   refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output distances            data   F32 [...]
@@ -67797,6 +69943,11 @@
  *   array  dataset1             data       F32/F64 [...]
  *   array  dataset2             data       F32/F64 [...] (optional)
  *   value  gamma                number                 construct default 1.0
+ *   value  global_constraint    union                  construct default null
+ *   value  sakoe_chiba_radius   union                  construct default null
+ *   value  itakura_max_slope    union                  construct default null
+ *   value  n_jobs               ignored                construct default null
+ *   value  verbose              refuse_unless_default  construct default 0
  *   value  be                   refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output distances            data   F32 [...]
@@ -67864,6 +70015,8 @@
  *   value  tol                  number                 construct default 1e-05
  *   value  metric_params        refuse_unless_default  construct default null
  *   value  verbose              refuse_unless_default  construct default 0
+ *   value  n_init               refuse_unless_default  construct default 1
+ *   value  n_jobs               ignored                construct default null
  *   value  global_constraint    union                  construct default null
  *   value  sakoe_chiba_radius   union                  construct default null
  *   value  itakura_max_slope    union                  construct default null
@@ -67872,7 +70025,7 @@
  */
 
 #define MOJOLEARN_FN_TSML_SOFTDTW_BARYCENTER "tsml.softdtw_barycenter"
-/* tsml.softdtw_barycenter: The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: method is 'mm', this iteration; its 'L-BFGS-B' is refused. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
+/* tsml.softdtw_barycenter: The barycenter of series under soft-DTW, what tslearn.barycenters.softdtw_barycenter seeks: the series whose weighted sum of soft_dtw to the series of X is least. Each iteration puts every time at the mean of the numbers aligned with it, each by its expected share, which makes an upper bound of the sum least that touches it at the present barycenter: the sum never rises and no step size is chosen. The barycenter begins at init, or at the mean of the series. Returns (times, d), float32. In a recording mojolearn.ops Session it carries gradients in X and the weights, of a barycenter that has settled: one more iteration moves it by less than a thousandth of its greatest number (a smaller tol and a larger max_iter than the defaults). Difference from tslearn: the iteration is this one and not a quasi-Newton method; the band's numbers are arguments of their own. Example: softdtw_barycenter([[1.], [3.]]) is [[2]].
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F32/F64 [...]
  *   array  weights              data       F32/F64 [...] (optional)
@@ -67881,6 +70034,10 @@
  *   value  method               refuse_unless_default  construct default "mm"
  *   value  tol                  number                 construct default 0.001
  *   value  max_iter             number                 construct default 50
+ *   value  n_jobs               ignored                construct default null
+ *   value  global_constraint    union                  construct default null
+ *   value  sakoe_chiba_radius   union                  construct default null
+ *   value  itakura_max_slope    union                  construct default null
  *   value  device               device                 construct default null
  *   output barycenter           data   F32 [...]
  */
@@ -67909,6 +70066,9 @@
  *   array  grad                 data       F32/F64 [...]
  *   array  weights              data       F32/F64 [...] (optional)
  *   value  gamma                number                 construct default 1.0
+ *   value  global_constraint    union                  construct default null
+ *   value  sakoe_chiba_radius   union                  construct default null
+ *   value  itakura_max_slope    union                  construct default null
  *   value  device               device                 construct default null
  *   output grad1                data   F32 [...]
  *   output grad2                data   F32 [...]
@@ -68048,6 +70208,8 @@
  *   array  X                    data       F32/F64 [...]
  *   value  mu                   number                 construct default 0.0
  *   value  std                  number                 construct default 1.0
+ *   value  per_timeseries       refuse_unless_default  construct default true
+ *   value  per_feature          truthy                 construct default true
  *   value  device               device                 construct default null
  *   output X_scaled             data   F32 [...]
  */
@@ -68057,6 +70219,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F32/F64 [...]
  *   value  value_range          numbers                construct default [0.0, 1.0]
+ *   value  per_timeseries       refuse_unless_default  construct default true
+ *   value  per_feature          truthy                 construct default true
  *   value  device               device                 construct default null
  *   output X_scaled             data   F32 [...]
  */
@@ -68065,7 +70229,7 @@
 /* tsml.time_series_resampler: Each series read at sz even places from its first time to its last, along straight lines between its times, what tslearn's TimeSeriesResampler(sz).fit_transform(X) computes. Series of unequal length all have sz times after it. Returns (n, sz, d), float32. In a recording mojolearn.ops Session it carries gradients in series without padding. Example: [[0., 2., 6.]] with sz=5 becomes [0, 1, 2, 4, 6].
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F32/F64 [...]
- *   value  sz                   number                 construct default null
+ *   value  sz                   number                 construct default -1
  *   value  device               device                 construct default null
  *   output X_resampled          data   F32 [...]
  */
@@ -68272,6 +70436,7 @@
  *   value  ignore_trivial       union                  construct default null
  *   value  normalize            truthy                 construct default true
  *   value  p                    number                 construct default 2.0
+ *   value  k                    refuse_unless_default  construct default 1
  *   value  device               device                 construct default null
  *   output P                    data   F32 [...]
  *   output I                    data   I32 [...]
@@ -68300,6 +70465,7 @@
  *   value  cutoff               union                  construct default null
  *   value  max_matches          number                 construct default 10
  *   value  max_motifs           number                 construct default 1
+ *   value  atol                 number                 construct default 1e-08
  *   value  normalize            truthy                 construct default true
  *   value  p                    number                 construct default 2.0
  *   value  device               device                 construct default null
