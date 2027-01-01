@@ -46,7 +46,6 @@ from checks.native_tests.parity_b_common import (
 )
 from checks.native_tests.parity_b_common import pb_field, pb_grid, pb_result  # case 16 (lane w1426)
 from checks.native_tests.parity_b_common import pb_fit_weighted, pb_fit_y2  # cases 17 and 19 (lane w1431)
-from core.accelerator_target import TARGET_HAS_APPLE_GPU  # case 21 (lane w1431)
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SchemaValue
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
@@ -549,13 +548,8 @@ def body(which: Int) raises:
             cut = room_bound_cut()
         finally:
             room_bound_set(0)
-        var asked = cut > 0
-        comptime if TARGET_HAS_APPLE_GPU:
-            # (lane w1431) case 21's request is not served by an Apple library (x_linear/glm_members.mojo: its lone fits
-            # wait for a witness word a stage): its members are fitted alone there and ask for no room. The two answers
-            # are still compared
-            asked = asked or which == 21
-        require(asked, "no batch was made smaller: the operation did not ask for its room")
+        # (lane w1431: case 21's request is served on every vendor now, Apple too, so every case asks for its room)
+        require(cut > 0, "no batch was made smaller: the operation did not ask for its room")
         require(len(split) == len(whole), String(len(whole)) + " bytes in one batch, " + String(len(split)) + " in several")
         for i in range(len(whole)):  # small-loop(a case's few bytes)
             require(whole[i] == split[i], "byte " + String(i) + " of " + String(len(whole)) + " is " + String(whole[i])

@@ -188,6 +188,8 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_linear.glm_members_types import GLM_MEMBER_FITTED, GlmMembers
 from x_linear.linear_entry_table_ext import XL_OP_FIT_MEMBERS
+from x_linear.door_run import xl_members_held
+from core.session_room import session_room  # how many folds' rows one request holds on the device (`_fit_members`)
 from core.log_words import log_words32  # the log of a probability block (lane w904)
 from std.memory import bitcast, unsafe_memcpy
 # lane w550-a3: LarsCV / LassoLarsCV / LassoLarsIC / RidgeClassifierCV (the merged grid's sort, the finite rows, the
@@ -5391,9 +5393,12 @@ def _fit_members(carrier: _CallP) raises:
     call is put back before the request, which reads the words kept of it. A member's power, link, alpha, tolerance,
     max_iter and fit_intercept are its own.
     WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit` leaves it; ALONE, where the entry did not serve the request
-    or said so of the member (rows not finite, targets outside its loss's range: its lone fit raises its own words);
-    FAILED with the words its lone fit raises, where making its group's rows ready refused.
-    Never refuses the whole request. Cost: one request for all the members; per group one take or one entering; per
+    or said so of the member (rows not finite, targets outside its loss's range: its lone fit raises its own words) or
+    where making its group's rows ready refused (want of room, or what its lone fit says); FAILED where a fold's slot
+    was not freed.
+    THE ROOM: the groups whose rows are taken on the device go in runs that the device holds (`_glm_members_run`;
+    core/session_room.mojo), each run's slots freed before the next.
+    Never refuses the whole request. Cost: one request a run; per group one take or one entering; per
     member two store lookups, its result's words and the words of its state."""
     var request = member_members_of(carrier)
     var count = request[].count
@@ -5420,8 +5425,35 @@ def _fit_members(carrier: _CallP) raises:
     var groups = len(leads)
     if groups == 0:
         return
-    # 2. each group's rows made ready, once, on its first member's call (the docstring)
+    # 2. how many groups a run takes (THE ROOM): all of them where none is taken on the device here. The whole X the
+    # rows are taken from lies there too: no more than two folds' rows, of two folds or more (glm/linear_member.mojo)
+    var item = 0
+    for k in range(groups):  # driver-loop: over the fold groups (the bytes their rows take)
+        var lead = member_members_call(request, leads[k])
+        if shapes[leads[k]] == _GLM_INDEXED:
+            item = max(item, 4 * lead[].row_index.rows * lead[].x.cols)
+    var per = groups
+    if item > 0:
+        per = max(session_room(groups + 2, item) - 2, 1)
+    var from_group = 0
+    while from_group < groups:  # driver-loop: over the runs of fold groups that the device's room holds
+        var to_group = min(groups, from_group + per)
+        _glm_members_run(carrier, from_group, to_group, leads, group_of, shapes)
+        from_group = to_group
+
+
+def _glm_members_run(carrier: _CallP, from_group: Int, to_group: Int, leads: List[Int], group_of: List[Int],
+                     shapes: List[Int]) raises:
+    """One run of `_fit_members`: the fold groups from_group .. to_group - 1, their rows made ready, ONE request of
+    the entry, their members' answers, their fold slots given back. `leads`: per group its first member; per member
+    `group_of` (-1: none) and `shapes` (_GLM_*). A group whose rows are refused is left ALONE: the refusal may be want
+    of room, and a real one is said by the lone fit in its own words."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var groups = to_group - from_group
+    # each group's rows made ready, once, on its first member's call (`_fit_members`' docstring)
     var refusals = List[String](length=groups, fill=String(""))
+    var ready = List[Bool](length=groups, fill=False)
     var xs = List[Int](length=groups, fill=0)
     var ys = List[Int](length=groups, fill=0)
     var row_counts = List[Int](length=groups, fill=0)
@@ -5433,8 +5465,9 @@ def _fit_members(carrier: _CallP) raises:
     var blocks = List[List[Float32]]()  # per group: `_targets`' host block [y | w] (empty: none)
     var held = List[MemberLeft]()  # `_targets`' blocks laid out on the device, freed with this list
     var takes = 0
-    for k in range(groups):  # driver-loop: over the fold groups (their rows and block, once each)
-        var lead = member_members_call(request, leads[k])
+    for k in range(groups):  # driver-loop: over the run's fold groups (their rows and block, once each)
+        var first = leads[from_group + k]
+        var lead = member_members_call(request, first)
         var fold = MemberFoldX()
         var host_y = List[UInt64]()
         var host_w = List[UInt64]()
@@ -5448,10 +5481,10 @@ def _fit_members(carrier: _CallP) raises:
         try:
             var slot = _SlotP(unsafe_from_address=_STORE.lookup(lead[].state))
             var estimator = _name(slot)
-            if shapes[leads[k]] == _GLM_HANDED:
+            if shapes[first] == _GLM_HANDED:
                 keep = member_handoff_enter(lead, estimator)
                 entered = True
-            elif shapes[leads[k]] == _GLM_INDEXED:
+            elif shapes[first] == _GLM_INDEXED:
                 member_fold_x_open(lead, fold, estimator)
                 takes += 1
                 lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
@@ -5473,8 +5506,9 @@ def _fit_members(carrier: _CallP) raises:
             row_counts[k] = n
             col_counts[k] = d
             weighted[k] = has_sw == 1
-        except error:
-            refusals[k] = String(error)
+            ready[k] = True
+        except:
+            pass  # (MEMBERS_ALONE: the group's members' lone fits say what is refused, or fit with the device to themselves)
         # the call as its caller made it: the request reads the words kept above
         if entered:
             keep.restore(lead)
@@ -5487,17 +5521,18 @@ def _fit_members(carrier: _CallP) raises:
         taken_y.append(host_y^)
         taken_w.append(host_w^)
         blocks.append(block^)
-    # 3. the request: a group's members behind it, each with the lone request's words (`_fit`: p[2] max_iter, p[1]
-    # fit_intercept, p[3] the link, p[4] power, p[5] alpha, p[6] tol) and its state forgotten as a fit begins
+    # the request: a group's members behind it, each with the lone request's words (`_fit`: p[2] max_iter, p[1]
+    # fit_intercept, p[3] the link, p[4] power, p[5] alpha, p[6] tol) and its state forgotten as a fit begins (a member
+    # answered ALONE is fitted in this state by its lone fit, which begins by forgetting it too)
     var glm = GlmMembers()
     var order = List[Int](capacity=count)  # the request's members, by their numbers in the caller's
     var results = List[List[Float32]](capacity=count)
-    for k in range(groups):  # driver-loop: over the fold groups (the request's rows)
-        if refusals[k].byte_length() > 0:
+    for k in range(groups):  # driver-loop: over the run's fold groups (the request's rows)
+        if not ready[k]:
             continue
         glm.fold(xs[k], ys[k], row_counts[k], col_counts[k], weighted[k])
-        for i in range(leads[k], count):  # driver-loop: over the members (this group's, in the caller's order)
-            if group_of[i] != k:
+        for i in range(leads[from_group + k], count):  # driver-loop: over the members (this group's, in the caller's order)
+            if group_of[i] != from_group + k:
                 continue
             var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, i)[].state))
             var p = slot[].params.copy()
@@ -5506,39 +5541,38 @@ def _fit_members(carrier: _CallP) raises:
             glm.member(Int(p[2]), 1 if p[1] != 0.0 else 0, Int(p[3]), p[4], p[5], p[6],
                        Int(results[len(results) - 1].unsafe_ptr()))
             order.append(i)
-    # 4. ONE request of the entry: every group and member in its rounds
+    # ONE request of the entry: every group and member of the run in its rounds
     var served = 1
     if len(order) > 0:
         try:
             served = _glm_members_request(carrier[].route.entry.call, glm)
         except:
             served = 1  # (each member's lone fit says what the entry refused)
-    # 5. the members' states, as `_fit` keeps a result
+    # the members' states, as `_fit` keeps a result
     for r in range(len(order)):  # driver-loop: over the request's members (their fitted states)
         var i = order[r]
         if served != 0 or glm.status[r] != GLM_MEMBER_FITTED:
             continue  # MEMBERS_ALONE: its lone fit
         try:
             var slot = _SlotP(unsafe_from_address=_STORE.lookup(member_members_call(request, i)[].state))
-            var d = col_counts[group_of[i]]
+            var d = col_counts[group_of[i] - from_group]
             _keep_block(slot, results[r], d)
             slot[].scalars = [Float64(results[r][d]), Float64(Int(results[r][d + 1]))]
             slot[].fitted = True
             member_members_answer(request, i, MEMBERS_FITTED)
         except error:
             member_members_refuse(request, i, String(error))
-    # 6. the groups' fold slots given back, last made first (after the request's waits: its rounds read them)
-    var left = groups
-    while left > 0:  # driver-loop: over the fold groups (their slots freed)
-        left -= 1
+    # the groups' fold slots given back (after the request's waits: its rounds read them)
+    for k in range(groups):  # driver-loop: over the run's fold groups (their slots freed)
         try:
-            member_fold_x_close(folds[left])
+            member_fold_x_close(folds[k])
         except error:
-            if refusals[left].byte_length() == 0:
-                refusals[left] = "RuntimeError: a generalized linear member's fold slot was not freed: " + String(error)
-    for i in range(count):  # driver-loop: over the members (a refused group's, each with its lone fit's words)
-        if group_of[i] >= 0 and refusals[group_of[i]].byte_length() > 0:
-            member_members_refuse(request, i, refusals[group_of[i]].copy())
+            if ready[k]:
+                refusals[k] = "RuntimeError: a generalized linear member's fold slot was not freed: " + String(error)
+    for i in range(count):  # driver-loop: over the members (a group's whose slot was not freed, as its lone fit)
+        var k = group_of[i] - from_group
+        if group_of[i] >= 0 and k >= 0 and k < groups and refusals[k].byte_length() > 0:
+            member_members_refuse(request, i, refusals[k].copy())
     request[].waits += glm.waits + takes
     request[].queued = max(request[].queued, glm.queued)
     # read through their addresses by the request above
@@ -5565,9 +5599,11 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             # integer cv runs the split path over KFold's folds, as the door).
             return _capabilities(named) | _reads_given(named, words, call[].param_count)
         var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
-        if _kind(asked) <= 2:
+        if _kind(asked) <= 2 and call[].route.device == DEVICE_GPU and xl_members_held(call[].route.entry.call):
             # (lane w1431) KIND-EXACT, of a live PoissonRegressor, GammaRegressor or TweedieRegressor state: several
-            # members in one request (`_fit_members`). One compare a capability question of a live state
+            # members in one request (`_fit_members`), said only on a GPU route whose image serves the request
+            # (XL_HAS_FIT_MEMBERS), so a caller makes no state and gathers no row for a request it would be refused.
+            # Two compares a capability question of a live state; of these three kinds on a GPU one flags question more
             call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_Y_SPLIT | MEMBER_READS_MEMBERS
         # (MEMBER_CODES_OF_DECISION: predict is x_linear/dispatch.mojo `decision_code_row` of decision_function's words)
         var bits = _capabilities(_kind(asked)) | (MEMBER_CODES_OF_DECISION if _classifier(_kind(asked)) else 0)

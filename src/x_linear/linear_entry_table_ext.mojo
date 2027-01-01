@@ -111,6 +111,10 @@ comptime XL_FIT_ADDRESSES_KEPT = XL_FIT_A_KEPT + 1
 #: names a device store slot of a model-selection fold's rows. Set where every
 #: fit route tests the uploaded words on the device (no host finite scan).
 comptime XL_HAS_SLOT_X = 2
+#: The image serves XL_OP_FIT_MEMBERS (lane w1431; x_linear/glm_members.mojo `GLM_MEMBERS_SERVED`): asked with a live
+#: generalized linear regressor's capabilities, so that a caller makes no state and gathers no row for a request the
+#: image would answer "not served" (an image that does not test finiteness on the device, the host column).
+comptime XL_HAS_FIT_MEMBERS = 4
 # Fixed header words before the integer hyperparameters.
 comptime XL_FIT_HEADER = 10
 

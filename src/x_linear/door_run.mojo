@@ -20,6 +20,7 @@ from core.native_descriptor_call import native_descriptor_call
 from x_linear.linear_entry_table_ext import (
     XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
     XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
+    XL_HAS_FIT_MEMBERS,
 )
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY  # lane w550-a3a
 # lane w611a: the requests' sizes are the admission's own counts (fixed arrays: a literal of another length does not
@@ -85,6 +86,16 @@ def xl_slot_x_held(entry: NativeDescriptorCall) -> Bool:
     try:
         var flags = native_descriptor_call(entry, XL_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
         return (flags & XL_HAS_SLOT_X) != 0
+    except:
+        return False
+
+
+def xl_members_held(entry: NativeDescriptorCall) -> Bool:
+    """Whether the binding behind `entry` serves XL_OP_FIT_MEMBERS (XL_OP_FLAGS, XL_HAS_FIT_MEMBERS). Asked with the
+    capabilities of a live generalized linear regressor on a GPU route only."""
+    try:
+        var flags = native_descriptor_call(entry, XL_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
+        return (flags & XL_HAS_FIT_MEMBERS) != 0
     except:
         return False
 

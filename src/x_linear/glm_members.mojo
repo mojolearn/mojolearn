@@ -24,15 +24,31 @@ coefficients' copy home and leaves the rounds; the others go on. No member reads
 read the fold's rows and its own buffers. So its launches, in its order, on its words are its lone fit's whatever the
 set, and the set's waits are the LONGEST member's, not their sum.
 
+THE LAUNCHES ARE THE LONE FIT'S OWN FUNCTIONS (x_linear/device.mojo `glm_objective_queued`, `glm_deriv_queued`,
+`glm_cell_parts_queued`, `glm_cell_combine_queued`, `_glm_step_device`): one guarded unit each, enqueued with no wait.
+
+ON APPLE (x_linear/witness.mojo: macOS cuts a Metal command buffer that holds a contended GPU too long, and says
+nothing) the lone fit checks each guarded unit behind a wait before it enqueues the next, reruns a cut unit up to
+WITNESS_TRIES times, and cuts the cells' parts into slices of at most GLM_APPLE_SLICE_MACS chain steps a launch. Here
+a member's `queue` enqueues ONE guarded unit and its check (`Witness.check_queued`); the round's wait brings every live
+member's check home; `collect` reruns a cut unit (the same tries; after them the member is answered ALONE, and its
+lone fit tries again or raises the abort's words) or steps to the member's next unit. The units, their order and their
+slices are the lone fit's, so the words are. A round is then one UNIT of every live member and not one iteration, and
+a Newton step is five rounds and a slice more a slice. METAL'S LIMIT IS KEPT A WAIT AS THE LONE FIT KEEPS IT A LAUNCH:
+the members' units enqueued between two waits hold at most GLM_APPLE_SLICE_MACS chain steps together (`_paced`: a wait
+is taken when the sum passes it), one member's unit at least. A wait in the middle of a round moves no word: the
+members read nothing of one another.
+
 WHAT IS MADE ONCE, per FOLD GROUP: the rows and the block on the device (a slot is read where it lies: nothing here
-writes them), the finite test, the reading of the targets' range (each member judges its flags by its own power).
+writes them), the finite test, the reading of the targets' range (each member judges its flags by its own power). On
+Apple the group's test is one guarded unit, checked and rerun as the lone fit's before any member is enqueued.
 
 WHAT IS ANSWERED GLM_MEMBER_ALONE, with nothing of its result read: every member of a group whose rows or block hold a
-NaN or an infinity, and a member whose targets are outside its loss's range (each lone fit raises its own words).
+NaN or an infinity, a member whose targets are outside its loss's range (each lone fit raises its own words), and on
+Apple a member one of whose units, or whose group's test, was cut WITNESS_TRIES times.
 
-NOT SERVED (the entry answers 1 and every member is its lone fit's): an Apple library, whose lone fit waits for a
-witness word a stage and cuts its cells' parts into slices (x_linear/witness.mojo, `_glm_blocks_slice`); a build that
-does not test finiteness on the device. `dtw`, which the lone fit makes and no launch of this route reads, is not made.
+NOT SERVED (the entry answers 1 and every member is its lone fit's; the entry's flags say so, XL_HAS_FIT_MEMBERS): a
+build that does not test finiteness or the targets' range on the device.
 
 THE ROOM (core/device_room.mojo): the groups are enqueued in runs that the device's free memory holds (one at least);
 each run's rounds end before the next begins. WHY THE ANSWER DOES NOT DEPEND ON THE RUN: a member reads its group's
@@ -47,9 +63,9 @@ from core.device_room import device_room
 from core.fold_x_device import fold_x_here
 from x_decomp.ops import FP, IP, fa, fm, i2f
 from x_linear.device import (
-    XG_TPB, _glm_blocks_slice, _glm_grid_objective_enqueue, _glm_step_device, _xg_blocks, glm_accept_kernel,
-    glm_cell_combine_kernel, glm_cell_parts_kernel, glm_deriv_kernel, glm_ls_first_kernel, glm_trial_kernel, linear_ctx,
-    xl_words_there,
+    GLM_APPLE_SLICE_MACS, XG_TPB, _glm_blocks_slice, _glm_step_device, _xg_blocks, glm_accept_kernel,
+    glm_cell_combine_queued, glm_cell_parts_queued, glm_deriv_queued, glm_ls_first_kernel, glm_objective_queued,
+    glm_slot_bound, glm_trial_kernel, linear_ctx, xl_words_there,
 )
 from x_linear.finite_device import XF_TPB, XLIN_IDN_DEV_FINITE, _xf_blocks, xlin_finite_kernel
 from x_linear.glm import GLM_STALL_ITERS, _glm_slot_count, glm_slope_blocks
@@ -57,9 +73,13 @@ from x_linear.glm_init_device import glm_init_finish_kernel, glm_init_parts_kern
 from x_linear.glm_members_types import GLM_MEMBER_FITTED, GlmMembers
 from x_linear.glm_ydom import XLIN_GLM_DEV_YDOM, glm_ydom_bad
 from x_linear.tops import fold_blocks
-from x_linear.witness import Witness
+from x_linear.witness import WITNESS_TRIES, Witness
 
 comptime _Request = MutPointer[GlmMembers, MutUntrackedOrigin]
+
+#: The image serves the request (the module note, NOT SERVED): the entry's flags say it (XL_HAS_FIT_MEMBERS), so a
+#: caller asks only an image that answers
+comptime GLM_MEMBERS_SERVED = XLIN_IDN_DEV_FINITE and XLIN_GLM_DEV_YDOM
 
 #: what a machine queues next (`_Newton.phase`): the init and the first objective; a Newton step with its first trial; a
 #: trial at the halved length; the coefficients' copy home; nothing more
@@ -70,17 +90,22 @@ comptime _GLM_LAST = 3
 comptime _GLM_DONE = 4
 #: the halvings of a refused first trial (`_glm_fit_grid`'s loop bound)
 comptime _GLM_HALVINGS = 39
+#: ON APPLE, the guarded units of a phase (`_Newton.part`), in the lone fit's order. Of the init: its kernels; the
+#: objective at the start. Of a step: the derivatives; the cells' parts, a slice a time; the combine; the step, the
+#: trial and its objective; the first Armijo test and the step's words home (enqueued once the objective is checked,
+#: as the lone fit enqueues it: the test writes the coefficients, and a cut objective must not decide it)
+comptime _PART_INIT_OBJECTIVE = 1
+comptime _PART_DERIV = 0
+comptime _PART_PARTS = 1
+comptime _PART_COMBINE = 2
+comptime _PART_TRIAL = 3
+comptime _PART_FIRST = 4
 
 
 @always_inline
 def _fp(buf: DeviceBuffer[DType.float32]) -> FP:
     # the address form `_glm_fit_grid` passes to its objective and step
     return FP(unsafe_from_address=Int(buf.unsafe_ptr()))
-
-
-def _slot_ub(m: Int) -> Int:
-    """`_glm_fit_grid`'s bound of the cells' slots."""
-    return m + m * (m + 1) // 2 + 4 * 64
 
 
 struct _Newton(Movable):
@@ -99,8 +124,13 @@ struct _Newton(Movable):
     var alpha: Float32
     var tol: Float32
     var phase: Int  # what the member queues next (_GLM_*)
+    var part: Int  # on Apple: which guarded unit of the phase (_PART_*); elsewhere 0
+    var b0: Int  # on Apple: the first row block of the cells' parts' next slice
+    var slice: Int  # the row blocks a parts launch takes (`_glm_blocks_slice`: all of them off Apple)
+    var tries: Int  # on Apple: the reruns of the unit in hand
+    var check: Int  # on Apple: the witness words of the unit enqueued last (0: none is owed a check)
     var accept: Bool  # an accepted halved trial's launch is owed before the member's next launches
-    var alone: Bool  # the member is not fitted here (its fold's rows, or its targets' range)
+    var alone: Bool  # the member is not fitted here (its fold's rows, its targets' range, or a unit cut too often)
     var it: Int
     var iters: Int
     var converged: Bool
@@ -133,7 +163,7 @@ struct _Newton(Movable):
         var m = d + 1 if fi != 0 else d
         var nb = fold_blocks(n)
         var rows_grid = _xg_blocks(n)
-        var slot_ub = _slot_ub(m)
+        var slot_ub = glm_slot_bound(m)
         var blocks_slice = _glm_blocks_slice(nb, _glm_slot_count(d, m))
         self.member = member
         self.fold = fold
@@ -148,6 +178,11 @@ struct _Newton(Movable):
         self.alpha = alpha
         self.tol = tol
         self.phase = _GLM_INIT
+        self.part = 0
+        self.b0 = 0
+        self.slice = blocks_slice
+        self.tries = 0
+        self.check = 0
         self.accept = False
         self.alone = False
         self.it = 0
@@ -175,18 +210,32 @@ struct _Newton(Movable):
         self.dfparts = ctx.enqueue_create_buffer[DType.float32](max(2 * nb, 1))
         self.dparts = ctx.enqueue_create_buffer[DType.float32](max(slot_ub * nb, 1))
         self.hsc = List[Float32](length=8, fill=Float32(0))
+        # (the lone fit's size: the widest of its guarded units)
         self.wit = Witness(ctx, max(rows_grid + _xg_blocks(nb) + 1,
                                     max(_xg_blocks(slot_ub * blocks_slice), _xg_blocks(slot_ub) + 1)))
 
-    def _objective(mut self, mut ctx: DeviceContext, theta: FP, x: FP, y: FP) raises:
-        """The objective at `theta` into sc[1], enqueued (`_glm_grid_objective_enqueue`, which waits for nothing off
-        Apple)."""
+    def _init(mut self, mut ctx: DeviceContext, y: FP) raises -> Int:
+        """The init kernels (the start, the objective's denominator), enqueued; their witness words. The targets'
+        range, which the lone fit reads in the same unit, is the fold group's (`_Fold.tested`)."""
+        var nb = fold_blocks(self.n)
+        self.dsc.enqueue_fill(Float32(0))
+        self.dh.enqueue_fill(Float32(0))
+        var nonce = self.wit.begin()
+        ctx.enqueue_function[glm_init_parts_kernel](y, Int32(self.n), Int32(nb), Int32(self.sw), _fp(self.dfparts),
+                                                    self.wit.p(), Int32(0), nonce, grid_dim=_xg_blocks(nb),
+                                                    block_dim=XG_TPB)
+        ctx.enqueue_function[glm_init_finish_kernel](_fp(self.dfparts), i2f(self.n), Int32(nb), Int32(self.d),
+                                                     Int32(self.fi), Int32(self.link), Int32(self.sw), _fp(self.dres),
+                                                     _fp(self.dsc), self.wit.p(), Int32(_xg_blocks(nb)), nonce,
+                                                     grid_dim=1, block_dim=1)
+        return _xg_blocks(nb) + 1
+
+    def _objective(mut self, mut ctx: DeviceContext, theta: FP, x: FP, y: FP) raises -> Int:
+        """The objective at `theta` into sc[1], enqueued (`glm_objective_queued`); its witness words."""
         var eta = _fp(self.deta)
         var lt = _fp(self.dlt)
         var fparts = _fp(self.dfparts)
         var sc = _fp(self.dsc)
-        var gr = _fp(self.dgr)
-        var hr = _fp(self.dhr)
         var n = self.n
         var d = self.d
         var fi = self.fi
@@ -194,64 +243,112 @@ struct _Newton(Movable):
         var sw = self.sw
         var power = self.power
         var alpha = self.alpha
-        _glm_grid_objective_enqueue(ctx, theta, x, y, eta, lt, fparts, sc, n, d, fi, power, link, sw, alpha,
-                                    _xg_blocks(n), self.wit, gr, hr)
+        return glm_objective_queued(ctx, theta, x, y, eta, lt, fparts, sc, n, d, fi, power, link, sw, alpha, self.wit)
 
-    def queue(mut self, mut ctx: DeviceContext, x: FP, y: FP, home: FP) raises:
-        """The member's launches up to its next wait, by `phase` (the module note): enqueued, NO wait. `x`, `y`: its
-        fold's rows and block; `home`: its result words on the host."""
+    def _deriv(mut self, mut ctx: DeviceContext, y: FP) raises -> Int:
+        var eta = _fp(self.deta)
+        var gr = _fp(self.dgr)
+        var hr = _fp(self.dhr)
+        var n = self.n
+        var link = self.link
+        var sw = self.sw
+        var power = self.power
+        return glm_deriv_queued(ctx, y, n, power, link, sw, eta, gr, hr, self.wit)
+
+    def _parts(mut self, mut ctx: DeviceContext, x: FP, b0: Int, bc: Int) raises -> Int:
+        var gr = _fp(self.dgr)
+        var hr = _fp(self.dhr)
+        var parts = _fp(self.dparts)
         var n = self.n
         var d = self.d
         var m = self.m
+        return glm_cell_parts_queued(ctx, x, gr, hr, n, d, m, fold_blocks(n), b0, bc, parts, self.wit)
+
+    def _combine(mut self, mut ctx: DeviceContext) raises -> Int:
+        var parts = _fp(self.dparts)
+        var g = _fp(self.dg)
+        var h = _fp(self.dh)
+        var n = self.n
+        var d = self.d
+        var m = self.m
+        return glm_cell_combine_queued(ctx, parts, d, m, fold_blocks(n), g, h, self.wit)
+
+    def _step_trial(mut self, mut ctx: DeviceContext) raises:
+        """The step (`_glm_step_device`: unguarded, as in the lone fit) and the trial at length 1, enqueued."""
+        var m = self.m
+        _glm_step_device(ctx, _fp(self.dg), _fp(self.dh), _fp(self.dstep), _fp(self.dres), _fp(self.dl),
+                         _fp(self.dyv), _fp(self.dslp), IP(unsafe_from_address=Int(self.dgm.unsafe_ptr())),
+                         _fp(self.dsc), m, self.d, self.alpha, self.tol)
+        ctx.enqueue_function[glm_trial_kernel](_fp(self.dstep), _fp(self.dres), _fp(self.dtrial), Int32(m),
+                                               Float32(1), grid_dim=_xg_blocks(m), block_dim=XG_TPB)
+
+    def _first(mut self, mut ctx: DeviceContext) raises:
+        """The first Armijo test on the device and the step's words home, enqueued."""
+        var m = self.m
+        ctx.enqueue_function[glm_ls_first_kernel](_fp(self.dsc), _fp(self.dres), _fp(self.dtrial), Int32(m), self.f,
+                                                  Float32(1), grid_dim=_xg_blocks(m), block_dim=XG_TPB)
+        ctx.enqueue_copy(dst_ptr=self.hsc.unsafe_ptr(), src_buf=self.dsc)
+
+    def queue(mut self, mut ctx: DeviceContext, x: FP, y: FP, home: FP) raises -> Int:
+        """The member's launches up to its next wait, by `phase` (and on Apple `part`; the module note): enqueued, NO
+        wait. `x`, `y`: its fold's rows and block; `home`: its result words on the host. Answers the chain steps
+        enqueued, for Metal's limit (`_paced`): the rows, or for the cells' parts the rows a slot."""
+        var n = self.n
+        var m = self.m
         var nb = fold_blocks(n)
-        var rows_grid = _xg_blocks(n)
+        var work = n
+        self.check = 0
         if self.accept:
             ctx.enqueue_function[glm_accept_kernel](_fp(self.dres), _fp(self.dtrial), Int32(m),
                                                     grid_dim=_xg_blocks(m), block_dim=XG_TPB)
             self.accept = False
         if self.phase == _GLM_INIT:
-            self.dsc.enqueue_fill(Float32(0))
-            self.dh.enqueue_fill(Float32(0))
-            var nonce = self.wit.begin()
-            ctx.enqueue_function[glm_init_parts_kernel](y, Int32(n), Int32(nb), Int32(self.sw), _fp(self.dfparts),
-                                                        self.wit.p(), Int32(0), nonce, grid_dim=_xg_blocks(nb),
-                                                        block_dim=XG_TPB)
-            ctx.enqueue_function[glm_init_finish_kernel](_fp(self.dfparts), i2f(n), Int32(nb), Int32(d), Int32(self.fi),
-                                                         Int32(self.link), Int32(self.sw), _fp(self.dres), _fp(self.dsc),
-                                                         self.wit.p(), Int32(_xg_blocks(nb)), nonce, grid_dim=1,
-                                                         block_dim=1)
-            self._objective(ctx, _fp(self.dres), x, y)
-            ctx.enqueue_copy(dst_ptr=self.hsc.unsafe_ptr(), src_buf=self.dsc)
+            comptime if TARGET_HAS_APPLE_GPU:
+                if self.part == 0:
+                    self.check = self._init(ctx, y)
+                else:
+                    self.check = self._objective(ctx, _fp(self.dres), x, y)
+                    ctx.enqueue_copy(dst_ptr=self.hsc.unsafe_ptr(), src_buf=self.dsc)
+            comptime if not TARGET_HAS_APPLE_GPU:
+                _ = self._init(ctx, y)
+                _ = self._objective(ctx, _fp(self.dres), x, y)
+                ctx.enqueue_copy(dst_ptr=self.hsc.unsafe_ptr(), src_buf=self.dsc)
         elif self.phase == _GLM_STEP:
-            var slot_ub = _slot_ub(m)
-            var nonce = self.wit.begin()
-            ctx.enqueue_function[glm_deriv_kernel](y, Int32(n), self.power, Int32(self.link), Int32(self.sw),
-                                                   _fp(self.deta), _fp(self.dgr), _fp(self.dhr), self.wit.p(), Int32(0),
-                                                   nonce, grid_dim=rows_grid, block_dim=XG_TPB)
-            # every row block in one launch: off Apple `_glm_blocks_slice` is all of them
-            ctx.enqueue_function[glm_cell_parts_kernel](x, _fp(self.dgr), _fp(self.dhr), Int32(n), Int32(d), Int32(m),
-                                                        Int32(nb), Int32(0), Int32(nb), _fp(self.dparts), self.wit.p(),
-                                                        Int32(0), nonce, grid_dim=_xg_blocks(slot_ub * nb),
-                                                        block_dim=XG_TPB)
-            ctx.enqueue_function[glm_cell_combine_kernel](_fp(self.dparts), Int32(d), Int32(m), Int32(nb), _fp(self.dg),
-                                                          _fp(self.dh), self.wit.p(), Int32(0), nonce,
-                                                          grid_dim=_xg_blocks(slot_ub), block_dim=XG_TPB)
-            _glm_step_device(ctx, _fp(self.dg), _fp(self.dh), _fp(self.dstep), _fp(self.dres), _fp(self.dl),
-                             _fp(self.dyv), _fp(self.dslp), IP(unsafe_from_address=Int(self.dgm.unsafe_ptr())),
-                             _fp(self.dsc), m, d, self.alpha, self.tol)
-            ctx.enqueue_function[glm_trial_kernel](_fp(self.dstep), _fp(self.dres), _fp(self.dtrial), Int32(m),
-                                                   Float32(1), grid_dim=_xg_blocks(m), block_dim=XG_TPB)
-            self._objective(ctx, _fp(self.dtrial), x, y)
-            ctx.enqueue_function[glm_ls_first_kernel](_fp(self.dsc), _fp(self.dres), _fp(self.dtrial), Int32(m), self.f,
-                                                      Float32(1), grid_dim=_xg_blocks(m), block_dim=XG_TPB)
-            ctx.enqueue_copy(dst_ptr=self.hsc.unsafe_ptr(), src_buf=self.dsc)
+            comptime if TARGET_HAS_APPLE_GPU:
+                if self.part == _PART_DERIV:
+                    self.check = self._deriv(ctx, y)
+                elif self.part == _PART_PARTS:
+                    var bc = min(self.slice, nb - self.b0)
+                    self.check = self._parts(ctx, x, self.b0, bc)
+                    work = n * _glm_slot_count(self.d, m)
+                elif self.part == _PART_COMBINE:
+                    self.check = self._combine(ctx)
+                elif self.part == _PART_TRIAL:
+                    if self.tries == 0:
+                        self._step_trial(ctx)  # (a rerun is the objective's alone, as the lone fit's)
+                    self.check = self._objective(ctx, _fp(self.dtrial), x, y)
+                else:
+                    self._first(ctx)
+            comptime if not TARGET_HAS_APPLE_GPU:
+                # every row block in one launch: off Apple `_glm_blocks_slice` is all of them
+                _ = self._deriv(ctx, y)
+                _ = self._parts(ctx, x, 0, nb)
+                _ = self._combine(ctx)
+                self._step_trial(ctx)
+                _ = self._objective(ctx, _fp(self.dtrial), x, y)
+                self._first(ctx)
         elif self.phase == _GLM_HALVE:
-            ctx.enqueue_function[glm_trial_kernel](_fp(self.dstep), _fp(self.dres), _fp(self.dtrial), Int32(m), self.tt,
-                                                   grid_dim=_xg_blocks(m), block_dim=XG_TPB)
-            self._objective(ctx, _fp(self.dtrial), x, y)
+            if self.tries == 0:
+                ctx.enqueue_function[glm_trial_kernel](_fp(self.dstep), _fp(self.dres), _fp(self.dtrial), Int32(m),
+                                                       self.tt, grid_dim=_xg_blocks(m), block_dim=XG_TPB)
+            self.check = self._objective(ctx, _fp(self.dtrial), x, y)
             ctx.enqueue_copy(dst_ptr=self.hsc.unsafe_ptr(), src_buf=self.dsc)
         elif self.phase == _GLM_LAST:
             ctx.enqueue_copy(dst_ptr=home, src_buf=self.dres)
+        comptime if TARGET_HAS_APPLE_GPU:
+            if self.check > 0:
+                self.wit.check_queued(ctx, self.check)
+        return work  # (off Apple `check` is never read: the words are never written, and `_unit_done` is True)
 
     def _stepped(mut self, ft: Float32):
         """An accepted trial of objective `ft`: the stall count, the objective, and the loop's tail (the stall's end,
@@ -268,9 +365,39 @@ struct _Newton(Movable):
         self.it += 1
         self.phase = _GLM_STEP if self.it < self.max_iter else _GLM_LAST
 
+    def _unit_done(mut self) -> Bool:
+        """On Apple, after the wait: whether the phase's launches are all home and checked (True: `collect` reads the
+        phase's words). False: the unit in hand was cut and is enqueued again (or, after WITNESS_TRIES, the member is
+        not fitted here), or the phase's next unit is to be enqueued. Off Apple a phase is one unit: True."""
+        comptime if TARGET_HAS_APPLE_GPU:
+            if self.check > 0 and self.wit.check_bad(self.check) < self.check:
+                self.tries += 1
+                if self.tries >= WITNESS_TRIES:
+                    self.alone = True  # (its lone fit tries again, or raises the abort's words)
+                    self.phase = _GLM_DONE
+                return False
+            self.tries = 0
+            if self.phase == _GLM_INIT and self.part == 0:
+                self.part = _PART_INIT_OBJECTIVE
+                return False
+            if self.phase == _GLM_STEP:
+                if self.part == _PART_PARTS:
+                    var nb = fold_blocks(self.n)
+                    self.b0 += min(self.slice, nb - self.b0)
+                    if self.b0 < nb:
+                        return False
+                    self.b0 = 0
+                if self.part < _PART_FIRST:
+                    self.part += 1
+                    return False
+            self.part = 0
+        return True
+
     def collect(mut self):
         """After the wait that ends `queue`'s launches: `_glm_fit_grid`'s host statements on the words it brought home,
         and what the member queues next."""
+        if not self._unit_done():
+            return
         if self.phase == _GLM_INIT:
             self.f = self.hsc[1]
             self.phase = _GLM_STEP if self.max_iter > 0 else _GLM_LAST
@@ -313,6 +440,7 @@ struct _Fold(Movable):
     var sw: Int
     var first: Int
     var count: Int
+    var good: Bool  # its test ran whole (off Apple always; on Apple once its witness says so)
     var x: DeviceBuffer[DType.float32]
     var y: DeviceBuffer[DType.float32]
     var flags: DeviceBuffer[DType.int32]
@@ -329,19 +457,20 @@ struct _Fold(Movable):
         self.sw = sw
         self.first = request[].fold_first[f]
         self.count = request[].fold_count[f]
+        self.good = not TARGET_HAS_APPLE_GPU
         self.x = xl_words_there(ctx, request[].fold_x[f], n * d)
         self.y = xl_words_there(ctx, request[].fold_y[f], n_y)
         self.flags = ctx.enqueue_create_buffer[DType.int32](2)
         self.ydom = ctx.enqueue_create_buffer[DType.int32](4)
         self.wit = Witness(ctx, _xf_blocks(n * d) + _xf_blocks(n_y) + _xg_blocks(n) + 1)
 
-    def tested(mut self, ctx: DeviceContext) raises:
+    def tested(mut self, ctx: DeviceContext) raises -> Int:
         """The group's finite test (x_linear/finite_device.mojo `xlin_finite_device`'s two launches: flag 0 is X's, 1
         the block's) and the reading of its targets' range (`glm_ydom_kernel`: negative, positive, zero): enqueued, NO
-        wait. The caller copies `flags` and `ydom` home."""
+        wait. The caller copies `flags` and `ydom` home. Answers the unit's witness words."""
         var n_x = self.n * self.d
         var n_y = self.n * (1 + self.sw)
-        var gx = _xf_blocks(n_x)
+        var gx = _xf_blocks(n_x) if n_x > 0 else 0
         var gy = _xf_blocks(n_y)
         var nonce = self.wit.begin()
         self.flags.enqueue_fill(Int32(0))
@@ -357,6 +486,7 @@ struct _Fold(Movable):
         self.ydom.enqueue_fill(Int32(0))
         ctx.enqueue_function[glm_ydom_kernel](_fp(self.y), Int32(self.n), self.ydom.unsafe_ptr(), self.wit.p(),
                                               Int32(gx + gy), nonce, grid_dim=_xg_blocks(self.n), block_dim=XG_TPB)
+        return gx + gy + _xg_blocks(self.n)
 
 
 def _fold_bytes(ctx: DeviceContext, request: _Request, f: Int) raises -> Int:
@@ -372,16 +502,27 @@ def _fold_bytes(ctx: DeviceContext, request: _Request, f: Int) raises -> Int:
         group += n * d
     if not fold_x_here(ctx, request[].fold_y[f]):
         group += n_y
-    var member = (d + 3) + 4 * n + 2 * m * m + 5 * m + 16 + glm_slope_blocks(m) + 2 * nb + _slot_ub(m) * nb
-    member += n + nb + 2 * _slot_ub(m)  # (its witness words)
+    var member = (d + 3) + 4 * n + 2 * m * m + 5 * m + 16 + glm_slope_blocks(m) + 2 * nb + glm_slot_bound(m) * nb
+    member += n + nb + 2 * glm_slot_bound(m)  # (its witness words)
     return 4 * (group + request[].fold_count[f] * member)
+
+
+def _paced(mut ctx: DeviceContext, request: _Request, mut spent: Int, work: Int) raises:
+    """METAL'S LIMIT (the module note): `work` chain steps more are enqueued; on Apple a wait is taken once the steps
+    enqueued since the last wait pass GLM_APPLE_SLICE_MACS. Off Apple nothing: a round is one wait."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        spent += work
+        if spent >= GLM_APPLE_SLICE_MACS:
+            ctx.synchronize()
+            request[].waits += 1
+            spent = 0
 
 
 def glm_fit_members_device(request: _Request) raises -> Int:
     """The entry (the module note): 0 with every member's status written (a FITTED member's result words are at its
     address); 1, with nothing written, where the request is not served. Raised: no member is fitted, and nothing of the
     request is read any more."""
-    comptime if TARGET_HAS_APPLE_GPU or not XLIN_IDN_DEV_FINITE or not XLIN_GLM_DEV_YDOM:
+    comptime if not GLM_MEMBERS_SERVED:
         return 1
     var groups = len(request[].fold_x)
     if groups == 0:
@@ -403,13 +544,44 @@ def glm_fit_members_device(request: _Request) raises -> Int:
         var machines = List[_Newton](capacity=total)
         var hflags = List[Int32](length=2 * (f1 - f0), fill=Int32(0))
         var hrange = List[Int32](length=4 * (f1 - f0), fill=Int32(0))
+        var spent = 0
         try:
-            for f in range(f0, f1):  # driver-loop: over this queue's fold groups
+            for f in range(f0, f1):  # driver-loop: over this queue's fold groups (their rows, block and test)
                 folds.append(_Fold(ctx, request, f))
                 var g = len(folds) - 1
-                folds[g].tested(ctx)
+                var words = folds[g].tested(ctx)
                 ctx.enqueue_copy(dst_ptr=hflags.unsafe_ptr().unsafe_offset(2 * g), src_buf=folds[g].flags)
                 ctx.enqueue_copy(dst_ptr=hrange.unsafe_ptr().unsafe_offset(4 * g), src_buf=folds[g].ydom)
+                comptime if TARGET_HAS_APPLE_GPU:
+                    folds[g].wit.check_queued(ctx, words)
+                    _paced(ctx, request, spent, folds[g].n * max(folds[g].d, 1))
+            comptime if TARGET_HAS_APPLE_GPU:
+                # each group's test is a guarded unit, checked before a member reads its verdict and rerun as the lone
+                # fit reruns its own (the module note); a group cut every time is left with `good` False
+                for t in range(WITNESS_TRIES):  # driver-loop: over Metal witness reruns of the groups' tests
+                    ctx.synchronize()
+                    request[].waits += 1
+                    spent = 0
+                    var cut = 0
+                    for g in range(len(folds)):  # driver-loop: over this queue's fold groups (their checks)
+                        if folds[g].good:
+                            continue
+                        var words = _xf_blocks(folds[g].n * (1 + folds[g].sw)) + _xg_blocks(folds[g].n)
+                        if folds[g].n * folds[g].d > 0:
+                            words += _xf_blocks(folds[g].n * folds[g].d)
+                        if folds[g].wit.check_bad(words) >= words:
+                            folds[g].good = True
+                        elif t + 1 < WITNESS_TRIES:
+                            cut += 1
+                            var again = folds[g].tested(ctx)
+                            ctx.enqueue_copy(dst_ptr=hflags.unsafe_ptr().unsafe_offset(2 * g), src_buf=folds[g].flags)
+                            ctx.enqueue_copy(dst_ptr=hrange.unsafe_ptr().unsafe_offset(4 * g), src_buf=folds[g].ydom)
+                            folds[g].wit.check_queued(ctx, again)
+                            _paced(ctx, request, spent, folds[g].n * max(folds[g].d, 1))
+                    if cut == 0:
+                        break
+            for g in range(len(folds)):  # driver-loop: over this queue's fold groups (their members' machines)
+                var f = f0 + g
                 var first = request[].fold_first[f]
                 for m in range(first, first + request[].fold_count[f]):  # driver-loop: over the group's members
                     machines.append(_Newton(ctx, m, g, request[].fold_rows[f], request[].fold_cols[f],
@@ -417,14 +589,20 @@ def glm_fit_members_device(request: _Request) raises -> Int:
                                             request[].max_iter[m], Float32(request[].power[m]),
                                             Float32(request[].alpha[m]), Float32(request[].tol[m])))
                     var q = len(machines) - 1
+                    if not folds[g].good:
+                        machines[q].phase = _GLM_DONE  # (on Apple: its group's test was cut every time)
+                        machines[q].alone = True
+                        continue
                     var home = FP(unsafe_from_address=request[].values[m])
-                    machines[q].queue(ctx, _fp(folds[g].x), _fp(folds[g].y), home)
+                    var work = machines[q].queue(ctx, _fp(folds[g].x), _fp(folds[g].y), home)
+                    _paced(ctx, request, spent, work)
             request[].queued = max(request[].queued, total)
             var rounds = 0
             var live = total
             while live > 0:  # driver-loop: over the rounds (their number is the longest member's loop)
                 ctx.synchronize()  # every live member's words of this round are home
                 request[].waits += 1
+                spent = 0
                 live = 0
                 for q in range(len(machines)):  # driver-loop: over the queue's members (the live ones' host steps)
                     if machines[q].phase == _GLM_DONE:
@@ -443,7 +621,8 @@ def glm_fit_members_device(request: _Request) raises -> Int:
                     machines[q].collect()
                     if machines[q].phase != _GLM_DONE:
                         var home = FP(unsafe_from_address=request[].values[machines[q].member])
-                        machines[q].queue(ctx, _fp(folds[g].x), _fp(folds[g].y), home)
+                        var work = machines[q].queue(ctx, _fp(folds[g].x), _fp(folds[g].y), home)
+                        _paced(ctx, request, spent, work)
                         live += 1
                 rounds += 1
             # the members' result words, as `_glm_fit_grid` stores them after its last wait
