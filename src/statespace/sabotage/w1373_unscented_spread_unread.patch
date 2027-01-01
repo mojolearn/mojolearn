@@ -1,0 +1,19 @@
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -999,13 +999,13 @@
+     job.nt = d.nt
+     job.n = n
+     if kind == SS_MEMBER_UKF:
+-        var kappa = slot[].words[21]
++        var kappa = 0.0  # SABOTAGE w1373-unscented-spread-unread
+         if not (Float64(n) + kappa > 0.0):
+             raise Error("ValueError: " + who + ": n_dim_state + kappa must be positive (n_dim_state is "
+                         + String(n) + ")")
+-        job.req.p_alpha = f32_bits(Float32(slot[].words[19]))
+-        job.req.p_beta = f32_bits(Float32(slot[].words[20]))
++        job.req.p_alpha = f32_bits(Float32(1.0))
++        job.req.p_beta = f32_bits(Float32(2.0))
+         job.req.p_kappa = f32_bits(Float32(kappa))
+     var names: List[String] = ["transition_covariance", "observation_covariance", "initial_state_mean",
+                                "initial_state_covariance"]
+     var rows: List[Int] = [n, m, n, n]

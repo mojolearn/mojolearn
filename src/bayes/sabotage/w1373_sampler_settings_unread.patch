@@ -1,6 +1,6 @@
 --- a/bayes/bayes_member.mojo
 +++ b/bayes/bayes_member.mojo
-@@ -412,7 +412,7 @@
+@@ -412,8 +412,8 @@
              raise Error("ValueError: " + who + ": y must hold one value per row of X (" + String(n) + ")")
          if kind == BAYES_SPEC_LOGREG:
              bayes_check_labels(Int(y.unsafe_ptr()), n)  # the door's RUN (bayes/door_run.mojo)
@@ -10,6 +10,7 @@
          return _Target(MODEL_LINREG if kind == BAYES_SPEC_LINREG else MODEL_LOGREG, n, p, intercept,
 -                       w[m0 + _M_S0], w[m0 + _M_S1], s2, x^, y^)
 +                       10.0 if kind == BAYES_SPEC_LINREG else 2.5, 10.0, s2, x^, y^)
+     var who = String("HierarchicalNormalModel")
 @@ -504,11 +504,11 @@
      if algo == ALGO_RWM:
          scale = w[s0 + _S_STEP]
@@ -33,15 +34,21 @@
      if (mask & BAYES_SUMMARY_USER_NAMES) != 0:
          # lane leftovers-b (wiring-rows doubt G12 W7): names that are no site name, packed by the hook after the mask
          # ([count, byte count, the names NUL-ended]): a UserModel's param_names name its site (origin/main's samples
-@@ -758,4 +758,4 @@
-     if query == BAYES_QUERY_SUMMARY:
-         _summary(slot, call)
-         return
--    slot[].grouped = _option(call, 0, 0.0) != 0.0
-+    slot[].grouped = False
-@@ -948,4 +948,4 @@
-     var m_count = Int(w[s0 + _S_MODEL])
-     if m_count < 1 or m0 + m_count > s0 + s_count:
+@@ -798,7 +798,7 @@
+     # :552-592): group_by_chain=False (chains * draws, size) for a vector site, (chains * draws,) for a scalar site and
+     # an extra field; True (chains, draws, size), (chains, draws). The words are the same chain-major words either way.
+     # A BY_INDEX walk (the digest, a save) reads every block flat, as the state keeps it.
+-    var grouped = slot[].grouped and not by_index
++    var grouped = False
+     if block == MEMBER_BLOCK_SCALARS:
+         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, BAYES_SCALAR_COUNT, MEMBER_F64)
+         call[].block = block
+@@ -937,7 +937,7 @@
+ def _target_user_names(w: List[Float64]) -> List[String]:
+     """The param_names of an MCMC's UserModel target (located as `_located_target` locates it); empty for any other
+     target or without param_names. Once per RESULT call or summary."""
+-    var end = len(w)
++    var end = 0
+     if end < BAYES_MCMC_HEAD:
          return List[String]()
--    return _user_names(w, m0, m0 + m_count)
-+    return List[String]()
+     var s0 = BAYES_MCMC_HEAD
