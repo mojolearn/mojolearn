@@ -931,9 +931,9 @@ changes: the map names roots and rows, and each new file is reached by an import
 
 | file | units |
 |---|---|
-| `optimize/lp_spread.mojo` (the float64 methods' one device operation, its four kernels and the cost rule's branch) | optimize |
-| `optimize/primal_simplex_body.mojo`, `dual_simplex_body.mojo`, `ipm_body.mojo`, `milp_body.mojo`, `lp_drive.mojo` | optimize, and the unit of QuantileRegressor (it runs them on its own buffers: `x_linear/quantile_lp_device.mojo`) |
-| `optimize/simplex_body.mojo` (the shared layout, and the word types) | those two, optsearch and integrate |
+| `optimize/lp_spread.mojo` (the float64 methods' one device operation, its four kernels and the cost rule's branch), `optimize/host/host_lp64.mojo` (the CPU column's) | linprog |
+| `optimize/primal_simplex_body.mojo`, `dual_simplex_body.mojo`, `ipm_body.mojo`, `milp_body.mojo`, `lp_drive.mojo` | linprog, and the unit of QuantileRegressor (it runs them on its own buffers: `x_linear/quantile_lp_device.mojo`) |
+| `optimize/simplex_body.mojo` (the shared layout, and the word types) | those two, optimize, optsearch and integrate |
 | `optimize/one_cells.mojo` | optimize and optsearch (they compile `optimize/search_cells.mojo`) |
 | `optimize/one_device.mojo` | optimize and optsearch (they compile `optimize/scalar_fn_entry.mojo`) |
 | `optimize/pdlp_device.mojo` (operation 2: PDLP's open, advance and close kernels) | optimize |
@@ -943,8 +943,16 @@ changes: the map names roots and rows, and each new file is reached by an import
 
 The four kernels and `optimize_lp64_device` stood in `optimize/device.mojo`, whose transfers and grid every run of the
 family imports, so an edit of one solver moved the keys of optsearch and integrate too. They moved to
-`lp_spread.mojo`, which `optimize/native.mojo` and `transport_lp.mojo` alone import: an edit of one solver rebuilds two
+`lp_spread.mojo`, which `optimize/native.mojo` and `transport_lp.mojo` alone imported: an edit of one solver rebuilds two
 libraries.
+
+THE FLOAT64 LINEAR PROGRAMS, A UNIT OF THEIR OWN (lane w1434, 2027-01-01; written, not compiled: every line is by reading). One
+stack unit is appended, `linprog`: operations 3, 7, 8 and 9 of the optimize table on every column. The table and the transport
+problems ask it once a call, which is one whole solve of a batch (`optimize/seam_lp64.mojo` on a GPU column,
+`optimize/host/seam_lp64.mojo` on the CPU column, seam 768), and the optimize unit compiles none of the four methods. Two files gave
+what they did not need to: `optimize/host/host.mojo` held the four helpers every host run begins with beside every method
+(now `optimize/host/host_words.mojo`), so the differential-algebraic equations' library compiled the linear programs; `optimize/device.mojo` held the kernels of operations 1 and 4 beside the family's transfers (now
+`optimize/table_device.mojo`), so a run that wanted a transfer compiled `qp_body.mojo` and `min_body.mojo`.
 
 THE LEFTOVERS (lane w1083, 2026-12-28; written, not compiled: every line is by reading). No unit is added.
 
