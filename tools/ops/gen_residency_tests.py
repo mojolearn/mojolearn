@@ -41,7 +41,8 @@ LIBRARY ONLY: on the CPU's every count is 0 by construction, and what the run de
 WHERE THE CALLS COME FROM: the lane "defaults" of src/capi/tests/conformance.d (tools/ops/conformance_cases.py `default_records`), a case
 an operation at its default settings, on a handful of numbers. An operation whose case needs an object before it, a program or a setting that
 no default gives, takes its call from a RECIPE (tools/ops/residency_recipes.py): that same lane's cases of its class, else the shortest
-hand-written verify test that makes the call. A float64 array becomes a tensor's float32, a whole number's int32 where the function reads
+hand-written verify test that makes the call; an array there that an earlier function answered is that function's node, whose answer is read in
+the width it has (bits, codes, float64 records: no tensor of a test holds them). A float64 array becomes a tensor's float32, a whole number's int32 where the function reads
 that. The arrays a function reads where they lie are its schema's "device_read"; the numbers, its params' "device_value". A call that is then
 lent nothing gives as tensors the arrays whose default is a number (a law's loc and scale); one lent nothing still is tested where its schema
 says that what it makes of numbers stays on the device ("device_answers").
@@ -362,6 +363,7 @@ class Text:
         """`chain`: one whose programs are made first, answering through a function of the library with `library`; `slug`: the word that sets
         this test's scratch files apart."""
         self.calls, self.rows, self.count, self.slug = recipes.setup_calls(chain, slug) if chain else [], [], 0, slug
+        self.picked = {}  # {(a node of the chain, the number of an answer after its first): its name}
         if library:
             self.calls = recipes.through_the_library(self.calls)
 
@@ -402,9 +404,17 @@ class Text:
         return name
 
     def link(self, call, tensors, answers, answered=False, up=0):
-        """A node of a chain on the tensors `tensors`; `answers`: what the chain's nodes answered so far."""
+        """A node of a chain on the tensors `tensors`; `answers`: what the chain's nodes answered so far, first answers alone (the others:
+        `picked`)."""
         arguments, nodes = call.numbered()
-        return self.node(call.path, arguments, tensors + [answers[j] for j in nodes], answered, up=up)
+        return self.node(call.path, arguments, tensors + [self.picked[j] if isinstance(j, tuple) else answers[j] for j in nodes], answered, up=up)
+
+    def pick(self, which, asked):
+        """Names for the answers of the chain's node `which`, the last call, that later nodes ask for beside its first (`asked`)."""
+        for j in asked:
+            if j[0] == which:
+                self.picked[j] = self.name("a")
+                self.calls[-1]["also"][self.picked[j]] = "field:outputs#%d" % j[1]
 
     def read(self, reader, name):
         if reader == "scale":
@@ -600,9 +610,10 @@ def fitted_lane(name, x, arm, back=False):
 
 def linked(t, chain, given, reader=None):
     """The nodes of `chain` on the tensors `given` (a list a node); what they answered, the last one where `reader` reads it."""
-    answers = []
+    answers, asked = [], sorted({j for call in chain.nodes for j in call.numbered()[1] if isinstance(j, tuple)})
     for k, call in enumerate(chain.nodes):
         answers.append(t.link(call, given[k], answers, k + 1 < len(chain.nodes) or reader is not None))
+        t.pick(k, asked)
     return answers
 
 

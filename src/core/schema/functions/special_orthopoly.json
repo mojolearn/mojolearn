@@ -273,7 +273,7 @@
       "name": "poly1d_equal",
       "doc": "Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. The degrees are counted first, on the host, where both are read. Example: poly1d_equal([0, 1, 2], [1, 2]) is True.",
       "signature": ["coef", "other", "*", "device"], "entry": {"operation": 32},
-      "arrays": [{"like": "kept", "name": "coef"}, {"name": "other", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The other polynomial's coefficients, the highest power first, or a number."}],
+      "arrays": [{"like": "kept", "name": "coef"}, {"name": "other", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The other polynomial's coefficients, the highest power first, or a number. Read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "equal", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "Whether they are one polynomial."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
