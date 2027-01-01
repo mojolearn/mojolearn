@@ -1,0 +1,13 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1678,8 +1678,8 @@
+         if slot[].kind == SCHED_KIND_PLATEAU:
+             if v.nil(0):
+                 raise Error("TypeError: ReduceLROnPlateau.step() missing 1 required positional argument: 'metrics'")
+-            _plateau_step(slot, v.real(0, "metrics"), -1 if v.nil(1) else v.integer(1, "epoch"), name)
++            _plateau_step(slot, v.real(0, "metrics"), -1, name)
+         else:
+-            _step_to(slot, name, -1 if v.nil(0) else v.integer(0, "epoch"))
++            _step_to(slot, name, -1)
+         return
+     if query == SCHED_Q_STATE_DICT:

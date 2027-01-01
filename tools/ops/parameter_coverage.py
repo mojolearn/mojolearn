@@ -20,7 +20,8 @@ test counts here once the generators have run. No library is loaded.
 THE KINDS (column `kind`)
   word      a text, or one of stated words          number    boolean
   array     an array argument, or a list            object    an estimator, a program, a dict, a value of any form
-  refused   the schema refuses every value but the default (or only None is taken): nothing to cover, not counted
+  refused   the schema refuses every value but the default (or only None is taken), or the whole class (its
+            "conformance_verify" says "Refused at construction"): nothing to cover, not counted
   column    device and numeric_mode: each library is one device and one mode, and the verify runs on each: not counted
 An argument an adapter fills, one Python never shows and one that only says where the answer is written (out=) have no row.
 
@@ -196,6 +197,8 @@ def schema_file(path):
             if isinstance(e, dict) and isinstance(e.get("name"), str):
                 families[e["name"]] = family
                 take(e["name"], "", e.get("params"))
+                if str((e.get("conformance_verify") or {}).get("none")).startswith("Refused at construction"):
+                    refused.update((e["name"], "", p["name"]) for p in e.get("params") or [])  # (the class itself is refused)
                 for m in e.get("methods") or []:
                     if isinstance(m, dict):
                         take(e["name"], str(m.get("name")), m.get("params"))
