@@ -108,8 +108,9 @@ def uncovered(G, manifest, units, repo):
     cores = MC.cores()
     found = PC.merged(fork_map.fork_map(PC.read_tests, MC._parts(units, cores * 4), workers=cores))
     refused = set()
-    for _, held in fork_map.fork_map(PC.schema_file, [str(p) for p in sorted((repo / "src/core/schema/functions").glob("*.json"))]):
-        refused |= held
+    for _, held, alike, _ in fork_map.fork_map(
+            PC.schema_file, [str(p) for p in sorted((repo / "src/core/schema/functions").glob("*.json"))]):
+        refused |= held | alike  # (a parameter whose every value gives the same answer has no value to judge)
     specs, out = PC.specs_of(manifest), {}
     for f in manifest.get("functions") or []:
         path = f["path"]
