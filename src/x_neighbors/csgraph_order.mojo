@@ -21,10 +21,12 @@ Every word is an integer and every minimum has one answer, so both columns give 
 from std.atomic import Atomic
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.step_phase import step_count_sync
 from core.transfer import transfer_download_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import (
-    CsgGraph, CSG_TPB, CSG_LVL_UNSET, _DevGraph, _DevArcs, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P,
+    CsgGraph, CSG_TPB, CSG_LVL_UNSET, _DevGraph, _DevArcs, _DevLevels, _dev_ctx, _dev_scan, _dev_word, _queue_word, _blocks,
+    _gid, _I32P, _U32P,
 )
 from x_neighbors.csgraph_more import csg_arcs_on_host
 from x_neighbors.lent_out import GraphLent
@@ -383,6 +385,8 @@ def _rcm_device(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> Lis
     var least = ctx.enqueue_create_buffer[DType.int32](n)
     var cnt = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_memset(claim, CSG_LVL_UNSET)
+    var levels = _DevLevels(ctx, n)
+    var got = List[Int32](length=2, fill=Int32(0))  # the nodes a level meets, whether one meets more than RCM_SMALL
     var lo = 0
     while lo < n:  # driver-loop: over the rounds of starts (one, but for a matrix that symmetric_mode misnames)
         ctx.enqueue_memset(least, CSG_LVL_UNSET)
@@ -397,25 +401,29 @@ def _rcm_device(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> Lis
             claim.unsafe_ptr(), piece.unsafe_ptr(), grid_dim=_blocks(n), block_dim=CSG_TPB)
         ctx.synchronize()
         _ = starts^
-        while fc > 0:  # driver-loop: over the levels (three words read per level)
+        while fc > 0:  # driver-loop: over the levels (two words read per level, one wait)
             ctx.enqueue_function[rcm_count_kernel](order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(),
                                                    cnt.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            var off = _dev_scan(ctx, cnt, fc)
+            levels.rank_arcs(ctx, cnt, fc)
             ctx.enqueue_memset(word, Int32(0))
             ctx.enqueue_function[rcm_claim_kernel](
-                order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(), nbr.unsafe_ptr(), off.unsafe_ptr(),
+                order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(), nbr.unsafe_ptr(), levels.off.unsafe_ptr(),
                 claim.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
             ctx.enqueue_function[rcm_won_kernel](
-                order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(), nbr.unsafe_ptr(), off.unsafe_ptr(),
+                order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(), nbr.unsafe_ptr(), levels.off.unsafe_ptr(),
                 claim.unsafe_ptr(), cnt.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(fc), block_dim=CSG_TPB)
-            var won = _dev_scan(ctx, cnt, fc)
-            var met = _dev_word(ctx, won, fc)
+            levels.rank_met(ctx, cnt, fc)
+            ctx.enqueue_function[rcm_place_kernel](  # (the last level meets nothing and places nothing)
+                order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(), nbr.unsafe_ptr(), levels.off.unsafe_ptr(),
+                claim.unsafe_ptr(), levels.won.unsafe_ptr(), degree.unsafe_ptr(), piece.unsafe_ptr(), above.unsafe_ptr(),
+                grid_dim=_blocks(fc), block_dim=CSG_TPB)
+            _queue_word(ctx, levels.won, fc, got, 0)
+            _queue_word(ctx, word, 0, got, 1)
+            step_count_sync()
+            ctx.synchronize()
+            var met = Int(got[0])
             if met > 0:
-                ctx.enqueue_function[rcm_place_kernel](
-                    order.unsafe_ptr(), Int32(lo), Int32(fc), ptr.unsafe_ptr(), nbr.unsafe_ptr(), off.unsafe_ptr(),
-                    claim.unsafe_ptr(), won.unsafe_ptr(), degree.unsafe_ptr(), piece.unsafe_ptr(), above.unsafe_ptr(),
-                    grid_dim=_blocks(fc), block_dim=CSG_TPB)
-                var many = _dev_word(ctx, word, 0) != 0
+                var many = got[1] != 0
                 if many:  # by degree, then by the node they follow, both stable
                     ctx.enqueue_function[rcm_level_key_kernel](
                         order.unsafe_ptr(), Int32(lo + fc), Int32(met), degree.unsafe_ptr(), keys.unsafe_ptr(),
@@ -431,11 +439,9 @@ def _rcm_device(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> Lis
                 ctx.enqueue_function[rcm_settle_kernel](
                     order.unsafe_ptr(), Int32(lo + fc), Int32(met), vals.unsafe_ptr(), Int32(1 if many else 0),
                     claim.unsafe_ptr(), grid_dim=_blocks(met), block_dim=CSG_TPB)
-            ctx.synchronize()
-            _ = off^
-            _ = won^
             lo += fc
             fc = met
+    _ = len(got)
     # the queues behind each other, reversed
     ctx.enqueue_function[rcm_level_key_kernel](order.unsafe_ptr(), Int32(0), Int32(n), piece.unsafe_ptr(),
                                                keys.unsafe_ptr(), vals.unsafe_ptr(), grid_dim=_blocks(n),
@@ -449,6 +455,7 @@ def _rcm_device(g: CsgGraph, symmetric: Bool, mut stay: GraphLent) raises -> Lis
     else:
         perm = transfer_download_list[DType.int32](ctx, order, n)
     ctx.synchronize()
+    _ = levels^
     _ = dg^
     _ = arcs^
     _ = sorter^
