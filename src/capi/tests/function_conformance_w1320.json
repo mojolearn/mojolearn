@@ -51,6 +51,18 @@
     {"function": "linalg.from_fp4", "fixture": "two code bytes hold three or four elements a row, never two",
      "values": [{"key": "count", "kind": "int", "integer": 2}],
      "arrays": [{"key": "codes", "dtype": "U8", "rows": 1, "cols": 2, "data": [38, 12]}],
-     "expect": [], "refusal": "ValueError: mojolearn.linalg.from_fp4: count is 2, and rows of 2 code bytes hold 3 or 4 elements"}
+     "expect": [], "refusal": "ValueError: mojolearn.linalg.from_fp4: count is 2, and rows of 2 code bytes hold 3 or 4 elements"},
+    {"function": "linalg.from_fp16", "fixture": "elementwise (lane w1344), at one number: 16 times 2^-4",
+     "values": [{"key": "scale", "kind": "int", "integer": 123}],
+     "arrays": [{"key": "codes", "dtype": "F16", "rows": 1, "cols": 0, "data": [16.0]}],
+     "expect": [{"name": "values", "values": [1.0], "tolerance": 0, "dtype": "F32", "shape": [1]}], "refusal": null},
+    {"function": "linalg.from_fp16", "fixture": "elementwise (lane w1344), at another: 40 times 2^-4",
+     "values": [{"key": "scale", "kind": "int", "integer": 123}],
+     "arrays": [{"key": "codes", "dtype": "F16", "rows": 1, "cols": 0, "data": [40.0]}],
+     "expect": [{"name": "values", "values": [2.5], "tolerance": 0, "dtype": "F32", "shape": [1]}], "refusal": null},
+    {"function": "linalg.from_fp16", "fixture": "elementwise (lane w1344), at both: the two answers, one after the other",
+     "values": [{"key": "scale", "kind": "int", "integer": 123}],
+     "arrays": [{"key": "codes", "dtype": "F16", "rows": 2, "cols": 0, "data": [16.0, 40.0]}],
+     "expect": [{"name": "values", "values": [1.0, 2.5], "tolerance": 0, "dtype": "F32", "shape": [2]}], "refusal": null}
   ]
 }
