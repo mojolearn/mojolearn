@@ -732,9 +732,15 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     out["rows"] = {u: {w: row.get(w) for w in ("front_key", "run_key", "product_key", "seam_reach", "held", "whole")}
                    for u, row in rows.items()}
     out["parts"], out["opened"] = {}, {}
+    # lane w1435 (lane w1427's guard): THE REACH, HELD TO WHAT RAN. A unit whose recorded processes opened the library of
+    # a unit its key's reach does not hold: the reach misses an edge (tools/release_changed.py `reach_misses`)
+    out["reach_misses"] = []
     words = capi_split.test_words(m, index, verify_data.references_of(capi_split.verify_models()))
     for u in units:
         ran = release_changed.tests_opened(u, prior) if prior else {}
+        reached = {u, *rows[u]["seam_reach"], *rows[u]["reaches"]}
+        out["reach_misses"] += ["%s opened %s" % (u, v) for v in sorted(
+            {v for of_test in ran.values() for v in of_test or ()} - reached) if v in rows]
         was = (((prior or {}).get("keys") or {}).get("units") or {}).get(u)
         for test in words[u]:
             part, named = release_changed.test_word({"tests": words[u]}, test)
@@ -1053,6 +1059,11 @@ def main(argv=None) -> int:
         if args.health and not clean["recorded"]:
             print("untangle_demo: with no such record the verify groups are counted by their keys alone (every unit a "
                   "group's tests could run in): the worst case (module note WHAT THE GROUPS' COUNT IS)")
+        for line in clean.get("reach_misses") or []:
+            # (lane w1435) a key that misses what a group's tests ran in: stale evidence would be taken where no record
+            # says what was opened, so exit 1 whatever the record of the counts says
+            ok = False
+            print("HEALTH REACH MISSES: the recorded CPU column: %s, which its key's reach does not hold" % line)
         for n in names:
             facts = scenarios[n]
             if isinstance(facts, str):

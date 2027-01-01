@@ -111,6 +111,27 @@ def test_case_4_a_record_of_another_toolchain_runs_every_test_again(data, tmp_pa
     assert ran(decide(same, [prior])) == {}
 
 
+def test_a_record_that_shows_a_library_outside_a_units_reach_takes_the_reach_away(data, tmp_path, monkeypatch):  # noqa: F811
+    """tools/release_changed.py `reach_misses` (lane w1427's guard): the reach stands for the opened libraries where no
+    record says them, so a record of ANY run that shows one outside it says the reach misses an edge."""
+    import check_tiers
+    # the seams give c no other unit (the class reach stays: b's rows name a class of a and a test of c)
+    monkeypatch.setattr(check_tiers, "unit_reach", lambda m, units, *a, **k: {u: [] for u in units})
+    lib0 = build(tmp_path / "lib0", keys_of(), BYTES)
+    blind = record(tmp_path / "blind", lib0, opened=None)
+    seen = record(tmp_path / "seen", lib0, opened=dict(OPENED, c=[(LANES["c"], ["a", "c"])]))   # c's process opened a
+    data["x/a_kernel.mojo"] += "x"
+    lib = build(tmp_path / "lib1", keys_of(), dict(BYTES, a=b"another a"))
+    # by the reach alone c keeps its verdict, which a run in a's library gave: the take the guard is for
+    assert "c" in decide(lib, [blind])["unchanged"]
+    plan = decide(lib, [blind, seen])
+    assert plan["reach_misses"] == {"c": ["a"]}
+    assert ran(plan) == {"a": LANES["a"], "b": A, "c": LANES["c"]}
+    assert "its key's reach does not hold" in " ".join(plan["units"]["c"]["why"])
+    # a record that shows nothing outside the reach takes nothing away
+    assert decide(lib, [blind, record(tmp_path / "plain", lib0, opened=OPENED)])["reach_misses"] == {}
+
+
 def _run(out, lib, opened):
     """What a column's units leave in OUT after `plan`: each process's document and the loader's trace of it (OPENED:
     {unit: the units whose libraries its one process opened}), as tools/ops/core_verify_column.sh leaves them; then the

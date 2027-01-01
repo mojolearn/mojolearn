@@ -839,8 +839,30 @@ def _reach(nu, pu, unit):
     return sorted(reached - {unit})
 
 
-def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
-    """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken."""
+def reach_misses(units, now, priors):
+    """THE REACH, HELD TO WHAT RAN (lane w1435; lane w1427's guard, which lane w1434 read as sound by itself): {unit: the
+    units whose library a recorded process of its tests OPENED and the build's reach of it does not hold}. The reach is
+    what stands for the opened libraries where no record says them; a record that shows a library outside it says the
+    reach misses an edge, whatever column the record is of, and nothing of that unit is then taken by the reach
+    (`_unit_against`, `_tests_against`: REACH_OK). It can only take reuse away. A unit the build's keys no longer hold
+    is no miss."""
+    rows = (now.get("keys") or {}).get("units") or {}
+    out = {}
+    for unit in units:
+        nu = rows.get(unit)
+        if not isinstance(nu, dict) or not isinstance(nu.get("seam_reach"), list):
+            continue
+        reach = {unit, *nu["seam_reach"], *(nu.get("reaches") or ())}
+        opened = {v for prior in priors for of_test in tests_opened(unit, prior).values() for v in of_test or ()}
+        missed = sorted(v for v in opened - reach if v in rows)
+        if missed:
+            out[unit] = missed
+    return out
+
+
+def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=(), reach_ok=True):
+    """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken. REACH_OK: no recorded run
+    of the unit opened a library outside the build's reach of it (`reach_misses`)."""
     nk, pk = now["keys"], prior.get("keys")
     why = _column_against(now, prior)
     if why:
@@ -911,6 +933,10 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             why.append("the build's keys record no seam reach for unit %s (written by a tools/ops/capi_split.py older than "
                        "the record): build the library again" % unit)
             return why
+        if opened is None and not reach_ok:
+            same_all = False
+            why.append("a recorded run of unit %s opened a library its key's reach does not hold: nothing of it is taken "
+                       "by the reach" % unit)
         for u in [unit] + _reach(nu, pu, unit) if opened is None else []:
             if not same_unit_bytes(nk, pk, u) and not (u != unit and held_same(nk, pk, unit, u)):
                 same_all = False
@@ -989,9 +1015,10 @@ def test_word(row, test):
     return part, names
 
 
-def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
+def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=(), reach_ok=True):
     """The tests of the changed UNIT whose verdict in PRIOR stands (module note THE TESTS OF A CHANGED UNIT), in the index's
-    order; [] when none does or anything the decision needs is not known."""
+    order; [] when none does or anything the decision needs is not known. REACH_OK: `reach_misses` (a test with no record
+    of what it opened is then not taken)."""
     nk, pk = now["keys"], prior.get("keys")
     # (the tests left are asked for by `--lanes`, a comma list)
     if lanes_now is None or any("," in t for t in lanes_now) or _column_against(now, prior) or _helpers_against(nk, pk):
@@ -1025,8 +1052,8 @@ def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             return []
         front_same = equal("run_key") or same_front_bytes(nk, pk)
         # with no record of what a test opened: the unit's own library, every one it could reach, and those beside
-        whole = front_same and all(same_unit_bytes(nk, pk, u) or held_same(nk, pk, unit, u)
-                                   for u in _reach(nu, pu, unit)) and not (
+        whole = reach_ok and front_same and all(same_unit_bytes(nk, pk, u) or held_same(nk, pk, unit, u)
+                                                for u in _reach(nu, pu, unit)) and not (
             beside_suffixes(library_stem(front)) and _beside_against(now, prior))
     else:   # (one library holds every unit: its bytes are all of them)
         front_same = whole = (nk.get("libraries") or {}).get(front) == (pk.get("libraries") or {}).get(front) and equal("run_key")
@@ -1065,6 +1092,9 @@ def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None, fac
     lanes = lanes if lanes is not None else {}
     plan = {"format": PLAN_FORMAT, "form": now.get("form"), "bound": bool(now.get("bound")),
             "bound_why": now.get("why") or "", "priors": [p["label"] for p in priors], "units": {}}
+    # THE REACH, HELD TO WHAT RAN (`reach_misses`): a unit a record shows outside its reach is taken by no reach
+    missed = reach_misses(units, now, priors) if now.get("bound") and priors else {}
+    plan["reach_misses"] = missed
 
     def one(unit):
         row = {"changed": True, "why": [], "from": None, "lanes": list(lanes.get(unit) or [])}
@@ -1074,7 +1104,7 @@ def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None, fac
             row["why"] = ["no prior record (record all)"]
         else:
             for p in priors:
-                why = _unit_against(unit, now, p, lanes.get(unit), allow_owed, facts)
+                why = _unit_against(unit, now, p, lanes.get(unit), allow_owed, facts, unit not in missed)
                 if not why:
                     row["changed"], row["from"], row["why"] = False, p["label"], []
                     row["key"] = now["keys"]["units"][unit]["key"]
@@ -1087,7 +1117,7 @@ def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None, fac
         if row["changed"] and now.get("bound") and priors:
             kept, best = [], None
             for p in priors:
-                tests = _tests_against(unit, now, p, lanes.get(unit), allow_owed, facts)
+                tests = _tests_against(unit, now, p, lanes.get(unit), allow_owed, facts, unit not in missed)
                 if len(tests) > len(kept):   # (the first of equals)
                     kept, best = tests, p
             if kept:
@@ -1475,6 +1505,9 @@ def cmd_plan(args):
     (out / "reuse-plan.json").write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
     print("reuse keys: %s" % ("bound to the bytes under test" if now["bound"] else "NOT bound: " + now["why"]))
     print("version-probe facts carried from the priors: %d units" % carried)
+    for u, units_opened in sorted(plan["reach_misses"].items()):
+        print("REACH MISSES %s: a recorded run of it opened %s, which its key's reach does not hold (a key that misses an "
+              "edge: tools/ops/check_tiers.py unit_reach)" % (u, ", ".join(units_opened)))
     for u in plan["changed"]:
         row = plan["units"][u]
         print("CHANGED %s (%d of %d lanes run): %s" % (u, len(row["run"]), len(row["lanes"]), "; ".join(row["why"])[:400]))
