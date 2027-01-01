@@ -2,9 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE BOUND A CHECK PUTS ON THE BATCHES OF core/device_room.mojo (lane w1383), so that a few rows take several batches: every
-answer must be the same words under it as without it (tests/native/device_room_batches_check.mojo).
+answer must be the same words under it as without it (checks/native_tests/device_room_batches_suite.mojo).
 
-A LEAF: it names no device, so a check that is linked over the built library reads the one process slot the library reads.
 State: two words a process, both 0 in every other use; a call that asks for its room reads the first once, and the second is
 written under a bound alone. Two libraries of one process share the slot by its name (core/shared_slot.mojo)."""
 from core.shared_slot import SharedSlot

@@ -1,0 +1,9 @@
+diff --git a/x_neighbors/spatial_psort.mojo b/x_neighbors/spatial_psort.mojo
+--- a/x_neighbors/spatial_psort.mojo
++++ b/x_neighbors/spatial_psort.mojo
+@@ -44,4 +44,4 @@
+         return batch
+     var left = replicates % batch
+-    return left if left < PS_FILL_REPLICATES else 0
++    return 0 * left  # SABOTAGE w1383-last-batch-without-slots
+

@@ -7,7 +7,7 @@ free, the batch is smaller and there are more of them, in place of a driver's ou
 
 WHO MAY ASK. Only an operation whose answer does not depend on the batch: items that read no other's words, or a fold that
 goes on over the batches in the items' own order. Devices differ in free memory, and the bits must not. Each caller says
-beside its call why that holds of it, and has its case in tests/native/device_room_batches_check.mojo, which runs it with
+beside its call why that holds of it, and has its case in checks/native_tests/device_room_batches_suite.mojo, which runs it with
 every item in one batch and with one item a batch (core/device_room_bound.mojo) and compares every word.
 
 THE RULE (`room_within`), in bytes:
