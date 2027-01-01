@@ -200,14 +200,12 @@ struct SimplicialComplex(Movable):
         var cross = List[Int]()
         for d in range(1, n):  # driver-loop: over the variables
             var up = side << (d * (self.bits + 1))
-            var old_lower = lower.copy()
-            var old_upper = upper.copy()
             lower.append(List[Int]())
             upper.append(List[Int]())
             for j in range(d):  # driver-loop: over the variables before it
-                for k in range(len(old_lower[j])):  # driver-loop: over the pairs along one
-                    var vl = old_lower[j][k]
-                    var vu = old_upper[j][k]
+                for k in range(len(lower[j])):  # driver-loop: over the pairs along one (counted before this one's join them)
+                    var vl = lower[j][k]
+                    var vu = upper[j][k]
                     var al = self._vertex(self.places[vl] + up)
                     self._join(vl, al)
                     if self._pause():
@@ -286,23 +284,17 @@ struct SimplicialComplex(Movable):
         var cross = List[Int]()  # five vertices each: a middle, then two pairs around it
         for d in range(1, n):  # driver-loop: over the variables
             var up = self._digit(high - low, d) << (d * width)
-            var o_co = co.copy()
-            var o_cc = cc.copy()
-            var o_cu = cu.copy()
             co.append(List[Int]())
             cc.append(List[Int]())
             cu.append(List[Int]())
             for k in range(len(cross) // 5):  # driver-loop: over the middles so far
-                var v = List[Int](capacity=5)
-                for e in range(5):  # small-loop(the five)
-                    v.append(cross[5 * k + e])
-                if self._lift(v, up, vco, cross):
+                if self._lift(5 * k, up, vco, cross):
                     return
             for j in range(d):  # driver-loop: over the variables before it
-                for k in range(len(o_co[j])):  # driver-loop: over the edges along one
-                    var vl = o_co[j][k]
-                    var vc = o_cc[j][k]
-                    var vu = o_cu[j][k]
+                for k in range(len(co[j])):  # driver-loop: over the edges along one (counted before this one's join them)
+                    var vl = co[j][k]
+                    var vc = cc[j][k]
+                    var vu = cu[j][k]
                     var al = self._vertex(self.places[vl] + up)
                     var au = self._vertex(self.places[vu] + up)
                     var c_vc = self._split(vl, au)
@@ -364,28 +356,28 @@ struct SimplicialComplex(Movable):
             if self._pause():
                 return
 
-    def _lift(mut self, v: List[Int], up: Int, vco: Int, mut cross: List[Int]) -> Bool:
-        """A middle v[0] and the four vertices around it, with their copies on the upper side of a variable (`up`), as
-        scipy joins them. Whether the growth is over."""
-        var bc = self._vertex(self.places[v[0]] + up)
+    def _lift(mut self, first: Int, up: Int, vco: Int, mut cross: List[Int]) -> Bool:
+        """A middle cross[first] and the four vertices around it, which follow it, with their copies on the upper side of a
+        variable (`up`), as scipy joins them; the new middles go behind them. Whether the growth is over."""
+        var bc = self._vertex(self.places[cross[first]] + up)
         self._join(bc, vco)
         if self._pause():
             return True
-        var dc = self._split(v[0], bc)
+        var dc = self._split(cross[first], bc)
         self._join(dc, bc)
         for e in range(1, 5):  # small-loop(the four)
-            self._join(dc, v[e])
+            self._join(dc, cross[first + e])
         if self._pause():
             return True
         var b = List[Int](capacity=4)
         for e in range(1, 5):  # small-loop(the four)
-            b.append(self._vertex(self.places[v[e]] + up))
+            b.append(self._vertex(self.places[cross[first + e]] + up))
             self._join(bc, b[e - 1])
             self._join(dc, b[e - 1])
             if e == 3:
                 _ = self._split(b[1], b[2])
             elif e == 4:
-                _ = self._split(v[1], b[3])
+                _ = self._split(cross[first + 1], b[3])
                 _ = self._split(b[0], b[3])
             if self._pause():
                 return True
@@ -394,16 +386,16 @@ struct SimplicialComplex(Movable):
             return True
         var m = List[Int](capacity=4)
         for e in range(1, 5):  # small-loop(the four)
-            m.append(self._split(v[e], b[e - 1]))
+            m.append(self._split(cross[first + e], b[e - 1]))
             self._join(dc, m[e - 1])
             if self._pause():
                 return True
         for e in range(8):  # small-loop(every pair of the eight, once)
-            var s = v[e + 1] if e < 4 else b[e - 4]
+            var s = cross[first + e + 1] if e < 4 else b[e - 4]
             for g in range(e + 1, 8):  # small-loop(the later ones)
-                _ = self._split(s, v[g + 1] if g < 4 else b[g - 4])
-        var groups: List[Int] = [bc, b[0], b[1], b[2], b[3], dc, m[0], m[1], m[2], m[3], dc, v[1], b[0], v[4], b[3],
-                                 dc, v[2], b[1], v[3], b[2]]
+                _ = self._split(s, cross[first + g + 1] if g < 4 else b[g - 4])
+        var groups: List[Int] = [bc, b[0], b[1], b[2], b[3], dc, m[0], m[1], m[2], m[3], dc, cross[first + 1], b[0],
+                                 cross[first + 4], b[3], dc, cross[first + 2], b[1], cross[first + 3], b[2]]
         cross.extend(groups^)
         return False
 
