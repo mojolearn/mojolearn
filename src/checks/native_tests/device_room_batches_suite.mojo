@@ -31,6 +31,8 @@ What an answer should BE is not judged here: each operation has its own checks a
    16  GridSearchCV over four alphas of Ridge, three folds (lane w1426): the members of a fold fitted by one request, a
        fold group a queue under the bound (glm/impl/gram_members.mojo); every split's score and the refit's predictions.
        It fails too, as every case, where the request was never asked: then the members were fitted one by one
+   17 to 20  that search over the Ridge members of the weighted entry (lane w1431; x_linear/ridge_members.mojo): with
+       sample weights, over one column, over two targets, with positive=True
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -40,6 +42,7 @@ from checks.native_tests.parity_b_common import (
     Kw, pb_attr, pb_call, pb_fit, pb_fit_codes, pb_free, pb_new,
 )
 from checks.native_tests.parity_b_common import pb_field, pb_grid, pb_result  # case 16 (lane w1426)
+from checks.native_tests.parity_b_common import pb_fit_weighted, pb_fit_y2  # cases 17 and 19 (lane w1431)
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SchemaValue
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
@@ -49,7 +52,7 @@ from core.result_store import ResultArray
 from std.memory import bitcast
 
 comptime _BOTH = 8
-comptime _CASES = 17
+comptime _CASES = 21
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -415,7 +418,62 @@ def _searched() raises -> List[UInt8]:
     return kept^
 
 
+def _searched_entry(which: Int) raises -> List[UInt8]:
+    """Cases 17 to 20 (lane w1431): case 16's search over the Ridge members whose lone fit is the weighted entry
+    (x_linear/ridge_members.mojo): 17 sample weights (2 a row, the alphas doubled: the same models), 18 one column
+    (x1 alone), 19 two targets (y and 2 y), 20 positive=True (whose answers are case 16's: every coefficient is
+    positive). The members' scores and the refit's answers, whose words must not depend on how many fold groups one
+    queue of the device held."""
+    var x2: List[Float32] = [-1.0, 0.0, 1.0, 0.0, -1.0, 2.0, 1.0, 2.0, -1.0, 4.0, 1.0, 4.0]
+    var x1: List[Float32] = [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0]
+    var y: List[Float32] = [-3.0, 3.0, 1.0, 7.0, 5.0, 11.0]
+    var both: List[Float32] = [-3.0, -6.0, 3.0, 6.0, 1.0, 2.0, 7.0, 14.0, 5.0, 10.0, 11.0, 22.0]
+    var weights: List[Float32] = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+    var kept = List[UInt8]()
+    var settings = Kw()
+    if which == 20:
+        settings.put_bool("positive", True)
+    var base = pb_new("Ridge", settings)
+    try:
+        var kw = Kw()
+        kw.put_estimator("estimator", base)
+        kw.put_int("cv", 3)
+        kw.put_text("scoring", "neg_mean_squared_error")
+        var made = pb_new("GridSearchCV", kw)
+        try:
+            var scale = 2.0 if which == 17 else 1.0
+            var alphas = List[SchemaValue]()
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 4.0 * scale, String("")))
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 12.0 * scale, String("")))
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 28.0 * scale, String("")))
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 60.0 * scale, String("")))
+            pb_grid(made, 0, "alpha", alphas)
+            if which == 17:
+                pb_fit_weighted(made, x2, 6, 2, y, weights)
+            elif which == 18:
+                pb_fit(made, x1, 6, 1, y)
+            elif which == 19:
+                pb_fit_y2(made, x2, 6, 2, both, 2)
+            else:
+                pb_fit(made, x2, 6, 2, y)
+            var results = pb_result(made, "cv_results_")
+            _numbers_of(pb_field(results, "split0_test_score"), kept)
+            _numbers_of(pb_field(results, "split1_test_score"), kept)
+            _numbers_of(pb_field(results, "split2_test_score"), kept)
+            if which == 18:
+                _bytes_of(pb_call(made, "predict", x1, 6, 1), kept)
+            else:
+                _bytes_of(pb_call(made, "predict", x2, 6, 2), kept)
+        finally:
+            pb_free(made)
+    finally:
+        pb_free(base)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which >= 17:
+        return _searched_entry(which)
     if which == 16:
         return _searched()
     if which < 6:
