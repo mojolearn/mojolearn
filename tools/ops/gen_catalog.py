@@ -1359,8 +1359,8 @@ def number_range(p):
 def value_row(p, forced=(), item_of=None, ranges=None):
     """A named value: `kind` its kinds ("float|array|None"); `default` as JSON, "inf" or "nan" as that word, null for None; a
     required one has none; the range its number must lie in (`number_range`; `ranges`: by the parameter's name); `length` the count
-    of numbers of a list that has a fixed one. A list of numbers that may be an array says its shape: that count, or an axis called by its own
-    name. `item_of`: the one tuple argument of Python's that it is an item of."""
+    of numbers of a list that has a fixed one. A list of numbers that may be an array says its count, in any shape: the fixed one, or its own name
+    with "_0". `item_of`: the one tuple argument of Python's that it is an item of."""
     required = bool(p.get("required")) or p["name"] in forced
     kind = p.get("value") or "value"
     if p.get("reading") == "tensor":  # (the schema's words for a session's tensor are those of the handle it travels as)
@@ -1372,8 +1372,11 @@ def value_row(p, forced=(), item_of=None, ranges=None):
     length = length if isinstance(length, int) and length > 0 else None
     out.update(row(doc=p.get("doc"), choices=list(p.get("choices") or []) or None, **(ranges or {}).get(p["name"], {}),
                    length=length, item_of=item_of))
-    if p.get("type") in ("numbers", "number_list", "int_list") and "array" in kind.split("|"):
-        out["shape"] = ("[] or [%s]" if p.get("scalar_as_list") else "[%s]") % (length or p["name"])
+    # (the core reads such an array by its count, a row or a column alike: core/member_schema.mojo `_matrix_refused`; of one whose axes it reads
+    # too, "flat_matrix" or a word for its columns or its rank, the table has the shape)
+    if (p.get("type") in ("numbers", "number_list", "int_list") and "array" in kind.split("|")
+            and not ({"flat_matrix", "cols_word", "rank_word"} & (p.keys() | (p.get("pack") or {}).keys()))):
+        out["shape"] = "[*%s]" % (length or p["name"] + "_0")
         out["rank"] = rank_of(out["shape"])
     return out
 

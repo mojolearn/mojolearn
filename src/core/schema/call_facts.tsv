@@ -5925,6 +5925,12 @@ randstreams.RandomStream().permutation	x	shape	[] or [n,...]	core/schema/randstr
 randstreams.RandomStream().choice	a	shape	[] or [n,...]	core/schema/randstream.json	An int n (the sample is drawn from range(n)) or an array, sampled along axis.
 randstreams.RandomStream().choice	p	shape	[chances]	core/schema/randstream.json	The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's toleran
 randstreams.RandomStream().dirichlet	alpha	shape	[k]	core/schema/randstream.json	Concentrations, a one-dimensional sequence of k non-negative numbers.
+stats.qmc.MultivariateNormalQMC()	mean	shape	[] or [d]	randstreams/stream_member.mojo	 must be a vector of at least one number"
+stats.qmc.MultivariateNormalQMC()	cov	must	(len(cov) < 3 and count(cov) == count(mean) * count(mean)) and (len(cov) == 2 or count(mean) == 1)	randstreams/stream_member.mojo	"ValueError: Covariance matrix is not symmetric."
+stats.qmc.MultivariateNormalQMC()	cov_root	must	(len(cov_root) < 3 and count(cov_root) == count(mean) * count(mean)) and (len(cov_root) == 2 or count(mean) == 1)	randstreams/stream_member.mojo	"ValueError: MultivariateNormalQMC: cov_root must be a square matrix, got "
+stats.qmc.MultinomialQMC()	pvals	shape	[] or [categories]	randstreams/stream_member.mojo	 must be a vector of at least one number"
+stats.qmc.PoissonDisk()	l_bounds	shape	[] or [1] or [=d]	core/schema/randstream.json	The box's lower corner, d numbers or one for all; None is 0.
+stats.qmc.PoissonDisk()	u_bounds	shape	[] or [1] or [=d]	core/schema/randstream.json	The box's upper corner, d numbers or one for all; None is 1.
 randstreams.RandomStream().multivariate_normal	mean	shape	[k]	core/schema/randstream.json	Mean of the distribution, a one-dimensional sequence of k numbers.
 randstreams.RandomStream().multivariate_normal	cov	shape	[k,k]	core/schema/randstream.json	Covariance matrix, k x k, symmetric and positive semidefinite.
 randstreams.RandomStream().beta	a	must	broadcasts(a, b)	core/schema/randstream.json	Alpha, positive: a scalar or an array.

@@ -481,9 +481,10 @@ def test_a_list_of_numbers_says_its_shape_and_a_number_takes_none():
     def said(**p):
         out = C.value_row(dict({"name": "v", "type": "number_list", "value": "list|array", "required": True}, **p))
         return out.get("shape"), out.get("rank")
-    assert said() == ("[v]", 1) and said(type="numbers", length=2) == ("[2]", 1)
-    assert said(scalar_as_list="all", value="float|list|array") == ("[] or [v]", [0, 1])
+    assert said() == ("[*v_0]", "any") and said(type="numbers", length=2) == ("[*2]", "any")
     assert said(value="list|tuple") == said(type="number", value="float") == (None, None)
+    # (a list whose axes the core reads too is a matrix, or may be: the table says it)
+    assert said(flat_matrix=True) == said(pack={"count_tail": 1, "cols_word": 2}) == said(rank_word=3) == (None, None)
     # the table's line goes before it, and a line that stars bring to a plain number says nothing of it
     params = [{"name": "v", "type": "number_list", "value": "list|array"}, {"name": "w", "type": "union", "value": "str|array"},
               {"name": "k", "type": "number", "value": "int"}]
