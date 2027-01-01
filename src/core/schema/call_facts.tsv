@@ -3420,6 +3420,199 @@ integrate.cumulative_*	->res	undecided	y's shape, the axis one shorter; as long 
 integrate.cumulative_*	x	undecided	one axis as long as y's axis, or y's shape	signal/fn_entry.mojo	If given, shape of x must be 1-D or the same as y.
 integrate.simpson	x	undecided	one axis as long as y's axis, or y's shape	signal/fn_entry.mojo	If given, shape of x must be 1-D or the same as y.
 integrate.trapezoid	x	undecided	one axis as long as y's axis, or a shape that broadcasts to y's	signal/fn_entry.mojo	 does not broadcast to y's shape
+# ---- integrate, of functions (src/optimize/quad_fn_entry.mojo): a limit of cubature and qmc_quad that holds one number is every variable's
+integrate.tanhsinh	args	undecided	an axis of the program's further inputs, and behind it a shape that broadcasts with a and b	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	args	undecided	an axis of the program's further inputs, and behind it a shape that broadcasts with a and b	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.*quad	args	shape	[*further]	optimize/quad_fn_entry.mojo	var args = _numbers(a, q, _A_ARGS)
+integrate.quad_vec	args	shape	[*further]	optimize/quad_fn_entry.mojo	var args = _numbers(a, q, _A_ARGS)
+integrate.cubature	args	shape	[*further]	optimize/quad_fn_entry.mojo	var args = _numbers(a, q, _A_ARGS)
+integrate.quad	points	shape	[*breaks]	optimize/quad_fn_entry.mojo	var given = _numbers(a, q, _A_POINTS)
+integrate.quad	wvar	shape	[*numbers]	optimize/quad_fn_entry.mojo	wvar = _numbers(a, q, _A_WVAR)
+integrate.quad	wopts_chebmo	shape	[25,moments]	optimize/quad_fn_entry.mojo	: wopts is (momcom, chebmo), chebmo of shape (25, maxp1), got shape
+integrate.quad	limit	minimum	1	optimize/quad_fn_entry.mojo	Invalid 'limit' argument. There must be at least one subinterval
+integrate.quad	limit	maximum	10000000	optimize/quad_fn_entry.mojo	: limit must be at most 10000000, got
+integrate.quad	->infodict	undecided	a dict of numbers and of lists, each as long as limit says (limlst of a sum of cycles)	optimize/quad_fn_entry.mojo	fields.append(_array(infodict + ".alist", _padded(own.a, own.limit, rest), size.copy()))
+integrate.nquad	epsabs	undecided	one number, or one for each variable	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
+integrate.nquad	epsrel	undecided	one number, or one for each variable	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
+integrate.nquad	limit	undecided	one number, or one for each variable	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
+integrate.nquad	points	shape	[places,2]	optimize/quad_fn_entry.mojo	: points must be rows of (variable, point), got shape
+integrate.nquad	wvar	shape	[numbers,2]	optimize/quad_fn_entry.mojo	: wvar must be rows of (variable, number), got shape
+integrate.nquad	->out_dict	undecided	a dict of one number, neval	optimize/quad_fn_entry.mojo	fields.append(_integer("out_dict.neval", nest.neval[0]))
+integrate.quad_vec	points	shape	[*breaks]	optimize/quad_fn_entry.mojo	_numbers(a, q, _A_POINTS), rule == 3, 21 if rule == 1 else 15)
+integrate.quad_vec	limit	minimum	1	optimize/quad_fn_entry.mojo	: limit must be at least 1, got
+integrate.quad_vec	->res	undecided	what the program answers: one number, a vector, or its rows by its columns	optimize/quad_fn_entry.mojo	The answer's shape: a number for one value, else the program's rows and columns, a vector for one of them.
+integrate.quad_vec	->info	undecided	a dict; its intervals, integrals and errors have a row for each interval there is at the end	optimize/quad_fn_entry.mojo	fields.append(_array("info.intervals", r.intervals, ends^))
+integrate.cubature	a	shape	[] or [d]	optimize/quad_fn_entry.mojo	"ValueError: `a` and `b` must be 1D arrays"
+integrate.cubature	b	shape	[] or [e]	optimize/quad_fn_entry.mojo	"ValueError: `a` and `b` must be 1D arrays"
+integrate.cubature	points	shape	[...,variables]	optimize/quad_fn_entry.mojo	: each of points must hold
+integrate.cubature	atol	minimum	0	optimize/quad_fn_entry.mojo	: atol and rtol must be at least 0
+integrate.cubature	rtol	minimum	0	optimize/quad_fn_entry.mojo	: atol and rtol must be at least 0
+integrate.cubature	->estimate	undecided	what the program answers: one number, a vector, or its rows by its columns	optimize/quad_fn_entry.mojo	The answer's shape: a number for one value, else the program's rows and columns, a vector for one of them.
+integrate.cubature	->error	undecided	estimate's shape	optimize/quad_fn_entry.mojo	fields.append(_array("error", r.error, shape.copy()))
+integrate.cubature	->regions	undecided	a dict with a row for each box there is at the end: a and b (boxes, variables), estimate and error (boxes, then estimate's shape)	optimize/quad_fn_entry.mojo	fields.append(_array("regions.a", r.low, corners.copy()))
+integrate.fixed_quad	n	minimum	1	optimize/quad_fn_entry.mojo	 must be a positive integer, at most
+integrate.fixed_quad	->val	undecided	what the program answers: one number, a vector, or its rows by its columns	optimize/quad_fn_entry.mojo	The answer's shape: a number for one value, else the program's rows and columns, a vector for one of them.
+integrate.tanhsinh	a	undecided	a shape that broadcasts with b and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.tanhsinh	b	undecided	a shape that broadcasts with a and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.tanhsinh	minlevel	minimum	0	optimize/quad_fn_entry.mojo	`maxfun`, `maxlevel`, and `minlevel` must be non-negative.
+integrate.tanhsinh	maxlevel	minimum	0	optimize/quad_fn_entry.mojo	`maxfun`, `maxlevel`, and `minlevel` must be non-negative.
+integrate.tanhsinh	maxlevel	maximum	22	optimize/quad_fn_entry.mojo	: maxlevel must be at most 22, got
+integrate.tanhsinh	->integral	undecided	the broadcast of a, b and args behind its first axis; under preserve_shape=True that with what the program answers	optimize/quad_fn_entry.mojo	fields.append(_array("integral", r.value, shape.copy()))
+integrate.tanhsinh	->success	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_success(r.status, shape))
+integrate.tanhsinh	->status	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
+integrate.tanhsinh	->error	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_array("error", r.error, shape.copy()))
+integrate.tanhsinh	->maxlevel	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
+integrate.tanhsinh	->nfev	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
+integrate.nsum	->sum	undecided	the broadcast of a, b, step and args behind its first axis	optimize/quad_fn_entry.mojo	fields.append(_array("sum", r.value, shape.copy()))
+integrate.nsum	->error	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_array("error", r.error, shape.copy()))
+integrate.nsum	->status	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
+integrate.nsum	->success	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_success(r.status, shape))
+integrate.nsum	->nfev	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
+integrate.nsum	maxterms	minimum	0	optimize/quad_fn_entry.mojo	`maxterms` must be a non-negative integer.
+integrate.qmc_quad	a	shape	[] or [d]	optimize/quad_fn_entry.mojo	"ValueError: `a` and `b` must be 1D arrays"
+integrate.qmc_quad	b	shape	[] or [e]	optimize/quad_fn_entry.mojo	"ValueError: `a` and `b` must be 1D arrays"
+integrate.qmc_quad	n_points	minimum	1	optimize/quad_fn_entry.mojo	: n_points and n_estimates must be positive integers (n_points times the
+integrate.qmc_quad	n_estimates	minimum	1	optimize/quad_fn_entry.mojo	: n_points and n_estimates must be positive integers (n_points times the
+integrate.qmc_quad	n_estimates	maximum	1048576	optimize/quad_fn_entry.mojo	variables at most " + String(_MOST) + ", n_estimates at most 1048576), got
+integrate.solve_bvp	x	shape	[m]	optimize/quad_fn_entry.mojo	"ValueError: `x` must be 1 dimensional."
+integrate.solve_bvp	y	shape	[n,m]	optimize/quad_fn_entry.mojo	"ValueError: `y` must be 2 dimensional."
+integrate.solve_bvp	p	shape	[k]	optimize/quad_fn_entry.mojo	"ValueError: `p` must be 1 dimensional."
+integrate.solve_bvp	S	shape	[n,n]	optimize/quad_fn_entry.mojo	"ValueError: `S` is expected to have shape ("
+integrate.solve_bvp	max_nodes	minimum	1	optimize/quad_fn_entry.mojo	: max_nodes must be at least 1, got
+integrate.solve_bvp	->sol	undecided	a dict: c, the spline's coefficients (4, nodes - 1, n), and x, its nodes, as many as the last mesh has	optimize/quad_fn_entry.mojo	var powers: List[Int] = [4, m - 1, n]
+integrate.solve_bvp	->p	shape	[k]	optimize/quad_fn_entry.mojo	fields.append(_array("p", r.p, List[Int](length=1, fill=k)))
+integrate.solve_bvp	->x	shape	[nodes]	optimize/quad_fn_entry.mojo	fields.append(_array("x", r.x, List[Int](length=1, fill=m)))
+integrate.solve_bvp	->y	shape	[n,nodes]	optimize/quad_fn_entry.mojo	var y = f5_field("y", MEMBER_F64, size, False)
+integrate.solve_bvp	->yp	shape	[n,nodes]	optimize/quad_fn_entry.mojo	var slopes = f5_field("yp", MEMBER_F64, size, False)
+integrate.solve_bvp	->rms_residuals	shape	[intervals]	optimize/quad_fn_entry.mojo	fields.append(_array("rms_residuals", r.rms, List[Int](length=1, fill=m - 1)))
+integrate.newton_cotes	->an	undecided	rn + 1 numbers for an order, as many as rn has for a list of positions	optimize/quad_fn_entry.mojo	fields.append(_array("an", weights, size^))
+integrate.lebedev_rule	->x	shape	[3,points]	optimize/quad_fn_entry.mojo	var shape: List[Int] = [3, m]
+integrate.lebedev_rule	->w	shape	[points]	optimize/quad_fn_entry.mojo	fields.append(_array("w", w, List[Int](length=1, fill=m)))
+# ---- integrate, initial value problems (src/optimize/ivp_fn_entry.mojo, stepper_answer.mojo, sensitivity_entry.mojo): a state of n numbers, or a batch of B
+integrate.solve_ivp	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.solve_ivp	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
+integrate.solve_ivp	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
+integrate.solve_ivp	min_step	minimum	0	optimize/ivp_fn_entry.mojo	: min_step must be a number of at least 0, or None
+integrate.solve_ivp	max_step	exclusive_minimum	0	optimize/ivp_fn_entry.mojo	`max_step` must be positive.
+integrate.solve_ivp	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
+integrate.solve_ivp	->t	undecided	the times reached: t_eval's up to where the integration ended, or the start and the end of every step; of a batch without t_eval a list, each state's own	optimize/stepper_answer.mojo	var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=m), False)
+integrate.solve_ivp	->y	undecided	(n, times reached), a batch's (B, n, times reached); of a batch without t_eval a list, each state's own	optimize/stepper_answer.mojo	var y = f5_field("y", MEMBER_F32, shape, False)
+integrate.solve_ivp	->t_events	undecided	a list: for each event the times it happened, of a batch a row for each state	optimize/stepper_answer.mojo	nesting.as_list("t_events", ne)
+integrate.solve_ivp	->y_events	undecided	a list: for each event the states at its times, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_events", ne)
+integrate.solve_ivp	->nfev	shape	[] or [B]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
+integrate.solve_ivp	->njev	shape	[] or [B]	optimize/stepper_answer.mojo	var njev = f5_field("njev", MEMBER_I32, one, False)
+integrate.solve_ivp	->nlu	shape	[] or [B]	optimize/stepper_answer.mojo	var nlu = f5_field("nlu", MEMBER_I32, one, False)
+integrate.solve_ivp	->status	shape	[] or [B]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
+integrate.solve_ivp	->message	shape	[] or [B]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
+integrate.solve_ivp	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
+integrate.solve_ivp	->ts	shape	[nodes]	optimize/stepper_answer.mojo	var ts = f5_field("ts", MEMBER_F64, List[Int](length=1, fill=steps + 1), False)
+integrate.solve_ivp	->interpolants	shape	[steps,words]	optimize/stepper_answer.mojo	fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
+integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
+integrate.forward_sensitivity	y0	shape	[n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,); got shape
+integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.forward_sensitivity	terminal	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
+integrate.forward_sensitivity	direction	shape	[] or [events]	optimize/stepper_call.mojo	 must be one value, or one for each of the
+integrate.forward_sensitivity	max_step	exclusive_minimum	0	optimize/ivp_fn_entry.mojo	`max_step` must be positive.
+integrate.forward_sensitivity	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
+integrate.forward_sensitivity	->t	shape	[reached]	optimize/stepper_answer.mojo	var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=m), False)
+integrate.forward_sensitivity	->y	shape	[n,reached]	optimize/sensitivity_entry.mojo	var y_shape: List[Int] = [n, m]
+integrate.forward_sensitivity	->dy	shape	[n,wrt,reached]	optimize/sensitivity_entry.mojo	var dy_shape: List[Int] = [n, columns, m]
+integrate.forward_sensitivity	->t_events	undecided	a list: for each event the times it happened	optimize/sensitivity_events.mojo	nesting.as_list("t_events", ne)
+integrate.forward_sensitivity	->y_events	undecided	a list: for each event the states at its times, (times, n)	optimize/sensitivity_events.mojo	nesting.as_list("y_events", ne)
+integrate.forward_sensitivity	->dt_events	undecided	a list: for each event the derivatives of its times, (times, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dt_events", ne)
+integrate.forward_sensitivity	->dy_events	undecided	a list: for each event the derivatives of its states, (times, n, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dy_events", ne)
+integrate.forward_sensitivity	->nfev	shape	[]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->njev	shape	[]	optimize/stepper_answer.mojo	var njev = f5_field("njev", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->nlu	shape	[]	optimize/stepper_answer.mojo	var nlu = f5_field("nlu", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->status	shape	[]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
+integrate.forward_sensitivity	->message	shape	[]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
+integrate.forward_sensitivity	->success	shape	[]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
+integrate.odeint	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.odeint	tcrit	shape	[places] or []	optimize/ivp_fn_entry.mojo	: tcrit must be 1-dimensional, got shape
+integrate.odeint	mxstep	minimum	0	optimize/ivp_fn_entry.mojo	: mxstep must be in [0, 16777216] and hmin at least 0
+integrate.odeint	mxstep	maximum	16777216	optimize/ivp_fn_entry.mojo	: mxstep must be in [0, 16777216] and hmin at least 0
+integrate.odeint	hmin	minimum	0	optimize/ivp_fn_entry.mojo	: mxstep must be in [0, 16777216] and hmin at least 0
+integrate.odeint	h0	minimum	0	optimize/ivp_fn_entry.mojo	: h0 and hmax must be numbers of at least 0
+integrate.odeint	hmax	minimum	0	optimize/ivp_fn_entry.mojo	: h0 and hmax must be numbers of at least 0
+integrate.odeint	->infodict	undecided	a dict: a number for each time after the first under each name, and message, a text	optimize/ivp_fn_entry.mojo	var field = f5_field("infodict." + real[w], MEMBER_F64, List[Int](length=1, fill=count), False)
+# ---- integrate, the solvers as objects (src/optimize/ode_solver_entry.mojo, ode_class_entry.mojo, dense_fn_run.mojo)
+integrate.ode_dense_evaluate	at	shape	[] or [m]	optimize/ode_solver_entry.mojo	"ValueError: `t` must be a float or a 1-D array."
+integrate.ode_dense_evaluate	t_old	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
+integrate.ode_dense_evaluate	->y	shape	[n] or [n,m]	optimize/ode_solver_entry.mojo	fields.append(opt_put("y", y, 0, out_shape))
+integrate.ode_dense_output	t_old	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
+integrate.ode_dense_output	t	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
+integrate.ode_dense_output	->t_old	shape	[]	optimize/ode_solver_entry.mojo	fields.append(_time("t_old", t_old))
+integrate.ode_dense_output	->t	shape	[]	optimize/ode_solver_entry.mojo	fields.append(_time("t", _one(a, q, 2, "t")))
+integrate.ode_solution_evaluate	at	shape	[] or [m]	optimize/dense_fn_run.mojo	"ValueError: `t` must be a float or a 1-D array."
+integrate.ode_solution_evaluate	ts	shape	[steps + 1]	optimize/dense_fn_run.mojo	"ValueError: Numbers of time stamps and interpolants don't match."
+integrate.ode_solution_evaluate	interpolants	shape	[steps,words]	optimize/dense_fn_run.mojo	"ValueError: Numbers of time stamps and interpolants don't match."
+integrate.ode_solution_evaluate	->y	undecided	(n,) at one time, (n, m) at m: a row of interpolants says how many components a state has	optimize/dense_fn_run.mojo	var n = (width - DS_HEAD) // (1 + rows)
+integrate.ode_solution_ends	->t_min	shape	[]	optimize/ode_class_entry.mojo	fields.append(_single("t_min", min(ts[0], ts[n - 1])))
+integrate.ode_solution_ends	->t_max	shape	[]	optimize/ode_class_entry.mojo	fields.append(_single("t_max", max(ts[0], ts[n - 1])))
+integrate.ode_initial_value	y	shape	[] or [n]	optimize/ode_class_entry.mojo	.set_initial_value: y must be a number or 1-dimensional
+integrate.ode_initial_value	t0	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
+integrate.ode_initial_value	->y	undecided	(n,): y's numbers, and (1,) of one number	optimize/ode_class_entry.mojo	fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
+integrate.ode_integrate	y	shape	[*n]	optimize/ode_class_entry.mojo	: no initial value: call set_initial_value(y, t) first
+integrate.ode_integrate	t	shape	[*1]	optimize/ode_class_entry.mojo	var t0 = _one(a, q, 1, "t")
+integrate.ode_integrate	t1	shape	[*1]	optimize/ode_class_entry.mojo	var t1 = _one(a, q, 2, "the time to integrate to")
+integrate.ode_integrate	->y	shape	[n]	optimize/ode_class_entry.mojo	return _put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count))
+integrate.ode_*	settings	shape	[*settings]	optimize/ode_class_entry.mojo	: settings are not those that set_integrator answered
+integrate.ode_integrate	f_params	shape	[*numbers]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.ode_integrate	jac_params	shape	[*others]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, k)) if a[unsafe_offset=address] != 0 else 0)
+integrate.ode_integrate	words	shape	[*words]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, _A_WORDS)) if a[unsafe_offset=_A_WORDS] != 0 else 0)
+integrate.ode_integrate	counts	shape	[*counts]	optimize/ode_class_entry.mojo	f5_count(opt_shape(q, _A_COUNTS)) if a[unsafe_offset=_A_COUNTS] != 0 else 0)
+integrate.ode_f_params	args	shape	[*k]	optimize/ode_class_entry.mojo	var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
+integrate.ode_jac_params	args	shape	[*k]	optimize/ode_class_entry.mojo	var given = f5_lent[DType.float32](a[unsafe_offset=3], f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0)
+integrate.ode_f_params	->f_params	shape	[k]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
+integrate.ode_jac_params	->jac_params	shape	[k]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params" if q[unsafe_offset=73] == 0 else "jac_params", numbers))
+integrate.ode_successful	->success	shape	[]	optimize/ode_class_entry.mojo	fields.append(opt_put_flag("success", q[unsafe_offset=73] > 0))
+integrate.ode_return_code	->return_code	shape	[]	optimize/ode_class_entry.mojo	fields.append(_whole("return_code", q[unsafe_offset=73]))
+integrate.ode_new	->y	shape	[0]	optimize/ode_class_entry.mojo	fields.append(_vector("y", none))
+integrate.ode_new	->f_params	shape	[0]	optimize/ode_class_entry.mojo	fields.append(_vector("f_params", none))
+integrate.ode_new	->jac_params	shape	[0]	optimize/ode_class_entry.mojo	fields.append(_vector("jac_params", none))
+integrate.ode_new	->words	shape	[0]	optimize/ode_class_entry.mojo	_held_state(List[Float32](), List[Int32](), fields)
+integrate.ode_new	->counts	shape	[0]	optimize/ode_class_entry.mojo	_held_state(List[Float32](), List[Int32](), fields)
+integrate.ode_new	->origin	shape	[0]	optimize/ode_class_entry.mojo	fields.append(_vector("origin", none))
+integrate.ode_initial_value	->words	shape	[0]	optimize/ode_class_entry.mojo	_held_state(List[Float32](), List[Int32](), fields)
+integrate.ode_initial_value	->counts	shape	[0]	optimize/ode_class_entry.mojo	_held_state(List[Float32](), List[Int32](), fields)
+integrate.ode_integrate	->words	shape	[held]	optimize/ode_class_entry.mojo	fields.append(opt_put("words", words, 0, List[Int](length=1, fill=len(words))))
+integrate.ode_integrate	->counts	shape	[kept]	optimize/ode_class_entry.mojo	var ints = f5_field("counts", MEMBER_I64, List[Int](length=1, fill=len(held)), False)
+integrate.ode_integrate	->origin	shape	[2]	optimize/ode_class_entry.mojo	origin = [t0, 1.0 if t1 >= t0 else -1.0]
+integrate.ode_*	->settings	shape	[settings]	optimize/ode_class_entry.mojo	fields.append(_vector("settings", s))
+integrate.ode_*	->code	shape	[]	optimize/ode_class_entry.mojo	fields.append(_whole("code", 1))
+integrate.ode_step	y	shape	[n]	optimize/ode_solver_entry.mojo	"ValueError: `y0` must be 1-dimensional."
+integrate.ode_dense_evaluate	y	shape	[n]	optimize/ode_solver_entry.mojo	"ValueError: `y0` must be 1-dimensional."
+integrate.ode_*	words	shape	[*words]	optimize/ode_solver_entry.mojo	: words and counts are not the state of a solver of this fun and method
+integrate.ode_step	->t	shape	[]	optimize/ode_solver_entry.mojo	fields.append(_time("t", t))
+integrate.ode_*	->t	shape	[]	optimize/ode_class_entry.mojo	fields.append(_single("t", t))
+integrate.*_start	->t	shape	[]	optimize/ode_solver_entry.mojo	fields.append(_time("t", t))
+integrate.ode_step	->y	shape	[n]	optimize/ode_solver_entry.mojo	var field = f5_field(name, MEMBER_F32, [n], False)
+integrate.*_start	->y	shape	[n]	optimize/ode_solver_entry.mojo	var field = f5_field(name, MEMBER_F32, [n], False)
+integrate.ode_step	->t_old	shape	[]	optimize/ode_solver_entry.mojo	fields.append(_time("t_old", t_old))
+integrate.*_start	->t_old	shape	[]	optimize/ode_solver_entry.mojo	fields.append(_time("t_old", t_old))
+integrate.ode_step	->status	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("status", status))
+integrate.*_start	->status	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("status", status))
+integrate.ode_step	->nfev	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("nfev", nfev))
+integrate.*_start	->nfev	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("nfev", nfev))
+integrate.ode_step	->njev	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("njev", njev))
+integrate.*_start	->njev	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("njev", njev))
+integrate.ode_step	->nlu	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("nlu", nlu))
+integrate.*_start	->nlu	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("nlu", nlu))
+integrate.ode_step	->words	shape	[2,held]	optimize/ode_solver_entry.mojo	fields.append(opt_put("words", both, 0, [2, plan.words]))
+integrate.*_start	->words	shape	[2,held]	optimize/ode_solver_entry.mojo	fields.append(opt_put("words", both, 0, [2, plan.words]))
+integrate.ode_step	->counts	shape	[2,kept]	optimize/ode_solver_entry.mojo	var counts = f5_field("counts", MEMBER_I64, [2, plan.ints], False)
+integrate.*_start	->counts	shape	[2,kept]	optimize/ode_solver_entry.mojo	var counts = f5_field("counts", MEMBER_I64, [2, plan.ints], False)
+integrate.ode_step	->method	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("method", plan.p[IV_METHOD]))
+integrate.*_start	->method	shape	[]	optimize/ode_solver_entry.mojo	fields.append(field_i64("method", plan.p[IV_METHOD]))
+integrate.*_start	y0	shape	[n]	optimize/ode_solver_entry.mojo	"ValueError: `y0` must be 1-dimensional."
+integrate.*	t0	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
+integrate.*	t_bound	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
+integrate.*_start	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.ode_*	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.nsum	a	undecided	a shape that broadcasts with b, step and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	b	undecided	a shape that broadcasts with a, step and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	step	undecided	a shape that broadcasts with a, b and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
