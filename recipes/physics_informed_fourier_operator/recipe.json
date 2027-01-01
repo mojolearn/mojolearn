@@ -1,0 +1,8 @@
+{
+  "title": "Train a Fourier neural operator on its equation",
+  "keywords": ["fno", "pino", "fourier neural operator", "physics-informed", "operator learning", "partial differential equation", "scientific machine learning"],
+  "operations": ["neuralops.PINO", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "the error of each answer for a function the model has not seen is no larger than the residual of its equation",
+  "languages": ["python"]
+}

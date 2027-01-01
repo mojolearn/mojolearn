@@ -3292,7 +3292,7 @@ Assuming the current assignments continue, I would queue these as slots become a
 | 4 | Optimal experimental design |
 | 5 | Hybrid systems, event resets and their gradients |
 | 6 | Hamiltonian neural networks and symplectic integration |
-| 7 | PINN, FNO and DeepONet training abstractions |
+| 7 | PINN, FNO and DeepONet training abstractions (WRITTEN by lanes S7 and S7a, 2027-01-01: `nn.FNO`, `neuralops.PINN`, `neuralops.DeepONet`, `neuralops.PINO`; not compiled, not run; open: the gradient of `neuralops.network_fit` and `pino_fit` in what they are fitted from) |
 | 8 | Universal differential equation training |
 | 9 | General method-of-lines discretization |
 | 10 | Float64 scientific execution audit and implementation plan |

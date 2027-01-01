@@ -13,8 +13,8 @@ neuralops, as autograd/rule_family.mojo asks a family for them.
   image/rules_patches.mojo        feature_extraction.image's patches, by their own formulas (21110)
   image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
   image/rules_registration.mojo   medimg's registrations step by step, its surface distances in the spacing (22318, 22319)
-  neuralops/rules_networks.mojo   the layers by the backwards beside them, the linear layers' backwards, mpnn, deeponet (22001,
-                                  22003 .. 22005)
+  neuralops/rules_networks.mojo   the layers by the backwards beside them, the linear layers' backwards, mpnn, deeponet, a fitted
+                                  network's or operator's answer (22001, 22003 .. 22005, 24000)
 
 WHICH UNIT COMPILES IT: `image`, the one that holds the tables of image/function_rows_image.mojo; the single library calls it
 from autograd/rule_rows.mojo.
@@ -36,13 +36,14 @@ from image.rules_registration import (
 from image.rules_spacing import SPACING_RULE, spacing_admits, spacing_find, spacing_state, spacing_words
 from image.rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from neuralops.rules_networks import (
-    NEURALOPS_DEEPONET, NEURALOPS_FORWARD, NEURALOPS_LAYER, NEURALOPS_MPNN, deeponet_state, neuralops_find, neuralops_rule, neuralops_words,
+    NEURALOPS_DEEPONET, NEURALOPS_FORWARD, NEURALOPS_LAYER, NEURALOPS_MPNN, NEURALOPS_NETWORK, deeponet_state, network_rule, neuralops_find,
+    neuralops_rule, neuralops_words,
 )
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
 comptime IMAGE_CONSTANTS: StaticString = """
-neuralops.gcn_conv_backward,neuralops.sage_conv_backward,neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward|x
-neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spectral_conv2d_backward#1|weight
+neuralops.gcn_conv_backward,neuralops.sage_conv_backward,neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward,neuralops.spectral_conv3d_backward|x
+neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spectral_conv2d_backward#1,neuralops.spectral_conv3d_backward#1|weight
 neuralops.sage_conv_backward#1,neuralops.sage_conv_backward#3|lin_l_weight,lin_r_weight
 neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weight,lin_l_weight,lin_r_weight
 """
@@ -77,7 +78,7 @@ struct ImageRules(RuleFamily):
         if rule == REGISTRATION_RULE or rule == SURFACE_RULE:
             return True
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
-                or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == PIXELS_RULE or _of_ndimage(rule)
+                or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == NEURALOPS_NETWORK or rule == PIXELS_RULE or _of_ndimage(rule)
                 or rule == SPACING_RULE)
 
     @staticmethod
@@ -108,6 +109,8 @@ struct ImageRules(RuleFamily):
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         if _of_ndimage(rule):
             return fn_ndimage_rule(rule, call, r)
+        if rule == NEURALOPS_NETWORK:
+            return network_rule(call, r, arguments)
         return neuralops_rule(rule, call, r)
 
     @staticmethod

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The graph convolutions and the 1-D spectral convolution of `mojolearn.neuralops` as Sequential layers (lane
-nf-leftovers-2, 2026-12-02; neuralops/REGISTRATION.md section 8): layer codes 100..104.
+"""The graph convolutions and the spectral convolutions of `mojolearn.neuralops` as Sequential layers (lane
+nf-leftovers-2, 2026-12-02; neuralops/REGISTRATION.md section 8): layer codes 100..104, and 108, 109 (lane S7).
 
   code  layer             arguments (a0 .. a5; f)                                              parameters (PyG / FNO)
   100   gcn_conv          out_channels, bias 0/1, improved 0/1, add_self_loops 0/1,            lin.weight (O, I), bias (O)
@@ -18,6 +18,10 @@ nf-leftovers-2, 2026-12-02; neuralops/REGISTRATION.md section 8): layer codes 10
                           of the float64 sum, the word mojolearn.neuralops.gin_conv reads)       nn.0.bias, nn.2.weight
                                                                                                  (O, Hd), nn.2.bias
   104   spectral_conv1d   out_channels, modes, 0, 0, 0, 0                                        weight (I, O, modes, 2)
+  108   spectral_conv2d   out_channels, modes1, modes2, 0, 0, 0                                  weight (I, O, 2 modes1,
+                                                                                                 modes2, 2)
+  109   spectral_conv3d   out_channels, modes1, modes2, modes3, 0, 0                             weight (I, O, 2 modes1,
+                                                                                                 2 modes2, modes3, 2)
 
 ONE BODY. Each layer runs the program `mojolearn.neuralops` runs for the same operation (neuralops/no_plan.mojo
 `no_build_gcn` .. `no_build_spectral` and their `_backward` lists), step for step, through the model's executor:
@@ -59,7 +63,8 @@ from neuralops.no_plan import (
     NoProgram, NoGraphIds, NO_BUF_SCRATCH, NO_BUF_OUTPUT, NO_NONE, NO_LOOPS_KEEP, NO_LOOPS_REMAINING,
     NO_LOOPS_REPLACE, no_graph_steps, no_build_gcn, no_build_gcn_backward, no_build_sage, no_build_sage_backward,
     no_build_gat, no_build_gat_backward, no_build_gin, no_build_gin_backward, no_build_spectral,
-    no_build_spectral_backward,
+    no_build_spectral_backward, no_build_spectral2d, no_build_spectral2d_backward, no_build_spectral3d,
+    no_build_spectral3d_backward,
 )
 
 comptime LAYER_GCN_CONV = 100
@@ -67,18 +72,37 @@ comptime LAYER_SAGE_CONV = 101
 comptime LAYER_GAT_CONV = 102
 comptime LAYER_GIN_CONV = 103
 comptime LAYER_SPECTRAL_CONV1D = 104
+comptime LAYER_SPECTRAL_CONV2D = 108
+comptime LAYER_SPECTRAL_CONV3D = 109
 comptime NGK_FIRST = 100
 comptime NGK_LAST = 104
+#: the largest side of a 3-D spectral layer's second axis (pde/neuralops_spectral.mojo `spec3_sides` holds it in 15 bits)
+comptime NGK_SPEC3_SIDE = 32767
 #: the custom tape tag of every layer here (one node per layer; the saved words name the layer)
 comptime NGK_TAG = 7730
 comptime _ARGS = 6
 #: the saved words of a recorded node: i0 code, i1 nodes (the batch for the spectral layer), i2 in channels, i3 the
 #: graph view's edge capacity, i4 .. i9 the layer's a0 .. a5, f0 its f word; p0 .. p3 the view's edge list, target
-#: view, source view and edge weights (executor storage of the call's NgkGraph, alive through the backward)
+#: view, source view and edge weights (executor storage of the call's NgkGraph, alive through the backward). A spectral
+#: layer over a plane or a volume has i8 the depth (1 for a plane), i9 the height and i10 the width of its grid: the words
+#: a4 and a5, which its description leaves 0.
 
 
 def is_nn_graph_kind(code: Int) -> Bool:
-    return code >= NGK_FIRST and code <= NGK_LAST
+    return (code >= NGK_FIRST and code <= NGK_LAST) or code == LAYER_SPECTRAL_CONV2D or code == LAYER_SPECTRAL_CONV3D
+
+
+def is_ngk_spectral(code: Int) -> Bool:
+    return code == LAYER_SPECTRAL_CONV1D or code == LAYER_SPECTRAL_CONV2D or code == LAYER_SPECTRAL_CONV3D
+
+
+def _mode_words(code: Int, xargs: List[Int], i: Int) -> Int:
+    """The complex weights of one pair of channels of a spectral layer: its kept modes."""
+    if code == LAYER_SPECTRAL_CONV1D:
+        return _x(xargs, i, 1)
+    if code == LAYER_SPECTRAL_CONV2D:
+        return 2 * _x(xargs, i, 1) * _x(xargs, i, 2)
+    return 4 * _x(xargs, i, 1) * _x(xargs, i, 2) * _x(xargs, i, 3)
 
 
 def is_ngk_graph_layer(code: Int) -> Bool:
@@ -103,6 +127,10 @@ def _name(code: Int) -> String:
         return "gat_conv"
     if code == LAYER_GIN_CONV:
         return "gin_conv"
+    if code == LAYER_SPECTRAL_CONV2D:
+        return "spectral_conv2d"
+    if code == LAYER_SPECTRAL_CONV3D:
+        return "spectral_conv3d"
     return "spectral_conv1d"
 
 
@@ -124,9 +152,38 @@ def _out_channels(code: Int, xargs: List[Int], i: Int) -> Int:
 
 
 # ---------------------------------------------------------------- description
+def _grid_shape(code: Int, xargs: List[Int], i: Int, cur: ShapeN, what: String) raises -> ShapeN:
+    """A spectral layer over a plane or a volume: (I, [D,] H, W) to (O, [D,] H, W)."""
+    var axes = 2 if code == LAYER_SPECTRAL_CONV2D else 3
+    if cur.ndim != axes + 1:
+        raise Error(what + ": the sample must be " + ("(in_channels, height, width)" if axes == 2
+                    else "(in_channels, depth, height, width)"))
+    if _x(xargs, i, 0) < 1:
+        raise Error(what + ": out_channels must be positive")
+    for k in range(axes + 1, _ARGS):  # small-loop(the unused layer words)
+        if _x(xargs, i, k) != 0:
+            raise Error(what + ": malformed layer words")
+    var dims: List[Int] = [_x(xargs, i, 0)]
+    for k in range(axes):  # small-loop(the grid's two or three axes)
+        var side = cur.d[1 + k]
+        var modes = _x(xargs, i, 1 + k)
+        if side < 2:
+            raise Error(what + ": the sample needs at least 2 points on each axis")
+        # a leading axis keeps the modes 0 .. m - 1 and -m .. -1, the last one 0 .. m - 1: m at most half the side
+        if modes < 1 or modes > side // 2:
+            raise Error(what + ": modes" + String(k + 1) + " must be between 1 and " + String(side // 2)
+                        + ", half the points of its axis, got " + String(modes))
+        dims.append(side)
+    if axes == 3 and cur.d[2] > NGK_SPEC3_SIDE:
+        raise Error(what + ": the height must be at most " + String(NGK_SPEC3_SIDE))
+    return rn_shape(dims, "model")
+
+
 def ngk_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, name: String) raises -> ShapeN:
     """Validate layer i; a graph layer maps (nodes, I) to (nodes, O); spectral_conv1d (I, points) to (O, points)."""
     var what = name + " (" + _name(code) + ")"
+    if code == LAYER_SPECTRAL_CONV2D or code == LAYER_SPECTRAL_CONV3D:
+        return _grid_shape(code, xargs, i, cur, what)
     if cur.ndim != 2:
         if code == LAYER_SPECTRAL_CONV1D:
             raise Error(what + ": the sample must be (in_channels, points)")
@@ -179,7 +236,7 @@ def ngk_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Int]:
     """The parameter tensors' sizes, in params_ order (the module table)."""
     var out = List[Int]()
     # (cur.d holds RN_MAX_RANK words, 1 past the rank: reading two is safe for any code; only ours append)
-    var fin = cur.d[1] if code != LAYER_SPECTRAL_CONV1D else cur.d[0]
+    var fin = cur.d[0] if is_ngk_spectral(code) else cur.d[1]
     var o = _x(xargs, i, 0)
     if code == LAYER_GCN_CONV:
         out.append(o * fin)
@@ -204,8 +261,8 @@ def ngk_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Int]:
         out.append(hidden)
         out.append(fo * hidden)
         out.append(fo)
-    elif code == LAYER_SPECTRAL_CONV1D:
-        out.append(fin * o * _x(xargs, i, 1) * 2)
+    elif is_ngk_spectral(code):
+        out.append(fin * o * _mode_words(code, xargs, i) * 2)
     return out^
 
 
@@ -233,7 +290,7 @@ def ngk_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
         out.append(".nn.0.bias")
         out.append(".nn.2.weight")
         out.append(".nn.2.bias")
-    elif code == LAYER_SPECTRAL_CONV1D:
+    elif is_ngk_spectral(code):
         out.append(".weight")
     return out^
 
@@ -248,7 +305,7 @@ def ngk_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Float32
     attention vectors +-1/sqrt(out_channels), the spectral weight +-1/(I O) (the FNO scale)."""
     var out = List[Float32]()
     # (cur.d holds RN_MAX_RANK words, 1 past the rank: reading two is safe for any code; only ours append)
-    var fin = cur.d[1] if code != LAYER_SPECTRAL_CONV1D else cur.d[0]
+    var fin = cur.d[0] if is_ngk_spectral(code) else cur.d[1]
     var o = _x(xargs, i, 0)
     if code == LAYER_GCN_CONV:
         out.append(_bound(fin))
@@ -270,7 +327,7 @@ def ngk_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Float32
         out.append(_bound(fin))
         out.append(_bound(o))
         out.append(_bound(o))
-    elif code == LAYER_SPECTRAL_CONV1D:
+    elif is_ngk_spectral(code):
         out.append(ftz(identical_div(Float32(1), Float32(fin * o))))
     return out^
 
@@ -279,7 +336,7 @@ def ngk_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: Int) -> Lis
     """The shape of tensor `slot` (PyG's layouts; params_' own)."""
     var out = List[Int]()
     # (cur.d holds RN_MAX_RANK words, 1 past the rank: reading two is safe for any code; only ours append)
-    var fin = cur.d[1] if code != LAYER_SPECTRAL_CONV1D else cur.d[0]
+    var fin = cur.d[0] if is_ngk_spectral(code) else cur.d[1]
     var o = _x(xargs, i, 0)
     var bias = _flag(_x(xargs, i, 1))
     if code == LAYER_GCN_CONV:
@@ -317,10 +374,18 @@ def ngk_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: Int) -> Lis
             out.append(o)
         else:
             out.append(fo)
-    elif code == LAYER_SPECTRAL_CONV1D:
+    elif is_ngk_spectral(code):
         out.append(fin)
         out.append(o)
-        out.append(_x(xargs, i, 1))
+        if code == LAYER_SPECTRAL_CONV1D:
+            out.append(_x(xargs, i, 1))
+        else:
+            out.append(2 * _x(xargs, i, 1))
+            if code == LAYER_SPECTRAL_CONV3D:
+                out.append(2 * _x(xargs, i, 2))
+                out.append(_x(xargs, i, 3))
+            else:
+                out.append(_x(xargs, i, 2))
         out.append(2)
     return out^
 
@@ -471,7 +536,9 @@ def _ngk_pass(kind: Int, axis: Int, length: Int) -> FftPass:
     return FftPass(axis, length, length, inverse, False, scale, scaled)
 
 
-def _ngk_fft[E: Exec](mut ex: E, src: FP, tmp: FP, dst: FP, lines: Int, length: Int, kind: Int, rows: Int) raises:
+def _ngk_fft[E: Exec](
+    mut ex: E, src: FP, tmp: FP, dst: FP, lines: Int, length: Int, kind: Int, rows: Int, alone: Bool,
+) raises:
     """A DFT step (neuralops/host/no_host.mojo `_host_fft`): the same passes in the same order, through the
     executor (autograd/spectral_api.mojo spx_pass, the FFT family's bodies)."""
     if rows == 0:
@@ -479,6 +546,9 @@ def _ngk_fft[E: Exec](mut ex: E, src: FP, tmp: FP, dst: FP, lines: Int, length: 
         spx_pass(ex, src, False, dims, _ngk_pass(kind, 1, length), False, dst)
         return
     var dims2: List[Int] = [lines, rows, length]
+    if alone:  # the rows' axis alone: the leading axis of a 3-D transform
+        spx_pass(ex, src, False, dims2, _ngk_pass(kind, 1, rows), False, dst)
+        return
     spx_pass(ex, src, False, dims2, _ngk_pass(kind, 2, length), False, tmp)
     spx_pass(ex, tmp, False, dims2, _ngk_pass(kind, 1, rows), False, dst)
 
@@ -535,7 +605,7 @@ def _ngk_run[E: Exec](mut ex: E, p: NoProgram, zero_outputs: Bool, mut made: Lis
         var n7 = p.step_word(s, 17)
         if op == NO_FFT:
             _ngk_fft(ex, FP(unsafe_from_address=f[0]), FP(unsafe_from_address=f[1]), FP(unsafe_from_address=f[2]),
-                     n0, n1, n2, n3)
+                     n0, n1, n2, n3, n4 == 1)
             continue
         var count = no_count(op, n0, n1, n2, n3, n4, n5, n6)
         if count <= 0:
@@ -608,6 +678,10 @@ def _build_forward(mut p: NoProgram, code: Int, a: List[Int], f: Float32, rows: 
         no_build_gat(p, g, rows, x, prm[0], prm[1], prm[2], b, y, fin, a[1], o, a[2] == 1, f)
     elif code == LAYER_GIN_CONV:
         no_build_gin(p, g, rows, x, prm[0], prm[1], prm[2], prm[3], y, fin, o, a[1], f)
+    elif code == LAYER_SPECTRAL_CONV2D:
+        no_build_spectral2d(p, x, prm[0], y, rows, fin, o, a[5], cols, a[1], a[2])
+    elif code == LAYER_SPECTRAL_CONV3D:
+        no_build_spectral3d(p, x, prm[0], y, rows, fin, o, a[4], a[5], cols, a[1], a[2], a[3])
     else:
         no_build_spectral(p, x, prm[0], y, rows, fin, o, cols, a[1])
 
@@ -631,6 +705,10 @@ def _build_backward(mut p: NoProgram, code: Int, a: List[Int], f: Float32, rows:
     elif code == LAYER_GIN_CONV:
         no_build_gin_backward(p, g, rows, go, x, prm[0], prm[1], prm[2], dx, dprm[0], dprm[1], dprm[2], dprm[3], fin,
                               o, a[1], f)
+    elif code == LAYER_SPECTRAL_CONV2D:
+        no_build_spectral2d_backward(p, go, x, prm[0], dx, dprm[0], rows, fin, o, a[5], cols, a[1], a[2])
+    elif code == LAYER_SPECTRAL_CONV3D:
+        no_build_spectral3d_backward(p, go, x, prm[0], dx, dprm[0], rows, fin, o, a[4], a[5], cols, a[1], a[2], a[3])
     else:
         no_build_spectral_backward(p, go, x, prm[0], dx, dprm[0], rows, fin, o, cols, a[1])
 
@@ -645,13 +723,18 @@ def ngk_forward[E: Exec](
         raise Error("model: unknown graph layer code " + String(code))
     var a = _layer_words(xargs, i)
     var B = tape.rows(h) * tape.cols(h) // cur.count()
-    var spectral = code == LAYER_SPECTRAL_CONV1D
-    # rows: the graph's nodes (B = 1), or the spectral layer's batch; fin the in channels; cols the points
+    var spectral = is_ngk_spectral(code)
+    # rows: the graph's nodes (B = 1), or the spectral layer's batch; fin the in channels; cols the points of the last
+    # axis; points the grid's (1 for a graph layer, whose sample has none)
     var rows = B if spectral else cur.d[0]
     var fin = cur.d[0] if spectral else cur.d[1]
-    var cols = cur.d[1]
+    var cols = cur.d[cur.ndim - 1]
+    var points = cur.count() // fin if spectral else 1
+    if code == LAYER_SPECTRAL_CONV2D or code == LAYER_SPECTRAL_CONV3D:
+        a[4] = cur.d[1] if code == LAYER_SPECTRAL_CONV3D else 1
+        a[5] = cur.d[cur.ndim - 2]
     var o_ch = _out_channels(code, xargs, i)
-    var out_count = rows * o_ch * cols if spectral else rows * o_ch
+    var out_count = rows * o_ch * points
     var p = NoProgram()
     var g = NoGraphIds(NO_NONE, NO_NONE, NO_NONE, NO_NONE, 0)
     var view_edges = 0
@@ -681,7 +764,7 @@ def ngk_forward[E: Exec](
     var X = tape.value_of(ex, h)
     var Y = tape.reserve(ex, out_count)
     var sizes = ngk_sizes(code, xargs, i, cur)
-    var x_id = p.input(rows * fin * cols if spectral else rows * fin, Int(X))
+    var x_id = p.input(rows * fin * points, Int(X))
     var prm = List[Int]()
     var at = off
     for k in range(len(sizes)):  # driver-loop: over the layer's parameter tensors
@@ -692,8 +775,12 @@ def ngk_forward[E: Exec](
     var made = List[Int]()
     _ = _ngk_run(ex, p, True, made)
     _free_all(ex, made)
-    var shape = rn_with_batch(B, rn_shape([o_ch, cols], "model") if spectral else rn_shape([rows, o_ch], "model"),
-                              "model")
+    var sample: List[Int] = [rows, o_ch]
+    if spectral:
+        sample = [o_ch]
+        for k in range(1, cur.ndim):  # small-loop(the grid's one to three axes)
+            sample.append(cur.d[k])
+    var shape = rn_with_batch(B, rn_shape(sample, "model"), "model")
     if not train:
         return tape.variable_nd(ex, Y, shape, False)
     var inputs: List[Tensor] = [h]
@@ -748,7 +835,12 @@ struct NgkRules(BackwardRules, ImplicitlyCopyable, Movable):
         var cap = saved.i3
         var width = saved.i10
         var a: List[Int] = [saved.i4, saved.i5, saved.i6, saved.i7, saved.i8, saved.i9]
-        var spectral = code == LAYER_SPECTRAL_CONV1D
+        var spectral = is_ngk_spectral(code)
+        var points = 1
+        if code == LAYER_SPECTRAL_CONV1D:
+            points = width
+        elif spectral:
+            points = a[4] * a[5] * width
         var o_ch = a[0]
         if code == LAYER_GAT_CONV:
             o_ch = a[0] * a[1] if a[2] == 1 else a[0]
@@ -758,8 +850,8 @@ struct NgkRules(BackwardRules, ImplicitlyCopyable, Movable):
         var g = NoGraphIds(NO_NONE, NO_NONE, NO_NONE, NO_NONE, 0)
         if not spectral:
             g = _graph_ids(p, n, cap, Int(saved.p0), Int(saved.p1), Int(saved.p2), Int(saved.p3))
-        var x_count = n * fin * width if spectral else n * fin
-        var go = p.input(n * o_ch * width if spectral else n * o_ch, Int(upstream))
+        var x_count = n * fin * points
+        var go = p.input(n * o_ch * points, Int(upstream))
         var x = p.input(x_count, Int(inputs[0]))
         var dx = p.output(x_count, Int(gradients[0]))
         var prm = List[Int]()
