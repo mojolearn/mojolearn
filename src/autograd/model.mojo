@@ -48,7 +48,7 @@ from autograd.layers import NeuralRules, layer_norm
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_GATHER_EPOCH_OFF (per-batch gather, old path) folded here 2026-11-15 by
 # lane/expdel2-24-neural (owner expdel2-23-neural, autograd/data.mojo); code recoverable at 988a3742d1.
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_GATHER_EPOCH_OFF.expdel2-24-neural.patch
-from autograd.data import gather_epoch, gather_epoch_fits
+from autograd.data import flush_rows, gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
 from autograd.model_ops import OP_AGM_INIT_NORMAL  # lane w640 (S5): nn.Embedding's N(0, 1)
@@ -4452,6 +4452,14 @@ def _model_fit_state[
     var s3 = s1
     if three:
         s3 = FP(unsafe_from_address=sess[unsafe_offset=SESSION_W]) if session_opt else ex.alloc(np_)
+    else:
+        comptime if grouped:
+            # a parameter group's own flags may ask for the third buffer where compile's do not: storage of its own then
+            # (named s1, its update would read and write one word as two)
+            for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (once per fit)
+                if nn_opt_keeps_third(cfg.groups.cfgs[g].kind, cfg.groups.cfgs[g].flags):
+                    s3 = ex.alloc(np_)
+                    break
     if resume:
         # the optimizer buffers where the earlier fit left them (s3 is read only by centered RMSprop, which saves
         # it: nn_opt_keeps_third, lane stream-fits)
@@ -4576,6 +4584,12 @@ def _model_fit_state[
         if in_place:
             Xp = dX
             Yp = dY
+            comptime if not stepped:
+                # the words a gather stores (op_gather_rows flushes as it loads): whatever layer reads the rows first, an
+                # unshuffled fit trains on the words a shuffled one does, as its replicas' gathered rows are. Two launches a
+                # fit, on its own copies, in place of the order's and the gathers'
+                flush_rows(ex, dX, N * D)
+                flush_rows(ex, dY, N * SW)
         else:
             didx = ex.alloc_unfilled(N)
             if epoch_gather:

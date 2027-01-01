@@ -80,7 +80,7 @@ from autograd.ops import SOFTMAX as AG_SOFTMAX
 from autograd.ops import TANH as AG_TANH
 from autograd.ops import EXP as AG_EXP
 from autograd.ops import OP_AG_UNARY_FWD
-from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
+from autograd.data import AUTOGRAD_GATHER_EPOCH, epoch_order, flush_rows, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
@@ -467,6 +467,9 @@ trait MLPStep:
     comptime WIDE: Bool
     #: the float32 words of one element of the fit's real blocks: 1 (float32), 2 (binary64)
     comptime WORDS: Int
+    #: whether the form's layer products read the words of the rows as they are (a pack, whose scale is the largest word's),
+    #: not flushed as they load them: `mlp_fit_step` then flushes the rows a batch reads in place
+    comptime RAW_ROWS: Bool
 
     def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
         """A WIDE form's launch of the loop's operation OP (sequence/ops.mojo's word, or MLP_WIDE_WIDEN) over n
@@ -560,6 +563,7 @@ struct MLPStepF32(MLPStep):
     inference, the calls `mlp_fit` and `mlp_predict` made before the seam, unchanged. No state."""
     comptime WIDE: Bool = False
     comptime WORDS: Int = 1
+    comptime RAW_ROWS: Bool = False
 
     def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
         """Never reached (WIDE is False: `_launch` is the executor's launch)."""
@@ -1464,10 +1468,18 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var tape_logits = Tensor(0, 0, -1)
     # AN UNSHUFFLED FIT ON THE DEVICE ORDER (lane w1359): every epoch's order is the rows as they lie, so a batch reads its
     # rows of X, y and the weights in place: no order words, no permuted copy, no gather. Every consumer loads a word as
-    # the gather did (`ld`), and a batch's rows are only read (the predict reads X so too).
+    # the gather did (`ld`), and a batch's rows are only read (the predict reads X so too). A form whose layer products
+    # read the rows' words as they are (S.RAW_ROWS: a pack takes its scale from them) gets the gather's words, a subnormal
+    # flushed: once, in the fit's own copy of X; an X that is another owner's memory is gathered, never written. (EARLY:
+    # the training rows were gathered above.)
     var in_place = False
     comptime if EPOCH_DEV:
         in_place = not shuffle
+        comptime if S.RAW_ROWS and not EARLY:
+            if in_place and x_device:
+                in_place = False
+            elif in_place:
+                flush_rows(ex, dX, N * D)
     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
     # the permuted copy of X and y fits (autograd/data.mojo
     # gather_epoch_fits, a memory rule), one gather per epoch writes it and
@@ -1559,6 +1571,9 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
             # (the epoch's order is float32 row numbers in every form: integers, the executor's own launch)
             if shuffle:
                 ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(seed, first_epoch + it), didx), N)
+            comptime if S.RAW_ROWS:
+                if it == 0 and not shuffle and not in_place:  # (the rows as they lie, for the gathers: `in_place`'s note)
+                    epoch_order(ex, False, seed, 0, N, didx)
         else:
             # (the order changes only when shuffling: an unshuffled fit keeps epoch 0's words)
             if shuffle:
