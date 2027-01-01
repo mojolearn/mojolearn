@@ -23,8 +23,8 @@ CARE: a launch a step; the host waits once in ten iterations. No state."""
 from ot.run import OtRun, host_plus, ot_sized
 from ot.scaling_cells import runs_of
 from ot.words import (
-    OK_ABSORB, OK_ABSORB_KERNEL, OK_CHANGE, OK_CHANGE_PART, OK_COST_PART, OK_FACTOR, OK_FILL, OK_FILL_INTS, OK_GREEDY_PICK,
-    OK_GREEDY_SPREAD, OK_GREEDY_START, OK_GREEDY_TURN, OK_KERNEL, OK_LINES, OK_OFF, OK_OFF_PART, OK_PARTS, OK_PLAN, OK_REVERT,
+    OK_ABSORB, OK_ABSORB_KERNEL, OK_CHANGE, OK_CHANGE_PART, OK_COST_PART, OK_FACTOR, OK_FILL_INTS, OK_GREEDY_PICK,
+    OK_GREEDY_SPREAD, OK_GREEDY_START, OK_GREEDY_TURN, OK_KERNEL, OK_LINES, OK_MAP, OK_OFF, OK_OFF_PART, OK_PARTS, OK_PLAN, OK_REVERT,
     OK_SHIFT, OK_SHIFT_BY, OK_SHIFT_PART, OK_UPDATE, OM_EXP, OM_LOG, OT_FOLD, OT_NEVER, OT_RUN, OW_ADD, OW_DIV, OW_MUL, OW_ONE,
     SB_LOG, SB_PARTIAL, SB_SHIFT, SB_SIDE, SB_STABLE, SB_UNBALANCED, SQ_ABSORB, SQ_C, SQ_CAT, SQ_COST, SQ_ERR, SQ_FACTOR, SQ_H, SQ_HALT, SQ_K, SQ_KEACH, SQ_KIND,
     SQ_M, SQ_N, SQ_NITER, SQ_OFFS, SQ_PARTS, SQ_REG, SQ_SIDE, SQ_SIDE0, SQ_STOP, SQ_TAU, SQ_WORDS, SS_BEFORE, SS_EACH, SS_HELD,
@@ -69,6 +69,8 @@ struct ScalingAsk(Copyable, Movable):
     var mass: Float64     # partial transport of so much; below 0: all of it
     var start_f: Int      # logarithms of the scalings to begin from, or -1
     var start_g: Int
+    var log_a: Int        # the weights' own logarithms, where the caller has them already, or -1 (each): a caller's loop makes them once
+    var log_b: Int
 
     def __init__(out self, m: Int, n: Int, a: Int, b: Int, cost: Int, reg: Float64, method: Int, most: Int, stop: Float64):
         self.m = m
@@ -91,6 +93,8 @@ struct ScalingAsk(Copyable, Movable):
         self.mass = -1.0
         self.start_f = -1
         self.start_g = -1
+        self.log_a = -1
+        self.log_b = -1
 
 
 struct Scaled(Movable):
@@ -175,9 +179,12 @@ def _frame(mut r: OtRun, ask: ScalingAsk, logs: Bool, each: Bool, firsts: Int = 
     f.words[SQ_OFFS] = r.m.take_words(max(h * (m + n), 4 * h * runs_of(max(m, n), OT_FOLD), 2 * runs_of(m, OT_RUN)))
     var weights: List[Int] = [ask.a, ask.b]
     var sizes: List[Int] = [firsts * m, h * n]
+    var known: List[Int] = [ask.log_a, ask.log_b]
     for side in range(2):  # small-loop(the two sides)
         var count = h * (m if side == 0 else n)
-        f.put(side, SS_WEIGHT, r.mapped[OM_LOG](weights[side], sizes[side]) if logs else weights[side])
+        if logs:
+            weights[side] = known[side] if known[side] >= 0 else r.mapped[OM_LOG](weights[side], sizes[side])
+        f.put(side, SS_WEIGHT, weights[side])
         f.put(side, SS_EACH, (m if firsts > 1 else 0) if side == 0 else n)
         f.put(side, SS_NOW, r.m.take_words(count))
         f.put(side, SS_BEFORE, r.m.take_words(count))
@@ -201,15 +208,17 @@ def _begin(mut r: OtRun, f: _Frame, ask: ScalingAsk, logs: Bool) raises:
         var each = ask.m if side == 0 else ask.n
         var now = f.side(side, SS_NOW)
         if given[side] >= 0:
-            for k in range(h):  # driver-loop: over the problems, all from the one start
-                if logs:
-                    r.copied(given[side], now + k * each, each)
-                else:
-                    var start = r.mapped[OM_EXP](given[side], each)
-                    r.copied(start, now + k * each, each)
+            if logs:
+                r.copied(given[side], now, each)
+            else:
+                r.step[OK_MAP, OM_EXP](each, 16 * each, given[side], now)
+            var done = 1
+            while done < h:  # driver-loop: over the doublings: all the problems from the one start
+                var more = min(done, h - done)
+                r.copied(now, now + done * each, more * each)
+                done += more
         else:
-            var word = r.number(0.0 if logs else 1.0 / Float64(each))
-            r.step[OK_FILL](h * each, h * each, now, word)
+            r.fill(now, h * each, 0.0 if logs else 1.0 / Float64(each))
         r.copied(now, f.side(side, SS_BEFORE), h * each)
 
 
@@ -391,8 +400,7 @@ def _epsilon(mut r: OtRun, mut f: _Frame, ask: ScalingAsk) raises:
     var it = 1
     for k in range(len(table) + 1):  # driver-loop: over the regularizations
         var last = k == len(table)
-        var word = r.number(ask.reg if last else table[k])
-        r.copied(word, f.words[SQ_REG], 1)
+        r.fill(f.words[SQ_REG], 1, ask.reg if last else table[k])
         # the scalings of the regularization before stand in the potentials (OK_ABSORB, of an iteration all problems made)
         var stamp = it
         r.step[OK_FILL_INTS](h, h, f.words[SQ_ABSORB], stamp)

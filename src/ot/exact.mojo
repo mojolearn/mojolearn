@@ -15,7 +15,7 @@ from ot.run import OtRun, ot_sized
 from ot.scaling_cells import runs_of
 from ot.words import (
     NQ_A, NQ_B, NQ_BIG, NQ_COST, NQ_DUAL, NQ_FLOW, NQ_LEVEL, NQ_M, NQ_MARK, NQ_N, NQ_PARENT, NQ_RATE, NQ_RATE2, NQ_STATE, NQ_TOL,
-    NQ_UP, NQ_WHERE, NQ_WHERE2, NQ_WORDS, OK_BLOCK, OK_FILL, OK_NS_BEST, OK_NS_DUAL, OK_NS_PIVOT, OK_NS_PLAN, OK_NS_PRICE,
+    NQ_UP, NQ_WHERE, NQ_WHERE2, NQ_WORDS, OK_BLOCK, OK_NS_BEST, OK_NS_DUAL, OK_NS_PIVOT, OK_NS_PLAN, OK_NS_PRICE,
     OK_NS_START, OT_FOLD, OT_RUN, OW_DIV, OW_MUL, OW_ONE,
 )
 
@@ -90,6 +90,7 @@ def transport_plan(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, most
     r.step[OK_NS_START](m + n, m + n, s)
     var made = 0
     var state = 0
+    var pivots = 0
     while made <= most and state == 0:  # driver-loop: over the batches of pivots
         for _ in range(_QUEUE):  # driver-loop: over a batch's pivots
             made += 1
@@ -97,10 +98,10 @@ def transport_plan(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, most
             r.step[OK_NS_PRICE](runs, 4 * m * n, s)
             r.step[OK_NS_BEST](groups, 2 * runs, s)
             r.step[OK_NS_PIVOT](1, 64, s, made, most)
-        state = r.read_ints(q[NQ_STATE], 1)[0]
-    var pivots = r.read_ints(q[NQ_STATE] + 1, 1)[0]
-    var zero = r.number(0.0)
-    r.step[OK_FILL](m * n, m * n, plan, zero)
+        var ends = r.read_ints(q[NQ_STATE], 2)  # (and the pivots made, in the one wait)
+        state = ends[0]
+        pivots = ends[1]
+    r.fill(plan, m * n, 0.0)
     r.step[OK_NS_PLAN](m + n, m + n, s, 0, plan)
     r.back(room)
     return Moved(plan, dual, dual + m, state, pivots)
@@ -138,11 +139,11 @@ def partial_transport(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, s
     r.step[OK_BLOCK](rows * columns, rows * columns, cost, wide, rows, columns, m, n, fill)
     var more_a = r.m.take_words(rows)
     var more_b = r.m.take_words(columns)
-    var shares = r.numbers([(sum_b - mass) / Float64(idle), (sum_a - mass) / Float64(idle)])
+    var shares: List[Float64] = [(sum_b - mass) / Float64(idle), (sum_a - mass) / Float64(idle)]
     r.copied(a, more_a, m)
-    r.step[OK_FILL](idle, idle, more_a + m, shares)
+    r.fill(more_a + m, idle, shares[0])
     r.copied(b, more_b, n)
-    r.step[OK_FILL](idle, idle, more_b + n, shares + 1)
+    r.fill(more_b + n, idle, shares[1])
     var even = levelled(r, more_a, more_b, rows, columns, String("ot.partial"), False)
     var moved = transport_plan(r, more_a, even, wide, rows, columns, most)
     # the given sources' and sinks' part of the wide plan

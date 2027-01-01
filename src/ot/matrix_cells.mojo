@@ -68,7 +68,7 @@ def joined[OP: Int](x: D64, y: D64, by: D64) -> D64:
 def matrix_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
     """Item t of a step (ot/words.mojo)."""
     comptime if KIND == OK_FILL:
-        u.store(q.a0 + t, u.load(q.a1))
+        u.store(q.a0 + t, UInt64(q.a1))
     elif KIND == OK_FILL_INTS:
         i.store(q.a0 + t, Int32(q.a1))
     elif KIND == OK_FOLD:

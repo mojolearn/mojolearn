@@ -220,10 +220,13 @@ def scaling_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
             return
         var runs = runs_of(m, OT_RUN)
         var acc = D64_ZERO
+        var parts = _w(i, s, SQ_PARTS)
+        var now = _side[1](i, s, SS_NOW) + h * n
+        var weights = _side[1](i, s, SS_WEIGHT) + h * _side[1](i, s, SS_EACH)
         for j in range((t - h * every) * OT_RUN, min((t - h * every + 1) * OT_RUN, n)):  # the run's columns
-            var total = joined_runs[LOG](u, _w(i, s, SQ_PARTS) + 2 * (h * n + j) * runs, runs)
-            var v = u.load(_side[1](i, s, SS_NOW) + h * n + j)
-            var b = u.load(_side[1](i, s, SS_WEIGHT) + h * _side[1](i, s, SS_EACH) + j)
+            var total = joined_runs[LOG](u, parts + 2 * (h * n + j) * runs, runs)
+            var v = u.load(now + j)
+            var b = u.load(weights + j)
             var off: D64
             comptime if LOG:
                 var mass = dadd(v, total)
@@ -327,13 +330,21 @@ def scaling_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
         u.store(q.a2 + t, acc)
     elif KIND == OK_LINES:
         var runs = runs_of(n, OT_RUN)
+        var now = _side[0](i, s, SS_NOW)
+        var parts = _w(i, s, SQ_PARTS)
+        var first = t * OT_RUN
+        var last = min(first + OT_RUN, m)
         var top = D64_NEG_INF
-        for row in range(t * OT_RUN, min((t + 1) * OT_RUN, m)):  # the run's rows
-            top = dmax(top, dadd(u.load(_side[0](i, s, SS_NOW) + row), joined_runs[True](u, _w(i, s, SQ_PARTS) + 2 * row * runs, runs)))
+        # (a row's mass is joined once, an exp a run of it: kept in the frame for the second pass)
+        var masses = Array[UInt64, OT_RUN](fill=D64_ZERO)
+        for row in range(first, last):  # the run's rows
+            var x = dadd(u.load(now + row), joined_runs[True](u, parts + 2 * row * runs, runs))
+            masses[row - first] = x
+            top = dmax(top, x)
         var acc = D64_ZERO
         if not deq(top, D64_NEG_INF):
-            for row in range(t * OT_RUN, min((t + 1) * OT_RUN, m)):  # the run's rows
-                var x = dadd(u.load(_side[0](i, s, SS_NOW) + row), joined_runs[True](u, _w(i, s, SQ_PARTS) + 2 * row * runs, runs))
+            for row in range(first, last):  # the run's rows
+                var x = masses[row - first]
                 if not deq(x, D64_NEG_INF):
                     acc = dadd(acc, dexp(dsub(x, top)))
         u.store(q.a2 + 2 * t, top)

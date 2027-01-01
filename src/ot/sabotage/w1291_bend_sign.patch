@@ -1,8 +1,8 @@
 diff --git a/ot/gromov.mojo b/ot/gromov.mojo
 --- a/ot/gromov.mojo
 +++ b/ot/gromov.mojo
-@@ -235,3 +235,3 @@
-         var b = r.read(linear, 1)[0]
--        var a = -r.read(bent, 1)[0]
-+        var a = r.read(bent, 1)[0]  # SABOTAGE w1291-bend-sign
+@@ -240,3 +240,3 @@
+         var b = sums[0]
+-        var a = -sums[1]
++        var a = sums[1]  # SABOTAGE w1291-bend-sign
          var t = 0.0

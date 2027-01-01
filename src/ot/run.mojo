@@ -155,14 +155,17 @@ struct OtRun(Movable):
                 self.m.run.u[at + k] = dw(values[k])
         return at
 
+    def fill(mut self, at: Int, count: Int, value: Float64) raises:
+        """`count` words from `at` on become one number, which goes with the launch: no upload and no wait."""
+        self.step[OK_FILL](count, count, at, Int(dw(value)))
+
     def number(mut self, value: Float64) raises -> Int:
-        return self.numbers([value])
+        return self.filled(1, value)
 
     def filled(mut self, count: Int, value: Float64) raises -> Int:
         """`count` words of one number."""
-        var word = self.number(value)
         var at = self.m.take_words(count)
-        self.step[OK_FILL](count, count, at, word)
+        self.fill(at, count, value)
         return at
 
     def filled_ints(mut self, count: Int, value: Int) raises -> Int:

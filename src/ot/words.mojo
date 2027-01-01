@@ -20,7 +20,7 @@ comptime OF_NEGATIVE = 1
 comptime OF_COUNT = 4
 
 # ---------------------------------------------------------------- the kinds: lists and matrices (ot/matrix_cells.mojo)
-comptime OK_FILL = 0        # word a0 + t becomes the word at a1
+comptime OK_FILL = 0        # word a0 + t becomes the word a1 itself (it goes with the launch: no upload, no wait)
 comptime OK_FILL_INTS = 1   # int a0 + t becomes a1
 comptime OK_FOLD = 2        # sequences of a1 numbers from a0 on, one after another: runs of OT_FOLD of each summed (bit 1: the
 # greatest) to a2 + t
