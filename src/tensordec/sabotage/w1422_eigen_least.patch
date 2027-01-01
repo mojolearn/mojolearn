@@ -1,6 +1,6 @@
 --- a/tensordec/steps.mojo
 +++ b/tensordec/steps.mojo
-@@ -363,3 +363,3 @@
+@@ -383,3 +383,3 @@
      for c in range(k):  # small-loop(the rank)
 -        places.append(Int32(wide - 1 - c))  # (the values ascend)
 +        places.append(Int32(c))  # SABOTAGE w1422-eigen-least: the vectors of the least values

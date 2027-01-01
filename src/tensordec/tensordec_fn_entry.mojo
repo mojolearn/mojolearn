@@ -24,7 +24,7 @@ and 72. The settings follow at the ints _Q_* and the floats _F_*.
   10  X (the core), list 22 (factors)            the tensor of a Tucker decomposition
   11  list 22 (cores)                            the tensor of a train, or of a ring
   12  list 22 (cores of four axes)               the tensor of a matrix' train
-  13  X, K (mask), list 23 (the start)           weights, factors_k, errors (tensordec/cp.mojo)
+  13  X, K (mask), list 23 (the start)           weights, factors_k, errors, sparse_component (tensordec/cp.mojo)
   14  X, K, list 23                              core, factors_k, errors (tensordec/tucker.mojo)
   15  X                                          factors_k (tensordec/train.mojo)
   16  X of 2 d axes                              factors_k of four axes
@@ -93,6 +93,7 @@ comptime TF_SLICES = 20
 
 # the addresses of the lists
 comptime _A_RANKS = LINALG_FN_LENT
+comptime _A_SIGNLESS = 20
 comptime _A_WHOLE = 21
 comptime _A_LIST = 22
 comptime _A_START = 23
@@ -119,6 +120,10 @@ comptime _Q_ORTHOGONAL_WORD = 84  # 1: _Q_ORTHOGONAL is a bool, every sweep or n
 comptime _Q_TURNED = 85
 comptime _Q_SKIP = 86
 comptime _Q_SKIP_GIVEN = 87
+comptime _Q_SIGNLESS = 86        # of non_negative_parafac_hals: 1 every mode, 2 those at _A_SIGNLESS, _Q_SIGNLESS_COUNT of them
+comptime _Q_SIGNLESS_COUNT = 87
+comptime _Q_SPARSITY = 86        # of parafac: 0 None, 1 a count, 2 a share, the float _F_SPARSITY
+comptime _Q_SPARSITY_COUNT = 87
 comptime _Q_REVERSE = 88
 comptime _Q_N_MODES = 89
 comptime _Q_N_GIVEN = 90
@@ -133,6 +138,7 @@ comptime _Q_LINE = 95
 comptime _F_TOL = 8
 comptime _F_L2 = 9
 comptime _F_REG_E = 10
+comptime _F_SPARSITY = 10  # of parafac
 comptime _F_REG_J = 11
 comptime _F_MU = 12
 comptime _F_MU_MOST = 13
@@ -210,7 +216,11 @@ def _mode(value: Int, n: Int, name: String, who: String) raises -> Int:
 
 def _modes(a: MxIntPtr, q: MxIntPtr, n: Int, name: String, who: String) raises -> List[Int]:
     """The list of modes, each once."""
-    var found = _whole(a, q, _A_WHOLE, _Q_WHOLE)
+    return _named_once(_whole(a, q, _A_WHOLE, _Q_WHOLE), n, name, who)
+
+
+def _named_once(var found: List[Int], n: Int, name: String, who: String) raises -> List[Int]:
+    """Modes of n, a negative one counted from the last, each once."""
     for k in range(len(found)):  # small-loop(the modes given)
         found[k] = _mode(found[k], n, name, who)
         for j in range(k):  # small-loop(the modes before it)
@@ -673,6 +683,18 @@ def _penalties(a: MxIntPtr, q: MxIntPtr, n: Int, who: String) raises -> List[Flo
     return found^
 
 
+def _spikes(q: MxIntPtr, f: _F64P, all: Int, who: String) raises -> Int:
+    """How many numbers the sparse part has: sparsity itself (_Q_SPARSITY 1), or that share of the tensor's (2)."""
+    if all >= 1 << 24:
+        raise tn_refused(who, "sparsity orders the tensor's numbers, and there are 2^24 of them or more")
+    if q[unsafe_offset=_Q_SPARSITY] == 1:
+        return _at_least(q[unsafe_offset=_Q_SPARSITY_COUNT], 1, String("sparsity, a whole number,"), who)
+    var share = f[unsafe_offset=_F_SPARSITY]
+    if not (share > 0.0 and share <= 1.0):
+        raise tn_refused(who, "sparsity must be a whole number of at least 1, or a share of the tensor above 0 and at most 1, got " + String(share))
+    return Int(share * Float64(all))
+
+
 def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var form = q[unsafe_offset=_Q_FORM]
     var names: List[String] = [String("parafac"), String("non_negative_parafac"), String("non_negative_parafac_hals"), String("randomised_parafac")]
@@ -697,6 +719,17 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         if q[unsafe_offset=_Q_EXACT] != 0:
             ask.passes = CP_PASSES_EXACT
         ask.penalties = _penalties(a, q, n, who)
+        if q[unsafe_offset=_Q_SIGNLESS] == 2:  # (a list; 1: 'all')
+            var named = _named_once(_whole(a, q, _A_SIGNLESS, _Q_SIGNLESS_COUNT), n, String("nn_modes"), who)
+            ask.signless = List[Bool](length=n, fill=False)
+            for k in range(len(named)):  # small-loop(the modes named)
+                ask.signless[named[k]] = True
+            var lent = fn_lent[DType.float64](a[unsafe_offset=_A_SIGNLESS], q[unsafe_offset=_Q_SIGNLESS_COUNT])
+            for k in range(len(lent)):  # small-loop(the modes named)
+                if lent[k] != Float64(Int(lent[k])):
+                    raise tn_refused(who, "nn_modes must hold whole numbers, got " + String(lent[k]))
+    if q[unsafe_offset=_Q_SPARSITY] != 0 and form == CP_ALS:
+        ask.spikes = _spikes(q, f, x.count(), who)
     if form == CP_SAMPLED:
         ask.samples = _at_least(q[unsafe_offset=_Q_SAMPLES], 1, String("n_samples"), who)
         ask.stagnation = _at_least(q[unsafe_offset=_Q_STAGNATION], 0, String("max_stagnation"), who)
@@ -721,10 +754,13 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         for k in range(n):  # driver-loop: over the modes
             _kept_field(a, kit, String("factors_") + String(k), [x.dims[k], ask.rank], made.factors[k])
         _errors_field(a, kit, q, made.errors)
+        if ask.spikes >= 0:
+            _kept_field(a, kit, String("sparse_component"), x.dims, made.sparse)
     finally:
         kit.close()
     _ = len(made.factors)  # lent to the kit above
     _ = made.weights.rows
+    _ = made.sparse.rows
 
 
 def _tucker(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:

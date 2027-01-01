@@ -24,9 +24,9 @@ from decomposition.factor_fn_run import fx_qr
 from decomposition.planar_kit import KitPair, mx_cols, mx_on
 from gemm.linalg_fn_entry import _permute_axes, _svd_own
 from interpolative.decompose import IP_NORMAL, ip_columns, ip_draws
-from x_decomp.cells import OP_SQDIFF, OP_SQRT, OP_SQ
+from x_decomp.cells import OP_GTS, OP_SQDIFF, OP_SQRT, OP_SQ
 from x_decomp.descriptor_schema import XD_DEV_LU_GESV
-from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, MV_TAKE_ROWS, OP_DIV, OP_MUL
+from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, MV_TAKE_ROWS, OP_ABS, OP_DIV, OP_MUL, OP_SCALE, OP_SUB
 
 #: the most axes of a tensor (core/function_call.mojo FUNCTION_RANK_MAX)
 comptime TN_AXES = 8
@@ -336,6 +336,26 @@ def tn_solved(mut kit: LinKit, a: Int, b: Int) raises -> Int:
         return x
     var singular = False
     return kit.gesv(a, b, singular)
+
+
+def tn_largest(mut kit: LinKit, r: Int, count: Int) raises -> Int:
+    """r where its size is among the `count` largest, a tie with the last of them kept, and 0 elsewhere (fewer than 2^24 words)."""
+    var all = kit.n(r)
+    if count >= all:
+        return r
+    if count < 1:
+        return kit.ew(OP_SCALE, r, scalar=0.0)
+    var sizes = kit.ew(OP_ABS, r)
+    var turned = kit.ew(OP_SCALE, sizes, scalar=-1.0)
+    var order = kit.order_small(turned)
+    var places = kit.reshape(order, 1, all)
+    var column = kit.reshape(sizes, all, 1)
+    var bound = tn_rows(kit, column, places, count - 1, 1)
+    var above = kit.ew(OP_SUB, sizes, bound)
+    var below = kit.ew(OP_SCALE, above, scalar=-1.0)
+    var gone = kit.ew(OP_GTS, below, scalar=0.0)
+    var small = kit.ew(OP_MUL, r, gone)
+    return kit.ew(OP_SUB, r, small)
 
 
 # ---------------------------------------------------------------- singular vectors

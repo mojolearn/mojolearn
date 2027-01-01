@@ -1,6 +1,6 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -302,3 +302,3 @@
+@@ -348,3 +348,3 @@
      if ask.nonnegative(mode):
 -        return _rows_by_descent(kit, m, v, now, ask.passes, ask.penalties[mode] if len(ask.penalties) > 0 else 0.0)
 +        return _rows_by_descent(kit, m, v, now, ask.passes, 0.0)  # SABOTAGE w1436-penalty-unread: sparsity_coefficients weighs nothing

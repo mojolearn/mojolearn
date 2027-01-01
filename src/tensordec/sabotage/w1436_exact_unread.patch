@@ -1,6 +1,6 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -697,3 +697,3 @@
+@@ -719,3 +719,3 @@
          if q[unsafe_offset=_Q_EXACT] != 0:
 -            ask.passes = CP_PASSES_EXACT
 +            ask.passes = min(ask.passes, CP_PASSES_EXACT)  # SABOTAGE w1436-exact-unread: ten rounds as without it

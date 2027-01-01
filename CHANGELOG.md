@@ -19,7 +19,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   held draws of what its arms share), and `arm_probabilities_vjp` their gradients in the record and (`wrt='contexts'`) in the contexts of `LinTS` and `LogisticTS`.
 - **`streaming.micro_clusters_vjp`** pulls gradients in the centers, weights and radii of micro-clusters back into the model they are read from, a model with `time_gap` or `n_samples_init` too.
 - **`tensor`**: every decomposition that takes `svd` takes `'symeig_svd'` and `'randomized_svd'` too. `non_negative_parafac_hals` takes
-  `sparsity_coefficients` and `exact`, and `parafac2` takes `nn_modes` for its first and third factor.
+  `sparsity_coefficients`, `exact` and a list of modes in `nn_modes`, `parafac2` takes `nn_modes` for its first and third factor, and `parafac`
+  takes `sparsity` and answers the sparse tensor beside the components as `sparse_component`.
 
 ### Gradients through more fits
 

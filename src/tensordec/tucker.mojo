@@ -123,7 +123,7 @@ def tk_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: TkAsk) raises -> T
         free = free or not ask.fixed[k]
     var home = _kit(a)
     try:
-        var whole = CpData(home, x, mask, rows, rest)
+        var whole = CpData(home, x, mask, rows, rest, -1)
         var long = tn_length(home, whole.x)
         var size = home.word(long)
         if size == Float32(0.0):

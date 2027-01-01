@@ -46,7 +46,8 @@ end (Laplace's approximation).
 A record's settings and counts are constants; everything else in it that a function reads has a gradient. `arm_scores` is
 differentiated in the record (but of `BernoulliTS`, whose Beta draws are made by acceptance and rejection, and step), in the contexts and
 in the arms' features; `arm_probabilities` and the propensities of `suggest` in the record and in EXP4's advice, and a Thompson sampler's
-probabilities in the record and in the contexts, through the centre and the width of each arm's law (`thompson_cells.mojo`); `observe` in the rewards,
+probabilities in the record and in the contexts, through the centre and the width of each arm's law (`thompson_cells.mojo`; not those of a
+`LinTS` with arm features, whose probabilities are a mean over held draws of what the arms share); `observe` in the rewards,
 the record before, the contexts, the arms' features, the advice and the propensities. So a loss on a later choice goes back through
 every batch the policy was told.
 
