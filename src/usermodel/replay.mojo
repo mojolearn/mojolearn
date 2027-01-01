@@ -77,12 +77,20 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
       'rot'              the program with its inputs named in the form's order: every entry above
       'dot', 'rot+dot'   `evaluate_slots`: the value sum(u * output), ONE word, and with `want_grad` its gradient
                          J^T u in the variables: one recorded replay, the contraction two recorded operations of the
-                         session, one backward. u is the form's last input, given in args. H v of it is two gradient
-                         asks, as of any program
+                         session, one backward. u is the form's last input, given in args.
+                         Lane w1418, its products, each ONE call on one recorded replay (`_dot_product`): `pull_slots`
+                         (a cotangent of the one number a pull: c J^T u), `push_slots` (u J v, one word a direction)
+                         and `second_slots` (sum_i u_i H_i v, exact: the second derivative of the function the program
+                         calls, through its rule; before, two gradient asks apart, or an error where a solve asked the
+                         product itself). The session weighs the output with u, which the seed's record names beside
+                         the cotangent or the direction (autograd/session_op_admit.mojo OWN_WEIGHTS)
       'adjoint' (':y'), 'costate' (':y')   `evaluate_slots` without `want_grad`: f at (t, y, args) and ONE pull with
                          the cotangent a, the gradients written negated behind f in the value's words
-    REFUSED in words: a pull or a product of 'dot' or of the adjoint forms, and the adjoint form's own gradient (a
-    second derivative of the function: an implicit method of the backward integration). A family passes the place it
+    REFUSED in words: a pull or a product of the adjoint forms and the adjoint form's own gradient (a second derivative
+    of the function with the costate as its weights, beside a pull and a product of the right-hand side; no solver asks
+    it: an implicit method of the backward integration takes the matrix of its Newton iteration from the right-hand
+    side's own pulls, optimize/asked_stepper.mojo `adjoint_rows`), and their second derivative (a third derivative of
+    the function); a product J v or H v of 'rot' alone. A family passes the place it
     was handed and names the form's inputs and outputs as the lowering's form has them; it changes nothing else.
   THE WIDTH: FLOAT32, always. A session's tensors are float32 words, so a replay reads float32 points and answers
     float32 values and gradients; the door cannot answer in float64 (there is no float64 run of a program; the point
@@ -166,6 +174,12 @@ comptime _OWN_NEGATED = 512
 #: autograd/session_op_admit.mojo OWN_SECOND, restated (lane w1401): in the seed's record, "products with the second
 #: derivative of the program's one number": the slot is the first direction, each gradient's destination takes H v
 comptime _OWN_SECOND = 1024
+#: autograd/session_op_admit.mojo OWN_WEIGHTS and OWN_WEIGHTS_AT, restated (lane w1418, what is served of 'dot'): in the
+#: seed's record, "the program's output is weighed by another lent array", and the first of the three words that name it
+#: (its address, the words of its lender's buffer before it, its count): the extents of axes 5 to 7, unused where the
+#: output has 5 axes or fewer, as words 19 to 21 are
+comptime _OWN_WEIGHTS = 2048
+comptime _OWN_WEIGHTS_AT = 11
 comptime _OWN_FLAGS = 5
 #: autograd/no_second.mojo NO_SECOND, restated (audit w1408): what the session puts in front of the ONE refusal that says a
 #: program has no second derivative it can give, and in front of no other error
@@ -188,6 +202,15 @@ def replay_no_second(text: String) -> Bool:
     there: a family may then take the product by two gradients. ANY OTHER ERROR IS RAISED AGAIN: a device that is out of memory,
     a shape, a failure of the program itself is no reason to answer by another method. On the way out of a refused call alone."""
     return text.find(NO_SECOND_HERE) >= 0
+
+
+def _adjoint_no_jacobian() -> String:
+    """What the adjoint forms say of a pull or a product of theirs (lane w1418: the refusal that stays, by its name). On
+    the way out of a refused call alone."""
+    return (String("the Jacobian of the adjoint equations of a right-hand side that calls a function of the library is a ")
+            + "second derivative of that function in the state, taken with the costate as its weights, beside a pull and "
+            + "a product of the right-hand side itself. The door answers the equations' values (the right-hand side's "
+            + "own pulls); a solver's matrix of them is made of the right-hand side's pulls")
 
 
 def replay_form(word: String) -> Int:
@@ -930,6 +953,62 @@ struct ProgramReplay(Movable):
         if self.pull_moves < 0:
             self.pull_moves = self._moved()
 
+    def _dot_product(mut self, product: Int, value: Lent, given: Lent, answer: Lent, count_of: Int, step: Int,
+                     stride: Int) raises:
+        """Lane w1418, WHAT IS SERVED OF 'dot' (module note): `count_of` products of the form's one number
+        D = sum(u * output), the inputs placed already (`_inputs`, which also found where u was lent). ONE call of the
+        library, one recorded replay. `product`:
+          0              pulls: product p reads its cotangent's ONE word at `given` + p * step and writes c J^T u in the
+                         variables at `answer` + p * stride
+          _OWN_PUSHES    products with D's Jacobian: p reads its direction, the variables' n words, and writes ONE word,
+                         u J v, at `answer` + p * stride
+          _OWN_SECOND    products with D's second derivative: p reads its direction and writes sum_i u_i H_i v, n words
+        The seed's record carries `given`, says the product and names the weights (its words 11 to 13, free where the
+        output has 5 axes or fewer: autograd/session_op_admit.mojo OWN_WEIGHTS). The value's one word is written once.
+        REFUSED in words: an output of 6 to 8 axes (the record then has no word for the weights), and a direction of
+        variables that the form does not hold in the program's own order (the session reads a direction one input of the
+        PROGRAM behind another). A second derivative's refusal carries the word that lets a family take the product by
+        two gradient asks (`replay_no_second`), as the session's own does."""
+        var named = String(NO_SECOND_HERE) if product == _OWN_SECOND else String("")
+        if self.output_rank > 5:
+            raise Error("ValueError: " + self.where + ": " + named + "a product of the 'dot' form is asked of a program "
+                        + "whose output has at most 5 axes; this one has " + String(self.output_rank))
+        var count = len(self.sizes)
+        if product != 0:
+            var last = -1
+            for j in range(self.data, self.held):  # small-loop(the variables' inputs, in the form's order)
+                if self.d_from[j] <= last:
+                    raise Error("ValueError: " + self.where + ": " + named + "a product with a direction in the variables "
+                                + "of the 'rot+dot' form is asked where the form holds them in the program's own order")
+                last = self.d_from[j]
+        self._place(count + 1, value, 0)
+        self._place(count, given, 0)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_FLAGS] = Int64(product | _OWN_WEIGHTS | (_OWN_REPEATS if count_of != 1 else 0))
+        self.records[seed_at + _OWN_STRIDE] = Int64(stride if count_of != 1 else 0)
+        self.records[seed_at + _OWN_PULLS] = Int64(count_of if count_of != 1 else 0)
+        self.records[seed_at + _OWN_STEP] = Int64(step if count_of != 1 else 0)
+        var lent_at_u = self.at_u  # (a copy: `self` is written below)
+        self.records[seed_at + _OWN_WEIGHTS_AT] = Int64(lent_at_u.base + 4 * lent_at_u.at)
+        self.records[seed_at + _OWN_WEIGHTS_AT + 1] = Int64(lent_at_u.at)
+        self.records[seed_at + _OWN_WEIGHTS_AT + 2] = Int64(self.own_outputs)
+        if product == _OWN_PUSHES:
+            # (the session writes the answers from the FIRST variable's place on, one word each: the first variable of
+            # the program's order, which is the form's first: the test above; the other records are never written)
+            var first = self.d_from[self.data]
+            for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
+                self._place(count + 2 + k, answer if k == first else value, 0)
+        else:
+            self._gradients_at(answer, value)
+        # (a later pull, push or evaluation writes the seed record's flags and its three words again; the weights' words
+        # are read by a call that carries _OWN_WEIGHTS alone)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
+
     def pull_slots(mut self, point: Lent, args: Lent, value: Lent, cotangent: Lent, gradient: Lent, step: Int,
                    stride: Int, pulls: Int) raises:
         """`pulls` (>= 1) products with J^T at the variables lent at `point` (module note, THE CONTRACT): the output's
@@ -943,10 +1022,14 @@ struct ProgramReplay(Movable):
         if pulls < 1:
             raise Error("ValueError: " + self.where + ": a pull of a program is asked at least once, got "
                         + String(pulls))
-        if self.form > FORM_ROT:
-            raise Error("ValueError: " + self.where + ": the Jacobian of the 'dot' form or of the adjoint form of a "
-                        + "program that calls a function of the library is a second derivative of that function; "
-                        + "the form answers its value (and 'dot' its gradient)")
+        if self.form > FORM_ROT:  # (the one compare a pull of a program itself made before lane w1418)
+            if (self.form & FORM_ADJOINT) != 0:
+                var words = _adjoint_no_jacobian()
+                raise Error("ValueError: " + self.where + ": " + words)
+            # lane w1418: the 'dot' form's one number pulled with each cotangent's one word: c J^T u
+            self._inputs(point, args)
+            self._dot_product(0, value, cotangent, gradient, pulls, step, stride)
+            return
         self._inputs(point, args)
         if pulls == 1 or self.output_rank <= 5:
             self._pull(value, cotangent, gradient, pulls, step, stride)
@@ -995,9 +1078,17 @@ struct ProgramReplay(Movable):
                         + String(pushes))
         if self.held <= self.data:
             raise Error("ValueError: " + self.where + ": a product with a program's Jacobian needs a variable")
-        if self.form != 0:
-            raise Error("ValueError: " + self.where + ": a product J v is asked of a program as it was saved, not of a "
-                        + "derived form of it")
+        if self.form != 0:  # (the one compare a product of a program itself made before lane w1418)
+            if (self.form & FORM_ADJOINT) != 0:
+                var words = _adjoint_no_jacobian()
+                raise Error("ValueError: " + self.where + ": " + words)
+            if (self.form & FORM_DOT) == 0:
+                raise Error("ValueError: " + self.where + ": a product J v is asked of a program as it was saved or of "
+                            + "its 'dot' form, not of the 'rot' form alone")
+            # lane w1418: J v of the 'dot' form's one number, one word a direction: u J v
+            self._inputs(point, args)
+            self._dot_product(_OWN_PUSHES, value, direction, answer, pushes, step, stride)
+            return
         self._inputs(point, args)
         if pushes == 1 or self.output_rank <= 5:
             self._push(value, direction, answer, pushes, step, stride)
@@ -1046,9 +1137,19 @@ struct ProgramReplay(Movable):
                         + "once, got " + String(products))
         if self.held <= self.data:
             raise Error("ValueError: " + self.where + ": a product with a program's second derivative needs a variable")
-        if self.form != 0:
-            raise Error("ValueError: " + self.where + ": a product H v is asked of a program as it was saved, not of a "
-                        + "derived form of it")
+        if self.form != 0:  # (the one compare a product of a program itself made before lane w1418)
+            if (self.form & FORM_ADJOINT) != 0:
+                raise Error("ValueError: " + self.where + ": the second derivative of the adjoint equations of a "
+                            + "right-hand side that calls a function of the library is a third derivative of that "
+                            + "function, which the library does not take through a call")
+            if (self.form & FORM_DOT) == 0:
+                raise Error("ValueError: " + self.where + ": a product H v is asked of a program as it was saved or of "
+                            + "its 'dot' form, not of the 'rot' form alone")
+            # lane w1418: H v of the 'dot' form's one number, sum_i u_i H_i v: exact, where two gradient asks apart
+            # kept about four digits (the implicit-function rules' question: optimize/rules_solvers.mojo `_ask_hessian`)
+            self._inputs(point, args)
+            self._dot_product(_OWN_SECOND, value, direction, answer, products, step, stride)
+            return
         if self.output_rank > 5 and products != 1:
             raise Error("ValueError: " + self.where + ": several products H v in one call are asked of a program whose "
                         + "one number has at most 5 axes")

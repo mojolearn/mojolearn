@@ -1,0 +1,9 @@
+diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
+--- a/autograd/program_derive.mojo
++++ b/autograd/program_derive.mojo
+@@ -724,4 +724,4 @@
+     var operands = _pull_operands(p)
+-    var seed = _constant(q, 1, Float32(1.0))
++    var seed = _constant(q, 1, Float32(2.0))  # SABOTAGE w1418-grad-seed-doubled (lane w1418): the pull's cotangent is 2
+     var pulls = _pulls(q, held, asked, operands, seed)  # (lane w1418, T2: one pull where several inputs are asked)
+     for j in range(len(asked)):  # small-loop(the asked inputs)
